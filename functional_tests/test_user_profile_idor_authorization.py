@@ -2,9 +2,10 @@
 #!/usr/bin/env python3
 """
 Functional test for user profile endpoint object authorization.
-Version: 0.261.029
+Version: 1.0.186
 Implemented in: 0.241.202
 Updated in: 0.261.029
+Fakes set on the route module, not the config stub, in: 1.0.186
 
 This test ensures that cross-user profile lookups are blocked unless the caller
 is the same user, an admin, or has a legitimate app relationship with the target.
@@ -90,9 +91,6 @@ def install_route_stubs(context):
     config_module.cosmos_collaboration_user_state_container = context.collaboration_state_container
     config_module.exceptions = types.SimpleNamespace(CosmosResourceNotFoundError=FakeCosmosResourceNotFoundError)
     config_module.logging = __import__('logging')
-    config_module.session = context.session
-    config_module.request = types.SimpleNamespace(args={}, get_json=lambda: {})
-    config_module.jsonify = lambda payload=None, **kwargs: payload if payload is not None else kwargs
 
     collaboration_models_module = types.ModuleType('collaboration_models')
     collaboration_models_module.COLLABORATION_KIND = 'collaborative'
@@ -153,6 +151,11 @@ def load_route_module(context):
         module = importlib.util.module_from_spec(spec)
         sys.modules[module_name] = module
         spec.loader.exec_module(module)
+        # The route imports session, request and jsonify from flask itself (1.0.186), so the
+        # fakes replace the names it reads rather than names on the config stub.
+        module.session = context.session
+        module.request = types.SimpleNamespace(args={}, get_json=lambda: {})
+        module.jsonify = lambda payload=None, **kwargs: payload if payload is not None else kwargs
         return module
 
 

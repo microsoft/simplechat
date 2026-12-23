@@ -121,6 +121,7 @@ class PromptHarness:
         self.file_sync_result = None
         self.captured = {}
         namespace = {
+            "RUN_CLOCK_FIELD": "_run_clock",
             "DOCUMENT_ACTION_TYPE_NONE": "none",
             "DOCUMENT_ACTION_TYPE_ANALYZE": "analyze",
             "build_analyze_config": lambda action: {"enabled": (action or {}).get("type") == "analyze"},

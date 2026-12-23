@@ -17,24 +17,25 @@ import threading
 import uuid
 from copy import deepcopy
 from datetime import datetime, timezone
-from types import MappingProxyType, SimpleNamespace
+from types import SimpleNamespace
 
 from azure.core import MatchConditions
 from azure.core.exceptions import AzureError
 from azure.cosmos import exceptions
 
+from action_credential_deadline import execution_deadline, form_waits_over
 from content_screening.access import assert_current_request_sources_available, strict_source_authority
 from functions_appinsights import log_event
 from functions_orchestration_checkpoints import (
     CHECKPOINT_VERSION,
     LIFECYCLE_ID,
-    CheckpointError,
     context_binding,
     context_state,
     fingerprint,
     restore_context,
     step_input_fingerprint,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
 from functions_orchestration_recovery import (
     HEARTBEAT_SECONDS,
@@ -48,16 +49,16 @@ from functions_orchestration_recovery import (
     _validate_payload_sources,
     claim_waiting_continuation,
     checkpoint_store,
-    lease_fields,
     reconcile_checkpoints,
 )
+from functions_orchestration_leases import lease_fields
 from functions_orchestration_rendering import raise_output_read_infrastructure_failure, render_failure_code
 from functions_orchestration_result_contracts import TaskResult
 from functions_orchestration_result_runtime import decode_step_result, validate_task_outputs
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, PLAN_HARD_MAX_STEPS, build_failure, build_step_result, is_legacy_plan, safe_failure,
 )
-from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND
+from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS, SCHEDULED_WAIT_KINDS
 
 
 CONTINUATION_VERSION = "orchestration-continuation-v1"
@@ -65,13 +66,7 @@ _MODES = frozenset({"execute", "outputs", "delivery"})
 _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 _COMPLETE = frozenset({"completed", "partial"})
 _TRANSIENT = (AzureError, TimeoutError, ConnectionError)
-# The waits the scheduler claims a continuation for, by wait kind, with the capability whose step
-# may declare it. 6c adds the quick saved-workflow run; a native compute waits as before.
-_SCHEDULED_WAIT_KINDS = MappingProxyType({
-    "native_tabular_compute": "tabular_analyze",
-    SAVED_WORKFLOW_RUN_WAIT_KIND: "workflow_run",
-})
-_SCHEDULED_WAIT_CAPABILITIES = frozenset(_SCHEDULED_WAIT_KINDS.values())
+_SCHEDULED_WAIT_CAPABILITIES = frozenset(SCHEDULED_WAIT_KINDS.values())
 
 
 def _now():
@@ -139,7 +134,8 @@ def _scheduled_wait_claimable(record, authorize):
     """Whether a required step waits on work the scheduler checks back on: a native compute or, 6c, a quick run."""
     if (
         record.get("cancellation_requested_at") or not record.get("execution_binding")
-        or _timestamp(record["execution_deadline_at"]) <= _now()
+        # With the time already credited for waiting on the person (from 1.0.381).
+        or execution_deadline(record) <= _now()
         or any(row.get("status") == "running" for row in record.get("execution_steps") or [])
     ):
         return False
@@ -155,7 +151,7 @@ def _scheduled_wait_claimable(record, authorize):
             continue
         payload = store.load(row["step_id"], waiting=True)
         kind = (payload.get("result", {}).get("wait") or {}).get("kind")
-        if _SCHEDULED_WAIT_KINDS.get(kind) == step["capability_id"]:
+        if SCHEDULED_WAIT_KINDS.get(kind) == step["capability_id"]:
             return True
     return False
 
@@ -203,12 +199,14 @@ def claim_run_continuation(
     record = _read_owned(run_id, user_id, conversation_id, authorize)
     credential_waits = [
         row for row in record.get("execution_steps") or []
-        if row.get("status") == "waiting" and (row.get("wait") or {}).get("kind") in {"action_credentials", "user_input"}
+        if row.get("status") == "waiting" and (row.get("wait") or {}).get("kind") in RUN_PERSON_WAIT_KINDS
     ]
     if credential_waits and mode == "execute":
         # Scheduler/recovery reads never consume an interactive credential wait.
-        if not credential_request_id and not input_request_id:
+        # The one exception is the server's own form once it is over: nobody can answer it any more.
+        if not credential_request_id and not input_request_id and not form_waits_over(record, now=_now()):
             return None
+    if credential_waits and mode == "execute" and (credential_request_id or input_request_id):
         from functions_action_credentials import authorize_request
 
         if input_request_id:
@@ -296,6 +294,8 @@ def claim_run_continuation(
     }
     if mode != "delivery":
         updates["status"] = "running"
+    if record.get("scheduler_not_before") is not None:
+        updates["scheduler_not_before"] = None
     if credential_waits and mode == "execute":
         from action_credential_deadline import finish_human_wait
 
@@ -347,8 +347,11 @@ class ContinuationExecutionLease(ExecutionLease):
             if record.get(key) is not None
         }
 
-    def read(self):
-        record = super().read()
+    def _require_owned(self, record):
+        # The lease's ownership rule, which both a read made now and a confirmation pass
+        # (from 1.0.165): a record this continuation does not own is never kept as a
+        # confirmation, and a kept one is held to the same rule each time it is accepted.
+        record = super()._require_owned(record)
         _saved_v2(record)
         if any(record.get(key) != value for key, value in self.original.items()) or any(
             record.get(key) != value for key, value in self.message_identity.items()
@@ -534,8 +537,11 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             )
         context.execution_deadline_at = self.record["execution_deadline_at"]
         context.credential_wait_seconds = self.record.get("credential_wait_seconds", 0)
-        self.store = checkpoint_store(self.record, lease.read, token=lease.token, claim_id=lease.claim_id)
-        source = self.record if self.initializing else reconcile_checkpoints(self.record, lease.read)
+        self.store = checkpoint_store(
+            self.record, lease.confirmed, token=lease.token, claim_id=lease.claim_id,
+            authorize_write=lease.read,
+        )
+        source = self.record if self.initializing else reconcile_checkpoints(self.record, lease.confirmed)
         self.records = _execution_steps(source)
         self.continuing = True
         self.reused, self.waiting = {}, {}
@@ -544,7 +550,7 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             if saved.get("status") in _COMPLETE and (
                 step_id in (source.get("inherited_checkpoints") or {}) or self.store.has_manifest(step_id)
             ):
-                self.reused[step_id] = _completed_checkpoint(source, step_id, lease.read)
+                self.reused[step_id] = _completed_checkpoint(source, step_id, lease.confirmed)
             elif saved.get("status") == "waiting" and self.store.has_manifest(step_id, waiting=True):
                 self.waiting[step_id] = self.store.load(step_id, waiting=True)
         self.terminal_results = {
@@ -590,7 +596,7 @@ class ContinuationCheckpoints(ExecutionCheckpoints):
             })
 
     def _validate_payload(self, step, payload):
-        self.lease.read()
+        self.lease.confirmed()
         if (
             payload.get("binding") != self.binding
             or payload.get("step_id") != step["step_id"]

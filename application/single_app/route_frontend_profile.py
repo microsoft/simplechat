@@ -1,6 +1,8 @@
 # route_frontend_profile.py
 
+import logging
 from config import *
+from flask import jsonify, render_template, request, session
 from functions_activity_logging import get_user_login_activity_summary
 from functions_appinsights import log_event
 from functions_authentication import *
@@ -15,6 +17,15 @@ from functions_stats_windows import (
 from semantic_kernel_fact_memory_store import FactMemoryStore
 from swagger_wrapper import swagger_route, get_auth_security
 import traceback
+
+# Names other modules take from this one, through `from route_frontend_profile import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_profile",
+]
+
 
 def register_route_frontend_profile(bp):
     @bp.route('/profile')
@@ -123,7 +134,7 @@ def register_route_frontend_profile(bp):
                     
         except Exception as e:
             debug_print(f"Error refreshing profile image for user {user_id}: {e}")
-            log_event(f"Error refreshing profile image for user {user_id}: {str(e)}", level=logging.ERROR)
+            log_event("Error refreshing profile image", extra={"user_id": user_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error": "Internal server error"}), 500
     
     @bp.route('/api/user/activity-trends', methods=['GET'])

@@ -4,7 +4,7 @@ title: "Trigger a workflow"
 description: "Run a workflow now, schedule future runs, and inspect run activity."
 section: "Guides"
 audience: user
-version: "0.261.362"
+version: "1.0.313"
 ---
 
 ## What this does
@@ -47,6 +47,26 @@ A workflow only helps when it runs at the right moment and leaves evidence you c
 
 The workflow's **Last Run** updates, and the activity view or history shows the run status and task output.
 
+## Read a run step by step
+
+Open the workflow's **Runs** tab. The latest run is drawn on the workflow as it
+ran, and each box says what that step did: done, running (with the item it is on
+in a For each), waiting for your approval, skipped and why, stopped with its
+error, or not reached. A decision says which path it took, and a step whose
+answer was delivered with points to confirm says so. Beside the drawing, the
+same steps are listed in order in plain words.
+
+- Pick another run in **Recent runs** to draw that one.
+- Select a box to find its step in the list.
+- Open **Technical details** under a step for its execution ids, attempts,
+  inputs and result. **Technical details for this run** holds the run's full
+  record, including **Show Flow for this run** for structured workflows.
+- If the workflow has changed since the run, a note says so. The run is still
+  drawn as it was when it ran.
+
+In the task builder, **Last run** shows the same view beside the canvas, and
+**Edit** returns to editing. Escape also returns to editing.
+
 ## Run a workflow from chat
 
 Since **0.261.212**, you can ask chat orchestration to start one of your saved personal
@@ -62,12 +82,18 @@ Before you ask:
   workflows.
 
 1. Turn on **Orchestrate**, name the workflow, and ask to run it now. Asking about a
-   workflow, or asking for work on a schedule, doesn't start one.
+   workflow, or asking for work on a schedule, doesn't start one. Right after you save
+   a workflow from a proposal in a chat, "run it now" in that chat is enough to name it.
+   Anything you add, such as "there's no earlier week yet", goes into the answer; the
+   plan still starts the saved workflow.
 2. Check the plan card. It names each workflow the plan would start and always waits for
    you, even when your approval mode is a countdown or Auto. A workflow that's turned off
    shows **Paused**. Starting it here runs it once and leaves it turned off.
 3. Select **Approve**. The plan starts each workflow once.
-4. Read the answer. It says which workflows started, and which didn't and why.
+4. Read the answer. It says which workflows started, and which didn't and why. When the
+   plan can't use a workflow's result in the same answer, the answer says where the
+   result will appear, such as posted to this chat when the run finishes. The plan
+   doesn't do the workflow's work a second time itself.
 5. Under the answer, each started workflow shows its run's status: the step it's on,
    the time elapsed, and anything it needs from you. The Modern interface keeps checking while the run
    is in flight, even while you're on another page. Select **Check now** to check
@@ -89,6 +115,11 @@ notification opens the chat. If the chat was deleted or shared before delivery,
 you get a workflow notification that opens the run instead. A posted result has
 **Follow up**, to ask about it in the same chat, and **Open run**. A note that the
 run failed offers **Retry workflow run** while the run can still be resumed.
+Since **1.0.213**, a posted result also carries a card for the file each of the
+run's **Merge files** tasks made, and a "Not delivered" line when a merge task
+failed and the run went on. The file stays in the run's own conversation, and
+you can download it while you can still use the workflow and its run. A merge
+that found nothing to merge adds no card and no line.
 Without that setting, results arrive where the workflow already sends them, such
 as its conversation or alerts. See
 [Results posted to the chat]({{ '/reference/chat-controls/' | relative_url }}#results-posted-to-the-chat).
@@ -98,6 +129,12 @@ start it once that run finishes. If a run the plan started waits for a Microsoft
 approval or sign-in, its status shows **Needs you**, and for a sign-in the card offers
 **Reconnect Microsoft 365**; follow
 [Microsoft 365 authorization waits](#microsoft-365-authorization-waits) to continue it.
+While a run waits on its own work, its status says what it waits on, such as
+**Running: waiting on a calculation**. You don't need to do anything.
+If one of its tasks failed and the run waits for you to retry or cancel it, the status
+shows **Needs your decision** and the card offers **Review and decide**, which opens the
+run where you can see what failed. You also get a notification for each run that waits
+on you.
 
 ### Use a quick workflow's result in the same answer
 
@@ -113,7 +150,8 @@ hold:
 - The workflow is quick: **Durable execution** is on, it has one to five tasks, it has
   no For each or Repeat until, and no task in it waits for an approval, a Microsoft 365
   sign-in, a File Sync or a review.
-- The plan starts only that workflow and uses its result only to write the answer.
+- The plan starts only that workflow and uses its result only to write the answer, and a
+  file of that answer when you ask for one.
 - The plan doesn't also search the web, read a link, run Deep Research, or use an agent
   or action. A waiting plan carries on in the background without your sign-in, and
   those steps need it.
@@ -128,13 +166,18 @@ the answer says why. You can still start it in a new message.
    finishes.
 3. Read the answer. It ends with a note on how the wait went.
 
-- **The run finished in time.** The answer uses its results and says so. Under the
+- **The run finished in time.** The answer uses its results and says so. When you only asked
+  to see the result, the answer is the workflow's own text, unchanged. Under the
   answer, the run's card says **Its results were used in a chat answer.** The results
   aren't posted to the chat again, and you get no bell notification for them.
 - **The run failed or was cancelled.** The answer says so, and the plan skips the steps
   that needed its results. Open the run in Workflows to see why.
 - **The wait ran out.** The answer says the workflow was still running. Its results are
-  posted to the chat once when it finishes, as described above.
+  posted to the chat once when it finishes, as described above. A file you asked for isn't
+  made, and the answer says so.
+
+A file made from the workflow's result stays available only while that result does, and only
+in your own private chat.
 
 If you stop the plan while it waits, the workflow keeps going and its results are
 posted to the chat when it finishes. The plan also stops waiting if the chat is shared,
@@ -148,6 +191,13 @@ contract in my Legal workspace and list the renewal terms", can be handed off to
 one-time workflow. The workflow reviews each document, writes one report, and posts
 the outcome back into the chat. It runs in the background, so the work goes on after
 the chat turn ends and can resume after an interruption.
+
+Since **1.0.210**, a hand-off also makes the files you ask for, such as "a renewals
+tracker as a spreadsheet and a memo as a Word document". It can make CSV, Excel,
+Word, PDF, Markdown, text, JSON, YAML and XML files, and since **1.0.212**
+PowerPoint decks (without generated images).
+A spreadsheet or CSV gets one row per document reviewed, so say what each row
+should hold.
 
 Before you ask:
 
@@ -168,8 +218,8 @@ Before you ask:
    on the hand-off card."
 4. Read the **Workflow hand-off** card under the answer. It says what the workflow
    covers, such as "200 documents" or "up to 500 best-matching documents", which
-   workspaces it searches, its two tasks and what each runs on, and when the offer
-   expires.
+   workspaces it searches, its tasks and what each runs on, the files it will
+   make under **This run will deliver**, and when the offer expires.
 5. Choose and confirm:
    - **Accept** creates the workflow, turned off so it never runs on a schedule, and
      starts its one run.
@@ -178,7 +228,13 @@ Before you ask:
    - **Decline** creates nothing.
 6. Follow the run on the card: its status, the step it's on and the time elapsed,
    with **Cancel run** and **Open run**. When the run ends, its outcome is posted in
-   this chat.
+   this chat, with a card for each file it made. A file it couldn't make is listed
+   as "Not delivered" with its description and why, for example "The step that
+   writes its content did not finish." Since **1.0.211**, a file that can't be
+   made never costs you the rest: the run ends **Partly completed**, you still get
+   its report and every other file, and the card says how many files were made,
+   for example "3 of 4 files made". To get a missing file, ask for it again in
+   the chat.
 
 An edit must keep the manual trigger and the For each over the documents or the
 workspace search, and its tasks can use only your own local agents. URL Access and
@@ -207,12 +263,19 @@ does not cancel the run.
 **Waiting for approval** needs an authorized decision. **Waiting for output**
 keeps the original background result reference and resumes when its supported
 final representation becomes available; a preview does not satisfy that gate.
-**Waiting for recovery** means an action might already have happened. Inspect
-the external destination before confirming a retry.
+**Needs your decision** (a recovery gate) means a task failed and an action
+might already have happened. Inspect the external destination before confirming
+a retry, or cancel the run. The run waits until you decide, and you get a
+notification that links to it. Since **1.0.207**, a task that can act only inside
+the run (a model task that analyzes, compares or merges documents, with no chat
+capabilities or Microsoft 365 sources) never waits here: a failure ends the task
+with its reason in the task results, or retries within the workflow's retry
+setting.
 
 Since **0.261.362**, a local input-budget or model-token configuration refusal
-instead records a failed task with an explanation. Expand that run's task
-results to inspect the reason and, for oversized input, its context budget.
+instead records a failed task with an explanation. Pick that run in **Runs**
+and open **Technical details** under the failed step to inspect the reason and,
+for oversized input, its context budget.
 Correct the request or the model's verified configuration, then explicitly
 start a separate run. The failed run remains available for comparison. Normal
 task retry settings do not repeat these policy refusals.
@@ -263,14 +326,14 @@ data cannot silently choose a different branch.
 
 ## Inspect a run's frozen Flow
 
-In **0.261.121**, expand a version-3 run in the Modern interface history and choose **Show Flow
-for this run**. **Run's frozen definition** is the exact configuration admitted
+Pick a version-3 run in the workflow's **Runs** tab, open **Technical details for
+this run** and choose **Show Flow for this run**. **Run's frozen definition** is the exact configuration admitted
 for that run, even if someone later edited the saved workflow or reused a node
 name. Missing snapshots report an error instead of showing today's definition.
 **Hide Flow for this run** returns to the execution list.
 
-This viewer remains read-only in **0.261.122**. **Flow authoring** edits a draft
-in the workflow editor, never a run's frozen definition or saved evidence.
+This viewer is read-only. The task builder edits a draft in the workflow editor,
+never a run's frozen definition or saved evidence.
 
 Select a node to inspect its exact execution and attempts. One bounded
 metadata page is loaded; **Not loaded** does not mean Pending or Completed.

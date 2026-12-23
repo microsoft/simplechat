@@ -1,8 +1,9 @@
 # test_v2_workflow_document_selection.py
 """
 Real-bundle UI tests for explanatory per-task document filters and advisory preview.
-Version: 0.261.335
+Version: 1.0.296
 Implemented in: 0.261.332
+Updated for the current editor, where a workflow with more than one task is edited in the task builder: 1.0.336
 
 Uses the shared Azure Playwright-compatible closed browser harness. No production
 workflow, document, or model is contacted; saved API payloads are inspected.
@@ -21,9 +22,11 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'functional_tests'))
 sys.path.insert(0, str(ROOT / 'ui_tests'))
 sys.path.insert(0, str(ROOT / 'ui_tests' / 'fixtures'))
+sys.path.insert(0, str(ROOT / 'application' / 'single_app'))  # workflow_assist imports app modules by bare name
 
 from test_support import workflow_assist as wa
 from test_workflow_goal_first_authoring import PROMPT, goal_operations
+from ui_tests.fixtures import workflow_task_builder as steps
 from ui_tests.fixtures.workflow_editor import GROUP_ID, WORKFLOW_ID, workflow_ui
 from ui_tests.fixtures.workflow_workbench import create_workflow, edit_workflow, open_workflow_runs
 from ui_tests.test_v2_workflow_ask_ai import (
@@ -165,17 +168,20 @@ def test_group_filters_and_preview_keep_explicit_scope_and_independent_tasks(wor
     selector.get_by_role('checkbox', name='X', exact=True).check()
     selector.get_by_role('button', name='Preview matching documents', exact=True).click()
     expect(selector.get_by_text('No recent documents found for these conditions.', exact=True)).to_be_visible()
+    # A second task moves both into the task builder, which opens on the new one.
     page.get_by_role('button', name='Add task', exact=True).click()
-    page.get_by_label('Instructions', exact=True).nth(1).fill('Search different recent documents.')
-    page.get_by_label('Document action', exact=True).nth(1).select_option('search')
-    page.get_by_label('Document source', exact=True).nth(1).select_option('recent')
-    other = page.locator('[data-workflow-document-selection]').nth(1)
+    second = steps.selected_step(page)
+    second.get_by_label('Instructions', exact=True).fill('Search different recent documents.')
+    second.get_by_label('Document action', exact=True).select_option('search')
+    second.get_by_label('Document source', exact=True).select_option('recent')
+    other = second.locator('[data-workflow-document-selection]')
     other.get_by_label('Within the last', exact=True).fill('3')
     other.get_by_label('Time unit', exact=True).select_option('days')
-    expect(selector.get_by_role('checkbox', name='X', exact=True)).to_be_checked()
+    first = steps.step(page, 'Task 1')
+    expect(first.locator('[data-workflow-document-selection]').get_by_role('checkbox', name='X', exact=True)).to_be_checked()
     with page.expect_response(lambda response: response.request.method == 'POST' and
                               urlsplit(response.url).path == '/api/group/workflows'):
-        page.get_by_role('button', name='Save workflow', exact=True).click()
+        steps.save_workflow(page)
     saved = [entry for entry in ui.workflow_writes if entry.method == 'POST'][-1]
     assert saved.query['group_id'] == [GROUP_ID]
     first, second = [task['document_action'] for task in saved.body['tasks']]
@@ -201,11 +207,15 @@ def test_ai_selection_clarification_and_undo_rehydrate_guided_fields(ask_ui):
     body = ask(ui, panel, 'Review Tim documents from the last five days on Tuesday and Thursday.')
     card = answered(panel, body)
     expect(card.get_by_text('What time should the workflow run?', exact=False)).to_be_visible()
-    selector = editor.locator('[data-workflow-document-selection]').first
+    # The saved workflow has two tasks, so the first task's fields are in the task builder.
+    task = steps.Step(page, 'task-a')
+    selector = task.locator('[data-workflow-document-selection]')
     expect(selector.get_by_label('File name value', exact=True)).to_have_value('Tim')
     expect(selector.get_by_label('Document selection summary', exact=True)).to_contain_text('Tim')
+    steps.close_builder(page)
     undo_button(card).click()
-    expect(editor.locator('[data-workflow-document-selection]')).to_have_count(0)
+    expect(task.locator('[data-workflow-document-selection]')).to_have_count(0)
+    steps.close_builder(page)
     assert not ui.workflow_writes
 
 
@@ -226,12 +236,13 @@ def test_malformed_saved_selection_is_resettable_without_crashing(workflow_ui, s
         ui.select_group(GROUP_ID)
     else:
         ui.open('/workspace/workflows')
-    editor = edit_workflow(page, record['name'])
-    expect(editor.get_by_text('This saved document selection has an unsupported structure.', exact=False)).to_be_visible()
-    page.get_by_role('button', name='Save workflow', exact=True).click()
+    edit_workflow(page, record['name'])
+    task = steps.Step(page, record['tasks'][0]['id'])
+    expect(task.get_by_text('This saved document selection has an unsupported structure.', exact=False)).to_be_visible()
+    steps.save_workflow(page)
     assert not ui.workflow_writes
-    editor.get_by_role('button', name='Reset document filters and workspaces', exact=True).click()
-    selector = editor.locator('[data-workflow-document-selection]').first
+    task.get_by_role('button', name='Reset document filters and workspaces', exact=True).click()
+    selector = task.locator('[data-workflow-document-selection]')
     expect(selector.get_by_role('button', name='Remove Current workspace', exact=False)).to_be_visible()
     expect(selector.get_by_label('Within the last', exact=True)).to_have_value('1')
 
@@ -251,8 +262,8 @@ def test_unavailable_workspace_can_be_removed_without_losing_filters(workflow_ui
         },
     }
     ui.open('/workspace/workflows')
-    editor = edit_workflow(page, record['name'])
-    selector = editor.locator('[data-workflow-document-selection]').first
+    edit_workflow(page, record['name'])
+    selector = steps.Step(page, record['tasks'][0]['id']).locator('[data-workflow-document-selection]')
     expect(selector.get_by_text('Remove this source or restore access before running.', exact=False)).to_be_visible()
     selector.get_by_role('button', name='Remove unavailable workspace', exact=True).click()
     expect(selector.get_by_text('Remove this source or restore access before running.', exact=False)).to_have_count(0)
@@ -324,12 +335,15 @@ def test_ai_goal_exposes_documents_and_missing_time_then_completes_without_reset
     body = ask(ui, panel, PROMPT)
     card = answered(panel, body)
     expect(card.get_by_text('What time should it run on Tuesday?', exact=False)).to_be_visible()
-    expect(editor.get_by_label('Document action', exact=True).first).to_be_visible()
-    expect(editor.get_by_label('Document action', exact=True).first).to_have_value('analyze')
-    expect(editor.get_by_label('Document source', exact=True).first).to_have_value('recent')
-    selector = editor.locator('[data-workflow-document-selection]').first
+    # The saved workflow has two tasks, so the first task's fields are in the task builder.
+    task = steps.Step(page, 'task-a')
+    expect(task.get_by_label('Document action', exact=True)).to_be_visible()
+    expect(task.get_by_label('Document action', exact=True)).to_have_value('analyze')
+    expect(task.get_by_label('Document source', exact=True)).to_have_value('recent')
+    selector = task.locator('[data-workflow-document-selection]')
     expect(selector.get_by_label('Document event', exact=True)).to_have_value('added')
     expect(selector.get_by_label('Document selection summary')).to_contain_text(re.compile(r'added within the last (7 days|1 weeks?)'))
+    steps.close_builder(page)
     expect(editor.get_by_label('Trigger', exact=True)).to_have_value('interval')
     expect(editor.get_by_label('Time', exact=True)).to_have_value('')
     expect(editor.get_by_text('Choose a run time. This recurrence is incomplete', exact=False)).to_be_visible()
@@ -345,9 +359,11 @@ def test_ai_goal_exposes_documents_and_missing_time_then_completes_without_reset
     panel.get_by_role('tab', name='Ask AI', exact=True).click()
     followup = ask(ui, panel, '09:30')
     answered(panel, followup)
-    expect(selector.get_by_label('Document event', exact=True)).to_have_value('added')
-    expect(editor.get_by_label('Instructions', exact=True).first).to_have_value(re.compile('Read all selected documents'))
     expect(editor.get_by_label('Time', exact=True)).to_have_value('09:30')
+    selector = task.locator('[data-workflow-document-selection]')
+    expect(selector.get_by_label('Document event', exact=True)).to_have_value('added')
+    expect(task.get_by_label('Instructions', exact=True)).to_have_value(re.compile('Read all selected documents'))
+    steps.close_builder(page)
     assert not ui.workflow_writes
 
 
@@ -443,7 +459,7 @@ def test_run_history_exposes_safe_runtime_action_and_separate_selection_cost(wor
                lambda route: route.fulfill(json={'attempts': [execution], 'next_cursor': None}))
     ui.open('/workspace/workflows')
     runs = open_workflow_runs(page, 'Quarterly review workflow')
-    runs.get_by_role('button', name='Show run task results', exact=True).click()
+    runs.get_by_role('button', name='Technical details for this run', exact=True).click()
     expect(runs.get_by_text(f'Runtime document action: {"Analyze" if kind == "analyze" else "Refused"}', exact=True)).to_be_visible()
     expect(runs.get_by_text(summary, exact=True)).to_be_visible()
     expect(runs.get_by_text('Selection-model tokens: 15.', exact=False)).to_be_visible()

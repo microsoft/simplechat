@@ -21,6 +21,9 @@ import {
     type ContextPlanModel,
     type ContextUsageView,
 } from '../../lib/contextUsage';
+import { useTokenQuota } from '../../stores/tokenAllowanceStore';
+import { describeQuotaReset, type TokenQuotaState } from '../../lib/tokenAllowance';
+import { PlainMarkdown } from '../ui/PlainMarkdown';
 import { EmptyState } from '../ui/primitives';
 import { SectionHeading } from './DrawerAssets';
 
@@ -64,6 +67,30 @@ export function useContextUsage(): ContextUsageView | null {
         () => (enabled ? readContextUsage(messages, selectedModel) : null),
         [enabled, messages, selectedModel],
     );
+}
+
+/** The used-up token quota to show, or null. Hidden with the rest of the context display. */
+export function useShownTokenQuota(): TokenQuotaState | null {
+    const enabled = useContextUsageEnabled();
+    const quota = useTokenQuota();
+    return enabled ? quota : null;
+}
+
+/** The mark on a ring whose connection has no tokens left. The button's label says it in words. */
+export function TokenQuotaMarker() {
+    return (
+        <span
+            data-token-quota-marker
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-surface-1"
+        />
+    );
+}
+
+/** What the ring says: its numbers, the used-up quota, or both. */
+export function describeContextButton(usage: ContextUsageView | null, quota: TokenQuotaState | null): string {
+    return [quota ? 'Token quota used up' : '', usage ? describeContextUsage(usage) : '']
+        .filter(Boolean).join('. ');
 }
 
 /** A progress ring. With no known limit it draws the empty track only. */
@@ -111,13 +138,14 @@ export function ContextRing({
 /** The composer's ring. Hovering names the numbers; clicking opens the Context tab. */
 export function ContextUsageButton() {
     const usage = useContextUsage();
+    const quota = useShownTokenQuota();
     const drawerMode = useChatStore((state) => state.drawerMode);
     const setDrawerMode = useChatStore((state) => state.setDrawerMode);
-    if (!usage) {
+    if (!usage && !quota) {
         return null;
     }
     const open = drawerMode === 'context';
-    const description = describeContextUsage(usage);
+    const description = describeContextButton(usage, quota);
     return (
         <button
             type="button"
@@ -125,7 +153,7 @@ export function ContextUsageButton() {
             aria-pressed={open}
             aria-label={`${description}. ${open ? 'Close' : 'Open'} context details`}
             title={description}
-            data-context-usage={usage.percent ?? ''}
+            data-context-usage={usage?.percent ?? ''}
             className={clsx(
                 'relative inline-flex h-9 w-9 items-center justify-center rounded-xl border transition-colors',
                 open
@@ -133,8 +161,9 @@ export function ContextUsageButton() {
                     : 'border-edge bg-surface-1 hover:bg-surface-2',
             )}
         >
-            <ContextRing percent={usage.percent} level={usage.level} size={30} strokeWidth={2.5} />
-            <span
+            <ContextRing percent={usage?.percent ?? null} level={usage?.level ?? 'ok'} size={30} strokeWidth={2.5} />
+            {quota && <TokenQuotaMarker />}
+            {usage && <span
                 className={clsx(
                     'absolute text-[9px] leading-none font-bold tabular-nums',
                     usage.percent === null ? 'text-text-2' : LEVEL_TEXT[usage.level],
@@ -142,7 +171,7 @@ export function ContextUsageButton() {
                 aria-hidden="true"
             >
                 {usage.percent === null ? formatContextSize(usage.used) : usage.percent}
-            </span>
+            </span>}
         </button>
     );
 }
@@ -398,21 +427,43 @@ function HistoryNote({ usage }: { usage: ContextUsageView }) {
     );
 }
 
+/**
+ * The token quota of the selected connection. Its own section, because a quota is spent over days
+ * by every chat and is not part of this conversation's context window.
+ */
+function TokenAllowance({ quota }: { quota: TokenQuotaState }) {
+    return (
+        <section aria-label="Token allowance" data-token-allowance className="space-y-2">
+            <SectionHeading>Token allowance</SectionHeading>
+            <div role="status" className="space-y-1.5 rounded-xl bg-danger-soft px-3 py-2 text-sm">
+                <p className="font-medium text-danger">The token quota is used up</p>
+                {quota.message && <PlainMarkdown content={quota.message} size="sm" allowMedia={false} />}
+                <p className="text-xs text-text-2">{describeQuotaReset(quota)}</p>
+            </div>
+        </section>
+    );
+}
+
 /** The Context tab of the conversation drawer. */
 export function ContextUsageMode() {
     const usage = useContextUsage();
+    const quota = useShownTokenQuota();
     const [view, setView] = useState<'type' | 'turn'>('type');
     if (!usage) {
         return (
+            <>
+            {quota && <div className="p-3"><TokenAllowance quota={quota} /></div>}
             <EmptyState
                 icon={<Gauge size={24} />}
                 title="No context used yet"
                 description="After the first reply, this shows how much of the model's context window the conversation uses and what is using it."
             />
+            </>
         );
     }
     return (
         <div className="space-y-3 p-3">
+            {quota && <TokenAllowance quota={quota} />}
             <SummaryCard usage={usage} />
             <LevelNotice usage={usage} />
             <div role="tablist" aria-label="Group context by" className="flex gap-1 rounded-xl bg-surface-sunken p-1">

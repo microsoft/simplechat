@@ -1,6 +1,7 @@
 # route_frontend_support.py
 
 from config import *
+from flask import render_template, session
 from functions_authentication import *
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security
@@ -8,6 +9,15 @@ from support_menu_config import (
     get_visible_support_latest_feature_groups,
     get_visible_support_latest_features,
 )
+
+
+# Names other modules take from this one, through `from route_frontend_support import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_support",
+]
 
 
 def _support_menu_access_allowed():

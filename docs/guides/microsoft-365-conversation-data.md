@@ -104,6 +104,11 @@ manual-review draft. Older plans without explicit operation intent remain
 read-only until replanned. See
 [Review and edit orchestration plans]({{ '/guides/review-and-edit-orchestration-plans/#review-versus-edit' | relative_url }}).
 
+Since **1.0.268**, a plan that prepares an email or invite asks you for a missing
+recipient, start or end in one form before it prepares the item. Since **1.0.269**, a
+step that finds several people for a name asks you which one. See
+[Answer an agent's follow-up questions]({{ '/guides/answer-agent-questions/#before-an-email-or-invite-is-prepared' | relative_url }}).
+
 The step checks your delegated Microsoft 365 access before any model or
 Microsoft Graph call. If you haven't connected the source, or your sign-in has
 expired, the step stops and the plan's run details show **Connect Microsoft

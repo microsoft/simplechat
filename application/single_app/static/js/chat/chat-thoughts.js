@@ -2,6 +2,7 @@
 
 import { updateLoadingIndicatorText } from './chat-loading-indicator.js';
 import { escapeHtml } from './chat-utils.js';
+import { activityFoundNothing } from '../tool-call-outcome.js';
 
 let thoughtPollingInterval = null;
 let lastSeenThoughtIndex = -1;
@@ -405,6 +406,8 @@ function getAgentActivityCounters(state) {
         runningCount,
         finishedCount: completedCount + failedCount,
         totalCount: activities.length,
+        // Finished calls the service answered "not found": counted as finished, never as failed.
+        foundNothingCount: activities.filter(activityFoundNothing).length,
     };
 }
 
@@ -838,6 +841,9 @@ function renderAgentActivityProgress(state, options = {}) {
     }
     if (counters.failedCount > 0) {
         summaryParts.push(`${counters.failedCount} failed`);
+    }
+    if (counters.foundNothingCount > 0) {
+        summaryParts.push(`${counters.foundNothingCount} found nothing`);
     }
     if (isCompleted) {
         summaryParts.push(completedStatusText);

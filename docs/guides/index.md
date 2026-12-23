@@ -33,6 +33,7 @@ for those explanations.
 | [Deploy SimpleChat as an administrator]({{ '/guides/admin-deploy-simplechat/' | relative_url }}) | Choose a deployment path, prepare Azure resources, run the rollout, and verify first boot. | Admins |
 | [Configure SimpleChat for the first time]({{ '/guides/admin-first-configuration/' | relative_url }}) | Walk Admin Settings in dependency order after a successful deployment. | Admins |
 | [Configure AI Connections]({{ '/guides/configure-ai-connections/' | relative_url }}) | Configure a connection once, choose independent chat and image defaults, and understand automatic image-settings import. | Admins |
+| [Limit tokens per user with API Management]({{ '/guides/limit-tokens-per-user-with-apim/' | relative_url }}) | Send a hashed user key to APIM and use it to give each user a token rate limit and quota. | Admins |
 | [Update an existing SimpleChat deployment]({{ '/guides/admin-update-simplechat/' | relative_url }}) | Back up, choose the right upgrade path, validate, and plan rollback. | Admins |
 | [Operate SimpleChat day to day]({{ '/guides/admin-operate-simplechat/' | relative_url }}) | Monitor, scale, review safety and feedback, manage data, and troubleshoot. | Admins |
 | [Enable a SimpleChat capability safely]({{ '/guides/admin-enable-a-capability/' | relative_url }}) | Turn on optional features with dependencies, role checks, validation, and rollback. | Admins |
@@ -49,6 +50,7 @@ for those explanations.
 | [Use tags on conversations]({{ '/guides/use-tags-on-conversations/' | relative_url }}) | Organize conversation work by tagging the documents and document sets that drive the chat. | Users |
 | [Use prompts in chat]({{ '/guides/use-prompts-in-chat/' | relative_url }}) | Reuse saved instructions while keeping the message, selected context, and model choice visible. | Users |
 | [Read and discuss saved Analyze results]({{ '/guides/analyze-results/' | relative_url }}) | Review findings, evidence, coverage, and limitations, then discuss the saved result without claiming a fresh source pass. | Users |
+| [Listen to replies]({{ '/guides/listen-to-replies/' | relative_url }}) | Have replies read aloud, follow along as each sentence is highlighted, and choose HD or SD voice quality. | Users |
 | [Export a conversation]({{ '/guides/export-a-conversation/' | relative_url }}) | Download one or more conversations as JSON, Markdown, or PDF. | Users |
 | [Fork a conversation]({{ '/guides/fork-a-conversation/' | relative_url }}) | Branch an existing chat so you can explore a different direction without changing the original thread. | Users |
 | [Reference and send between conversations]({{ '/guides/reference-and-send-conversations/' | relative_url }}) | Reuse accessible conversation context or hand work to another conversation with the intended destination visible. | Users |

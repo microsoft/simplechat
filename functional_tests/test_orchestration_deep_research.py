@@ -24,6 +24,7 @@ TEST_ROOT = Path(__file__).resolve().parent
 APP_ROOT = TEST_ROOT.parent / 'application' / 'single_app'
 sys.path.insert(0, str(TEST_ROOT))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import stubbed_config  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
@@ -40,8 +41,8 @@ class FakeInvocationCapture:
 
 
 def load_search_helpers(query_planner, web_search, cancel_guard, capture_planner):
-    """Load pure route helpers without importing the Flask/Azure startup graph."""
-    path = APP_ROOT / 'route_backend_chats.py'
+    """Load pure search helpers without importing the Flask/Azure startup graph."""
+    path = CHAT_SOURCES
     tree = ast.parse(path.read_text(encoding='utf-8'))
     names = {'build_web_search_query_text', 'perform_research_web_searches'}
     body = [
@@ -49,12 +50,14 @@ def load_search_helpers(query_planner, web_search, cancel_guard, capture_planner
         if isinstance(node, ast.FunctionDef) and node.name in names
     ]
     assert len(body) == len(names)
-    module = types.ModuleType('route_backend_chats')
+    module = types.ModuleType('functions_chat_web_search')
     module.__dict__.update({
         'build_deep_research_query_plan': query_planner,
         'perform_web_search': web_search,
         'raise_if_mixed_source_cancelled': cancel_guard,
         'capture_research_planner_configuration': capture_planner,
+        # What a turn's directly made searches share when a provider makes one wait (1.0.162).
+        'TurnProviderWait': importlib.import_module('functions_provider_conditions').TurnProviderWait,
     })
     exec(compile(ast.Module(body=body, type_ignores=[]), str(path), 'exec'), module.__dict__)
     return module
@@ -134,7 +137,7 @@ class DeepResearchTests(unittest.TestCase):
             mixed.raise_if_mixed_source_cancelled,
             lambda **kwargs: None,
         )
-        self.stack.enter_context(patch.dict(sys.modules, {'route_backend_chats': self.routes}))
+        self.stack.enter_context(patch.dict(sys.modules, {'functions_chat_web_search': self.routes}))
 
     def capture_settings(self, step, context, settings, **kwargs):
         if step.get('capability_id') == 'deep_research' and context.planner_client is None:
@@ -516,7 +519,8 @@ class DeepResearchTests(unittest.TestCase):
         self.run_facts[3] = {'status': 'unexpected_error', 'provider_status': 429}
         self.search_calls.clear()
         result = self.run_research()
-        self.assertEqual(result['failure']['code'], 'provider_http_error')
+        # From 1.0.162 an HTTP 429 is typed as the request limit it is.
+        self.assertEqual(result['failure']['code'], 'provider_rate_limited')
         self.assertEqual(result['failure']['provider_status'], 429)
         # With no failure that passes, the first search's failure is the step's.
         self.run_facts = {

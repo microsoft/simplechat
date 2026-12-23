@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.128
+Version: 1.0.333
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -29,6 +29,102 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 ``workflow_propose``; that one entry is checked, then left out of the comparison.
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
+
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
+
+Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
+diffed line by line against the fixture, and every difference is one deliberate change: the planner
+prompt tells an agent step that may send to state person_fields, and the person-field instructions
+are shown wherever an agent step is offered.
+
+Recaptured in 1.0.270 (an email or meeting for approval is a deliverable, run 25). Every
+difference is the planner contract's text on approval_item, its entry in the deliverable
+availability, and its name in the message that lists the kinds.
+
+Recaptured in 1.0.262 (what a follow-up acts on, run 25). Every difference is the planner
+contract's description of request_resolution.acts_on and acts_on_not_offered.
+
+Recaptured in 1.0.254 (an answer step's empty cells, and authored rows over records, run 25).
+Every difference is the planner contract's paragraph on a compose records-v1 output: what nullable
+false says, and that the planner is told once which records inputs an authored output's step reads.
+
+Recaptured in 1.0.252 (goldens pin no source line). Every difference is an ``error_site`` without
+its line numbers: each frame is the file and the function that raised, recorded through
+``test_support/golden_records.py``. Adding a line above a function no longer needs a recapture.
+
+Recaptured in 1.0.250 (offered results follow lineage, run 25). Every difference is the planner
+contract's description of made_from_not_offered and runs_not_offered, and the one-line shift
+it makes in the planner's error_site line numbers.
+
+Recaptured in 1.0.232 (records outputs state what they enumerate). Every difference is the
+planner contract's sentence on enumerates for a compose records-v1 output, and the line
+shifts it and the new plan rules make in the error_site line numbers.
+
+Recaptured in 1.0.231 (run 24 class 4, typed form answers). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the clarification reasons gain workflow_choice and merge_layout; accepted_choices
+  are described as facts the plan is checked against; the workflow choice and the proposed merge
+  layout are asked with server-written questions;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Recaptured in 1.0.229 (per-column value counts on retained results). Every difference is
+the planner contract's sentence on rows_with_a_value for an earlier result's columns, and
+the one-line shift it makes in the planner's error_site line numbers.
+
+Recaptured in 1.0.224 (run 24 class 5, answerable questions). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the question shape gains clarification_context.reason, with the rule that one
+  reason is asked once a turn; retained_results describes read_by_shown_answers;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Recaptured in 1.0.210 (a hand-off makes the request's files). Every difference is the
+planner's log-site line numbers in ``error_site``, moved by the longer hand-off instructions;
+no payload, plan or message changed, because these variants run with hand-off off.
+
+Recaptured in 1.0.193 (run 23 fix A: the chat's source scope is a server record). Every
+difference is the planner context's new ``source_scope`` field, each earlier run's
+``source_scope`` in place of ``requested_sources``, the rewritten descriptions of those fields in
+the planner and resolver instructions, and log-site line numbers that moved.
+
+Recaptured in 1.0.200 (earlier turns as typed planner facts). Every difference is the
+planner instructions' new description of each earlier run's ``outcome``, the sentence on
+selected answers bound to an answer step moved ahead of the conversation_only passage and
+stated for either source policy, and log-site line numbers that moved.
+
+Recaptured in 1.0.189 (run 23 fix C: a preparation's columns checked against the inspected
+header at planning time). Every difference is a line number in an error_site of the plan schema.
+
+Recaptured in 1.0.181 (the failure vocabulary moved out of the plan schema, CodeQL import
+cycles). Every difference is a line number in an error_site of the plan schema.
+
+Recaptured in 1.0.180 (run 22: native inspection evidence kept as the answer step's
+native_evidence records). Every difference is the compose capability's when_to_use text and
+the error_site line numbers of functions_orchestration_schema.py.
+
+Recaptured in 1.0.179 (run 22: the typed workflow schedule question, a required answer and
+replacing an open proposal). Every difference is the workflow proposal instructions in the planner
+prompt (the schedule question, conversation_proposals and the relation, and that a plan with a
+proposal selects an answer), the new optional relation input in the workflow_propose contract, or
+a line number in a planner or workflow plan-check log site.
+
+Recaptured in 1.0.178 (agent steps bounded only by the plan's step limit, run 22 fix B). Every
+difference is agent_invoke's ``max_per_plan``, from 1 to null, in the capability list the planner
+is given.
+
+Recaptured in 1.0.177 (earlier kept results count as sources in every plan rule, run 22 class
+A). Every difference is a line number in an error_site of the plan schema or planner.
+
+Recaptured in 1.0.176 (a revised plan keeps the calculation, run 22 TRE-10). Every difference
+is the planner's ``_normalize`` and ``plan_request`` lines in an ``error_site``, which moved by
+four when PLAN_REVISION_INSTRUCTIONS gained the calculation_required_for bullet.
+
+Recaptured in 1.0.158 (every refusal of the planner's own plan goes back to the planner, run 21
+class 2). The document overflow case now gets one correction naming the step's document counts
+(documents_the_step_names 4, documents_the_step_may_name 3) and plans; every other difference is
+a line number in a planner log site.
 
 Recaptured in 1.0.139 (the selection as the answer to a which-source question, run 20 TRIB-08
 and ARMY-10). Every difference is the planner's ``_normalize`` and ``plan_request`` lines in an
@@ -148,6 +244,51 @@ deliberate changes that apply whatever the gated setting says:
 - error_site in planner logs: line numbers in functions_orchestration_schema.py, moved by the
   lines added to it.
 
+Recaptured in 1.0.209 (per-plan capability limits). Every difference is a capability's
+max_per_plan (null for every capability that only reads or computes), the per-step document
+refusal's feedback without a count that no longer exists, the workflow results instructions
+without a count, or a line number in a planner log site.
+
+Recaptured in 1.0.208 (calculation resource bounds and hand-off admission). The capture was
+diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the plan shape and its definition gain intent.delivery;
+- capability contracts: tabular_analyze has no per-plan step limit (max_per_plan null);
+- plans: the normalized intent keeps delivery ("now");
+- the per-step document refusal: "The complete source selection exceeds the document limit of one
+  step." with steps_of_this_capability_a_plan_may_have in its feedback;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Recaptured in 1.0.230 (earlier outputs a later turn changes). The capture was diffed line by
+line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: retained_results describes made_by, shown_outputs, made_from and rendered_as,
+  and states that a step using an earlier output's maker reads it or what it was made from;
+- error_site in planner logs: line numbers in the orchestration modules this change edits.
+
+Recaptured in 1.0.313 (run 26: a "run it now" answer reflects the run). The capture was diffed
+line by line against the fixture, and every difference is the deliberate planner prompt change: the
+workflow run instructions say every compose step is given started_workflows, and that a plan
+starting a saved workflow never also does that workflow's own work.
+
+Recaptured in 1.0.320 (workflow tasks that read the web). The capture was diffed line by line
+against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: a task whose work is on the public web lists web_search, or url_fetch for links
+  the user gave, in task_actions and runs on the default model.
+- workflow_propose schema: task_actions items gain web_search and url_fetch (maxItems 10).
+- workflow_planning: default_model.action_kinds (and the server-only model_capabilities) list
+  web_search where the deployment offers it to orchestration.
+
+Recaptured in 1.0.326 (changing from chat a workflow this conversation created). The capture
+was diffed line by line against the fixture, and every difference is one of these deliberate changes:
+- planner prompt: the workflow proposal instructions describe the "revises" relation, the
+  "revisable" and "kind" entry fields and the applied state, in place of "a proposal cannot change
+  an accepted workflow";
+- capability schema: the workflow_propose relation kind enum adds "revises";
+- proposal status route: each proposal carries "kind" ("create"), so its body digest changed.
+
+Recaptured in 1.0.333 (a workflow alert can compare a calculated record). The capture was diffed
+line by line against the fixture, and every difference is the deliberate workflow proposal prompt
+change: the alert conditions include ``record_value`` and say when to use it.
+
 Never regenerate the fixture to make this test pass. After merging an upstream planner or route
 change, regenerate it from the upstream commit itself (without this feature):
 
@@ -223,6 +364,7 @@ from test_orchestration_workflow_setting_off_golden import (
     _Completions,
     _FrozenDatetime,
 )
+from test_support.golden_records import golden_log_record
 from test_support.orchestration_research import _definitions as _research_definitions
 from test_support.orchestration_revisions import AtomicMemoryContainer
 from test_support.versioning import assert_app_version_at_least
@@ -386,7 +528,7 @@ def _install_recorders(patch, planner):
             key: value for key, value in (kwargs.get("extra") or {}).items()
             if not str(key).endswith("_ms")
         }
-        recorder.logs.append(_stable({"message": str(message), "level": kwargs.get("level"), "extra": extra}))
+        recorder.logs.append(_stable(golden_log_record(message, kwargs.get("level"), extra)))
 
     patch.setattr(planner, "normalize_plan", recording_normalize)
     patch.setattr(planner, "log_event", recording_log)
@@ -814,9 +956,9 @@ def test_the_fixture_covers_the_cases_that_matter():
         ("source_binding_invalid", "document_limit_exceeded"),
     ]:
         raise AssertionError(document_overflow["normalize_errors"])
-    # A plan over the document limit still fails without a repair round. Since f2d47fee1
-    # (0.261.445) a plan over the step budget gets one correction, with hand-off unavailable.
-    if document_overflow["call_count"] != 1 or "planner_error" not in document_overflow["outcome"]:
+    # Since f2d47fee1 (0.261.445) a plan over the step budget gets one correction, with hand-off
+    # unavailable. From 1.0.158 a plan over the document limit gets one too.
+    if document_overflow["call_count"] != 2 or document_overflow["outcome"].get("kind") != "plan":
         raise AssertionError(document_overflow)
     if step_overflow["call_count"] != 2 or step_overflow["outcome"].get("kind") != "plan":
         raise AssertionError(step_overflow)

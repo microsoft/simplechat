@@ -27,6 +27,7 @@ import pytest
 from azure.cosmos._cosmos_responses import CosmosDict
 from xml.etree import ElementTree
 from xml.sax.saxutils import escape as escape_xml_text
+from test_support.chat_sources import CHAT_SOURCES
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +35,7 @@ APP_ROOT = REPO_ROOT / 'application' / 'single_app'
 if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 EXPORT_MODULE = APP_ROOT / 'functions_tabular_generated_exports.py'
-CHAT_ROUTE = APP_ROOT / 'route_backend_chats.py'
+CHAT_ROUTE = CHAT_SOURCES
 CHAT_MESSAGES_JS = APP_ROOT / 'static' / 'js' / 'chat' / 'chat-messages.js'
 BACKGROUND_TASKS = APP_ROOT / 'background_tasks.py'
 CONFIG = APP_ROOT / 'config.py'
@@ -194,8 +195,8 @@ def test_export_runner_module():
     simplechat_operations_source = read_text(APP_ROOT / 'functions_simplechat_operations.py')
     assert_contains(simplechat_operations_source, 'artifact_idempotency_key', 'idempotent artifact key')
     assert_contains(simplechat_operations_source, 'generated_chat_artifact_address', 'shared artifact identity helper')
-    artifact_sources = read_text(APP_ROOT / 'functions_generated_artifact_sources.py')
-    assert_contains(artifact_sources, 'uuid.uuid5', 'deterministic artifact message identity')
+    artifact_address = read_text(APP_ROOT / 'functions_generated_artifact_address.py')
+    assert_contains(artifact_address, 'uuid.uuid5', 'deterministic artifact message identity')
 
 
 def test_background_xml_stream_is_well_formed_xml():

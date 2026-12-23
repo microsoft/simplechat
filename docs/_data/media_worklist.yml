@@ -181,6 +181,10 @@
   shows: In the Modern interface, open My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data.
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
+  file: guides/create-a-workflow-task-builder.png
+  shows: Open a saved workflow with a For each loop and a decision in V2, choose Open task builder at a wide window size, and leave no box selected. Use sample data.
+- page: /guides/create-a-workflow/
+  source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-review-changes.png
   shows: Open a saved workflow in the Modern interface editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data.
 - page: /guides/create-a-workflow/
@@ -255,6 +259,10 @@
   source: docs/guides/how-orchestrate-works.md
   file: guides/how-orchestrate-works-plan-card.png
   shows: In the Modern interface with Orchestrate on, ask for a comparison of two sample documents as a Word file, with the approval mode set to review. Capture the plan card before running it, showing its steps, their sources, and the Run, Edit, and Cancel controls. Use sample documents.
+- page: /guides/listen-to-replies/
+  source: docs/guides/listen-to-replies.md
+  file: guides/listen-to-replies-capsule.png
+  shows: 'Capture a reply being read in the chat page: the current sentence tinted and the reading capsule showing Pause, Stop and the green HD label.'
 - page: /guides/lock-workspace-scope/
   source: docs/guides/lock-workspace-scope.md
   file: guides/lock-workspace-scope-step-3.png
@@ -390,7 +398,7 @@
 - page: /guides/view-workflow-activity/
   source: docs/guides/view-workflow-activity.md
   file: guides/view-workflow-activity-step-6.png
-  shows: Capture the Workflow activity page for a completed run with several tool calls, with one card selected. Redact workflow names and tool arguments.
+  shows: Capture the Workflow activity page for a completed run with several tool calls and alert rules, with one card selected, so the Alerts line shows below the figures. Redact workflow names and tool arguments.
 - page: /reference/actions/azure-maps-openlayers/
   source: docs/reference/actions/azure-maps-openlayers.md
   file: reference/actions-azure-maps-openlayers-configuration.png
@@ -515,6 +523,10 @@
   source: docs/reference/chat-controls.md
   file: reference/chat-controls-composer-tools.png
   shows: Capture the message composer with quick tools, upload controls, URL review, web search, and send button visible.
+- page: /reference/chat-controls/
+  source: docs/reference/chat-controls.md
+  file: reference/chat-controls-tool-call-outcomes.png
+  shows: Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments.
 - page: /reference/chat-controls/
   source: docs/reference/chat-controls.md
   file: reference/chat-controls-selectors.png

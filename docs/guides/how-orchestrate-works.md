@@ -14,7 +14,7 @@ your request before you see it.
 Orchestrate is part of the Modern interface. Orchestrate, actions, and workflows
 are off by default, so each organization's admins manage their own rollout. If
 you don't see **Orchestrate** in the chat composer, your admins haven't turned it
-on yet.
+on yet, or have turned it on for a smaller group of people for now.
 
 {% include orchestrate-turn-diagram.html %}
 
@@ -27,7 +27,9 @@ on yet.
    other sources you selected, and short summaries of earlier work in this
    conversation. It writes a plan of steps that use only what you're allowed to
    use. If something essential is missing, such as a date range or which
-   contract is the newer one, it asks you first.
+   contract is the newer one, it asks you first. A question can also come up
+   later, while the plan runs, when a step finds something only you can
+   decide.
 3. **You review the plan.** Depending on the approval mode, the plan waits for
    you, runs after a countdown, or starts on its own. You can run it, open it to
    switch steps off, ask the planner to change it, or cancel it.
@@ -51,37 +53,40 @@ over both results. The order comes from what each step needs from the others.
 ## What the plan may contain
 
 A plan is made from the capabilities your admins allow. Each step uses one of
-them, and some can appear only a few times in one plan.
+them.
 
-| Capability | Role | What it does | Most per plan |
-| --- | --- | --- | --- |
-| Search documents | Gather | Finds relevant passages across the documents you can read. | 3 |
-| Inspect spreadsheets | Gather | Reads sheet names, headers, row counts, and sample rows. | 2 |
-| Inspect reference document | Gather | Reads the structure of a Word or PowerPoint file you want to reuse. | 4 |
-| Search the web | Gather | Looks the question up on the public web. | 2 |
-| Read linked pages | Gather | Reads pages you linked to in your message. | 1 |
-| Research in depth | Gather | Discovers sources with a bounded set of web searches, then reads and follows them. | 1 |
-| Use an action | Gather | Uses one action you can already use, and may call several of its functions. | No fixed number |
-| Ask an agent | Gather | Hands a task to one of your agents. | 1 |
-| Search conversations | Gather | Searches your private conversations by title or visible messages. | 2 |
-| Read conversation references | Gather | Reads short excerpts from your own private conversations. | 2 |
-| Run workflow | Gather | Starts one of your saved personal workflows. | 3 |
-| Read workflow results | Gather | Reads the saved result of one of your finished workflow runs. | 2 |
-| Analyse documents | Reason | Reads documents end to end to answer a question. | 2 |
-| Compare documents | Reason | Compares one document against others. | 1 |
-| Analyse spreadsheets | Reason | Computes over CSV or Excel data instead of reading it as prose. | 2 |
-| Merge spreadsheets | Reason | Combines rows of several CSV or Excel files into one table. | 2 |
-| Merge documents | Reason | Joins PDFs, Word documents, or slide decks into one file. | 2 |
-| Create from reference | Reason | Prepares new content in the formatting of a Word or PowerPoint file. | No fixed number |
-| Refresh document content | Reason | Updates chosen content in a document and keeps the rest. | No fixed number |
-| Prepare content | Reason | Writes the answer, or the content of a file, from earlier results. | No fixed number |
-| Generate image | Reason | Generates one image for the answer and for Word, PDF, or PowerPoint files. | 4 |
-| Propose workflow | Reason | Proposes a personal workflow for recurring work, on a card you approve. | 1 |
-| Hand off large work | Reason | Hands work too large for one plan to a one-time workflow. | 1 |
-| Send to conversation | Reason | Queues a task for another of your private conversations. | 1 |
-| Render prepared file | Render | Creates one downloadable file from prepared content. | No fixed number |
+| Capability | Role | What it does |
+| --- | --- | --- |
+| Search documents | Gather | Finds relevant passages across the documents you can read. |
+| Inspect spreadsheets | Gather | Reads sheet names, headers, row counts, and sample rows. |
+| Inspect reference document | Gather | Reads the structure of a Word or PowerPoint file you want to reuse. |
+| Search the web | Gather | Looks the question up on the public web. |
+| Read linked pages | Gather | Reads pages you linked to in your message. |
+| Research in depth | Gather | Discovers sources with a bounded set of web searches, then reads and follows them. |
+| Use an action | Gather | Uses one action you can already use, and may call several of its functions. |
+| Ask an agent | Gather | Hands a task to one of your agents. |
+| Search conversations | Gather | Searches your private conversations by title or visible messages. |
+| Read conversation references | Gather | Reads short excerpts from your own private conversations. |
+| Run workflow | Gather | Starts one of your saved personal workflows. |
+| Read workflow results | Gather | Reads the saved result of one of your finished workflow runs. |
+| Analyse documents | Reason | Reads documents end to end to answer a question. |
+| Compare documents | Reason | Compares one document against others. |
+| Analyse spreadsheets | Reason | Computes over CSV or Excel data instead of reading it as prose. |
+| Merge spreadsheets | Reason | Combines rows of several CSV or Excel files into one table. |
+| Merge documents | Reason | Joins PDFs, Word documents, or slide decks into one file. |
+| Create from reference | Reason | Prepares new content in the formatting of a Word or PowerPoint file. |
+| Refresh document content | Reason | Updates chosen content in a document and keeps the rest. |
+| Prepare content | Reason | Writes the answer, or the content of a file, from earlier results. |
+| Generate image | Reason | Generates one image for the answer and for Word, PDF, or PowerPoint files. |
+| Propose workflow | Reason | Proposes a personal workflow for recurring work, on a card you approve. |
+| Hand off large work | Reason | Hands work too large for one plan to a one-time workflow. |
+| Send to conversation | Reason | Queues a task for another of your private conversations. |
+| Render prepared file | Render | Creates one downloadable file from prepared content. |
 
-Your admins can also set the most steps a plan may have, 8 unless they change it.
+Most capabilities can appear as often as the plan needs. A plan can generate
+at most 4 images and start at most 3 workflows, and it can propose a workflow,
+hand off large work, or send to another conversation once. Your admins also set
+the most steps a plan may have, 8 unless they change it.
 
 {% include media.html src="guides/how-orchestrate-works-plan-card.png" alt="An Orchestrate plan card in a conversation listing Gather, Reason, and Render steps with their sources, and Run, Edit, and Cancel controls." title="A plan waiting for review" capture="In the Modern interface with Orchestrate on, ask for a comparison of two sample documents as a Word file, with the approval mode set to review. Capture the plan card before running it, showing its steps, their sources, and the Run, Edit, and Cancel controls. Use sample documents." %}
 
@@ -141,6 +146,9 @@ The plan card shows each step's status, grouped as **Gather evidence**,
 **Prepare answer**, and **Deliver file**. Expand it to see the exact step names.
 You can leave the conversation or refresh the page: the run continues on the
 server, and the card picks up its progress when you return.
+
+If a step needs something only you can decide, the run waits and shows you a
+question in the conversation. It carries on once you answer.
 
 When a step fails for a reason SimpleChat knows how to recover from, it applies
 that recovery and runs the step again, within the approved plan. If that isn't

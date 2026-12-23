@@ -2,6 +2,13 @@
 /**
  * Speech-to-text chat input module
  * Handles voice recording with visual waveform feedback and transcription
+ *
+ * Live dictation: when the deployment allows it, words appear in the message box as they are
+ * spoken and the box stays editable (the shared module from the V2 build, loaded through
+ * window.SimpleChatVoiceInput.loadLiveDictation). Click the microphone again to finish, which
+ * starts the voice-turn auto-send as before; Escape stops and leaves the text to edit; the
+ * small x removes only the dictated words. When live recognition is unavailable the original
+ * record-and-upload path runs unchanged.
  */
 
 import { showToast } from './chat-toast.js';
@@ -20,6 +27,8 @@ let animationFrame = null;
 let stream = null;
 let waveformData = []; // Store waveform amplitudes over time
 let isCanceling = false; // Flag to track if recording is being canceled
+let liveDictation = null; // Live dictation controller while words stream into the box
+let liveStarting = false;
 let microphonePermissionState = 'prompt'; // 'granted', 'denied', or 'prompt'
 let userMicrophonePreference = 'ask-every-session'; // User's permission preference
 let sessionPermissionRequested = false; // Track if permission was requested this session
@@ -105,6 +114,14 @@ export function initializeSpeechInput() {
  */
 async function handleSpeechButtonClick() {
     console.log('Speech button clicked!');
+
+    if (liveDictation) {
+        finishLiveDictation(true);
+        return;
+    }
+    if (liveStarting) {
+        return;
+    }
     
     // If permission is denied, navigate to profile settings
     if (microphonePermissionState === 'denied') {
@@ -248,6 +265,11 @@ async function savePermissionState(state) {
  */
 async function startRecording() {
     try {
+        if (await startLiveChatDictation()) {
+            await rememberMicrophoneGranted();
+            return;
+        }
+
         // Request microphone permission
         stream = await navigator.mediaDevices.getUserMedia({ 
             audio: {
@@ -344,6 +366,142 @@ async function startRecording() {
         } else {
             showToast('Error starting recording: ' + error.message, 'danger');
         }
+    }
+}
+
+async function rememberMicrophoneGranted() {
+    microphonePermissionState = 'granted';
+    sessionPermissionRequested = true;
+    updateMicrophoneIconState('granted');
+    if (userMicrophonePreference === 'remember') {
+        await savePermissionState('granted');
+    }
+}
+
+/**
+ * Try live dictation into the message box. Resolves false when it is unavailable, so the
+ * caller records and uploads; microphone errors are thrown to the caller's permission handling.
+ */
+async function startLiveChatDictation() {
+    const userInput = document.getElementById('user-input');
+    const api = userInput ? await window.SimpleChatVoiceInput?.loadLiveDictation?.() : null;
+    if (!api) {
+        return false;
+    }
+    liveStarting = true;
+    setLiveButtonState('connecting');
+    let controller = null;
+    try {
+        controller = await api.start(userInput, {
+            onError: (message) => showToast(message, 'warning'),
+            onEnded: () => endLiveDictation(),
+        });
+    } finally {
+        liveStarting = false;
+        if (!controller) {
+            setLiveButtonState('idle');
+        }
+    }
+    if (!controller) {
+        return false;
+    }
+    liveDictation = controller;
+    clearAutoSend();
+    userInput.addEventListener('keydown', handleLiveDictationKeydown);
+    setLiveButtonState('listening');
+    return true;
+}
+
+function handleLiveDictationKeydown(event) {
+    if (event.key === 'Escape' && liveDictation) {
+        event.preventDefault();
+        event.stopPropagation();
+        liveDictation.stopNow();
+        endLiveDictation();
+    }
+}
+
+/**
+ * Finish live dictation. With `autoSend`, a box holding text starts the voice-turn countdown,
+ * as a finished recording always has.
+ */
+async function finishLiveDictation(autoSend) {
+    const controller = liveDictation;
+    if (!controller) {
+        return;
+    }
+    setLiveButtonState('finishing');
+    try {
+        await controller.stop();
+    } finally {
+        endLiveDictation();
+    }
+    const userInput = document.getElementById('user-input');
+    if (autoSend && userInput && userInput.value.trim()) {
+        startAutoSendCountdown();
+    }
+}
+
+function cancelLiveDictation() {
+    if (!liveDictation) {
+        return;
+    }
+    liveDictation.cancel();
+    endLiveDictation();
+}
+
+function endLiveDictation() {
+    liveDictation = null;
+    const userInput = document.getElementById('user-input');
+    userInput?.removeEventListener('keydown', handleLiveDictationKeydown);
+    setLiveButtonState('idle');
+}
+
+/**
+ * Show live dictation on the microphone button itself, so the box stays in view: a stop icon
+ * while listening and a small x to cancel. Nothing else on the page moves.
+ */
+function setLiveButtonState(state) {
+    const speechBtn = document.getElementById('speech-input-btn');
+    if (!speechBtn) {
+        return;
+    }
+    const icon = speechBtn.querySelector('i');
+    let cancelBtn = document.getElementById('live-dictation-cancel-btn');
+    speechBtn.classList.toggle('speech-live-active', state === 'listening');
+    speechBtn.disabled = state === 'connecting' || state === 'finishing';
+
+    if (state === 'listening') {
+        if (icon) {
+            icon.className = 'bi bi-stop-circle-fill text-danger';
+        }
+        speechBtn.title = 'Finish dictation (Esc stops without sending)';
+        speechBtn.setAttribute('aria-label', 'Finish dictation');
+        if (!cancelBtn) {
+            cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.id = 'live-dictation-cancel-btn';
+            cancelBtn.className = 'btn btn-sm btn-light border rounded-circle position-absolute live-dictation-cancel';
+            cancelBtn.title = 'Cancel dictation and remove the dictated words';
+            cancelBtn.setAttribute('aria-label', 'Cancel dictation');
+            const cancelIcon = document.createElement('i');
+            cancelIcon.className = 'bi bi-x';
+            cancelIcon.setAttribute('aria-hidden', 'true');
+            cancelBtn.appendChild(cancelIcon);
+            cancelBtn.addEventListener('click', cancelLiveDictation);
+            speechBtn.insertAdjacentElement('afterend', cancelBtn);
+        }
+        cancelBtn.classList.remove('d-none');
+        return;
+    }
+
+    cancelBtn?.classList.add('d-none');
+    if (icon) {
+        icon.className = state === 'idle' ? 'bi bi-mic-fill' : 'spinner-border spinner-border-sm';
+    }
+    speechBtn.setAttribute('aria-label', 'Voice Input');
+    if (state === 'idle') {
+        updateMicrophoneIconState(microphonePermissionState);
     }
 }
 

@@ -228,9 +228,9 @@ new request.
 ## Limitations
 
 - **Personal workflows only.** Group workflows aren't supported yet.
-- **Structured workflows aren't supported yet.** Runs of a workflow converted
-  with **Enable structured control flow** don't offer **Ask in chat**. Runs from
-  before the conversion still show it, but asking about them says this kind of
+- **Structured workflows aren't supported yet.** Runs of a workflow with
+  a decision, loop or skip don't offer **Ask in chat**. Runs from before the first
+  one was added still show it, but asking about them says this kind of
   workflow isn't supported yet.
 - **No Retry or Edit.** Retrying or editing a question about a workflow result,
   or its answer, isn't supported, and the server refuses it. Ask the question

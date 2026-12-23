@@ -4,6 +4,7 @@ Functional UI test for private credential cards in React V2.
 Version: 0.261.348
 Implemented in: 0.261.333
 Continuation recovery regressions added in: 0.261.343
+Card and readout checks wait for the render they read: 1.0.336
 
 Exercises the real card and shared chat continuation, with closed local API fixtures.
 Secrets must be submitted only to the credential endpoint, disappear on submission and
@@ -16,6 +17,7 @@ import os
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestration"))
 import harness_build as hb
@@ -108,7 +110,7 @@ def test_private_credentials_save_continue_and_navigation(conversation_kind):
             assert submit["headers"]["X-CSRFToken"] == "fixture-csrf-token"
             assert continued["headers"]["X-CSRFToken"] == "fixture-csrf-token"
             assert not any("/api/chat/stream" in call["path"] for call in calls)
-            assert card.count() == 0
+            expect(card).to_have_count(0)
             captured = page.evaluate("""() => JSON.stringify({
                 chat: window.OrchHarness.stores.chat.useChatStore.getState(),
                 orchestration: window.OrchHarness.stores.orchestration.useOrchestrationStore.getState(),
@@ -128,7 +130,7 @@ def test_private_credentials_save_continue_and_navigation(conversation_kind):
             card.wait_for()
             assert card.get_by_label("Password", exact=True).input_value() == ""
             card.get_by_label("Personal identity", exact=True).select_option("identity-1")
-            assert card.get_by_label("Password", exact=True).count() == 0
+            expect(card.get_by_label("Password", exact=True)).to_have_count(0)
             page.evaluate("window.__credentialCalls = []")
             card.get_by_role("button", name="Save and continue", exact=True).click()
             page.wait_for_function("() => window.__credentialCalls.filter(call => call.path.endsWith('/submit')).length === 1")
@@ -238,16 +240,20 @@ def test_action_source_controls_and_responsive_card():
                           {"initial": initial, "definition": definition})
             page.get_by_label("Yamcs credential source", exact=True).select_option("personal")
             page.get_by_label("Authentication method", exact=True).select_option("bearer_token")
+            readout = page.get_by_label("Action credential requirements")
+            expect(readout).to_contain_text('"auth_type":"bearer_token"')
             requirement = json.loads(page.get_by_label("Action credential requirements").inner_text())
             assert requirement["slots"]["service"]["auth_type"] == "bearer_token"
             page.get_by_label("Authentication method", exact=True).select_option("api_key")
             page.get_by_role("checkbox", name="Send Basic auth to a reverse proxy").check()
             page.get_by_label("Proxy credential source", exact=True).select_option("personal")
-            assert page.get_by_label("Proxy username", exact=True).count() == 0
+            expect(page.get_by_label("Proxy username", exact=True)).to_have_count(0)
+            expect(readout).to_contain_text('"proxy"')
             requirement = json.loads(page.get_by_label("Action credential requirements").inner_text())
             assert set(requirement["slots"]) == {"service", "proxy"}
             assert page.get_by_role("button", name="Test connection").is_disabled()
             page.get_by_role("checkbox", name="Send Basic auth to a reverse proxy").uncheck()
+            expect(readout).not_to_contain_text('"proxy"')
             requirement = json.loads(page.get_by_label("Action credential requirements").inner_text())
             assert set(requirement["slots"]) == {"service"}
             page.evaluate(SETUP, {**REQUEST, "destination_label": "mission-" + "server-" * 40})
@@ -327,7 +333,7 @@ def test_ready_request_resumes_same_orchestration_without_new_run():
             messages = page.evaluate("window.OrchHarness.stores.chat.useChatStore.getState().messages")
             assert len([message for message in messages if message["role"] == "user"]) == 1
             assert any(message["id"] == "resumed-answer" for message in messages)
-            assert card.count() == 0
+            expect(card).to_have_count(0)
             assert not errors, errors
     except hb.HarnessUnavailable as exc:
         pytest.skip(str(exc))
@@ -378,7 +384,7 @@ def test_failed_continuation_clears_secrets_and_refreshes_saved_revision(failure
                     overflow = card.evaluate("(node) => node.scrollWidth > node.clientWidth")
                     assert not overflow
                     card.screenshot(path=str(Path(screenshots) / f"credential-recovery-{theme}-{width}.png"))
-            assert card.locator("input").count() == 0
+            expect(card.locator("input")).to_have_count(0)
             assert "rejected-secret-sentinel" not in card.inner_text()
             state = page.evaluate("""() => JSON.stringify({
                 chat: window.OrchHarness.stores.chat.useChatStore.getState(),
@@ -505,7 +511,7 @@ def test_unconfirmed_save_requires_real_refresh_without_resubmission(refresh_res
                 "Saving could not be confirmed. Refresh the saved request before entering credentials again."
             )
             assert card.get_by_role("button", name="Save and continue", exact=True).is_disabled()
-            assert card.locator("input").count() == 0
+            expect(card.locator("input")).to_have_count(0)
             card.get_by_role("button", name="Refresh saved request", exact=True).click()
             if refresh_result == "unavailable":
                 card.get_by_text("The saved request could not be refreshed. Reload this conversation before trying again.").wait_for()
@@ -573,6 +579,8 @@ def test_replace_existing_identity_uses_its_revision_fence():
             card.wait_for()
             card.get_by_label("Personal identity", exact=True).select_option("identity-1")
             card.get_by_role("checkbox", name="Replace credentials in this personal identity").check()
+            # The replacement credential fields prove the checked state has rendered.
+            expect(card.get_by_label("Username", exact=True)).to_be_visible()
             assert card.get_by_label("Identity name", exact=True).count() == 0
             card.get_by_label("Username", exact=True).fill("rotated-principal")
             card.get_by_label("Password", exact=True).fill("rotated-private-secret")

@@ -309,6 +309,10 @@ def test_the_schema_invents_nothing():
             key = field.get("key")
             if not key:
                 continue
+            # A V2-only field records why classic has no counterpart (the speech model
+            # pickers save through the capability-models API, like the image default).
+            if key in fields_module.V2_ONLY_FIELDS:
+                continue
             legacy = fields_module.LEGACY_FIELD_NAMES.get(key, [key])
             if not any(name in v1_names for name in legacy):
                 invented.append(f"{section_id}.{key}")

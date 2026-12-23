@@ -100,6 +100,11 @@ tool errors are not automatically replayed. Configured transport retries remain
 separate, and this behavior does not force an agent to select MCP instead of
 another available tool.
 
+From **1.0.259**, a chat orchestration step fails when a tool that can make changes returned an
+error and no later call made up for it, even when other tools returned data. A tool counts as
+read-only when its definition has the `readOnlyHint` annotation set to true. A failed call of a
+read-only tool does not fail a step in which other calls returned data.
+
 ## Tool fingerprint pinning
 
 Saving a new or materially changed MCP action is blocked until discovery has approved the current server manifest. SimpleChat computes a stable SHA-256 fingerprint from each tool's original name, description, input schema, output schema, and annotations, and from each prompt's name, description, and arguments. The approved manifest is stored in `additionalFields.mcp_tool_fingerprints` with the approved tool list.

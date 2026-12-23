@@ -1,14 +1,21 @@
 # test_native_tabular_compute_service.py
 """
 Real native query, transformation, checkpoint and data-only service regressions.
-Version: 0.261.373
+Version: 1.0.236
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Replay-location revision identity check added in: 0.261.141
 Re-uploaded source revision replay added in: 0.261.143
+Source rows of a given shape added in: 1.0.221
 
 Provider, Cosmos, Blob and document metadata I/O are local doubles. The native
 plugin/query/transform/runner/readers and screening rules execute for real.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -142,7 +149,9 @@ def _no_network(*args, **kwargs):
 
 
 @contextmanager
-def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source.csv", document_version=1):
+def native_runtime(
+    monkeypatch, row_count=25, scope="personal", filename="source.csv", document_version=1, source_rows=None,
+):
     conversations = MemoryContainer("id")
     parents = MemoryContainer("conversation_id")
     jobs = MemoryContainer("user_id")
@@ -160,9 +169,14 @@ def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source
     if scope != "personal":
         document["group_id" if scope == "group" else "public_workspace_id"] = scope_id
     source_text = io.StringIO()
-    writer = csv.DictWriter(source_text, fieldnames=["Item_ID", "amount"], lineterminator="\n")
+    # ``source_rows`` replaces the generated rows, for a table with a particular shape (from 1.0.221).
+    writer = csv.DictWriter(
+        source_text, fieldnames=list(source_rows[0]) if source_rows else ["Item_ID", "amount"], lineterminator="\n",
+    )
     writer.writeheader()
-    writer.writerows({"Item_ID": f"item-{index:06}", "amount": index} for index in range(1, row_count + 1))
+    writer.writerows(source_rows or (
+        {"Item_ID": f"item-{index:06}", "amount": index} for index in range(1, row_count + 1)
+    ))
     blobs.values[(source_container, source_path)] = {
         "bytes": source_text.getvalue().encode("utf-8"), "etag": "source-blob-1", "metadata": {},
     }
@@ -228,8 +242,8 @@ def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source
             commit_generated_chat_artifact_publication_for_user=publish,
             upload_generated_analysis_artifact_stream_for_user=publish,
         ),
-        "functions_documents": _module(
-            "functions_documents",
+        "functions_document_locations": _module(
+            "functions_document_locations",
             get_document_blob_storage_info=lambda value, **kwargs: (value["blob_container"], value["blob_path"]),
         ),
         "functions_model_endpoint_runtime": _module(
@@ -284,6 +298,7 @@ def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source
                 for identifier in kwargs["document_ids"]
             ])
             service = importlib.import_module("functions_native_tabular_compute")
+            callback = importlib.import_module("functions_native_tabular_compute_callback")
             results = importlib.import_module("functions_native_analysis_results")
             planner = importlib.import_module("functions_tabular_orchestration")
             engine = importlib.import_module("functions_tabular_generated_exports")
@@ -295,7 +310,7 @@ def native_runtime(monkeypatch, row_count=25, scope="personal", filename="source
                 active_public_workspace_ids=[scope_id] if scope == "public" else [],
             )
             yield SimpleNamespace(
-                service=service, results=results, planner=planner, engine=engine,
+                service=service, callback=callback, results=results, planner=planner, engine=engine,
                 producer=producer, source_manifest=source_manifest, document=document, state=state,
                 settings=settings, jobs=jobs, parents=parents, conversations=conversations,
                 blobs=blobs, publications=publications, patcher=patcher, screening=screening,
@@ -346,7 +361,7 @@ def compute_plan(runtime, *, durable=False, query="index == index"):
 
 
 def submit(runtime, plan, **factory_options):
-    callback = runtime.service.build_native_tabular_compute_callback(
+    callback = runtime.callback.build_native_tabular_compute_callback(
         user_id=USER, conversation_id=CONVERSATION, producer=runtime.producer,
         source_manifest=runtime.source_manifest, gpt_model="gpt-4o", settings=runtime.settings,
         **factory_options,
@@ -570,7 +585,7 @@ def test_partial_or_corrupted_outputs_are_not_complete_results(monkeypatch):
 def test_unsupported_selection_and_missing_callbacks_fail_before_work(monkeypatch):
     with native_runtime(monkeypatch) as runtime:
         with pytest.raises(runtime.service.NativeTabularComputeError) as error:
-            runtime.service.build_native_tabular_compute_callback(
+            runtime.callback.build_native_tabular_compute_callback(
                 user_id=USER, conversation_id=CONVERSATION, producer=runtime.producer,
                 source_manifest=runtime.source_manifest * 2, gpt_model="gpt-4o", settings=runtime.settings,
             )
@@ -878,7 +893,7 @@ def test_stale_workers_cannot_checkpoint_or_resurrect_results(monkeypatch, chang
 def test_planner_callback_runs_computation_and_does_not_accept_a_preview(monkeypatch):
     with native_runtime(monkeypatch) as runtime:
         plan = compute_plan(runtime)
-        callback = runtime.service.build_native_tabular_compute_callback(
+        callback = runtime.callback.build_native_tabular_compute_callback(
             user_id=USER, conversation_id=CONVERSATION, producer=runtime.producer,
             source_manifest=runtime.source_manifest, gpt_model="gpt-4o", settings=runtime.settings,
         )

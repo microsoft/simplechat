@@ -12,7 +12,7 @@ import re
 from functools import lru_cache
 from typing import Any, Optional
 
-from functions_export_visuals import (
+from functions_export_visual_markup import (
     EXPORT_VISUAL_ASSET_MAX_BYTES,
     EXPORT_VISUAL_KIND_MATH,
     build_export_visual_html,

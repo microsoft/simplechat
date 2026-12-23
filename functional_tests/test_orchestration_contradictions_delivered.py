@@ -2,7 +2,7 @@
 # test_orchestration_contradictions_delivered.py
 """
 Functional test for answers delivered with the differences their final check found.
-Version: 1.0.132
+Version: 1.0.262
 Implemented in: 1.0.83
 
 This test ensures, with cases built from the answers of test run 18, that:
@@ -52,6 +52,13 @@ SOURCES = {"knowledge_basis": "sources"}
 REQUEST = "Check the answer against what it was written from."
 
 
+def _asks_awaits(response_format):
+    """Whether an evidence call asks which later step a verdict rests on (from 1.0.147): one
+    that holds the run's record while a step of it runs after the answer step."""
+    schema = ((response_format or {}).get("json_schema") or {}).get("schema") or {}
+    return "awaits" in ((schema.get("$defs") or {}).get("verdict") or {}).get("properties", {})
+
+
 class Checker:
     """The claim check's own model, answering each call from what a test gives it.
 
@@ -84,7 +91,11 @@ class Checker:
                 said = self.says.get(claim["id"], {})
                 piece = next((name for name in payload["evidence"] if name in said), "")
                 verdict, wording = said[piece] if piece else ("silent", "")
-                verdicts[claim["id"]] = {"verdict": verdict, "piece": piece, "wording": wording}
+                verdicts[claim["id"]] = {
+                    "verdict": verdict, "piece": piece, "wording": wording,
+                    # None of these verdicts rests on a step that runs after the answer step.
+                    **({"awaits": ""} if _asks_awaits(response_format) else {}),
+                }
             return json.dumps({"verdicts": verdicts})
         if stage == "completeness_claim_conclusions":
             return json.dumps({"conclusions": {
@@ -202,6 +213,16 @@ def _turn_models(harness, answers, roles=None, gaps=()):
                     "verdict": "contradicts" if against else "supports" if holds else "silent",
                     "piece": against or holds, "wording": stated if against else "",
                 }
+                if _asks_awaits(call.get("response_format")):
+                    # A statement about the run's work rests on the step that makes the file,
+                    # which runs after the answer step (from 1.0.147).
+                    later = [
+                        step["step_id"] for step in payload["evidence"][claims.RUN_RECORD_PIECE]["steps"]
+                        if step["state"] == claims.STATE_BEFORE_DELIVERY and step.get("makes_file")
+                    ]
+                    verdicts[claim["id"]]["awaits"] = (
+                        later[0] if later and claim["kind"] == claims.WORK and holds and not against else ""
+                    )
             return json.dumps({"verdicts": verdicts})
         return json.dumps({"conclusions": {
             entry["id"]: {"follows": True, "reason": ""} for entry in payload["conclusions"]
@@ -223,9 +244,10 @@ def _stored_steps(harness):
 
 
 def _check_on(harness):
+    # The test answers the check's calls itself, by the response format each asks for.
+    harness.claim_stand_in = False
     harness.settings.update({
         "enable_chat_orchestration_completeness_check": True,
-        completeness.CLAIM_CHECK_SETTING: True,
         # A step that fails its check is run again inside the run: nothing here may start that.
         "enable_chat_orchestration_reactive_loop": True,
     })
@@ -303,10 +325,11 @@ def test_a_statement_about_the_file_the_run_makes_is_checked_against_the_step_th
     ] == [
         ("notes", "completed", None, None),
         ("summary", "this_step", [{"piece": "notes"}], None),
-        ("export", "not_run_yet", [{"step_id": "summary", "output_name": "answer"}],
+        ("export", claims.STATE_BEFORE_DELIVERY, [{"step_id": "summary", "output_name": "answer"}],
          {"file_name": "export.md", "output_format": "md"}),
     ]
-    assert record["files"] == []
+    # The record lists the files the turn delivers: the one the next step makes, with that step.
+    assert record["files"] == [{"file_name": "export.md", "output_format": "md", "made_by": "export"}]
     # Every other claim is asked with the evidence, which never holds the run's record.
     for payload in asked:
         if payload is not work:
@@ -577,10 +600,10 @@ TRE_ANSWER = "All 20 records are matched. Reconciliation CSV: a 20-record reconc
 TRE_RECORD = {
     "record": "Every step of this run's approved plan, in order.",
     "steps": [
-        {"step_id": "reconcile", "capability_id": "tabular_analyze", "state": "completed", "delivers": []},
-        {"step_id": "answer", "capability_id": "compose", "state": "this_step", "delivers": [],
+        {"step_id": "reconcile", "capability_id": "tabular_analyze", "state": "completed"},
+        {"step_id": "answer", "capability_id": "compose", "state": "this_step",
          "reads": [{"piece": "register"}]},
-        {"step_id": "export", "capability_id": "render_file", "state": "not_run_yet", "delivers": [],
+        {"step_id": "export", "capability_id": "render_file", "state": claims.STATE_BEFORE_DELIVERY,
          "reads": [{"piece": "register"}], "makes_file": {"file_name": "register.csv", "output_format": "csv"}},
     ],
     "files": [],
@@ -611,17 +634,16 @@ def test_a_work_statement_is_asked_with_the_runs_record_and_the_results_the_step
     _requirements, record = _assess(checker, TRE_ANSWER, evidence=evidence, results=("register",))
     assert record["findings"] == []
     assert checker.stage("completeness_claim_evidence")[1]["evidence"] == {"register": REGISTER}
-    # Where the run's record says otherwise, the difference names the record.
+    # A contradiction that names no step and field of the record is one the record does not state
+    # (from 1.0.262): the statement is left unconfirmed, and no difference is shown.
     checker = Checker(roles, {
         "u1": {"register": ("supports", "")}, "u2": {claims.RUN_RECORD_PIECE: ("contradicts", "")},
     })
     requirements, _record = _assess(
         checker, TRE_ANSWER, evidence=evidence, run_record=TRE_RECORD, results=("register",),
     )
-    assert requirements["claims_hold"]["differences"] == [
-        'The answer says "Reconciliation CSV: a 20-record reconciliation register."; '
-        "this run's record shows otherwise.",
-    ]
+    assert "differences" not in requirements["claims_hold"]
+    assert requirements["claims_hold"]["shown"].startswith(claims.SHOWN_UNSUPPORTED_WORK)
     print("Test passed!")
 
 
@@ -661,9 +683,10 @@ def test_the_runs_record_names_what_each_step_reads_and_the_file_it_makes(initia
     ] == [
         ("reconcile", "completed", [{"piece": "prior"}], None),
         ("answer", "this_step", [{"piece": "register"}, {"piece": "prior"}], None),
-        ("export", "not_run_yet", [{"piece": "register"}], {"file_name": "register.csv", "output_format": "csv"}),
+        ("export", claims.STATE_BEFORE_DELIVERY, [{"piece": "register"}],
+         {"file_name": "register.csv", "output_format": "csv"}),
     ]
-    assert record["files"] == []
+    assert record["files"] == [{"file_name": "register.csv", "output_format": "csv", "made_by": "export"}]
     # Without the pieces, another step's output is named by that step and output, and a result an
     # earlier turn made is marked as one.
     record = composition._run_record(step, Context)

@@ -6,95 +6,52 @@ import ipaddress
 import json
 import os
 import re
-import time
 from urllib.parse import urlsplit
 import uuid
 
 import requests
 from azure.core.exceptions import AzureError
 from azure.identity import ClientSecretCredential
+from functions_web_iq_policy import (
+    WEB_IQ_ENDPOINT,
+    MEDIA_MODES,
+    WEB_IQ_PROVIDER_FAILURE_CODES,
+    WebIQError,
+    get_web_search_provider,
+    _bounded_integer,
+    get_web_iq_config,
+    web_iq_policy,
+)
+
+# The names other modules import from here, including those defined in functions_web_iq_policy.
+__all__ = [
+    "MEDIA_MODES",
+    "RESULT_FIELDS",
+    "RESULT_LIMITS",
+    "RESULT_PATHS",
+    "RESULT_TYPES",
+    "WEB_IQ_ENDPOINT",
+    "WEB_IQ_PROVIDER_FAILURE_CODES",
+    "WebIQError",
+    "_bounded_integer",
+    "available_web_iq_types",
+    "get_web_iq_config",
+    "get_web_search_provider",
+    "normalize_web_iq_response",
+    "resolve_web_iq_credentials",
+    "resolve_web_iq_types",
+    "search_web_iq",
+    "select_manual_web_iq_types",
+    "validate_web_iq_ready",
+    "web_iq_configuration_snapshot",
+    "web_iq_policy",
+]
 
 
-WEB_IQ_ENDPOINT = "https://api.microsoft.ai/v3"
 RESULT_TYPES = ("web", "news", "image", "video")
-MEDIA_MODES = ("off", "text_only", "with_media")
 RESULT_LIMITS = {"web": 50, "news": 20, "image": 30, "video": 30}
 RESULT_FIELDS = {"web": "webResults", "news": "newsResults", "image": "imageResults", "video": "videoResults"}
 RESULT_PATHS = {"web": "web", "news": "news", "image": "images", "video": "videos"}
-
-
-class WebIQError(ValueError):
-    """Stable, client-safe retrieval failure."""
-
-    def __init__(self, code, *, provider_status=None):
-        self.code = code
-        self.provider_status = provider_status
-        super().__init__(f"Web IQ is unavailable ({code}).")
-
-
-def get_web_search_provider(settings):
-    provider = settings.get("web_search_provider", "foundry")
-    if provider not in ("foundry", "web_iq"):
-        raise WebIQError("invalid_provider")
-    return provider
-
-
-def _bounded_integer(value, minimum, maximum, name):
-    if isinstance(value, bool):
-        raise WebIQError(f"invalid_{name}")
-    try:
-        number = int(value)
-    except (TypeError, ValueError):
-        raise WebIQError(f"invalid_{name}") from None
-    if str(number) != str(value) or not minimum <= number <= maximum:
-        raise WebIQError(f"invalid_{name}")
-    return number
-
-
-def get_web_iq_config(settings):
-    raw = settings.get("web_iq", {})
-    if not isinstance(raw, dict):
-        raise WebIQError("invalid_configuration")
-    config = {
-        "endpoint": raw.get("endpoint", WEB_IQ_ENDPOINT),
-        "authentication_type": raw.get("authentication_type", "key"),
-        "key": raw.get("key", ""),
-        "tenant_id": raw.get("tenant_id", ""),
-        "client_id": raw.get("client_id", ""),
-        "client_secret": raw.get("client_secret", ""),
-        "app_id": raw.get("app_id", ""),
-        "language": raw.get("language", "en"),
-        "region": raw.get("region", "US"),
-        "max_results": _bounded_integer(raw.get("max_results", 10), 1, 50, "max_results"),
-        "max_length": _bounded_integer(raw.get("max_length", 3000), 1, 3000, "max_length"),
-    }
-    # Credentials are never sent to an administrator-supplied host or redirect.
-    if config["endpoint"] != WEB_IQ_ENDPOINT:
-        raise WebIQError("invalid_endpoint")
-    if config["authentication_type"] not in ("key", "service_principal"):
-        raise WebIQError("invalid_authentication")
-    for name in ("language", "region"):
-        value = config[name]
-        if not isinstance(value, str) or len(value) != 2 or not value.isascii() or not value.isalpha():
-            raise WebIQError(f"invalid_{name}")
-    for name in ("key", "tenant_id", "client_id", "client_secret", "app_id"):
-        if not isinstance(config[name], str):
-            raise WebIQError("invalid_configuration")
-        config[name] = config[name].strip()
-    return config
-
-
-def web_iq_policy(settings):
-    modes = {}
-    for kind in ("image", "video"):
-        mode = settings.get(f"web_iq_{kind}_mode", "off")
-        if mode not in MEDIA_MODES:
-            raise WebIQError("invalid_media_policy")
-        modes[kind] = mode
-    news = settings.get("web_iq_news_enabled", False)
-    if not isinstance(news, bool):
-        raise WebIQError("invalid_news_policy")
-    return {"news": news, **modes}
 
 
 def available_web_iq_types(settings):
@@ -356,44 +313,43 @@ def search_web_iq(settings, query, result_types=None, cancel_requested=None,
                     body.update(contentFormat="passage", maxLength=config["max_length"])
                 if kind != "news":
                     body["safeSearch"] = "strict"
-                for attempt in range(2):
-                    try:
-                        awaiting = True
-                        response = session.post(f"{WEB_IQ_ENDPOINT}/search/{RESULT_PATHS[kind]}",
-                                                headers=headers, params=params, json=body, timeout=(5, 20),
-                                                allow_redirects=False, stream=True)
-                        awaiting = False
-                        with response:
-                            if response.status_code in (429, 503) and attempt == 0:
-                                retry_after = response.headers.get("Retry-After", "1")
-                                if not retry_after.isdigit() or int(retry_after) > 2:
-                                    raise WebIQError("provider_http_error", provider_status=response.status_code)
-                                retry_seconds = int(retry_after)
-                            elif response.status_code != 200:
-                                raise WebIQError("provider_http_error", provider_status=response.status_code)
-                            else:
-                                ran = True
-                                content = bytearray()
-                                for chunk in response.iter_content(chunk_size=65536):
-                                    if cancel_requested and cancel_requested():
-                                        raise InterruptedError("Web IQ search cancelled.")
-                                    content.extend(chunk)
-                                    if len(content) > 2_000_000:
-                                        raise WebIQError("response_limit_exceeded")
-                                try:
-                                    payload = json.loads(content)
-                                except (ValueError, UnicodeError):
-                                    raise WebIQError("invalid_response") from None
-                                break
-                    except requests.Timeout:
-                        raise WebIQError("provider_timeout") from None
-                    except requests.RequestException:
-                        raise WebIQError("connection_failed") from None
-                    deadline = time.monotonic() + retry_seconds
-                    while time.monotonic() < deadline:
-                        if cancel_requested and cancel_requested():
-                            raise InterruptedError("Web IQ search cancelled.")
-                        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
+                # A 429, a 503 or any other failure is raised with its typed facts, the wait
+                # the provider asked for among them. Whether and how long to wait is the
+                # provider-condition policy's to decide, for this search as for every
+                # outside call (from 1.0.162; before, a 429 or 503 that asked for at most
+                # two seconds was made again here once, and a longer wait was dropped).
+                try:
+                    awaiting = True
+                    response = session.post(f"{WEB_IQ_ENDPOINT}/search/{RESULT_PATHS[kind]}",
+                                            headers=headers, params=params, json=body, timeout=(5, 20),
+                                            allow_redirects=False, stream=True)
+                    awaiting = False
+                    with response:
+                        if response.status_code != 200:
+                            # Imported here: this module stays free of the application's
+                            # model endpoint modules until a search has actually failed.
+                            from functions_model_endpoint_diagnostics import retry_after_seconds_from_headers
+
+                            raise WebIQError(
+                                "provider_http_error", provider_status=response.status_code,
+                                retry_after_seconds=retry_after_seconds_from_headers(response.headers),
+                            )
+                        ran = True
+                        content = bytearray()
+                        for chunk in response.iter_content(chunk_size=65536):
+                            if cancel_requested and cancel_requested():
+                                raise InterruptedError("Web IQ search cancelled.")
+                            content.extend(chunk)
+                            if len(content) > 2_000_000:
+                                raise WebIQError("response_limit_exceeded")
+                        try:
+                            payload = json.loads(content)
+                        except (ValueError, UnicodeError):
+                            raise WebIQError("invalid_response") from None
+                except requests.Timeout:
+                    raise WebIQError("provider_timeout") from None
+                except requests.RequestException:
+                    raise WebIQError("connection_failed") from None
                 policy = web_iq_policy(settings)
                 found = normalize_web_iq_response(
                     payload, kind, mode=policy.get(kind, "text_only"),

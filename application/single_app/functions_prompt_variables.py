@@ -22,7 +22,7 @@ from functions_model_endpoint_runtime import (
     build_model_endpoint_sync_chat_client,
     resolve_model_endpoint_from_context,
 )
-from functions_orchestration_planner import resolve_planner_client
+from functions_orchestration_planner_client import resolve_planner_client
 from functions_prompt_metadata import parse_prompt_variable_keys as _declared_variable_keys
 from functions_public_workspaces import (
     find_public_workspace_by_id,

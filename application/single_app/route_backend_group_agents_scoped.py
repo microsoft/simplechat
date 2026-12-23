@@ -38,6 +38,15 @@ from route_backend_agents import _prepare_group_agent_payload
 from swagger_wrapper import swagger_route, get_auth_security
 
 
+# Names other modules take from this one, through `from route_backend_group_agents_scoped import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_group_agents_scoped",
+]
+
+
 def _group_agent_boundary(function):
     @wraps(function)
     def guarded(*args, **kwargs):

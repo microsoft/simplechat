@@ -49,6 +49,8 @@ EXACT_TABULAR_PROFILES = (EXACT_TABULAR_RECORDS_PROFILE, EXACT_TABULAR_WORKBOOK_
 # A file assembled again from the original files a document merge described and checked.
 ASSEMBLED_DOCUMENT_PROFILE = 'assembled_document_v1'
 DOCUMENT_TRANSFORM_PROFILE = DOCUMENT_TRANSFORM_SCHEMA_VERSION
+# Profiles that read workspace documents rather than the run's own results.
+WORKFLOW_FILE_DOCUMENT_PROFILES = (ASSEMBLED_DOCUMENT_PROFILE, DOCUMENT_TRANSFORM_PROFILE)
 EXACT_TABULAR_DEFAULT_SHEET_NAME = 'Sheet1'
 GENERATED_IMAGE_REFERENCE_PATTERN = r'^asset:[A-Za-z0-9][A-Za-z0-9._-]{0,127}$'
 _OPTION_SCHEMAS = {
@@ -333,6 +335,21 @@ def _input_schema(profile):
             record['additionalProperties'] = {'type': ['string', 'number', 'boolean', 'null']}
         return {'type': 'array', 'items': record}
     return {}
+
+
+def prepared_content_schema(output_format, profile):
+    """The schema a structured value prepared for this format and profile must meet (from 1.0.212).
+
+    The same schema the catalogue publishes as the profile's ``input_schema``, so a task that
+    writes content for a file is given the renderer's own schema, not a second grammar. ``{}``
+    is an open schema. Raises ``GeneratedFileExportError`` for a pair that does not read a
+    structured value.
+    """
+    entry = resolve_generated_file_export_format(
+        GeneratedFileExportRequest(output_format, profile), 'structured_value',
+    )
+    found = next(item for item in entry.profiles if item.profile == profile)
+    return _input_schema(found)
 
 
 def _office_limits_catalog():

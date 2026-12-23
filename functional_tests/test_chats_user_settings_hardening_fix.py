@@ -2,8 +2,9 @@
 # test_chats_user_settings_hardening_fix.py
 """
 Functional test for chats user settings hardening fix.
-Version: 0.238.025
+Version: 1.0.233
 Implemented in: 0.238.025
+1.0.233: the authentication stub supplies get_current_user_id.
 
 This test ensures that malformed user settings documents are safely normalized
 and do not crash the /chats page path that reads nested settings values.
@@ -22,8 +23,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'
 
 
 def _install_auth_stub():
+    # The session these tests build carries no user id, so the current user is None.
     sys.modules['functions_authentication'] = types.SimpleNamespace(
-        get_user_profile_image=lambda: None
+        get_current_user_id=lambda: None,
+        get_user_profile_image=lambda: None,
     )
 
 

@@ -27,6 +27,12 @@ catches errors keeps the latter scope around the entire source/model decision.
 ``public_document_payload(document)`` serializes already-authorized, current
 metadata. Held documents retain only identification and safe status fields.
 Neither a search projection nor a serialized payload is an authorization token.
+
+Two layers live here. Document authorization (``_authorize_document`` and the
+scope check) always runs. The screening checks (holds, release proofs, active
+units, screening generations) run only while ``screening_active()`` in
+``content_screening.contracts`` is True; while it is False a stored screening
+marker is ignored and no screening container or storage is read.
 """
 
 from collections.abc import Mapping
@@ -48,6 +54,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from requests.exceptions import ConnectionError as RequestsConnectionError, Timeout as RequestsTimeout
 from werkzeug.exceptions import HTTPException
 
+from content_screening import contracts as screening_contracts
 from content_screening.contracts import (
     SCREENING_FIELD,
     DocumentHeldError,
@@ -114,6 +121,18 @@ GENERATED_ARTIFACT_REQUEST_FIELDS = frozenset({
     "generated_artifact_requested_by_display_name", "generated_artifact_requested_at",
 })
 _SOURCE_AUTHORITY_SCOPE = ContextVar("content_screening_source_authority_scope", default=None)
+
+
+def _screened(document):
+    """True only for a screening-enrolled record while screening is active.
+
+    Every screening branch below keys on this, never on the stored marker alone,
+    so a marker left from before the release cleanup is inert.
+    """
+    return (
+        screening_contracts.screening_active()
+        and isinstance(document, Mapping) and SCREENING_FIELD in document
+    )
 
 
 @contextmanager
@@ -193,6 +212,8 @@ def _malformed_source_authority(reason):
 def _require_available_metadata(document):
     if not isinstance(document, Mapping):
         _malformed_source_authority("document_record_invalid")
+    if not screening_contracts.screening_active():
+        return
     invalid_available_marker = False
     if SCREENING_FIELD in document:
         marker = document.get(SCREENING_FIELD)
@@ -321,7 +342,7 @@ def _read_authorized_document(
         if not isinstance(document, Mapping) or str(document.get("id")) != str(document_id):
             _malformed_source_authority("document_record_invalid")
         _authorize_document(document, user_id, group_id, public_workspace_id, metadata_only=metadata_only)
-        if not metadata_only and SCREENING_FIELD in document:
+        if not metadata_only and _screened(document):
             _require_release_proof(document, config.cosmos_content_screening_container)
         if not metadata_only:
             assert_document_in_source_scope(document, user_id)
@@ -401,8 +422,17 @@ def document_provenance(document):
         "scope_type": scope,
         "scope_id": document.get("public_workspace_id") or document.get("group_id") or document.get("user_id"),
         "source_revision": str(document.get("version") or 1),
-        "generation": hash_payload(marker) if SCREENING_FIELD in document else None,
+        "generation": hash_payload(marker) if _screened(document) else None,
     }
+
+
+def _same_provenance(expected, current):
+    """Compare persisted provenance; a screening generation counts only while screening is active."""
+    expected = dict(expected)
+    if not screening_contracts.screening_active():
+        expected.pop("generation", None)
+        current = {key: value for key, value in current.items() if key != "generation"}
+    return expected == current
 
 
 def _revision_conflict(reason):
@@ -427,15 +457,15 @@ def _check_source_revision(source, document, *, cached=False):
     provenance = source.get(PROVENANCE_FIELD)
     if isinstance(provenance, Mapping):
         current = document_provenance(document)
-        if dict(provenance) != current:
+        if not _same_provenance(provenance, current):
             raise _revision_conflict(_provenance_conflict_reason(provenance, current))
         # Provenance already pins the source revision. A carrier's own
         # ``version`` key (for example a descriptor schema version) is not one.
         return
-    if SCREENING_FIELD in source:
+    if _screened(source):
         if document_provenance(source) != document_provenance(document):
             raise _revision_conflict("screened_record_changed")
-    elif cached and SCREENING_FIELD in document:
+    elif cached and _screened(document):
         # Pre-enrollment caches have no generation and cannot prove that their
         # snippets survived a remediation performed without a version bump.
         raise _revision_conflict("cached_evidence_unproven")
@@ -512,6 +542,8 @@ def assert_document_available(
 
 
 def _load_active_units(document, units_reader=None):
+    if not _screened(document):
+        raise DocumentHeldError()
     marker = document.get(SCREENING_FIELD) or {}
     reference = marker.get("canonical_ref")
     if not reference:
@@ -602,7 +634,7 @@ def filter_available_results(results, user_id=None, *, cached=False, metadata_re
                 continue
             _check_source_revision(result, document, cached=cached)
             checked = dict(result)
-            if SCREENING_FIELD in document:
+            if _screened(document):
                 if "chunk_text" in result:
                     if key not in active_units:
                         try:
@@ -679,7 +711,7 @@ def assert_document_chunks_available(
         purpose="chunks", metadata_reader=metadata_reader,
     )
     chunks = list(chunks or [])
-    units = _load_active_units(document, units_reader) if SCREENING_FIELD in document else None
+    units = _load_active_units(document, units_reader) if _screened(document) else None
     checked = []
     for chunk in chunks:
         _check_source_revision(chunk, document)
@@ -687,7 +719,7 @@ def assert_document_chunks_available(
             chunk = _checked_chunk_result(chunk, document, units)
         checked.append({**chunk, PROVENANCE_FIELD: document_provenance(document)})
     if (
-        SCREENING_FIELD in document and expected_chunk_count is not None
+        _screened(document) and expected_chunk_count is not None
         and len(checked) != int(expected_chunk_count)
     ):
         raise DocumentHeldError()
@@ -786,11 +818,15 @@ def assert_evidence_available(evidence, user_id=None, *, metadata_reader=None, c
             continue
         seen.add(key)
         document = assert_document_available(source, user_id=user_id, purpose="evidence", metadata_reader=metadata_reader)
-        if cached and SCREENING_FIELD in document and not isinstance(source.get(PROVENANCE_FIELD), Mapping):
+        if cached and _screened(document) and not isinstance(source.get(PROVENANCE_FIELD), Mapping):
             proofs = proven_sources.get(str(document.get("id")), [])
             current = document_provenance(document)
             reason = "cached_evidence_unproven" if not proofs else next(
-                (_provenance_conflict_reason(proof, current) for proof in proofs if dict(proof) != current), None,
+                (
+                    _provenance_conflict_reason(proof, current)
+                    for proof in proofs if not _same_provenance(proof, current)
+                ),
+                None,
             )
             if reason:
                 error = _revision_conflict(reason)
@@ -858,112 +894,6 @@ def _resolve_native_evidence(value, user_id, *, resolve_filename=False):
     return matches[0]
 
 
-def refresh_workspace_attachment(message, user_id=None):
-    """Replace workspace-backed history with only the currently admitted text."""
-    metadata = message.get("metadata") if isinstance(message.get("metadata"), Mapping) else {}
-    attachment = metadata.get("workspace_attachment") or {}
-    document_id = message.get("workspace_document_id") or (
-        attachment.get("document_id") if isinstance(attachment, Mapping) else None
-    )
-    if not document_id or message.get("role") not in {"file", "image"}:
-        return message
-    user_id = _current_user_id(user_id)
-    document = assert_document_available(document_id, user_id, purpose="history")
-    if SCREENING_FIELD not in document:
-        return message
-    helpers = import_module("functions_documents")
-    chunks = helpers.get_ordered_document_chunks(
-        document["id"], user_id=user_id, group_id=document.get("group_id"),
-        public_workspace_id=document.get("public_workspace_id"),
-    )
-    chunks = assert_document_chunks_available(chunks, document, user_id)
-    text = "\n\n".join(chunk.get("chunk_text", "") for chunk in chunks)
-    safe = {
-        key: deepcopy(message[key]) for key in (
-            "id", "conversation_id", "timestamp", "created_at", "updated_at",
-            "is_table", "active_thread", "thread_id",
-        ) if key in message
-    }
-    safe.update({
-        "role": "file", "content": "", "file_content": text, "extracted_text": text,
-        "filename": document.get("file_name"), "file_name": document.get("file_name"),
-        "workspace_document_id": document["id"], "file_content_source": "workspace",
-        "vision_analysis": {}, PROVENANCE_FIELD: document_provenance(document),
-        "metadata": {
-            **({"thread_info": deepcopy(metadata["thread_info"])} if "thread_info" in metadata else {}),
-            "workspace_attachment": {
-                "document_id": document["id"], "file_name": document.get("file_name"),
-                "scope": document_provenance(document)["scope_type"],
-                "group_id": document.get("group_id"),
-                "public_workspace_id": document.get("public_workspace_id"),
-                "status": document.get("status"), SCREENING_FIELD: public_screening_summary(document),
-                PROVENANCE_FIELD: document_provenance(document),
-            },
-        },
-    })
-    return safe
-
-
-def public_history_messages(messages, user_id=None):
-    """Return conversation history without rechecking where generated content came from.
-
-    Assistant and tool messages, and the citations stored with them, take their access
-    from the conversation the caller already authorized, so their sources are never
-    checked again. A file or image message backed by a workspace document is an input
-    read: only that message is replaced when the reader can no longer open the document
-    or it is held.
-    """
-    # This read boundary already has conversation authorization. Keep the chat
-    # adapter out of the document contracts' import/bootstrap dependency chain.
-    from functions_chat_content_checks import strip_private_chat_checks
-
-    user_id = _current_user_id(user_id)
-    safe_messages = []
-    flask = import_module("flask")
-    for message in messages or []:
-        if not isinstance(message, Mapping):
-            continue
-        request_context = flask.has_request_context()
-        previous_error = getattr(flask.g, "content_screening_error", None) if request_context else None
-        previous_sources = dict(getattr(flask.g, "content_screening_sources", {}) or {}) if request_context else {}
-        try:
-            if (message.get("metadata") or {}).get("content_moderation"):
-                from functions_chat_content_review import refresh_checked_message
-
-                message = refresh_checked_message(message)
-            refreshed = refresh_workspace_attachment(message, user_id)
-        except (ScreeningError, LookupError, PermissionError):
-            if request_context:
-                flask.g.content_screening_error = previous_error
-                flask.g.content_screening_sources = previous_sources
-            safe = {
-                key: deepcopy(message[key]) for key in (
-                    "id", "conversation_id", "role", "timestamp", "created_at", "updated_at",
-                    "workspace_document_id", "thread_id", "active_thread",
-                ) if key in message
-            }
-            safe.update({
-                "role": "file" if message.get("role") == "image" else message.get("role"),
-                "content": "Source content is unavailable pending document screening and review.",
-                "file_content": "", "extracted_text": "",
-                "agent_citations": [], "hybrid_citations": [], "web_search_citations": [],
-                "content_unavailable": True, "content_screening_error": "document_under_review",
-            })
-            safe_messages.append(safe)
-        else:
-            # Generated files keep their container checks (conversation, workflow or
-            # orchestration run) and lose only private storage bindings here; their
-            # source documents are not rechecked. Operational failures must escape
-            # rather than become an unrelated document-screening hold.
-            from functions_generated_artifact_sources import sanitize_generated_artifact_history
-
-            safe_messages.append(strip_private_chat_checks(
-                deepcopy(sanitize_generated_artifact_history(refreshed, user_id)),
-            ))
-    assert_current_request_sources_available(user_id)
-    return safe_messages
-
-
 def _content_screening_enabled(flask):
     """Read the admin toggle once per request; without Redis each settings read is a Cosmos read."""
     if flask.has_request_context():
@@ -1003,7 +933,7 @@ def assert_current_request_sources_available(user_id=None):
 
 
 def _recheck_request_sources(flask, sources, user_id):
-    if not _content_screening_enabled(flask):
+    if not screening_contracts.screening_active() or not _content_screening_enabled(flask):
         return
     for (actor_id, _scope, _scope_id, _document_id), source in list(sources.items()):
         assert_document_available(source, user_id=user_id or actor_id, purpose="model")
@@ -1146,13 +1076,15 @@ def is_public_document_field(key):
 
 
 def _with_origin_kind(payload, document):
-    origin_kind = import_module("functions_document_provenance").document_origin_kind(document)
+    origin_kind = import_module("functions_document_origin").document_origin_kind(document)
     if origin_kind is not None:
         payload["origin_kind"] = origin_kind
     return payload
 
 
 def _with_current_excel_metadata(payload, document):
+    # This rule holds while screening is withheld: it reads only the record, and a
+    # sanitized release's original metadata can describe content its file no longer has.
     metadata = payload.get("accessibility_metadata")
     marker = document.get(SCREENING_FIELD)
     if (
@@ -1172,7 +1104,7 @@ def _with_current_excel_metadata(payload, document):
 def public_document_payload(document):
     if not isinstance(document, Mapping):
         return {}
-    if SCREENING_FIELD not in document:
+    if not _screened(document):
         payload = _with_origin_kind({
             key: deepcopy(value) for key, value in document.items()
             if is_public_document_field(key)
@@ -1255,7 +1187,7 @@ def register_document_api_guards(
 ):
     """Protect ordinary classic/V2 document responses and mutation requests."""
     flask = import_module("flask")
-    provenance = import_module("functions_document_provenance")
+    provenance = import_module("functions_document_origin")
 
     @blueprint.before_request
     def reject_client_screening_state():
@@ -1327,7 +1259,7 @@ def reject_screening_fields(payload):
 
 
 def _active_blob_reference(document):
-    if SCREENING_FIELD in document:
+    if _screened(document):
         marker = document.get(SCREENING_FIELD) or {}
         active_blob = marker.get("active_blob")
         if not isinstance(active_blob, Mapping):
@@ -1341,7 +1273,7 @@ def _active_blob_reference(document):
         return str(container), str(path)
     # This raw location helper is also used by the scanner; only ordinary
     # callers come through this availability boundary.
-    helpers = import_module("functions_documents")
+    helpers = import_module("functions_document_locations")
     container, path = helpers.get_document_blob_storage_info(
         document, prefer_archived=document.get("is_current_version") is False,
     )
@@ -1378,7 +1310,7 @@ def _download_available_blob(container, path, document):
     )
     marker = document.get(SCREENING_FIELD) or {}
     active_blob = marker.get("active_blob") or {}
-    if SCREENING_FIELD in document:
+    if _screened(document):
         match_conditions = import_module("azure.core").MatchConditions
         return client.download_blob(
             etag=active_blob["etag"], match_condition=match_conditions.IfNotModified,
@@ -1407,7 +1339,7 @@ def read_available_document_bytes(
         failure = DocumentHeldError()
         _remember_screening_failure(failure)
         raise failure from error
-    if SCREENING_FIELD in document:
+    if _screened(document):
         expected_hash = document[SCREENING_FIELD]["active_blob"]["content_hash"]
         if not isinstance(content, bytes) or hashlib.sha256(content).hexdigest() != expected_hash:
             error = ScreeningConflictError()
@@ -1444,7 +1376,7 @@ def _resolve_blob_document(container_name, blob_name, user_id):
         conversation = config.cosmos_conversations_container.read_item(
             item=conversation_id, partition_key=conversation_id,
         )
-        import_module("functions_collaboration").build_conversation_participation_context(user_id, conversation)
+        import_module("functions_collaboration_participation").build_conversation_participation_context(user_id, conversation)
         if "/generated/tabular_runs/" in str(blob_name):
             raise DocumentHeldError()
         messages = list(config.cosmos_messages_container.query_items(
@@ -1523,7 +1455,7 @@ def _blob_location_owner(rows, blob_name, scope_field):
     for row in rows:
         if not isinstance(row, Mapping) or not row.get("id"):
             continue
-        marker = row.get(SCREENING_FIELD)
+        marker = row.get(SCREENING_FIELD) if _screened(row) else None
         active_blob = marker.get("active_blob") if isinstance(marker, Mapping) else None
         active_path = active_blob.get("path") if isinstance(active_blob, Mapping) else None
         if blob_name in (row.get("blob_path"), active_path):
@@ -1567,7 +1499,7 @@ def assert_blob_available(
         return None
     try:
         _require_available_metadata(document)
-        if SCREENING_FIELD in document:
+        if _screened(document):
             if _active_blob_reference(document) != (container_name, blob_name):
                 raise DocumentHeldError()
     except (DocumentHeldError, ScreeningConflictError) as error:
@@ -1596,6 +1528,6 @@ def resolve_available_blob_location(container_name, blob_name, user_id=None):
     if document is None:
         return container_name, blob_name
     document = assert_document_available(document, user_id=user_id, purpose="native")
-    if SCREENING_FIELD in document:
+    if _screened(document):
         return _active_blob_reference(document)
     return container_name, blob_name

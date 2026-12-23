@@ -1,7 +1,7 @@
 # test_v2_prompt_composer_card.py
 """
 Functional test for the attached-prompt card in the V2 composer.
-Version: 0.261.539
+Version: 1.0.337
 Implemented in: 0.261.092
 Controlled shared editor implemented in: 0.261.096
 Frozen prompt snapshots implemented in: 0.261.096
@@ -86,7 +86,7 @@ def test_the_prompt_is_attached_rather_than_pasted():
     draft = _strip_comments(_read(COMPOSER_DRAFT_TS))
     # d71501fcf keeps one draft per conversation in useComposerAttachmentDraft, so a draft
     # cannot follow the reader into another conversation; it is still one complete draft.
-    assert "draft, setDraft, setDocumentSearch, recoverDraft } = useComposerAttachmentDraft(" in composer, (
+    assert "draft, setDraft, setDocumentSearch, recoverDraft, restoreUntouchedDraft } = useComposerAttachmentDraft(" in composer, (
         "the main composer must own its complete controlled draft"
     )
     owned = _read(V2_SRC / "lib" / "composerAttachmentDrafts.ts")

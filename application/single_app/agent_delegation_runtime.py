@@ -1,20 +1,20 @@
 # agent_delegation_runtime.py
 """Isolated asynchronous agent calls.
 
-Version: 0.261.270
+Version: 1.0.178
 Implemented in: 0.261.093
 Optional step scope entered inside the agent's bridge in: 0.261.270
+Kernel build timing record (`Agent kernel built.`) in: 1.0.178
 
 Provider and loader imports are deliberately lazy: plugin discovery imports the
 Call agent class before the application's Semantic Kernel loader is initialized.
 """
 
 import asyncio
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 import contextvars
 from copy import deepcopy
 from dataclasses import replace
-import functools
 import inspect
 import json
 import time
@@ -31,116 +31,19 @@ from agent_execution_context import (
     capture_execution_identity,
     current_agent_execution,
 )
+from agent_usage_tracking import _identity_with_usage_workspace, agent_usage_attempt
 from functions_agent_delegation import (
     agent_authentication_url, agent_reference, resolve_delegation_agent, resolve_delegation_call,
 )
 from functions_appinsights import log_event
 from functions_orchestration_invocation_capture import require_invocation_capture
-from runtime_usage import exception_outcome
-from action_usage import action_usage_identity, current_action_usage_identity
 
 
 MAX_DELEGATION_DEPTH = 3
 DELEGATION_TIMEOUT_SECONDS = 120
 CANCELLATION_POLL_SECONDS = 0.1
-_legacy_group_chat_identity = contextvars.ContextVar("legacy_group_chat_usage_identity", default=None)
-
-
-@contextmanager
-def legacy_group_chat_usage(user_id, conversation_id, *, usage_workspace=None, agent=None):
-    """The Classic global orchestrator runs SDK actors outside AgentExecution."""
-    identity = _identity_with_usage_workspace(capture_execution_identity(user_id, conversation_id), usage_workspace)
-    token = _legacy_group_chat_identity.set(identity)
-    outcome_state = {}
-    try:
-        with action_usage_identity(
-            user_id, conversation_id=conversation_id or "", workspace_type=identity.workspace_type,
-            group_id=identity.group_id, public_workspace_id=identity.public_workspace_id,
-        ), (
-            agent_usage_attempt(agent, {
-                "id": agent.id, "name": agent.name, "scope_type": "global", "scope_id": "global",
-            }, identity, outcome_state=outcome_state) if agent is not None else nullcontext()
-        ):
-            yield outcome_state
-    finally:
-        _legacy_group_chat_identity.reset(token)
-
-
-def track_legacy_group_chat_agent(method):
-    """Track only legacy global SDK members, never duplicate the scoped facade."""
-    def attempt(agent):
-        identity = _legacy_group_chat_identity.get()
-        if identity is None or current_agent_execution() is not None:
-            return nullcontext()
-        return agent_usage_attempt(agent, {
-            "id": agent.id, "name": agent.name, "scope_type": "global", "scope_id": "global",
-        }, identity)
-
-    if inspect.isasyncgenfunction(method):
-        @functools.wraps(method)
-        async def stream(agent, *args, **kwargs):
-            with attempt(agent):
-                result = method(agent, *args, **kwargs)
-                try:
-                    async for item in result:
-                        yield item
-                finally:
-                    await result.aclose()
-        return stream
-
-    @functools.wraps(method)
-    async def invoke(agent, *args, **kwargs):
-        with attempt(agent):
-            return await method(agent, *args, **kwargs)
-    return invoke
-
-
-@contextmanager
-def agent_usage_attempt(agent, reference, identity, *, outcome_state=None):
-    """Track execution, not response persistence; each retry receives a fresh ID."""
-    started = time.perf_counter()
-    attempt_id = str(uuid.uuid4())
-    outcome = "succeeded"
-    try:
-        yield
-    except BaseException as error:
-        outcome = exception_outcome(error)
-        raise
-    finally:
-        if outcome == "succeeded" and outcome_state:
-            outcome = outcome_state.get("outcome", outcome)
-        # Logging owns initialized storage; importing it at discovery time causes bootstrap cycles.
-        from functions_activity_logging import log_agent_run
-
-        metadata = reference if isinstance(reference, dict) else {}
-        scope = metadata.get("scope_type") or (
-            "global" if metadata.get("is_global") else "group" if metadata.get("is_group") else "personal"
-        )
-        scope_id = metadata.get("scope_id") or metadata.get("group_id") or (
-            "global" if scope == "global" else metadata.get("user_id") or identity.user_id
-        )
-        get_field = agent.get if isinstance(agent, dict) else lambda key, default=None: getattr(agent, key, default)
-        workflow_context = current_action_usage_identity()
-        log_agent_run(
-            user_id=identity.user_id,
-            agent_id=metadata.get("id") or get_field("id"),
-            agent_name=get_field("name") or metadata.get("name") or "",
-            agent_display_name=get_field("display_name") or metadata.get("display_name"),
-            scope=scope, scope_id=scope_id,
-            group_id=scope_id if scope == "group" else None,
-            conversation_id=identity.conversation_id,
-            model=get_field("deployment_name"),
-            agent_catalog_key=metadata.get("catalog_key"),
-            agent_type=get_field("agent_type") or metadata.get("agent_type") or "local",
-            attempt_id=attempt_id, outcome=outcome,
-            duration_ms=(time.perf_counter() - started) * 1000,
-            workflow_id=workflow_context.get("workflow_id", ""),
-            run_id=workflow_context.get("run_id", ""),
-            trigger_type=workflow_context.get("trigger_type", ""),
-            workspace_type=workflow_context.get("workspace_type") or identity.workspace_type,
-            workspace_group_id=workflow_context.get("group_id") or identity.group_id,
-            workspace_public_workspace_id=workflow_context.get("public_workspace_id") or identity.public_workspace_id,
-        )
+# How many of a turn's own files a question's continuation keeps (from 1.0.194).
+TURN_OUTPUT_LIMIT = 10
 
 
 def _agent_key(agent, user_id):
@@ -255,13 +158,16 @@ async def close_agent_resources(kernel):
 
 
 def _build_local_agent(target, settings, *, construction_profile="agent-core"):
-    from semantic_kernel import Kernel
+    from functions_orchestration_step_kernel import StepKernel
     from semantic_kernel_loader import load_agent_core_plugins, load_single_agent_for_kernel
 
     frame = current_agent_execution()
     capture_kwargs = {"invocation_capture": frame.invocation_capture} if frame.invocation_capture is not None else {}
-    kernel = Kernel()
+    started = time.perf_counter()
+    # The plain kernel outside an orchestration step.
+    kernel = StepKernel()
     load_agent_core_plugins(kernel, settings, construction_profile=construction_profile, **capture_kwargs)
+    core_seconds = time.perf_counter() - started
     kernel, agents = load_single_agent_for_kernel(
         kernel, deepcopy(target), settings, SimpleNamespace(),
         mode_label="group" if target.get("is_group") else "global" if target.get("is_global") else "per-user",
@@ -273,7 +179,25 @@ def _build_local_agent(target, settings, *, construction_profile="agent-core"):
     agent = (agents or {}).get(target.get("name"))
     if kernel is None or agent is None:
         raise AgentDelegationError("The configured agent could not be initialized.")
+    _log_kernel_built(kernel, construction_profile, frame, core_seconds, time.perf_counter() - started)
     return kernel, agent
+
+
+def _log_kernel_built(kernel, construction_profile, frame, core_seconds, build_seconds):
+    """One record per kernel an agent call builds, with how long the build took (from 1.0.178).
+
+    Every agent call builds its kernel from scratch; there is no cache of a loaded agent. This
+    record is how that cost is measured through the application: ``build_seconds`` is the
+    whole build, ``core_plugin_seconds`` the shared core plugins inside it. It carries no
+    agent name, user or conversation id.
+    """
+    log_event("[AGENT_DELEGATION] Agent kernel built.", extra={
+        "build_seconds": round(build_seconds, 3),
+        "core_plugin_seconds": round(core_seconds, 3),
+        "construction_profile": construction_profile,
+        "plugin_count": len(getattr(kernel, "plugins", None) or {}),
+        "delegation_depth": getattr(frame, "depth", 0),
+    })
 
 
 def _prepare_captured_agent(reference, settings, identity, capture):
@@ -324,6 +248,34 @@ def _observed_usage(result=None, kernel=None):
     if "total_tokens" not in observed and "prompt_tokens" in observed and "completion_tokens" in observed:
         observed["total_tokens"] = observed["prompt_tokens"] + observed["completion_tokens"]
     return observed or None
+
+
+def finish_reason(result):
+    """The provider's closed code for how a model response ended, or ``None`` (from 1.0.160).
+
+    ``stop``, ``length``, ``content_filter`` and the like, read from the response's typed field.
+    In run 21 (NASA-02 turn 3) a form's continuation made one model call that returned no text
+    and no tool call, and the records could not say why: the finish reason was not kept.
+    """
+    reason = getattr(result, "finish_reason", None)
+    reason = getattr(reason, "value", reason)
+    return reason if isinstance(reason, str) and reason else None
+
+
+def reply_end_facts(result=None, usage=None, reason=None):
+    """How the model's last response ended, for the record of a reply with no text.
+
+    Typed values only: the finish reason, the size of what the model generated (hidden reasoning
+    included, in the provider's units) and how many content items the response held. ``None``
+    where the response did not carry one.
+    """
+    observed = usage if isinstance(usage, dict) else _observed_usage(result) or {}
+    items = getattr(result, "items", None)
+    return {
+        "finish_reason": reason or finish_reason(result),
+        "reply_completion_size": observed.get("completion_tokens"),
+        "reply_item_count": len(items) if isinstance(items, list) else None,
+    }
 
 
 def delegation_usage(budget, excluded_ids=()):
@@ -381,7 +333,7 @@ async def _target_messages(target, task, context, frame, settings):
     if filters and filters.get("has_workspace_knowledge"):
         # Reuse chat's assigned-knowledge retrieval/citation seam, not a second
         # search implementation. This import is not used for authorization.
-        from route_backend_chats import _build_assigned_knowledge_reference_context
+        from functions_assigned_knowledge_context import _build_assigned_knowledge_reference_context
 
         knowledge = _build_assigned_knowledge_reference_context(filters, query=task, user_id=frame.identity.user_id)
         if knowledge.get("context_block"):
@@ -445,11 +397,20 @@ async def _execute_prepared_target(target, task, context, frame, settings, agent
             if agent_type == "local":
                 kernel, agent = _build_local_agent(target, settings)
                 from functions_orchestration_operations import (
-                    current_operation_journal, integration_inputs_require_budget, require_integration_model_budget,
+                    integration_inputs_require_budget, require_integration_model_budget,
                 )
                 from semantic_kernel.filters import FilterTypes
+                from functions_action_credential_continuation import install_credential_filters, invoke_credential_agent
+                from functions_action_credentials import _continuation
+                from functions_operation_journal_context import current_operation_journal, current_step_calls
 
-                journal = current_operation_journal()
+                journal, step_calls = current_operation_journal(), current_step_calls()
+                if (journal is not None or step_calls is not None) and _continuation.get():
+                    # Before the journal's filter, so a wait is recorded with its call and no later
+                    # call of the batch is claimed (from 1.0.269).
+                    install_credential_filters(kernel)
+                if step_calls is not None:
+                    kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, step_calls.function_filter)
                 if journal is not None:
                     kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, journal.function_filter)
                 if integration_inputs_require_budget():
@@ -458,8 +419,6 @@ async def _execute_prepared_target(target, task, context, frame, settings, agent
                         [metadata.model_dump(mode="json") for metadata in kernel.get_full_list_of_function_metadata()],
                     )
                 _check_cancelled(frame)
-                from functions_action_credential_continuation import invoke_credential_agent
-
                 result = await invoke_credential_agent(agent, messages)
                 if journal is not None:
                     journal.require_valid()
@@ -633,7 +592,9 @@ class AgentExecution:
     """Request-owned facade, preserving the visible parent agent and retry budget."""
 
     def __init__(self, agent, reference, *, identity, settings, cancel_requested=None, budget=None, prevent_replay=False,
-                 web_result_count=None, owed_file_format=None, knowledge_result_count=None):
+                 web_result_count=None, owed_file_format=None, knowledge_result_count=None,
+                 turn_request=None, turn_citations=None, turn_outputs=None, earlier_turn_results=None,
+                 request_intent=None):
         self.agent = agent
         self.reference = deepcopy(reference)
         self.identity = identity
@@ -646,8 +607,30 @@ class AgentExecution:
         # the agent's assigned knowledge).
         self.web_result_count = web_result_count if type(web_result_count) is int else None
         self.owed_file_format = str(owed_file_format or "").strip().lower() or None
+        # The turn's request-intent record (from 1.0.332): kept with a question the agent asks,
+        # so the form's continuation owes the files the turn owed.
+        self.request_intent = deepcopy(request_intent) if isinstance(request_intent, dict) else None
+        # The earlier turns' action results, each call marked with its turn (from 1.0.319): kept
+        # with the invocation when a file is owed, so the agent may name one for the file.
+        self.earlier_turn_results = [
+            deepcopy(result) for result in earlier_turn_results or [] if isinstance(result, dict)
+        ]
         self.knowledge_result_count = knowledge_result_count if type(knowledge_result_count) is int else None
+        # The request the person's turn makes, as the page sent it (from 1.0.160): the agent's
+        # own Document Search action is run for it before the agent answers, when the chat's
+        # search gave the agent no document results (functions_agent_source_search).
+        self.turn_request = turn_request if isinstance(turn_request, str) and turn_request.strip() else None
+        # The files the turn's own steps made or queued before the agent ran (from 1.0.194): kept
+        # with a question the agent asks, so the reply written after the answer counts them.
+        self.turn_outputs = turn_outputs if isinstance(turn_outputs, list) else None
+        # What the turn gathered before the agent ran, as citations (from 1.0.160): kept on the
+        # turn's budget, so a question the agent asks keeps them for its continuation.
+        if turn_citations:
+            self.budget.keep_turn_citations(turn_citations)
         self.last_usage = None
+        # The provider's finish reason for the model's last response in the last run, when a
+        # response carried one (from 1.0.160): recorded with a reply that has no text.
+        self.last_finish_reason = None
         # The record of the extra round given after a refused call in the last run (from
         # 1.0.102); the chat turn stores last_run_metadata in its message's agent_runtime.
         self._refusal_round_records = []
@@ -697,6 +680,7 @@ class AgentExecution:
             raise AgentDelegationError("This agent turn cannot be replayed after a delegated action.")
         self._invocations += 1
         self.last_usage = None
+        self.last_finish_reason = None
         self._refusal_round_records = []
         frame = self._frame()
         kernel = None
@@ -750,10 +734,21 @@ class AgentExecution:
                 # Kept with a question the agent asks, so the form's continuation has them too.
                 if self.web_result_count is not None:
                     descriptor["web_result_count"] = self.web_result_count
+                if self.request_intent:
+                    descriptor["request_intent"] = deepcopy(self.request_intent)
                 if self.owed_file_format and kernel is not None:
                     descriptor["owed_file_format"] = self.owed_file_format
+                    if self.earlier_turn_results:
+                        descriptor["earlier_turn_results"] = deepcopy(self.earlier_turn_results)
                 if self.knowledge_result_count is not None:
                     descriptor["knowledge_result_count"] = self.knowledge_result_count
+                if self.turn_request is not None:
+                    descriptor["turn_request"] = self.turn_request
+                if self.turn_outputs:
+                    descriptor["turn_outputs"] = [
+                        deepcopy(output) for output in self.turn_outputs[:TURN_OUTPUT_LIMIT]
+                        if isinstance(output, dict)
+                    ]
             if frame.identity.supports_user_input:
                 descriptor = {**descriptor, "user_input_enabled": True}
             if streaming:
@@ -774,6 +769,7 @@ class AgentExecution:
                     observed_usage = _observed_usage(result)
                     if observed_usage is not None:
                         self.last_usage = observed_usage
+                    self.last_finish_reason = finish_reason(result) or self.last_finish_reason
                     # Callers may resume this generator from a different asyncio
                     # Task for each token. Never retain this frame's ContextVar
                     # token across the yield; the inner stream keeps stream_context.
@@ -784,6 +780,7 @@ class AgentExecution:
                 ):
                     result = await await_agent_operation(invoke_credential_agent(selected, messages, **kwargs), frame)
                     self.last_usage = _observed_usage(result, kernel or getattr(selected, "kernel", None))
+                    self.last_finish_reason = finish_reason(result)
                 yield result
         finally:
             with agent_execution(frame):
@@ -842,19 +839,6 @@ class _TrackedExternalAgent:
                 await stream.aclose()
 
 
-def _identity_with_usage_workspace(identity, workspace):
-    if not isinstance(workspace, dict):
-        return identity
-    scope = workspace.get("scope")
-    if scope not in {"personal", "group", "public"}:
-        return identity
-    return replace(
-        identity, workspace_type=scope,
-        group_id=(workspace.get("id") or "") if scope == "group" else "",
-        public_workspace_id=(workspace.get("id") or "") if scope == "public" else "",
-    )
-
-
 def conversation_usage_workspace(conversation):
     """Project workspace metadata from an already-authorized conversation, not retrieval preferences."""
     if not isinstance(conversation, dict):
@@ -873,7 +857,8 @@ def conversation_usage_workspace(conversation):
 def prepare_agent_execution(agent, reference, *, user_id, settings, conversation_id=None,
                             cancel_requested=None, budget=None, identity=None, prevent_replay=False,
                             usage_workspace=None, web_result_count=None, owed_file_format=None,
-                            knowledge_result_count=None):
+                            knowledge_result_count=None, turn_request=None, turn_citations=None,
+                            turn_outputs=None, earlier_turn_results=None, request_intent=None):
     from functions_workflow_loop_runners import assert_workflow_loop_agent_type
 
     assert_workflow_loop_agent_type(getattr(agent, "agent_type", "local"))
@@ -884,7 +869,10 @@ def prepare_agent_execution(agent, reference, *, user_id, settings, conversation
     return AgentExecution(agent, reference, identity=identity, settings=settings,
                           cancel_requested=cancel_requested, budget=budget, prevent_replay=prevent_replay,
                           web_result_count=web_result_count, owed_file_format=owed_file_format,
-                          knowledge_result_count=knowledge_result_count)
+                          knowledge_result_count=knowledge_result_count,
+                          turn_request=turn_request, turn_citations=turn_citations,
+                          turn_outputs=turn_outputs, earlier_turn_results=earlier_turn_results,
+                          request_intent=request_intent)
 
 
 async def invoke_scoped_agent(

@@ -1,7 +1,7 @@
 # route_backend_thoughts.py
 
 from flask import request, jsonify
-from config import CosmosResourceNotFoundError
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_authentication import login_required, user_required, get_current_user_id
 from functions_collaboration import (
     assert_user_can_view_collaboration_conversation,

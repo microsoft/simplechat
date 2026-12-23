@@ -25,6 +25,7 @@ from azure.core.exceptions import AzureError
 from azure.cosmos._cosmos_responses import CosmosDict
 import pytest
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -47,7 +48,7 @@ def test_chat_stream_stop_control_wiring() -> None:
     """Validate backend, collaboration, frontend, docs, and version wiring."""
     print("Testing chat stream stop control wiring...")
 
-    route_content = read_text("application/single_app/route_backend_chats.py")
+    route_content = CHAT_SOURCES.read_text(encoding="utf-8")
     collaboration_content = read_text("application/single_app/route_backend_collaboration.py")
     streaming_content = read_text("application/single_app/static/js/chat/chat-streaming.js")
     collaboration_js_content = read_text("application/single_app/static/js/chat/chat-collaboration.js")
@@ -313,7 +314,7 @@ def test_real_background_publisher_serializes_terminal_frames_with_durable_decis
     monkeypatch.setattr(world.chats, "m365_action_card_events", lambda *args, **kwargs: nullcontext())
     monkeypatch.setattr(world.chats, "_attach_request_m365_pending_action_cards", lambda payload, *args: payload)
     monkeypatch.setattr(world.chats, "complete_m365_request", lambda **kwargs: None)
-    monkeypatch.setattr(world.chats, "log_chat_execution_outcome", lambda **kwargs: None)
+    monkeypatch.setattr(world.streams, "log_chat_execution_outcome", lambda **kwargs: None)
     monkeypatch.setattr(world.chats, "_release_chat_destination_lease", lambda *args, **kwargs: None)
     session = world.chats.CHAT_STREAM_REGISTRY.start_session(
         "owner", "chat", submission_id="submission-a", attempt_store=store,
@@ -676,7 +677,7 @@ def test_real_stream_route_honors_stop_at_admission_and_dispatch_barriers(
     monkeypatch.setattr(chats, "m365_action_card_events", lambda *args, **kwargs: nullcontext())
     monkeypatch.setattr(chats, "_attach_request_m365_pending_action_cards", lambda payload, *args: payload)
     monkeypatch.setattr(chats, "complete_m365_request", lambda **kwargs: None)
-    monkeypatch.setattr(chats, "log_chat_execution_outcome", lambda **kwargs: None)
+    monkeypatch.setattr(stop_world.streams, "log_chat_execution_outcome", lambda **kwargs: None)
     monkeypatch.setattr(chats, "initialize_m365_chat_context",
                         lambda *args, **kwargs: pytest.fail("A canceled attempt must not enter producer preparation"))
 
@@ -788,17 +789,17 @@ def test_chat_metadata_owners_consume_installed_sdk_points(stop_world):
     assert type(saved) is CosmosDict and saved["_etag"]
     info, thread, _previous = world.chats._get_user_message_image_context("chat", "question-a")
     assert info == {"user_id": "owner"} and thread == "thread-a"
-    response = world.chats._load_user_message_response_context("chat", "question-a")
+    response = world.chats._user_message_response_context(world.messages.read_item("question-a", "chat"))
     assert response["thread_id"] == "thread-a" and response["user_info"]["user_id"] == "owner"
     world.messages.create_item(world.reply)
     originating = world.retry.retry_source_user(
         world.messages, world.messages.read_item("reply-a", "chat"),
     )
     assert type(originating) is dict and originating["id"] == "question-a"
-    conversation, context = world.chats._resolve_authorized_conversation_context("owner", "chat")
+    conversation, context = world.access._resolve_authorized_conversation_context("owner", "chat")
     assert type(conversation) is CosmosDict and context["is_owner"] is True
     with pytest.raises(PermissionError):
-        world.chats._resolve_authorized_conversation_context("other", "chat")
+        world.access._resolve_authorized_conversation_context("other", "chat")
 
 
 def test_chat_query_and_citation_owners_keep_plain_query_rows(stop_world, monkeypatch):
@@ -825,7 +826,8 @@ def test_chat_query_and_citation_owners_keep_plain_query_rows(stop_world, monkey
     })
     monkeypatch.setattr(world.chats, "cosmos_user_documents_container", documents)
     monkeypatch.setattr(world.chats, "assert_document_available", lambda row, **kwargs: row)
-    catalog = world.chats._build_tabular_related_document_catalog("owner", "workspace")
+    monkeypatch.setattr(world.related, "cosmos_user_documents_container", documents)
+    catalog = world.related._build_tabular_related_document_catalog("owner", "workspace")
     assert catalog["documents"][0]["document_id"] == "data"
     selected = world.chats._resolve_chat_selected_document_metadata("data", user_id="owner")
     assert selected["file_name"] == "report.pdf" and selected["source_hint"] == "workspace"
@@ -1218,8 +1220,8 @@ def test_shared_metadata_write_owners_ignore_sdk_write_responses(stop_world, mon
 def test_chat_creation_and_blocked_input_owners_discard_sdk_write_documents(stop_world, monkeypatch):
     world = stop_world
     from functions_chat_content_checks import ChatContentDecision
-    monkeypatch.setattr(world.chats, "log_conversation_creation", lambda **kwargs: None)
-    monkeypatch.setattr(world.chats, "invalidate_conversation_cache_for_item", lambda *a, **k: None)
+    monkeypatch.setattr(world.access, "log_conversation_creation", lambda **kwargs: None)
+    monkeypatch.setattr(world.access, "invalidate_conversation_cache_for_item", lambda *a, **k: None)
     monkeypatch.setattr(world.chats, "record_chat_content_incident", lambda *a: None)
     monkeypatch.setattr(world.chats, "get_current_user_info", lambda: {"userId": "owner"})
     created = world.chats._create_personal_conversation("owner", "sdk-created")
@@ -1407,8 +1409,9 @@ def test_stream_generator_owner_consumes_sdk_retry_question_without_provider_wor
     })
     for name in ("_acquire_chat_destination_lease", "_release_chat_destination_lease",
                  "_resolve_chat_conversation_references", "initialize_m365_chat_context",
-                 "complete_m365_request", "log_chat_execution_outcome"):
+                 "complete_m365_request"):
         monkeypatch.setattr(chats, name, lambda *a, **k: None)
+    monkeypatch.setattr(world.streams, "log_chat_execution_outcome", lambda *a, **k: None)
     monkeypatch.setattr(chats, "m365_action_card_events", lambda *a, **k: nullcontext())
     monkeypatch.setattr(chats, "_attach_request_m365_pending_action_cards", lambda payload, *a: payload)
     monkeypatch.setattr(chats, "get_plugin_logger", lambda: SimpleNamespace(

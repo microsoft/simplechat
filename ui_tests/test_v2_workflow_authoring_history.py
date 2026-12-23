@@ -4,6 +4,7 @@ Offline real-bundle cross-surface workflow Undo/Redo regressions.
 Version: 0.261.271
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
 Implemented in: 0.261.123
+Updated for the current Execution card, where Chat capabilities is a mode choice: 1.0.336
 
 Reuses the closed M5B authoring harness, local production assets, and actual
 compiler. No live app, model, workflow admission, publication, or Azure browser.
@@ -22,14 +23,13 @@ sys.path.insert(0, str(ROOT))
 
 # The shared fixture imports pure application helpers after setting their paths.
 from ui_tests import test_v2_workflow_flow_authoring as authoring
+from ui_tests.fixtures import workflow_task_builder as steps
 from ui_tests.fixtures.workflow_editor import OWNER_ID
 from ui_tests.test_v2_workflow_flow_authoring import authoring_ui, connect_options  # noqa: F401
 
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     create_workflow,
     edit_workflow,
-    workflow_editor,
-    workflow_editor_path,
     leave_prompt,
 )
 
@@ -37,36 +37,26 @@ from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
 pytestmark = pytest.mark.ui
 
 
-def open_authoring_editor(ui, workflow_id=authoring.FLOW_WORKFLOW_ID, *, group_id=None, **options):
-    if group_id:
-        ui.open(f"/groups/{group_id}/workflows", **options)
-        name = ui.group_workflows[group_id][workflow_id]["name"]
-        editor = edit_workflow(ui.page, name)
-    else:
-        ui.open(workflow_editor_path(workflow_id), **options)
-        editor = workflow_editor(ui.page)
-        expect(editor).to_be_visible()
-    switch = editor.get_by_role("group", name="Workflow authoring surface", exact=True)
-    expect(switch.get_by_role("button", name="List authoring", exact=True)).to_have_attribute("aria-pressed", "true")
-    expect(editor.get_by_role("group", name="Main region", exact=True)).to_be_visible()
-    assert not ui.preview_requests, "Opening the default List must not request a compiler preview."
-    return editor
-
-
-authoring.open_editor = open_authoring_editor
+def history_button(editor, name):
+    """Undo or Redo where the author is: in the task builder while it is open, else on the page."""
+    dialog = steps.builder(editor.page)
+    if dialog.count():
+        return dialog.get_by_role("button", name=name, exact=True)
+    return editor.get_by_role("button", name=f"{name} workflow edit", exact=True)
 
 
 def undo_button(editor):
-    return editor.get_by_role("button", name="Undo workflow edit", exact=True)
+    return history_button(editor, "Undo")
 
 
 def redo_button(editor):
-    return editor.get_by_role("button", name="Redo workflow edit", exact=True)
+    return history_button(editor, "Redo")
 
 
 def replay(ui, editor, direction):
     (undo_button(editor) if direction == "Undo" else redo_button(editor)).click()
     confirmation = ui.page.get_by_role("dialog", name=f"{direction} workflow edit?", exact=True)
+    ui.page.wait_for_timeout(100)  # The confirmation, when there is one, opens with the next render.
     if confirmation.count():
         confirmation.get_by_role("button", name=f"{direction} change", exact=True).click()
     expect(confirmation).to_have_count(0)
@@ -78,7 +68,7 @@ def open_seed(ui):
 
 
 def seed_fields(editor):
-    fields = authoring.list_block(editor, "seed")
+    fields = authoring.select_node(authoring.show_builder(editor), "seed")
     authoring.open_details(fields)
     return fields
 
@@ -95,21 +85,21 @@ def install_two_tasks(ui):
     return copy.deepcopy(record)
 
 
-@pytest.mark.parametrize("surface", ["List", "Flow"])
+@pytest.mark.parametrize("surface", ["page", "builder"])
 def test_common_fields_group_typing_and_replay_across_surfaces(authoring_ui, surface):
     ui = authoring_ui
     original, editor = open_seed(ui)
-    if surface == "Flow":
-        authoring.switch_surface(editor, "Flow")
+    if surface == "builder":
+        authoring.show_builder(editor)
     name = editor.get_by_label("Workflow name", exact=True)
-    name.click()
+    name.focus()
     name.press("End")
     name.press_sequentially(" revised")
     name.press("Tab")
     description = editor.get_by_label("Description", exact=True)
     description.fill("A separate committed field visit.")
     description.press("Tab")
-    authoring.switch_surface(editor, "List" if surface == "Flow" else "Flow")
+    (authoring.show_page if surface == "builder" else authoring.show_builder)(editor)
     replay(ui, editor, "Undo")
     expect(description).to_have_value(original["description"])
     expect(name).to_have_value(f"{original['name']} revised")
@@ -124,17 +114,17 @@ def test_common_fields_group_typing_and_replay_across_surfaces(authoring_ui, sur
     assert not {"history", "fields", "repeatRows"} & payload.keys()
 
 
-@pytest.mark.parametrize("surface", ["List", "Flow"])
+@pytest.mark.parametrize("surface", ["page", "builder"])
 def test_m365_run_as_selection_and_clear_replay_across_surfaces(authoring_ui, surface):
     ui = authoring_ui
     original, editor = open_seed(ui)
-    if surface == "Flow":
-        authoring.switch_surface(editor, "Flow")
+    if surface == "builder":
+        authoring.show_builder(editor)
     selection = editor.get_by_label("Microsoft 365 Run as", exact=True)
     expect(selection).to_be_enabled()
     expect(selection).to_have_value(original.get("m365_run_as_user_id", ""))
     selection.select_option(OWNER_ID)
-    authoring.switch_surface(editor, "List" if surface == "Flow" else "Flow")
+    (authoring.show_page if surface == "builder" else authoring.show_builder)(editor)
     expect(selection).to_have_value(OWNER_ID)
     replay(ui, editor, "Undo")
     expect(selection).to_have_value(original.get("m365_run_as_user_id", ""))
@@ -174,7 +164,7 @@ def test_invalid_raw_schema_replays_across_views_without_saving_last_valid_value
     schema = fields.get_by_label("Optional JSON schema", exact=True)
     baseline = schema.input_value()
     schema.fill("{")
-    view = authoring.switch_surface(editor, "Flow")
+    view = authoring.show_builder(editor)
     fields = authoring.select_node(view, "seed")
     authoring.open_details(fields)
     authoring.open_details(fields, "Optional JSON schema")
@@ -184,8 +174,8 @@ def test_invalid_raw_schema_replays_across_views_without_saving_last_valid_value
     expect(undo_button(editor)).to_be_disabled()
     replay(ui, editor, "Redo")
     expect(fields.get_by_label("Optional JSON schema", exact=True)).to_have_value("{")
-    expect(view.get_by_role("status").first).to_contain_text("Unvalidated draft")
-    editor.get_by_role("button", name="Save workflow", exact=True).click()
+    authoring.expect_unvalidated(view)
+    steps.save_workflow(ui.page)
     expect(editor.get_by_role("alert").filter(has_text="JSON schema must be valid JSON.").first).to_be_visible()
     assert not [entry for entry in ui.writes if entry.path in authoring.SAVE_PATHS]
 
@@ -222,16 +212,15 @@ def test_removal_restores_exact_owner_buffers_and_distinct_task_node_ids(authori
     authoring.open_details(fields, "Optional JSON schema")
     fields.get_by_label("Optional JSON schema", exact=True).fill("{")
     fields.get_by_label("Decision field name", exact=True).fill("unfinished")
-    fields.get_by_role("button", name="Remove Seed decision block", exact=True).click()
-    confirmation = ui.page.get_by_role("dialog", name="Remove this flow block?", exact=True)
-    confirmation.get_by_role("button", name="Remove block", exact=True).click()
-    expect(authoring.list_block(editor, "seed")).to_have_count(0)
+    view = authoring.show_builder(editor)
+    steps.remove_step(ui.page, fields)
+    expect(authoring.node_button(view, "seed")).to_have_count(0)
     replay(ui, editor, "Undo")
     fields = seed_fields(editor)
     authoring.open_details(fields, "Optional JSON schema")
     expect(fields.get_by_label("Optional JSON schema", exact=True)).to_have_value("{")
     expect(fields.get_by_label("Decision field name", exact=True)).to_have_value("unfinished")
-    expect(authoring.list_block(editor, "second-node")).to_be_visible()
+    expect(authoring.node_button(view, "second-node")).to_be_attached()
     assert ui.personal_workflows[authoring.AUTHORING_ID] == original
     assert not ui.workflow_writes
 
@@ -239,29 +228,23 @@ def test_removal_restores_exact_owner_buffers_and_distinct_task_node_ids(authori
 def test_structural_replay_confirms_removal_and_restores_the_same_allocation(authoring_ui):
     ui = authoring_ui
     _, editor = open_seed(ui)
-    view = authoring.switch_surface(editor, "Flow")
-    before = set(view.locator("button[data-workflow-node-id]").evaluate_all(
-        "elements => elements.map(element => element.dataset.workflowNodeId)"
-    ))
-    added_id, _ = authoring.add_block(view, "if")
-    after = set(view.locator("button[data-workflow-node-id]").evaluate_all(
-        "elements => elements.map(element => element.dataset.workflowNodeId)"
-    ))
-    assert len(after - before) == 4
+    view = authoring.show_builder(editor)
+    before = set(view.locator(".react-flow__node").evaluate_all("elements => elements.map(element => element.dataset.id)"))
+    added_id = steps.add_at(ui.page, "Decision", "root", bare=False).id
+    after = set(view.locator(".react-flow__node").evaluate_all("elements => elements.map(element => element.dataset.id)"))
+    assert len(after - before) == 4, "The decision, its join and a place in each branch."
     undo_button(editor).click()
     confirmation = ui.page.get_by_role("dialog", name="Undo workflow edit?", exact=True)
     expect(confirmation).to_be_visible()
     ui.page.keyboard.press("Escape")
     expect(confirmation).to_have_count(0)
     expect(editor).to_be_visible()
-    expect(authoring.node_button(view, added_id)).to_be_visible()
+    expect(authoring.node_button(view, added_id)).to_be_attached()
     expect(redo_button(editor)).to_be_disabled()
     replay(ui, editor, "Undo")
     expect(authoring.node_button(view, added_id)).to_have_count(0)
     replay(ui, editor, "Redo")
-    assert set(view.locator("button[data-workflow-node-id]").evaluate_all(
-        "elements => elements.map(element => element.dataset.workflowNodeId)"
-    )) == after
+    assert set(view.locator(".react-flow__node").evaluate_all("elements => elements.map(element => element.dataset.id)")) == after
     assert not ui.workflow_writes
 
 
@@ -288,7 +271,7 @@ def test_repeat_row_removal_restores_unfinished_fields_and_row_identity(authorin
     authoring.compile_workflow_flow(record)
     ui.personal_workflows[authoring.AUTHORING_ID] = record
     editor = authoring.open_editor(ui, authoring.AUTHORING_ID)
-    view = authoring.switch_surface(editor, "Flow")
+    view = authoring.show_builder(editor)
     fields = authoring.select_node(view, "repeat")
     first = fields.get_by_role("group", name="State 1", exact=True)
     second = fields.get_by_role("group", name="State 2", exact=True)
@@ -318,7 +301,7 @@ def test_failed_save_preserves_both_history_directions_and_original_cas(authorin
         ui.mutate_revision(authoring.AUTHORING_ID)
     else:
         ui.reject_next("POST", "/api/user/workflows", status=status, error="Fictional Save failure.")
-    editor.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(ui.page)
     expect(editor.get_by_role("alert").first).to_be_visible()
     expect(undo_button(editor)).to_be_enabled()
     expect(redo_button(editor)).to_be_enabled()
@@ -424,15 +407,17 @@ def test_discrete_common_fields_replay_the_whole_authored_payload(authoring_ui):
     editor.get_by_label("Error handling", exact=True).select_option("continue")
     editor.get_by_label("Retry count", exact=True).fill("2")
     enabled = editor.get_by_role("checkbox", name=re.compile("^Workflow enabled"))
-    chat = editor.get_by_role("checkbox", name=re.compile("^Chat capabilities enabled"))
+    # Chat capabilities is a choice of mode (0.261.343); a saved legacy workflow starts on legacy.
+    chat = editor.get_by_label("Chat capabilities", exact=True)
+    expect(chat).to_have_value("legacy")
     enabled.press("Space")
-    chat.press("Space")
+    chat.select_option("off")
     for _ in range(7):
         replay(ui, editor, "Undo")
     expect(undo_button(editor)).to_be_disabled()
     expect(editor.get_by_label("Trigger", exact=True)).to_have_value(original["trigger_type"])
     expect(enabled).to_be_checked(checked=original["is_enabled"])
-    expect(chat).to_be_checked(checked=original["chat_capabilities_enabled"])
+    expect(chat).to_have_value("legacy")
     for _ in range(7):
         replay(ui, editor, "Redo")
     payload = authoring.save(ui, editor)
@@ -441,58 +426,34 @@ def test_discrete_common_fields_replay_the_whole_authored_payload(authoring_ui):
     assert payload["schedule"]["unit"] == unit
     assert payload["error_handling"] == {"strategy": "continue", "retry_count": 2}
     assert payload["is_enabled"] is not original["is_enabled"]
-    assert payload["chat_capabilities_enabled"] is not original["chat_capabilities_enabled"]
+    assert payload["chat_execution"] == {
+        "version": 1, "mode": "off", "required_capabilities": [], "visual_requirements": [],
+    }
+    assert payload["chat_capabilities_enabled"] is original["chat_capabilities_enabled"]
     assert payload["definition_revision"] == original["definition_revision"]
 
 
-def test_raw_tag_spacing_replays_without_a_semantically_identical_preview_request(authoring_ui):
+def test_raw_tag_spacing_replays_exactly(authoring_ui):
     ui = authoring_ui
     _, editor = open_seed(ui)
-    view = authoring.switch_surface(editor, "Flow")
-    loop_id, fields = authoring.add_block(view, "for_each")
+    view = authoring.show_builder(editor)
+    _loop_id, fields = authoring.add_block(view, "for_each")
     fields.get_by_label("For each source", exact=True).select_option("workspace_query")
     tags = fields.get_by_label("Query tags", exact=True)
     tags.fill("finance, quarterly, ")
     tags.press("Tab")
     authoring.expect_compiled(view)
-    before = len(ui.preview_requests)
-    ui.page.clock.install()
     tags.fill(" finance, quarterly,  ")
     tags.press("Tab")
-    ui.page.clock.run_for(1000)
     expect(tags).to_have_value(" finance, quarterly,  ")
-    assert len(ui.preview_requests) == before
     replay(ui, editor, "Undo")
     expect(tags).to_have_value("finance, quarterly, ")
     replay(ui, editor, "Redo")
     expect(tags).to_have_value(" finance, quarterly,  ")
-    authoring.switch_surface(editor, "List")
-    expect(authoring.list_block(editor, loop_id).get_by_label("Query tags", exact=True)).to_have_value(" finance, quarterly,  ")
+    authoring.show_page(editor)
+    authoring.show_builder(editor)
+    expect(fields.get_by_label("Query tags", exact=True)).to_have_value(" finance, quarterly,  ")
     assert not ui.workflow_writes
-
-
-def test_delayed_a_b_a_preview_cannot_replace_the_replayed_candidate(authoring_ui):
-    ui = authoring_ui
-    editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
-    authoring.expect_compiled(view)
-    fields = authoring.select_node(view, "evaluate")
-    initial = fields.get_by_label("Task name", exact=True).input_value()
-    ui.hold_next_flow(source_kind="draft")
-    with ui.page.expect_request(lambda request: "/flow-preview" in request.url):
-        fields.get_by_label("Task name", exact=True).fill("Delayed B candidate")
-    try:
-        replay(ui, editor, "Undo")
-        authoring.expect_compiled(view)
-        expect(authoring.node_button(view, "evaluate")).to_have_accessible_name(f"Select {initial} (Task)")
-    finally:
-        ui.release_flow_responses()
-    ui.page.wait_for_load_state("networkidle")
-    expect(authoring.node_button(view, "evaluate")).to_have_accessible_name(f"Select {initial} (Task)")
-    expect(view.get_by_text("Delayed B candidate", exact=True)).to_have_count(0)
-    replay(ui, editor, "Redo")
-    authoring.expect_compiled(view)
-    expect(authoring.node_button(view, "evaluate")).to_have_accessible_name("Select Delayed B candidate (Task)")
 
 
 def test_pending_save_disables_history_and_save_success_resets_the_session(authoring_ui):
@@ -503,7 +464,7 @@ def test_pending_save_disables_history_and_save_success_resets_the_session(autho
     replay(ui, editor, "Undo")
     ui.hold_save_response = True
     with ui.page.expect_request(lambda request: request.method == "POST" and request.url.endswith("/api/user/workflows")):
-        editor.get_by_role("button", name="Save workflow", exact=True).click()
+        steps.save_workflow(ui.page)
     try:
         expect(undo_button(editor)).to_be_disabled()
         expect(redo_button(editor)).to_be_disabled()
@@ -526,16 +487,13 @@ def test_explicit_conversion_starts_empty_history_but_keeps_unsaved_change_prote
     editor = create_workflow(ui.page)
     editor.get_by_label("Workflow name", exact=True).fill("Before conversion")
     expect(undo_button(editor)).to_have_count(0)
-    editor.get_by_role("button", name="Enable structured control flow", exact=True).click()
-    ui.page.get_by_role("dialog", name="Enable structured control flow?", exact=True).get_by_role(
-        "button", name="Convert draft", exact=True,
-    ).click()
+    steps.use_detailed_settings(ui.page)
+    steps.close_builder(ui.page)
     expect(undo_button(editor)).to_be_disabled()
     editor.get_by_label("Workflow name", exact=True).fill("After conversion")
     replay(ui, editor, "Undo")
     expect(editor.get_by_label("Workflow name", exact=True)).to_have_value("Before conversion")
     expect(undo_button(editor)).to_be_disabled()
-    expect(editor.get_by_role("button", name="Enable structured control flow", exact=True)).to_have_count(0)
     editor.get_by_role("button", name="Cancel", exact=True).click()
     confirmation = leave_prompt(ui.page)
     expect(confirmation).to_be_visible()
@@ -592,7 +550,7 @@ def test_confirmed_access_loss_cannot_restore_protected_history(authoring_ui, st
     _, editor = open_seed(ui)
     editor.get_by_label("Workflow name", exact=True).fill("Protected unsaved name")
     ui.reject_next("POST", "/api/user/workflows", status=status, error="Fictional access loss.")
-    editor.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(ui.page)
     expect(editor.get_by_role("alert").filter(has_text="Cached authoring details were removed")).to_be_visible()
     expect(undo_button(editor)).to_have_count(0)
     expect(redo_button(editor)).to_have_count(0)

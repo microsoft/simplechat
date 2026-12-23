@@ -222,7 +222,7 @@ permissions cannot be supplied as bindings.
 | `tabular_merge` | Since **0.261.239**: `records: records-v1` holding every row of two or more CSV or Excel sources, appended by code in source order, and `report: structured-v1` (`tabular-merge-report-v1`) with the policy, columns, per-source rows and limitations. Coverage counts sources. Since **0.261.240** columns may be reconciled (union, mapped, aliases, or a bound `mapping` from a compose step using profile `tabular_column_mapping_v1`), and columns some sources lack are nullable. See [V2 file merge](V2_FILE_MERGE.md). |
 | `tabular_inspect` | Since **0.261.240** (Gather): `inspection: structured-v1` (`tabular-inspection-v1`) with each source's sheets, headers, row counts, samples and problems, and how the sources' columns line up. Coverage counts sources. See [Phase 2](V2_FILE_MERGE_PHASE_2_RECONCILIATION.md). |
 | `document_merge` | Since **0.261.245**: `assembly: structured-v1` (`document_assembly_v1`) naming the kind (`pdf`, `docx`, `pptx` or `workbook`), every option, the files in order and the checked file's size and SHA-256, never its bytes; and `report: structured-v1` (`document-merge-report-v1`). Coverage counts sources. Only `render_file` with profile `assembled_document_v1`, in the merge's format, renders it, by assembling the same lineage files again and delivering the file only if it is identical. See [Phase 7](V2_FILE_MERGE_PHASE_7_CHAT_DOCUMENTS.md). |
-| `compose` | Explicitly named text, Markdown, records or structured values. There is no default output declaration. |
+| `compose` | Explicitly named text, Markdown, records or structured values. There is no default output declaration. From **1.0.232** a `records-v1` output also declares `enumerates`: `{"inputs": [...], "rows": "all"}`, `{"inputs": [...], "rows": "selected", "condition": "..."}` or `{"rows": "authored"}`, and the server counts its rows against those inputs ([fix](../fixes/RUN24_RECORDS_ENUMERATION_FIX.md)). |
 | Server-bound external Gather | `prepared: structured-v1` with exact returned content and separately authorized external-source lineage. |
 
 Unknown or disabled producers, nonexistent output names, incompatible kinds,
@@ -690,6 +690,19 @@ enablement lives in a nested capability record rather than a flag.
 - **The run ledger.** A compact, byte-bounded activity summary covering earlier searches,
   produced artifacts, and answered questions. It helps avoid unnecessary repeated work,
   but does not replace message history or prove that source evidence is available.
+  Each earlier run names its turn's source scope by reference (state, origin and counts,
+  never document ids), so the byte budget never cuts a selection. Since **1.0.200** the
+  ledger has one entry per turn, from its last attempt, with an `outcome` of codes, counts
+  and booleans: how the turn ended, its attempts, whether its answer is kept and passed its
+  check, its files, how many selected sources it read and its typed failure. An earlier
+  answer the resolver names is bound to an answer step with no inputs under either source
+  policy. See [Orchestration Earlier Turn Facts](ORCHESTRATION_EARLIER_TURN_FACTS.md).
+- **The source scope.** Since **1.0.193** every question saves whether it stated its
+  sources, cleared them or said nothing. A turn that says nothing reads the chat's latest
+  stated sources, admitted again exactly as page-sent sources are, and the planner is told
+  the scope and its origin (`continued`). A follow-up that names turns which read different
+  sources asks the person, offering those turns' files. See
+  [Orchestration Source Scope Record Fix](../fixes/ORCHESTRATION_SOURCE_SCOPE_RECORD_FIX.md).
 - **Saved memory.** Since **0.261.104**, enabled Fact Memory supplies up to eight instruction
   memories and four relevant embedded facts for planning, planner edits, and answering.
   Current instructions take precedence. Private conversations use the caller's memory, or
@@ -706,6 +719,11 @@ the recent conversation. "Which are open on Wednesdays" can therefore refer to t
 wineries just discussed near Grants Pass rather than become a generic opening-hours
 query. The original user message is preserved, and the resolved request is used for
 retrieval, planning, and delegated tasks.
+
+From **1.0.262**, the same completion also states which earlier outputs a follow-up is about (an
+answer, a map, a chart, an image or a file) and whether it changes or reads each, and the plan is
+held to that. The answer step and the answer check receive the original message beside the resolved
+one. See [Orchestration Earlier Turn Facts](ORCHESTRATION_EARLIER_TURN_FACTS.md).
 
 Explicit changes take precedence over earlier constraints. A new topic does not inherit
 the old topic's location or subject. Reformatting an available answer can use a
@@ -727,8 +745,13 @@ full input against the selected model's budget. It does not silently substitute
 the clipped preview or reopen masked/hidden content. Count and reference-metadata
 limits can still exclude older whole turns; this is not an unlimited transcript.
 If the intended conversation source is absent or ambiguous,
-the resolver asks for clarification instead of assuming a search across all
+the resolver raises a question instead of assuming a search across all
 workspaces. Existing explicit source selections retain their precedence.
+That question goes to the planner, which knows the documents, agents and actions
+available, and either asks it or plans the work. Since **1.0.247**, such a request is not
+limited to the conversation: what the resolver said about retrieval applies only to a
+request it resolved. See the
+[unresolved question sources fix](../fixes/ORCHESTRATION_UNRESOLVED_QUESTION_SOURCES_FIX.md).
 Since **0.261.349**, a current request can supply that source in ordinary prose.
 Words such as "this", "above", or the noun "review" are a reason to check the
 meaning, not proof that historical text is missing. The bounded resolver decides
@@ -972,8 +995,9 @@ objective rather than duplicating research's discovery.
 
 The shared query generator retains model-planned queries and its existing supplemental
 and backup variants. Queries stay within the configured limit, and source review retains
-its URL, page, depth, domain, and robots policy. The capability remains high-cost and
-limited to one step per plan. Feature and role permission is rechecked before discovery
+its URL, page, depth, domain, and robots policy. The capability remains high-cost; from
+1.0.209 it has no per-plan count (one step before), and the plan's step budget and run time
+bound it. Feature and role permission is rechecked before discovery
 starts, not only when the planner sees the capability.
 
 Outbound query planning uses only the current user message. The orchestration objective
@@ -1043,6 +1067,15 @@ failure facts reach the final response, and an application-generated status
 message reports incomplete work if the answering model cannot finish. The
 conversation does not depend on a successful model call to explain an execution
 failure.
+
+Since **1.0.255**, the reply of a turn that ends with no answer also names the steps
+that finished and the steps that failed, and each finished result opens from a card under
+it. `functions_orchestration_completed_results.py` holds the one table of which results
+are shown and why the others are not. An attempt the server follows with another lists
+nothing. The page reads one result at a time from
+`GET /api/v2/orchestration/runs/<run_id>/results/<step_id>`, which confirms access and the
+content check again. See the
+[completed results fix](../fixes/RUN25_COMPLETED_RESULTS_DELIVERED_FIX.md).
 
 Completed steps save full reusable results in private, versioned checkpoints.
 **Retry from failed step** creates a linked attempt of the same effective plan
@@ -1186,7 +1219,8 @@ Since **0.261.138**, a Gather / Reason / Render plan lists what the user asked t
 before its steps, and the server checks that list. See
 [Orchestration deliverables](ORCHESTRATION_DELIVERABLES.md) for the full contract.
 
-- **Deliverables.** Each one is an answer, file, image, chart, or diagram, marked
+- **Deliverables.** Each one is an answer, file, image, chart, diagram, or from **1.0.270** an
+  [email or invite for approval](ORCHESTRATION_DELIVERABLES.md#items-for-approval), marked
   `explicit` (the user asked for it) or `suggested` (the planner added it). Steps name the
   deliverables they produce in `delivers`.
 - **Server truth.** The planner receives `capability_availability.deliverables`: which
@@ -1282,7 +1316,10 @@ plan card's status line is the only indicator. It names the work in progress: "S
 running step's kind of work and title (for example "Gathering: Read quarterly reports"),
 "Waiting for results", and "Preparing the answer" once every step has settled. The server sends
 the answer in one piece after the last step, so the run's notices are kept with the finished
-answer's reasoning steps rather than in a live toggle. Any other stream, such as a chat reply
+answer's reasoning steps rather than in a live toggle. Those notices last until the page is
+reloaded. The answer's **Reasoning** tab reads its steps from the saved run instead: how the turn
+was planned, then each step with its outcome, with a button that opens the full plan. See the
+[empty reasoning fix](../fixes/ORCHESTRATION_EMPTY_REASONING_TAB_FIX.md). Any other stream, such as a chat reply
 sent while a run waits, still shows **Thinking**. See the
 [duplicate Thinking indicator fix](../fixes/ORCHESTRATION_RUN_DUPLICATE_THINKING_INDICATOR_FIX.md).
 
@@ -1429,7 +1466,7 @@ See [the Orchestration settings page](../../admin/orchestration.md) for the full
 | `application/v2_ui/src/components/chat/ComposerEditor.tsx` | Shared context-aware editing for messages and inline answers |
 | `application/v2_ui/src/lib/elicitationAnswers.ts` | Primitive answer construction, required-field validation, and answer-local context |
 | `application/v2_ui/src/components/chat/ElicitationCard.tsx` | Paged questions, suggestions, and recoverable answer submission |
-| `route_backend_chats.py` | Shared ordinary and multi-query web-search helpers |
+| `functions_chat_web_search.py` | Shared ordinary and multi-query web-search helpers (in `route_backend_chats.py` until 1.0.256) |
 | `functions_source_review.py` | Shared bounded query generation, backup planning, and source review |
 
 ## Usage
@@ -1591,9 +1628,12 @@ research-selection rate is not itself a quality improvement.
   after the user approves each card, so a file rendered during the run cannot contain them.
   A chart renders at most 200 points per series; longer series are reduced to each segment's
   highest and lowest values.
-- **One agent per plan.** Loading an agent resolves Key Vault secrets, hydrates every plugin
-  it declares, and introspects SQL and Cosmos schemas. There is no working kernel cache, so
-  each agent step pays that cost in full.
+- **Each agent step loads its agent.** Loading an agent resolves Key Vault secrets, hydrates
+  every plugin it declares, and introspects SQL and Cosmos schemas. There is no kernel cache,
+  so each agent step pays that cost in full. Since **1.0.178** a plan may hold several agent
+  steps, bounded only by the plan's step limit; each load is recorded as
+  `[AGENT_DELEGATION] Agent kernel built.` with its time (see
+  [Agent Steps Bounded by the Plan Step Limit](../fixes/AGENT_STEPS_BOUNDED_BY_PLAN_LIMIT_FIX.md)).
 - **Steps run sequentially.** The executor orders steps by dependency but does not run
   independent steps in parallel.
 - **Recovery is step-level.** It reuses valid completed checkpoints, not an agent's

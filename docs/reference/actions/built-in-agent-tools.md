@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Built-in agent tools"
-description: "Two tools local agents get from SimpleChat without any setup: decline a request outside the agent's purpose, and name the result a requested file is made from."
+description: "Tools SimpleChat adds without any setup: an agent can decline a request outside its purpose or name the result a requested file is made from, and an Orchestrate action step can ask the person for a missing value."
 section: "Reference"
 audience: user
 ---
@@ -19,6 +19,15 @@ work the same way:
 
 Both are recorded with the answer's tool calls, so the answer's sources show
 that the agent declined, or which result a file was made from.
+
+An Orchestrate step that uses an action gets one more:
+
+| Tool | What it does |
+| --- | --- |
+| Ask the person | When the action needs a value that the request, the step's inputs, and the action's own lookups don't hold, such as who an email is for, the step asks the person in a form and waits for the answer. SimpleChat writes the form from the action function's own definition. |
+
+The step asks once, for everything missing, before it sends or changes
+anything. It never asks for a password, a key, or permission.
 
 ## When to use it
 
@@ -53,7 +62,9 @@ CSV.
 ## Where it's used
 
 - **Local agents** in Modern interface chat, and in Orchestrate steps that ask
-  an agent. Foundry-backed agents don't receive them.
+  an agent, get Decline a request and Use an action result. Foundry-backed
+  agents don't receive them.
+- **Orchestrate steps that use an action** get Ask the person.
 
 ## Related
 

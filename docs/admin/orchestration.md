@@ -20,7 +20,9 @@ delivering it.
 Only capabilities this deployment already permits can appear in a plan, so
 turning orchestration on doesn't give anyone access to anything they couldn't
 already reach by hand. Orchestrate, actions, and workflows are off by default,
-so each organization's admins manage their own rollout.
+so each organization's admins manage their own rollout. To start with a named
+group of people, turn on **Require OrchestrationUser App Role** and assign that
+role to them.
 
 Orchestration is part of the Modern interface. These settings are under **Admin
 Settings > Orchestration > Chat Orchestration**, in five sections: **Chat
@@ -37,12 +39,12 @@ Each step of a turn has settings that shape it:
 
 | Step | What happens | What you control here |
 | --- | --- | --- |
-| 1. The person asks | Orchestrate is on in the composer. Anything the person chose under **Manual controls** narrows the plan. | **Enable Chat Orchestration**, **Keep the manual composer controls available** |
+| 1. The person asks | Orchestrate is on in the composer. Anything the person chose under **Manual controls** narrows the plan. | **Enable Chat Orchestration**, **Require OrchestrationUser App Role**, **Keep the manual composer controls available** |
 | 2. Plan | The planner model reads the request, the selected sources, and summaries of earlier runs in the conversation, and writes steps from the capabilities this person may use. It can ask a question first. | **Planner model**, **Capabilities**, **Maximum steps in a plan**, **Earlier runs shown to the planner**, **Refer to sources by short names** |
 | 3. Review | The plan waits, counts down, or runs. Plans that start, hand off to, or send work to a workflow or another conversation always wait. | **Default approval mode**, **Countdown before running**, **Let users change their own approval mode** |
 | 4. Gather | Steps read documents, spreadsheets, the web, agents, actions, saved workflow results, and the person's own conversations, under that person's access. | **Capabilities**, **Enable Action Access**, the workflow switches, **Allow conversation context in web searches** |
-| 5. Reason | Steps analyse, compare, calculate with code, merge, generate images, and prepare content. | **Capabilities**, **Check Word and PDF content when it is written** |
-| 6. Check | The prepared answer is checked against the request and the gathered evidence, and corrected where the evidence allows. | **Check answer completeness**, **Maximum answer corrections per composition**, **Check answers claim by claim**, **Gather again when the answer states a gap** |
+| 5. Reason | Steps analyze, compare, calculate with code, merge, generate images, and prepare content. | **Capabilities**, **Check Word and PDF content when it is written** |
+| 6. Check | The prepared answer is checked against the request and the gathered evidence, and corrected where the evidence allows. | **Check answer completeness**, **Maximum answer corrections per composition**, **Gather again when the answer states a gap** |
 | 7. Render | Requested files are made from the checked content. | The **Render prepared file** capability |
 | 8. The person reads it | The answer, its sources, the plan's record, and each file. | **Keep a record of each turn**, **Show attempts as one turn** |
 
@@ -87,7 +89,6 @@ delivered. All are on by default.
 | Show attempts as one turn | When another attempt follows a failed one, the conversation keeps showing one turn in progress and ends with one message. Needs **Recover from step failures**. | On | `enable_chat_orchestration_one_turn` |
 | Revise the plan after a failed step | When running the same plan again wouldn't help, the planner writes the plan that follows from how each step ended. Completed steps are kept and not run again, and the revised plan may use only the sources and capabilities of the plan it follows. Needs **Recover from step failures**. | On | `enable_chat_orchestration_plan_revision` |
 | Gather again when the answer states a gap | When the answer check reports that something asked for wasn't in what was gathered, the answer is held and the planner is asked once for a plan that gathers more. If it has none, the held answer is delivered as it stands. Needs the two settings above. | On | `enable_chat_orchestration_gather_again` |
-| Check answers claim by claim | Lists what the request asks for and each claim the answer makes, and asks the gathered evidence about each claim, in as many model calls as the evidence needs. A requested item no claim provides sends the answer step back for it. A claim no evidence supports is delivered with a note naming it, and a claim a source states differently is delivered with the difference stated. Off: the answer is written and checked in one call each. | On | `enable_chat_orchestration_claim_check` |
 | Refer to sources by short names | The planner sees a short name for each document instead of its ID, and the server puts the IDs back. A plan that leaves a selected source unread isn't refused: the planner is told once, and the plan and the answer say which sources weren't used. | On | `enable_chat_orchestration_sources_by_name` |
 | Keep a record of each turn | Keeps a record with each conversation of what was done to answer each message: the model calls, each attempt, and how each step ended. It holds codes and counts, not the content of messages, files, or answers, and the person whose conversation it is can read it. | On | `enable_chat_orchestration_turn_ledger` |
 | Check answer completeness | Checks requested content before delivery and corrects omissions from the evidence available. Model-assisted checking adds model calls, can be uncertain, and never replays tools. | On | `enable_chat_orchestration_completeness_check` |
@@ -98,6 +99,20 @@ A successfully checked answer isn't a claim that the sources are exhaustive. An
 answer can say what the gathered sources don't contain, and that isn't a failed
 turn. Exact datasets, required calculations, and transformations that must be
 complete keep stricter rules.
+
+Since **1.0.201** the answer is always checked claim by claim. The
+**Check Answers Claim By Claim** switch was removed with the check its off position
+chose, which checked the whole answer in one call; a saved value is dropped when the
+settings load.
+
+Every answer correction is checked again and uses the same bounded allowance.
+Since **0.261.416**, one malformed assessment may be checked
+again without changing the answer or consuming an answer correction. This protocol
+repair is reserved durably and cannot loop or replay connector work.
+Requirement descriptions need not be reproduced verbatim: the application keeps
+the canonical scope and matches assessment identifiers. Corrections receive the
+actual validation findings, and an unchanged replacement stops rather than
+blindly consuming the remaining allowance.
 
 In plan details, **Semantic review: Auto / On / Off** lets a person choose the
 optional review of a content-preparation step. **Off** skips only that review:
@@ -141,6 +156,7 @@ uses Auto (or the default model when Auto cannot be used) regardless of a saved 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Chat Orchestration | Makes orchestration mode available in the Modern interface chat composer. New plans use Gather / Reason / Render whenever this is on. | Off | `enable_chat_orchestration` |
+| Require OrchestrationUser App Role | Narrows orchestration to holders of the `OrchestrationUser` app role, so you can turn it on for the deployment and roll it out to a named audience. Users without the role keep the ordinary chat composer and never see Orchestrate mode; every orchestration request they send is refused. Conversations they already orchestrated stay readable. Assign the role in the Enterprise App before turning this on, or nobody will be able to use orchestration. | Off | `require_member_of_orchestration_user`; requires Chat Orchestration. Since **1.0.142** |
 
 ### Single Gather / Reason / Render contract
 
@@ -187,6 +203,20 @@ restrictions, capability settings, and agent or action governance. A role change
 Entra ID takes effect when the user's session is refreshed, for example at their next
 sign-in, as it does for classic chat.
 
+Within a running plan, a check of the plan's own progress that only reads (its saved
+step checkpoints, whether it was cancelled) accepts the plan's confirmation of the
+conversation and its run from the last second, and every check before a write reads
+them again (since **1.0.165**). So a deleted conversation, a cancelled plan or another
+owner is seen within a second by those checks, and nothing is saved on a
+confirmation. Each read of a saved result still checks the conversation and its run
+at once. Since **1.0.166**, when a plan opens a saved result it has already verified
+in the same attempt, it rereads only the result's lifecycle record (the one that
+changes when the result is deleted, stopped or taken over), not the records that
+never change once written. Every open still checks access at once. Since **1.0.168**,
+one check of a saved result reads the plan's run and conversation once, not again for
+each part of the result it reads, and a longer read of several results checks them once
+more before it returns.
+
 Since **0.261.270**, agent and action steps trust the signed-in session the way manual
 chat does. When the step runs, orchestration checks the user's current access to the
 conversation, the run and that exact agent or action, and then runs it as chat would.
@@ -202,7 +232,7 @@ Work that continues in the background, such as a run recovered after a restart, 
 no signed-in session. Its steps can't use web search, linked pages, deep research,
 agents or actions, and they ask the user to send the request again. Document-backed
 and source-free results are unaffected. Group, workspace, agent and action
-governance, and content-screening checks still apply independently.
+governance checks still apply independently.
 
 ### Plan Approval {#chat-orchestration-approval-section}
 
@@ -353,7 +383,7 @@ These capabilities do not depend on **Enable Merge**.
 A narrowed capability list needs inspection, the appropriate preparation task,
 **Create a file** and any gathering tasks the request requires. Missing figures
 or unsupported targets can leave a useful draft with disclosed omissions;
-source access, screening and unsafe-package restrictions still apply. See
+source access and unsafe-package restrictions still apply. See
 [Reuse a document or presentation]({{ '/guides/create-files-with-orchestration/' | relative_url }}#reuse-a-document-or-presentation).
 
 #### How a plan is ordered
@@ -367,17 +397,22 @@ silently reordering phases, dropping documents, or appending an answer step.
 
 #### The more expensive capabilities
 
-Three capabilities cost noticeably more than the rest and are each limited to one use per
-plan:
+Three capabilities cost noticeably more than the rest:
 
 - **Deep research** discovers sources through a bounded set of web queries, then reads
   and follows sources. It is useful when broader discovery, detailed reading, or
   reconciling independent evidence would materially improve the answer. Web search is
   still the cheaper choice for focused lookups, even when it returns several sources.
-- **Agents** load the agent's tools, connections and instructions before running. That
-  setup is the expensive part of the turn, so a plan uses at most one agent.
-- **Reading linked pages** uses links the user pasted in the current request or an
-  explicitly referenced recent user message, including links supplied in accepted
+  A plan uses it at most once.
+- **Agents** load the agent's tools, connections and instructions before running, and
+  each agent step does that again. A plan may ask several agents, or one agent more than
+  once (from 1.0.178); the plan's step limit (**Maximum steps in a plan**, default 8, at most 30) is the only bound.
+  In the test deployment the load took about one second of an agent step that ran for
+  tens of seconds; the server records each load's time as
+  `[AGENT_DELEGATION] Agent kernel built.`
+- **Reading linked pages** has no per-plan count from 1.0.209 (before, at most once per
+  plan); the plan's step limit bounds it. It uses links the user pasted
+  in the current request or an explicitly referenced recent user message, including links supplied in accepted
   clarification answers. A rewritten request, a clarification question, or an earlier
   assistant suggestion cannot authorize a new link.
 
@@ -416,7 +451,7 @@ not claim that research verified the requested details.
 | Propose Workflows From Chat | Lets a plan turn a request for recurring or automated work, such as "email me a summary of my week every Monday", into a personal workflow proposal. The proposal appears as a card in the conversation, and no workflow exists until the user approves it there. Proposals are offered only in the user's own private conversations, and only to users who may already create personal workflows. | Off | `enable_chat_orchestration_workflows`; requires Chat Orchestration and personal workflows (`allow_user_workflows`), and the **Propose workflows** capability when the Capabilities list is narrowed. Since **0.261.207** |
 | Run Workflows From Chat | Lets a plan start one of the user's saved personal workflows when the user asks for it, such as "run my weekly digest now". A plan that starts a workflow always waits for the user to run it, even when the approval mode would run it automatically or after a countdown, and approving it starts each named workflow once. Runs are offered only in the user's own private conversations, only to users who may already create personal workflows, and only for workflows with durable execution on. It is independent of Propose Workflows From Chat, so either can be on without the other. | Off | `enable_chat_orchestration_workflow_runs`; requires Chat Orchestration and personal workflows (`allow_user_workflows`), and the **Run workflows** capability when the Capabilities list is narrowed. Since **0.261.212** |
 | Wait For Quick Workflows In Chat | Lets a plan wait for a quick saved workflow it started and use the result in the same answer, such as "run my sales digest, then compare its totals with the Q3 report in my workspace". Without it, a plan can start a workflow but can't build on its result, which arrives later as a separate chat post. The server alone decides whether a plan waits, and never for long: only for a quick workflow, only when the steps that write the answer use the result, and only when nothing else in the plan needs the user's sign-in. If the run is still going when the wait ends, the answer says so and the result is posted to the chat when the run finishes, so each result reaches the chat once. Turn it on when people run short digests or lookups from chat and want to compare or combine them with other content in the same answer. | Off | `enable_chat_orchestration_workflow_run_wait`; requires Chat Orchestration, personal workflows (`allow_user_workflows`), Run Workflows From Chat and **Use Workflow Results In Chat**. No plan waits while **Require WorkflowUser App Role** is on. Capped by **Wait for a workflow from chat** under Limits. Since **0.261.309** |
-| Hand Off Large Work From Chat | Lets a plan hand a request that is too big for one chat plan, such as reviewing hundreds of documents, to a one-time durable workflow. The workflow reviews each document with Analyze and writes one report. The user approves the plan, then approves a hand-off card that names the documents, or says how many matching documents at most, the workflow will review. Accepting the card creates the workflow turned off, so it never runs on a schedule, and starts it once; when the run finishes, its report is posted back into the conversation. Hand-offs are offered only in the user's own private conversations. It is off by default because a hand-off starts background work that keeps running with the user's access after the chat turn ends. | Off | `enable_chat_orchestration_workflow_handoff`; requires Chat Orchestration, personal workflows (`allow_user_workflows`), Propose Workflows From Chat, Run Workflows From Chat and **Use Workflow Results In Chat**, and the **Hand off large work** capability when the Capabilities list is narrowed. Since **0.261.250**; since **0.261.295**, users accept, edit or decline a hand-off on the Modern interface hand-off card under the answer. |
+| Hand Off Large Work From Chat | Lets a plan hand a request that is too big for one chat plan, such as reviewing hundreds of documents, to a one-time durable workflow. The workflow reviews each document with Analyze and writes one report, and since **1.0.210** makes the files the request asked for (every export format, PowerPoint decks since **1.0.212**); each file adds one or two workflow tasks, counted against the workflow task limit. The user approves the plan, then approves a hand-off card that names the documents, or says how many matching documents at most, the workflow will review. Accepting the card creates the workflow turned off, so it never runs on a schedule, and starts it once; when the run finishes, its report is posted back into the conversation. Hand-offs are offered only in the user's own private conversations. It is off by default because a hand-off starts background work that keeps running with the user's access after the chat turn ends. | Off | `enable_chat_orchestration_workflow_handoff`; requires Chat Orchestration, personal workflows (`allow_user_workflows`), Propose Workflows From Chat, Run Workflows From Chat and **Use Workflow Results In Chat**, and the **Hand off large work** capability when the Capabilities list is narrowed. Since **0.261.250**; since **0.261.295**, users accept, edit or decline a hand-off on the Modern interface hand-off card under the answer. |
 | Repeat Chat Plans On A Schedule | Lets a user save a completed plan from their own private conversation as a personal workflow that repeats the same steps, such as every Monday. A **Repeat on a schedule** button under the answer opens a card that lists every saved step and the schedule, and nothing is saved until the user chooses **Save workflow**. The steps are frozen: each run repeats them exactly, as the user who saved them, in the workflow's own conversation, and checks this setting, the user's access and each step's capability again first. Only steps that search, analyze, compare or merge documents, inspect tabular files, write the answer or generate an image from a prompt can be repeated; web search, deep research, URL fetch, actions, agents, files to download and workflow steps can't. It is off by default because a saved plan keeps running with the user's access. Turning it off doesn't delete anything; those workflows stop at their next run with a fixed reason, which each creator sees through the workflow's default **Run failed** bell alert. | Off | `enable_workflow_plan_replay`; requires Chat Orchestration and personal workflows (`allow_user_workflows`). The schedule must meet **Minimum schedule interval for workflows created from chat** every time it is saved, including later edits, and the workflow counts toward **Workflows created from chat per user** under Limits. See [Repeat a chat plan on a schedule]({{ '/guides/create-a-workflow/' | relative_url }}#repeat-a-chat-plan-on-a-schedule). Since **0.261.308** |
 | Capabilities | Restricts which capabilities a plan may use. An empty selection means every capability the other settings already permit. | All | `chat_orchestration_enabled_capabilities` |
 
@@ -449,7 +484,7 @@ run starts and every time the plan checks on the run. A quick workflow:
   of those can pause the run for a person or for outside work.
 
 The plan itself must start just that one workflow, let only answer-writing
-steps read its result, and use no web search, URL reads, Deep Research, agents,
+steps and files of the answer use its result, and use no web search, URL reads, Deep Research, agents,
 actions, or other workflow proposals or hand-offs. A waiting plan resumes in
 the background without the user's sign-in, and those steps need it. For the
 same reason, no plan waits while **Require WorkflowUser App Role** is on.
@@ -460,7 +495,8 @@ seconds plus a **Step timeout** for each step that uses the result. If less
 than a minute would be left, it doesn't wait. While it waits, the plan card
 names the workflow and how long the plan waits for it.
 
-- **The run finishes in time.** The answer uses its result. The run's chat
+- **The run finishes in time.** The answer uses its result, or is the
+  workflow's own text when the plan only shows it. The run's chat
   post-back is marked as used in the answer, so it never posts and sends no
   bell notification.
 - **The run fails or is cancelled.** The answer says so, and the steps that
@@ -479,7 +515,8 @@ post-back's own rules decide whether the result is posted.
 The plan checks on the run each time the orchestration scheduler picks it up:
 the scheduler runs every 30 seconds, and a claimed plan is held for 45 seconds.
 So a plan notices a finished run within about 75 seconds, or longer when many
-plans are due at once.
+plans are due at once. Plans waiting for someone's answer or sign-in are not
+counted among them.
 
 ### Actions and agents
 
@@ -557,9 +594,46 @@ limits:
   the Modern interface run details offer **Connect Microsoft 365** for the sources the step needs.
 - **Only the selected action.** The request selects only the step's saved action, read
   again from storage on each call. Its own capabilities and current governance apply.
-- **Read only.** Send mail, calendar invitations and mark-as-read are removed from a plan
-  step, even when the action enables them. An action that enables only those functions
-  stops with "Plans can only read Microsoft 365 data".
+- **Gather steps only read.** Send mail, calendar invitations and mark-as-read are removed from a
+  step that gathers information, even when the action enables them. An action that enables only
+  those functions stops such a step with "This step only gathers Microsoft 365 information, but the
+  action only sends or changes data". A step the plan marks as a requested operation can use them.
+- **Requested operations ask for what is missing.** A step that the plan marks as a requested
+  operation can prepare an email or invite, under the action's own delivery setting. Since
+  **1.0.268**, when the request names no recipient, or no start and end, the Modern interface chat asks the user
+  for all of them in one form before the step runs. Nothing is made if they choose **Continue
+  without** or don't answer within 24 hours, or if the plan runs in a workflow, where there is nobody
+  to ask. With manual delivery the item waits for approval on its card. With automatic or delayed
+  delivery, only an address the user wrote is used: in the request, an earlier message, an answer, the
+  plan editor, or a workflow task's saved instructions. Anyone else the plan would copy or invite is
+  left out, and the reply says so. The form says that submitting it lets the item go out without a
+  card. Since **1.0.325**, an invite that goes to other people this way has its start and end
+  confirmed in the form, filled in with the time the plan read, and an invite to a group's members
+  lists the members for the user to choose from. A group of more than 40 members can't be listed, so
+  such an invite isn't made without a card. There is no setting to turn on.
+- **Email and invites for approval need manual delivery.** Since **1.0.270**, when a user asks for an
+  email or a meeting to be prepared for their approval, the plan lists it under **You asked for** and
+  makes it only with an action whose delivery is manual. To offer this, keep the delivery mode at
+  **Create a draft for manual review**, the default, on at least one Microsoft 365 email action and
+  one calendar action that users can reach. Without
+  one, the reply holds the full draft and says that no action available there holds it for approval.
+  Actions set to automatic or delayed delivery still serve requests to send.
+- **A running step can ask too.** Since **1.0.269**, a step that finds during its work that it needs
+  something only the user can give stops and asks in the same form. If the directory returns several
+  people for one name, the user is asked which one. Limits to plan for:
+  - A step can't ask after it has made a call that can change something. What it then lacks isn't
+    made, and the reply says so.
+  - An action that doesn't state which of its functions only read counts as able to change things, so
+    its steps can ask only before their first call. For an MCP server, set `readOnlyHint` on the
+    tools that only read. For OpenAPI, `GET` and `HEAD` operations count as reads.
+  - Since **1.0.325**, a local agent that works as a step is checked the same way as an action step:
+    the plan states the emails and invites it makes, and any other one is asked for. With automatic
+    or delayed delivery, an email that was made doesn't cover a second one to the same person.
+  - Remote agents, such as Foundry agents, send outside SimpleChat, so nothing here can check what
+    they send. Since **1.0.325**, the reply says so after each such step that could change things.
+    Give a remote agent only connections you would let it use unchecked.
+  - Actions used directly in chat, outside orchestration, aren't checked against what the user gave.
+    Use manual delivery where users chat with Microsoft 365 actions directly.
 - **In a shared conversation, asking is consent.** Since **0.261.270**, a step in a shared
   conversation reads for that conversation's participants. The user's own request counts
   as consent to share what the step reads with them, so no source-sharing approval waits.
@@ -590,7 +664,14 @@ limits:
 
 A refused Microsoft 365 call stops the step instead of becoming findings that the model
 reports as data. Ordinary Microsoft Graph outcomes, such as nothing found or throttling,
-are still findings. Since **0.261.300**, file evidence that can't be saved or read for the
+are still findings. Since **1.0.316**, a read that any action's service answers with "not
+found" is reported to the answer as nothing found, never as a failed call, in action and
+agent steps, agent chats and saved workflows. That covers an HTTP 404 or 410 to a GET or HEAD
+in an OpenAPI action, a missing blob or container, a missing Bitbucket item, and a Log
+Analytics query with no rows. An error that any action returns, such as a
+failed upload or query, is a failed call in the same places; a later call that answers the
+same request, or a corrected one after a call refused for its arguments, makes it good. Since
+**1.0.330**, an answer's sources show a "not found" call as **Nothing found**. Since **0.261.300**, file evidence that can't be saved or read for the
 conversation also stops the step, with "SharePoint or OneDrive file evidence couldn't be
 saved or read". An answer that used Microsoft 365 keeps the tool calls in its sources,
 so sharing the conversation later asks the user to approve Microsoft 365 history, as it
@@ -666,9 +747,12 @@ results must be read by a step that writes the answer or prepares a file or imag
 chart or diagram must end up in the answer or a file. Starting a saved workflow is the one
 exception. Since **0.261.422**, recognized plan errors share at most two planner
 corrections without widening source permissions. A chart
-an action drew is always shown, and one the answer doesn't show is listed in the delivery
+an action drew is always shown, and one the action could not draw is listed in the delivery
 notes and makes the run partially completed, so **Retry from failed step** can draw it
-again. Retrying runs the action again, so the user confirms it first.
+again. Retrying runs the action again, so the user confirms it first. Since **1.0.189**, a
+chart or diagram the answer step was told it owed and still did not show, for example
+because the results held no values to chart, is listed in the delivery notes and the answer
+is delivered; nothing runs again for it.
 
 ### Limits {#chat-orchestration-limits-section}
 
@@ -700,7 +784,7 @@ context.
 | Run timeout | How long a whole run may take before it is abandoned. Supported range is 60-7200 seconds. | 900 | `chat_orchestration_total_timeout_seconds` |
 | Earlier runs shown to the planner | How many previous run summaries the planner can see. Zero disables the activity ledger, not recent message history. Supported range is 0-50. | 10 | `chat_orchestration_ledger_max_runs` |
 | Earlier-run summary size | Caps the size of that summary. Older runs lose their detail first when the budget is reached. Supported range is 1024-131072 bytes. | 16384 | `chat_orchestration_ledger_max_bytes` |
-| Workflows created from chat per user | Caps how many workflows a chat plan may create for one user, so a conversation cannot fill a workspace with workflows. Workflows a user builds in the workflow editor never count toward it, and deleting a workflow created from chat frees its place. Supported range is 1-100. | 20 | `chat_orchestration_max_workflows_per_user`; since **0.261.202** |
+| Workflows created from chat per user | Caps how many workflows a chat plan may create for one user, so a conversation cannot fill a workspace with workflows. Workflows a user builds in the workflow editor never count toward it, and deleting a workflow created from chat frees its place. At the limit a user can still change, run and read the results of the workflows they have; only creating another is refused, with the count and the limit. Supported range is 1-100. | 20 | `chat_orchestration_max_workflows_per_user`; since **0.261.202** |
 | Hand-offs from chat per user per day | Caps how many hand-offs one user may accept from chat in any rolling 24 hours. Each hand-off creates a one-time workflow and starts a durable run, so this bounds how much background work one user can start from chat. It counts the hand-off workflows that still exist, so deleting one frees its place, and hand-off workflows never count toward **Workflows created from chat per user**. It applies only when **Hand Off Large Work From Chat** is on. Supported range is 1-100. | 5 | `chat_orchestration_max_workflow_handoffs_per_day`; since **0.261.250** |
 | Wait for a workflow from chat | The longest a plan waits for a quick saved workflow before its answer moves on and the result is posted to the chat later instead. **Run timeout** also bounds every wait, so a plan always keeps time to write its answer. Five minutes covers the short digests people run from chat; raise it when their quick workflows routinely take longer, at the cost of holding answers open longer. It applies only when **Wait For Quick Workflows In Chat** is on. Supported range is 60-1800 seconds. | 300 | `chat_orchestration_workflow_run_wait_max_seconds`; since **0.261.309** |
 
@@ -867,8 +951,11 @@ that attempt started and links it. Stopping a plan does not stop a workflow it a
 started; the user cancels that run in Workflows.
 
 From **0.261.304**, a **Use an action** step that stopped for Microsoft 365 sign-in,
-approval or policy retries without that confirmation. It ran only its one Microsoft 365
-action, and a plan step can only read Microsoft 365 data, so a retry repeats no change.
+approval or policy retries without that confirmation when the step only gathers
+information, because such a step can't change Microsoft 365 data. Since **1.0.269**, a step
+that carries out a requested operation asks first, because an email or invite may have gone
+out before it stopped. An email or invite that was already made isn't made again when the
+retry makes the same call.
 The server decides this when it prepares the retry, so a browser can't skip a confirmation
 another step still needs. **Ask an agent** steps keep the confirmation: an agent can load
 actions that send or change data.
@@ -922,6 +1009,11 @@ upload extraction and bounded planning previews are separate from approved step
 execution. For repeat failures, enable the existing debug logging setting and
 compare the initial proposal, normalized source bindings, and specific rejection
 rule in [selected-document planning diagnostics]({{ '/reference/logging-tags/#selected-document-planning-diagnostics' | relative_url }}).
+
+Since **1.0.158**, any refusal of the planner's own plan gets a correction within the
+planner's allowance. A turn that ends "The request could not be planned" after one
+planner call is now one of a closed list of server-side refusals (recorded
+`not_correctable` in the turn ledger), not a draft mistake the planner was never told about.
 Do not treat a limited preview as proof that the file is missing or ask for a
 blanket re-upload. Turn debug logging off after collecting the needed evidence.
 
@@ -949,17 +1041,19 @@ names the check that failed in `sc_reason`. It shares `sc_run_id_hash` and
 | Plans never propose Use an action | Action Access is off, Semantic Kernel is off, the capability is excluded, or no eligible action is available to this user. | Check the opt-in and capability selection, then the existing action scope and governance. Call agent actions are not eligible for direct use. |
 | An action step fails after plan approval | The action or its access changed, or its model/tool connection could not run. | Check current action access and configuration. Review the visible step failure; the run does not silently switch to an agent or another action. |
 | A Microsoft 365 step says Microsoft 365 needs the user to sign in or grant access | The user hasn't connected that source for chat, or their sign-in expired or Microsoft Graph rejected it. | The user selects **Connect Microsoft 365** in the run details, or connects in Profile, then **Retry from failed step**. `[ORCHESTRATION_M365] A Microsoft 365 step stopped.` logs the reason as `sc_authority_reason`. |
-| A Microsoft 365 step says plans can only read Microsoft 365 data | The action enables only send, invitation or mark-as-read functions, which plans never run. | Enable a read function on the action, or use it from chat without a plan. |
+| A Microsoft 365 step says it only gathers information, but the action only sends or changes data | The plan marked the step as gathering information, and the action enables only send, invitation or mark-as-read functions. | Ask for the email, invitation or change explicitly, so the plan marks the step as a requested operation. To read data, enable a read function on the action. |
 | A chart the user asked for is listed as not delivered: "The chart could not be created from the retrieved data." | The action retrieved the data, but its chart step couldn't draw a chart from the rows it returned. | The answer still uses the retrieved data. Select **Retry from failed step** and confirm to run the action again, or ask for a different chart. |
 | A participant sees "Only the person who started this shared conversation can use Orchestrate here" | A request reached the planner from someone other than the person who started the shared conversation. The Modern interface composer normally answers their requests the classic way instead. | Turn off Orchestrate for that request, or ask the person who started the conversation to ask it. |
 | A plan proposed reading a link but found nothing | The link was not available in the eligible user-authored context. | Paste the URL into the current request. Assistant-generated links and omitted historical text do not authorize page reads. |
 | Earlier runs are missing after switching devices | The conversation list has loaded but its run history has not been fetched yet, or the fetch failed. | The orchestration panel shows its own loading and retry states. If retrying keeps failing, check that the user can reach `/api/v2/orchestration/runs` and is the owner of the conversation. |
 | A restored plan will not run | It was already approved on the other device. | This is expected. The conversation reloads to show the answer that run produced. |
+| A reply says the request couldn't be finished and lists steps that finished | The steps before the failed one saved their results (from 1.0.255). | Open each card under the reply to read its result. A result listed as withheld did not pass the content check; one that can no longer be read depends on a source the user can't reach now. Use Retry from failed step when it is offered. |
 | A step reports a timeout or failure | Execution hit a recorded time limit or an operation failed. | Read the conversation/Run explanation. Address the reported dependency or limit, then use Retry from failed step when recovery is available. |
 | A connection was interrupted | The browser cannot yet confirm the server's execution state. | Check the existing run. Do not resend the request while that attempt may still be active. |
 | Plans never start a saved workflow | Run Workflows From Chat or personal workflows are off, the **Run workflows** capability is excluded, the user lacks the `WorkflowUser` role your deployment requires, the conversation is shared, the workflow does not have durable execution on, or the request did not ask to run a workflow now. | Check the setting and the capability selection, then the user's role. Ask from the user's own conversation, name the workflow and ask to run it now, and turn on **Durable execution** for the workflow in its editor. |
 | A workflow step says the user's sign-in is not available | The plan's remaining work continued in the background after the user's browser request ended, so the user's signed-in session was not available to start a new workflow run. A run the plan had already started is still linked. | Ask the user to select **Retry from failed step** in the chat. The retry uses their signed-in session and never starts a workflow the plan already started. |
 | A workflow step says saved workflows were temporarily unavailable | Workflow storage could not be read or written when the step ran, so the workflow may not have started. It is not retried automatically. | Once storage is reachable, the user can select **Retry from failed step**. A run the plan already started is linked rather than started again. |
+| A step says an operation may already have run | The service did not confirm a requested create, update, delete or send, so its outcome is unknown. The step is not repeated. | Check the external service. If the operation was not done, send the request again. |
 | Retry requires confirmation | An agent/action may have performed external effects before it failed, or a step may already have started a saved workflow. | Review those effects before confirming. Retry reexecutes that failed step, not its internal tool-call checkpoint. A workflow the plan already started is linked again, never started twice. |
 | Plans never read a saved workflow's result | Use Workflow Results In Chat or personal workflows are off, the **Read workflow results** capability is excluded, the user lacks the `WorkflowUser` role your deployment requires, the conversation is shared, or the request did not name one of the user's saved workflows. | Check Use Workflow Results In Chat in [Workflow settings]({{ '/admin/workflow/' | relative_url }}) and the capability selection, then the user's role. Ask from the user's own conversation and name the workflow. |
 | A step says "Your workflow results couldn't be read right now. Try again in a moment." | Workflow storage could not be read when the step ran. The step is retried once automatically. | Once storage is reachable, the user can select **Retry from failed step** or ask again. Reading a result changes nothing, so trying again is safe. |
@@ -969,6 +1063,7 @@ names the check that failed in `sc_reason`. It shares `sc_run_id_hash` and
 | Plans start a workflow but never wait for it | Wait For Quick Workflows In Chat or one of the settings it requires is off, Require WorkflowUser App Role is on, the workflow isn't quick, the plan also uses a step that needs the user's sign-in, or less than a minute of the plan's time would be left for the wait. | Check the settings, then the workflow in its editor: durable execution on, one to five tasks, and no loop, approval, Microsoft 365 run-as user, File Sync or review publication. Ask for only that workflow and what to do with its result. |
 | An answer says a waited workflow was still running | The run didn't finish within **Wait for a workflow from chat** or the time the plan had left. | Expected. Its result is posted to the chat when the run finishes. Raise the limit only if the workflow's runs routinely finish soon after. |
 | A plan stops waiting before its limit | A check while waiting failed: the setting was turned off, the chat was shared or deleted, the workflow was deleted, changed so it's no longer quick, or the user lost access. | Expected. The post-back's own rules decide whether the run's result is posted. |
+| A reply says an email or invite was not made because a recipient or time was not given | The request didn't name it, and the user continued without answering the form, didn't answer within 24 hours, or the plan ran where there was nobody to ask. | Name the recipient, start and end in the request or the workflow's task, or answer the form. |
 | Plans never hand large work off to a workflow | Hand Off Large Work From Chat or one of the settings it requires is off, the **Hand off large work** capability is excluded, the user lacks the `WorkflowUser` role your deployment requires, or the conversation is shared. The capability is left out without a reason, so the planner can't say which. | Check Hand Off Large Work From Chat, personal workflows, Propose Workflows From Chat, Run Workflows From Chat and Use Workflow Results In Chat, then the capability selection and the user's role, and ask from the user's own conversation. If all of them pass, look for `workflow_context_unavailable` on `[ORCHESTRATION_WORKFLOWS]` log events. |
 | Accepting a hand-off says "You reached the daily limit for workflow hand-offs. Try again later." | The user already has as many hand-off workflows from the last 24 hours as **Hand-offs from chat per user per day** allows. | Wait, or raise the limit. Deleting a hand-off workflow frees its place. |
 | A hand-off run pauses before reviewing any document | A workspace query for all matching documents matched more than the hand-off may review. A best-matches query reviews only its best N, so more matches don't pause it. The run's deadline doesn't expire the pause. | Cancel the run with **Cancel run** on the hand-off card, which says why it paused, or from Workflows, and ask again with a narrower request. The hand-off workflow can't be resumed, and it still counts toward the daily limit. |

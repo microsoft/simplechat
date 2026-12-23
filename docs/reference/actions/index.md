@@ -120,7 +120,7 @@ Small tools agents get from the runtime: time, arithmetic, text, pauses, memory,
 | [Wait](./wait/)<br>*Built in* | Pauses for a set number of seconds. | A workflow or tool chain must space out calls on purpose, such as between polls of a slow service. |
 | [Fact Memory](./fact-memory/)<br>*Built in* | Saves, updates, removes, and reads facts and instructions an agent should remember for a person or group. | An agent should remember a preference or background fact across conversations, such as a person's region or report format. |
 | [User input](./user-input/)<br>*Always available* | Lets a local agent stop and ask the person for a missing fact, then continue. | An agent can't finish without something only the person knows, such as a budget or a date. |
-| [Built-in agent tools](./built-in-agent-tools/)<br>*Always available* | Let an agent decline a request outside its purpose, and name the result a requested file is made from. | Always on for local agents; you don't attach them. |
+| [Built-in agent tools](./built-in-agent-tools/)<br>*Always available* | Let an agent decline a request outside its purpose or name the result a requested file is made from, and let an Orchestrate action step ask the person for a missing value. | Always on; you don't attach them. |
 
 ## Common action setup steps
 

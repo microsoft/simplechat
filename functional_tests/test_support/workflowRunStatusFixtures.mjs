@@ -51,6 +51,7 @@ export function statusRow(runId, overrides = {}) {
         },
         error: null,
         error_code: null,
+        files: null,
         retry_blocked: null,
         actions: { cancel: true, retry: false, approve: false, open_run: true, ...actions },
         ...rest,

@@ -48,7 +48,7 @@ def _plan():
                 "inputs": {}, "outputs": [{"name": "rows", "kind": "records-v1", "columns": [
                     {"name": "State", "value_type": "string", "nullable": False},
                     {"name": "Capital", "value_type": "string", "nullable": False},
-                ]}],
+                ], "enumerates": {"rows": "authored"}}],
             },
             {
                 "step_id": "prepare_export_confirmation", "capability_id": "compose",

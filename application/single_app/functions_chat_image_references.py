@@ -137,7 +137,7 @@ def prepare_chat_image_references(
 
     active_capability = capability
     if active_capability is None:
-        from functions_image_edit import resolve_image_edit_capability
+        from functions_image_edit_capability import resolve_image_edit_capability
 
         active_capability = resolve_image_edit_capability(settings)
 

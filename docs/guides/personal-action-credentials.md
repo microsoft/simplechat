@@ -114,6 +114,10 @@ the server may already have saved them even if the response was lost. If refresh
 fails too, reload the conversation. Neither refresh nor reload automatically
 replays the action or sends the original question again.
 
+If continuing fails in ordinary agent chat, the conversation keeps a reply that
+says the saved work could not be continued (from 1.0.220), so the turn does not end
+with your question and no answer. The action is not called again.
+
 If a completed shared answer could not be delivered, refreshing its saved
 request can make **Continue** available to retry delivery. This uses the retained
 answer, not a second call to the external action.

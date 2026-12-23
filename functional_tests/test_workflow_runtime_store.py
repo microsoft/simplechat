@@ -1,7 +1,7 @@
 # test_workflow_runtime_store.py
 """
 Functional tests for the durable workflow runtime-control journal.
-Version: 0.261.324
+Version: 1.0.235
 Implemented in: 0.261.111
 
 These tests validate milestone 3 runtime-control durability: scoped control-row
@@ -32,6 +32,10 @@ STORE_PATH = Path(__file__).resolve().parents[1].joinpath(
 SPEC = importlib.util.spec_from_file_location("isolated_workflow_runtime_store", STORE_PATH)
 runtime_store = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(runtime_store)
+
+
+def unexpected_repeat_grant(*args, **kwargs):
+    raise AssertionError("A decision that is not a Repeat continuation asked for a Repeat grant.")
 
 
 def json_copy(value):
@@ -294,6 +298,7 @@ def test_concurrent_decisions_stale_approval_and_identical_replay():
         choice="approve",
         actor_user_id="user-1",
         request_id="decision-1",
+        prepare_repeat_grant=unexpected_repeat_grant,
     )
     replayed = store.decide(
         expected_version=waiting["version"],
@@ -301,6 +306,7 @@ def test_concurrent_decisions_stale_approval_and_identical_replay():
         choice="approve",
         actor_user_id="user-1",
         request_id="decision-1",
+        prepare_repeat_grant=unexpected_repeat_grant,
     )
     assert replayed["version"] == decided["version"]
     assert replayed["state"] == "queued"
@@ -314,6 +320,7 @@ def test_concurrent_decisions_stale_approval_and_identical_replay():
             choice="reject",
             actor_user_id="user-2",
             request_id="decision-2",
+            prepare_repeat_grant=unexpected_repeat_grant,
         ),
     )
     assert control["version"] == 1
@@ -352,6 +359,7 @@ def test_invalid_choices_and_output_gate_cannot_be_approved():
             choice="approve",
             actor_user_id="user-1",
             request_id="bad-output-approval",
+            prepare_repeat_grant=unexpected_repeat_grant,
         ),
     )
     requeued = store.requeue_output(expected_version=output_gate["version"], gate_id="output-gate")

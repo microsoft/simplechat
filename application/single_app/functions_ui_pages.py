@@ -20,10 +20,11 @@ classic pages rather than send every visitor into an error. The landing page and
 V2 redirect (``functions_ui_redirect``) both ask it, so they can never disagree. It writes one
 throttled ``[UI_MODE]`` warning per process when the bundle is the reason a request stays classic.
 
-This module deliberately imports only Flask and ``functions_ui_mode`` at load time. The pages
+This module deliberately imports only Flask, ``functions_ui_mode`` and ``functions_v2_bundle``
+(which needs only ``os``) at load time. The pages
 that use it are public or error pages, and the rate-limit page in particular has to render
 while the rest of the application is struggling, so it must not pull in the settings or Cosmos
-stack. The V2 route module and the logger are imported when they are needed.
+stack. The logger is imported when it is needed.
 """
 
 import logging
@@ -33,6 +34,7 @@ import time
 from flask import render_template
 
 import functions_ui_mode
+from functions_v2_bundle import is_v2_bundle_available
 
 # V2 answers at /v2 and /v2/<path>; /v2/ is not a registered route and returns 404.
 V2_HOME_PATH = "/v2"
@@ -79,13 +81,7 @@ def has_app_user_role(user):
 
 
 def _probe_v2_bundle():
-    """Return True when the compiled V2 shell exists on disk.
-
-    ``route_frontend_v2`` is imported here, not at load time: it pulls in authentication and
-    settings, which this module must be importable without.
-    """
-    from route_frontend_v2 import is_v2_bundle_available
-
+    """Return True when the compiled V2 shell exists on disk."""
     return bool(is_v2_bundle_available())
 
 

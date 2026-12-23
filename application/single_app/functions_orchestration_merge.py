@@ -1,7 +1,7 @@
 # functions_orchestration_merge.py
 """Deterministic spreadsheet merging and inspection for Gather / Reason / Render orchestration.
 
-Version: 0.261.242
+Version: 1.0.189
 Implemented in: 0.261.239
 Inspection, reconciliation policies and prepared column mappings added in: 0.261.240
 
@@ -92,6 +92,28 @@ INSPECT_FAILURE_CODES = {
 }
 
 
+# Engine codes whose request may pass when it is made again (from 1.0.189): a source that could
+# not be read this time. Every other engine code this module maps is about the request, the
+# files' content or a limit on them, and the engine is deterministic, so the same plan meets the
+# same refusal (``repeats_on_retry``). A code it does not map stays unmarked.
+MERGE_ENGINE_CODES_MAY_PASS = frozenset({"source_unavailable"})
+# What a merge step asked for by name that the merged files do not hold.
+MERGE_REQUEST_NAME_KINDS = {
+    "dedupe_column_not_found": "column", "sort_column_not_found": "column", "sheet_not_found": "sheet",
+}
+
+
+def merge_failure_repeats(error):
+    """Whether the same merge request fails this way again (from 1.0.189)."""
+    code = getattr(error, "code", None)
+    return code in MERGE_FAILURE_CODES and code not in MERGE_ENGINE_CODES_MAY_PASS
+
+
+def inspect_failure_repeats(error):
+    """Whether the same inspection request fails this way again (from 1.0.189)."""
+    return getattr(error, "code", None) in INSPECT_FAILURE_CODES
+
+
 def merge_failure_code(error):
     """The application-owned failure code for an engine error, or the generic step failure."""
     return MERGE_FAILURE_CODES.get(getattr(error, "code", None), "step_failed")
@@ -110,6 +132,27 @@ def tabular_merge_limits(settings, *, execution_context=DOCUMENT_ACTION_CONTEXT_
     max_rows = get_document_action_max_rows(DOCUMENT_ACTION_TYPE_MERGE, execution_context, settings=settings)
     return TabularMergeLimits(
         max_sources=max(2, int(max_sources)), max_total_rows=int(max_rows),
+        max_sort_rows=min(int(max_rows), TabularMergeLimits.max_sort_rows),
+    )
+
+
+def tabular_calculation_limits(settings):
+    """The resources one calculation may use, with no count of its tables (from 1.0.208).
+
+    Until 1.0.208 a calculation reused the administrator's Merge document limit for chat (10 by
+    default) as a count of the tables it may read. The count protected nothing: 41 real tables
+    load and calculate in 0.04 seconds, against 0.02 for 10 (run 23, TRIB-10). A calculation is
+    bounded by what it actually uses: the rows it reads (the administrator's Merge row limit for
+    chat), the bytes and columns of each table, the 96 KB of its preparation, and its program's
+    time and work. The table count is the program schema's own structural bound on its dataset
+    list. The Merge document action, ``tabular_merge`` and ``tabular_inspect`` keep
+    ``tabular_merge_limits``.
+    """
+    from functions_tabular_relational import relational_program_limits
+
+    max_rows = get_document_action_max_rows(DOCUMENT_ACTION_TYPE_MERGE, DOCUMENT_ACTION_CONTEXT_CHAT, settings=settings)
+    return TabularMergeLimits(
+        max_sources=int(relational_program_limits()["datasets"]), max_total_rows=int(max_rows),
         max_sort_rows=min(int(max_rows), TabularMergeLimits.max_sort_rows),
     )
 

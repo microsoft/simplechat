@@ -2,7 +2,7 @@
 # test_retention_policy_notfound_handling.py
 """
 Functional test for Retention Policy NotFound Error Handling.
-Version: 0.236.012
+Version: 1.0.186
 Implemented in: 0.236.012
 
 This test ensures that the retention policy correctly handles CosmosResourceNotFoundError
@@ -18,15 +18,23 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app'))
 
 def test_notfound_exception_import():
-    """Test that CosmosResourceNotFoundError is properly imported."""
+    """Test that the retention policy module imports CosmosResourceNotFoundError itself.
+
+    From 1.0.186 config.py no longer imports it for other modules; the retention policy
+    imports it from azure.cosmos.exceptions.
+    """
     print("🔍 Testing CosmosResourceNotFoundError import...")
     
     try:
-        from config import CosmosResourceNotFoundError
-        print("✅ CosmosResourceNotFoundError imported successfully from config")
+        from azure.cosmos.exceptions import CosmosResourceNotFoundError  # noqa: F401
+        source_path = os.path.join(os.getcwd(), 'functions_retention_policy.py')
+        with open(source_path, encoding='utf-8') as handle:
+            source = handle.read()
+        assert 'from azure.cosmos.exceptions import CosmosResourceNotFoundError' in source
+        print("✅ functions_retention_policy imports CosmosResourceNotFoundError from azure.cosmos.exceptions")
         return True
-    except ImportError as e:
-        print(f"❌ Failed to import CosmosResourceNotFoundError: {e}")
+    except (ImportError, AssertionError) as e:
+        print(f"❌ CosmosResourceNotFoundError is not imported where it is used: {e}")
         return False
 
 

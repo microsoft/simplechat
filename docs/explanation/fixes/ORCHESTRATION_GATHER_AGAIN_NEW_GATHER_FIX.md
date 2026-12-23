@@ -3,6 +3,13 @@
 Version: 1.0.96
 Fixed in: 1.0.96
 
+> **Partly superseded in 1.0.145.** A plan given for a gap must still gather again, and a
+> completed step copied under a new step ID is still not new. The planner is now asked while
+> the answer waits, `held_answer` is replaced by `plan_revision.gap`, a plan that gathers
+> nothing new is a finding the planner is given back rather than a final refusal, and the
+> planner may reply that no gather can fill the gap. See
+> [The Planner Decides Whether Another Gather Can Fill a Gap](ORCHESTRATION_GAP_LOOP_FIX.md).
+
 ## Issue
 
 Test run 19 ran 100 cases on build 1.0.93 with "Gather again when the answer states a gap" on.

@@ -67,9 +67,12 @@ second workflow engine.
 | `functions_document_analysis.py` | Read assigned source windows, preserve processing outcomes, and produce the final Analyze result. |
 | `functions_document_analysis_results.py` | Candidate identity, evidence binding, deterministic collection, source coverage, and readable report formatting. |
 | `functions_workflow_results.py` | Separate final outputs from presentation/diagnostics and identify the exact output consumed by a later task. |
+| `functions_workflow_result_sections.py` | Write and read the saved sections of a result in bounded pages, and check that it is complete. |
 | `functions_workflow_result_store.py` | Immutable JSON sections using the existing Blob/Cosmos infrastructure and real workflow, chat, or orchestration identities. |
-| `functions_saved_analysis.py` | Authorized result reading, complete-record pages, saved-result explanations, and conversation-bound history. |
-| `functions_analysis_access.py` | Source snapshots kept as provenance, and current access to every document an in-progress Analyze reads, including large selections resolved in bounded source batches. |
+| `functions_saved_analysis_input.py` | One authorized saved analysis as a task input, read in complete-record pages. |
+| `functions_saved_analysis.py` | Authorized result reading, saved-result explanations, and conversation-bound history. |
+| `functions_analysis_source_contract.py` | Source snapshots kept as provenance, and the error raised when an analysis or saved result can't be used. |
+| `functions_analysis_access.py` | Current access to every document an in-progress Analyze reads, including large selections resolved in bounded source batches. |
 | `functions_analysis_deliverables.py` and `functions_tabular_transformations.py` | Public output projection and explicitly declared deterministic calculations. |
 | `functions_artifact_publication.py` | Publish existing artifact bytes to an explicit destination, preserving approvals and retry receipts. |
 

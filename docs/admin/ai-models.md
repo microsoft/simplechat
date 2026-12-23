@@ -137,6 +137,8 @@ Model requests reach a gateway under SimpleChat's own credentials, so a gateway 
 
 Individual connections can override the global choice, which is useful when only some of them sit behind a gateway that expects the header.
 
+For the SimpleChat settings, an example APIM policy, and how to test them together, see [Limit tokens per user with API Management]({{ '/guides/limit-tokens-per-user-with-apim/' | relative_url }}).
+
 ### Image input versus image generation
 
 Each model within a connection also records whether it can accept image input. This is what
@@ -205,7 +207,7 @@ as a fabricated available deployment or a blanket ban.
 | Custom CA bundle path | Replaces the default public trust roots with an approved deployment-mounted CA bundle for Custom model and OAuth2 requests. | Empty | `custom_model_endpoint_ca_bundle_path`; does not disable certificate verification |
 | Send an identity header with model requests | Adds a header identifying the signed-in user to every model request. | Off | `model_endpoint_identity_header_enabled` |
 | Header name | Rejected if it collides with a header the model call already sets, such as `authorization`. | x-simplechat-identity-key | `model_endpoint_identity_header_name` |
-| Identity sent in the header | Object id is stable across a rename; UPN is readable in gateway logs. Tenant variants qualify the value for a multi-tenant gateway. | Object id and tenant id | `model_endpoint_identity_header_value_type` |
+| Identity sent in the header | The value is always hashed. Object id is stable across a rename. The UPN choices omit the header on background calls that supply only a user ID. Tenant variants qualify the value for a multi-tenant gateway. | Object id and tenant id | `model_endpoint_identity_header_value_type` |
 
 ### Per-model routing and live tests
 
@@ -361,6 +363,12 @@ independent ceilings. Verify deployment/provider/version specifications before
 overriding limits, especially for custom gateways, on-premises deployments, or a
 different hosting cloud. Select **Total generation** only when the provider/API
 actually includes reasoning and other generated tokens in its allowance.
+
+Chat also makes short background calls beside the answer: it checks whether earlier turns
+already answer a follow-up, rewrites a follow-up into a search query, and summarizes older
+history. These calls don't use the default reasoning effort. On a reasoning model (as the
+capability catalog or the model's own capability settings say, not its deployment name), they
+run at the lowest effort the model accepts, with room for reasoning in the completion budget.
 
 Embedding dimensions and per-text embedding input limits are separate
 `embedding_config` fields, not chat response allowances. Capacity overrides do not

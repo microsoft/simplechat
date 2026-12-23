@@ -377,7 +377,7 @@ function SharingCard({
     refreshKey: number;
     onRevoke: (pending: PendingRevocation) => void;
     available: readonly M365Source[];
-    onAvailable: (sources: M365Source[]) => void;
+    onAvailable: (sources: M365Source[], accessGranted: boolean) => void;
 }) {
     const [stored, setStored] = useState<Preferences | null>(null);
     const [draft, setDraft] = useState<Preferences | null>(null);
@@ -387,9 +387,9 @@ function SharingCard({
 
     useEffect(() => {
         const controller = new AbortController();
-        m365Request<{ preferences?: unknown; available_sources?: unknown }>('/api/m365/preferences', { signal: controller.signal })
+        m365Request<{ preferences?: unknown; available_sources?: unknown; access_granted?: unknown }>('/api/m365/preferences', { signal: controller.signal })
             .then((response) => {
-                onAvailable(readAvailableSources(response.available_sources));
+                onAvailable(readAvailableSources(response.available_sources), response.access_granted !== false);
                 const preferences = readM365Preferences(response.preferences);
                 setStored(preferences);
                 setDraft(preferences);
@@ -996,10 +996,13 @@ export function M365Cards() {
     const [revokeError, setRevokeError] = useState<string | null>(null);
     // Sources the administrator turned on; null until the preferences have loaded.
     const [available, setAvailable] = useState<M365Source[] | null>(null);
-    const rememberAvailable = useCallback((sources: M365Source[]) => {
+    // False when a required M365User app role, not a switch, is why there are no sources.
+    const [accessGranted, setAccessGranted] = useState(true);
+    const rememberAvailable = useCallback((sources: M365Source[], granted: boolean) => {
         setAvailable((previous) => (
             previous && previous.join(',') === sources.join(',') ? previous : sources
         ));
+        setAccessGranted(granted);
     }, []);
 
     const confirm = async () => {
@@ -1037,8 +1040,17 @@ export function M365Cards() {
             </div>
             {available && available.length === 0 ? (
                 <StatusNote>
-                    Your administrator has not turned on any Microsoft 365 source, so there is nothing to connect yet.
-                    Sources appear here once they are turned on.
+                    {accessGranted ? (
+                        <>
+                            Your administrator has not turned on any Microsoft 365 source, so there is nothing to connect yet.
+                            Sources appear here once they are turned on.
+                        </>
+                    ) : (
+                        <>
+                            Your administrator has not given you access to Microsoft 365. Ask them to assign you the
+                            Microsoft 365 User role, then sign in again.
+                        </>
+                    )}
                 </StatusNote>
             ) : null}
             <div className={clsx(available && available.length === 0 && 'hidden')}>

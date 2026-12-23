@@ -29,6 +29,7 @@ from types import SimpleNamespace
 
 import pytest
 from flask import Flask, jsonify, request
+from test_support.public_error_names import add_public_error_names
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -84,6 +85,7 @@ def _functions(source_file, names):
 
 def _compile_into(source_file, names, namespace):
     module = ast.Module(body=_functions(source_file, names), type_ignores=[])
+    add_public_error_names(namespace)
     exec(compile(module, str(source_file), "exec"), namespace)
     return namespace
 

@@ -2,7 +2,7 @@
 # test_content_safety_thread_alignment.py
 """
 Functional test for content safety message threading alignment.
-Version: 0.261.127
+Version: 1.0.159
 Implemented in: 0.240.076
 
 This test ensures blocked content-safety replies reuse the reserved response
@@ -62,7 +62,7 @@ def test_safety_messages_persist_thread_metadata():
     route_content = read_file_content(ROUTE_FILE)
 
     checks = {
-        'response context helper exists': 'def _load_user_message_response_context(' in route_content,
+        'response context helper exists': 'def _user_message_response_context(' in route_content,
         'thread id copied from response context': "'thread_id': response_context.get('thread_id')" in route_content,
         'previous thread id copied from response context': "'previous_thread_id': response_context.get('previous_thread_id')" in route_content,
         'assistant thread attempt reused for safety': "'thread_attempt': assistant_thread_attempt" in route_content,

@@ -3,20 +3,33 @@
 
 This is a change/inventory guard, not a static proof of interprocedural safety.
 Regeneration retains reviews only for unchanged boundary implementations.
+
+``--run-contracts`` runs every selected test file in its own pytest process,
+several at once (``--jobs``, default: the number of CPUs), each with the network
+guard loaded before collection. ``--shard K/N`` runs every Nth selected file
+starting with the Kth, the same rule ``scripts/run_tests.py`` uses, which is how
+CI splits the contracts across jobs.
 """
 
 import argparse
 import ast
 import hashlib
+import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CONTRACT_FILE_TIMEOUT_SECONDS = 1200
+# pytest's exit code when it collected no tests.
+NO_TESTS_COLLECTED = 5
 INVENTORY = ROOT / "functional_tests" / "cosmos_response_boundaries.json"
 POINT_METHODS = frozenset({
     "read_item", "create_item", "replace_item", "upsert_item", "patch_item", "delete_item",
@@ -51,6 +64,10 @@ CORE_CONTRACT_TESTS = frozenset({
     "functional_tests/test_workflow_chat_delivery_concurrency.py",
     "functional_tests/test_workflow_chat_delivery_save_guard.py",
     "functional_tests/test_orchestration_harness_execution.py::test_catalog_and_scheduler_fixtures_share_current_transport_types",
+    # Real plugin discovery and document-action runtime with the network blocked.
+    "functional_tests/test_plugin_discovery_identity.py",
+    "functional_tests/test_orchestration_document_action_end_to_end.py",
+    "functional_tests/test_orchestration_document_loader_reliability.py",
 })
 
 
@@ -361,12 +378,123 @@ def runtime_test_targets(inventory):
     return sorted(targets)
 
 
+def _load_shard_parser():
+    """Use run_tests.py's K/N parser so both runners read --shard the same way."""
+    spec = importlib.util.spec_from_file_location(
+        "simplechat_run_tests", Path(__file__).resolve().parent / "run_tests.py",
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module._shard
+
+
+def targets_by_file(targets):
+    """Group selectors by test file: a whole file stays whole, test ids stay together."""
+    grouped = {}
+    for target in targets:
+        filename, separator, scope = target.partition("::")
+        grouped.setdefault(filename, set()).add(target if separator else filename)
+    result = {}
+    for filename, selectors in grouped.items():
+        # A whole-file selector already runs every test id of that file.
+        result[filename] = [filename] if filename in selectors else sorted(selectors)
+    return dict(sorted(result.items()))
+
+
+def shard_files(files, shard):
+    """Every Nth file starting with the Kth, as scripts/run_tests.py shards the functional suite."""
+    files = sorted(files)
+    if not shard:
+        return files
+    index, count = shard
+    return files[index - 1::count]
+
+
+def _pytest_summary(output):
+    for line in reversed(output.strip().splitlines()):
+        if re.search(r"\b\d+ (passed|failed|errors?|skipped)\b|no tests ran", line):
+            return line.strip().strip("=").strip()
+    return ""
+
+
+def run_contract_files(file_selectors, jobs=None, file_timeout=CONTRACT_FILE_TIMEOUT_SECONDS):
+    """Run each test file in its own guarded pytest process; return 1 if any file did not pass."""
+    environment = {
+        **os.environ,
+        "PYTHONPATH": os.pathsep.join((
+            str(ROOT / "application" / "single_app"), str(ROOT / "functional_tests"),
+            os.environ.get("PYTHONPATH", ""),
+        )),
+    }
+    print(f"Running {len(file_selectors)} contract test files, one pytest process each.", flush=True)
+    with tempfile.TemporaryDirectory(prefix="simplechat-cosmos-contracts-") as directory:
+
+        def run_file(position, filename, selectors):
+            # Selectors go in an argument file: test ids with spaces and long
+            # selections must survive the Windows command-length limit.
+            arguments = Path(directory) / f"pytest-arguments-{position:04d}.txt"
+            arguments.write_text(
+                "\n".join(str(ROOT / selector) for selector in selectors) + "\n", encoding="utf-8",
+            )
+            command = [
+                sys.executable, "-m", "pytest", "-p", "test_support.cosmos_network_guard",
+                "-p", "no:cacheprovider", f"@{arguments}", "-q", "--disable-warnings", "--tb=short",
+            ]
+            started = time.monotonic()
+            try:
+                result = subprocess.run(
+                    command, cwd=ROOT, env=environment, check=False, capture_output=True,
+                    text=True, encoding="utf-8", errors="replace", timeout=file_timeout,
+                )
+                code, output = result.returncode, (result.stdout or "") + (result.stderr or "")
+            except subprocess.TimeoutExpired:
+                code, output = "timeout", f"stopped after {file_timeout}s"
+            return filename, code, output, time.monotonic() - started
+
+        failed = []
+        passed_tests = 0
+        with ThreadPoolExecutor(max_workers=jobs or os.cpu_count() or 1) as pool:
+            futures = [
+                pool.submit(run_file, position, filename, selectors)
+                for position, (filename, selectors) in enumerate(file_selectors.items())
+            ]
+            for future in as_completed(futures):
+                filename, code, output, seconds = future.result()
+                summary = _pytest_summary(output)
+                if code == 0:
+                    match = re.search(r"\b(\d+) passed\b", summary)
+                    passed_tests += int(match.group(1)) if match else 0
+                    print(f"ok      {filename}  {seconds:.0f}s  {summary}", flush=True)
+                    continue
+                failed.append(filename)
+                if code == "timeout":
+                    status = "TIMEOUT"
+                elif code == NO_TESTS_COLLECTED:
+                    # A contract file that collects nothing proves nothing.
+                    status = "EMPTY"
+                else:
+                    status = "FAILED"
+                print(f"{status:7} {filename}  {seconds:.0f}s  {summary}", flush=True)
+                print(output[-6000:], flush=True)
+    print(
+        f"{len(file_selectors) - len(failed)} of {len(file_selectors)} contract test files passed "
+        f"({passed_tests} tests), {len(failed)} failed."
+    )
+    for filename in sorted(failed):
+        print(f"  failed: {filename}")
+    return 1 if failed else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--refresh", action="store_true", help="Stage changed boundaries for manual review.")
     mode.add_argument("--run-contracts", action="store_true", help="Run core and reviewed owner/double SDK tests with network blocked.")
+    parser.add_argument("--shard", type=_load_shard_parser(), help="K/N: with --run-contracts, run only the Kth of N slices of the contract files")
+    parser.add_argument("--jobs", type=int, help="with --run-contracts, contract test files run at once (default: CPU count)")
     args = parser.parse_args()
+    if (args.shard or args.jobs) and not args.run_contracts:
+        parser.error("--shard and --jobs apply only with --run-contracts")
     previous = json.loads(INVENTORY.read_text(encoding="utf-8")) if INVENTORY.exists() else {}
     owners, doubles = scan_boundaries(), scan_doubles()
     if args.refresh:
@@ -380,28 +508,11 @@ def main():
     if errors:
         return 1
     if args.run_contracts:
-        targets = runtime_test_targets(previous)
-        environment = {
-            **os.environ,
-            "PYTHONPATH": os.pathsep.join((
-                str(ROOT / "application" / "single_app"), str(ROOT / "functional_tests"),
-                os.environ.get("PYTHONPATH", ""),
-            )),
-        }
-        selectors = []
-        for target in targets:
-            filename, separator, scope = target.partition("::")
-            selectors.append(str(ROOT / filename) + (separator + scope if scope else ""))
-        with tempfile.TemporaryDirectory(prefix="simplechat-cosmos-contracts-") as directory:
-            arguments = Path(directory) / "pytest-arguments.txt"
-            arguments.write_text("\n".join(selectors) + "\n", encoding="utf-8")
-            return subprocess.run(
-                [
-                    sys.executable, "-m", "pytest", "-p", "test_support.cosmos_network_guard",
-                    f"@{arguments}", "-q", "--disable-warnings", "--tb=short",
-                ],
-                cwd=ROOT, env=environment, check=False,
-            ).returncode
+        grouped = targets_by_file(runtime_test_targets(previous))
+        chosen = shard_files(grouped, args.shard)
+        if args.shard:
+            print(f"Shard {args.shard[0]} of {args.shard[1]}: {len(chosen)} of {len(grouped)} contract test files.")
+        return run_contract_files({filename: grouped[filename] for filename in chosen}, jobs=args.jobs)
     return 0
 
 

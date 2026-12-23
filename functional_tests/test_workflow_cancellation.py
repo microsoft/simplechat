@@ -1,7 +1,7 @@
 # test_workflow_cancellation.py
 """
 Functional test for active workflow cancellation.
-Version: 1.0.7
+Version: 1.0.235
 Implemented in: 0.250.062
 Deletion/runtime conflict responses implemented in: 0.261.305
 
@@ -45,9 +45,11 @@ RUN_SCOPE = {
     "AgentExecutionCancelled": AgentExecutionCancelled,
 }
 from functions_workflow_execution import assert_workflow_execution_owned, current_workflow_execution
+from test_support.public_error_names import add_public_error_names
 RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 ROUTES_FILE = APP_ROOT / "route_backend_workflows.py"
 RUNTIME_STORE_FILE = APP_ROOT / "functions_workflow_runtime_store.py"
+RUNTIME_CONTRACT_FILE = APP_ROOT / "functions_workflow_runtime_contract.py"
 BACKGROUND_TASKS_FILE = APP_ROOT / "background_tasks.py"
 CONFIG_FILE = APP_ROOT / "config.py"
 ACTIVITY_FILE = APP_ROOT / "functions_workflow_activity.py"
@@ -101,12 +103,13 @@ def _load_nodes(path, function_names=(), class_names=(), assignment_names=(), na
     selected_module = ast.Module(body=selected_nodes, type_ignores=[])
     ast.fix_missing_locations(selected_module)
     resolved_namespace = dict(namespace or {})
+    add_public_error_names(resolved_namespace)
     exec(compile(selected_module, str(path), "exec"), resolved_namespace)
     return resolved_namespace
 
 
 def _load_cancellation_route_helpers(namespace=None):
-    runtime_store = _load_nodes(RUNTIME_STORE_FILE, class_names=("WorkflowRuntimeConflict",))
+    runtime_store = _load_nodes(RUNTIME_CONTRACT_FILE, class_names=("WorkflowRuntimeConflict",))
     return _load_nodes(
         ROUTES_FILE,
         function_names=("_request_workflow_run_cancellation",),

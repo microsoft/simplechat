@@ -1,7 +1,7 @@
 # test_xsd_ingestion_generation_integration.py
 """
 Functional tests for XSD ingestion and schema-bound XML publication.
-Version: 0.261.023
+Version: 1.0.332
 Implemented in: 0.261.023
 
 These tests exercise the application integration boundaries without loading
@@ -22,13 +22,14 @@ import types
 from datetime import datetime, timezone
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = ROOT / "application" / "single_app"
 DOCUMENTS_FILE = APP_ROOT / "functions_documents.py"
-CHAT_ROUTE_FILE = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 WORKFLOW_RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 GENERATED_EXPORTS_FILE = APP_ROOT / "functions_generated_file_exports.py"
 CHAT_FRONTEND_ROUTE_FILE = APP_ROOT / "route_frontend_chats.py"
@@ -922,7 +923,6 @@ def test_chat_xsd_output_validates_before_publication():
 
     namespace = {
         "XsdSchemaError": xsd.XsdSchemaError,
-        "get_tabular_generated_output_format": lambda question: "xml",
         "ACTION_BACKGROUND_RUN": __import__("functions_request_intent").ACTION_BACKGROUND_RUN,
         "ACTION_FILE_EXPORT": __import__("functions_request_intent").ACTION_FILE_EXPORT,
         "RequestIntentWithheldError": __import__("functions_request_intent").RequestIntentWithheldError,
@@ -973,6 +973,7 @@ def test_chat_xsd_output_validates_before_publication():
         "conversation-1",
         xsd_generation_contract=contract,
         user_id="owner",
+        output_format="xml",
     )
 
     assert [event[0] for event in events] == ["refresh", "validate", "upload"]
@@ -993,6 +994,7 @@ def test_chat_xsd_output_validates_before_publication():
             "conversation-1",
             xsd_generation_contract=contract,
             user_id="owner",
+            output_format="xml",
         )
     except namespace["XsdGeneratedOutputValidationError"]:
         pass
@@ -1008,6 +1010,7 @@ def test_chat_xsd_output_validates_before_publication():
             "conversation-1",
             xsd_generation_contract=contract,
             user_id="owner",
+            output_format="xml",
         )
     except namespace["XsdGeneratedOutputValidationError"]:
         pass
@@ -1030,6 +1033,7 @@ def test_chat_xsd_output_validates_before_publication():
         existing_outputs=[trusted_existing_output],
         xsd_generation_contract=contract,
         user_id="owner",
+        output_format="xml",
     )
     assert reused is trusted_existing_output
     assert events == []

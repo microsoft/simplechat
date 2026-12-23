@@ -72,8 +72,8 @@ ORIGIN = {
 }
 USER_INFO = {"roles": ["User"]}
 DRAFT_MODULES = (
-    "content_screening", "content_screening.contracts", "functions_workflow_handoff_builder",
-    "functions_workflow_drafts",
+    "content_screening", "content_screening.contracts", "functions_mixed_source_orchestration",
+    "functions_workflow_handoff_builder", "functions_workflow_drafts",
 )
 WRITE_METHODS = frozenset({
     "create_item", "replace_item", "upsert_item", "delete_item", "patch_item", "execute_item_batch",
@@ -173,8 +173,9 @@ class DraftHarness(SaveParityHarness):
             sys.modules["functions_analysis_access"] = _module(
                 "functions_analysis_access", build_analysis_access=lambda *args, **kwargs: {},
             )
-            _load("functions_workflow_bindings", APP_ROOT / "functions_workflow_bindings.py")
+            # The bindings read source kinds from the mixed source module, which imports the contracts.
             contracts = _load("content_screening.contracts", APP_ROOT / "content_screening" / "contracts.py")
+            _load("functions_workflow_bindings", APP_ROOT / "functions_workflow_bindings.py")
             builder = _load("functions_workflow_handoff_builder", APP_ROOT / "functions_workflow_handoff_builder.py")
             drafts = _load("functions_workflow_drafts", APP_ROOT / "functions_workflow_drafts.py")
         self.draft_modules = {
@@ -229,7 +230,12 @@ class DraftHarness(SaveParityHarness):
         stubs["functions_file_sync"].is_file_sync_enabled_for_public_workspace = (
             is_file_sync_enabled_for_public_workspace
         )
-        stubs["content_screening"] = _module("content_screening")
+        # A package, so its submodules import: the contracts are real, and document access is a
+        # stand-in whose functions refuse to be called.
+        stubs["content_screening"] = _module("content_screening", __path__=[])
+        stubs["content_screening.access"] = _module(
+            "content_screening.access", PROVENANCE_FIELD="screening_provenance",
+        )
         stubs["functions_search_service"] = _module(
             "functions_search_service", resolve_document_context=resolve_document_context,
         )
@@ -753,8 +759,15 @@ def test_quota_exceeded_counts_only_live_orchestration_workflows(harness):
     # Checked before the schema, so the user is not asked to repair a blueprint that cannot be created.
     assert result["errors"] == [{
         "code": "quota_exceeded",
-        "message": "You already have 1 workflow created from chat, the most allowed. Delete one before adding another.",
+        "message": (
+            "The limit on workflows created from chat is reached: 1 of 1 used. Delete one in Workflows to make "
+            "room, or ask an administrator to raise the limit. Saved workflows can still be changed and run."
+        ),
         "path": "",
+        "finding": {
+            "kind": "workflow_operation", "operation": "create", "code": "workflow_quota_reached",
+            "facts": {"quota_used": 1, "quota_limit": 1}, "remedies": ["delete_workflow", "ask_admin"],
+        },
     }]
     assert harness.dry_run(EMAIL_DIGEST, EMAIL_HANDLES, check_quota=False)["ok"] is True
 
@@ -765,7 +778,7 @@ def test_quota_exceeded_counts_only_live_orchestration_workflows(harness):
             "id": "chat-2", "user_id": OWNER_ID, "origin": {"source": "orchestration"},
         }
         error = harness.drafts.check_orchestration_workflow_quota(OWNER_ID, harness.settings)
-    assert error["message"].startswith("You already have 2 workflows created from chat")
+    assert "2 of 2 used" in error["message"] and error["finding"]["facts"] == {"quota_used": 2, "quota_limit": 2}
 
 
 def test_a_failed_orchestration_count_fails_closed_wherever_the_cap_is_checked(harness, monkeypatch):
@@ -1314,3 +1327,22 @@ def test_workflows_without_an_orchestration_origin_are_unaffected(harness):
     assert saved["schedule"] == {"unit": "minutes", "value": 10} and "origin" not in saved
     dry = harness.call("dry_run_personal_workflow", OWNER_ID, every_ten_minutes, settings=harness.settings)
     assert dry["ok"] is True, dry["errors"]
+
+
+def test_a_model_task_that_reads_the_web_saves_with_that_capability_required(harness):
+    """Run 26, WF-09: a chat-made task that reads the web is saved to run through the chat runtime (1.0.320)."""
+    blueprint = copy.deepcopy(EMAIL_DIGEST)
+    blueprint["run_as"] = "none"
+    blueprint["tasks"] = [{
+        "title": "Check drone restriction updates", "runner": {"type": "model"}, "web_access": ["web_search"],
+        "instructions": "Find this weekday's updates to drone flight restrictions and list what changed.",
+    }]
+    result = harness.create(blueprint, {})
+    assert result["ok"] is True, result["errors"]
+    [task] = result["workflow"]["tasks"]
+    assert task["chat_execution"]["mode"] == "selected"
+    assert task["chat_execution"]["required_capabilities"] == ["web_search"]
+    assert result["workflow"].get("url_access_authorized") is not True, "Searching needs no URL Access grant."
+    blueprint["tasks"][0]["runner"] = {"type": "agent", "agent_ref": "mail_agent"}
+    refused = harness.dry_run(blueprint, EMAIL_HANDLES)
+    assert [error["code"] for error in refused["errors"]] == ["web_access_runner_invalid"]

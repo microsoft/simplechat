@@ -749,12 +749,10 @@ def test_the_warning_carries_the_tag_and_never_breaks_the_page(monkeypatch):
     functions_ui_pages.reset_bundle_warning_throttle()
 
 
-def test_the_probe_is_the_v2_route_modules_own_check(monkeypatch):
-    stub = types.ModuleType("route_frontend_v2")
-    stub.is_v2_bundle_available = lambda: True
-    with mock.patch.dict(sys.modules, {"route_frontend_v2": stub}):
+def test_the_probe_is_the_bundle_modules_own_check():
+    with mock.patch.object(functions_ui_pages, "is_v2_bundle_available", lambda: True):
         assert functions_ui_pages._probe_v2_bundle() is True
-        stub.is_v2_bundle_available = lambda: False
+    with mock.patch.object(functions_ui_pages, "is_v2_bundle_available", lambda: False):
         assert functions_ui_pages._probe_v2_bundle() is False
 
 
@@ -783,7 +781,6 @@ with offline_app_imports() as environment:
     import functions_settings as settings_owner
     import functions_ui_mode
     import functions_ui_pages
-    import route_frontend_v2
 
     settings = settings_owner.get_settings()
     settings.update({"enable_custom_pages": True})
@@ -854,7 +851,7 @@ with offline_app_imports() as environment:
         # A first request from a new user would otherwise ask Microsoft Graph for a profile photo.
         patches.enter_context(patch.object(functions_authentication, "get_user_profile_image", return_value=None))
         patches.enter_context(patch.object(settings_owner, "get_user_ui_settings", return_value={"id": "u", "settings": {}}))
-        patches.enter_context(patch.object(route_frontend_v2, "is_v2_bundle_available", lambda: bundle["present"]))
+        patches.enter_context(patch.object(functions_ui_pages, "is_v2_bundle_available", lambda: bundle["present"]))
         patches.enter_context(patch.object(functions_ui_pages, "_log_bundle_missing", lambda: warnings_written.append("warned")))
         patches.enter_context(patch.object(pages, "list_cosmos_custom_pages", return_value=statics))
         patches.enter_context(patch.object(pages, "discover_python_custom_pages", return_value=pythons))

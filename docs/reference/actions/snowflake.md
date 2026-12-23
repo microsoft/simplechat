@@ -62,6 +62,7 @@ Use Snowflake when analytics data is stored in Snowflake and users need governed
 
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
+| **Test Connection** says to correct settings first | A named setting is missing or not valid, so nothing connected. | Correct each named setting. `endpoint` must be `snowflake://query`; the account goes in **Account Identifier**. |
 | Login fails | Account identifier, user, role, or credential is wrong. | Verify account identifier format and selected auth method. |
 | Queries run in the wrong namespace | Default database/schema are blank or incorrect. | Set **Default Database** and **Default Schema**, or use fully qualified names. |
 | Warehouse errors occur | The configured role cannot use the warehouse. | Grant warehouse usage to the role used by the action. |

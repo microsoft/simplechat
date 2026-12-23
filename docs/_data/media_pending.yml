@@ -9,7 +9,7 @@
 
 release_v1_0_0:
   label: "SimpleChat v1.0.0 Latest Features"
-  note: "Every user card has real 1280x720 captures. One admin card, Enterprise Connections for Microsoft 365, ships without a screenshot until it is captured: the beta build the v1.0.0 screenshots came from predates that tab."
+  note: "Every card in the user and admin Latest Features catalogs has a real 1280x720 capture."
   items: []
 
 release_v0_261_001:

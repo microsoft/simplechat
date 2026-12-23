@@ -1,12 +1,22 @@
 # route_frontend_control_center.py
 
 from config import *
+from flask import flash, redirect, render_template, session, url_for
 from functions_authentication import *
 from functions_settings import *
 from functions_logging import *
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta
 from functions_debug import debug_print
+
+# Names other modules take from this one, through `from route_frontend_control_center import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_control_center",
+]
+
 
 def register_route_frontend_control_center(bp):
     @bp.route('/admin/control-center', methods=['GET'])

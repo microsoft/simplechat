@@ -12,21 +12,14 @@ or Assigned Knowledge paths.
 
 import os
 import sys
+from test_support.chat_sources import CHAT_SOURCES
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_BACKEND_CHATS = os.path.join(
-    REPO_ROOT,
-    "application",
-    "single_app",
-    "route_backend_chats.py",
-)
-
 
 def read_route_source():
     """Read the chat backend source for static regression checks."""
-    with open(ROUTE_BACKEND_CHATS, "r", encoding="utf-8") as source_file:
-        return source_file.read()
+    return CHAT_SOURCES.read_text(encoding="utf-8")
 
 
 def test_web_search_agent_is_not_chat_agent_fallback():

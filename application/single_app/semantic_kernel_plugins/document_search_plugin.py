@@ -8,6 +8,7 @@ from semantic_kernel.functions import kernel_function
 from content_screening.contracts import ScreeningError
 from functions_authentication import get_current_user_id
 from functions_appinsights import exception_log_fields, log_event
+from functions_call_outcomes import failed_result
 from public_chat_scope_state import current_public_chat_scope
 from functions_agent_document_citations import annotate_document_search_payload
 from native_document_evidence import NativeInspectionRequestError
@@ -392,11 +393,11 @@ class DocumentSearchPlugin(BasePlugin):
                 'search_documents',
             )
         except ScreeningError as error:
-            return {"error": error.public_message, "error_code": error.code, "status_code": error.status_code}
+            return failed_result({"error": error.public_message, "error_code": error.code, "status_code": error.status_code})
         except DocumentSearchScopeError as error:
-            return {'error': str(error)}
+            return failed_result({'error': str(error)})
         except Exception as e:
-            return {'error': str(e)}
+            return failed_result({'error': str(e)})
 
     # bac-check: ignore - get_document_chunks_payload resolves document scope against the current user before reads.
     @plugin_function_logger('DocumentSearchPlugin')
@@ -435,11 +436,11 @@ class DocumentSearchPlugin(BasePlugin):
                 'retrieve_document_chunks',
             )
         except ScreeningError as error:
-            return {"error": error.public_message, "error_code": error.code, "status_code": error.status_code}
+            return failed_result({"error": error.public_message, "error_code": error.code, "status_code": error.status_code})
         except DocumentSearchScopeError as error:
-            return {'error': str(error)}
+            return failed_result({'error': str(error)})
         except Exception as e:
-            return {'error': str(e)}
+            return failed_result({'error': str(e)})
 
     # bac-check: ignore - get_document_accessibility_payload resolves document scope against the current user before reads.
     @plugin_function_logger('DocumentSearchPlugin')
@@ -525,24 +526,24 @@ class DocumentSearchPlugin(BasePlugin):
                     "argument_field": error.argument_field, "validation_rule": error.validation_rule,
                 },
             )
-            return {
+            return failed_result({
                 "error": error.public_message, "error_code": error.code,
                 "validation_rule": error.validation_rule,
                 # Which supplied arguments the refusal is about, and that nothing was read.
                 **({"unsupported_arguments": list(error.refused_arguments)} if error.refused_arguments else {}),
                 "source_read_performed": False,
-            }
+            })
         except ScreeningError as error:
-            return {"error": error.public_message, "error_code": error.code, "status_code": error.status_code}
+            return failed_result({"error": error.public_message, "error_code": error.code, "status_code": error.status_code})
         except DocumentSearchScopeError as error:
-            return {'error': str(error)}
+            return failed_result({'error': str(error)})
         except Exception as error:
             log_event(
                 "[DOCUMENT_METADATA] Document inspection action failed.",
                 # The class and the application frames that raised; never the message.
                 level=logging.WARNING, extra=exception_log_fields(error),
             )
-            return {'error': 'Unable to inspect the requested document or workbook range.'}
+            return failed_result({'error': 'Unable to inspect the requested document or workbook range.'})
 
     # bac-check: ignore - summarize_document_content delegates to get_document_chunks_payload's current-user scope check.
     @plugin_function_logger('DocumentSearchPlugin')
@@ -585,8 +586,8 @@ class DocumentSearchPlugin(BasePlugin):
                 'summarize_document',
             )
         except ScreeningError as error:
-            return {"error": error.public_message, "error_code": error.code, "status_code": error.status_code}
+            return failed_result({"error": error.public_message, "error_code": error.code, "status_code": error.status_code})
         except DocumentSearchScopeError as error:
-            return {'error': str(error)}
+            return failed_result({'error': str(error)})
         except Exception as e:
-            return {'error': str(e)}
+            return failed_result({'error': str(e)})

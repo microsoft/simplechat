@@ -1,9 +1,9 @@
 # test_staging_ui_cicd_workflow.py
 """Functional tests for authenticated validation of an existing staging deployment.
 
-Version: 1.0.126
+Version: 1.0.218
 Implemented in: 0.241.014; validation-only workflow in 0.261.399; isolated validation in 0.261.400; pinned onboarding in 0.261.401
-Cosmos contract job bound updated in: 0.261.485
+Cosmos contract job bound updated in: 0.261.485; moved to test_cosmos_contract_shards.py in 1.0.218
 Modern interface smoke test in: 1.0.116 (Node); 1.0.126 (Python)
 
 The workflow must not provision or deploy resources. The standalone, explicitly
@@ -238,20 +238,6 @@ def test_local_authentication_template_matches_application_setting_names():
     )
     assert isinstance(credential, ast.Call)
     assert credential.args[0].value == "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
-
-
-def test_cosmos_contract_job_keeps_complete_guarded_selection_and_bounded_runtime():
-    source = read_repo_file(".github", "workflows", "cosmos-response-contract-check.yml")
-    contracts = yaml.load(source, Loader=yaml.BaseLoader)
-    job = contracts["jobs"]["cosmos-contracts"]
-    assert job["timeout-minutes"] == "60"
-    commands = [step["run"] for step in job["steps"] if "run" in step]
-    assert commands[-1] == "python scripts/check_cosmos_response_boundaries.py --run-contracts"
-    assert not any("-k " in command or "--maxfail" in command for command in commands)
-    assert job["env"]["TIKTOKEN_CACHE_DIR"] == "${{ github.workspace }}/.cosmos-contract-assets/tiktoken"
-    assert commands.index(
-        'python -c "import tiktoken; tiktoken.get_encoding(\'cl100k_base\'); tiktoken.get_encoding(\'o200k_base\')"'
-    ) < commands.index("python scripts/check_cosmos_response_boundaries.py --run-contracts")
 
 
 if __name__ == "__main__":

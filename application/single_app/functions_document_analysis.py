@@ -37,6 +37,11 @@ from functions_document_analysis_results import (
 from functions_document_citations import build_document_citation
 from functions_generated_file_exports import get_requested_structured_artifact_format
 from functions_orchestration_execution_policy import generated_file_publication_allowed
+from functions_orchestration_model_failures import model_limit_failure
+from functions_rate_limit import TOKEN_QUOTA_CODE
+
+# What a window that was not analyzed because the token quota is used up says (from 1.0.291).
+QUOTA_WINDOW_ERROR = 'The token quota is used up, so this document window was not analyzed.'
 from search_scope_utils import normalize_search_id_list, normalize_search_scope
 from functions_workflow_result_store import AnalysisWorkUnitConflictError
 
@@ -45,8 +50,6 @@ DEFAULT_WINDOW_UNIT = 'pages'
 DEFAULT_MAX_RETRIES_PER_WINDOW = 1
 DEFAULT_REDUCTION_BATCH_SIZE = 5
 DEFAULT_MAX_REDUCTION_ROUNDS = 4
-CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS = 3
-WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS = 10
 
 
 def _get_search_service_helpers():
@@ -1538,6 +1541,8 @@ def run_document_analysis(
     raw_analysis_items = []
     source_citations = {}
     failed_range_labels = []
+    # The model error of a window that met a used-up token quota (from 1.0.291).
+    quota_error = None
     analysis_sources = []
     analysis_work_units = []
     analysis_candidates = []
@@ -1841,6 +1846,15 @@ def run_document_analysis(
             correction_errors = []
             retained_response = None
             max_attempts = targets.get('max_retries_per_window', DEFAULT_MAX_RETRIES_PER_WINDOW) + 1
+            if quota_error is not None and cached_unit is None:
+                # The quota is used up, so the remaining windows are not sent. A first attempt
+                # already submitted ahead is cancelled if it has not started.
+                last_error = QUOTA_WINDOW_ERROR
+                max_attempts = 0
+                if window_payload.get('_first_attempt_future') is not None:
+                    window_payload['_first_attempt_future'].cancel()
+                if use_final_records:
+                    window_payload['analysis_work_unit']['failure_code'] = 'analysis_window_failed'
             for attempt_number in range(1, 1 if cached_unit is not None else max_attempts + 1):
                 raise_if_mixed_source_cancelled(
                     cancel_requested,
@@ -1968,6 +1982,11 @@ def run_document_analysis(
                     if use_final_records and shape_errors and correction_text is None and analysis_text:
                         correction_text, correction_errors = analysis_text, shape_errors
                     last_error = 'The document window could not be analyzed. Please retry.'
+                    if (model_limit_failure(exc) or {}).get('code') == TOKEN_QUOTA_CODE:
+                        # Every attempt is refused until the quota resets, so this one is the last.
+                        quota_error = exc
+                        last_error = QUOTA_WINDOW_ERROR
+                        max_attempts = attempt_number
                     if use_final_records:
                         window_payload['analysis_work_unit']['failure_code'] = (
                             'analysis_window_timeout'
@@ -2254,6 +2273,10 @@ def run_document_analysis(
             window_payload = None
             document_payload = None
             prompt_text = ''
+
+    if quota_error is not None and not coverage['processed_windows']:
+        # Nothing was analyzed, so the caller is told why instead of being given an empty analysis.
+        raise quota_error
 
     if use_final_records:
         raise_if_mixed_source_cancelled(

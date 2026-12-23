@@ -1,5 +1,5 @@
 // test_v2_workflow_delivery_messages.mjs
-// Version: 0.261.526
+// Version: 1.0.194
 // Implemented in: 0.261.251
 // Executes the pure helpers behind the messages a chat-started workflow run posts back to the chat
 // that started it (phase 6b): how a posted message is recognised (the server's own test, the id
@@ -643,4 +643,22 @@ test('the bell names 6b-1\'s notice as workflow results, in the tone the server 
     assert.match(DELIVERY_MODULE, /\nNOTIFICATION_TYPE = 'workflow_chat_delivery'\n/);
     assert.match(serverFunction(WORKER_MODULE, '_send_notice'), /notification_type=NOTIFICATION_TYPE,/);
     assert.match(serverFunction(WORKER_MODULE, '_send_chat_notice'), /\.create_chat_response_notification\(/);
+});
+
+test('the bell names a wait on the person as waiting on you (1.0.194)', () => {
+    const notice = normalizeNotification({
+        id: 'notice-2',
+        notification_type: 'waiting_on_you',
+        title: 'A workflow task failed and needs your decision',
+        message: 'Weekly digest',
+        type_config: { icon: 'bi-hourglass-split', color: 'warning' },
+        link_url: '/workflow-activity?workflowId=wf-1&runId=run-1&scope=personal',
+        metadata: { person_wait_kind: 'recovery_decision', subject_type: 'workflow_run', subject_id: 'run-1' },
+    });
+    assert.deepEqual(describeNotification(notice), { kind: 'approval', label: 'Waiting on you', tone: 'warn' });
+    assert.match(NOTIFICATIONS_MODULE, /\nWAITING_ON_YOU_NOTIFICATION_TYPE = 'waiting_on_you'\n/);
+    assert.match(
+        NOTIFICATIONS_MODULE,
+        /\n {4}WAITING_ON_YOU_NOTIFICATION_TYPE: \{\n {8}'icon': 'bi-hourglass-split',\n {8}'color': 'warning'\n {4}\}/,
+    );
 });

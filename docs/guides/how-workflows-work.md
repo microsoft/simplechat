@@ -76,16 +76,26 @@ A workflow never reaches more than the person it runs for could reach by hand.
 Workspace access, agent and action access, and governance rules still apply on
 every run.
 
-For repeated work over many items, a structured workflow adds **For each** loops
-over a fixed set of documents or records, **Repeat until** rounds, and branches
-that run only when a condition holds. Your admins set how many items and rounds
-one run may use.
+A workflow with more than one task is built in the **task builder**, which
+shows the tasks as boxes joined by lines. Besides tasks, it can hold:
+
+- **Decision**, which takes a **Yes** or a **No** path depending on an earlier
+  task's result.
+- **For each**, which runs the steps inside once for every item or document,
+  with **Gather results** to bring their results together.
+- **Repeat until**, which runs the steps inside again until something is true.
+- **Skip ahead**, which jumps to a later step when its condition is true.
+
+A task's **Run when** setting skips that one task when its condition is false,
+and **Finish** declares what the workflow must return, so a run that took a
+path without that result doesn't report completion. Your admins set how many
+items and rounds one run may use.
 
 ## When a run waits for a person
 
 - **Task approval.** A task can require approval before it runs. The run pauses
-  at that task, and an authorized person approves or rejects it from the run
-  history.
+  at that task, and an authorized person approves or rejects it from the
+  workflow's **Runs**.
 - **Microsoft 365 Run as.** A workflow that uses someone's Microsoft 365 account
   runs as them only after they approve the revision. A revision they saved
   themselves counts as their approval.
@@ -105,17 +115,18 @@ one run may use.
 condition you set is met, such as a failed run or output that mentions a word.
 A task can also save a document it produced to a workspace.
 
-If your admins turned on workflow results in chat, **Ask in chat** in the run
-history of one of your personal workflows lets you ask about that run's saved
-result in a private conversation. The answer uses only that result: the
+If your admins turned on workflow results in chat, **Ask in chat** on a
+completed run of one of your personal workflows lets you ask about that run's
+saved result in a private conversation. The answer uses only that result: the
 workflow doesn't run again, and nothing else is searched.
 
 ## Create a workflow with help
 
-In the Modern interface, **Ask AI** in the workflow editor can draft a workflow
-from a goal you describe, or change one, for example "run this at 7 AM on
-weekdays and only alert me when something is urgent." It proposes the changes
-for you to review. Nothing is saved or run until you save the workflow.
+In the Modern interface, the workflow editor's **Ask AI** tab can draft a
+personal or group workflow from a goal you describe, or change one, for example
+"run this at 7 AM on weekdays and only alert me when something is urgent." It
+can also add decisions and loops. Its changes are highlighted for you to
+review, and nothing is saved or run until you save the workflow.
 
 ## Related
 

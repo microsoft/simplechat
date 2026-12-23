@@ -25,6 +25,7 @@ from test_orchestration_dependency_runtime import binding, compose, runtime  # n
 from test_orchestration_plan_derivation_and_feedback import _plan  # noqa: E402
 from test_orchestration_elicitation_routes import empty_history_runtime, plan_doc, sse_frames  # noqa: E402,F401
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: E402,F401 (fixtures)
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 V2_DIR = REPO_ROOT / "application" / "v2_ui"
@@ -42,6 +43,7 @@ def test_a_string_step_is_shown_back_with_the_step_shape(planner):
         schema.validate_dependency_plan(
             {'steps': [compose(), written], 'final_response': binding('draft')},
             available_capability_ids=['compose'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
         raise AssertionError('A string step was accepted.')
     except schema.PlanValidationError as error:

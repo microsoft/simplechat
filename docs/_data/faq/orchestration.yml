@@ -69,10 +69,9 @@
   q: How do admins keep orchestration costs down?
   a: >-
     Choose a smaller planner model, narrow the **Capabilities** list, and keep
-    the limits on steps, step time, and run time. Analysing documents,
+    the limits on steps, step time, and run time. Analyzing documents,
     comparing them, deep research, asking an agent, and generating images cost
-    the most, and a plan may hold at most one agent step and one deep
-    research step.
+    the most. Leaving a capability off the list keeps it out of every plan.
   links:
     - { title: "Orchestration settings", url: /admin/orchestration/ }
   pages:

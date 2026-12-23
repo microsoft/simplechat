@@ -1,8 +1,10 @@
 # test_v2_document_source_discovery_imports.py
 """Cold document-source discovery and route failures against real configuration.
 
-Version: 0.261.407
+Version: 1.0.233
+A hold is checked with Content Screening active; withheld, no screening state is shown: 1.0.164
 Implemented in: 0.261.400
+1.0.233: the subprocess probe registers the platform hooks.
 DAI-first discovery and source fallback implemented in: 0.261.404
 
 Only external storage/cache I/O is replaced. Real config, discovery, DAI,
@@ -36,6 +38,7 @@ with offline_app_imports() as environment:
     for name in sys.argv[3:]:
         importlib.import_module(name)
     import config
+    import platform_hook_registration  # this probe is a process entry
     import functions_document_source_discovery as discovery
     import functions_document_access_index as indexing
     import route_backend_v2 as routes
@@ -225,10 +228,17 @@ with offline_app_imports() as environment:
             **records["personal"], "content_screening": {"state": "pending"},
             "abstract": "PRIVATE_HELD_CONTENT",
         })
-        page = discovery.discover_document_sources("reader", settings)
+        # Content Screening is withheld from 1.0: a hold is enforced only with screening active.
+        screening_contracts = importlib.import_module("content_screening.contracts")
+        with patch.object(screening_contracts, "CONTENT_SCREENING_AVAILABLE", True):
+            page = discovery.discover_document_sources("reader", settings)
         held = page["documents"][0]["document"]
         if held.get("content_screening", {}).get("available") is not False or "PRIVATE_HELD_CONTENT" in str(held):
             raise AssertionError("Indexed metadata bypassed live screening or leaked held content.")
+        page = discovery.discover_document_sources("reader", settings)
+        released = page["documents"][0]["document"]
+        if "content_screening" in released:
+            raise AssertionError("A withheld screening state reached document discovery.")
         containers["personal"].upsert_item(body=records["personal"])
 
         containers["group"].upsert_item(body={

@@ -21,6 +21,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_dependency_planner import planner  # noqa: E402,F401 (fixture)
 from test_orchestration_dependency_runtime import binding, compose, runtime  # noqa: E402,F401 (fixture)
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 APPLICATION = Path(__file__).resolve().parents[1] / "application" / "single_app"
 
@@ -66,6 +67,7 @@ def test_a_misplaced_argument_is_recorded_and_an_invented_field_is_only_counted(
     try:
         schema.validate_dependency_plan(
             {"steps": [step], "final_response": binding("draft")}, available_capability_ids=["compose"],
+            workflow_step_preparers=workflow_step_preparers(),
         )
         raise AssertionError("The unknown step fields were accepted.")
     except schema.PlanValidationError as error:

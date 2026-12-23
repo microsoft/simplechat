@@ -1,0 +1,589 @@
+{
+ "description": "Run 25 (build 1.0.235): the saved turns of USFS-03, FDA-05 and ARMY-07, read read-only on 2026-12-15. Per turn: step ids, capabilities, input bindings (inputs renumbered), the visuals and output format a step declared, and the kind and item count of each retained result; the step whose result was the shown answer; what the request resolver decided. Message ids are written as turns; the action reference is replaced. No user text, task text, document, title, input name or identifier is kept. A binding to an earlier result is written '@<turn>.<step_id>.<output_name>'.",
+ "cases": {
+  "USFS-03": [
+   {
+    "turn": 1,
+    "final": "draft_candidate_tracks.answer",
+    "resolution": {
+     "relationship": "new_topic",
+     "requires_retrieval": true,
+     "answers_of_turns": []
+    },
+    "offered_then": [],
+    "steps": [
+     {
+      "step_id": "extract_exercise_geometry",
+      "capability_id": "document_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "findings",
+        "records-v1",
+        12
+       ],
+       [
+        "report",
+        "markdown-v1",
+        1
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "draft_candidate_tracks",
+      "capability_id": "compose",
+      "arguments": {
+       "visuals": [
+        "diagram"
+       ],
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "extract_exercise_geometry.findings",
+       "input_2": "extract_exercise_geometry.coverage"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 2,
+    "final": "draft_track_review.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": true,
+     "answers_of_turns": []
+    },
+    "offered_then": [
+     "@1.extract_exercise_geometry.findings",
+     "@1.extract_exercise_geometry.report",
+     "@1.extract_exercise_geometry.coverage",
+     "@1.draft_candidate_tracks.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "analyze_exercise_geometry",
+      "capability_id": "document_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "findings",
+        "records-v1",
+        9
+       ],
+       [
+        "report",
+        "markdown-v1",
+        1
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "draft_track_review",
+      "capability_id": "compose",
+      "arguments": {
+       "visuals": [
+        "diagram"
+       ],
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "analyze_exercise_geometry.findings"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 3,
+    "final": "draft_response.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": true,
+     "answers_of_turns": [
+      1,
+      2
+     ]
+    },
+    "offered_then": [
+     "@1.extract_exercise_geometry.findings",
+     "@1.extract_exercise_geometry.report",
+     "@1.extract_exercise_geometry.coverage",
+     "@1.draft_candidate_tracks.answer",
+     "@2.analyze_exercise_geometry.findings",
+     "@2.analyze_exercise_geometry.report",
+     "@2.analyze_exercise_geometry.coverage",
+     "@2.draft_track_review.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "extract_geometry",
+      "capability_id": "document_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "findings",
+        "records-v1",
+        12
+       ],
+       [
+        "report",
+        "markdown-v1",
+        1
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "render_azure_map",
+      "capability_id": "action_invoke",
+      "arguments": {
+       "execution_intent": "operate",
+       "action_ref": "action-maps"
+      },
+      "inputs": {
+       "input_1": "extract_geometry.report",
+       "input_2": "@1.draft_candidate_tracks.answer"
+      },
+      "outputs": [
+       [
+        "prepared",
+        "structured-v1",
+        1
+       ]
+      ],
+      "map_call": {
+       "render_type": "azure_maps_openlayers",
+       "areas": 1,
+       "markers": 1,
+       "paths": 1
+      }
+     },
+     {
+      "step_id": "draft_response",
+      "capability_id": "compose",
+      "arguments": {
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "render_azure_map.prepared"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 4,
+    "final": "relabel_plan.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": false,
+     "answers_of_turns": [
+      3
+     ]
+    },
+    "offered_then": [
+     "@3.extract_geometry.findings",
+     "@3.extract_geometry.report",
+     "@3.extract_geometry.coverage",
+     "@3.render_azure_map.prepared",
+     "@3.draft_response.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "relabel_plan",
+      "capability_id": "compose",
+      "arguments": {
+       "content_intent": "transform_supplied_text"
+      },
+      "inputs": {
+       "input_1": "@3.draft_response.answer"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "FDA-05": [
+   {
+    "turn": 1,
+    "final": "compose_comparison.answer",
+    "resolution": {
+     "relationship": "new_topic",
+     "requires_retrieval": true,
+     "answers_of_turns": []
+    },
+    "offered_then": [],
+    "steps": [
+     {
+      "step_id": "analyze_device_reports",
+      "capability_id": "document_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "findings",
+        "records-v1",
+        107
+       ],
+       [
+        "report",
+        "markdown-v1",
+        1
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "compose_comparison",
+      "capability_id": "compose",
+      "arguments": {
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "analyze_device_reports.findings",
+       "input_2": "analyze_device_reports.coverage"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 2,
+    "final": "explain_limitations.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": false,
+     "answers_of_turns": [
+      1
+     ]
+    },
+    "offered_then": [
+     "@1.analyze_device_reports.findings",
+     "@1.analyze_device_reports.report",
+     "@1.analyze_device_reports.coverage",
+     "@1.compose_comparison.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "explain_limitations",
+      "capability_id": "compose",
+      "arguments": {
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "@1.compose_comparison.answer"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 3,
+    "final": "create_qualitative_comparison_chart.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": false,
+     "answers_of_turns": [
+      1,
+      2
+     ]
+    },
+    "offered_then": [
+     "@1.analyze_device_reports.findings",
+     "@1.analyze_device_reports.report",
+     "@1.analyze_device_reports.coverage",
+     "@1.compose_comparison.answer",
+     "@2.explain_limitations.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "create_qualitative_comparison_chart",
+      "capability_id": "compose",
+      "arguments": {
+       "visuals": [
+        "chart"
+       ],
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "@1.compose_comparison.answer",
+       "input_2": "@2.explain_limitations.answer"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "ARMY-07": [
+   {
+    "turn": 1,
+    "final": "draft_layout_options.answer",
+    "resolution": {
+     "relationship": "new_topic",
+     "requires_retrieval": true,
+     "answers_of_turns": []
+    },
+    "offered_then": [],
+    "steps": [
+     {
+      "step_id": "analyze_constraints",
+      "capability_id": "document_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "findings",
+        "records-v1",
+        8
+       ],
+       [
+        "report",
+        "markdown-v1",
+        1
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "read_regions",
+      "capability_id": "tabular_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "records",
+        "records-v1",
+        6
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "draft_layout_options",
+      "capability_id": "compose",
+      "arguments": {
+       "visuals": [
+        "diagram"
+       ],
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "analyze_constraints.findings",
+       "input_2": "analyze_constraints.coverage",
+       "input_3": "read_regions.records",
+       "input_4": "read_regions.coverage"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 2,
+    "final": "compose_revision.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": true,
+     "answers_of_turns": [
+      1
+     ]
+    },
+    "offered_then": [
+     "@1.analyze_constraints.findings",
+     "@1.analyze_constraints.report",
+     "@1.analyze_constraints.coverage",
+     "@1.read_regions.records",
+     "@1.read_regions.coverage",
+     "@1.draft_layout_options.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "read_constraints",
+      "capability_id": "document_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "findings",
+        "records-v1",
+        7
+       ],
+       [
+        "report",
+        "markdown-v1",
+        1
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "read_regions",
+      "capability_id": "tabular_analyze",
+      "arguments": {},
+      "inputs": {},
+      "outputs": [
+       [
+        "records",
+        "records-v1",
+        6
+       ],
+       [
+        "coverage",
+        "structured-v1",
+        1
+       ]
+      ]
+     },
+     {
+      "step_id": "compose_revision",
+      "capability_id": "compose",
+      "arguments": {
+       "visuals": [
+        "diagram"
+       ],
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "read_constraints.findings",
+       "input_2": "read_regions.records"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "turn": 3,
+    "final": "assess_links.answer",
+    "resolution": {
+     "relationship": "follow_up",
+     "requires_retrieval": true,
+     "answers_of_turns": [
+      2
+     ]
+    },
+    "offered_then": [
+     "@1.analyze_constraints.findings",
+     "@1.analyze_constraints.report",
+     "@1.analyze_constraints.coverage",
+     "@1.read_regions.records",
+     "@1.read_regions.coverage",
+     "@1.draft_layout_options.answer",
+     "@2.read_constraints.findings",
+     "@2.read_constraints.report",
+     "@2.read_constraints.coverage",
+     "@2.read_regions.records",
+     "@2.read_regions.coverage",
+     "@2.compose_revision.answer"
+    ],
+    "steps": [
+     {
+      "step_id": "assess_links",
+      "capability_id": "compose",
+      "arguments": {
+       "content_intent": "substantive"
+      },
+      "inputs": {
+       "input_1": "@2.read_regions.records",
+       "input_2": "@2.read_constraints.findings",
+       "input_3": "@2.compose_revision.answer"
+      },
+      "outputs": [
+       [
+        "answer",
+        "markdown-v1",
+        1
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

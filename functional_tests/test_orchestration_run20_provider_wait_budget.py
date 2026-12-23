@@ -2,7 +2,7 @@
 # test_orchestration_run20_provider_wait_budget.py
 """
 Functional test for run 20's provider throttle burst: one wait policy for every model call.
-Version: 1.0.128
+Version: 1.0.201
 Implemented in: 1.0.128
 
 This test ensures that:
@@ -210,9 +210,9 @@ def _plan_request(planner, **options):
 
 def test_planning_that_met_a_limit_twice_still_plans_and_says_it_is_waiting(harness, monkeypatch):
     planner = harness.planner
-    failures = _failures()
+    _failures()  # the model-failure helpers are loaded before the patches below
     waits = []
-    monkeypatch.setattr(failures, "_wait", waits.append)
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
     usage = SimpleNamespace(prompt_tokens=7, completion_tokens=3, total_tokens=10)
     calls = Mock(side_effect=[_provider_error(429, "5"), _provider_error(429, "6"), (json.dumps(_plan()), usage)])
@@ -226,8 +226,8 @@ def test_planning_that_met_a_limit_twice_still_plans_and_says_it_is_waiting(harn
 def test_planning_stops_when_the_person_cancels_during_the_wait(harness, monkeypatch):
     planner = harness.planner
     monkeypatch.setattr(planner, "resolve_planner_client", lambda *args, **kwargs: (object(), "planner"))
-    failures = _failures()
-    monkeypatch.setattr(failures, "_wait", lambda seconds: pytest.fail("a probed wait sleeps in slices"))
+    _failures()  # the model-failure helpers are loaded before the patches below
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", lambda seconds: pytest.fail("a probed wait sleeps in slices"))
     calls = Mock(side_effect=[_provider_error(429, "30"), "never"])
     monkeypatch.setattr(planner, "_call_planner", calls)
     planning = importlib.import_module("functions_orchestration_planning")
@@ -293,34 +293,32 @@ def test_a_step_wait_the_time_left_cannot_hold_ends_the_step_at_its_deadline(har
 
 
 def test_the_answer_checks_model_calls_wait_under_the_same_budget(monkeypatch):
-    failures = _failures()
+    _failures()  # the model-failure helpers are loaded before the patches below
     completeness = importlib.import_module("functions_task_completeness")
     waits = []
-    monkeypatch.setattr(failures, "_wait", waits.append)
-    satisfied = json.dumps({"requirements": [{
-        "id": "r1", "requirement": "Include the status.", "status": "satisfied", "reason": "",
-        "evidence_refs": ["record"], "answer_quote": "Evaluation", "aspect": "content",
-    }]})
-    replies = iter([_provider_error(429, "6"), _provider_error(429, "6"), satisfied])
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "_wait", waits.append)
+    from test_support.claim_check_stand_in import claim_check_reply
+
+    # The check's first call meets two limits, then each call is answered by the stand-in.
+    limits = [_provider_error(429, "6"), _provider_error(429, "6")]
     calls = []
 
     def invoke(messages, stage, *, response_format=None):
         calls.append(stage)
-        value = next(replies)
-        if isinstance(value, Exception):
-            raise value
-        return value
+        if limits:
+            raise limits.pop(0)
+        return claim_check_reply(stage, messages, response_format)
 
     _result, state = completeness.check_and_correct(
-        '{"status":"Evaluation"}', instruction="Include the status.",
+        '{"status":"Evaluation"}', instruction={"approved_request": "Include the status."},
         contract={"kind": "json", "schema": {"required": ["status"]}},
         evidence={"record": {"status": "Evaluation"}},
-        policy={"enabled": True, "max_corrections": 0},
+        policy={"enabled": True, "max_corrections": 0, completeness.CLAIM_CHECK_POLICY_KEY: True},
         invoke=invoke, validate=lambda candidate: [], checkpoint=lambda value: None,
     )
     # Before 1.0.128 the first limit ended the check as unavailable (run 20: TRE-08).
     assert state["status"] == "complete"
-    assert calls == ["completeness_check"] * 3 and waits == [6, 6]
+    assert calls[:3] == ["completeness_claim_items"] * 3 and waits == [6, 6]
     # Both of the executor's answer checks give the step's own cancellation to the waits.
     source = (APP_ROOT / "functions_orchestration_composition.py").read_text(encoding="utf-8")
     assert source.count("cancel_requested=cancel_requested,") >= 2

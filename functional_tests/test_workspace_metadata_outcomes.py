@@ -1,7 +1,8 @@
 # test_workspace_metadata_outcomes.py
 """
 Runtime regressions for shared automatic and manual workspace metadata analysis.
-Version: 0.261.400
+Version: 1.0.164
+The real extraction gets the Content Screening gate it reads at call time: 1.0.164
 Implemented in: 0.261.347
 
 Execute the real extraction, merge, worker, and final-upload functions with only
@@ -96,6 +97,7 @@ def metadata_env(request):
         "add_file_task_to_file_processing_log": lambda **kwargs: None,
         "log_event": lambda *args, **kwargs: env.logs.append((args, kwargs)),
         "SCREENING_FIELD": "content_screening", "CLIENTS": {},
+        "screening_active": __import__("content_screening.contracts", fromlist=["screening_active"]).screening_active,
         "document_is_available": lambda value: True,
         "TEMPLATE_EXTENSIONS": (),
         "begin_chunk_tracking": begin_chunk_tracking, "end_chunk_tracking": end_chunk_tracking,

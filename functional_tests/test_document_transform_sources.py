@@ -1,13 +1,19 @@
 # test_document_transform_sources.py
 """
 Functional tests for native Office reference intake and current-authority consumption.
-Version: 0.261.508
+Version: 1.0.305
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.321
 
 Real guarded packages and screening byte access run against isolated in-memory storage.
 The existing generated-artifact route boundary is executed with scoped storage and
 publication callbacks. No filesystem source locator, SAS, Azure or model call is used.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -228,14 +234,16 @@ def artifact_source():
 
     namespace = {
         "CosmosResourceNotFoundError": NotFound,
-        "cosmos_conversations_container": SimpleNamespace(read_item=lambda **kwargs: deepcopy(conversation)),
-        "cosmos_messages_container": SimpleNamespace(read_item=lambda **kwargs: deepcopy(artifact)),
+        "config": SimpleNamespace(
+            cosmos_conversations_container=SimpleNamespace(read_item=lambda **kwargs: deepcopy(conversation)),
+            cosmos_messages_container=SimpleNamespace(read_item=lambda **kwargs: deepcopy(artifact)),
+        ),
         "build_conversation_participation_context": participate,
         "assert_generated_chat_artifact_is_published_for_user": publication_check,
         "assert_generated_file_approval_allows_download": approval_check,
         "assert_document_available": lambda *args, **kwargs: pytest.fail("Artifact reauthorized original documents."),
     }
-    run_definitions("route_enhanced_citations.py", {"_get_authorized_chat_artifact_message"}, namespace)
+    run_definitions("functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, namespace)
 
     @contextmanager
     def open_stream(record, *, check):
@@ -386,17 +394,16 @@ def test_blank_screened_template_can_release_native_bytes_with_zero_search_chunk
         generate_embedding=lambda *args: pytest.fail("Empty template cannot be indexed."),
         _build_archived_scope_value=lambda scope: scope,
     )
-    monkeypatch.setattr(publication, "_document_helpers", lambda: helpers)
-    monkeypatch.setattr(publication, "_project_blob", lambda *args: {"file_name": document["file_name"]})
-    monkeypatch.setattr(publication, "_remove_previous_raw_projection", lambda *args: calls.append("release"))
+    monkeypatch.setattr(publication, "_project_blob", lambda *args, **kwargs: {"file_name": document["file_name"]})
+    monkeypatch.setattr(publication, "_remove_previous_raw_projection", lambda *args, **kwargs: calls.append("release"))
     storage = SimpleNamespace(read_bytes=lambda *args: content)
     with publication_context(publication.subject_from_document(document), "scan-1"):
         if failure:
             with pytest.raises(publication.ScreeningValidationError):
-                publication.publish_document(document, units, scan, "user-1", storage=storage)
+                publication.publish_document(document, units, scan, "user-1", storage=storage, document_helpers=helpers)
             assert not calls
             return
-        result = publication.publish_document(document, units, scan, "user-1", storage=storage)
+        result = publication.publish_document(document, units, scan, "user-1", storage=storage, document_helpers=helpers)
     assert result["num_chunks"] == 0 and calls == ["clear", "release"]
 
 

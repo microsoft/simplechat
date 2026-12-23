@@ -3,7 +3,7 @@
 """
 Functional test for leaving a V2 conversation without cancelling its generation.
 
-Version: 0.261.539
+Version: 1.0.337
 Implemented in: 0.261.050 (cancellation), 0.261.051 (conversation-creation window)
 Updated in: 0.261.226 (orchestration turns release `streaming` on leave; New chat during the
 creation window; Stop routed through the Composer's handleStop)
@@ -37,6 +37,7 @@ V2_SRC = REPO_ROOT / "application" / "v2_ui" / "src"
 
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 
+from test_support.chat_sources import CHAT_SOURCES  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
@@ -73,7 +74,7 @@ def test_cancelling_really_ends_the_generation():
     """The premise: the cancel route is destructive, not a client-side detach."""
     print("Testing that cancel is destructive...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert "'/api/chat/stream/cancel/<conversation_id>', methods=['POST']" in chats, (
         "The cancel route moved; this test's premise needs rechecking"
@@ -103,7 +104,7 @@ def test_an_early_cancel_persists_no_answer_at_all():
     """
     print("Testing early-cancel persistence...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert "message_persisted=False," in chats, (
         "The pre-content cancel path no longer reports message_persisted=False; the reason "
@@ -121,7 +122,7 @@ def test_generation_survives_a_dropped_reader():
     """Detaching is only safe because the server keeps generating without a listener."""
     print("Testing background execution...")
 
-    chats = _read(APP_DIR / "route_backend_chats.py")
+    chats = CHAT_SOURCES.read_text()
 
     assert re.search(
         r"def build_background_stream_response\([^\n]*\):\s*\n\s*\"\"\"[^\"]*survives disconnects",
@@ -369,7 +370,7 @@ def test_creating_a_conversation_does_not_take_the_screen_back():
     )
     assert re.search(
         # The claim may first restore the action-recovery context for the new conversation.
-        r"if \(get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{\s*\n"
+        r"if \(!resend && get\(\)\.activeConversationId === null && conversationEpoch === epoch\) \{\s*\n"
         r"(?:\s*synchronizeActionRecoveryContext\([^\n]*\);\s*\n)?\s*set\(\{ activeConversationId: conversationId",
         send,
     ), (
@@ -389,7 +390,7 @@ def test_a_backgrounded_send_does_not_write_into_the_open_thread():
     store = _read(V2_SRC / "stores" / "chatStore.ts")
     send = _store_action_body(store, "sendMessage")
 
-    assert "const ownsScreen = get().activeConversationId === conversationId;" in send, (
+    assert "const ownsScreen = !resend && get().activeConversationId === conversationId;" in send, (
         "sendMessage no longer works out whether this send owns the screen"
     )
     assert re.search(

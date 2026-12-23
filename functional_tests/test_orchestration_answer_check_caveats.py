@@ -2,7 +2,7 @@
 # test_orchestration_answer_check_caveats.py
 """
 Functional test for the caveats the final answer check put on correct answers.
-Version: 1.0.132
+Version: 1.0.262
 Implemented in: 1.0.56
 
 This test ensures, with a case built from each answer of test run 17 that ended "A final check
@@ -69,9 +69,14 @@ DECK = {
 DECK_ANSWER = json.dumps({"deck": DECK, "answer": "The deck is ready."})
 REQUEST = "Make me a three-slide deck on the last pass with a trend chart."
 INSTRUCTION = {"approved_request": REQUEST}
-CLAIM_POLICY = completeness.completeness_policy(
-    {"enable_chat_orchestration_claim_check": True}, "chat_orchestration",
-)
+CLAIM_POLICY = completeness.completeness_policy({}, "chat_orchestration")
+
+
+def _asks_awaits(response_format):
+    """Whether an evidence call asks which later step a verdict rests on (from 1.0.147): one
+    that holds the run's record while a step of it runs after the answer step."""
+    schema = ((response_format or {}).get("json_schema") or {}).get("schema") or {}
+    return "awaits" in ((schema.get("$defs") or {}).get("verdict") or {}).get("properties", {})
 
 
 class Model:
@@ -109,6 +114,8 @@ class Model:
                 answer[claim["id"]] = {
                     "verdict": said[hit] if hit else "silent", "piece": hit or "",
                     "wording": "It says otherwise." if hit and said[hit] == "contradicts" else "",
+                    # None of these verdicts rests on a step that runs after the answer step.
+                    **({"awaits": ""} if _asks_awaits(response_format) else {}),
                 }
             return json.dumps({"verdicts": answer})
         if stage == "completeness_claim_conclusions":
@@ -214,8 +221,8 @@ RUN_RECORD = {
     "steps": [
         {"step_id": "revise_council_briefing", "capability_id": "compose", "state": "this_step",
          "delivers": ["Revised council briefing"]},
-        {"step_id": "render_revised_council_briefing", "capability_id": "render_file", "state": "not_run_yet",
-         "delivers": []},
+        {"step_id": "render_revised_council_briefing", "capability_id": "render_file",
+         "state": claims.STATE_BEFORE_DELIVERY, "delivers": []},
     ],
     "files": [],
 }
@@ -416,9 +423,12 @@ def test_the_compose_step_builds_what_the_run_delivers_and_its_record(runtime):
     step = {"step_id": "present"}
     record = composition._run_record(step, Context)
     assert [(entry["step_id"], entry["state"]) for entry in record["steps"]] == [
-        ("make_image", "completed"), ("present", "this_step"), ("old", "disabled"), ("render", "not_run_yet"),
+        ("make_image", "completed"), ("present", "this_step"), ("old", "disabled"),
+        # A step that runs after the answer step runs before the answer is delivered (1.0.147).
+        ("render", claims.STATE_BEFORE_DELIVERY),
     ]
-    assert record["steps"][0]["delivers"] == ["A flat-style illustration"]
+    # What the plan intended a step to deliver is not what the run did (from 1.0.262).
+    assert "A flat-style illustration" not in json.dumps(record)
     assert record["files"] == [{"file_name": "earlier.docx", "output_format": "docx"}]
     delivered = composition._delivered_outputs(
         Context, images=[{"asset_id": "a1", "title": "Team at a whiteboard"}],

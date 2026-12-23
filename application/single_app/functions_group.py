@@ -5,7 +5,11 @@ import copy
 from azure.core import MatchConditions
 from functions_model_persona import validate_model_persona_settings_document
 
+from azure.cosmos import exceptions
 from config import *
+import uuid
+from datetime import datetime
+from flask import session
 import functions_authentication
 import functions_settings
 from typing import Iterable
@@ -14,6 +18,31 @@ from azure.core import MatchConditions
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_appinsights import log_event
 from functions_workspace_branding import DEFAULT_WORKSPACE_HERO_COLOR
+from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
+
+
+# Names other modules take from this one, through `from functions_group import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "GROUP_WRITE_CONFLICT_CODE",
+    "GROUP_WRITE_CONFLICT_MESSAGE",
+    "GroupDocumentWriteConflict",
+    "assert_group_role",
+    "check_group_status_allows_operation",
+    "delete_group",
+    "discover_group_records",
+    "find_group_by_id",
+    "get_group_document_reviewer_ids",
+    "get_user_groups",
+    "get_user_role_in_group",
+    "is_user_in_group",
+    "require_active_group",
+    "search_groups",
+    "update_active_group_for_user",
+    "update_group_document_with_etag_guard",
+]
 
 
 # How many times a conditional group-document write re-reads and re-applies its
@@ -323,7 +352,7 @@ def require_active_group(
     settings = functions_settings.get_user_settings(user_id)
     active_group_id = settings.get("settings", {}).get("activeGroupOid")
     if not active_group_id:
-        raise ValueError("No active group selected")
+        raise PublicValueError("No active group selected")
 
     assert_group_role(user_id, active_group_id, allowed_roles=allowed_roles)
     return active_group_id
@@ -352,15 +381,15 @@ def assert_group_role(user_id: str, group_id: str, allowed_roles: Iterable[str] 
     """Ensure the user holds one of the allowed roles for the group."""
     group_doc = find_group_by_id(group_id)
     if not group_doc:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
 
     role = get_user_role_in_group(group_doc, user_id)
     if not role:
-        raise PermissionError("User is not a member of this group")
+        raise PublicPermissionError("User is not a member of this group")
 
     allowed = {r.lower() for r in allowed_roles}
     if role.lower() not in allowed:
-        raise PermissionError("Insufficient permissions for this group")
+        raise PublicPermissionError("Insufficient permissions for this group")
 
     return role
 
@@ -517,7 +546,7 @@ def update_group_model_endpoints(
     raises ``GroupDocumentWriteConflict``.
     """
     if not isinstance(endpoints, list):
-        raise ValueError("model_endpoints must be a list")
+        raise PublicValueError("model_endpoints must be a list")
 
     def apply(group_doc):
         if (
@@ -530,11 +559,11 @@ def update_group_model_endpoints(
         if user_id is not None:
             role = get_user_role_in_group(group_doc, user_id)
             if not role:
-                raise PermissionError("User is not a member of this group")
+                raise PublicPermissionError("User is not a member of this group")
             if role not in ("Owner", "Admin"):
-                raise PermissionError("Insufficient permissions for this group")
+                raise PublicPermissionError("Insufficient permissions for this group")
             if group_doc.get("status", "active") != "active":
-                raise PermissionError("Model endpoint editing requires an active group")
+                raise PublicPermissionError("Model endpoint editing requires an active group")
         validate_model_persona_settings_document({
             **group_doc,
             "model_endpoints": endpoints,
@@ -554,7 +583,7 @@ def update_group_model_endpoints(
         group_id, apply, cache_reason="group_model_endpoints_updated",
     )
     if committed is None:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
     return committed
 
 
