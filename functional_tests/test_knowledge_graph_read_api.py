@@ -202,6 +202,9 @@ def test_every_route_returns_the_contract_shape(world):
     assert status == {
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
         "build": None, "status": "ready",
+        "sources": [
+            {"source_type": name, "count": 0} for name in ("conversation", "generated_file", "prompt", "agent")
+        ],
     }
     assert world.get("group/g-1/schema") == {
         "revision": 1, "origin": "proposed",
@@ -392,7 +395,7 @@ def test_a_graph_that_is_turned_off_answers_only_status(world, switch_off):
         world.settings["knowledge_graph_require_workspace_assignment"] = True
     assert world.get("group/g-1/status") == {
         "enabled": False, "published_version": None, "building_version": None, "node_count": 0, "edge_count": 0,
-        "size_bytes": 0, "updated_at": None, "build": None, "status": None, "published_at": None,
+        "size_bytes": 0, "updated_at": None, "build": None, "sources": [], "status": None, "published_at": None,
     }
     for path in ("schema", "nodes", "nodes/ada", "nodes/ada/neighborhood", "edges", "versions"):
         world.get(f"group/g-1/{path}", status=403)

@@ -1,5 +1,5 @@
 // test_v2_knowledge_graph_logic.ts
-// Version: 1.0.357
+// Version: 1.0.412
 // Implemented in: 1.0.357
 // Executes the knowledge graph client, validators, view model, fixtures and badge markup.
 
@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { GraphStatusBadge } from '../application/v2_ui/src/components/documents/documentPresentation';
 import {
     DOCUMENT_GRAPH_STATUSES, KNOWLEDGE_GRAPH_NODE_KINDS, createKnowledgeGraphClient, documentGraphStatusView,
-    readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNode, readKnowledgeGraphNodeDetail,
+    knowledgeGraphSourceSummary, readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNode, readKnowledgeGraphNodeDetail,
     readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
     isDocumentGraphStatusMoving, isKnowledgeGraphWorking, type KnowledgeGraphNeighborhood, type KnowledgeGraphNode,
 } from '../application/v2_ui/src/lib/knowledgeGraph';
@@ -101,6 +101,19 @@ check('a graph that is not turned on is a status, not an error', () => {
     assert.equal(status.build, null);
 });
 
+check('what a version holds beside documents is said in words', () => {
+    const { sources } = readKnowledgeGraphStatus(buildKnowledgeGraphFixture({ nodes: 60 }).status);
+    assert.equal(knowledgeGraphSourceSummary(sources), '12 conversations, 1 prompt');
+    assert.equal(knowledgeGraphSourceSummary([{ source_type: 'memory', count: 0 }]), '');
+});
+
+check('an entity names the conversations and memories it was read from', () => {
+    const node = { ...buildKnowledgeGraphFixture({ nodes: 60 }).nodes[0], node_kind: 'memory' };
+    const source = { id: 'conversation:c1', source_type: 'conversation', name: 'Planning' };
+    const detail = readKnowledgeGraphNodeDetail({ node, source_documents: [], sources: [source] }, String(node.id));
+    assert.deepEqual(detail.sources, [source]);
+});
+
 check('malformed envelopes are refused rather than read as empty', () => {
     const good = buildKnowledgeGraphFixture({ nodes: 60 });
     const bad: [string, () => unknown][] = [
@@ -109,6 +122,7 @@ check('malformed envelopes are refused rather than read as empty', () => {
         ['status negative count', () => readKnowledgeGraphStatus({ ...good.status, node_count: -1 })],
         ['status version zero', () => readKnowledgeGraphStatus({ ...good.status, published_version: 0 })],
         ['status bad build', () => readKnowledgeGraphStatus({ ...good.status, build: { total_documents: 'x' } })],
+        ['status unknown source', () => readKnowledgeGraphStatus({ ...good.status, sources: [{ source_type: 'planet', count: 1 }] })],
         ['schema types not a list', () => readKnowledgeGraphSchema({ ...good.schema, entity_types: {} })],
         ['schema unknown origin', () => readKnowledgeGraphSchema({ ...good.schema, origin: 'guessed' })],
         ['schema unnamed type', () => readKnowledgeGraphSchema({ ...good.schema, relationship_types: [{ name: '' }] })],

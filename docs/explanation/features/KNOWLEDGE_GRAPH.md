@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.409 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.412 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -62,8 +62,8 @@ All three are shared across scope types.
 
 ```
 id: "{source_id}:{source_revision}:{part}"
-source_type: "document" | "conversation"
-source_id, source_revision, scope_key
+source_type: "document" | "conversation" | "memory" | "generated_file"
+source_id, source_revision, scope_key    # source_id: see "Source ids"
 part, part_count                      # a large source is stored as several items
 save_id                               # same on every part of one save; tells a finished save from a mixed one
 extraction_model, ontology_revision
@@ -79,7 +79,8 @@ size_bytes                            # UTF-8 size of the rest of the item, for 
 
 ```
 node:    id, graph_key, scope_key, version, item_type,
-         node_kind: "entity" | "document" | "tag" | "classification" | "table" | "column" | "conversation",
+         node_kind: "entity" | "document" | "tag" | "classification" | "table" | "column" | "workspace"
+                    | "conversation" | "memory" | "generated_file" | "prompt" | "agent",
          entity_type, name, name_normalized, description, aliases: [],
          degree, cluster_ids: [],
          source_document_ids: [], source_refs: [{document_id, chunk_id, page_number}],
@@ -89,7 +90,8 @@ edge:    id, graph_key, scope_key, version, item_type,
          source_node_name, source_entity_type,         # the two ends as their nodes store them,
          target_node_name, target_entity_type,         # "" for the type of an end that has none
          source_node_name_normalized, target_node_name_normalized,
-         source_document_ids: [], source_refs: [], attributes: {}
+         source_document_ids: [], source_refs: [], attributes: {},
+         required_source_ids: []                       # only on a link that names two sources
 cluster: id, graph_key, scope_key, version, item_type,
          level, parent_cluster_id, node_count, title,
          summary, summary_generated_at          # null until a theme summary is built
@@ -98,10 +100,12 @@ cluster: id, graph_key, scope_key, version, item_type,
 Every node and edge carries `source_document_ids`, with at least one document. Readers filter on it against current document access. The version build must:
 
 - write the end names and types on every edge, from the nodes it writes;
-- give an edge only source documents that both of its ends also list. An edge is shown to everyone who can read one of its documents, and it carries the names of its ends.
+- give an edge only source documents that both of its ends also list, or list in `required_source_ids` every source the edge names. An edge is shown to everyone who can read one of its documents, and it carries the names of its ends. An element with `required_source_ids` is shown only to someone who can read all of them.
+
+**Source ids.** A document is named by its id. Any other source is named `"<type>:<id>"`: `conversation:`, `memory:`, `generated_file:`, `prompt:` or `agent:`. The same ids are used in jobs, `graph_extractions`, `source_document_ids`, `required_source_ids`, `source_refs[].document_id`, `document_ids` and `excluded_document_ids`. `split_source_id(source_id)` in the store returns the type and the item's own id. So every node and edge says which conversation it came from.
 
 - **Node ids** are `<node_kind>-<hash>` and stay the same from version to version while the thing they stand for does. An entity's comes from its type and normalized name, a document's from the document id, a tag's or classification's from its normalized name.
-- **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1.
+- **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1. The links of the other sources are under [Conversations and other content](#conversations-and-other-content).
 - **Edge ends:** the names and entity types of an edge's two nodes, with an empty type for a node that is not an entity. Each of an edge's `source_document_ids` is on both of its nodes too.
 - **Entity `attributes`:** `merged_from` lists the `[type, normalized name]` pairs that became this node, when there is more than one. `merge_pending` is true when the model could not be asked whether the entity is the same as another.
 - **Document `attributes`:** `file_name`, `title`, `authors`, `keywords`, `publication_date` and `organization`, those that are set. The abstract is the node's description.
@@ -117,12 +121,16 @@ version:         id = graph_key, version,
                  node_count, edge_count, size_bytes, excluded_document_ids: [],
                  document_ids: [],             # every document its nodes and edges come from
                  started_at, published_at,
-                 document_count, entity_index_ready, merge_pending_count, snapshot_path
-job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version",
+                 document_count, source_counts: {<source type>: n}, entity_index_ready, merge_pending_count,
+                 snapshot_path
+job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version" | "scan_sources",
                  status: "queued" | "running" | "succeeded" | "failed",
                  source_type, source_id, source_revision, version,
                  outcome: "extracted" | "not_included" | "published" | "nothing_to_build" | "waiting"
-                          | "indexed" | "nothing_to_index" | "index_missing" | "superseded" | null,
+                          | "indexed" | "nothing_to_index" | "index_missing" | "superseded"
+                          | "described" | "scanned" | null,
+                 source_marker, source_name, cited_document_ids,     # extract_source of another source than a document
+                 source_digest,                                      # scan_sources
                  attempts, not_before, rerun, requested_by,
                  lease_owner, lease_expires_at, error, created_at, updated_at
 ontology:        id = "{scope_key}:ontology", revision,
@@ -190,7 +198,12 @@ notify_document_ready(document_id, user_id, *, file_name, group_id=None, public_
 notify_document_deleted(document, user_id=None)
 notify_document_metadata_changed(before, after, user_id=None)
 notify_scope_enabled(scope_type, scope_id, user_id=None)     # also after the ontology changes
+notify_conversation_deleted(conversation, user_id=None)
+notify_conversation_text_removed(conversation_id, user_id)   # a message was deleted or masked
+notify_memory_deleted(user_id, memory_id)
 ```
+
+New and changed conversations, memories, generated files, prompts and agents are not reported. The scheduled scan finds them.
 
 Rules callers can rely on:
 
@@ -210,10 +223,10 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 
 | Route | Returns |
 |---|---|
-| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, status, published_at}` |
+| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, status, published_at, sources}` |
 | `GET /schema` | `{revision, entity_types, relationship_types, origin}` |
 | `GET /nodes?query=&entity_type=&node_kind=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
-| `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}]}` |
+| `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}], sources: [{id, source_type, name}]}` |
 | `GET /nodes/<node_id>/neighborhood?depth=&limit=` | `{center_node_id, nodes: [node], edges: [edge], truncated}` |
 | `GET /edges?query=&relationship_type=&node_id=&page=&page_size=` | `{items: [edge with end labels], page, page_size, total}` |
 | `GET /versions` | `{items: [version]}` (the workspace's owner and admins only) |
@@ -231,6 +244,7 @@ Details the user interface relies on:
 - **`/status` always answers a caller who may read the workspace.** When the graph is not turned on for the workspace it returns 200 with `enabled: false`, zero counts and `null` for the versions, `updated_at` and `build`. It is not a 403 or a 404.
 - **`status`** is what the graph is doing: `building`, `queued` (documents still to be read, or a build waiting to start), `failed` (the last build failed for good), `ready` or `not_built`. It is `null` while the graph is off. The jobs decide it, so a build whose worker stopped for good is `failed`, and `building_version` and `build` are then `null`.
 - **`published_at`** is when the version in use was published. `updated_at` also changes when a build starts or fails.
+- **`sources`** on `/status` is `[{source_type, count}]`, one entry for each kind of source this workspace can hold beside documents, with how many the caller can see in the published version. It is empty while the graph is off.
 - **`build`** is `null` when nothing is building. Otherwise it is `{total_documents, completed_documents, failed_documents}` for `building_version`, so every member can see progress, not only managers.
 - **`sort`** on `/nodes` is `name` (default) or `degree` (highest first). The graph view opens on the most connected node.
 - **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
@@ -259,7 +273,7 @@ What a graph did for a search is a finding, collected with `graph_search_report(
  stage: "graph_lookup" | "graph_search" | "evidence_read", error_type}      # the last two only when unavailable
 ```
 
-`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) or `list_relationships` (`relationship_type`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`. `no_path_found` and `connected_only_through_documents` carry `search_complete`; it is `false` when the walk limit was reached, so a path or relationship may have been missed. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`.
+`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None, private_conversation_id=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) or `list_relationships` (`relationship_type`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`. `no_path_found` and `connected_only_through_documents` carry `search_complete`; it is `false` when the walk limit was reached, so a path or relationship may have been missed. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`.
 
 ### Activity types
 
@@ -443,6 +457,8 @@ flowchart LR
     extract --> cache[(graph_extractions)]
     meta[Tags or metadata changed] --> build
     deleted[Document deleted] --> build
+    hourly[Every hour, or graph turned on] --> scan[scan_sources job] --> extract
+    scan --> build
     cache --> build[build_version job]
     build --> version[New version] --> publish[Publish] --> readers[Readers switch]
 ```
@@ -454,6 +470,7 @@ flowchart LR
 | A document finishes processing, is extracted again, or becomes current because a newer revision was deleted | Read it, then build |
 | Title, authors, abstract, keywords, publication date, organization, classification, tags or file name change | Build only, no extraction |
 | A document is deleted | Its cached extraction is deleted at once, then build |
+| A conversation, memory, generated file, prompt or agent is new, changed or gone | Found by the hourly scan; see [Conversations and other content](#conversations-and-other-content) |
 | An owner turns the graph on | Queue every document the workspace owns |
 | An administrator changes who may use the graph, or the model | The same, for every workspace that is allowed and turned on. The loop notices the change; saving settings starts nothing itself |
 
@@ -530,6 +547,61 @@ An entity is asked about once, at its first build. When the model cannot be aske
 - A build holds the merged graph of one workspace in memory. The size a plan can hold has not been measured.
 - A workspace that receives new documents without a pause gets no new version until there is one.
 - The facts of a deleted document stay in the retained earlier version until later versions replace it. Readers leave them out, because the document can no longer be read. While a graph is off, they also stay in the published version.
+
+### Conversations and other content
+
+microsoft/simplechat#2245, without its theme summaries, which are not built.
+
+| Module | Holds |
+|---|---|
+| `functions_knowledge_graph_content.py` | What each source is, the access rule, and reading its text |
+| `functions_knowledge_graph_jobs.py` | The scan, the reading and the build |
+| `functions_knowledge_graph_queue.py` | What deletion code calls |
+
+**The access rule.** A source enters a graph only when everyone who can open that graph can already see the source. No setting changes this. `list_content_sources(scope_type, scope_id)` applies it and is the only place that does. The scan, the build and every reader call it again, so an item that is deleted or loses its audience is hidden at once and is gone from the next version.
+
+| Source | Decided from | Goes into |
+|---|---|---|
+| A person's own conversation | `conversations.user_id`. Only the owner can open it. `chat_type`, `context` and `group_id` record which workspaces it searched, not who sees it | The owner's personal graph, also when it searched group or public documents |
+| Shared conversation of a group that every member can open | `collaboration_conversations`: `scope.group_id`, and a visibility of `group_membership` | The group's graph |
+| Any other shared conversation, also one of a group with invited members only | The same record: `scope.visibility_mode`, `participants` | No graph |
+| Workflow conversations and the hidden records behind shared ones | `chat_type`, `conversation_kind`, `collaboration_conversation_id` | No graph |
+| Memory | `agent_facts.scope_type` and `scope_id` | A person's own: their personal graph. One saved for a group: no graph |
+| Generated file | Its conversation. A file that waits for approval, was refused or is not published is left out, and so is one already saved to a workspace, where it is a document | Where its conversation goes. A file whose access is checked for each person never enters a group graph, and a personal one only when its owner may open it |
+| Prompt | `prompts.user_id`, `group_prompts.group_id`, `public_prompts.public_id` | Its workspace's graph |
+| Agent | `personal_agents.user_id`, `group_agents.group_id`. Global agents belong to no workspace | Its workspace's graph |
+
+**Group conversations today.** The app now creates every group conversation for invited members only. Only older ones, stored without a visibility, are open to the whole group. So today a group graph gets those older conversations, and new group conversations enter no graph. No conversation is open to a whole public workspace, so a public graph holds prompts beside its documents and nothing else.
+
+**How each joins.**
+
+- **Conversations, memories and generated files** are read by the extraction model, cached by a hash of their text, and merged like documents. A message is one text unit; `chunk_id` is the message id and `page_number` its place in the conversation. Deleted, masked, blocked, retried and generated-file messages are not read.
+- **Generated files** are read when they are stored as text: `.txt`, `.md`, `.json`, `.xml`, `.yaml`, `.yml`, `.html` and `.log`, up to 5 MB. Other files join by name and summary, because the app stores no text of them.
+- **Prompts and agents** become a node from their name and description, with no model call. Prompt text and agent instructions are not copied.
+
+| Relationship type | From, to |
+|---|---|
+| `mentioned_in` | entity, conversation or memory or generated file |
+| `cited` | conversation, document its answers cite |
+| `based_on` | generated file, document cited by the answer that made it |
+| `from_conversation` | generated file or memory, conversation |
+| `uses_knowledge` | agent, document or tag it was assigned, or the workspace when it reads all of it |
+| `belongs_to` | prompt or agent, workspace |
+
+A link is made only when both ends are in the graph. Something outside it, such as a group document cited in a personal conversation, is not named.
+
+**Schedule.** Once an hour the job loop queues one `scan_sources` job for each workspace whose graph is on. Turning the graph on queues one too. The scan compares each item's marker (a hash of its title and time, or of its text) with the one it was last read at, queues what changed, drops what is gone, and asks for a build when something did. A conversation is read once it has been quiet for 30 minutes. Pinning or renaming costs no model call, and a change that leaves text, title and citations alone builds no version.
+
+**Deleting.** Deleting a conversation, by a person or by retention, or deleting a memory, deletes what was read from it at once, also while the graph is off, with that of the conversation's generated files. Deleting or masking a message has the conversation read again without waiting for the schedule. The next version leaves the item out.
+
+**Answers.** A document search uses these sources only through entities that documents mention too, because it adds document passages and nothing else. A graph question (`graph_query`) uses them when all of these hold: only the asker can read the conversation the answer goes into, the question covers the whole workspace rather than chosen documents or tags, and it comes from orchestration. The answer names them under `sources`. In every other case, agents included, what comes only from them is left out, and so are descriptions and other names that may have been written from them.
+
+**Known limits.**
+
+- An item removed in another way than those above, such as a prompt, is hidden at once but leaves the stored version at the next build.
+- When an owner loses access to what a generated file was made from, the file stays in their own graph until it is read again.
+- A merged entity keeps the name most of its sources use, which can be one from a conversation.
+- Retained earlier versions keep what they held until later versions replace them, as for documents.
 
 ### Settings and enablement
 
@@ -838,8 +910,12 @@ Jobs, build and publish:
 - `functional_tests/test_knowledge_graph_tabular_build.py`: spreadsheets through the real jobs, merging with documents, limits, selectors a calculation accepts, who sees a location, and classification.
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
-
 - `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the video's times, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
+
+Conversations and other content:
+
+- `functional_tests/test_knowledge_graph_content_sources.py`: every source from its record to the published version, attempts to get each one into a graph it does not belong in, an audience that shrinks after reading, the schedule, deletion, and which answers may use them.
+- `functional_tests/test_knowledge_graph_removal_hooks.py`: retention and memory deletion report what they deleted.
 
 These use in-memory Azure services and a scripted model. No image, recording, video or schema has gone through a deployed installation. The jobs have not been run against live Azure services or a real model.
 
@@ -854,7 +930,7 @@ Settings and enablement:
 
 Creating the index and re-indexing have not been run against a live search service.
 
-Known limits: `include_conversations` is accepted and stored by the API but has no control yet, because conversations are not part of a graph until microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
+Known limits: `include_conversations` is accepted and stored by the API and not read. Choosing which sources a graph includes follows in the next part of microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
 
 Storage:
 

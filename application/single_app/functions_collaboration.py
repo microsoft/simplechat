@@ -73,6 +73,7 @@ from functions_group import (
     find_group_by_id,
     get_user_groups,
 )
+from functions_knowledge_graph_queue import notify_conversation_deleted
 from functions_message_artifacts import filter_assistant_artifact_items
 from functions_message_deletion import exclude_soft_deleted_messages
 from functions_message_image_revisions import (
@@ -2818,6 +2819,7 @@ def _delete_collaboration_conversation_records(
         conversation_id,
         conversation_id,
     )
+    notify_conversation_deleted(conversation_doc)
     invalidate_conversation_cache_for_item(
         conversation_doc,
         reason='collaboration_deleted',

@@ -2,7 +2,7 @@
 """
 In-memory installation for the knowledge graph job tests.
 
-Version: 1.0.362
+Version: 1.0.412
 Implemented in: 1.0.362
 
 Cosmos, AI Search and Blob are in memory and the model is scripted; the store, queue, extraction,
@@ -12,6 +12,7 @@ is either ``Name | Type | description`` for an entity or ``Name > relationship >
 
 import hashlib
 import json
+import re
 from copy import deepcopy
 from types import SimpleNamespace
 
@@ -19,6 +20,7 @@ from azure.core.exceptions import ResourceNotFoundError
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
+import functions_knowledge_graph_content as content
 import functions_knowledge_graph_extraction as extraction
 import functions_knowledge_graph_files as files
 import functions_knowledge_graph_jobs as jobs
@@ -88,6 +90,13 @@ class JobGraphContainer(GraphContainer):
             )]
         elif query == OLDER_EXTRACTIONS:
             answer = [row["id"] for row in rows if row["source_revision"] != params["@revision"]]
+        elif query.startswith("SELECT c.id, c.source_id FROM c WHERE c.source_id = @source_id"):
+            assert enable_cross_partition_query
+            prefix = params.get("@child_prefix")
+            answer = [
+                {"id": row["id"], "source_id": row["source_id"]} for row in rows
+                if row["source_id"] == params["@source_id"] or (prefix and row["source_id"].startswith(prefix))
+            ]
         elif query == INDEX_NODES:
             answer = [
                 {name: row.get(name) for name in ("id", "name", "entity_type", "description")}
@@ -149,6 +158,53 @@ class DocumentContainer:
             deepcopy(item) for item in self.items.values()
             if item.get(self.owner_field) == parameters[0]["value"]
         ])
+
+
+class RecordContainer:
+    """Conversation, message, memory, prompt and agent records, with the queries the content module makes."""
+
+    QUERY = re.compile(r"SELECT (?P<fields>.+?) FROM c WHERE (?P<where>.+?)(?P<order> ORDER BY c\.timestamp ASC)?")
+    CONDITION = re.compile(r"c\.(?P<path>[\w.]+) = (?P<value>@\w+|'\w+'|true)")
+
+    def __init__(self, partition_field="id"):
+        self.partition_field, self.items, self.queries = partition_field, {}, []
+
+    def add(self, **record):
+        self.items[record["id"]] = record
+        return record
+
+    def read_item(self, item, partition_key):
+        if item not in self.items:
+            raise CosmosResourceNotFoundError(status_code=404, message="Test record not found")
+        return CosmosDict(deepcopy(self.items[item]), response_headers={})
+
+    def query_items(self, query, parameters, partition_key=None, enable_cross_partition_query=False):
+        assert_cosmos_query_supported(query)
+        assert bool(partition_key) != enable_cross_partition_query, "A query names its partition or says it has none."
+        self.queries.append(query)
+        params, parsed = {entry["name"]: entry["value"] for entry in parameters}, self.QUERY.fullmatch(query)
+        rows = [
+            deepcopy(row) for row in self.items.values()
+            if (partition_key is None or row.get(self.partition_field) == partition_key)
+            and all(self._holds(condition, row, params) for condition in parsed["where"].split(" AND "))
+        ]
+        if parsed["order"]:
+            rows.sort(key=lambda row: row["timestamp"])
+        if parsed["fields"] == "*":
+            return iter(rows)
+        fields = [re.fullmatch(r'c\.(\w+)|c\["(\w+)"\]', name) for name in parsed["fields"].split(", ")]
+        names = [match[1] or match[2] for match in fields]
+        return iter([{name: row[name] for name in names if name in row} for row in rows])
+
+    def _holds(self, condition, row, params):
+        if condition == "ARRAY_CONTAINS(@conversation_ids, c.conversation_id)":
+            return row.get("conversation_id") in params["@conversation_ids"]
+        parsed, value = self.CONDITION.fullmatch(condition), row
+        assert parsed, f"The test container does not know this condition: {condition}"
+        for name in parsed["path"].split("."):
+            value = value.get(name) if isinstance(value, dict) else None
+        wanted = parsed["value"]
+        return value == (params[wanted] if wanted.startswith("@") else True if wanted == "true" else wanted.strip("'"))
 
 
 class IdContainer:
@@ -310,6 +366,19 @@ class World:
         })
         monkeypatch.setattr(extraction, "_resolve_model", self._resolve_model)
         self.files = files.KnowledgeGraphFiles(self.blob)
+        self.records = {
+            "conversations": RecordContainer(), "collaboration_conversations": RecordContainer(),
+            "messages": RecordContainer("conversation_id"), "collaboration_messages": RecordContainer("conversation_id"),
+            "agent_facts": RecordContainer("scope_id"), "user_prompts": RecordContainer(),
+            "group_prompts": RecordContainer(), "public_prompts": RecordContainer(),
+            "personal_agents": RecordContainer("user_id"), "group_agents": RecordContainer("group_id"),
+        }
+        for name, container in self.records.items():
+            monkeypatch.setattr(content, f"cosmos_{name}_container", container)
+        self.file_bytes, self.refused_files = {}, set()
+        monkeypatch.setattr(jobs, "download_blob_content", lambda container, path: self.file_bytes[path])
+        monkeypatch.setattr(jobs, "assert_generated_chat_artifact_is_published_for_user", self._authorize_file)
+        monkeypatch.setattr(jobs, "_workspace_name", lambda scope: "Finance team")
 
     # --- Boundaries ----------------------------------------------------------------------
 
@@ -331,7 +400,48 @@ class World:
              {"total_tokens": 7}) for text in texts
         ]
 
+    def _authorize_file(self, user_id, message):
+        assert user_id
+        if message["id"] in self.refused_files:
+            raise PermissionError("Private test refusal")
+
     # --- Test steps ----------------------------------------------------------------------
+
+    def converse(self, conversation_id, *texts, user_id=USER, cited=(), **fields):
+        """A person's own conversation: the texts are by turns the person's and the assistant's."""
+        self.records["conversations"].add(**{
+            "id": conversation_id, "user_id": user_id, "title": f"Chat {conversation_id}", "chat_type": "personal_single_user",
+            "last_updated": "2026-12-01T10:00:00", "context": [], **fields,
+        })
+        self.say("messages", conversation_id, texts, cited)
+
+    def converse_in_group(self, conversation_id, *texts, group_id=GROUP, visibility_mode=None, cited=(), **fields):
+        """A shared conversation of a group. Without a visibility mode, every member can open it."""
+        scope = {"type": "group", "group_id": group_id}
+        if visibility_mode:
+            scope["visibility_mode"] = visibility_mode
+        self.records["collaboration_conversations"].add(**{
+            "id": conversation_id, "title": f"Chat {conversation_id}", "conversation_kind": "collaborative",
+            "chat_type": "group_multi_user", "status": "active", "created_by_user_id": USER, "scope": scope,
+            "updated_at": "2026-12-01T10:00:00", "source_conversation_id": f"{conversation_id}-hidden", **fields,
+        })
+        self.say("collaboration_messages", conversation_id, texts, cited)
+
+    def say(self, container, conversation_id, texts, cited=()):
+        messages = self.records[container]
+        for text in texts:
+            number = len(messages.items) + 1
+            messages.add(
+                id=f"m{number}", conversation_id=conversation_id, timestamp=f"{number:04}", content=text, metadata={},
+                role="user" if number % 2 else "assistant",
+                cited_hybrid_citations=[{"document_id": document_id} for document_id in cited],
+            )
+
+    def scan(self, *scope_keys):
+        """Let the schedule come round, then run what it queues."""
+        for scope_key in scope_keys or (SCOPE,):
+            queue.queue_source_scan(scope_key)
+        self.run()
 
     def upload(self, document_id, *chunks, scope_type="group", ready=True, **fields):
         owner = {"group": {"group_id": GROUP}, "personal": {"user_id": USER},

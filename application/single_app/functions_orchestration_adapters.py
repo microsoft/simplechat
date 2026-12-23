@@ -828,6 +828,7 @@ def run_graph_query_step(step, context, *, settings, user_id, emit, cancel_reque
             user_id, arguments.get('operation'),
             {key: value for key, value in arguments.items() if key not in ('operation', 'doc_scope')},
             [_search_arguments(context, scope) for scope in scopes],
+            private_conversation_id=_ctx(context, 'conversation_id', None),
         )
     except Exception as exc:
         log_event(

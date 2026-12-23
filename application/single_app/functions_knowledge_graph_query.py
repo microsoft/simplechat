@@ -10,6 +10,11 @@ The store first leaves out what comes only from documents nobody in the workspac
 now, so pages and totals are right. Every entity and relationship returned then also cites a chunk that was read for this caller through
 the search layer's own filters (``functions_search.open_workspace_chunk_reader``). What
 could not be answered is a typed finding, not an error and not an empty list on its own.
+
+Conversations, memories, generated files, prompts and agents have no chunk. What comes from them
+is answered only in a conversation nobody else reads (``private_conversation_id``) and only by a
+question that is not limited to chosen documents or tags. Everywhere else it is left out, with
+descriptions that may have been written from it.
 """
 
 import logging
@@ -21,6 +26,7 @@ from azure.core.exceptions import ResourceNotFoundError
 from functions_appinsights import log_event
 from functions_content import generate_embedding
 from functions_embedding_compatibility import active_embedding_profile, read_embedding_settings
+from functions_knowledge_graph_content import is_private_conversation_of, read_readable_content_sources
 from functions_knowledge_graph_findings import graph_version
 from functions_knowledge_graph_reads import read_readable_graph_documents
 from functions_knowledge_graph_retrieval import element_references, published_graph_key_for_scope
@@ -29,6 +35,8 @@ from functions_knowledge_graph_store import (
     get_denied_document_ids,
     get_neighborhood,
     get_node,
+    is_document_source,
+    list_version_source_ids,
     query_edges,
     query_nodes,
     search_graph_entities,
@@ -97,12 +105,14 @@ def _normalized(name):
 class _ScopeQuery:
     """One workspace's graph, read for one caller."""
 
-    def __init__(self, scope_type, scope_id, graph_key, read_chunks, findings, denied_document_ids):
+    def __init__(self, scope_type, scope_id, graph_key, read_chunks, findings, denied_document_ids, sources):
         self.scope = {'scope_type': scope_type, 'scope_id': scope_id}
         self.graph_key = graph_key
         self.version = graph_version(graph_key)
         self.findings = findings
         self.denied = denied_document_ids
+        # The conversations, memories and the like this answer may use, by source id.
+        self.sources = sources
         self._read_chunks = read_chunks
         self._rows = {}
         self._reported_incomplete = False
@@ -113,7 +123,10 @@ class _ScopeQuery:
     # --- What the caller may see ---
 
     def visible(self, elements):
-        """The elements that cite a chunk this caller may read, each with those chunks.
+        """The elements this caller may see, each with the chunks it cites.
+
+        An element shows when it cites a chunk the caller may read, or comes from a source
+        this answer may use, which has no chunk.
 
         References are read a few per element at a time, and only for elements that have
         none yet, so an element is left out because none of its chunks can be read, not
@@ -142,7 +155,23 @@ class _ScopeQuery:
                 key: references[REFERENCES_PER_PASS:] for key, references in pending.items()
                 if not evidence[key] and references[REFERENCES_PER_PASS:]
             }
-        return [(element, evidence[element['id']]) for element in elements if evidence[element['id']]]
+        return [
+            (element, evidence[element['id']]) for element in elements
+            if evidence[element['id']] or self.named_sources(element)
+        ]
+
+    def named_sources(self, element):
+        return [
+            {'id': key, 'type': self.sources[key].source_type, 'name': self.sources[key].name}
+            for key in element.get('source_document_ids') or [] if key in self.sources
+        ]
+
+    def written_text(self, element):
+        """An element's description and other names, unless a source this answer may not use had a part in them."""
+        hidden = any(
+            not is_document_source(key) and key not in self.sources for key in element.get('source_document_ids') or []
+        )
+        return ('', []) if hidden else (element.get('description'), list(element.get('aliases') or []))
 
     # --- Naming an entity ---
 
@@ -370,11 +399,13 @@ def _table_locations(node, rows):
 
 
 def _entity(query, node, rows):
+    description, aliases = query.written_text(node)
     return {
         'id': node['id'], **query.scope, 'name': node.get('name'), 'kind': node.get('node_kind'),
-        'type': node.get('entity_type'), 'description': node.get('description'),
-        'aliases': list(node.get('aliases') or []), 'connection_count': node.get('degree'),
-        'documents': _documents(rows), 'table_locations': _table_locations(node, rows),
+        'type': node.get('entity_type'), 'description': description,
+        'aliases': aliases, 'connection_count': node.get('degree'),
+        'documents': _documents(rows), 'sources': query.named_sources(node),
+        'table_locations': _table_locations(node, rows),
     }
 
 
@@ -383,8 +414,8 @@ def _relationship(query, edge, names, rows):
         'id': edge['id'], **query.scope, 'type': edge.get('relationship_type'),
         'source_id': edge['source_node_id'], 'source': names.get(edge['source_node_id']),
         'target_id': edge['target_node_id'], 'target': names.get(edge['target_node_id']),
-        'description': edge.get('description'), 'weight': edge.get('weight'),
-        'documents': _documents(rows),
+        'description': query.written_text(edge)[0], 'weight': edge.get('weight'),
+        'documents': _documents(rows), 'sources': query.named_sources(edge),
     }
 
 
@@ -392,18 +423,38 @@ def _choose_evidence(described):
     """The fewest chunks that cover the elements in order, and each element's chunk ids."""
     chosen = {}
     for _item, rows in described:
-        if not any(row['id'] in chosen for row in rows) and len(chosen) < MAX_EVIDENCE_CHUNKS:
+        if rows and not any(row['id'] in chosen for row in rows) and len(chosen) < MAX_EVIDENCE_CHUNKS:
             chosen[rows[0]['id']] = rows[0]
     for item, rows in described:
         item['evidence_chunk_ids'] = [row['id'] for row in rows if row['id'] in chosen]
     return list(chosen.values()), sum(1 for item, _rows in described if not item['evidence_chunk_ids'])
 
 
-def run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None):
+def _is_unrestricted(scope_arguments):
+    """Whether a search covers whole workspaces, not chosen documents or tags."""
+    return not any(
+        scope_arguments.get(name)
+        for name in ('document_id', 'document_ids', 'tags_filter', 'document_source_selection')
+    )
+
+
+def _usable_sources(user_id, scope_type, scope_id, graph_key, whole_workspace, private_conversation_id):
+    """The version's conversations, memories and the like that this answer may use, by source id."""
+    source_ids = [key for key in list_version_source_ids(graph_key) if not is_document_source(key)]
+    if not source_ids or not whole_workspace or not is_private_conversation_of(user_id, private_conversation_id):
+        return {}
+    return read_readable_content_sources(scope_type, scope_id, source_ids)
+
+
+def run_graph_query(
+    user_id, operation, arguments, search_scopes, *, accepts_row=None, private_conversation_id=None,
+):
     """Answer one question of the published graphs a caller's search would cover.
 
     ``search_scopes`` are ``hybrid_search`` scope arguments, one dict per search the caller
-    would run, and ``accepts_row`` an extra test the caller puts on every row. Returns the
+    would run, and ``accepts_row`` an extra test the caller puts on every row.
+    ``private_conversation_id`` is the conversation the answer goes into; without one, or when
+    other people read it, only documents are used. Returns the
     entities, relationships and paths with ``evidence``, the search rows they cite, and
     ``findings``. A workspace whose graph fails is a finding; the others still answer.
     """
@@ -421,11 +472,13 @@ def run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row
     findings, scopes, described, paths, has_more = [], [], [], [], False
     # Two searches can cover one workspace with different restrictions, such as one chosen
     # document and a whole workspace. Its graph is asked once, with what either may read.
-    readers = {}
+    readers, whole_workspaces = {}, set()
     for scope_arguments in search_scopes:
         workspaces, read_chunks = open_workspace_chunk_reader(user_id, **scope_arguments)
         for workspace in workspaces:
             readers.setdefault(workspace, []).append(read_chunks)
+            if accepts_row is None and _is_unrestricted(scope_arguments):
+                whole_workspaces.add(workspace)
     for (scope_type, scope_id), scope_readers in readers.items():
         scope = {'scope_type': scope_type, 'scope_id': scope_id}
         graph_key = None
@@ -435,9 +488,15 @@ def run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row
                 findings.append({'type': FINDING_NO_GRAPH, **scope})
                 continue
             # The search scope has checked the caller's access to the workspace.
-            denied = get_denied_document_ids(graph_key, read_readable_graph_documents(scope_type, scope_id))
+            sources = _usable_sources(
+                user_id, scope_type, scope_id, graph_key, (scope_type, scope_id) in whole_workspaces,
+                private_conversation_id,
+            )
+            denied = get_denied_document_ids(
+                graph_key, [*read_readable_graph_documents(scope_type, scope_id), *sources],
+            )
             query = _ScopeQuery(
-                scope_type, scope_id, graph_key, _read_any(scope_readers, accepts_row), findings, denied,
+                scope_type, scope_id, graph_key, _read_any(scope_readers, accepts_row), findings, denied, sources,
             )
             nodes, edges, routes, more = getattr(query, operation)(arguments, limit, page)
             nodes, edges = query.visible(nodes), query.visible(edges)

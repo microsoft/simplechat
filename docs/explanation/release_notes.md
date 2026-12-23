@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.412)**
+
+#### New Features
+
+*   **Conversations, Memories, Generated Files, Prompts and Agents in the Knowledge Graph**
+    *   A knowledge graph now covers more than documents. A personal graph also holds the person's conversations, memories, generated files, prompts and agents; a group graph holds the group's prompts and agents, and the conversations every member can open with their generated files; a public graph holds the workspace's prompts.
+    *   An item enters a graph only when everyone who can open that graph can already see the item. A person's own conversation stays in their personal graph, also when it searched group documents. Group conversations for invited members only enter no graph, and memories stay personal.
+    *   Conversations are linked to the documents they cite, generated files to the conversation and documents they came from, and agents to their assigned knowledge.
+    *   Changes are picked up once an hour. Unchanged text is never read twice. Deleting a conversation or memory deletes what was read from it at once.
+    *   Answers use these sources only in a conversation that nobody else reads.
+    *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_content.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_query.py`, `test_knowledge_graph_content_sources.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.409)**
 
 #### New Features

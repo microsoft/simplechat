@@ -296,6 +296,7 @@ from functions_conversation_handoff_runtime import (
     dispatch_conversation_handoffs_once as _default_dispatch_conversation_handoffs_once,
     release_destination as _default_release_destination,
 )
+from functions_knowledge_graph_queue import notify_conversation_text_removed
 
 # Names other modules take from this one, through `from route_backend_chats import *` or by name.
 # functional_tests/test_module_all_exports.py fails when a module uses a name from
@@ -19545,6 +19546,7 @@ def register_route_backend_chats(bp):
                 )
                 return build_json_error_response('Failed to update message')
 
+            notify_conversation_text_removed(message_doc.get('conversation_id'), user_id)
             return jsonify({
                 'success': True,
                 'message_id': message_id,

@@ -58,6 +58,8 @@ GROUPS = {
         lambda row, params: row["source_node_id"] in params["@ids"] or row["target_node_id"] in params["@ids"],
     "EXISTS(SELECT VALUE d FROM d IN c.source_document_ids WHERE NOT ARRAY_CONTAINS(@denied, d))":
         lambda row, params: any(d not in params["@denied"] for d in row["source_document_ids"]),
+    "NOT EXISTS(SELECT VALUE r FROM r IN c.required_source_ids WHERE ARRAY_CONTAINS(@denied, r))":
+        lambda row, params: not any(r in params["@denied"] for r in row.get("required_source_ids") or []),
     "(c.source_entity_type != '' AND c.target_entity_type != '')":
         lambda row, params: row["source_entity_type"] != "" and row["target_entity_type"] != "",
     "(c.source_entity_type = '' OR c.target_entity_type = '')":

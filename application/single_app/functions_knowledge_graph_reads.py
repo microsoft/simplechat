@@ -11,11 +11,15 @@ Every read answers for one workspace named by the caller, never the stored activ
 3. The store leaves out nodes and edges that come only from those documents, from pages and
    totals alike. What is returned names only documents the caller can read.
 
+Conversations, memories, generated files, prompts and agents follow the one rule in
+``functions_knowledge_graph_content.py``, asked again at every read.
+
 A document is readable when it is in the workspace, or shared with it and accepted, and is
 not held for approval or content screening. An older revision counts as readable: the graph
 keeps describing it until the next version is published.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 
 from werkzeug.exceptions import HTTPException
@@ -29,6 +33,7 @@ from content_screening.access import _approved_share, _require_available_metadat
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
 from functions_group_document_access import _group_document_share_status, require_group_document_read_context
 from functions_group_document_policy import group_document_approval_pending
+from functions_knowledge_graph_content import CONTENT_SOURCES_BY_SCOPE, read_readable_content_sources
 from functions_knowledge_graph_settings import is_knowledge_graph_enabled_for_scope
 from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
@@ -41,6 +46,7 @@ from functions_knowledge_graph_store import (
     get_published_graph_key,
     get_workspace_graph_state,
     get_workspace_graph_summary,
+    list_version_source_ids,
     list_versions,
     query_edges,
     query_nodes,
@@ -88,7 +94,14 @@ class PublishedGraph:
     graph_key: str | None
     # Readable documents by id, each ``{id, file_name, title}``.
     documents: dict
+    # Conversations, memories and the like the caller can see, by source id.
+    sources: dict
+    # Every document and other source of the version the caller cannot read.
     denied_document_ids: list
+
+    @property
+    def readable_ids(self):
+        return self.documents.keys() | self.sources.keys()
 
 
 # --- Access -----------------------------------------------------------------------------
@@ -185,27 +198,30 @@ def _open_graph(scope_type, scope_id):
     scope_key = build_knowledge_graph_scope_key(scope_type, scope_id)
     graph_key = get_published_graph_key(scope_key)
     documents = read_readable_graph_documents(scope_type, scope_id) if graph_key else {}
-    return PublishedGraph(scope_key, graph_key, documents, get_denied_document_ids(graph_key, documents))
+    sources = read_readable_content_sources(scope_type, scope_id, list_version_source_ids(graph_key))
+    return PublishedGraph(
+        scope_key, graph_key, documents, sources, get_denied_document_ids(graph_key, [*documents, *sources]),
+    )
 
 
 # --- Payloads ---------------------------------------------------------------------------
 
 
-def _element_payload(item, fields, documents):
-    """Return the contract's fields, naming only documents the caller can read."""
+def _element_payload(item, fields, readable_ids):
+    """Return the contract's fields, naming only documents and other sources the caller can read."""
     return {
         **{field: item.get(field) for field in fields},
         'source_document_ids': [
-            document_id for document_id in item['source_document_ids'] if document_id in documents
+            document_id for document_id in item['source_document_ids'] if document_id in readable_ids
         ],
         'source_refs': [
-            reference for reference in item.get('source_refs') or [] if reference.get('document_id') in documents
+            reference for reference in item.get('source_refs') or [] if reference.get('document_id') in readable_ids
         ],
     }
 
 
-def _page_payload(page, fields, documents):
-    return {**page, 'items': [_element_payload(item, fields, documents) for item in page['items']]}
+def _page_payload(page, fields, readable_ids):
+    return {**page, 'items': [_element_payload(item, fields, readable_ids) for item in page['items']]}
 
 
 def _build_payload(state):
@@ -224,6 +240,7 @@ def read_graph_status(user_id, scope_type, scope_id):
     status = {
         'enabled': False, 'published_version': None, 'building_version': None,
         'node_count': 0, 'edge_count': 0, 'size_bytes': 0, 'updated_at': None, 'build': None,
+        'sources': [],
         'status': None, 'published_at': None,
     }
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
@@ -231,10 +248,13 @@ def read_graph_status(user_id, scope_type, scope_id):
     graph = _open_graph(scope_type, scope_id)
     state = get_workspace_graph_state(graph.scope_key)
     # The summary also knows about work that has not reached a build yet, and about a failed one.
-    summary = get_workspace_graph_summary(graph.scope_key)
-    state.update(summary)
-    status.update({field: state.get(field) for field in status if field not in ('enabled', 'build')})
-    status.update(enabled=True, build=_build_payload(state))
+    state.update(get_workspace_graph_summary(graph.scope_key))
+    status.update({field: state.get(field) for field in status if field not in ('enabled', 'build', 'sources')})
+    held = Counter(source.source_type for source in graph.sources.values())
+    status.update(enabled=True, build=_build_payload(state), sources=[
+        {'source_type': source_type, 'count': held[source_type]}
+        for source_type in CONTENT_SOURCES_BY_SCOPE[scope_type]
+    ])
     if graph.denied_document_ids:
         # The stored counts cover the whole version; count again without the denied documents.
         status.update({
@@ -287,7 +307,7 @@ def read_graph_nodes(user_id, scope_type, scope_id, **filters):
     """Return a page of nodes. ``filters`` are those of the store's ``query_nodes``."""
     graph = open_published_graph(user_id, scope_type, scope_id)
     page = query_nodes(graph.graph_key, denied_document_ids=graph.denied_document_ids, **filters)
-    return _page_payload(page, NODE_FIELDS, graph.documents)
+    return _page_payload(page, NODE_FIELDS, graph.readable_ids)
 
 
 def read_graph_node(user_id, scope_type, scope_id, node_id):
@@ -296,10 +316,15 @@ def read_graph_node(user_id, scope_type, scope_id, node_id):
     node = get_node(graph.graph_key, node_id, denied_document_ids=graph.denied_document_ids)
     if node is None:
         raise KnowledgeGraphReadError('This entity is not in the knowledge graph.', 404)
-    payload = _element_payload(node, NODE_FIELDS, graph.documents)
+    payload = _element_payload(node, NODE_FIELDS, graph.readable_ids)
+    source_ids = payload['source_document_ids']
     return {
         'node': payload,
-        'source_documents': [graph.documents[document_id] for document_id in payload['source_document_ids']],
+        'source_documents': [graph.documents[key] for key in source_ids if key in graph.documents],
+        'sources': [
+            {'id': key, 'source_type': graph.sources[key].source_type, 'name': graph.sources[key].name}
+            for key in source_ids if key in graph.sources
+        ],
     }
 
 
@@ -313,8 +338,8 @@ def read_graph_neighborhood(user_id, scope_type, scope_id, node_id, *, depth, li
         raise KnowledgeGraphReadError('This entity is not in the knowledge graph.', 404)
     return {
         **found,
-        'nodes': [_element_payload(node, NODE_FIELDS, graph.documents) for node in found['nodes']],
-        'edges': [_element_payload(edge, EDGE_FIELDS, graph.documents) for edge in found['edges']],
+        'nodes': [_element_payload(node, NODE_FIELDS, graph.readable_ids) for node in found['nodes']],
+        'edges': [_element_payload(edge, EDGE_FIELDS, graph.readable_ids) for edge in found['edges']],
     }
 
 
@@ -322,7 +347,7 @@ def read_graph_edges(user_id, scope_type, scope_id, **filters):
     """Return a page of edges with their end names. ``filters`` are those of ``query_edges``."""
     graph = open_published_graph(user_id, scope_type, scope_id)
     page = query_edges(graph.graph_key, denied_document_ids=graph.denied_document_ids, **filters)
-    return _page_payload(page, EDGE_FIELDS + EDGE_END_FIELDS, graph.documents)
+    return _page_payload(page, EDGE_FIELDS + EDGE_END_FIELDS, graph.readable_ids)
 
 
 def read_graph_versions(user_id, scope_type, scope_id):

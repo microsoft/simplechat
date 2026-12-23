@@ -44,10 +44,21 @@ from functions_settings import get_settings
 
 
 SCOPE_TYPES = frozenset({'personal', 'group', 'public'})
-SOURCE_TYPES = frozenset({'document', 'conversation'})
+SOURCE_DOCUMENT = 'document'
+SOURCE_CONVERSATION = 'conversation'
+SOURCE_MEMORY = 'memory'
+SOURCE_GENERATED_FILE = 'generated_file'
+SOURCE_PROMPT = 'prompt'
+SOURCE_AGENT = 'agent'
+# What a graph holds beside documents. A document is named by its id, any other source by
+# "<source type>:<id>", in jobs, extractions and source_document_ids alike.
+CONTENT_SOURCE_TYPES = (SOURCE_CONVERSATION, SOURCE_MEMORY, SOURCE_GENERATED_FILE, SOURCE_PROMPT, SOURCE_AGENT)
+SOURCE_TYPES = frozenset({SOURCE_DOCUMENT, *CONTENT_SOURCE_TYPES})
 ELEMENT_TYPES = frozenset({'node', 'edge', 'cluster'})
 INVALID_ID_CHARACTERS = frozenset('/\\?#')
-NODE_KINDS = frozenset({'entity', 'document', 'tag', 'classification', 'table', 'column', 'conversation'})
+NODE_KINDS = frozenset({
+    'entity', 'document', 'tag', 'classification', 'table', 'column', 'workspace', *CONTENT_SOURCE_TYPES,
+})
 # The property that types an element, and the order of each node sort.
 ELEMENT_TYPE_FIELDS = {'node': 'entity_type', 'edge': 'relationship_type'}
 NODE_SORTS = {'name': 'name_normalized ASC', 'degree': 'degree DESC'}
@@ -115,6 +126,25 @@ def build_knowledge_graph_scope_key(scope_type, scope_id):
     if normalized_type not in SCOPE_TYPES or not normalized_id:
         return None
     return f'{normalized_type}:{normalized_id}'
+
+
+def build_content_source_id(source_type, item_id):
+    """Return the id a conversation, memory, generated file, prompt or agent has in a graph."""
+    if source_type not in CONTENT_SOURCE_TYPES or not item_id:
+        raise ValueError('A content source needs a known type and an id.')
+    return f'{source_type}:{item_id}'
+
+
+def split_source_id(source_id):
+    """Return ``(source_type, item_id)``. An id without a known type is a document's."""
+    source_type, separator, item_id = str(source_id).partition(':')
+    if separator and source_type in CONTENT_SOURCE_TYPES:
+        return source_type, item_id
+    return SOURCE_DOCUMENT, source_id
+
+
+def is_document_source(source_id):
+    return split_source_id(source_id)[0] == SOURCE_DOCUMENT
 
 
 def _build_graph_key(scope_key, version):
@@ -291,7 +321,7 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
     Returns the number of items stored.
     """
     if source_type not in SOURCE_TYPES:
-        raise ValueError('The source type must be "document" or "conversation".')
+        raise ValueError(f"The source type must be one of: {', '.join(sorted(SOURCE_TYPES))}.")
     _require_scope_key(scope_key)
     source_id, source_revision = str(source_id or '').strip(), str(source_revision or '').strip()
     if not source_id or not source_revision:
@@ -398,6 +428,8 @@ def _prepare_element(graph_key, scope_key, version, source):
         sources = item.get('source_document_ids')
         if not isinstance(sources, list) or not sources or not all(isinstance(s, str) and s for s in sources):
             raise ValueError('Every node and edge needs source_document_ids.')
+        if not set(item.get('required_source_ids') or []).issubset(sources):
+            raise ValueError('required_source_ids must also be in source_document_ids.')
     item.update({'graph_key': graph_key, 'scope_key': scope_key, 'version': version})
     if item_type == 'node':
         _require_text(item, ('name',))
@@ -457,6 +489,9 @@ def _record_version_documents(graph_key, scope_key, document_ids):
 
 # True for an element with at least one source document that is not denied.
 READABLE_ELEMENT = 'EXISTS(SELECT VALUE d FROM d IN c.source_document_ids WHERE NOT ARRAY_CONTAINS(@denied, d))'
+# True unless the element needs all of certain sources and one of them is denied. A link between
+# two sources, such as a conversation and a document it cites, names both, so it needs both.
+REQUIRED_READABLE = 'NOT EXISTS(SELECT VALUE r FROM r IN c.required_source_ids WHERE ARRAY_CONTAINS(@denied, r))'
 
 
 def get_denied_document_ids(graph_key, readable_document_ids):
@@ -483,7 +518,15 @@ def _readable_conditions(denied_document_ids):
     """Return the condition and parameters that apply a denied list; None applies no filter."""
     if denied_document_ids is None:
         return [], []
-    return [READABLE_ELEMENT], [('@denied', list(denied_document_ids))]
+    return [READABLE_ELEMENT, REQUIRED_READABLE], [('@denied', list(denied_document_ids))]
+
+
+def list_version_source_ids(graph_key):
+    """Return the ids of every document and other source a version's elements come from."""
+    if not graph_key:
+        return []
+    record = _read_item(cosmos_graph_versions_container, graph_key, _parse_graph_key(graph_key)[0])
+    return list((record or {}).get('document_ids') or [])
 
 
 def _edge_conditions(edge_kind, denied_document_ids):
@@ -593,8 +636,12 @@ def get_node(graph_key, node_id, *, denied_document_ids=None):
     item = _read_item(cosmos_graph_elements_container, node_id, graph_key)
     if item is None or item.get('item_type') != 'node':
         return None
-    if denied_document_ids is not None and not set(item['source_document_ids']).difference(denied_document_ids):
-        return None
+    if denied_document_ids is not None:
+        denied = set(denied_document_ids)
+        if not set(item['source_document_ids']).difference(denied) or denied.intersection(
+            item.get('required_source_ids') or []
+        ):
+            return None
     return _clean(item)
 
 
@@ -1091,9 +1138,12 @@ JOB_EXTRACT_SOURCE = 'extract_source'
 JOB_BUILD_VERSION = 'build_version'
 JOB_BACKFILL_SCOPE = 'backfill_scope'
 JOB_INDEX_VERSION = 'index_version'
-JOB_TYPES = frozenset({JOB_EXTRACT_SOURCE, JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE, JOB_INDEX_VERSION})
+JOB_SCAN_SOURCES = 'scan_sources'
+JOB_TYPES = frozenset({
+    JOB_EXTRACT_SOURCE, JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE, JOB_INDEX_VERSION, JOB_SCAN_SOURCES,
+})
 # Jobs that feed a build. A build waits until its workspace has none of them left.
-SOURCE_JOB_TYPES = (JOB_EXTRACT_SOURCE, JOB_BACKFILL_SCOPE)
+SOURCE_JOB_TYPES = (JOB_EXTRACT_SOURCE, JOB_BACKFILL_SCOPE, JOB_SCAN_SOURCES)
 
 JOB_QUEUED = 'queued'
 JOB_RUNNING = 'running'
@@ -1122,8 +1172,13 @@ def _job_id(scope_key, job_type, source_id=None):
     return f'{scope_key}:job:{job_type}'
 
 
-def queue_graph_job(scope_key, job_type, *, source_id=None, source_type=None, requested_by=None, delay_seconds=0):
+def queue_graph_job(
+    scope_key, job_type, *, source_id=None, source_type=None, requested_by=None, delay_seconds=0, source_marker=None,
+):
     """Ask for one piece of work and return its job.
+
+    ``source_marker`` is what the source looked like when the job was asked for, so that the
+    next scan can tell whether it has changed since.
 
     A job that is already queued stays queued and is not pushed back. One that is running is
     run once more when it finishes, because what it read may have changed since.
@@ -1134,6 +1189,8 @@ def queue_graph_job(scope_key, job_type, *, source_id=None, source_type=None, re
     def change(job):
         if requested_by:
             job['requested_by'] = requested_by
+        if source_marker is not None:
+            job['source_marker'] = source_marker
         job['updated_at'] = _now_iso()
         if job['status'] == JOB_RUNNING:
             job['rerun'] = True
@@ -1275,6 +1332,42 @@ def save_reconciled_settings_fingerprint(fingerprint):
 
 
 # --- Writes that only the job system needs ----------------------------------------------
+
+
+def get_last_source_scan():
+    """Return when every workspace was last asked to look for changed sources, or None."""
+    state = _read_item(cosmos_graph_versions_container, RECONCILE_STATE_ID, SYSTEM_PARTITION)
+    return state.get('sources_scanned_at') if state is not None else None
+
+
+def save_last_source_scan(scanned_at):
+    def change(state):
+        state.update(sources_scanned_at=scanned_at, updated_at=_now_iso())
+
+    _update_item(cosmos_graph_versions_container, RECONCILE_STATE_ID, SYSTEM_PARTITION, change, default={
+        'id': RECONCILE_STATE_ID, 'scope_key': SYSTEM_PARTITION, 'item_type': 'reconcile_state',
+    })
+
+
+def delete_content_extractions(source_id, *, child_prefix=None):
+    """Delete what was read from a deleted item, and from the items under it. Returns how many entries.
+
+    ``child_prefix`` is what the source ids of those items start with, such as the generated
+    files of a conversation.
+    """
+    query = 'SELECT c.id, c.source_id FROM c WHERE c.source_id = @source_id'
+    parameters = [{'name': '@source_id', 'value': source_id}]
+    if child_prefix:
+        query += ' OR STARTSWITH(c.source_id, @child_prefix)'
+        parameters.append({'name': '@child_prefix', 'value': child_prefix})
+    found = {}
+    for item in cosmos_graph_extractions_container.query_items(
+        query=query, parameters=parameters, enable_cross_partition_query=True,
+    ):
+        found.setdefault(item['source_id'], []).append(item['id'])
+    for partition_key, item_ids in found.items():
+        _delete_ids(cosmos_graph_extractions_container, partition_key, item_ids)
+    return sum(map(len, found.values()))
 
 
 def delete_source_extractions(source_id, *, keep_revision=None):

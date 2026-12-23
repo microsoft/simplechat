@@ -5,7 +5,9 @@
 import { ArrowLeft, ArrowRight, FileText, Loader2, MessageSquareText } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { knowledgeGraphNodeType, type KnowledgeGraphClient, type KnowledgeGraphNode } from '../../lib/knowledgeGraph';
+import {
+    KNOWLEDGE_GRAPH_NODE_KIND_LABELS, knowledgeGraphNodeType, type KnowledgeGraphClient, type KnowledgeGraphNode,
+} from '../../lib/knowledgeGraph';
 import { shownConnections } from '../../lib/knowledgeGraphView';
 import { GlassButton } from '../ui/primitives';
 import { SectionError } from '../workspace/primitives';
@@ -66,11 +68,11 @@ export function NodeDetailsPanel({ client, node, explorer, schemaTypes, document
                 ) : null}
                 <GlassButton size="sm" variant="subtle" onClick={() => explorer.startFrom(node.id)}>Start again from here</GlassButton>
             </div>
-            <PanelSection title="Files">
+            <PanelSection title="Sources">
                 {detail.error ? <SectionError message={detail.error}
                     action={<GlassButton size="sm" onClick={detail.retry}>Retry files</GlassButton>} /> : null}
                 {!current && !detail.error ? <p role="status" className="text-xs text-text-3">Loading files...</p> : null}
-                {current && !current.source_documents.length
+                {current && !current.source_documents.length && !current.sources.length
                     ? <p className="text-xs text-text-3">No file you can open mentions this.</p> : null}
                 <ul className="space-y-1">
                     {current?.source_documents.map((document) => {
@@ -85,6 +87,12 @@ export function NodeDetailsPanel({ client, node, explorer, schemaTypes, document
                             </li>
                         );
                     })}
+                    {current?.sources.map((source) => (
+                        <li key={source.id} className="text-xs text-text-2">
+                            <span className="text-text-3">{KNOWLEDGE_GRAPH_NODE_KIND_LABELS[source.source_type]}</span>{' '}
+                            <span className="break-words">{source.name}</span>
+                        </li>
+                    ))}
                 </ul>
             </PanelSection>
             <PanelSection title={`Connections (${connections.length} of ${node.degree} shown)`}>
