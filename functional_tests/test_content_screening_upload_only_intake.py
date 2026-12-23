@@ -535,6 +535,7 @@ def test_model_generated_metadata_applies_without_a_hold(management):
     env.seed_release(source)
     marker = deepcopy(source[SCREENING_FIELD])
     namespace = env.document_helpers
+    namespace["system_work"] = lambda: lambda function: function
     namespace["extract_document_metadata"] = lambda **kwargs: {
         "title": "Generated title", "authors": ["Model author"], "abstract": "Generated abstract",
         "keywords": ["generated"], "publication_date": "2026", "organization": "Contoso",

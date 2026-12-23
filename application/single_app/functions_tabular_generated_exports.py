@@ -3243,6 +3243,7 @@ def _authorize_tabular_export_run_execution(
             user_id,
             scope_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+            agreement='chat',
         )
         authorized = not container_name and not blob_path or (
             container_name == storage_account_group_documents_container_name

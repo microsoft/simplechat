@@ -295,6 +295,10 @@ function describeType(type: string, category: string | undefined): Omit<Notifica
     if (type.startsWith('approval_request_')) {
         return { kind: 'approval', label: 'Approval request' };
     }
+    // Someone was approved to read a conversation this person takes part in.
+    if (type === 'conversation_access_approved') {
+        return { kind: 'security', label: 'Conversation access' };
+    }
     if (type.startsWith('agent_template_')) {
         return { kind: 'approval', label: 'Agent template' };
     }

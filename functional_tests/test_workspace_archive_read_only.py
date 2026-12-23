@@ -2,8 +2,8 @@
 # test_workspace_archive_read_only.py
 """
 Functional test for keeping an archived group's content as it is.
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.441
+Implemented in: 1.0.441
 
 This test ensures that the functions that save a group's documents, prompts and agent memory, and a
 file sync run, refuse a group that is archived or being archived whoever calls them, that a document

@@ -328,7 +328,7 @@ def client(storage):
     stack.enter_context(patch.object(functions_authentication, "check_user_access_status", lambda user_id: (True, None)))
     memberships = []
 
-    def require_active_group(user_id, allowed_roles=None):
+    def require_active_group(user_id, allowed_roles=None, agreement=None):
         memberships.append((user_id, tuple(allowed_roles or ())))
         return GROUP_ID
 

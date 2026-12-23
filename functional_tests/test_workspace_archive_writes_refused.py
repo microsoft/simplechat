@@ -2,8 +2,8 @@
 # test_workspace_archive_writes_refused.py
 """
 Functional test for refusing every way of changing an archived group's content.
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.441
+Implemented in: 1.0.441
 
 This test ensures that every route that uploads, edits, tags, shares, approves or deletes a group's
 documents or prompts, and the functions that save files made by workflows and agents, write nothing

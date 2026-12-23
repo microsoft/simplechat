@@ -8,7 +8,8 @@ Implemented in: 1.0.366
 This test ensures that a hold is released only after a different person approves the request, that
 who may approve is read from the group's current Owner and Admins with a platform admin as
 fallback, that two decisions can't both count, that a request releases only the hold it was made
-for, that an expired request can't be approved and stays on record, and that other approval types
+for, that a legal workspace's hold is never released while a standard group's still is, that an
+expired request can't be approved and stays on record, and that other approval types
 are still decided by the people they were before. The application modules and routes run offline in
 a new process with in-memory storage.
 """
@@ -202,6 +203,37 @@ with offline_app_imports(), ExitStack() as stack:
     as_user("olga")
     check(decide(last).status_code == 200 and hold.active_hold(group()) is None, "The Owner's approval must release the hold.")
     check(len(group()["lifecycle"]["hold_history"]) == 2, "Every released hold is kept.")
+    listed = client.get("/api/groups/case/legal-hold/history").get_json()["history"]
+    check(sorted((row["kind"], row["status"]) for row in listed) == [
+        ("placed", "done"), ("placed", "done"), ("release", "denied"), ("release", "done"), ("release", "done"),
+        ("release", "expired"), ("release", "failed"),
+    ], str(listed))
+
+    # A legal workspace's hold can't be released. New legal workspaces are off in these settings.
+    check("enable_legal_workspaces" not in settings, "The rule must not need the feature to be on.")
+    as_user("ada")
+    check(client.post("/api/groups/case/legal-hold", json={"reason": "Third matter"}).status_code == 201, "The standard group is held again.")
+    check(client.get("/api/groups/case/legal-hold").get_json()["release_possible"] is True, "A standard group's hold can be released.")
+    check(ask("Done").status_code == 201, "A standard group's release can be asked for.")
+    early, requests_before = pending_id(), len(approval_rows.items)
+    group_rows.upsert_item({**group(), "workspace_type": "legal"})
+    held = group()
+    shown = client.get("/api/groups/case/legal-hold").get_json()
+    check(shown["release_possible"] is False and shown["release_request"]["id"] == early, str(shown))
+    # Approving a request made before the group became legal changes nothing.
+    as_user("olga")
+    answer = decide(early)
+    check(answer.status_code == 409 and "legal workspace" in answer.get_json()["error"], answer.get_data(as_text=True))
+    check(group()["lifecycle"] == held["lifecycle"], "An earlier request released a legal workspace's hold.")
+    check(approval_rows.read_item(early, "case")["status"] == "failed", "The earlier request must show that it failed.")
+    check(sum(row["activity_type"] == "legal_hold_released" for row in activity.items.values()) == 2, "A refused release was recorded as done.")
+    # Asking is refused, by an Owner and by an administrator, and stores no request.
+    answers = [ask("Closed")]
+    as_user("root", "Admin", "ControlCenterAdmin")
+    answers.append(client.post("/api/v2/control-center/groups/case/legal-hold/release-request", json={"reason": "Closed"}))
+    for answer in answers:
+        check(answer.status_code == 409 and "legal workspace" in answer.get_json()["error"], answer.get_data(as_text=True))
+    check(len(approval_rows.items) == requests_before, "A refused request was stored.")
 
     # Other request types: the saved owner decides, and a group Admin does not.
     other = {"id": "x", "group_id": "case", "request_type": "delete_group", "group_owner_id": "olga", "requester_id": "root"}

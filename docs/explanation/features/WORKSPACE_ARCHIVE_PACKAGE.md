@@ -6,7 +6,7 @@ A workspace archive package is one folder with a copy of what a group workspace 
 
 Archiving a group takes two people. One asks, a different one approves, and only then is the package made. The group is read-only from the approval on, and is marked archived with the package's hash once the package is confirmed.
 
-**Version implemented: 1.0.392**
+**Version implemented: 1.0.392** (packages), **1.0.441** (asking, approval, read-only groups and the screens)
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Data Management backup storage, Azure Cosmos DB, Azure Blob Storage.
 
@@ -42,7 +42,7 @@ Archiving uses the existing `locked` status, with a record in the group's `lifec
 
 While a group is being archived or is archived, nobody can add or change its documents, versions, tags, sharing, prompts or agent memory, and file sync doesn't run for it. The check is in the functions that write, so it covers every route and agent. A document that was already being processed when the archive began may finish.
 
-Deleting is refused too, for people and agents. Retention is the exception: see the limitations.
+Deleting is refused too, for people and agents, including a held item that two people agreed to delete (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). Someone who asks is told that the group is archived, and a request from before the archive fails when it is approved. Retention is the exception: see the limitations.
 
 Search normally corrects which version of a document is the current one. It doesn't do that in an archived group.
 
@@ -60,6 +60,20 @@ A finished archive doesn't stop a restore or migration.
 ### What members see
 
 Members see that the group is archived, the date, and what they can still do. The group's workspace response has one field for this, `archived_at`. It is empty until the archive is finished, and again after the group is reopened. Who asked and approved, the reason, the case number and the package's hash are shown only to the group's Owner and Admins and to Control Center administrators.
+
+### Legal workspaces
+
+- The case status becomes `archived` when the archive is finished. Until then, and after a stop, it stays as it was. Reopening the group puts the earlier status back.
+- The Owner and Admins can't change the case details while the group is read-only, and the Owner can't change its agreement.
+- The package has the case details and the current agreement, in `workspace/group.json`. The case status there is the one from before the archive.
+
+These parts of a legal workspace are not in the package. `not_included` names them:
+
+| Name in `not_included` | What it is |
+| --- | --- |
+| `related_cases` | The links to other cases. Whoever reads the package may not be a member of them |
+| `workspace_agreement_acceptances` | Who accepted the agreement, when, and which version. They stay in the `workspace_agreements` container |
+| `case_conversation_records` | The workspace's own copies of its conversations ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)). The conversations themselves are in the package |
 
 ### What can still change
 
@@ -122,7 +136,7 @@ Conversations are stored records, not a transcript: deleted messages that are st
 
 The group record can hold connection credentials, so only listed fields are copied. `workspace/fields_not_copied.json` names the others.
 
-`manifest.json` has a `not_included` list that names what this version leaves out, such as documents other groups shared with this group, files attached in a chat, approvals and records of who was given access to conversations, and the activity log.
+`manifest.json` has a `not_included` list that names what this version leaves out, such as documents other groups shared with this group, files attached in a chat, approvals, records of who was given access to conversations, who accepted the workspace agreement, and the activity log.
 
 ### When something is missing
 
@@ -203,10 +217,11 @@ To check a package without SimpleChat, download its folder and run `sha256sum -c
 - `functional_tests/test_workspace_archive_package.py`: sealing rules, and that every changed, missing or added file is found
 - `functional_tests/test_workspace_archive_job.py`: complete packages, gaps, failures, retry, cancel and recovery through the real engine
 - `functional_tests/test_workspace_archive_routes.py`: who can use the API, and what is recorded
-- `functional_tests/test_workspace_archive_approval.py`: request, approval, package, gaps, failure, stop and reopen through the real routes
+- `functional_tests/test_workspace_archive_approval.py`: request, approval, package, gaps, failure, stop and reopen through the real routes, and the case status of a legal workspace
 - `functional_tests/test_workspace_archive_read_only.py`: that documents, prompts, memory and file sync refuse changes
 - `functional_tests/test_workspace_archive_writes_refused.py`: that every document and prompt route, and files saved by workflows and agents, write nothing in an archived group and do write in an open one
 - `functional_tests/test_workspace_archive_transfers_refused.py`: that restores and migrations write nothing into a group being archived, and stop when an archive starts
+- `functional_tests/test_legal_hold_delete_item.py`: that an approved delete of a held item is refused in an archived group
 - `functional_tests/test_v2_group_workspace_context.py`: that a member's responses have the archive date, and no names, reason or case number
 - `ui_tests/test_v2_workspace_archive.py`: the panel, the review of the gaps, what members see, Control Center and the approval page
 
@@ -219,5 +234,6 @@ To check a package without SimpleChat, download its folder and run `sha256sum -c
 - Not everything about an archived group is read-only. See [What can still change](#what-can-still-change).
 - There is no download link. The files are read from the storage account.
 - Documents that other groups shared with this group are not included. The conversations that used them are.
+- Agreement acceptances and a legal workspace's own copies of its conversations are not included. See [Legal workspaces](#legal-workspaces).
 - **Masked text can be read in the package.** Masking hides text in chat but keeps it in the stored message, and stored messages are copied as they are. The full text is in `messages.jsonl`, with the mask beside it in `metadata`.
 - Finished packages stay when the group is deleted.

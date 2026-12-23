@@ -25,6 +25,14 @@
   },
   {
     "allowedMemberTypes": ["User"],
+    "description": "Allows user to create legal workspaces when the legal workspace app role requirement is enabled.",
+    "displayName": "Create Legal Workspace",
+    "id": "a545504e-fe6f-43e6-9a38-976360d9bc74",
+    "isEnabled": true,
+    "value": "CreateLegalWorkspaces"
+  },
+  {
+    "allowedMemberTypes": ["User"],
     "description": "Allows user to create public workspaces (if enabled).",
     "displayName": "Create Public Workspace",
     "id": "cdde6011-a59e-4b76-ae33-1dc878ea5c96",

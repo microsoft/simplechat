@@ -11,7 +11,7 @@ const {
     EMPTY_CONVERSATION_USAGE_FILTERS, chatConversationNotice, conversationUsageDocumentOpens, conversationUsagePath,
     describeConversationTurns, workspaceConversationNotice,
 } = await import('../application/v2_ui/src/lib/conversationUsage.ts');
-const { withoutUnreportedConversations } = await import('../application/v2_ui/src/lib/workspaceSections.ts');
+const { withoutUnreportedSections } = await import('../application/v2_ui/src/lib/workspaceSections.ts');
 
 const group = { scopeType: 'group', scopeId: 'g 1' };
 const admin = { ...group, controlCenter: true };
@@ -57,7 +57,7 @@ assert.match(chatConversationNotice({ ...groupOn, ...personalOn }, inGroup), /ad
 
 // The section is not mentioned until the server reports it; other sections always are.
 const descriptors = [{ id: 'activity', group: 'manage' }, { id: 'conversations', group: 'manage' }];
-const ids = (availability) => withoutUnreportedConversations(descriptors, availability).map((entry) => entry.id);
+const ids = (availability) => withoutUnreportedSections(descriptors, availability).map((entry) => entry.id);
 assert.deepEqual(ids(null), ['activity']);
 assert.deepEqual(ids({ sections: {} }), ['activity']);
 assert.deepEqual(ids({ sections: { conversations: { enabled: false } } }), ['activity', 'conversations']);

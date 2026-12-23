@@ -44,6 +44,7 @@ RUN_SCOPE = {
     "action_usage_identity": action_usage_identity,
     "set_workspace_usage_conversation": set_workspace_usage_conversation,
     "workspace_usage_scope": workspace_usage_scope,
+    "keep_collected_turn": lambda collector: None,
     "_workflow_delegation_scope": lambda identity=None: nullcontext(),
     "AgentExecutionCancelled": AgentExecutionCancelled,
 }

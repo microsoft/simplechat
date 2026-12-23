@@ -11,8 +11,15 @@ already checks, and a marker in ``lifecycle.archive``:
 Stopping or reopening an archive puts the earlier status back and moves the marker to
 ``lifecycle.archive_history``. Neither touches a legal hold.
 
+A legal workspace's case has the status ``archived`` for as long as the group is archived. Its
+earlier status is kept in the marker and put back when the group is reopened.
+
 These functions only change the copy of the record they are given.
 """
+
+from functions_case_details_policy import CASE_DETAILS_FIELD, CASE_STATUS_ARCHIVED, stored_case_details
+from functions_legal_workspace_policy import is_legal_workspace
+
 
 WORKSPACE_ARCHIVE_ENABLED_SETTING = 'enable_workspace_archive'
 # A package's list of conversations comes from this index.
@@ -69,13 +76,31 @@ def _change_status(group, new_status, *, by, at, reason):
     }]
 
 
+def _set_case_status(group, status):
+    raw = group.get(CASE_DETAILS_FIELD)
+    group[CASE_DETAILS_FIELD] = {**(raw if isinstance(raw, dict) else {}), 'status': status}
+
+
+def _with_case_status(group, marker):
+    """Make the case status follow the archive. Return the marker, which keeps the earlier status."""
+    earlier = (group_archive(group) or {}).get('previous_case_status')
+    if (marker or {}).get('state') == STATE_ARCHIVED:
+        if earlier or not is_legal_workspace(group):
+            return marker
+        marker = {**marker, 'previous_case_status': stored_case_details(group)['status']}
+        _set_case_status(group, CASE_STATUS_ARCHIVED)
+    elif earlier:
+        _set_case_status(group, earlier)
+    return marker
+
+
 def _set_archive(group, marker, history=None):
     """Set the group's archive marker, or clear it with ``None``.
 
-    Every change of the marker goes through here. Whatever else has to follow whether a group is
-    archived, such as a status on a legal workspace's case details, belongs here:
-    ``marker['state'] == STATE_ARCHIVED`` sets it, and anything else clears it.
+    Every change of the marker goes through here, so whatever follows whether a group is archived
+    belongs here too, like the status of a legal workspace's case.
     """
+    marker = _with_case_status(group, marker)
     lifecycle = group.get('lifecycle')
     lifecycle = {**lifecycle} if isinstance(lifecycle, dict) else {}
     lifecycle.pop('archive', None)

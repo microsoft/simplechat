@@ -230,6 +230,7 @@ from functions_document_locations import (
 from model_endpoint_clients import MODEL_ENDPOINT_PROTOCOL_AZURE_OPENAI, infer_model_endpoint_protocol
 import azure.cognitiveservices.speech as speechsdk
 from functions_route_errors import log_route_exception
+from functions_workspace_agreement import system_work
 
 # Names other modules take through `from functions_documents import *`. Keep this list exact:
 # functional_tests/test_module_all_exports.py fails when a module uses a name from
@@ -6940,6 +6941,7 @@ def _update_document_for_job(*, operation_guard=None, safe_errors=False, **argum
     )
 
 
+@system_work()
 def process_metadata_extraction_background(
     document_id, user_id, group_id=None, public_workspace_id=None, *, operation_guard=None, safe_errors=False,
 ):
@@ -12795,6 +12797,7 @@ def _get_screening_existing_chunks(document):
     return existing_chunks(document, document_helpers=sys.modules[__name__])
 
 
+@system_work()
 def _process_document_upload_background_impl(
     document_id, user_id, temp_file_path, original_filename, group_id=None, public_workspace_id=None,
     extraction_mode_override=None, *, operation_guard=None, safe_errors=False,

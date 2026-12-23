@@ -103,6 +103,7 @@ from functions_group import (
     get_user_groups,
     get_user_role_in_group,
     require_active_group,
+    require_group_agreement,
 )
 from functions_notifications import create_notification, delete_notifications_by_metadata
 from functions_orchestration_execution_policy import (
@@ -389,6 +390,7 @@ def _authorize_fork_conversation_context(
                     user_id,
                     context_id,
                     allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
+                    agreement='chat',
                 )
             except (LookupError, PermissionError) as access_error:
                 raise ConversationForkConflictError(
@@ -1004,6 +1006,7 @@ def create_personal_conversation_for_current_user(
         allowed, reason = check_group_status_allows_operation(group_doc, "chat")
         if not allowed:
             raise PublicPermissionError(reason)
+        require_group_agreement(current_user["userId"], group_doc["id"], "chat")
     conversation_item = {
         "id": conversation_id,
         "user_id": current_user["userId"],
@@ -1780,7 +1783,9 @@ def download_blob_content(blob_container: str, blob_path: str) -> bytes:
     return blob_client.download_blob().readall()
 
 
-def create_group_for_current_user(name: str, description: str = "") -> Dict[str, Any]:
+def create_group_for_current_user(
+    name: str, description: str = "", workspace_fields: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     settings = _require_group_workspaces_enabled()
     _require_group_creation_enabled(settings)
 
@@ -1788,7 +1793,7 @@ def create_group_for_current_user(name: str, description: str = "") -> Dict[str,
     normalized_description = str(description or "").strip()
     current_user = _require_current_user_info()
 
-    group_doc = create_group(normalized_name, normalized_description)
+    group_doc = create_group(normalized_name, normalized_description, workspace_fields)
     _notify_group_created(group_doc=group_doc, actor_user=current_user)
     return group_doc
 
@@ -1916,6 +1921,7 @@ def create_group_collaboration_conversation_for_current_user(
     allowed, reason = check_group_status_allows_operation(group_doc, "chat")
     if not allowed:
         raise PublicPermissionError(reason)
+    require_group_agreement(current_user_info["userId"], group_doc["id"], "chat")
 
     conversation_doc, _ = create_group_collaboration_conversation_record(
         title=str(title or "").strip(),
@@ -3753,6 +3759,7 @@ def _resolve_group_upload_target_for_current_user(
     allowed, reason = check_group_status_allows_operation(group_doc, "upload")
     if not allowed:
         raise PublicPermissionError(reason)
+    require_group_agreement(current_user_id, normalized_group_id, "upload")
 
     try:
         assert_group_role(

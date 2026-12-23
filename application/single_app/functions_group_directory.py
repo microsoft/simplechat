@@ -33,13 +33,17 @@ saved without a name, and the page is cut after filtering and sorting, so
 string, as the logo upload writes) and the caller is a member, because
 ``GET /api/groups/<group_id>/logo`` serves members only.
 
+``workspace_type`` is on a member's row only. Everyone who signs in can browse the
+directory, and that a group is a legal workspace says it is a case.
+
 Writes
 ------
 Creating a group reuses ``create_group_for_current_user``, so the creator's
 notification and the chat bootstrap cache bump are the classic ones, and the new
 group is not made the caller's active group. The only creation gate on the native
 route is ``group_creation_refusal``, the decision the directory's ``can_create``
-hint reports.
+hint reports. ``workspace_type`` may be ``"legal"``, which has its own gate,
+``legal_workspace_creation_refusal``, reported as ``can_create_legal_workspace``.
 
 A join request and its cancellation change ``pendingUsers`` through
 ``update_group_document_with_etag_guard``. A concurrent change to the group is
@@ -82,6 +86,17 @@ from functions_group_directory_policy import (
     build_group_directory_hints,
     group_creation_refusal,
 )
+from functions_legal_workspace import (
+    LegalWorkspaceRefusedError,
+    create_legal_workspace_for_current_user,
+)
+from functions_legal_workspace_policy import (
+    WORKSPACE_TYPE_FIELD,
+    WORKSPACE_TYPE_LEGAL,
+    WORKSPACE_TYPE_STANDARD,
+    WORKSPACE_TYPES,
+    workspace_type,
+)
 from functions_settings import get_settings
 from functions_simplechat_operations import create_group_for_current_user
 from functions_workspace_branding import (
@@ -102,7 +117,7 @@ GROUP_DIRECTORY_SEARCH_MAX_LENGTH = 200
 # before; 500 is the reviewed native limit.
 GROUP_NAME_MAX_LENGTH = 80
 GROUP_DESCRIPTION_MAX_LENGTH = 500
-GROUP_CREATE_FIELDS = ("name", "description")
+GROUP_CREATE_FIELDS = ("name", "description", WORKSPACE_TYPE_FIELD)
 
 MEMBERSHIP_MEMBER = "member"
 MEMBERSHIP_PENDING = "pending"
@@ -119,7 +134,7 @@ DIRECTORY_WHOLE_NUMBER = re.compile(r"[1-9][0-9]{0,5}")
 GROUP_DIRECTORY_QUERY = (
     "SELECT c.id, c.name, c.description, "
     "c.owner.id AS ownerId, c.owner.displayName AS ownerDisplayName, "
-    "c.heroColor, c.logoVersion, "
+    "c.heroColor, c.logoVersion, c.workspace_type, "
     "(IS_STRING(c.logoBase64) AND LENGTH(TRIM(c.logoBase64)) > 0) AS logoPresent, "
     "ARRAY_LENGTH(c.users) AS memberCount, "
     "ARRAY(SELECT VALUE u FROM u IN c.users WHERE u.userId = @user_id) AS callerUsers, "
@@ -290,12 +305,15 @@ def validate_group_description(description):
 
 
 def read_group_creation_fields(body):
-    """Validate a create body, which is exactly ``{name, description?}``."""
+    """Validate a create body, which is exactly ``{name, description?, workspace_type?}``."""
     if any(key not in GROUP_CREATE_FIELDS for key in body):
-        raise _invalid_request("Only a name and a description can be set when creating a group.")
+        raise _invalid_request("Only a name, a description and a workspace type can be set when creating a group.")
     name = validate_group_name(body.get("name"))
     description = validate_group_description(body.get("description", ""))
-    return name, description
+    requested_type = body.get(WORKSPACE_TYPE_FIELD, WORKSPACE_TYPE_STANDARD)
+    if requested_type not in WORKSPACE_TYPES:
+        raise _invalid_request("The workspace type must be standard or legal.")
+    return name, description, requested_type
 
 
 def _require_group_id(group_id):
@@ -363,6 +381,7 @@ def _group_record(group, user_id):
         "heroColor": group.get("heroColor"),
         "logoVersion": group.get("logoVersion"),
         "logoPresent": isinstance(logo, str) and bool(logo.strip()),
+        "workspace_type": group.get(WORKSPACE_TYPE_FIELD),
         "memberCount": len(users) if isinstance(users, list) else None,
         "callerUsers": _caller_entries(users, user_id),
         "callerAdmins": _caller_ids(group.get("admins"), user_id),
@@ -415,6 +434,7 @@ def _directory_row(record, user_id):
     }
     if role:
         row["userRole"] = role
+        row[WORKSPACE_TYPE_FIELD] = workspace_type(record)
     return row
 
 
@@ -483,9 +503,14 @@ def create_directory_group(user_id):
         )
     if refusal is not None:
         raise GroupDirectoryError(GROUP_CREATION_DISABLED_MESSAGE, 403, error_code="group_creation_disabled")
-    name, description = read_group_creation_fields(read_strict_json_object())
+    name, description, requested_type = read_group_creation_fields(read_strict_json_object())
     try:
-        group = create_group_for_current_user(name, description)
+        if requested_type == WORKSPACE_TYPE_LEGAL:
+            group = create_legal_workspace_for_current_user(name, description)
+        else:
+            group = create_group_for_current_user(name, description)
+    except LegalWorkspaceRefusedError as error:
+        raise GroupDirectoryError(error.public_message, 403, error_code=error.reason) from error
     except PermissionError as error:
         raise GroupDirectoryError(
             GROUP_CREATION_UNAVAILABLE_MESSAGE, 403, error_code="group_creation_unavailable",

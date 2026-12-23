@@ -4,7 +4,7 @@
 // whole view lives in WorkspaceSettingsSection.tsx. The owner deletes the group from its danger
 // zone, natively; `onDeleted` is how the page leaves once the group is gone.
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Users } from 'lucide-react';
 import {
     GROUP_STATUS_UNAVAILABLE_REASON, GROUP_STATUS_UNRECOGNIZED_TEXT, groupSettingsReasonText,
@@ -63,10 +63,12 @@ const GROUP_SETTINGS_SCOPE: WorkspaceSettingsSectionScope = {
 };
 
 export function GroupSettingsSection({
-    adapter, management, interactionDisabled, onBusyChange, onDirtyChange, onAccessChanged, onSaved, onDeleted, archiveGroupId,
+    adapter, management, interactionDisabled, onBusyChange, onDirtyChange, onAccessChanged, onSaved, onDeleted, archiveGroupId, onReviewingArchive,
 }: {
     /** The group's id when the viewer may archive it (its Owner and Admins), otherwise null. */
     archiveGroupId: string | null;
+    /** Reports when the archive's gaps are read in place of the settings, and when they are closed. */
+    onReviewingArchive?: (reviewing: boolean) => void;
     adapter: GroupSettingsAdapter;
     /** The latest `settings_management` hint from the workspace context (see WorkspaceSettingsSection). */
     management: GroupSettingsManagement | undefined;
@@ -83,6 +85,10 @@ export function GroupSettingsSection({
 }) {
     const archiveAvailable = useBootstrapStore((state) => workspaceArchiveAvailable(state.data?.features));
     const [reviewingGaps, setReviewingGaps] = useState(false);
+    const reviewGaps = useCallback((reviewing: boolean) => {
+        setReviewingGaps(reviewing);
+        onReviewingArchive?.(reviewing);
+    }, [onReviewingArchive]);
     return (
         <div className="space-y-4">
             {/* Hidden, not removed, while the archive's gaps are read, so an unsaved draft stays. */}
@@ -90,7 +96,7 @@ export function GroupSettingsSection({
                 interactionDisabled={interactionDisabled} onBusyChange={onBusyChange} onDirtyChange={onDirtyChange}
                 onAccessChanged={onAccessChanged} onSaved={onSaved} onDeleted={onDeleted} /></div>
             {archiveAvailable && archiveGroupId ? <GroupArchivePanel key={archiveGroupId} groupId={archiveGroupId}
-                disabled={interactionDisabled} onChanged={onSaved} onReviewing={setReviewingGaps} /> : null}
+                disabled={interactionDisabled} onChanged={onSaved} onReviewing={reviewGaps} /> : null}
         </div>
     );
 }

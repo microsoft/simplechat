@@ -2,8 +2,8 @@
 # test_workspace_archive_transfers_refused.py
 """
 Functional test for refusing restores and migrations into a group that is being archived.
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.441
+Implemented in: 1.0.441
 
 This test ensures that a Data Management restore or migration writes nothing while the archive of a
 group it could write to is unfinished, that one that is already running stops when an archive starts,

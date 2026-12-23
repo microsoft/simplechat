@@ -12,6 +12,8 @@ Microsoft Graph, and are returned only to Control Center administrators.
 import time
 from collections import OrderedDict
 
+from functions_case_details_policy import CASE_FIELD_LABELS
+
 
 ACTIVITY_LOOKUP_LIMIT = 10
 ACTIVITY_SEARCH_PEOPLE_MAX = 25
@@ -54,6 +56,10 @@ ACTIVITY_TYPES = {
     "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
     "legal_hold_released": ("Legal hold released", "groups"),
+    "held_item_deleted": ("Item on legal hold deleted", "groups"),
+    "legal_workspace_created": ("Legal workspace created", "groups"),
+    "case_details_changed": ("Case details changed", "groups"),
+    "workspace_agreement_changed": ("Workspace agreement changed", "groups"),
     "workspace_archive_requested": ("Archive requested", "groups"),
     "workspace_archive_approved": ("Archive approved and started", "groups"),
     "workspace_archive_sealed": ("Archive package sealed", "groups"),
@@ -509,7 +515,12 @@ def _describe_conversation_list(record, facts):
 def _describe_legal_hold(record, facts):
     hold = record.get("legal_hold") if isinstance(record.get("legal_hold"), dict) else {}
     case_number = _text(hold.get("case_number"))
-    released = record.get("activity_type") == "legal_hold_released"
+    deleted = record.get("activity_type") == "held_item_deleted"
+    released = deleted or record.get("activity_type") == "legal_hold_released"
+    if deleted:
+        facts.add("Item", hold.get("item_title"))
+        facts.add("Item type", hold.get("item_type"))
+        facts.add("Item ID", hold.get("item_id"))
     if released:
         facts.add("Requested by", hold.get("requested_by"))
     facts.add("Approved by" if released else "Placed by", _value(record, "actor", "email"))
@@ -518,6 +529,41 @@ def _describe_legal_hold(record, facts):
     if not released:
         facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
     return "", case_number
+
+
+def _case_value(value):
+    if isinstance(value, list):
+        return ", ".join(_text(item) for item in value) or "nothing"
+    if isinstance(value, dict):
+        return ", ".join(f"{_text(key)}: {_text(item)}" for key, item in sorted(value.items())) or "nothing"
+    return _text(value) or "nothing"
+
+
+def _describe_case_details(record, facts):
+    """The fields that changed, each with its value before and after."""
+    changes = record.get("case_changes") if isinstance(record.get("case_changes"), dict) else {}
+    labels = []
+    for field in sorted(changes):
+        change = changes[field] if isinstance(changes[field], dict) else {}
+        label = CASE_FIELD_LABELS.get(field, "Extra fields" if field == "custom" else humanize(field))
+        labels.append(label)
+        facts.add(label, f"{_case_value(change.get('from'))} \u2192 {_case_value(change.get('to'))}")
+    return "Changed the case details", ", ".join(labels)
+
+
+def _describe_agreement(record, facts):
+    change = record.get("agreement_change") if isinstance(record.get("agreement_change"), dict) else {}
+    before, after = (change.get(side) if isinstance(change.get(side), dict) else {} for side in ("from", "to"))
+    facts.add("Version", after.get("version"))
+    if before.get("enabled") != after.get("enabled"):
+        facts.add("Turned", "On" if after.get("enabled") else "Off")
+    if before.get("ask_on") != after.get("ask_on"):
+        facts.add("Asked before", _case_value(after.get("ask_on")))
+    if before.get("text") != after.get("text"):
+        facts.add("Text before", _case_value(before.get("text")))
+        facts.add("Text", _case_value(after.get("text")))
+        return "Changed the workspace agreement's text", "Everyone accepts again"
+    return "Changed the workspace agreement", ""
 
 
 def _describe_workspace_archive(record, facts):
@@ -621,8 +667,12 @@ def describe_activity(record):
         "conversation_access_ended",
     ):
         summary, detail = _describe_conversation_access(record, facts)
-    elif activity_type in ("legal_hold_placed", "legal_hold_released"):
+    elif activity_type in ("legal_hold_placed", "legal_hold_released", "held_item_deleted"):
         summary, detail = _describe_legal_hold(record, facts)
+    elif activity_type == "case_details_changed":
+        summary, detail = _describe_case_details(record, facts)
+    elif activity_type == "workspace_agreement_changed":
+        summary, detail = _describe_agreement(record, facts)
     elif activity_type.startswith("workspace_archive_"):
         summary, detail = _describe_workspace_archive(record, facts)
     elif activity_type == "governance":

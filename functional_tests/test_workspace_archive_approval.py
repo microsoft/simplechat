@@ -2,14 +2,15 @@
 # test_workspace_archive_approval.py
 """
 Functional test for archiving a group with two people.
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.441
+Implemented in: 1.0.441
 
 This test ensures that an archive starts only after a different person approves the request, that
 who may ask and approve is read from the group's current Owner and Admins and the administrators,
 that one approval starts one package, that the group is read-only and can't be deleted or reopened
 until the archive ends, that stopping it puts the group back, that gaps are accepted by someone
-other than the requester, and that a request whose terms changed fails without touching the group.
+other than the requester, that a request whose terms changed fails without touching the group, and
+that a legal workspace's case is archived with its group and gets its status back.
 The application modules and routes run offline in a new process with in-memory storage.
 """
 
@@ -23,6 +24,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
+sys.path.insert(0, str(APP))
+
+from functions_workspace_archive_state import (  # noqa: E402
+    begin_archive, close_archive, follow_status_change, update_archive,
+)
+
 PROBE = r'''
 from contextlib import ExitStack
 from copy import deepcopy
@@ -307,6 +314,46 @@ def test_a_group_is_archived_only_by_two_people():
     result = subprocess.run([sys.executable, "-c", PROBE], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout[-4000:] + result.stderr[-4000:]
     assert "WORKSPACE_ARCHIVE_APPROVAL_OK" in result.stdout
+
+
+BY = {"user_id": "root", "email": "root@example.test"}
+
+
+@pytest.mark.parametrize("stored, earlier", [
+    ({"case_number": "24-1", "status": "closed", "closed_on": "2026-12-01"}, "closed"),
+    ({"case_number": "24-1", "status": "cold"}, "cold"),
+    (None, "open"),
+])
+def test_a_legal_case_is_archived_with_its_group(stored, earlier):
+    group = {"id": "case", "workspace_type": "legal", "status": "active", "lifecycle": {"legal": {"since": "x"}}}
+    if stored:
+        group["case_details"] = dict(stored)
+    begin_archive(group, {"archive_id": "a"}, by=BY, at="1")
+    update_archive(group, state="gaps")
+    assert group.get("case_details") == stored, "The case is not archived until the archive is finished."
+
+    update_archive(group, state="archived", finished_at="2")
+    assert group["case_details"] == {**(stored or {}), "status": "archived"}
+    update_archive(group, manifest_sha256="f")
+    assert group["lifecycle"]["archive"]["previous_case_status"] == earlier
+
+    follow_status_change(group, "inactive", by=BY, at="3")
+    assert group["case_details"]["status"] == "archived"
+    follow_status_change(group, "active", by=BY, at="4")
+    assert group["case_details"] == {**(stored or {}), "status": earlier}
+    assert group["lifecycle"]["legal"] == {"since": "x"} and "archive" not in group["lifecycle"]
+
+
+def test_stopping_an_archive_leaves_the_case_alone_and_a_standard_group_has_none():
+    case = {"id": "case", "workspace_type": "legal", "status": "active", "case_details": {"status": "cold"}}
+    begin_archive(case, {"archive_id": "a"}, by=BY, at="1")
+    close_archive(case, "stopped", by=BY, at="2")
+    assert case["case_details"] == {"status": "cold"} and case["status"] == "active"
+
+    standard = {"id": "team", "status": "active"}
+    begin_archive(standard, {"archive_id": "a"}, by=BY, at="1")
+    update_archive(standard, state="archived")
+    assert "case_details" not in standard and "previous_case_status" not in standard["lifecycle"]["archive"]
 
 
 if __name__ == "__main__":

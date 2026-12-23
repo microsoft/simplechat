@@ -174,7 +174,7 @@ class OrchestrationMemoryTests(unittest.TestCase):
             )
         self.assertEqual(failure.exception.code, 'memory_scope_unavailable')
         self.group_membership.assert_called_with(
-            'user1', 'group1', allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+            'user1', 'group1', allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'), agreement='chat',
         )
 
     def test_memory_storage_failure_is_safe_and_does_not_disclose_provider_details(self):

@@ -32,6 +32,9 @@ the switches, which those routes never read.
 This module is pure: it reads only the values it is given.
 """
 
+from functions_legal_workspace_policy import legal_workspace_creation_refusal
+
+
 GROUP_DIRECTORY_HINTS_SCHEMA_VERSION = 1
 GROUP_CREATION_APP_ROLE = "CreateGroups"
 
@@ -76,6 +79,10 @@ def build_group_directory_hints(settings, roles):
     return {
         "schema_version": GROUP_DIRECTORY_HINTS_SCHEMA_VERSION,
         "can_create": group_creation_refusal(source, roles) is None,
+        "can_create_legal_workspace": (
+            group_creation_refusal(source, roles) is None
+            and legal_workspace_creation_refusal(source, roles) is None
+        ),
         "can_request_to_join": bool(source.get("enable_group_workspaces", False)),
     }
 

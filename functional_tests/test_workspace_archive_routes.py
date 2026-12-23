@@ -2,7 +2,7 @@
 # test_workspace_archive_routes.py
 """
 Functional test for the workspace archive routes.
-Version: 1.0.392
+Version: 1.0.441
 Implemented in: 1.0.392
 
 This test ensures that only a group's Owner and Admins, or a Control Center administrator, can ask

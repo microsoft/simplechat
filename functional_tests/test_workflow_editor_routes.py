@@ -36,7 +36,7 @@ def editor_api():
     state = {"role": "Admin", "active_group": "another-group", "actor": "owner"}
     role_checks = []
 
-    def group_role(user_id, group_id, allowed_roles):
+    def group_role(user_id, group_id, allowed_roles, agreement=None):
         role_checks.append((user_id, group_id, tuple(allowed_roles)))
         if group_id != "group-one" or state["role"] not in allowed_roles:
             raise PermissionError("Not a current authorized group member.")
