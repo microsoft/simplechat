@@ -10,13 +10,28 @@ audience: user
 
 {% include media.html src="reference/actions-rocksdb-configuration.png" alt="The RocksDB configuration pane showing the service base URL and authentication scheme, and data handling options for column family, read-only mode, key and value encoding, and key prefix hints." title="RocksDB action configuration" capture="Capture the RocksDB action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Reads and optionally writes keys through a RocksDB HTTP/JSON service with prefix/range scans.
 
-## Why and when to use it
+## When to use it
 
-Use it for low-level key-value lookup behind an approved service. Keep read-only unless writes are reviewed.
+- **Choose it when** an agent needs low-level key-value lookups behind an approved service.
+- **Choose something else when** you'd allow writes without review: keep the action read-only unless writes are approved.
+
+## Example request
+
+> What value is stored under config/feature-flags/checkout?
+
+## What an admin sets up
+
+- The RocksDB service URL, with no sign-in or an API key or bearer token.
+- Whether writes are allowed.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 

@@ -41,6 +41,7 @@ from azure.core import MatchConditions
 from azure.core.exceptions import HttpResponseError, ResourceNotFoundError, ServiceRequestError, ServiceResponseError
 from azure.cosmos import exceptions
 
+from action_credential_deadline import execution_deadline
 from cosmos_document_utils import normalize_cosmos_document
 from content_screening.contracts import ScreeningError
 import functions_orchestration_runs as run_store
@@ -1733,9 +1734,9 @@ def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_cont
             stage='continuation_claim',
         )
     try:
-        deadline = datetime.fromisoformat(record['execution_deadline_at'])
-        if deadline.tzinfo is None:
-            raise ValueError('A persisted timezone is required.')
+        # With the time credited for waiting on the person (from 1.0.381): an answer given
+        # while the run is still within it continues the run.
+        deadline = execution_deadline(record)
     except (KeyError, TypeError, ValueError) as exc:
         raise RecoveryError(
             code='recovery_changed', rule='continuation_deadline_invalid',

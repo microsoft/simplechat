@@ -462,9 +462,9 @@ def test_a_line_about_the_person_is_checked_against_the_turn():
         "person": PERSON, "local_date": "2026-12-08", "weekday": "Tuesday", "local_time": "14:30",
         "time_zone": "America/New_York",
     }
-    assert composition._turn_context_piece(context) == turn
-    assert composition._turn_context_piece(SimpleNamespace()) == {}
-    assert composition._turn_context_piece(SimpleNamespace(turn_started_at="2026-12-08T03:00:00Z")) == {
+    assert composition._turn_context_piece(context, {}) == turn
+    assert composition._turn_context_piece(SimpleNamespace(), {}) == {}
+    assert composition._turn_context_piece(SimpleNamespace(turn_started_at="2026-12-08T03:00:00Z"), {}) == {
         "local_date": "2026-12-08", "weekday": "Tuesday", "local_time": "03:00", "time_zone": "UTC",
     }
 
