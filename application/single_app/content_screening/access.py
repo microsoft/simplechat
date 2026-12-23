@@ -76,7 +76,7 @@ from content_screening.contracts import (
 )
 from document_chunk_counts import chunk_count_for_response
 from functions_document_status import resolve_metadata_completion_status
-from functions_image_formats import refuse_raster_too_large_to_load
+from functions_image_formats import raster_preview_document, refuse_raster_too_large_to_load
 
 
 PROVENANCE_FIELD = "screening_provenance"
@@ -103,7 +103,7 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     "group_document_collaboration_operation", "document_share_details",
     "public_document_projection_writer",
     "public_document_collaboration_operation",
-    "excel_native_inventory",
+    "excel_native_inventory", "raster_preview_blob_path",
     # Recomputed per request from current authorization, so a stored copy is
     # always stale. The group projection re-adds them after serialization.
     "document_actions", "document_collaboration_actions",
@@ -1331,6 +1331,8 @@ def read_available_document_bytes(
 ):
     """Return ``(fresh_document, bytes)`` after manifest and post-read checks.
 
+    To be shown, a GeoTIFF is read as its stored preview, and the document carries the preview's name.
+
     A test-only/in-process ``blob_reader(container, path, document)`` can replace
     Azure I/O. This helper never generates a SAS or reads reviewer-only storage.
     """
@@ -1338,7 +1340,12 @@ def read_available_document_bytes(
         document_or_id, user_id, group_id, public_workspace_id,
         purpose=purpose, metadata_reader=metadata_reader,
     )
-    if purpose not in ("download", "chat_file"):
+    shown = None
+    if purpose in ("preview", "image_preview", "citation", "model") and not _screened(document):
+        shown = raster_preview_document(document)
+    if shown is not None:
+        path = document["raster_preview_blob_path"]
+    elif purpose not in ("download", "chat_file"):
         refuse_raster_too_large_to_load(document)
     try:
         content = (blob_reader or _download_available_blob)(container, path, document)
@@ -1358,7 +1365,7 @@ def read_available_document_bytes(
         {PROVENANCE_FIELD: document_provenance(document)}, user_id,
         purpose=purpose, metadata_reader=metadata_reader,
     )
-    return document, content
+    return shown or document, content
 
 
 def build_available_document_response(document_or_id, user_id=None, *, purpose="preview"):

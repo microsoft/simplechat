@@ -16,6 +16,7 @@ import {
     FileText,
     FileType,
     FileVideo,
+    Layers,
     Loader2,
     Lock,
     Map as MapIcon,
@@ -57,7 +58,10 @@ const EXTENSION_ICONS: Record<string, LucideIcon> = {
     bmp: FileImage,
     webp: FileImage,
     svg: FileImage,
+    tif: FileImage,
     tiff: FileImage,
+    heic: FileImage,
+    heif: FileImage,
     mp3: FileAudio,
     wav: FileAudio,
     m4a: FileAudio,
@@ -116,7 +120,7 @@ export function DocumentIcon({
     size = 18,
     className,
 }: {
-    document: Pick<WorkspaceDocument, 'file_type' | 'file_name' | 'document_kind' | 'artifact_type'>;
+    document: Pick<WorkspaceDocument, 'file_type' | 'file_name' | 'document_kind' | 'artifact_type' | 'geo_source_format'>;
     size?: number;
     className?: string;
 }) {
@@ -124,7 +128,8 @@ export function DocumentIcon({
         return <MapIcon size={size} aria-hidden="true" className={clsx('shrink-0 text-accent', className)} />;
     }
     const extension = documentExtension(document);
-    const Icon = EXTENSION_ICONS[extension] ?? FileText;
+    // A TIFF's name doesn't say whether it is a picture or a map raster. The record does.
+    const Icon = document.geo_source_format === 'GeoTIFF' ? Layers : EXTENSION_ICONS[extension] ?? FileText;
     return (
         <Icon
             size={size}

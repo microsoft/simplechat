@@ -649,7 +649,8 @@ export const EXTRACTION_MODE_IMAGE_EXTENSIONS = [
 
 export function supportsExtractionModeChange(document: WorkspaceDocument): boolean {
     const fileName = String(document.file_name ?? '').toLowerCase();
-    if (!fileName) {
+    // A GeoTIFF is indexed from its map data, so it has no text extraction to change.
+    if (!fileName || document.geo_source_format) {
         return false;
     }
     return (

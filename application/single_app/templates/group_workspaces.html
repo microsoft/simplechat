@@ -2611,6 +2611,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
 <!-- SimpleMDE -->
 <script src="/static/js/simplemde/simplemde.min.js"></script>
 <script src="{{ url_for('static', filename='js/upload-size-limits.js') }}?v={{ config['VERSION'] }}"></script>
+<script src="{{ url_for('static', filename='js/workspace/map-data-details.js') }}?v={{ config['VERSION'] }}"></script>
 
 <!-- Include group document sharing JS -->
 <script src="/static/js/workspace/group-documents-sharing.js"></script>
@@ -3684,6 +3685,8 @@ app_settings.app_title }} {% endblock %} {% block head %}
       png: 'bi-file-earmark-image',
       jpg: 'bi-file-earmark-image',
       jpeg: 'bi-file-earmark-image',
+      tif: 'bi-file-earmark-image',
+      tiff: 'bi-file-earmark-image',
       gif: 'bi-file-earmark-image',
       txt: 'bi-file-earmark-text',
       md: 'bi-file-earmark-richtext',
@@ -3766,7 +3769,8 @@ app_settings.app_title }} {% endblock %} {% block head %}
   }
 
   function supportsGroupExtractionModeChange(doc) {
-    return isGroupPdfDocument(doc) || isGroupImageDocument(doc);
+    // A GeoTIFF is indexed from its map data, so it has no text extraction to change.
+    return !doc?.geo_source_format && (isGroupPdfDocument(doc) || isGroupImageDocument(doc));
   }
 
   function getGroupDocumentExtractionEngine(doc) {
@@ -4211,7 +4215,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
             <div class="document-item-card__check">
               <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
             </div>
-            <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : getGroupDocumentIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+            <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : window.MapDataDetails?.isRaster(doc) ? 'bi-layers' : getGroupDocumentIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
             <div class="document-item-card__title-wrap">
               <div class="document-item-card__eyebrow">Group document</div>
               <h6 class="card-title mb-1"></h6>
@@ -6405,6 +6409,7 @@ app_settings.app_title }} {% endblock %} {% block head %}
                     : doc.keywords || "N/A"
                 )}</p>
                 <p class="mb-1"><strong>Tags:</strong> ${renderGroupTagBadges(doc.tags || [])}</p>
+                ${window.MapDataDetails?.detailsHtml(doc, "group", doc.group_id || activeGroupId) || ""}
                 <p class="mb-0"><strong>Abstract:</strong> ${escapeHtml(
                   doc.abstract || "N/A"
                 )}</p>
