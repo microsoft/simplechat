@@ -180,7 +180,8 @@ Places, routes and areas stay on top of both sides.
 ### The strip of dates
 
 A shared map with two or more dated layers shows their dates below it, oldest first. Each has a small picture of the middle
-of the map, which is one tile. That tile is loaded for hidden layers too, and counts toward the person's tile limit.
+of the map, which is one tile. That tile is loaded for hidden layers too, and counts toward the person's tile limit. The pictures wait
+until the map has settled on its first view, so none is loaded for a view nobody chose.
 
 | | Choosing a date | **Set left**, or Shift and choosing |
 |---|---|---|

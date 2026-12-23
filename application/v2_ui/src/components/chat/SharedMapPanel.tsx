@@ -123,10 +123,14 @@ function createMapDrawing(
 
     const imagery: MapImagery = createMapImagery(ol, olMap, imageryEvents);
     let layers: readonly ShownLayer[] = [];
-    olMap.on('moveend', () => {
+    // The map can draw the whole world before its first fit. Nobody chose that view, so it isn't reported.
+    let fitted = false;
+    const reportPlace = () => {
+        if (!fitted) return;
         const [longitude, latitude] = ol.proj.toLonLat(view.getCenter() ?? [0, 0]);
         onPlace({ center: [longitude, latitude], zoom: view.getZoom() ?? 0 });
-    });
+    };
+    olMap.on('moveend', reportPlace);
 
     let pinned = false;
     const hide = () => {
@@ -228,6 +232,8 @@ function createMapDrawing(
                     if (extent && !ol.extent.isEmpty(extent)) {
                         view.fit(extent, { padding: [40, 40, 40, 40], maxZoom, duration: 0 });
                     }
+                    fitted = true;
+                    reportPlace();
                 });
             }
         },
@@ -554,6 +560,7 @@ export function SharedMapView({
         if (!target || !loaded) return undefined;
         let disposed = false;
         setMapStatus('loading');
+        setPlace(null);
         loadOpenLayers()
             .then((ol) => {
                 if (disposed) return;
