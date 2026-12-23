@@ -66,20 +66,35 @@ attempt and gets the same answer. A second ask does nothing.
 
 | Saved on the attempt | Meaning |
 |---|---|
-| `closed_for` | The server closed it: its deadline, the end of a wait, a workflow task that needs its person, a refused start, or a next attempt that could not be prepared. It is not tried again. |
+| `closed_for` | The server closed it: its deadline, the end of a wait, a workflow task that needs its person, a refused start, a start that came too late or beside a newer question, or a next attempt that could not be prepared. It is not tried again. |
 | `follow_claimed_until` | One worker is deciding. Another worker leaves it alone for 10 minutes, then may take over. A workflow's own worker takes over at once, because no other worker runs its task. |
 | `server_continuation_ended_at`, `server_continuation_end_reason` | Decided: nothing follows, and why. |
 | `turn_recorded_at` | The turn's summary record was written. It is written once. |
 
-### A held answer is never lost
+### A held answer is the answer when nothing follows
 
-An answer that states a gap is held only for a next attempt that its driver can start.
+An answer that states a gap is held only for a next attempt that its driver can start. When it is
+held, it is also saved exactly as it would be delivered (`held_result` on its step, which is never
+sent to the browser). Giving that answer later runs no step, asks no model, and does not have to be
+admitted as an attempt is. So the attempt that delivers it can fail without losing it.
 
 | What happens | A request | The scheduler or a workflow's task |
 |---|---|---|
 | The planner's plan adds a capability or a source, so a person must approve it | Held. The plan is offered to the person, as before. | Not held. The answer is delivered with the gap it states. |
-| The next attempt is refused at its start | Left for the person to start, unless its saved context changed | The attempt ends (`start_refused`) and the held answer is delivered. |
-| The next attempt cannot be prepared | The failed attempt keeps its retry | The hold ends and the held answer is delivered. |
+| The next attempt is refused at its start | Left for the person to start, unless its saved context changed. Then it ends and the held answer is delivered. | The attempt ends (`start_refused`) and the held answer is delivered. |
+| The next attempt cannot be prepared | The held answer is given | The held answer is delivered |
+| The attempt that delivers the answer is refused, cannot be prepared, or fails | The held answer is given | The held answer is given |
+| The person cancels, or gathering again is turned off | Nothing is given, as before | The same |
+
+"Given" means that the saved answer becomes the result of the turn's last attempt. If that attempt
+had another plan, one more attempt is saved, already ended, to carry it. When a step after the
+answer did not run, such as one that writes a file, the attempt ends as partial and says so
+(`steps_after_answer_not_run`).
+
+The answer is authorized again when it is given: the conversation, and every source it was made from.
+An answer the person may no longer read is not shown. If the worker is lost after the answer became
+the result and before it was written to the conversation, the scheduler writes it later. It does not
+do that for a workflow's task (see [Limitations](#limitations)).
 
 A person who comes back to a chat that the scheduler finished finds the answer with its gap, and can
 ask again. No approval is waiting for them.
@@ -89,25 +104,41 @@ ask again. No approval is waiting for them.
 The scheduler prepares the next attempt and leaves it to its next selection, by when it was last
 updated. Before it returns to that run, it works on the others that were waiting longer.
 
-Chat shows the turn as working for 10 minutes after the next attempt was prepared:
+Chat shows the turn as working for 10 minutes after the next attempt was prepared. That is also the
+attempt's start-by time:
 
-| | In the 10 minutes | After them, until the attempt starts | When the attempt ends |
-|---|---|---|---|
-| A page that was open and following the turn | Working | Still working. It checks every 5 seconds. | The answer appears by itself |
-| A page opened or reloaded | "Still working on this answer. Another attempt is gathering more and starts on its own." | The failed attempt's reply, which ends "The next attempt follows on its own.", and "A newer attempt of this plan exists." with **View current attempt** | The answer is in the conversation. A page opened in this time shows it when it is opened again. |
-| Another message in the conversation | Refused while the turn is working | Accepted | Accepted |
+| When the scheduler comes to the attempt | What it does | `closed_for` |
+|---|---|---|
+| Within the 10 minutes | Starts it | |
+| After them | Ends it without starting it | `start_late` |
+| The person has asked something newer in the conversation | Ends it without starting it | `newer_turn` |
+| It is refused because what it was saved with has changed, for example because a role is now required | Ends it | `start_refused` |
+| It is refused for a reason that can pass | Leaves it to the person, who can start it | |
 
-The scheduler starts the attempt however late it is. How many paused runs ahead of it make it later
-than 10 minutes depends on how long each takes. The scheduler takes four runs, then pauses for 30
-seconds. This is calculated from those numbers, not measured:
+When it ends one, the turn's held answer is given if there is one. If not, the attempt before it is
+the turn's last one again, and the person can retry it from its reply. Both changes are saved
+together or not at all. If the conversation's messages cannot be read, the attempt is neither
+started nor ended, and the next selection looks again.
 
-| Time each run ahead takes | Runs ahead at which it starts too late |
+How many paused runs ahead of it end a turn this way depends on how long each takes. The scheduler
+takes four runs, then pauses for 30 seconds. This is calculated from those numbers, not measured:
+
+| Time each run ahead takes | Runs ahead at which the turn ends with its retry offered, or its held answer |
 |---|---|
 | Almost none, a check that finds nothing to do | About 80 |
 | 15 seconds | About 28 |
 | 60 seconds | About 10 |
 | 93 seconds: a planner reply, a search and an answer | About 7 |
 | 15 minutes, the default limit of an attempt | 1 |
+
+### Runs that were in progress at the upgrade
+
+- An attempt prepared before 1.0.426 is not marked for the scheduler (`scheduler_starts`), so the
+  scheduler never starts or ends it. If its worker was lost at the upgrade, the turn stops showing as
+  working after 10 minutes. The attempt stays as it was: the person reaches it with **View current
+  attempt** and can start it.
+- An answer held before 1.0.426 has no saved copy to give. It is still delivered by an attempt, as
+  before. If that attempt is refused, the turn ends without it.
 
 ### The workflow's principal ends with its task
 
@@ -150,6 +181,12 @@ worker was lost just after the failure. Each time would now have been a new chat
 plan. The tries are therefore counted on the task's saved unit (`try`), not in each pass, and a
 task with none left keeps the failure it has.
 
+Whether a new try is allowed is decided in one place: where the new chat run would be planned, from
+the saved attempts of the tries before it. If one of them acted, or may have, nothing is planned until
+a person has chosen **Retry** for that failure. That holds whichever way the task came back, and
+whether or not its failure had a code. A failure that says it must not be repeated is not repeated,
+also when it names no code.
+
 On a run with saved checkpoints:
 
 | What happened | Who tries again | How many times |
@@ -164,15 +201,19 @@ A run without saved checkpoints has one pass, so its **Retry count** was already
 
 ### How long a task can take
 
+The most a task can take with **Retry count** 5, the largest:
+
 | | Before | Now, saved checkpoints | Now, no saved checkpoints |
 |---|---|---|---|
-| Tries, at the largest **Retry count** (5) | 1 that ran | 3, then a person decides | 6 |
+| Tries | 1 that ran | 3, then a person decides | 6 |
 | Attempts in each try, with the default of 2 recovery rounds | 1 | 3, and 1 that only delivers a held answer | The same |
 | Attempts in all | 1 | 12 | 24 |
 | Model calls, at 48 for each try | 48 | 144 | 288 |
 | Longest run time, at 15 minutes for each attempt | 15 minutes | 3 hours | 6 hours |
 
-These are limits, not usual times: with **Retry count** 0, the default, a task has one try. An
+These are limits, not usual times. With **Retry count** 0, the default, a task has one try: at most 4
+attempts, 48 model calls and 1 hour. With **Retry count** 2 or more, a run with saved checkpoints
+already reaches its 3 tries. An
 administrator changes the rounds (`chat_orchestration_max_recovery_rounds`, at most 5), the model calls
 (`chat_orchestration_turn_call_budget`) and the time of an attempt
 (`chat_orchestration_total_timeout_seconds`). No other limit stops a task that keeps running.
@@ -190,6 +231,8 @@ Before, the turn ended there.
 | `functions_orchestration_attempt_follow.py` | New: the follower, moved from the chat route, and its drivers. |
 | `functions_orchestration_attempt_inputs.py` | New: how an attempt is admitted and prepared, moved from the chat route. The search words of a task are part of the check. |
 | `route_backend_orchestration.py` | Calls both. Its routes are unchanged. |
+| `functions_orchestration_composition.py`, `functions_orchestration_executor.py` | Save a held answer with its step. |
+| `functions_orchestration_recovery.py` | Makes a held answer the result of the turn's last attempt, and gives the person their retry back. |
 | `functions_orchestration_scheduler.py` | Gives an attempt its decision before it runs, and follows it when it ends. |
 | `functions_workflow_chat_execution.py` | Follows a task's failed run, and starts a new run for a new try. |
 | `functions_workflow_runner.py`, `functions_workflow_execution.py`, `functions_workflow_structured_execution.py` | Count a task's tries, and keep a chat task within its **Retry count** when the run resumes. |
@@ -253,7 +296,11 @@ keep the same pace.
 - The scheduler starts the attempt it prepared at its next selection.
 - A task that may have acted opens the recovery gate, or is not tried again. One that only read is.
 - A task inside the runner's own request context runs with the workflow's principal.
-- An attempt that starts after the 10 minutes still puts its answer in the conversation.
+- The held answer is also the answer when the attempt that delivers it is refused, cannot be prepared,
+  or starts and fails, and when no attempt can be prepared at all. It is not shown when a source can
+  no longer be read. A lost publication is made by a later tick.
+- A prepared attempt that is late, beside a newer question, or refused is not started. The person's
+  retry is offered on the turn and can be used, and the scheduler does not take the turn up again.
 
 `test_workflow_policy_failures.py`: on both engines with saved checkpoints, a failed chat task is
 not planned again when the run resumes or its worker was lost, and a person's **Retry** still gives
@@ -267,9 +314,17 @@ The tests of the moved code read it where it is now. What they check is the same
 
 ## Limitations
 
-- With many runs waiting, the next attempt that the scheduler prepared can start after the 10
-  minutes for which chat shows the turn as working. What the person sees, and from how many runs, is
-  under [The scheduler hands the next attempt back](#the-scheduler-hands-the-next-attempt-back).
+- With many runs waiting, the next attempt that the scheduler prepared is not started, and the turn
+  ends with its retry offered. From how many runs is under
+  [The scheduler hands the next attempt back](#the-scheduler-hands-the-next-attempt-back).
+- A workflow's worker that is lost after a task's answer is saved, and before it is written to the
+  conversation, leaves the task failed: "The task outcome has not been saved." This was so for every
+  answer of a task, and is also so for a held one.
+- When a held answer is given and a step after it did not run, the answer is shown without its file.
+  That attempt cannot be retried, because the answer's step has no checkpoint. The person asks for the
+  file again. A workflow's task fails, because it has no complete result.
+- A held answer is not given while storage cannot be read or written. The failed attempt then keeps
+  its retry.
 - A task that needs the person's answer or session still fails and says so
   (`person_needed_in_workflow`). It cannot pause and ask.
 - A chat run that needs roles, whose worker was lost and whose page is closed, still ends at its

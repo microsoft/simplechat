@@ -437,8 +437,9 @@ test run 19):
   without an answer although the first attempt had prepared one (run 24, OWEB-08). The held
   answer is now delivered by the server ([fix](../fixes/HELD_ANSWER_DELIVERED_FIX.md)). It is
   delivered by the worker that follows the failed attempt. From 1.0.426 that includes the
-  scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed at its deadline or by a
-  cancellation is not followed, so its held answer is not delivered.
+  scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed by a
+  cancellation is not followed, so its held answer is not delivered. From 1.0.426 the answer is also saved
+  as it would be delivered when it is held, and is given when the attempt that should deliver it cannot.
 - In a chat request, a hold whose own gather plan waits for the person's approval ends with no answer
   shown until they approve or retry. Whether to deliver the held answer there is an open decision.
   The scheduler and a workflow's task deliver the answer instead (from 1.0.426).

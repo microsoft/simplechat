@@ -2508,6 +2508,8 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
         'run_id': run_id, 'status': 'partial' if task.status == 'partial' else 'completed',
         'summary': 'Prepared the response from available information.', 'error': None, 'failure': None,
         'task_completeness': report,
+        # Its result is saved, but no checkpoint of the step: a retry has nothing to reuse here.
+        'checkpoint_available': False,
         **({'charts_left_out': retained['charts_left_out']} if retained.get('charts_left_out') else {}),
     }
     steps = [
@@ -2518,9 +2520,7 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
     required = [row for row in enabled if not row.get('optional', False)] or enabled
     complete = all(states.get(row['step_id']) == 'completed' for row in required)
     # A step after the answer, as one that writes a file, did not run: the attempt says so.
-    failure = record.get('failure') or {}
-    if failure.get('code') in (None, ANSWER_STATES_GAP_CODE):
-        failure = build_failure('execution_interrupted')
+    failure = build_failure('steps_after_answer_not_run')
     now = _now().isoformat()
     authorize_now = read_now(authorize)
     checkpoint_store(record, authorize, authorize_write=authorize_now).fence(allow_missing=True)

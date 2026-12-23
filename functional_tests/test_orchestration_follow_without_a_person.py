@@ -41,7 +41,7 @@ from test_orchestration_attempt_follow_drivers import (  # noqa: F401 (fixtures)
 )
 from test_orchestration_gather_again import _revision_reply
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401 (fixtures)
-from test_support.orchestration_harness_execution import compose_step, input_binding, native_step
+from test_support.orchestration_harness_execution import compose_step, input_binding, native_step, render_step
 from test_workflow_chat_execution import CONFIGURATION, WORKFLOW, ChildRuntime
 
 GAP = "No updates were found."
@@ -336,7 +336,7 @@ def failed_run(harness, **settings):  # noqa: F811
 
 
 def paused_run_the_tick_fails(
-    harness, follow, monkeypatch, *, claim_replies=UNREADABLE_CHECK * 4, **settings,  # noqa: F811
+    harness, follow, monkeypatch, *, claim_replies=UNREADABLE_CHECK * 4, more_steps=(), **settings,  # noqa: F811
 ):
     """A run paused on a calculation, whose answer's check is then unavailable, ended by a real tick."""
     from test_orchestration_harness_scheduler import tick
@@ -347,7 +347,7 @@ def paused_run_the_tick_fails(
     harness.create(
         [native_step(), compose_step(inputs={"rows": {
             "binding": input_binding("compute", "records"), "allow_partial": False,
-        }})],
+        }}), *more_steps],
         replies=["All 37 rows were prepared."], final_response=input_binding("prepare"),
         claim_replies=claim_replies,
         seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
@@ -557,6 +557,23 @@ def test_a_prepared_attempt_that_is_never_started_leaves_the_person_their_retry(
         native.__exit__(None, None, None)
 
 
+def test_a_retry_is_given_back_with_the_attempt_closed_or_not_at_all(harness, follow, monkeypatch):  # noqa: F811
+    native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch)
+    try:
+        age(harness, attempts(harness, "run-1")[1], 11)
+        before = attempts(harness, "run-1")
+        harness.runs.fail_batch_at = 1
+        tick()
+        after = attempts(harness, "run-1")
+        assert [row["id"] for row in after] == [row["id"] for row in before]
+        assert after[1]["status"] == before[1]["status"] and after[1]["server_continuation"] is True
+        harness.runs.fail_batch_at = None
+        tick()
+        assert [row["id"] for row in attempts(harness, "run-1")] == ["run-1"]
+    finally:
+        native.__exit__(None, None, None)
+
+
 def test_a_prepared_attempt_is_started_until_its_window_ends(harness, follow, monkeypatch):  # noqa: F811
     native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch)
     try:
@@ -568,13 +585,13 @@ def test_a_prepared_attempt_is_started_until_its_window_ends(harness, follow, mo
         native.__exit__(None, None, None)
 
 
-def paused_run_the_tick_holds(harness, follow, gathers, monkeypatch):  # noqa: F811
+def paused_run_the_tick_holds(harness, follow, gathers, monkeypatch, more_steps=()):  # noqa: F811
     """A paused run a tick completes, whose answer states a gap and is held for another gather."""
     gathers()
     monkeypatch.setattr(follow, "_decide_gap", plan_that_gathers(harness))
     harness.claim_gaps = {"All 37 rows were prepared.": "information_missing"}
     native, tick = paused_run_the_tick_fails(
-        harness, follow, monkeypatch, claim_replies=[], enable_chat_orchestration_one_turn=True,
+        harness, follow, monkeypatch, claim_replies=[], more_steps=more_steps, enable_chat_orchestration_one_turn=True,
         enable_chat_orchestration_plan_revision=True, enable_chat_orchestration_gather_again=True,
     )
     holder, prepared = attempts(harness, "run-1")
@@ -596,6 +613,28 @@ def test_the_scheduler_gives_the_held_answer_when_the_next_attempt_is_too_late(
         assert "37 rows" in reply_of(harness, last)["content"] and len(harness.model_calls) == calls
         assert harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)["started_at"] in (None, last["started_at"])
         assert reply_of(harness, holder)["metadata"]["orchestration"]["superseded_by_run_id"] == last["id"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_a_held_answer_is_given_without_the_file_that_was_to_be_made_from_it(
+    harness, follow, gathers, monkeypatch,  # noqa: F811
+):
+    """The answer is shown, and the attempt says that its file is missing."""
+    native, tick, _holder, prepared = paused_run_the_tick_holds(
+        harness, follow, gathers, monkeypatch, more_steps=[render_step("file", "md")],
+    )
+    try:
+        age(harness, prepared, 11)
+        result, _, _ = tick()
+        last = attempts(harness, "run-1")[-1]
+        assert not result["errors"], result["errors"]
+        assert (last["status"], last["outcome"], last["finalization_status"]) == ("failed", "partial", "saved")
+        assert last["closed_for"] == "start_late" and last["failure"]["code"] == "steps_after_answer_not_run"
+        assert "37 rows" in reply_of(harness, last)["content"]
+        assert {row["step_id"]: row["status"] for row in last["execution_steps"]}["prepare"] == "completed"
+        # The answer's step has no checkpoint to go on from, so no retry is offered that would be refused.
+        assert harness.recovery.recovery_projection(last)["reason_code"] == "checkpoint_unavailable"
     finally:
         native.__exit__(None, None, None)
 

@@ -160,7 +160,8 @@ From 1.0.426 a chat run that a task started is followed as a chat turn is
   is left. Only a person's **Retry** at the recovery gate goes past it.
 - When the saved steps of the chat run show that one acted outside the conversation, or may have, the
   unit is no longer replay-safe. Its failure opens the recovery gate, as for any other task that may
-  have acted. `person_needed_in_workflow` is a final failure and is not tried again.
+  have acted. No new try is planned until a person has chosen **Retry** for that failure, whichever way
+  the unit is reached. `person_needed_in_workflow` is a final failure and is not tried again.
 
 ### Human approval
 
