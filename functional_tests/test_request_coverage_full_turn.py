@@ -12,7 +12,6 @@ reused by a later attempt keeps what its saved record states. The search index a
 stand-ins; storage is in memory and the network is blocked.
 """
 
-import importlib
 import os
 import sys
 from types import SimpleNamespace
