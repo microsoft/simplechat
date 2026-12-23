@@ -234,7 +234,7 @@ class SurveyPlugin(BasePlugin):
     assert compiled(file_entry("gpx"), step=action(OTHER), availability=known) == "file_producer_mismatch"
 
     made = card(output_format="gpx", file_name="track.gpx")
-    found = published.files_from_citations([{
+    found = plugin_loader.files_from_citations([{
         "plugin_name": "SurveyPlugin", "function_name": "save_track", "function_result": {"generated_file": made},
     }], "conversation-1")
     assert found == [made]
@@ -448,7 +448,7 @@ def test_a_chat_reply_lists_files_from_calls_of_publishing_functions_only():
     importlib.import_module("semantic_kernel_plugins.azure_maps_openlayers_plugin")
 
     good = citation("export_map", {"generated_file": card()})
-    found = published.files_from_citations([
+    found = plugin_loader.files_from_citations([
         good, good, citation("search", {"generated_file": card("file-2")}),
         citation("export_map", {"generated_file": card("file-3", "conversation-2")}),
         citation("export_map", {"generated_file": card("file-4")}, success=False),

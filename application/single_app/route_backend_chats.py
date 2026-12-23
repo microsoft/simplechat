@@ -281,7 +281,7 @@ from functions_person_wait_alerts import alert_person_wait
 from copy import deepcopy
 from azure.core import MatchConditions
 from functions_prompt_metadata import build_prompt_selection_metadata
-from functions_published_files import files_from_citations
+from semantic_kernel_plugins.plugin_loader import files_from_citations
 from functions_settings import *
 from functions_model_catalog import ModelCatalogError
 from public_chat_scope_state import PublicChatScopeError

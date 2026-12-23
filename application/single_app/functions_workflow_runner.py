@@ -117,7 +117,7 @@ from functions_message_image_revisions import (
     read_image_revisions, remove_image_revisions, resolve_current_revision, revision_blob_location,
 )
 from functions_orchestration_deliverables import generated_image_block
-from functions_published_files import files_from_citations
+from semantic_kernel_plugins.plugin_loader import files_from_citations
 from functions_chart_operations import append_proactive_chart_guidance
 from functions_collaboration import (
     create_collaboration_message_notifications,

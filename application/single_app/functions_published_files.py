@@ -7,16 +7,13 @@ Implemented in: 1.0.435
 Some action functions make a file the person can download, such as ``export_map``. Which functions those
 are, and in which formats, is said once: by the plugin, in ``BasePlugin.PUBLISHED_FILE_FORMATS``. This
 module lists none of them. It holds what a saved file's record is and how the plan rules, the answer step
-and the end of a run read it.
+and the end of a run read it. It imports nothing from the application.
 
 - No other function can save a file in an orchestrated step (functions_orchestration_execution_policy).
 - A plan can promise a file only from an action the catalog says makes that format (``publishing_action_refs``).
 - Whether one was made is read from the record the save itself wrote with the step, never from what a
   model wrote (``published_by_step``).
 """
-
-from semantic_kernel_plugins.base_plugin import declared_publisher
-
 
 # What a saved file's card says made it. V2 and the saved history read it as any other generated file.
 PUBLISHED_FILE_CAPABILITY = 'action_file'
@@ -67,19 +64,6 @@ def published_files(values, conversation_id=None):
             if card and (conversation_id is None or card['conversation_id'] == conversation_id):
                 found.setdefault(card['artifact_message_id'], card)
     return list(found.values())
-
-
-def files_from_citations(citations, conversation_id):
-    """The files a direct chat's or a workflow agent's calls saved, from the calls' own results."""
-    found = []
-    for citation in citations or ():
-        result = citation.get('function_result') if isinstance(citation, dict) else None
-        if (
-            isinstance(result, dict) and citation.get('success') is not False
-            and declared_publisher(citation.get('plugin_name'), citation.get('function_name'))
-        ):
-            found.append({PUBLISHED_FILES_KEY: [result.get(GENERATED_FILE_KEY)]})
-    return published_files(found, conversation_id)
 
 
 def publishing_action_refs(actions):

@@ -9,7 +9,8 @@ import re
 from typing import Any, Dict, Type, List
 
 from functions_appinsights import log_event
-from semantic_kernel_plugins.base_plugin import BasePlugin
+from functions_published_files import GENERATED_FILE_KEY, PUBLISHED_FILES_KEY, published_files
+from semantic_kernel_plugins.base_plugin import BasePlugin, declared_publisher
 
 
 PLUGIN_DIR = os.path.dirname(__file__)
@@ -72,6 +73,19 @@ def action_file_formats(manifest: Dict[str, Any]) -> List[str]:
         )
         return []
     return list(dict.fromkeys(file_format for formats in offered for file_format in formats))
+
+
+def files_from_citations(citations, conversation_id):
+    """The files a direct chat's or a workflow agent's calls saved, from the calls' own results."""
+    found = []
+    for citation in citations or ():
+        result = citation.get('function_result') if isinstance(citation, dict) else None
+        if (
+            isinstance(result, dict) and citation.get('success') is not False
+            and declared_publisher(citation.get('plugin_name'), citation.get('function_name'))
+        ):
+            found.append({PUBLISHED_FILES_KEY: [result.get(GENERATED_FILE_KEY)]})
+    return published_files(found, conversation_id)
 
 
 def get_all_plugin_metadata() -> List[dict]:
