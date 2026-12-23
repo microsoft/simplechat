@@ -4,7 +4,7 @@
 
 **Root cause:** Two application modules imported a name they do not use themselves. One of the two names was still imported from there by another module. One functional test assigned a module to a local variable and never read it. Four browser tests imported a pytest fixture that is requested only by name, so nothing in the file referenced the imported name.
 
-**Fixed in version: 1.0.412**
+**Fixed in version: 1.0.412**, with the follow-up in **1.0.415**
 
 ## Technical details
 
@@ -17,7 +17,7 @@
 | `application/single_app/functions_orchestration_workflows.py` | | Imports `WORKFLOW_WEB_TASK_KINDS` from `functions_orchestration_registry`, which defines it, instead of through the workflow context module. |
 | `functional_tests/test_orchestration_existing_workflow_answer.py` | `py/unused-local-variable` | Removed the unread `context` module import. The registry assertion beside it is unchanged. |
 | `ui_tests/test_m365_pending_action_cards.py` | `py/unused-import` | Kept `m365_browser`, which the imported `ui` fixture takes by name, and listed it in `IMPORTED_FIXTURES`. |
-| `ui_tests/test_m365_pending_action_cards.py` (follow-up) | `py/unused-import` | Listed `ui` in `IMPORTED_FIXTURES` too. The alert named `ui`, which tests take only as a parameter, so it stayed open after 1.0.412. |
+| `ui_tests/test_m365_pending_action_cards.py` (1.0.415) | `py/unused-import` | Listed `ui` in `IMPORTED_FIXTURES` too. The alert named `ui`, which tests take only as a parameter, so it stayed open after 1.0.412. |
 | `ui_tests/test_content_screening_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
 | `ui_tests/test_admin_shared_ai_connections_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
 | `ui_tests/test_v2_group_document_collaboration.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
@@ -35,4 +35,4 @@
 
 - The five changed test files, and the 27 functional test files that load the workflow proposal module and failed in the first CI run, were run one process per file.
 - The repository-wide checks were run: names before assignment, fixed `log_event` messages, import layering, the known-failures list, and the Cosmos document boundary inventory.
-- Before: seven alerts open on `Development` and not on `Staging`. After: CodeQL on the pull request reports none of them.
+- Before: seven alerts open on `Development` and not on `Staging`. After 1.0.412: one, for `ui`, which 1.0.415 addresses.

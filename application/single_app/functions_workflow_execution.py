@@ -120,6 +120,16 @@ def note_workflow_effect():
         parent[0].note_unit_acted(parent[1])
 
 
+def workflow_start_reviewed():
+    """Whether a person reviewed the running unit's last attempt and asked for this start of it.
+
+    True only for the start their decision allowed, and for a pass that takes that same start up
+    again. A start the runner made on its own is not reviewed (from 1.0.413).
+    """
+    parent = _operation.get()
+    return bool(parent) and parent[0].unit_reviewed(parent[1])
+
+
 def workflow_unit(key, operation, *, inputs=None, replay_safe=False, approval=None):
     execution = current_workflow_execution()
     if execution is None:
@@ -187,6 +197,10 @@ class DurableWorkflowExecution:
         if (units.get(key) or {}).get("state") == "running":
             units[key].update(effect_certainty="possible", replay_safe=False)
             self._update(record, {"units": units})
+
+    def unit_reviewed(self, key):
+        """Whether the running unit's start is the one a person's recovery decision allowed."""
+        return ((self.check().get("units") or {}).get(key) or {}).get("reviewed") is True
 
     def note_parent_effect(self, key, *, replay_safe):
         parent = _operation.get()
@@ -296,6 +310,7 @@ class DurableWorkflowExecution:
                     if name not in ("error", "error_code")
                 },
             )
+        reviewed = False
         if unit and unit.get("state") in {"running", "failed"}:
             if not unit.get("replay_safe") or int(unit.get("attempt", 0)) >= 3:
                 self._recovery(
@@ -303,6 +318,7 @@ class DurableWorkflowExecution:
                     "The previous attempt did not save a completion checkpoint. External actions may have occurred. "
                     "Review their outcome before explicitly retrying this task.",
                 )
+                reviewed = True
                 record = self.check()
                 units = deepcopy(record.get("units") or {})
         self._approval(record, key, digest, approval)
@@ -313,6 +329,13 @@ class DurableWorkflowExecution:
         units[key] = {
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe),
+            # A try the runner asked for after this unit failed. A pass that resumes a wait, or a
+            # unit a worker that is gone left running, is the same try (from 1.0.413).
+            "try": int(previous.get("try") or 1) + (1 if previous.get("state") == "failed" else 0),
+            # A person's decision holds for the start it allowed, until that start fails.
+            **({"reviewed": True} if reviewed or (
+                previous.get("reviewed") is True and previous.get("state") != "failed"
+            ) else {}),
             **({"wait": previous["wait"]} if previous.get("wait") and previous.get("state") == "waiting_output" else {}),
         }
         self._update(record, {"units": units, "phase": key})
