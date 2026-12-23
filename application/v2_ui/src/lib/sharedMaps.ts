@@ -113,7 +113,7 @@ export interface SharedMapChange {
     updated: number;
     retracted: number;
     skipped: number;
-    /** How many imagery layers the change added, changed and removed. */
+    /** How many layers the change added, changed and removed. */
     layers: { added: number; updated: number; removed: number };
     /** The background the change set, or empty. */
     basemap: string;
@@ -194,11 +194,11 @@ export function describeSharedMapChange(change: SharedMapChange): string {
         case 'retract_feature':
             return 'Retracted a feature';
         case 'add_layer':
-            return change.layers.added ? 'Added an imagery layer' : 'That imagery was already on the map';
+            return change.layers.added ? 'Added a layer' : 'That layer was already on the map';
         case 'update_layer':
-            return change.layers.updated ? 'Changed an imagery layer' : 'No change to the imagery';
+            return change.layers.updated ? 'Changed a layer' : 'No change to the layer';
         case 'remove_layer':
-            return change.layers.removed ? 'Removed an imagery layer' : 'No change to the imagery';
+            return change.layers.removed ? 'Removed a layer' : 'No change to the layer';
         case 'update_map':
             return change.basemap ? `Set the background to ${basemapName(change.basemap)}` : 'No change to the background';
         case 'show':

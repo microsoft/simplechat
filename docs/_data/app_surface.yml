@@ -189,6 +189,8 @@ capabilities:
   default: false
 - key: enable_multi_model_endpoints
   default: true
+- key: enable_map_data_layers
+  default: true
 - key: enable_map_raster_layers
   default: false
 - key: enable_multimodal_vision

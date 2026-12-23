@@ -1,7 +1,7 @@
 # test_v2_shared_map_layers_drawer.py
 """
 Production-SPA coverage for the layers drawer of a shared map.
-Version: 1.0.407
+Version: 1.0.428
 Implemented in: 1.0.407
 
 The real SPA runs against closed synthetic APIs, with no live data. This test ensures that the drawer lists a map's
@@ -85,7 +85,7 @@ def open_map(ui):
 
 def open_drawer(ui):
     dialog = open_map(ui)
-    dialog.get_by_role("button", name="Layers, 3 of imagery").click()
+    dialog.get_by_role("button", name="Layers, 3 on this map").click()
     drawer = dialog.get_by_role("region", name="Layers", exact=True)
     expect(drawer).to_be_visible()
     return dialog, drawer
@@ -171,7 +171,7 @@ def test_no_background_asks_for_no_background_tiles(ui):
 
 def test_the_drawer_works_from_the_keyboard(ui):
     dialog = open_map(ui)
-    button = dialog.get_by_role("button", name="Layers, 3 of imagery")
+    button = dialog.get_by_role("button", name="Layers, 3 on this map")
     button.press("Enter")
     drawer = dialog.get_by_role("region", name="Layers", exact=True)
     expect(drawer.get_by_role("button", name="Close layers")).to_be_focused()
@@ -184,14 +184,14 @@ def test_the_drawer_works_from_the_keyboard(ui):
 
 def test_an_expired_token_reads_the_map_once(ui):
     ui.tiles.expired = {tile_token(number, "first") for number in (1, 2, 3)}
+    # Every reading of the map brings new tokens, so the first one after a token ran out has to have them.
+    ui.tiles.on_expired = lambda: setattr(ui, "token", "second")
     dialog = open_map(ui)
-    until(ui, lambda: ui.reads >= 1 and ui.tiles.asked, "the map and its tiles are asked for")
-    ui.token = "second"
     until(ui, lambda: tile_token(1, "second") in ui.tiles.tokens() and tile_token(2, "second") in ui.tiles.tokens(), "both layers get a new token")
     ui.page.wait_for_timeout(500)
     # Two layers ran out together. Reading the map for one may start before the other is known, and never more.
     assert ui.reads <= 3
-    dialog.get_by_role("button", name="Layers, 3 of imagery").click()
+    dialog.get_by_role("button", name="Layers, 3 on this map").click()
     expect(dialog.get_by_role("button", name=re.compile("^Try loading"))).to_have_count(0)
 
 
@@ -214,7 +214,7 @@ def test_a_layer_that_fails_says_so_and_the_rest_stays(ui):
 def test_layers_with_no_token_are_listed_and_not_drawn(ui):
     ui.layers = lambda token: [{name: value for name, value in layer(1, "Natural color").items() if name != "tile_token"}]
     dialog = open_map(ui)
-    dialog.get_by_role("button", name="Layers, 1 of imagery").click()
+    dialog.get_by_role("button", name="Layers, 1 on this map").click()
     drawer = dialog.get_by_role("region", name="Layers", exact=True)
     expect(drawer).to_contain_text("Imagery layers are turned off")
     expect(drawer.get_by_role("checkbox")).to_be_disabled()

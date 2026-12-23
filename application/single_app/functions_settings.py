@@ -1961,6 +1961,7 @@ def get_settings(use_cosmos=False, include_source=False):
 
         # Imagery layers on maps (functions_map_layers.py)
         'enable_map_raster_layers': False,
+        'enable_map_data_layers': True,
         'map_layer_tile_limit_per_user': 600,
         'map_layer_tile_limit_window_seconds': 300,
 

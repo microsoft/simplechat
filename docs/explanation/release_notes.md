@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.428)**
+
+#### New Features
+
+*   **Draw an Uploaded Map File on a Map, Colored by a Value**
+    *   Ask an agent with an Azure Maps action to put a map file from a workspace on a map, and every feature in it is drawn as it is in the file. Name a property to color by, such as priority or a score, and the map gets matching colors and a legend.
+    *   It works on shared maps and on maps inside an answer, in the V2 interface. The classic interface doesn't draw layers yet.
+    *   The **Layers** drawer lists these files under **Data layers**, with a switch, opacity and zoom for each. Select a feature to see its properties.
+    *   A very large file is drawn for the part of the map on screen. When that's still too much, the drawer says to zoom in. Shapes are never simplified.
+    *   Anyone who can open the map sees the layer, including people who can't open the file. A layer stops drawing when its file is deleted or held.
+    *   It needs **Enhanced Citations**, on before the file was uploaded, and is on by default with **Draw Uploaded Map Files on Maps** in **Admin Settings > Actions**. Shared maps need map server 0.9.0.
+    *   (Ref: `functions_map_data_layers.py`, `map_layer_styles.py`, `map_layer_contract.py`, `route_backend_map_layers.py`, `mapDataLayers.ts`, `MapLayersDrawer.tsx`, `test_map_vector_layers.py`, `test_v2_map_data_layers.py`, `MAP_DATA_LAYERS.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
 ### **(v1.0.407)**
 
 #### New Features

@@ -6417,6 +6417,17 @@ ADMIN_SETTINGS_FIELDS = {
             "max": 500,
             "depends_on": {"key": "enable_geospatial_action", "equals": True},
         },
+        {
+            "key": "enable_map_data_layers",
+            "type": "switch",
+            "label": "Draw Uploaded Map Files on Maps",
+            "help": (
+                "Lets agents draw every feature of an uploaded map file on a map, colored by a property, with a legend. "
+                "The features go from the file to the browser and never through a model. Anyone who can open the map "
+                "sees them. Needs Enhanced Citations, which keeps the file. While this is off, maps show no data layers."
+            ),
+            "default": True,
+        },
     ],
     "planetary-computer-card": [
         {

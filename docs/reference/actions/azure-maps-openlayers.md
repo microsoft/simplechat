@@ -104,6 +104,7 @@ With the shared map server source, the agent has these functions instead of `cre
 | `get_map_summary` | Phases, counts and recent changes, so the agent can see what's already there. |
 | `show_map` | Points the conversation at the map, optionally as it stood at an earlier version. |
 | `set_basemap` | From 1.0.385. Sets the map's background: streets, satellite or none. Needs map server 0.4.0 or later. |
+| `add_document_features_to_map` | From 1.0.428. Draws every feature of an uploaded map file as a layer, in one color or colored by a property, with a legend. The file has to be in a workspace the person can read and uploaded while **Enhanced Citations** is on. Anyone who can open the map sees the layer. Needs map server 0.9.0 or later. `update_map_layer` and `remove_map_layer` work on these layers too. The V2 interface draws them; the classic interface doesn't yet. |
 | `add_map_layer`, `update_map_layer`, `remove_map_layer` | From 1.0.385. Add imagery that a [Planetary Computer action](planetary-computer.md) prepared, change its title, opacity, visibility or order, or take it off. Offered only while **Imagery Layers on Maps** is on in Admin Settings. The V2 interface draws them; the classic interface doesn't yet. |
 
 A map belongs to the conversation's scope: the person's own, or the group's in a group conversation, where Owners,

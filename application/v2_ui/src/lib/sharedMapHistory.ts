@@ -74,11 +74,11 @@ const LAYER_LISTS = [
     ['layers_added', 'Added'], ['layers_updated', 'Changed'], ['layers_removed', 'Removed'], ['layers_reactivated', 'Brought back'],
 ] as const;
 
-/** "Added 3 features, removed 1 imagery layer", from the lists of a change. */
+/** "Added 3 features, removed 1 layer", from the lists of a change. */
 function describeItems(change: UnknownRecord): string {
     const parts = [
         ...FEATURE_LISTS.map(([list, verb]) => [size(change[list]), verb, 'feature'] as const),
-        ...LAYER_LISTS.map(([list, verb]) => [size(change[list]), verb, 'imagery layer'] as const),
+        ...LAYER_LISTS.map(([list, verb]) => [size(change[list]), verb, 'layer'] as const),
     ].filter(([count]) => count > 0).map(([count, verb, noun]) => `${verb} ${plural(count, noun)}`);
     const sentence = parts.map((part, index) => (index === 0 ? part : part.charAt(0).toLowerCase() + part.slice(1))).join(', ');
     return sentence || 'Changed the map';

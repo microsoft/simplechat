@@ -235,7 +235,7 @@ function createMapDrawing(
         },
         retryLayer: (layerId) => imagery.retry(layerId),
         zoomToLayer(layer) {
-            view.fit(layerExtent(ol, layer), { padding: [20, 20, 20, 20], maxZoom: Math.min(layer.maxZoom, maxZoom), duration: 300 });
+            view.fit(layerExtent(ol, layer), { padding: [20, 20, 20, 20], maxZoom: layer.kind === 'raster' ? Math.min(layer.maxZoom, maxZoom) : maxZoom, duration: 300 });
         },
         moveTo(target) {
             const features = source.getExtent();

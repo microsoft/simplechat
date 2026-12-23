@@ -318,6 +318,11 @@
                             <div class="form-text">The most features of an uploaded map file one call can return. Reading a file's features needs Enhanced Citations.</div>
                         </div>
                     </div>
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_data_layers" name="enable_map_data_layers" {% if settings.enable_map_data_layers %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_data_layers">Draw Uploaded Map Files on Maps</label>
+                    </div>
+                    <div class="form-text">Lets agents draw every feature of an uploaded map file on a map, colored by a property, with a legend. The features go from the file to the browser and never through a model. Anyone who can open the map sees them. Needs Enhanced Citations, which keeps the file. While this is off, maps show no data layers.</div>
                 </div>
 
                 <!-- Planetary Computer: the switch for the action type -->

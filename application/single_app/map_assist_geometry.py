@@ -150,7 +150,7 @@ class CoordinateSources:
     def _layer(self, source: Dict[str, Any]):
         layer = self._layers.get(str(source.get("layer_id") or ""))
         if layer is None:
-            raise _refuse("That imagery layer isn't on this map.")
+            raise _refuse("That layer isn't on this map.")
         west, south, east, north = layer["bounds"]
         if source.get("as", "bounds") == "center":
             return {"type": "Point", "coordinates": bounds_center(layer["bounds"])}, None

@@ -77,6 +77,7 @@ def _load_plugin():
     package.__path__ = []
     stubs = {
         "config": _module("config", SECRET_KEY="functional-test-secret"),
+        "functions_map_data_layers": _module("functions_map_data_layers", build_document_layer=None),
         "functions_appinsights": _module("functions_appinsights", log_event=lambda *args, **kwargs: None),
         "semantic_kernel": _module("semantic_kernel"),
         "semantic_kernel.functions": _module("semantic_kernel.functions", kernel_function=passthrough_decorator),

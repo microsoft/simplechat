@@ -7,7 +7,8 @@ version, and the chat shows a change card for each update and a live map panel.
 It's a small FastAPI service with a Cosmos DB store, Entra ID app-role authentication and an Azure Maps tile proxy.
 It also answers location lookups (places, addresses, nearby places, routes, reachable areas and time zones) for
 actions that turn them on. From `0.4.0` a map can also hold imagery layers and a choice of basemap; see
-[MAP_RASTER_LAYERS.md](../../../docs/explanation/features/MAP_RASTER_LAYERS.md).
+[MAP_RASTER_LAYERS.md](../../../docs/explanation/features/MAP_RASTER_LAYERS.md). From `0.9.0` it can also hold data layers, which
+draw uploaded map files; see [MAP_DATA_LAYERS.md](../../../docs/explanation/features/MAP_DATA_LAYERS.md).
 SimpleChat is its only caller.
 
 The full design, API and configuration are in

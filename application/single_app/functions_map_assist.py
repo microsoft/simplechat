@@ -102,7 +102,7 @@ What you do to a layer, the basemap or a phase changes the map for everyone who 
 SOURCE says where a position comes from. You never write coordinates from memory:
 - {"type": "lookup", "lookup": "K1", "match": 0} is a match find_place returned in this request.
 - {"type": "feature", "feature_id": "F-0001", "as": "same|center"} copies a feature's shape or takes its center.
-- {"type": "layer", "layer_id": "L-0001", "as": "bounds|center"} uses an imagery layer's extent.
+- {"type": "layer", "layer_id": "L-0001", "as": "bounds|center"} uses a layer's extent.
 - {"type": "typed", "longitude": -122.33, "latitude": 47.6} repeats numbers the person typed.
 - {"type": "points", "shape": "path|area", "of": [SOURCE, SOURCE]} joins points.
 When the person names a place without a position, use find_place. If its resolution is ambiguous, or nothing gives a position, make no change and ask the person which place they mean or for its longitude and latitude.
@@ -165,7 +165,7 @@ def describe_result(result: Mapping[str, Any]) -> str:
         f"{verb} {_plural(len(result.get(name) or []), noun)}"
         for name, verb, noun in (
             ("added", "added", "feature"), ("updated", "changed", "feature"), ("retracted", "removed", "feature"),
-            ("layers_updated", "changed", "imagery layer"), ("layers_removed", "removed", "imagery layer"),
+            ("layers_updated", "changed", "layer"), ("layers_removed", "removed", "layer"),
         ) if result.get(name)
     ]
     text = ", ".join(parts) or "changed the map"
@@ -237,7 +237,7 @@ class MapAssist:
             "counts": view["counts"],
             "layers": [
                 {name: layer[name] for name in (
-                    "id", "title", "acquired_at", "acquired_from", "acquired_to", "opacity", "visible", "order",
+                    "id", "kind", "title", "feature_count", "acquired_at", "acquired_from", "acquired_to", "opacity", "visible", "order",
                 ) if name in layer}
                 for layer in self._map_layers.values()
             ],

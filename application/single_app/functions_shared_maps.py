@@ -52,6 +52,8 @@ VIA_SYSTEM = "system"
 # an actor field it doesn't know, so anything but the conversation path is held back from it.
 ARTIFACT_SERVER_VERSION = (0, 3, 0)
 LAYER_SERVER_VERSION = (0, 4, 0)
+# From here a map also holds data layers, which draw the features of an uploaded file.
+DATA_LAYER_SERVER_VERSION = (0, 9, 0)
 # The first map server that applies a list of operations as one change.
 OPERATIONS_SERVER_VERSION = (0, 5, 0)
 # The first map server that can restore a version and undo a change.
@@ -327,6 +329,13 @@ class MapServerClient:
             raise SharedMapError(
                 503, "map_server_outdated",
                 "Imagery can't be added to maps until an admin updates the shared map server.",
+            )
+
+    def require_data_layer_support(self) -> None:
+        if self.server_version() < DATA_LAYER_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated",
+                "Files can't be drawn on shared maps until an admin updates the shared map server.",
             )
 
     def _headers(self, actor: Optional[MapActor], *, write: bool, restore: bool = False) -> Dict[str, str]:

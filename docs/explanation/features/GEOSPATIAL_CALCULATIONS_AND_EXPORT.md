@@ -11,8 +11,8 @@ model worked out from coordinates.
 - **On by default:** `enable_geospatial_action`. It makes no outbound call.
 
 This holds the action type, its five calculations on shapes given in a call, and three functions that read the features of an
-uploaded map file. Two parts of #2273 follow in their own changes: data layers on a map, and GeoJSON and KML export of a
-shared map.
+uploaded map file. From 1.0.428 the kept features can also be drawn on a map: see
+[Map data layers](MAP_DATA_LAYERS.md). GeoJSON and KML export of a shared map follows in its own change.
 
 **The file functions need Enhanced Citations.** That is the only setting under which SimpleChat keeps the original of an
 upload, so it is the only one under which it keeps the features. With it off, for a file attached only to a chat, and for a

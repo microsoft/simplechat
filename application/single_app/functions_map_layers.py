@@ -34,8 +34,11 @@ from functions_group_actions import get_group_action
 from functions_personal_actions import get_personal_action
 from functions_planetary_computer import CatalogClient, CatalogError
 from functions_map_layer_tokens import LayerTileError, create_layer_tile_token, read_layer_tile_token
+from geospatial_settings import is_map_data_layers_enabled
 from map_layer_contract import (
     MAX_LAYER_ZOOM,
+    RASTER_KIND,
+    VECTOR_KIND,
     LayerContractError,
 )
 from planetary_computer_settings import (
@@ -87,15 +90,15 @@ def normalize_tile_limit(key: str, value: Any) -> int:
 
 
 def add_tile_tokens(layers: Any, user_id: str, settings: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Layers for the browser, each with a token of its own. None gets one while imagery layers are off."""
-    enabled = is_map_raster_layers_enabled(settings)
+    """Layers for the browser, each with a token of its own. A kind that is turned off gets none."""
+    enabled = {RASTER_KIND: is_map_raster_layers_enabled(settings), VECTOR_KIND: is_map_data_layers_enabled(settings)}
     shown = []
     for layer in layers if isinstance(layers, list) else []:
         if not isinstance(layer, dict):
             continue
         # A token is only ever one made here for this person.
         entry = {name: value for name, value in layer.items() if name != "tile_token"}
-        if enabled:
+        if enabled.get(layer.get("kind")):
             try:
                 entry["tile_token"] = create_layer_tile_token(layer, user_id)
             except LayerContractError as exc:
@@ -298,6 +301,8 @@ class LayerTiles:
         if not is_map_raster_layers_enabled(settings):
             raise LayerTileError(404, "layers_off", "Imagery layers are turned off.")
         layer = read_layer_tile_token(token, user_id)
+        if layer["kind"] != RASTER_KIND:
+            raise LayerTileError(400, "invalid_tile", "That layer has no tiles.")
         if not 0 <= z <= MAX_LAYER_ZOOM or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
             raise LayerTileError(400, "invalid_tile", "That tile doesn't exist.")
         source = layer["source"]

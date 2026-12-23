@@ -1,5 +1,5 @@
 {
- "description": "Raster layers every reader of the layer contract must accept or refuse: map_layer_contract.py in SimpleChat and in the map server, and the browser's readers. An accepted layer is in its stored form; a reader returns it unchanged. The kind is raster, and a map adds the id.",
+ "description": "Layers every reader of the layer contract must accept or refuse: map_layer_contract.py in SimpleChat and in the map server, and the browser's readers. An accepted layer is in its stored form; a reader returns it unchanged. The kind is raster or vector, and a map adds the id.",
  "accepted": [
   {
    "name": "a scene with every field",
@@ -328,6 +328,173 @@
     "order": 2,
     "attribution": "© https://example.org",
     "legend": null
+   }
+  },
+  {
+   "name": "data layer in one color",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer colored by category",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "categories",
+      "property": "priority",
+      "categories": [
+       {
+        "value": "High",
+        "color": "#a32d2d"
+       },
+       {
+        "value": 2,
+        "color": "#ba7517"
+       },
+       {
+        "value": true,
+        "color": "#3b6d11"
+       },
+       {
+        "value": 1,
+        "color": "#185fa5"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer colored by number",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with no label and no place yet",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": null,
+    "opacity": 1,
+    "visible": true,
+    "order": null
    }
   }
  ],
@@ -2419,6 +2586,975 @@
       }
      ]
     }
+   }
+  },
+  {
+   "name": "data layer with an address for a source",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "https://evil.example/file",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer naming a file by path",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "a/b",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer whose layer is a name",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "parcels"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with an unknown workspace",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "everyone",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with an extra source key",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0",
+     "url": "https://evil.example"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with an imagery source",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "imagery layer with a data source",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null
+   }
+  },
+  {
+   "name": "imagery layer with a style",
+   "layer": {
+    "kind": "raster",
+    "title": "Sentinel-2, 24 Aug 2026",
+    "source": {
+     "type": "planetary_computer",
+     "action_id": "act-1",
+     "action_scope": "global",
+     "collection": "sentinel-2-l2a",
+     "item": "S2C_MSIL2A_20260824T185911_R013_T10TET",
+     "render": "natural_colour"
+    },
+    "acquired_at": "2026-08-24T18:59:11Z",
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 6,
+    "max_zoom": 14,
+    "opacity": 0.8,
+    "visible": true,
+    "order": 2,
+    "attribution": "Contains modified Copernicus Sentinel data",
+    "legend": null,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    }
+   }
+  },
+  {
+   "name": "data layer with a legend of its own",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3,
+    "legend": null
+   }
+  },
+  {
+   "name": "data layer with a zoom",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3,
+    "min_zoom": 3
+   }
+  },
+  {
+   "name": "data layer with no style",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with no features",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 0,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with too many vertices",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 5000001,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with a named color",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "red",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with an icon",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null,
+     "icon": "https://evil.example/pin.png"
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with too wide a line",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 9,
+     "color_by": null
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer colored in an unknown way",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "expression",
+      "property": "a"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with thirteen categories",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "categories",
+      "property": "priority",
+      "categories": [
+       {
+        "value": 0,
+        "color": "#111111"
+       },
+       {
+        "value": 1,
+        "color": "#111111"
+       },
+       {
+        "value": 2,
+        "color": "#111111"
+       },
+       {
+        "value": 3,
+        "color": "#111111"
+       },
+       {
+        "value": 4,
+        "color": "#111111"
+       },
+       {
+        "value": 5,
+        "color": "#111111"
+       },
+       {
+        "value": 6,
+        "color": "#111111"
+       },
+       {
+        "value": 7,
+        "color": "#111111"
+       },
+       {
+        "value": 8,
+        "color": "#111111"
+       },
+       {
+        "value": 9,
+        "color": "#111111"
+       },
+       {
+        "value": 10,
+        "color": "#111111"
+       },
+       {
+        "value": 11,
+        "color": "#111111"
+       },
+       {
+        "value": 12,
+        "color": "#111111"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with a category twice",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "categories",
+      "property": "priority",
+      "categories": [
+       {
+        "value": "a",
+        "color": "#111111"
+       },
+       {
+        "value": "a",
+        "color": "#222222"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with a list as a category",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "categories",
+      "property": "priority",
+      "categories": [
+       {
+        "value": [
+         "a"
+        ],
+        "color": "#111111"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with no color for other values",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "categories",
+      "property": "priority",
+      "categories": [
+       {
+        "value": "High",
+        "color": "#a32d2d"
+       },
+       {
+        "value": 2,
+        "color": "#ba7517"
+       },
+       {
+        "value": true,
+        "color": "#3b6d11"
+       },
+       {
+        "value": 1,
+        "color": "#185fa5"
+       }
+      ]
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with a range the wrong way round",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 100,
+      "max": 0,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#ffffcc"
+       },
+       {
+        "value": 50,
+        "color": "#fd8d3c"
+       },
+       {
+        "value": 100,
+        "color": "#800026"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with stops that fall",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 50,
+        "color": "#111111"
+       },
+       {
+        "value": 10,
+        "color": "#222222"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with a stop outside its range",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": {
+      "type": "range",
+      "property": "Risk score",
+      "min": 0,
+      "max": 100,
+      "unit": "points",
+      "stops": [
+       {
+        "value": 0,
+        "color": "#111111"
+       },
+       {
+        "value": 101,
+        "color": "#222222"
+       }
+      ],
+      "other_color": "#888780"
+     }
+    },
+    "label_property": "parcel_id",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with a blank label property",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "  ",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
+   }
+  },
+  {
+   "name": "data layer with too long a property name",
+   "layer": {
+    "kind": "vector",
+    "title": "Survey parcels",
+    "source": {
+     "type": "uploaded_vector",
+     "document_id": "6f0c2d1e-9b6a-4c7d-8a55-0d3f6f1b2c3d",
+     "document_scope": "group",
+     "layer_key": "l0"
+    },
+    "bounds": [
+     -96.1,
+     29.4,
+     -94.9,
+     30.3
+    ],
+    "feature_count": 1840,
+    "vertex_count": 51200,
+    "style": {
+     "color": "#185fa5",
+     "fill_opacity": 0.25,
+     "line_width": 2,
+     "color_by": null
+    },
+    "label_property": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "opacity": 1,
+    "visible": true,
+    "order": 3
    }
   }
  ]

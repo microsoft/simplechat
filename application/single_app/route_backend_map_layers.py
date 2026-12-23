@@ -1,17 +1,20 @@
 # route_backend_map_layers.py
-"""The one route that serves imagery tiles, for every map that shows imagery layers.
+"""The routes that serve map layers: imagery tiles, and the features of a data layer.
 
-The browser sends a token and three numbers. ``functions_map_layers`` checks them, reads the picture from
-the catalog and explains the rules a tile is served under. Whoever makes a token has already checked that
-the person may open the map, so this route reads no conversation, document or map.
+The browser sends a token with three numbers, or with the box it is looking at. ``functions_map_layers`` reads a
+picture from the catalog, ``functions_map_data_layers`` reads features from an uploaded file, and each explains
+the rules it serves under. Whoever makes a token has already checked that the person may open the map, so these
+routes read no conversation or map.
 """
 
+import json
 import logging
 
 from flask import Response, jsonify, request
 
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, login_required, user_required
+from functions_map_data_layers import layer_features, parse_box
 from functions_map_layers import LAYER_TILES, TILE_MEDIA_TYPE, LayerTileError
 from functions_settings import get_settings
 from swagger_wrapper import get_auth_security, swagger_route
@@ -27,6 +30,17 @@ def _tile_number(name: str) -> int:
     return int(raw)
 
 
+def _refused(exc: LayerTileError, what: str):
+    if exc.status >= 500:
+        log_event(f"[MAP_LAYERS] {what} wasn't served.", extra={"error_code": exc.code}, level=logging.INFO)
+    response = jsonify({"error": exc.message, "error_code": exc.code})
+    response.status_code = exc.status
+    response.headers["Cache-Control"] = "no-store"
+    if exc.retry_after:
+        response.headers["Retry-After"] = str(exc.retry_after)
+    return response
+
+
 def register_route_backend_map_layers(bp):
     @bp.route("/api/map-layers/tile", methods=["GET"])
     @swagger_route(security=get_auth_security())
@@ -40,14 +54,24 @@ def register_route_backend_map_layers(bp):
                 _tile_number("z"), _tile_number("x"), _tile_number("y"),
             )
         except LayerTileError as exc:
-            if exc.status >= 500:
-                log_event("[MAP_LAYERS] An imagery tile wasn't served.", extra={"error_code": exc.code}, level=logging.INFO)
-            response = jsonify({"error": exc.message, "error_code": exc.code})
-            response.status_code = exc.status
-            response.headers["Cache-Control"] = "no-store"
-            if exc.retry_after:
-                response.headers["Retry-After"] = str(exc.retry_after)
-            return response
+            return _refused(exc, "An imagery tile")
         return Response(content, mimetype=TILE_MEDIA_TYPE, headers={
             "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
+        })
+
+    @bp.route("/api/map-layers/features", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def map_layer_features_api():
+        """A data layer's features as GeoJSON. ``bbox`` is needed only when the layer is too large to send whole."""
+        try:
+            features = layer_features(
+                request.args.get("token"), get_current_user_id(), get_settings(), parse_box(request.args.get("bbox")),
+            )
+        except LayerTileError as exc:
+            return _refused(exc, "A data layer")
+        content = json.dumps(features, ensure_ascii=False, separators=(",", ":"))
+        return Response(content, mimetype="application/geo+json", headers={
+            "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff",
         })

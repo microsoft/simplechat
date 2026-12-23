@@ -36,6 +36,7 @@ from .history import (
 )
 from .map_layer_contract import (
     LAYER_FIELDS,
+    LAYER_KIND_NAMES,
     LayerContractError,
     normalize_layer,
     normalize_layer_changes,
@@ -701,7 +702,7 @@ class MapEngine:
         return await self._write(actor, map_id, "retract_feature", build)
 
     # ------------------------------------------------------------------------------------------
-    # Imagery layers. The map server keeps the record and never fetches the imagery.
+    # Layers of imagery and of data. The map server keeps the record and never reads the imagery or the file.
     # ------------------------------------------------------------------------------------------
 
     async def _active_layers(self, map_id: str) -> List[Dict[str, Any]]:
@@ -727,12 +728,11 @@ class MapEngine:
 
     async def update_layer(self, actor: Actor, map_id: str, layer_id: str, request: UpdateLayerRequest) -> Dict[str, Any]:
         validation.require_layer_id(layer_id)
-        changes = _checked(normalize_layer_changes, request.changes)
-
         async def build(draft: MapDraft, etag: str) -> WritePlan:
             layer = await self._active_layer(draft, layer_id)
             if request.expected_revision is not None and request.expected_revision != layer["revision"]:
                 raise precondition_failed("revision_mismatch", "The layer changed since you read it.")
+            changes = _checked(lambda raw: normalize_layer_changes(raw, layer["kind"]), request.changes)
             draft.change_layer(layer, changes)
             return draft.plan(note=", ".join(sorted(changes)), result={"layer": self._public_layer(layer)})
 
@@ -809,7 +809,7 @@ class MapEngine:
         elif kind == "reorder_layers":
             layers = {layer["id"]: layer for layer in await draft.active_layers()}
             if set(operation["order"]) != set(layers):
-                raise invalid("order must list every imagery layer on the map once, from the bottom one up.")
+                raise invalid("order must list every layer on the map once, from the bottom one up.")
             for position, layer_id in enumerate(operation["order"], start=1):
                 draft.change_layer(layers[layer_id], {"order": position})
         elif kind == "start_phase":
@@ -941,8 +941,8 @@ class MapEngine:
             states = [*await self._features_at(map_id, first - 1, features), *await self._layers_at(map_id, first - 1)]
             rewind = refuse_what_no_longer_fits(
                 steps_to([item for item in [*features, *layers] if item["id"] in mine], states),
-                features, sum(layer["status"] == "active" for layer in layers),
-                max_features=self._settings.max_active_features, max_layers=self._settings.max_layers,
+                features, layers,
+                max_features=self._settings.max_active_features, layer_limits=self._settings.layer_limits,
             )
             rewind.refused.extend(
                 refusal(item, "changed_since", "A later change touched this, so it was left as it is.")
@@ -1202,7 +1202,7 @@ class MapEngine:
             points.extend((point[0], point[1]) for point in shape["coordinates"])
         shown = [layer["bounds"] for layer in layers if layer["visible"]]
         if not points and shown:
-            # Only imagery: center on it, at the zoom where its whole width or height fits a 512-pixel map.
+            # Only layers: center on them, at the zoom where their whole width or height fits a 512-pixel map.
             west, south = min(box[0] for box in shown), min(box[1] for box in shown)
             east, north = max(box[2] for box in shown), max(box[3] for box in shown)
             zoom = int(math.log2(720 / max(east - west, 2 * (north - south))))
@@ -1233,8 +1233,12 @@ class MapEngine:
         else:
             text = f"{', '.join(parts[:-1])} and {parts[-1]}"
         text = f"{text} in {_plural(phase_count, 'phase')}"
-        if layers:
-            text = f"{text}, with {_plural(len(layers), 'imagery layer')}"
+        held = [
+            _plural(count, name) for kind, name in LAYER_KIND_NAMES.items()
+            if (count := sum(layer["kind"] == kind for layer in layers))
+        ]
+        if held:
+            text = f"{text}, with {' and '.join(held)}"
         if target != current:
             text = f"{text}, as of version {target}"
         return f"{text}."

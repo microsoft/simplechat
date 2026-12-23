@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_DIR))
 
 from test_support import map_server_harness as harness  # noqa: E402
+from test_support.map_data_files import parcels_store  # noqa: E402
 from test_support.shared_map_harness import (  # noqa: E402
     GROUP_CONVERSATION, STATE, ClientSession, map_action, reset_state, shared_map_modules,
 )
@@ -315,6 +316,28 @@ def test_a_map_in_a_reply_carries_layers_with_tokens_for_the_person_asking(world
     refused = inline.plugin.create_map_visualization("Fire", layers_json=json.dumps([{"url": "https://evil.example"}]))
     assert refused["success"] is False and refused["error_type"] == "validation"
     assert inline.plugin.create_map_visualization("Fire", layers_json=json.dumps(layers * 5))["success"] is False
+
+
+def test_a_map_in_a_reply_draws_an_uploaded_file_above_its_imagery(world, inline):
+    STATE["settings"].update({"enable_map_data_layers": True, "enable_enhanced_citations": True})
+    STATE["map_files"]["doc-1"] = (parcels_store(), "parcels.geojson", "group")
+    result = inline.plugin.create_map_visualization(
+        "Fire", layers_json=json.dumps([reference(world)]),
+        data_layers_json=json.dumps([{"document_id": "doc-1", "layer": "parcels", "style": {"color_by": "priority"}}]),
+    )
+    assert result["success"] is True, result
+    imagery, data = result["map_payload"]["layers"]
+    assert (imagery["kind"], data["kind"], data["order"], data["feature_count"]) == ("raster", "vector", 2, 4)
+    assert "1 imagery layer, 1 data layer" in result["summary"]
+    assert "coordinates" not in json.dumps(data), "The features stay in the file."
+    allowed = inline.tokens.read_layer_tile_token(data["tile_token"], STATE["identity"][0])
+    assert allowed["source"]["document_id"] == "doc-1" and allowed["properties"] == ["priority"]
+    renewed = inline.tokens.renew_layer_tile_token(data["tile_token"], "colleague")
+    assert inline.tokens.read_layer_tile_token(renewed, "colleague")["properties"] == ["priority"]
+    alone = inline.plugin.create_map_visualization("Parcels", data_layers_json=json.dumps([{"document_id": "doc-1", "layer": "parcels"}]))
+    assert alone["success"] is True and -122.1 < alone["map_payload"]["view"]["center"][0] < -121.8
+    for wrong in ([{"layer": "parcels"}], [{"document_id": "doc-1", "url": "https://evil.example"}], [{"document_id": "doc-2"}], ["doc-1"]):
+        assert inline.plugin.create_map_visualization("Parcels", data_layers_json=json.dumps(wrong))["success"] is False
 
 
 def test_a_saved_map_gets_new_tokens_for_whoever_reads_it(world, inline):
