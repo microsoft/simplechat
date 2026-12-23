@@ -49,7 +49,7 @@ def test_a_finished_document_is_queued_once(world):
     assert len(world.versions.items) == 1
 
 
-@pytest.mark.parametrize("file_name", ["a.xlsx", "a.csv", "a.newtype", "noextension"])
+@pytest.mark.parametrize("file_name", ["a.newtype", "noextension"])
 def test_other_file_types_are_not_included(world, file_name):
     world.upload("d1", "text", file_name=file_name)
     assert world.document("d1")["graph_status"] == "not_included"

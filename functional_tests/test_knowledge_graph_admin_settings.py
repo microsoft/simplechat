@@ -56,6 +56,10 @@ CONTRACT_DEFAULTS = {
     "knowledge_graph_allowed_user_ids": [],
     "knowledge_graph_extraction_model": "",
     "knowledge_graph_retained_versions": 2,
+    "knowledge_graph_tabular_max_values_per_column": 2000,
+    "knowledge_graph_tabular_max_entities_per_file": 10000,
+    "knowledge_graph_tabular_max_pairs_per_relationship": 20000,
+    "knowledge_graph_tabular_max_tables_per_file": 100,
 }
 ENDPOINTS = [{
     "id": "endpoint-1", "name": "Primary", "provider": "aoai", "enabled": True,
@@ -150,6 +154,9 @@ def test_the_classic_form_saves_normalized_values():
         "knowledge_graph_extraction_model_selection_json":
             '{"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "AOAI"}',
         "knowledge_graph_retained_versions": "4",
+        "knowledge_graph_tabular_max_values_per_column": "500",
+        "knowledge_graph_tabular_max_entities_per_file": "0",
+        "knowledge_graph_tabular_max_tables_per_file": "99999",
     })
     assert warnings == []
     assert updates == {
@@ -166,6 +173,10 @@ def test_the_classic_form_saves_normalized_values():
         "knowledge_graph_extraction_model_selection":
             {"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "aoai"},
         "knowledge_graph_retained_versions": 4,
+        "knowledge_graph_tabular_max_values_per_column": 500,
+        "knowledge_graph_tabular_max_entities_per_file": 1,
+        "knowledge_graph_tabular_max_pairs_per_relationship": 20000,
+        "knowledge_graph_tabular_max_tables_per_file": 1000,
     }
 
 

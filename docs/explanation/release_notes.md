@@ -11,8 +11,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Video also contributes its on-screen text and what Video Indexer named, and each source keeps the time where it starts.
     *   XML schemas (XSD) join with their global elements, types, namespaces, and the schemas they include or import. This makes no model call.
     *   A file that is not in the graph now says why on its badge and in its details, for example that no speech was found in a recording.
-    *   Spreadsheets and CSV files are still left out.
     *   (Ref: microsoft/simplechat#2243, `functions_knowledge_graph_sources.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_build.py`, `knowledgeGraph.ts`, `test_knowledge_graph_media_and_schemas.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.394)**
+
+#### New Features
+
+*   **Spreadsheets Join the Knowledge Graph**
+    *   CSV, XLSX, XLS and XLSM files are now read into a workspace's knowledge graph when their original file is stored, which needs enhanced citations. Files without one stay out, as before.
+    *   The graph model is shown a summary of every column and says which hold names, identifiers, amounts or dates. The names and the links between them are then read from the file itself, and join the same names from other documents.
+    *   The graph records the file, table, column and value each name came from, so a calculation can be pointed at the right rows. Only people who can open the spreadsheet see these places.
+    *   Four settings under **Building the graph** limit how much one file adds. A column or relationship over its limit is listed without its values.
+    *   (Ref: microsoft/simplechat#2244, `functions_knowledge_graph_tabular.py`, `functions_knowledge_graph_tabular_jobs.py`, `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_build.py`, `test_knowledge_graph_tabular_build.py`, `KNOWLEDGE_GRAPH_TABULAR.md`)
 
 ### **(v1.0.377)**
 

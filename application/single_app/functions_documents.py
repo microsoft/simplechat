@@ -5700,12 +5700,13 @@ def get_ordered_document_chunks(document_id, user_id, group_id=None, public_work
         'chunk_keywords',
         'title',
         'chunk_summary',
+        *extra_fields,
     ]
     escaped_document_id = str(document_id).replace("'", "''")
     search_kwargs = {
         'search_text': '*',
         'filter': f"document_id eq '{escaped_document_id}'",
-        'select': ','.join([*select_fields, *extra_fields]),
+        'select': ','.join(select_fields),
     }
     if max_chunks is not None:
         search_kwargs['top'] = max(1, int(max_chunks))

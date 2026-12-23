@@ -39,6 +39,7 @@ SCHEMA_RELATIONSHIP_TYPES = (
 )
 
 REASON_TYPE_NOT_HELD = "The knowledge graph does not read this type of file."
+REASON_NO_STORED_FILE = "The original of this spreadsheet is not stored, so the graph cannot read it."
 REASON_NO_TEXT = "No text was found in this file."
 REASON_NO_DECLARATIONS = "This schema declares no global elements or types and refers to no other schema."
 _NO_CONTENT_REASONS = (
@@ -183,7 +184,7 @@ def schema_revision(extraction):
 
 
 __all__ = [
-    "REASON_TYPE_NOT_HELD", "SCHEMA_ENTITY_TYPES", "SCHEMA_RELATIONSHIP_TYPES", "VIDEO_CHUNK_FIELDS",
-    "build_schema_extraction", "build_video_text_unit", "describe_missing_content", "is_schema_file",
+    "REASON_NO_STORED_FILE", "REASON_TYPE_NOT_HELD", "SCHEMA_ENTITY_TYPES", "SCHEMA_RELATIONSHIP_TYPES",
+    "VIDEO_CHUNK_FIELDS", "build_schema_extraction", "build_video_text_unit", "describe_missing_content", "is_schema_file",
     "is_video_file", "schema_revision",
 ]

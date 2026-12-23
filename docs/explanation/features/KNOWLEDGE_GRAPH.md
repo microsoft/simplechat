@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.396 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API, retrieval, the V2 interface, and images, audio, video and XML schemas)
+Version: 1.0.396 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, the read API, retrieval and the V2 interface)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -69,6 +69,7 @@ save_id                               # same on every part of one save; tells a 
 extraction_model, ontology_revision
 entities: [{local_id, name, type, description, source_refs: [{chunk_id, page_number}]}]
 relationships: [{source_local_id, target_local_id, type, description, weight, source_refs}]
+tables: []                            # filled for a spreadsheet, see Tabular sources; [] when read from an older item
 token_usage: {prompt_tokens, completion_tokens}
 created_at
 ```
@@ -87,7 +88,7 @@ edge:    id, graph_key, scope_key, version, item_type,
          source_node_name, source_entity_type,         # the two ends as their nodes store them,
          target_node_name, target_entity_type,         # "" for the type of an end that has none
          source_node_name_normalized, target_node_name_normalized,
-         source_document_ids: [], source_refs: []
+         source_document_ids: [], source_refs: [], attributes: {}
 cluster: id, graph_key, scope_key, version, item_type,
          level, parent_cluster_id, node_count, title,
          summary, summary_generated_at          # null until a theme summary is built
@@ -263,14 +264,14 @@ Token usage is also recorded as `token_usage` activity with `additional_context.
 
 ### Tabular sources (#2244)
 
-Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). The owner has accepted all twelve decisions of that design. The profile functions exist from 1.0.358 and nothing calls them yet; the rest is not built. It adds to the shapes above and changes none of them.
+Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). Built in 1.0.394. It adds to the shapes above and changes none of them.
 
-A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included`. Text extraction skips tabular documents in both cases: their chunks are a schema summary or raw rows, not prose.
+A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included` and `graph_reason` says that the original is not stored. Text extraction never reads a tabular document. Spreadsheets are not chunked like other files: with the original stored, the search index holds a summary of the file's tables, not its rows. The rows are read from the stored file.
 
 Additions to existing shapes:
 
-- **`edge`** gains `attributes: {}`, as nodes have.
-- **`graph_extractions` entities** gain `aliases: []` and `attributes: {}`; **relationships** gain `attributes: {}`.
+- **`edge`** has `attributes: {}`, as nodes have.
+- **`graph_extractions` entities** of a tabular source carry `aliases: []`.
 - **`source_refs` items** may carry `locator`. For a tabular source, `chunk_id` is the file's schema-summary chunk and `page_number` is 1.
 - **No `sheet` node kind.** A table node carries its sheet. The file is its `document` node.
 
@@ -284,8 +285,12 @@ locator: {kind: "tabular", document_id, file_name, table_node_id,
 
 - `selector` is in the form a `tabular_analyze` dataset takes. `table_id` is a named table's own name, not a workbook manifest id. It holds `table_id` or `cell_range`, never both, and is `{}` for CSV.
 - `value` is the cell text as written in that file.
+- A locator of a relationship also has `target_column` and `target_value`.
+- `selector` is null for a table a calculation cannot be pointed at: one without a header row, or with one below row 1000.
+- In `graph_extractions` a locator holds `table_key` in place of `document_id`, `file_name`, `table_node_id` and `selector`. The version build completes it.
+- Locators are only in `source_refs`, never in `attributes`, so they follow the limit of 20 references of one document per element.
 
-**Access.** A merged entity can come from documents that different people may open. Readers drop every locator, `source_refs` item and `joins_with` edge whose document the caller cannot read, even when the node itself stays visible.
+**Access.** A merged entity can come from documents that different people may open. Readers drop every `source_refs` item, and the locator in it, whose document the caller cannot read, even when the node itself stays visible. Table and column nodes and their edges have one source document and are hidden with it. An alias that a spreadsheet gives an entity is on the node, like a name or description from any document, and is seen by everyone who sees the node.
 
 Reserved `attributes` keys:
 
@@ -295,9 +300,8 @@ table node:   sheet, table_name, cell_range, header_row, row_count, column_count
 column node:  table_node_id, position, role, entity_type, identifies, describes,
               value_delimiter, filled_count, distinct_count, distinct_count_estimated: bool,
               values_enumerated: bool
-entity node:  tabular_locations: [locator], tabular_location_count,
-              possible_same_as: [node_id]
-entity edge:  row_count
+entity node:  possible_same_as: [node_id],         # an alias fits several entities, so none was joined
+              merged_by_alias: [[type, name]]      # part of merged_from; decided again at every build
 ```
 
 `role` is `entity`, `identifier`, `alias`, `attribute`, `measure`, `time`, `text` or `none`.
@@ -311,8 +315,8 @@ Reserved `relationship_type` values, written by the tabular path and not by the 
 | `has_table` | document, table | |
 | `has_column` | table, column | |
 | `has_value` | column, entity | `row_count` |
-| `relates_to` | column, column in one table | `relationship_type`, `pair_count`, `pairs_enumerated: bool` |
-| `joins_with` | column, column in different tables | `source_distinct`, `target_distinct`, `overlap_count`, `source_unique: bool`, `target_unique: bool` |
+| `relates_to` | column, column in one table | `relationship_type`, `pair_count`, `pair_count_estimated: bool`, `pairs_enumerated: bool` |
+| `joins_with` | column, column in different tables of one file | `source_distinct`, `target_distinct`, `overlap_count`, `source_unique: bool`, `target_unique: bool` |
 
 `graph_extractions` items for a tabular source also carry `tables`, which the store splits across parts like `entities`:
 
@@ -320,13 +324,16 @@ Reserved `relationship_type` values, written by the tabular path and not by the 
 tables: [{table_key, table_name, sheet, cell_range, header_row, row_count, row_represents, selector,
           columns: [{name, role, entity_type, identifies, describes, value_delimiter,
                      filled_count, distinct_count, distinct_count_estimated,
-                     values_enumerated, value_index_blob}],
+                     values_enumerated}],
           relationships: [{source_column, target_column, relationship_type,
-                           pair_count, pairs_enumerated}],
+                           pair_count, pair_count_estimated, pairs_enumerated}],
+          column_names: [], source_refs: [{chunk_id, page_number}],
           classified, not_classified_reason}]
 ```
 
-Settings, global, in `functions_settings.py` defaults:
+`not_classified_reason` is `table_limit`, `ambiguous_header`, `empty_table`, `too_many_columns`, `classification_invalid` or null. `columns` is empty for a table that was not read; `column_names` is then all that is known.
+
+Settings, global, in `functions_settings.py` defaults, with their highest value in `KNOWLEDGE_GRAPH_TABULAR_LIMITS`:
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
@@ -340,15 +347,25 @@ Interfaces:
 ```
 functions_knowledge_graph_extraction.py
     classify_table_columns(table_profiles, ontology, *, model_selection,
-                           settings=None, identity_context=None)
-        -> {tables: [{table_key, row_represents, columns, relationships}], token_usage}
+                           settings=None, identity_context=None, on_call=None)
+        -> {tables: [{table_key, row_represents, columns, relationships,
+                      classified, not_classified_reason}], token_usage}
 
 functions_knowledge_graph_tabular.py                 # no storage of its own
     KnowledgeGraphTabularSource(document_id, file_name, path)   # context manager, local file
     list_tabular_tables(source)
     profile_tabular_table(source, table, *, limits=None, cancel_requested=None)
-    build_tabular_extraction(source, tables, classification, *, limits)
+    profile_tabular_file(source, *, limits=None, cancel_requested=None)
+        -> [{table, profile, reason}]
+    build_tabular_extraction(source, entries, classification, *, chunk, limits=None, cancel_requested=None)
         -> {entities, relationships, tables}          # shapes as in graph_extractions
+
+functions_knowledge_graph_tabular_jobs.py            # fetches the file for the worker
+    is_tabular_without_file(document)
+    get_tabular_source_revision(document, text_units, settings)
+    read_tabular_document(document, text_units, ontology, lease, usage, *, model_selection,
+                          settings, identity_context)
+        -> {entities, relationships, tables}
 ```
 
 ### Media and XML schema sources (#2243)
@@ -441,7 +458,7 @@ flowchart LR
 
 ### File types
 
-Every file is read from what the upload already stored, never from the original file again.
+Every file except a spreadsheet is read from the text and details the upload already stored, never from the original file again.
 
 | Extensions | What the graph reads | How | Left out when |
 |---|---|---|---|
@@ -453,7 +470,7 @@ Every file is read from what the upload already stored, never from the original 
 | Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript | Model | No speech was found |
 | Video (`VIDEO_EXTENSIONS` in `config.py`) | For each 30 seconds: the transcript, on-screen text, and the people, places, topics, keywords and objects Video Indexer named | Model | Nothing was found in the video |
 | `xsd` | Global elements and types, namespaces, and the schemas it includes and imports, from the document record | Structure, no model call | The schema declares no global elements or types and refers to no other schema |
-| `csv`, `xlsx`, `xls`, `xlsm` | Nothing yet (microsoft/simplechat#2244) | | Always |
+| `csv`, `xlsx`, `xls`, `xlsm` | The stored file: its tables and columns, and the names and links in them. See **Reading a spreadsheet** below | Model for what each column holds, then the file itself | The original file is not stored, because enhanced citations were off at upload |
 | Anything else | Nothing | | Always |
 
 A file that is left out has the status `not_included`, and `graph_reason` says why.
@@ -465,7 +482,9 @@ Limits of what the upload stores:
 - **XSD** names come from the document record, which holds the first 100 elements, 100 types and 100 references. Local elements, attributes, annotations and the type of an element are not kept, so they are not in the graph.
 - **Email, JSON, XML and YAML** are read as text. Senders, recipients, keys and references are not read from structure.
 
-A workspace whose graph was already on before a file type was added reads its existing files of that type the next time an administrator changes who may use the graph or the model, or its owner turns the graph off and on. New uploads are read at once.
+Workspaces whose graph was on before 1.0.394 are read again once at the upgrade, which brings in their existing files of every type above. One that already ran 1.0.394 reads its existing images, audio, video and XSD files the next time an administrator changes a graph setting that has every workspace read again, such as who may use the graph or the model, or its owner turns the graph off and on. New uploads are read at once.
+
+**Reading a spreadsheet.** The job downloads the stored file, reads it row by row for the counts and samples of every column, has the model say what each column holds, and reads the file again for the names and links. The model never sees all rows. The revision is a hash of the stored file's version, its summary and the limits, so changing a limit reads the workspaces' spreadsheets again. Workspaces whose graph was on before 1.0.394 get their spreadsheets the same way, without anyone asking. A process reads one spreadsheet at a time. A damaged or protected file fails and is not tried again.
 
 **Ontology.** The first document read has the model propose the types from a sample of up to 12 documents. When two workers propose at once, the first one saved is used by both.
 
@@ -474,6 +493,8 @@ A workspace whose graph was already on before a file type was added reads its ex
 1. The same type and the same normalized name are one node.
 2. Names merged in the version before stay merged.
 3. For every other new entity, the model is shown the 5 nearest entities by embedding and says which one is the same thing, if any. Nearness only chooses what is asked about. There is no similarity score above which two entities are merged.
+
+Spreadsheets add two rules. An identifier or alias that a table gives for an entity joins it to the entity of that exact name and type; when it fits several, all stay apart and each lists the others as `possible_same_as`. And an entity found only in spreadsheets is not put to the model: it is among the entities a new one from a document is compared with.
 
 An entity is asked about once, at its first build. When the model cannot be asked, the entities stay apart, are marked `merge_pending`, and are asked about at the next build.
 
@@ -767,6 +788,7 @@ Every workspace then shows the section over that many made-up nodes. Use a large
 Jobs, build and publish:
 
 - `functional_tests/test_knowledge_graph_job_queue.py`: what queues work, one worker per job, takeover, repeats, and that a graph failure never reaches a document operation.
+- `functional_tests/test_knowledge_graph_tabular_build.py`: spreadsheets through the real jobs, merging with documents, limits, selectors a calculation accepts, who sees a location, and classification.
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
 

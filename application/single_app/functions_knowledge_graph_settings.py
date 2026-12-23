@@ -46,6 +46,14 @@ KNOWLEDGE_GRAPH_USER_SETTING = "knowledge_graph_enabled"
 KNOWLEDGE_GRAPH_RETAINED_VERSIONS_DEFAULT = 2
 KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MIN = 1
 KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MAX = 10
+# How much of one spreadsheet may enter a graph: ``{limit: (default, highest)}``. The setting of a
+# limit is its name after ``knowledge_graph_tabular_``.
+KNOWLEDGE_GRAPH_TABULAR_LIMITS = {
+    "max_values_per_column": (2000, 20000),
+    "max_entities_per_file": (10000, 50000),
+    "max_pairs_per_relationship": (20000, 100000),
+    "max_tables_per_file": (100, 1000),
+}
 
 
 def _scope_id(scope_id):
@@ -149,6 +157,17 @@ def get_knowledge_graph_extraction_model_selection(settings=None):
         return selection if selection["endpoint_id"] and selection["model_id"] else dict.fromkeys(selection, "")
     deployment = str(source.get("knowledge_graph_extraction_model") or "").strip()
     return {"endpoint_id": "", "model_id": deployment, "provider": "aoai" if deployment else ""}
+
+
+def get_knowledge_graph_tabular_settings(settings=None):
+    """Return the four spreadsheet limits by name, each within its range."""
+    if settings is None:
+        settings = functions_settings.get_settings()
+    limits = {}
+    for name, (default, highest) in KNOWLEDGE_GRAPH_TABULAR_LIMITS.items():
+        value = settings.get(f"knowledge_graph_tabular_{name}", default)
+        limits[name] = min(max(value, 1), highest) if type(value) is int else default
+    return limits
 
 
 def mark_suggested_graph_extraction_model(entries):
@@ -284,6 +303,17 @@ def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoi
         "knowledge_graph_retained_versions": min(
             max(retained, KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MIN), KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MAX,
         ),
+    })
+    submitted = {
+        key: parse_int(form_data.get(key), current.get(key, default), key, default)
+        for key, default in (
+            (f"knowledge_graph_tabular_{name}", default)
+            for name, (default, _highest) in KNOWLEDGE_GRAPH_TABULAR_LIMITS.items()
+        )
+    }
+    updates.update({
+        f"knowledge_graph_tabular_{name}": value
+        for name, value in get_knowledge_graph_tabular_settings(submitted).items()
     })
     return updates, warnings
 

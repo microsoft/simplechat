@@ -27,7 +27,7 @@ import functions_knowledge_graph_queue as queue
 import functions_knowledge_graph_reads as reads
 import functions_knowledge_graph_sources as sources
 import functions_knowledge_graph_store as store
-from config import AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, SCHEMA_EXTENSIONS, TABULAR_EXTENSIONS, VIDEO_EXTENSIONS
+from config import AUDIO_EXTENSIONS, IMAGE_EXTENSIONS, SCHEMA_EXTENSIONS, VIDEO_EXTENSIONS
 from functions_xsd_schema import inspect_xsd_bytes, summarize_xsd_inspection
 from test_support.agent_delegation import execute_functions
 from test_support.knowledge_graph_world import GROUP, SCOPE, USER, World
@@ -320,11 +320,9 @@ def test_the_chunk_reader_returns_extra_fields_only_when_asked():
     assert (video["start_time"], video["video_ocr_chunk_text"]) == ("00:00:30.000", "Shown")
 
 
-def test_every_media_and_schema_extension_is_held_and_no_spreadsheet_is():
+def test_every_media_and_schema_extension_is_held():
     for extension in IMAGE_EXTENSIONS | AUDIO_EXTENSIONS | VIDEO_EXTENSIONS | SCHEMA_EXTENSIONS:
         assert queue.is_graph_document_type(f"file.{extension}"), extension
-    for extension in TABULAR_EXTENSIONS:
-        assert not queue.is_graph_document_type(f"file.{extension}"), extension
 
 
 if __name__ == "__main__":

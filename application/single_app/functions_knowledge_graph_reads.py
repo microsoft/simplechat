@@ -62,7 +62,7 @@ DOCUMENT_FIELDS = (
 NODE_FIELDS = (
     'id', 'node_kind', 'entity_type', 'name', 'description', 'aliases', 'degree', 'cluster_ids', 'attributes',
 )
-EDGE_FIELDS = ('id', 'source_node_id', 'target_node_id', 'relationship_type', 'description', 'weight')
+EDGE_FIELDS = ('id', 'source_node_id', 'target_node_id', 'relationship_type', 'description', 'weight', 'attributes')
 EDGE_END_FIELDS = ('source_node_name', 'source_entity_type', 'target_node_name', 'target_entity_type')
 VERSION_FIELDS = (
     'id', 'version', 'status', 'node_count', 'edge_count', 'size_bytes', 'excluded_document_ids',

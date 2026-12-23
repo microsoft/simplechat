@@ -11,10 +11,16 @@ How entities become one node:
 4. Anything else is the model's decision. Each entity that is new since the version before is
    put to it with the nearest entities by embedding. Nearness only chooses what is asked about;
    no score is ever read as "the same".
+
+A spreadsheet can hold thousands of names, so an entity found only in tables is never put to the
+model. It is one of the candidates an entity from a text is compared with, and an identifier or
+alias the table gives for it joins it to an entity of that exact name (``merge_aliases``).
 """
 
 import hashlib
 import json
+from collections import Counter
+from itertools import combinations
 
 import numpy
 
@@ -31,10 +37,16 @@ MERGE_DESCRIPTION_CHARS = 500
 MAX_DESCRIPTION_CHARS = 2000
 MAX_REFS_PER_DOCUMENT = 20
 MAX_SOURCE_REFS = 200
+MAX_ALIASES = 50
 
 RELATIONSHIP_MENTIONED_IN = "mentioned_in"
 RELATIONSHIP_TAGGED = "tagged"
 RELATIONSHIP_CLASSIFIED_AS = "classified_as"
+RELATIONSHIP_HAS_TABLE = "has_table"
+RELATIONSHIP_HAS_COLUMN = "has_column"
+RELATIONSHIP_HAS_VALUE = "has_value"
+RELATIONSHIP_RELATES_TO = "relates_to"
+RELATIONSHIP_JOINS_WITH = "joins_with"
 
 # What document_classification holds when nobody has classified the document.
 NO_CLASSIFICATION = "none"
@@ -57,6 +69,8 @@ class _Evidence:
             entry = {"document_id": document_id, "chunk_id": ref["chunk_id"], "page_number": ref.get("page_number")}
             if ref.get("start_seconds") is not None:
                 entry["start_seconds"] = ref["start_seconds"]
+            if ref.get("locator"):
+                entry["locator"] = ref["locator"]
             if len(refs) < MAX_REFS_PER_DOCUMENT and entry not in refs:
                 refs.append(entry)
         self.add_description(description)
@@ -98,6 +112,7 @@ class _Entity(_Evidence):
     def __init__(self, name, entity_type):
         super().__init__()
         self.name, self.type, self.mentions = name, entity_type, 0
+        self.aliases, self.in_text = {}, False
 
 
 class _Relationship(_Evidence):
@@ -113,6 +128,9 @@ class GraphDraft:
     def __init__(self):
         self.documents, self.entities, self.relationships = [], {}, {}
         self._parent, self._group_size, self._preferred = {}, {}, set()
+        # Entities joined by an exact alias, and pairs an alias leaves open: ``{key: {keys}}``.
+        self._alias_merged, self._ambiguous = set(), {}
+        self._tables, self._column_values = [], {}
         self.settled, self.merge_pending = set(), set()
         # Entities read from structure. What they are is known exactly, so no model is asked.
         self.structural = set()
@@ -122,6 +140,10 @@ class GraphDraft:
     def add_document(self, document, extraction):
         self.documents.append(document)
         document_id, keys = document["id"], {}
+        tables = extraction.get("tables") or []
+        if tables:
+            self._tables.append((document, tables))
+        located = _TableReferences(document, tables)
         for item in extraction["entities"]:
             key = (item["type"], item.get("identity") or _normalize_name(item["name"]))
             if item.get("structural"):
@@ -132,20 +154,31 @@ class GraphDraft:
                 entity = self.entities[key] = _Entity(item["name"], item["type"])
                 self._parent[key], self._group_size[key] = key, 1
             entity.mentions += 1
-            entity.add(document_id, item["description"], item["source_refs"])
+            entity.in_text = entity.in_text or not tables
+            for alias in item.get("aliases") or []:
+                entity.aliases.setdefault(_normalize_name(alias), alias)
+            entity.add(document_id, item["description"], located.complete(item["source_refs"]))
+            for locator in (ref["locator"] for ref in item["source_refs"] if ref.get("locator")):
+                self._column_values.setdefault(
+                    (document_id, locator["table_key"], locator["column"]), Counter(),
+                )[key] += locator["row_count"]
         for item in extraction["relationships"]:
             source, target = keys.get(item["source_local_id"]), keys.get(item["target_local_id"])
             if source and target:
                 relationship = self.relationships.setdefault((source, target, item["type"]), _Relationship())
                 relationship.weight = max(relationship.weight, item["weight"])
-                relationship.add(document_id, item["description"], item["source_refs"])
+                relationship.add(document_id, item["description"], located.complete(item["source_refs"]))
 
     def carry_forward(self, previous_nodes):
         """Keep what the version before already decided."""
         for node in previous_nodes:
             attributes = node.get("attributes") or {}
             own = (node.get("entity_type"), _normalize_name(node.get("name")))
-            merged = [tuple(entry) for entry in attributes.get("merged_from") or [own]]
+            # What an alias joined is worked out again, because the files that gave it may have changed.
+            by_alias = {tuple(entry) for entry in attributes.get("merged_by_alias") or []}
+            merged = [
+                key for key in map(tuple, attributes.get("merged_from") or [own]) if key not in by_alias
+            ]
             present = [key for key in merged if key in self.entities]
             for key in present[1:]:
                 self._merge(present[0], key)
@@ -168,11 +201,37 @@ class GraphDraft:
             self._parent[second] = first
             self._group_size[first] += self._group_size[second]
 
+    def merge_aliases(self):
+        """Join an entity to the one entity of its type that a table gives its name as an alias.
+
+        Call it after ``carry_forward``. A name that is an alias of several entities stays apart
+        from all of them, and each is recorded on the others. An alias two entities share, such as
+        the number 1 in two unrelated lists, joins nothing by itself.
+        """
+        owners = {}
+        for key, entity in self.entities.items():
+            for alias in entity.aliases:
+                named = (entity.type, alias)
+                if named != key and named in self.entities:
+                    owners.setdefault(named, []).append(key)
+        for named, keys in owners.items():
+            if len({self._root(key) for key in keys}) == 1:
+                if self._root(named) != self._root(keys[0]):
+                    self._merge(keys[0], named)
+                    self._alias_merged.add(named)
+            else:
+                for key in keys:
+                    self._ambiguous.setdefault(named, set()).add(key)
+                    self._ambiguous.setdefault(key, set()).add(named)
+
+    def _needs_no_question(self, key):
+        return key in self.settled or key in self._alias_merged or not self.entities[key].in_text
+
     def ordered_keys(self):
-        """Entities decided before, then new ones. A new one is only compared with those ahead
-        of it, so no pair is asked about twice."""
-        return [key for key in self.entities if key in self.settled] + [
-            key for key in self.entities if key not in self.settled
+        """Entities that need no question, then the new ones. A new one is only compared with those
+        ahead of it, so no pair is asked about twice."""
+        return [key for key in self.entities if self._needs_no_question(key)] + [
+            key for key in self.entities if not self._needs_no_question(key)
         ]
 
     def embedding_text(self, key):
@@ -193,7 +252,7 @@ class GraphDraft:
         count = min(row, MERGE_CANDIDATES + self._group_size[root])
         nearest = numpy.argpartition(-scores, count - 1)[:count]
         for position in nearest[numpy.argsort(-scores[nearest], kind="stable")]:
-            if self._root(keys[position]) != root:
+            if self._root(keys[position]) != root and keys[position] not in self._ambiguous.get(keys[row], ()):
                 candidates.append(keys[position])
                 if len(candidates) == MERGE_CANDIDATES:
                     break
@@ -213,7 +272,7 @@ class GraphDraft:
             keys, vectors = [keys[row] for row in rows], vectors[rows]
         norms = numpy.linalg.norm(vectors, axis=1, keepdims=True)
         matrix = vectors / numpy.where(norms == 0, 1, norms)
-        first_new = max(1, sum(key in self.settled for key in keys))
+        first_new = max(1, sum(self._needs_no_question(key) for key in keys))
         for start in range(first_new, len(keys), MERGE_QUESTIONS_PER_CALL):
             asked, questions = [], []
             for row in range(start, min(start + MERGE_QUESTIONS_PER_CALL, len(keys))):
@@ -268,8 +327,16 @@ class GraphDraft:
                 refs=relationship.capped_refs(),
             )
 
+        for key, others in self._ambiguous.items():
+            candidates = {node_ids[other] for other in others} - {node_ids[key]}
+            if candidates:
+                attributes = nodes[node_ids[key]]["attributes"]
+                attributes["possible_same_as"] = sorted(candidates.union(attributes.get("possible_same_as", ())))
+
         for document in self.documents:
             self._add_document_nodes(nodes, edges, document)
+        for document, tables in self._tables:
+            self._add_table_nodes(nodes, edges, document, tables, node_ids)
 
         for edge in edges.values():
             for end in ("source", "target"):
@@ -289,6 +356,9 @@ class GraphDraft:
         attributes = {}
         if len(members) > 1:
             attributes["merged_from"] = [list(key) for key in members]
+            by_alias = [list(key) for key in members if key in self._alias_merged]
+            if by_alias:
+                attributes["merged_by_alias"] = by_alias
         if any(key in self.merge_pending for key in members):
             attributes["merge_pending"] = True
         if chosen in self.structural:
@@ -296,10 +366,89 @@ class GraphDraft:
         node = _node(
             _element_id("entity", *chosen), "entity", entity.name, entity_type=entity.type,
             description=evidence.description, attributes=attributes,
-            aliases=sorted({self.entities[key].name for key in members} - {entity.name}),
+            aliases=self._aliases(members, entity),
             document_ids=evidence.document_ids, refs=evidence.capped_refs(),
         )
         return node, chosen, evidence
+
+    def _aliases(self, members, entity):
+        """The other names of a node: first those of the entities it joins, then those tables give."""
+        names = sorted({self.entities[key].name for key in members} - {entity.name})
+        known = {_normalize_name(name) for name in [entity.name, *names]}
+        given = {}
+        for key in members:
+            given.update(self.entities[key].aliases)
+        return [*names, *sorted(alias for normalized, alias in given.items() if normalized not in known)][:MAX_ALIASES]
+
+    def _add_table_nodes(self, nodes, edges, document, tables, node_ids):
+        """The tables of one file, their columns, and what connects those."""
+        document_id = document["id"]
+        located = _TableReferences(document, tables)
+        joinable = {}
+
+        def link(source, target, link_type, refs, **attributes):
+            self._add_edge(
+                edges, source, target, link_type, weight=1, document_ids=[document_id], refs=refs,
+                description=attributes.get("relationship_type") or "", attributes=attributes,
+            )
+
+        for table in tables:
+            key, table_id = table["table_key"], located.table_node_id(table["table_key"])
+            refs = located.references(table)
+            nodes[table_id] = _node(
+                table_id, "table", _table_name(document, table), document_ids=[document_id], refs=refs,
+                description=table.get("row_represents") or "",
+                attributes={
+                    **{field: table.get(field) for field in (
+                        "sheet", "table_name", "cell_range", "header_row", "row_count", "row_represents",
+                        "classified", "not_classified_reason", "selector",
+                    )},
+                    "column_count": len(table["column_names"]),
+                },
+            )
+            link(_element_id("document", document_id), table_id, RELATIONSHIP_HAS_TABLE, refs)
+            column_ids = {}
+            for position, column in enumerate(table["columns"], start=1):
+                name = column["name"]
+                column_id = column_ids[name] = _element_id("column", document_id, key, name)
+                column_refs = located.references(table, column=name)
+                nodes[column_id] = _node(
+                    column_id, "column", name, document_ids=[document_id], refs=column_refs,
+                    attributes={
+                        "table_node_id": table_id, "position": position,
+                        **{field: value for field, value in column.items() if field != "name"},
+                    },
+                )
+                link(table_id, column_id, RELATIONSHIP_HAS_COLUMN, column_refs)
+                rows = Counter()
+                for entity, row_count in self._column_values.get((document_id, key, name), {}).items():
+                    rows[node_ids[entity]] += row_count
+                for entity_id, row_count in rows.items():
+                    link(column_id, entity_id, RELATIONSHIP_HAS_VALUE, column_refs, row_count=row_count)
+                if rows:
+                    joinable.setdefault(column["entity_type"], []).append((key, column_id, column_refs, rows))
+            for relationship in table["relationships"]:
+                link(
+                    column_ids[relationship["source_column"]], column_ids[relationship["target_column"]],
+                    RELATIONSHIP_RELATES_TO, located.references(table, column=relationship["source_column"]),
+                    **{field: relationship[field] for field in (
+                        "relationship_type", "pair_count", "pair_count_estimated", "pairs_enumerated")},
+                )
+
+        for columns in joinable.values():
+            for first, second in combinations(columns, 2):
+                if first[0] == second[0]:
+                    continue
+                # A join leads from the many rows to the one row that describes the thing. When
+                # neither side has one row per thing the rows would multiply, which is no join.
+                source, target = (second, first) if _one_row_each(first[3]) else (first, second)
+                overlap = len(source[3].keys() & target[3].keys())
+                if overlap and _one_row_each(target[3]):
+                    link(
+                        source[1], target[1], RELATIONSHIP_JOINS_WITH, [*source[2], *target[2]],
+                        source_distinct=len(source[3]), target_distinct=len(target[3]), overlap_count=overlap,
+                        source_unique=_one_row_each(source[3]), target_unique=True,
+                    )
 
     def _add_document_nodes(self, nodes, edges, document):
         """The document itself with its metadata, its tags and its classification."""
@@ -327,13 +476,63 @@ class GraphDraft:
             )
 
     @staticmethod
-    def _add_edge(edges, source, target, relationship_type, *, weight, document_ids, refs, description=""):
-        edge_id = _element_id("edge", source, target, relationship_type)
+    def _add_edge(edges, source, target, relationship_type, *, weight, document_ids, refs, description="",
+                  attributes=None):
+        # Two columns can be related in more than one way.
+        declared = [attributes["relationship_type"]] if attributes and "relationship_type" in attributes else []
+        edge_id = _element_id("edge", source, target, relationship_type, *declared)
         edges[edge_id] = {
             "id": edge_id, "item_type": "edge", "source_node_id": source, "target_node_id": target,
             "relationship_type": relationship_type, "description": description, "weight": weight,
-            "source_document_ids": document_ids, "source_refs": refs,
+            "source_document_ids": document_ids, "source_refs": refs, "attributes": attributes or {},
         }
+
+
+class _TableReferences:
+    """Completes the references of one file's tables with what a calculation needs to open them.
+
+    A locator is kept only on ``source_refs``, never in a node's attributes. A reader is shown
+    only the references of documents they may open, and what a locator says goes with them.
+    """
+
+    def __init__(self, document, tables):
+        self._document = document
+        self._selectors = {table["table_key"]: table.get("selector") for table in tables}
+
+    def table_node_id(self, table_key):
+        return _element_id("table", self._document["id"], table_key)
+
+    def _locator(self, locator):
+        table_key = locator["table_key"]
+        return {
+            "kind": "tabular", "document_id": self._document["id"],
+            "file_name": self._document.get("file_name"), "table_node_id": self.table_node_id(table_key),
+            "selector": self._selectors[table_key],
+            **{field: value for field, value in locator.items() if field not in ("kind", "table_key")},
+        }
+
+    def complete(self, source_refs):
+        return [
+            {**ref, "locator": self._locator(ref["locator"])} if ref.get("locator") else ref for ref in source_refs
+        ]
+
+    def references(self, table, **locator):
+        return [{
+            "document_id": self._document["id"], "chunk_id": ref["chunk_id"], "page_number": ref.get("page_number"),
+            "locator": self._locator({"table_key": table["table_key"], **locator}),
+        } for ref in table["source_refs"]]
+
+
+def _one_row_each(rows):
+    return all(count == 1 for count in rows.values())
+
+
+def _table_name(document, table):
+    if table.get("table_name"):
+        return table["table_name"]
+    if table.get("sheet"):
+        return f"{table['sheet']} {table.get('cell_range') or ''}".strip()
+    return _text(document.get("file_name")) or document["id"]
 
 
 def entity_embedding_text(name, entity_type, description):
