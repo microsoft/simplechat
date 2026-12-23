@@ -180,8 +180,8 @@ WORKFLOW_WEB_TASK_KINDS = ('web_search', 'url_fetch')
 # handle map can resolve a handle to a workflow.
 WORKFLOW_RUNS_MAX_PER_PLAN = 3
 WORKFLOW_HANDLE_PATTERN = '^[a-z][a-z0-9_-]{0,63}$'
-# How many saved workflows one compose step may name in its "workflows" argument: the most the
-# planner's workflows catalog lists (functions_orchestration_workflow_context.CATALOG_MAX_WORKFLOWS).
+# How many saved workflows one compose step may name in its "workflows" argument. Each is read
+# whole, with its tasks' instructions, so this stays the 20 it was before the catalog listed every one.
 COMPOSE_WORKFLOWS_ARGUMENT = 'workflows'
 # What an answer does with the result of the one saved workflow it waited for (from 1.0.331).
 COMPOSE_RUN_RESULT_ARGUMENT = 'saved_run_result'
@@ -375,8 +375,9 @@ def _graph_query_request_gate(settings, context):
 def _workflow_request_gate(settings, context):
     """Whether this request may propose a personal workflow.
 
-    It needs the workflow planning context stored with the turn: a private conversation, a user
-    below the per-user cap, and catalogs that were read successfully. A context that is missing or
+    It needs the workflow planning context stored with the turn: a private conversation and
+    catalogs that were read successfully. A user at the per-user cap may still be offered a change
+    to a workflow this conversation created (from 1.0.377). A context that is missing or
     cannot be checked makes proposals unavailable for this request only; unlike the gates above it
     never raises, so a workflow problem never stops the rest of a plan.
     """

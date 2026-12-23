@@ -2,6 +2,23 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.377)**
+
+#### Bug Fixes
+
+*   **The Workflow Limit Stops Only New Workflows**
+    *   A person at the limit on workflows created from chat can again change a workflow made in that conversation, and can run and read the results of the ones they have. Only creating another is refused.
+    *   The refusal now says how many are used of how many allowed, and what to do: delete one, or ask an administrator to raise the limit. The answer, the proposal card and a refused save say the same thing.
+    *   Chat no longer asks for a schedule, or whether to create a workflow, when the limit was reached while it was planning.
+    *   (Ref: `functions_orchestration_workflow_availability.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflows.py`, `WorkflowProposalCard.tsx`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
+*   **Chat Sees Every Saved Workflow**
+    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
+    *   Running one workflow no longer pushes another out of the list.
+    *   Chat can wait for the result of quick workflows past the first 20 in the list, while their descriptions fit the size limit.
+    *   A card that proposes changes to a workflow now shows the new name when the change renames it.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
 ### **(v1.0.373)**
 
 #### New Features
@@ -28,6 +45,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Knowledge Graph Assignment Lists in the Classic Admin Page**
     *   The Manage buttons appear only while the switches that make their lists count are on, and a search needs two characters instead of returning an empty list.
     *   (Ref: `knowledge-graph.html`, `admin_settings.js`, `test_admin_knowledge_graph_classic.py`)
+
+### **(v1.0.371)**
+
+#### Bug Fixes
+
+*   **Agents Answer Questions About a Whole Table**
+    *   Asking an agent to analyze a small table could return only a line saying a background job had started, in place of the answer the agent had written. A table of up to 500 rows is now read and answered in the reply. The existing inline row and batch limits decide.
+    *   When a larger table or a requested file does start a background job, its status follows the reply instead of replacing it. With several jobs, each one names its file.
+    *   A follow-up question no longer treats a table left to a background job as already read, which could make the agent ask for a document the conversation already had.
+    *   (Ref: `functions_tabular_generated_outputs.py`, `functions_mixed_source_orchestration.py`, `route_backend_chats.py`, `test_agent_table_answer_kept.py`, `AGENT_TABLE_ANSWER_KEPT_FIX.md`)
 
 ### **(v1.0.363)**
 
@@ -116,6 +143,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The containers are created at the next start of the app, or by the Bicep, Terraform and Azure CLI deployers. A deployment that uses managed identity needs the permission to create containers that earlier releases already asked for.
     *   The `simplechat-graph-index` AI Search index has a schema file, and the admin check, fix and create index actions accept it. It is not created unless an admin asks for it.
     *   (Ref: `functions_knowledge_graph_store.py`, `config.py`, `route_backend_settings.py`, `functions_embedding_profile.py`, `ai_search-index-graph.json`, `cosmosDb.bicep`, `main.tf`, `deploy-simplechat.ps1`, `test_knowledge_graph_store.py`, `test_knowledge_graph_index_schema.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.344)**
+
+#### New Features
+
+*   **Suggested Follow-up Questions and Memory Suggestions**
+    *   After each answer in a private conversation, up to four suggested next questions appear under the latest answer, in V2 and classic. Selecting one sends it at once. Questions drawn from saved memories carry a bookmark, and orchestrated answers also use the plan and the steps that ran.
+    *   The same after-answer step handles memory, in chat and in orchestration. Asking to remember, change or forget something saves the change at once and shows it under the answer with **Undo**. Details the assistant notices without being asked are offered with **Save**, **Edit** and **Not now**, and are saved only on **Save**. The step sees the saved memories, so a repeat or a contradiction updates the existing entry instead of adding another.
+    *   Orchestrated answers now save memories, once per run, and a turn writes memory changes to the scope it read from. Workflow runs and plan replays get neither, because nobody typed their request. Shared conversations get neither suggestions nor memory changes.
+    *   Admins control both features under Chat Experience (`enable_suggested_follow_ups`, `enable_memory_suggestions`), and users can turn either off for themselves, in their preferences or straight from the chat with **Turn off suggestions** and **Don't suggest memories**. Turning one off also hides suggestions left under earlier answers. The step adds one model call per answered turn, counted in the turn's token usage.
+    *   The fixed phrase list that triggered memory saves and the classic follow-up text parsing with its countdown are removed.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `chat-messages.js`, `test_turn_follow_through.py`, `SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md`)
 
 ### **(v1.0.337)**
 

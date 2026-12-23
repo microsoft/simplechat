@@ -584,6 +584,9 @@ def register_route_backend_users(bp):
                     'aiNoticeDismissal',
                     'sidebarToggleStyle', 'sidebarMenuState', 'fontSizePreference',
                     'conversationContentsDrawerEnabled',
+                    # Suggested follow-up questions and memory suggestions under answers
+                    # (functions_turn_follow_through).
+                    'suggestedFollowUpsEnabled', 'memorySuggestionsEnabled',
                     # Conversation list display, used by the V2 interface
                     'showConversationWorkspaceTags',
                     # V2 shell preferences. Deliberately namespaced rather than reusing
@@ -712,6 +715,12 @@ def register_route_backend_users(bp):
                 if "conversationContentsDrawerEnabled" in settings_to_update:
                     if not isinstance(settings_to_update["conversationContentsDrawerEnabled"], bool):
                         return jsonify({"error": "Invalid conversation contents drawer preference"}), 400
+
+                for follow_through_key in ("suggestedFollowUpsEnabled", "memorySuggestionsEnabled"):
+                    if follow_through_key in settings_to_update and not isinstance(
+                        settings_to_update[follow_through_key], bool
+                    ):
+                        return jsonify({"error": f"Invalid {follow_through_key} preference"}), 400
 
                 # Default diagram and chart colours end up in inline styles and in mermaid's
                 # theme configuration in the browser, so they are normalized to a single

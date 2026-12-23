@@ -50,6 +50,10 @@ export interface UserSettings {
     conversationContentsDrawerEnabled?: boolean;
     /** Whether the user's own workspace has a knowledge graph. Has no effect unless administrators allow it. */
     knowledge_graph_enabled?: boolean;
+    /** Suggested next questions under the latest answer. Absent means on. */
+    suggestedFollowUpsEnabled?: boolean;
+    /** Offers to save details from a chat to memory. Absent means on; nothing saves without Save. */
+    memorySuggestionsEnabled?: boolean;
     /**
      * Whether the conversation list labels group, public and shared conversations.
      *
@@ -236,6 +240,9 @@ export const WRITABLE_USER_SETTING_KEYS = [
     'desktopNotificationsEnabled',
     'conversationContentsDrawerEnabled',
     'knowledge_graph_enabled',
+    // Suggestions after each answer: follow-up questions and memory offers.
+    'suggestedFollowUpsEnabled',
+    'memorySuggestionsEnabled',
     'showConversationWorkspaceTags',
     'v2RailCollapsed',
     'v2ChatWidth',

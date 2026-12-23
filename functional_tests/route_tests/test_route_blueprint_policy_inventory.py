@@ -120,6 +120,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_settings": ("login_required",),
     "backend_speech": ("login_required", "user_required"),
     "backend_thoughts": ("login_required", "user_required"),
+    "backend_follow_through": ("login_required", "user_required"),
     "backend_tts": ("login_required", "user_required"),
     "backend_user_agreement": ("login_required", "user_required"),
     "backend_users": ("login_required", "user_required"),

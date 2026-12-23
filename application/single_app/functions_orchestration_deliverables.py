@@ -87,6 +87,7 @@ from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, InputBinding, ResultContractError, output_name,
 )
 from functions_orchestration_visuals import collect_run_charts, place_chart_blocks
+from functions_orchestration_workflow_availability import stored_workflow_finding, workflow_finding_text
 
 
 KIND_ANSWER = 'answer'
@@ -165,7 +166,7 @@ WORKFLOW_UNAVAILABLE_REASONS = {
         'Workflows can be proposed only in your own conversations, not in shared ones.'
     ),
     'workflow_quota_reached': (
-        'You have reached the limit of workflows created from chat. Delete one in Workflows to make room.'
+        'The limit on workflows created from chat is reached. Delete one in Workflows to make room.'
     ),
     'workflow_context_unavailable': 'Workflow details could not be loaded for this request. Try again later.',
     'workflow_draft_invalid': (
@@ -215,7 +216,8 @@ _KIND_LABELS = {
 _FIELDS = frozenset({
     'id', 'kind', 'format', 'item', 'requested', 'quantity', 'description', 'status', 'unavailable_reason',
 })
-_SERVER_FIELDS = frozenset({'implicit', 'unavailable_message'})
+# ``unavailable_finding`` is the typed finding a workflow limit was decided by (from 1.0.377).
+_SERVER_FIELDS = frozenset({'implicit', 'unavailable_message', 'unavailable_finding'})
 _RESULT_KIND_FOR_SOURCE = {
     'records': 'records-v1', 'text': 'text-v1', 'markdown': 'markdown-v1',
     'structured_value': 'structured-v1',
@@ -292,10 +294,22 @@ def _compose_reason(unavailable):
     return 'capability_not_enabled_for_orchestration'
 
 
-def _workflow_availability(available, unavailable):
-    """Whether this caller's plan can propose a workflow, or the closed reason it cannot."""
+def workflow_limit_entry(finding):
+    """The availability of a new workflow the per-user limit refuses, with its typed finding (from 1.0.377)."""
+    return {**_unavailable(finding['code']), 'message': workflow_finding_text(finding), 'finding': finding}
+
+
+def _workflow_availability(available, unavailable, create_finding=None):
+    """Whether this caller's plan can propose a workflow, or the closed reason it cannot.
+
+    ``create_finding`` is the finding that refuses a new workflow. A proposal stays available, for a
+    change to a workflow of this conversation; ``operations.create`` says a new one is not.
+    """
     if CAPABILITY_WORKFLOW_PROPOSE in available:
-        return _available(produced_by=[CAPABILITY_WORKFLOW_PROPOSE], max_per_plan=MAX_WORKFLOWS_PER_PLAN)
+        entry = _available(produced_by=[CAPABILITY_WORKFLOW_PROPOSE], max_per_plan=MAX_WORKFLOWS_PER_PLAN)
+        if create_finding is not None:
+            entry['operations'] = {'create': workflow_limit_entry(create_finding)}
+        return entry
     reason = unavailable.get(CAPABILITY_WORKFLOW_PROPOSE)
     if reason == 'not_enabled_for_orchestration':
         return _unavailable('capability_not_enabled_for_orchestration')
@@ -359,7 +373,7 @@ def _image_options(capabilities):
 
 
 def build_deliverable_availability(
-    settings, *, capabilities, unavailable=None, export_catalog=None, actions=None,
+    settings, *, capabilities, unavailable=None, export_catalog=None, actions=None, workflow_create_finding=None,
 ):
     """What this caller's plan can deliver, by kind and file format, and why not when not.
 
@@ -367,6 +381,7 @@ def build_deliverable_availability(
     call that decides what the planner may use, so the two can never disagree. A supplied
     ``export_catalog`` is the admitted format catalog; ``None`` means the shared one. ``actions``
     are the actions the planner is shown; with ``None`` no ``approval_item`` is described.
+    ``workflow_create_finding`` is the finding that refuses a new workflow for this user, if any.
     """
     # Export declarations are read only when a dependency plan is being described.
     from functions_generated_export_registry import get_generated_file_export_catalog
@@ -535,7 +550,7 @@ def build_deliverable_availability(
     # The workflow kind, its reasons, and how to plan one exist only while an administrator has
     # turned workflow proposals on; otherwise the planner is told exactly what it was before.
     if settings.get(WORKFLOW_PROPOSALS_SETTING) is True:
-        truth[KIND_WORKFLOW] = _workflow_availability(available, unavailable)
+        truth[KIND_WORKFLOW] = _workflow_availability(available, unavailable, workflow_create_finding)
         unavailable_reasons.update(WORKFLOW_UNAVAILABLE_REASONS)
         if truth[KIND_WORKFLOW]['status'] == 'available':
             facts.append(
@@ -656,6 +671,11 @@ def _verdict(availability, deliverable, *, planned_images=0, planned_workflows=0
         # Like the image budget: only once the plan already proposes as many workflows as allowed.
         if deliverable['status'] == STATUS_UNAVAILABLE and planned_workflows >= MAX_WORKFLOWS_PER_PLAN:
             return 'workflow_one_per_request'
+        # A proposal may still change a saved workflow, but not create one. The step's own check
+        # refuses a planned one that would create (from 1.0.377).
+        create = (entry.get('operations') or {}).get('create')
+        if deliverable['status'] == STATUS_UNAVAILABLE and create is not None:
+            return create['reason']
         return None
     entry = availability[kind]
     return entry.get('reason') if entry['status'] != 'available' else None
@@ -683,7 +703,16 @@ def _kinds_listed(kinds):
     return f"{', '.join(kinds[:-1])}, or {kinds[-1]}"
 
 
-def _parse_deliverables(raw, workflow_allowed=False, approval_allowed=False):
+def _workflow_limit_finding(availability, deliverable):
+    """The finding behind an unavailable workflow deliverable's limit reason, from the server's truth."""
+    if deliverable['kind'] != KIND_WORKFLOW:
+        return None
+    entry = availability.get(KIND_WORKFLOW) or {}
+    entry = (entry.get('operations') or {}).get('create') or entry
+    return entry.get('finding') if entry.get('reason') == deliverable['unavailable_reason'] else None
+
+
+def _parse_deliverables(raw, workflow_allowed=False, approval_allowed=False, strict=False):
     if raw is None:
         return []
     if type(raw) is not list:
@@ -822,6 +851,11 @@ def _parse_deliverables(raw, workflow_allowed=False, approval_allowed=False):
                 )
             deliverable['unavailable_reason'] = reason
             deliverable['unavailable_message'] = message
+            finding = stored_workflow_finding(entry.get('unavailable_finding')) if kind == KIND_WORKFLOW else None
+            if finding is not None and finding['code'] == reason and not strict:
+                # A stored plan keeps the finding it was made with; a planner's reply never gives one.
+                deliverable['unavailable_finding'] = finding
+                deliverable['unavailable_message'] = workflow_finding_text(finding)
         elif reason not in (None, ''):
             raise DeliverableError(
                 f'Planned deliverable "{identifier}" cannot have an unavailable_reason.',
@@ -1229,7 +1263,9 @@ def compile_deliverables(
     """
     workflow_allowed = availability is None or KIND_WORKFLOW in availability
     approval_allowed = availability is None or KIND_APPROVAL_ITEM in availability
-    deliverables = _parse_deliverables(raw_deliverables, workflow_allowed, approval_allowed)
+    deliverables = _parse_deliverables(
+        raw_deliverables, workflow_allowed, approval_allowed, strict=availability is not None,
+    )
     final_step, final_is_existing = _final_step_id(final_response)
     strict = availability is not None
     for step in steps:
@@ -1356,6 +1392,12 @@ def compile_deliverables(
                     'remainder unavailable with its reason.', rule='insufficient_producers',
                 )
         elif strict:
+            finding = _workflow_limit_finding(availability, deliverable)
+            if finding is not None:
+                # The numbers the limit was decided on, kept with the plan for the reply's note.
+                deliverable.update(
+                    unavailable_finding=finding, unavailable_message=workflow_finding_text(finding),
+                )
             if verdict is None:
                 raise DeliverableError(
                     f'The server can produce {_label(deliverable)}. Plan it with a capable step '
@@ -1480,6 +1522,9 @@ def proposed_workflow_reports(step, workflow_proposals):
         report = {'description': entry['description'], 'status': outcome['status']}
         if outcome['status'] == PROPOSAL_OUTCOME_UNAVAILABLE:
             report.update(reason=outcome['reason'], reason_text=outcome['reason_text'])
+            if outcome.get('finding'):
+                # The typed limit finding with its numbers: what the answer states and is checked against.
+                report['finding'] = deepcopy(outcome['finding'])
             if outcome.get('missing_actions'):
                 report['missing_actions'] = list(outcome['missing_actions'])
         reports.append(report)
@@ -1862,8 +1907,11 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
         # Each note adds its own period after the description.
         description = _safe_markdown_text(deliverable.get('description')).rstrip('.').rstrip()
         if deliverable.get('status') == STATUS_UNAVAILABLE:
-            reason = deliverable.get('unavailable_reason')
-            lines.append(f'- Not available: {description}. {_unavailable_text(reason)}'.rstrip())
+            finding = stored_workflow_finding(deliverable.get('unavailable_finding'))
+            text = workflow_finding_text(finding) if finding is not None else _unavailable_text(
+                deliverable.get('unavailable_reason'),
+            )
+            lines.append(f'- Not available: {description}. {text}'.rstrip())
             continue
         producers = [step for step in steps.values() if deliverable['id'] in (step.get('delivers') or ())]
         if producers and not any(step.get('enabled', True) for step in producers):
