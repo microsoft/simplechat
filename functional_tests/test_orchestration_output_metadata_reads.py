@@ -46,7 +46,7 @@ def test_raw_metadata_permission_faults_are_operational(lifecycle, monkeypatch, 
             world.service.read(completed["output_id"])
         elif surface == "history":
             with world.app.test_request_context():
-                world.modules.sources.sanitize_generated_artifact_history(history, "owner")
+                world.modules.history.sanitize_generated_artifact_history(history, "owner")
         else:
             getattr(world.service, surface)("run-1")
     after = persistence_snapshot(world)

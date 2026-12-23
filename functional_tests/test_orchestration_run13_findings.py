@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.48
+Version: 1.0.329
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -185,7 +185,9 @@ def test_a_plan_over_its_budget_is_told_the_counts(runtime):
     assert first != second, "a plan that came back smaller is a new finding, so planning goes on"
     schema = _read("application", "single_app", "functions_orchestration_schema.py")
     assert schema.count("'steps_in_the_plan': len(raw_steps)") == 1
-    assert schema.count("'documents_the_step_names'") == 2
+    # From 1.0.158 a step over its document limit is told the names too. From 1.0.208 that is one
+    # refusal, whether or not hand-off is offered, and a calculation has no document count.
+    assert schema.count("'documents_the_step_names'") == 1
 
 
 def test_an_expression_that_names_an_undefined_field_says_which(runtime):
@@ -246,13 +248,14 @@ def test_a_row_that_cannot_be_evaluated_says_its_rule(runtime):
 
 def test_a_query_that_names_no_column_has_its_own_code(runtime, monkeypatch):
     import functions_native_tabular_compute as compute
+    import functions_native_tabular_compute_callback as callback
 
     def unknown_name(*_args):
         raise NameError("name 'exception_flag' is not defined")
 
-    monkeypatch.setattr(compute, "_pin_native_source", unknown_name)
+    monkeypatch.setattr(callback, "_pin_native_source", unknown_name)
     with pytest.raises(compute.NativeTabularComputeError) as raised:
-        compute._prepare_native_source(None, {}, {}, "user")
+        callback._prepare_native_source(None, {}, {}, "user")
     assert raised.value.code == "native_compute_query_name_unknown"
     assert "exception_flag" not in str(raised.value)
     bridge = _read("application", "single_app", "functions_orchestration_native_results.py")
@@ -299,11 +302,11 @@ def test_the_check_is_told_what_other_steps_deliver(runtime):
     assert composition._step_scope(steps[0], alone) == {}
     source = _read("application", "single_app", "functions_orchestration_composition.py")
     assert "**_step_scope(step, context)," in source
-    assert "IMAGE_REPRESENTATION if tokens_read else IMAGE_PLACED_REPRESENTATION" in source
-    assert "holds no image token" in composition.IMAGE_PLACED_REPRESENTATION
-    # From 1.0.8, under the claim check, the check reads an image token where its author wrote
-    # it, as it reads a chart token (loop proposal, item 51), and is told that the server places
-    # the image after it.
+    assert "{'image_representation': IMAGE_REPRESENTATION} if images else {}" in source
+    assert not hasattr(composition, "IMAGE_PLACED_REPRESENTATION")
+    # From 1.0.8 the check reads an image token where its author wrote it, as it reads a chart
+    # token (loop proposal, item 51), and is told that the server places the image after it.
+    # From 1.0.201 there is no other check, which read the images placed.
     assert "the token its author wrote" in composition.IMAGE_REPRESENTATION
 
 
@@ -371,9 +374,10 @@ def test_an_action_call_is_recorded_and_never_changes_its_result(runtime, monkey
         )
 
     call({"success": True, "rows": []})
+    # Errors as a plugin returns them, typed as failed calls (from 1.0.329).
     call({"success": False, "error": "x", "error_type": "invalid_argument", "argument": "parameter",
-          "code": "parameter_name_not_qualified"})
-    call({"success": False, "error": "x", "error_type": "Not A Token"}, name="Some Model Text")
+          "code": "parameter_name_not_qualified", "outcome": "failed"})
+    call({"success": False, "error": "x", "error_type": "Not A Token", "outcome": "failed"}, name="Some Model Text")
     assert [extra["function_outcome"] for _, extra in logged] == ["returned", "error", "error"]
     assert logged[0][1]["function_name"] == "list_parameter_history" and logged[0][1]["plugin_type"] == "yamcs"
     assert logged[2][1]["function_name"] is None and logged[2][1]["action_error_type"] is None
@@ -435,7 +439,8 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     ]}}]
     described = []
 
-    def detail(run, given, documents):
+    # From 1.0.224 the describer is also given the answers that read each result.
+    def detail(run, given, documents, shown_in=None):
         described.append((run["id"], documents))
         return {"produced_by": "document_search", "native_section": "comments", "output_name": "prepared",
                 "item_count": 3}
@@ -456,7 +461,11 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     editing = _read("application", "single_app", "functions_orchestration_plan_editing.py")
     assert "planner_context['retained_result_details'] = facts.get('details') or {}" in editing
     route = _read("application", "single_app", "route_backend_orchestration.py")
-    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 2
+    # The plan revision after a failed attempt (_revise_failed_plan), the person's revision of a
+    # plan (orchestration_revise_plan) and, from 1.0.145, the planner's decision about a gap an
+    # answer states (_decide_gap), and from 1.0.177 the check of that revised plan
+    # (validate_edited_plan), so an edited plan counts the documents behind earlier results.
+    assert route.count("result_alias_facts=_result_alias_facts(conversation_id, user_id),") == 4
 
 
 def test_an_input_whose_producer_is_not_found_says_what_it_named():
@@ -476,13 +485,13 @@ def test_one_run_of_a_program_is_timed():
 # --- an action that only reads may run again ------------------------------------------------
 
 def test_read_only_is_the_actions_own_type_never_the_plans_word(runtime):
-    from functions_action_manifest import READ_ONLY_ACTION_TYPES, action_type_is_read_only
+    from functions_action_manifest import READ_ONLY_ACTION_TYPES, action_is_read_only
 
-    assert action_type_is_read_only({"type": "yamcs"}) and action_type_is_read_only({"type": " Yamcs "})
-    assert action_type_is_read_only({"metadata": {"type": "yamcs"}})
+    assert action_is_read_only({"type": "yamcs"}) and action_is_read_only({"type": " Yamcs "})
+    assert action_is_read_only({"metadata": {"type": "yamcs"}})
     for other in ({"type": "msgraph"}, {"type": "openapi"}, {"type": "snowflake"}, {"type": ""}, {}, None, "yamcs",
                   {"type": "servicenow", "execution_intent": "gather", "read_only": True}):
-        assert action_type_is_read_only(other) is False, other
+        assert action_is_read_only(other) is False, other
     assert READ_ONLY_ACTION_TYPES == frozenset({"yamcs", "documentsearch", "documentsearchplugin", "search"}), (
         "a type is added only after its plugin is read"
     )
@@ -502,8 +511,9 @@ def test_the_executor_records_a_step_of_a_read_only_action(runtime):
     acting = types.SimpleNamespace(run_id="run-1", read_only_action_steps=set())
     record = executor._step_record(acting, step, 0, "running", {}, "2026-12-03T18:32:41Z", None, 0)
     assert "action_read_only" not in record and record["effects_uncertain"] is True
-    adapters = _read("application", "single_app", "functions_orchestration_adapters.py")
-    assert "if action_type_is_read_only(selected):" in adapters
+    # Read from the action's stored record, where the action is run (from 1.0.249).
+    actions = _read("application", "single_app", "functions_orchestration_actions.py")
+    assert "if on_read_only is not None and action_is_read_only(manifest):" in actions
 
 
 def test_a_read_only_action_runs_again_without_confirmation(runtime):
@@ -547,13 +557,20 @@ def test_a_read_only_action_runs_again_without_confirmation(runtime):
 def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     import functions_orchestration_actions as actions
 
-    failed = actions._function_result_failed
-    assert failed({"success": False, "error": "x"}) and failed({"error": "blocked"})
-    assert failed('{"success": false, "error": "x"}')
+    def failed(value):
+        return actions._function_result_outcome(value) == "failed"
+
+    # An error a plugin returns is typed a failed call (from 1.0.329); a result no plugin typed is
+    # the service's own data, whatever its keys.
+    assert failed({"success": False, "error": "x", "outcome": "failed"}) and failed({"error": "blocked", "outcome": "failed"})
+    assert failed('{"success": false, "error": "x", "outcome": "failed"}')
+    assert not failed({"success": False, "error": "x"})
     assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
     assert not failed("plain text") and not failed(None) and not failed(["x"])
     source = _read("application", "single_app", "functions_orchestration_actions.py")
-    assert "if not m365_step and all(_function_result_failed(output) for output in outputs):" in source
+    assert "not m365_step and CALL_RETURNED not in outcomes and CALL_NOT_FOUND not in outcomes" in source
+    # Only a step that made no call, because its person did not give a value, is left out (from 1.0.269).
+    assert "and (outcomes or not not_given)" in source
     assert "rule='function_results_all_errors'," in source
 
 

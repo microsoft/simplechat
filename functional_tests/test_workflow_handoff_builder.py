@@ -2,7 +2,7 @@
 # test_workflow_handoff_builder.py
 """
 Functional test for the workflow hand-off builder and hand-off drafts.
-Version: 0.261.557
+Version: 1.0.333
 Implemented in: 0.261.250
 
 This test ensures that a one-time workflow handed off from chat orchestration:
@@ -158,8 +158,15 @@ RECORDS_SCHEMA = {"type": "array", "items": {"type": "object"}}
 # Schema recaptured in 0.261.557 for one deliberate change: the optional task m365_sources list
 # (workflow tasks read Microsoft 365 without an agent). With that property removed the schema
 # digest is the previous value; the payload, validation and dry-run digests are unchanged.
+# Schema recaptured in 1.0.320 for one deliberate change: the optional task web_access list (a
+# workflow proposed in chat can read the web). With that property removed the schema digest is the
+# previous value, 77272282...; the payload, validation and dry-run digests are unchanged.
+# Schema recaptured in 1.0.333 for one deliberate change: the alert condition variant
+# record_value (a workflow alert compares a calculated record). With that variant removed the
+# schema digest is the previous value, f5fd3c00...; the payload, validation and dry-run digests
+# are unchanged.
 PHASE4_DIGESTS = {
-    "schema": "77272282597a4723c09b5a9960501eb78f7c4921dd9c5de66c533baf74647c39",
+    "schema": "40aa0e5ebbd93bcfb906f99cc04d12b6e28a31fc188d00ee87797eece9f6cfa2",
     "payload_email": "44aced826054039a54ae63588ef6f1a4b5d22447a80d26c2af0f7cfb891739fc",
     "payload_review": "1f93a59c2c6870eaad04a324b4b86262c0f0da6eea745b5a91835b7d0bb73531",
     "validate": "36537c8af7af0882ab7615b0e1014b5eca1181235af439c919ebf7692993197f",
@@ -1167,7 +1174,8 @@ def test_the_hand_off_schema_is_closed_and_separate(harness):
     _same(again["$id"], "urn:simplechat:workflow-handoff-blueprint:1", "the hand-off schema id")
     _same(again["title"], "Workflow hand-off blueprint", "a copy of the hand-off schema")
     _require(again["additionalProperties"] is False, "The hand-off schema must be closed.")
-    _same(sorted(again["properties"]), ["description", "loop", "name", "tasks"], "the hand-off fields")
+    # outputs, the files a hand-off makes, from 1.0.210.
+    _same(sorted(again["properties"]), ["description", "loop", "name", "outputs", "tasks"], "the hand-off fields")
     _require("loop" not in phase4["properties"], "The Phase 4 schema must not gain a loop.")
 
 

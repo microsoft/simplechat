@@ -3,6 +3,8 @@
 import logging
 
 from config import *
+from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
+from flask import jsonify, request
 from functions_authentication import *
 from functions_governance import ensure_governance_access
 from functions_group import (
@@ -49,6 +51,7 @@ from functions_model_endpoint_validation import (
     validate_custom_model_endpoints,
     validate_model_endpoint_routing,
 )
+from functions_speech_capabilities import AZURE_SPEECH_PROVIDER, azure_speech_model_suggestions
 from functions_settings import *
 from foundry_agent_runtime import FOUNDRY_DELEGATED_AUTH_REQUIRED_MESSAGE, FoundryAgentUserAuthenticationRequired, list_foundry_agents_from_endpoint, list_foundry_workflows_from_endpoint, list_new_foundry_agents_from_endpoint, resolve_foundry_project_base, resolve_foundry_project_api_version, build_project_credential, resolve_authority
 from functions_appinsights import log_event
@@ -80,6 +83,15 @@ import uuid
 from model_endpoint_ca_bundles import CABundleError
 from functions_genai_mil import fetch_genai_mil_models
 from model_endpoint_profiles import GENAI_MIL_PROFILE, GenAIMilRequestError, get_custom_endpoint_profile
+
+
+# Names other modules take from this one, through `from route_backend_models import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_models",
+]
 
 
 def _get_configured_models(settings, setting_key):
@@ -600,6 +612,14 @@ def register_route_backend_models(bp):
                     "Model discovery is not available for Custom endpoints. Add models manually.",
                     400,
                 )
+
+            if provider == AZURE_SPEECH_PROVIDER:
+                # MAI models are chosen per request on the Speech resource, not deployed, so the
+                # connection offers the known MAI models rather than listing deployments.
+                mapped = azure_speech_model_suggestions()
+                for model in mapped:
+                    model["capability_status"] = describe_model_capabilities(model, provider, endpoint=data)
+                return jsonify({"models": mapped})
 
             if provider in ("aifoundry", "new_foundry"):
                 endpoint = connection.get("endpoint")

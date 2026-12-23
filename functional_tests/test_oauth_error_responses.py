@@ -118,8 +118,8 @@ def callbacks():
             "functions_m365_request_resume",
             get_m365_chat_request=Mock(side_effect=AssertionError("Profile sign-in must not resume a request.")),
         ),
-        "functions_m365_runtime": route_fixtures.module_stub(
-            "functions_m365_runtime",
+        "functions_m365_workflow_access": route_fixtures.module_stub(
+            "functions_m365_workflow_access",
             _conversation_access=Mock(side_effect=AssertionError("Profile sign-in must not resume a conversation.")),
         ),
     }

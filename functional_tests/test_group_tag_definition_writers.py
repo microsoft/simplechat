@@ -1,7 +1,7 @@
 # test_group_tag_definition_writers.py
 """
 Functional test for the group tag definition writers on the etag guard.
-Version: 0.261.268
+Version: 1.0.304
 Implemented in: 0.261.160
 Updated in: 0.261.268 (renames update each document once; search chunks sync in the background)
 
@@ -58,7 +58,7 @@ ROUTE_MODULE_LEVEL = {
 }
 ROUTE_NESTED = {"api_create_group_tag", "api_update_group_tag", "api_delete_group_tag"}
 DOCUMENT_DEFINITIONS = {
-    "TAG_COLOR_PATTERN", "normalize_tag", "validate_tags", "normalize_tag_color", "get_safe_tag_color",
+    "TAG_COLOR_PATTERN", "validate_tags", "normalize_tag_color", "get_safe_tag_color",
     "validate_tag_color", "get_default_tag_color", "_GroupTagDefinitionPresent", "get_or_create_tag_definition",
 }
 
@@ -109,11 +109,13 @@ def tag_environment():
             "re": re, "datetime": datetime, "timezone": timezone, "logging": logging,
             "log_event": env.log_event, "cosmos_groups_container": env.groups,
         }
+        # normalize_tag lives below functions_documents (import layering part C).
+        exec(compile(source_definitions("functions_document_tag_filters.py", {"normalize_tag"}),
+                     "functions_document_tag_filters.py", "exec"), document_namespace)
         exec(compile(source_definitions("functions_documents.py", DOCUMENT_DEFINITIONS), "functions_documents.py", "exec"),
              document_namespace)
         documents_module = refusing_module_stub(
             "functions_documents.py", "functions_documents",
-            normalize_tag=document_namespace["normalize_tag"],
             validate_tags=document_namespace["validate_tags"],
             validate_tag_color=document_namespace["validate_tag_color"],
             update_document=documents.update_document,

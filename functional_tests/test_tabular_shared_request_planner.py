@@ -16,13 +16,14 @@ import traceback
 import types
 import importlib
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_ROOT = os.path.join(REPO_ROOT, "application", "single_app")
 SETTINGS_FILE = os.path.join(APP_ROOT, "functions_settings.py")
-CHAT_ROUTE = os.path.join(APP_ROOT, "route_backend_chats.py")
+CHAT_ROUTE = CHAT_SOURCES
 if APP_ROOT not in sys.path:
     sys.path.insert(0, APP_ROOT)
 
@@ -49,6 +50,7 @@ def install_lightweight_planner_dependency_stubs():
 
 install_lightweight_planner_dependency_stubs()
 
+from functions_tabular_parity_contract import build_tabular_parity_planner_result  # noqa: E402
 from functions_tabular_orchestration import (  # noqa: E402
     TABULAR_EXECUTION_CONTRACT_COMBINED,
     TABULAR_EXECUTION_CONTRACT_FOREGROUND_AGGREGATE,
@@ -471,7 +473,7 @@ def test_backend_rollout_settings_are_not_frontend_visible():
 def test_active_facade_can_use_existing_direct_preflight_adapter():
     print("Testing active facade direct preflight adapter...")
     tabular_analysis = importlib.import_module("functions_tabular_analysis")
-    original_loader = tabular_analysis._load_chat_helper
+    original_loader = tabular_analysis._load_tabular_helper
     calls = []
 
     def fake_direct_preflight(**kwargs):
@@ -483,7 +485,7 @@ def test_active_facade_can_use_existing_direct_preflight_adapter():
         }
 
     try:
-        tabular_analysis._load_chat_helper = lambda helper_name: fake_direct_preflight
+        tabular_analysis._load_tabular_helper = lambda helper_name: fake_direct_preflight
         result = tabular_analysis.orchestrate_tabular_request(
             "Analyze every row and create a CSV file with one output row per source row.",
             [build_context()],
@@ -497,7 +499,7 @@ def test_active_facade_can_use_existing_direct_preflight_adapter():
             gpt_model="gpt-4o",
         )
     finally:
-        tabular_analysis._load_chat_helper = original_loader
+        tabular_analysis._load_tabular_helper = original_loader
 
     assert_equal(len(calls), 1, "direct preflight adapter call count")
     assert_equal(calls[0]["user_id"], "user-1", "adapter user id")
@@ -509,7 +511,7 @@ def test_active_facade_can_use_existing_direct_preflight_adapter():
 
 def test_direct_preflight_uses_planner_action_mode_for_parity_events():
     print("Testing route-neutral direct preflight telemetry mode...")
-    route_source = read_text(CHAT_ROUTE)
+    route_source = CHAT_ROUTE.read_text(encoding="utf-8")
     module_tree = ast.parse(route_source, filename=CHAT_ROUTE)
     function_node = next(
         node for node in module_tree.body
@@ -519,6 +521,7 @@ def test_direct_preflight_uses_planner_action_mode_for_parity_events():
     parity_modes = []
     namespace = {
         "classify_tabular_parity_request": lambda prompt: {"execution_contract": "combined"},
+        "build_tabular_parity_planner_result": build_tabular_parity_planner_result,
         "emit_tabular_parity_event": lambda settings, event_name, mode, **kwargs: parity_modes.append(mode),
         "_build_direct_tabular_generated_output_source": lambda *args, **kwargs: None,
         "ACTION_BACKGROUND_RUN": __import__("functions_request_intent").ACTION_BACKGROUND_RUN,

@@ -1,5 +1,5 @@
 // test_v2_page_session_and_run_restore.mjs
-// Version: 1.0.82
+// Version: 1.0.175
 // Implemented in: 1.0.82
 // Executes the real V2 stores, API client and run restore code for test run 18's page findings.
 //
@@ -219,7 +219,7 @@ test('a run restored from the tab\'s storage also follows the next attempt the s
 });
 
 const GAP_MESSAGE = 'The answer was prepared, and it says that part of what was asked is not in what was '
-    + 'gathered. Another search or read may find it. Retry delivers the answer as it stands.';
+    + 'gathered. Another search or read may find it.';
 
 test('while the server gathers more by itself, the reply says so and offers no Retry', () => {
     // Test run 18A: the first attempt ended `answer_states_gap`, and the reply offered Retry while

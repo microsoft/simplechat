@@ -27,6 +27,7 @@ MODEL_ENDPOINT_IDENTITY_HEADER_SETTING_KEYS = (
 )
 
 _HEADER_NAME_PATTERN = re.compile(r"^[A-Za-z0-9!#$%&'*+\-.^_`|~]{1,128}$")
+_TENANT_ID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")
 _RESERVED_HEADER_NAMES = {
     "accept",
     "anthropic-version",
@@ -95,7 +96,12 @@ def normalize_model_endpoint_identity_header_override(value: Any) -> Dict[str, s
 
 
 def resolve_model_endpoint_identity_context(identity_context: Any = None) -> Dict[str, str]:
-    """Resolve user identity values from the request session and explicit context."""
+    """Resolve user identity values from the request session and explicit context.
+
+    Work that runs without a signed-in session, such as a workflow or document processing,
+    states only the user id. Its tenant is the one this deployment signs users in to, so that
+    the value is the one the same user's signed-in requests send.
+    """
     context: Dict[str, str] = {}
     if has_request_context():
         session_user = session.get("user") if isinstance(session.get("user"), dict) else {}
@@ -105,6 +111,9 @@ def resolve_model_endpoint_identity_context(identity_context: Any = None) -> Dic
         _merge_identity_context(context, identity_context, override=False)
     elif identity_context not in (None, ""):
         _set_if_present(context, "user_oid", identity_context, override=False)
+
+    if context.get("user_oid"):
+        _set_if_present(context, "tenant_id", _get_deployment_tenant_id(), override=False)
 
     return context
 
@@ -195,6 +204,16 @@ def _get_fallback_hmac_secret() -> str:
     if has_app_context():
         return str(current_app.config.get("SECRET_KEY") or "")
     return str(os.environ.get("SECRET_KEY") or "")
+
+
+def _get_deployment_tenant_id() -> str:
+    """Return the tenant this deployment signs users in to, or empty when it names no single one.
+
+    A multi-tenant authority (``common``, ``organizations``) or a domain name is not the tenant
+    id a user's token carries, so it is never used as one.
+    """
+    tenant_id = str(os.environ.get("TENANT_ID") or "").strip()
+    return tenant_id if _TENANT_ID_PATTERN.fullmatch(tenant_id) else ""
 
 
 def _merge_identity_context(target: Dict[str, str], source: Dict[str, Any], *, override: bool) -> None:

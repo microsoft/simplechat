@@ -1,7 +1,7 @@
 # test_workflow_delete_recovery_routes.py
 """
 Functional tests for retryable workflow deletion and cancellation conflicts.
-Version: 0.261.305
+Version: 1.0.235
 Implemented in: 0.261.305
 
 Execute the real personal/group route bodies and cancellation helper over
@@ -26,6 +26,7 @@ from functions_workflow_result_store import (
 )
 from test_workflow_cancellation import (
     ROUTES_FILE,
+    RUNTIME_CONTRACT_FILE,
     RUNTIME_STORE_FILE,
     _load_cancellation_route_helpers,
     _load_nodes,
@@ -50,9 +51,10 @@ def recovery_routes():
     cancel_durable = Mock(return_value={"workflow": workflow, "run": run})
     deletion_log = Mock()
     events = Mock()
-    runtime = _load_nodes(
-        RUNTIME_STORE_FILE, class_names=("WorkflowRuntimeConflict", "RuntimeUnavailable"),
-    )
+    runtime = {
+        **_load_nodes(RUNTIME_CONTRACT_FILE, class_names=("WorkflowRuntimeConflict",)),
+        **_load_nodes(RUNTIME_STORE_FILE, class_names=("RuntimeUnavailable",)),
+    }
     helpers = _load_cancellation_route_helpers(namespace={
         **runtime, "cancel_durable_workflow_run": cancel_durable,
     })

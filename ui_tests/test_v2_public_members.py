@@ -5,6 +5,10 @@ Version: 0.261.448
 Implemented in: 0.261.179
 An owner or admin keeps Members in a locked, inactive or unrecognized-status workspace, with adding,
 importing and role changes withheld and explained: 0.261.448
+Updated for the current overview counts: 1.0.336 (the overview reads the Members count with one
+page_size=1 request, never the member list itself).
+Request-list checks wait for the read the member list starts, and a change made elsewhere
+after loading waits for the page to show what the test uses next: 1.0.336
 
 Exercises the real Members section -- the shared, scope-driven section (`MembersSection.tsx`) given
 the public scope by `PublicMembersSection.tsx` -- in its public "Manage" group, against closed
@@ -201,7 +205,13 @@ def test_members_is_a_section_of_the_one_workspace_navigation(public_members_ui)
     expect(page.get_by_role("heading", name="Manage", exact=True)).to_be_visible()
     expect(page.get_by_role("link").filter(
         has_text="Who manages this workspace, their roles, and who is asking to help.")).to_be_visible()
-    assert not ui.membership_requests(), "The overview must not read the member list."
+    # The overview shows the Members count, read as a one-row page; it never reads the list itself.
+    overview_reads = ui.membership_requests()
+    assert all(
+        entry.method == "GET" and entry.path.endswith("/membership/members")
+        and entry.query.get("page_size") == ["1"]
+        for entry in overview_reads
+    ), f"The overview must read only the Members count, not the member list: {overview_reads}"
     nav.get_by_role("link", name="Members", exact=True).click()
     expect(page).to_have_url(f"{ORIGIN}/v2/public/{WORKSPACE}/members")
     expect(page.get_by_role("heading", name="Members", exact=True)).to_be_visible()
@@ -226,6 +236,8 @@ def test_a_stray_segment_on_members_opens_the_section(public_members_ui):
 def test_the_owner_gets_every_control_the_hints_offer(public_members_ui):
     ui, page = public_members_ui, public_members_ui.page
     open_members(ui)
+    # The requests list is read once the member list has said the owner may review them.
+    wait_until(ui, lambda: calls(ui, "GET", MEMBERS_PATH) and calls(ui, "GET", REQUESTS_PATH))
     [listing] = calls(ui, "GET", MEMBERS_PATH)
     assert listing.query == {"page": ["1"], "page_size": ["20"]}
     assert calls(ui, "GET", REQUESTS_PATH), "The owner reviews requests, so the list is read."
@@ -471,6 +483,8 @@ def test_add_refusals_about_the_person_keep_the_dialog_open(public_members_ui):
 def test_a_workspace_locked_after_loading_closes_the_add_dialog(public_members_ui):
     ui, page = public_members_ui, public_members_ui.page
     open_members(ui)
+    # Locked only once the page has loaded and offers Add member.
+    expect(page.get_by_role("button", name="Add member", exact=True)).to_be_visible()
     ui.set_status(WORKSPACE, "locked")
     add_person(ui, "Nora", "Nora Newcomer")
     expect(dialog(ui, "Add a member")).to_have_count(0)
@@ -673,8 +687,11 @@ def test_a_request_already_handled_is_not_a_failure(public_members_ui):
     """`no_pending_request` -- someone else decided it, or an earlier approve's answer was lost."""
     ui = public_members_ui
     open_members(ui)
+    approve = request_row(ui, "Priya Pending").get_by_role("button", name="Approve Priya Pending", exact=True)
+    # Someone else decides only after this page has listed the request.
+    expect(approve).to_be_visible()
     ui.approve_elsewhere(WORKSPACE, PRIYA["userId"])
-    request_row(ui, "Priya Pending").get_by_role("button", name="Approve Priya Pending", exact=True).click()
+    approve.click()
     expect(status_text(ui, "Priya Pending's request was already handled.")).to_be_visible()
     expect(ui.page.get_by_role("alert")).to_have_count(0)
     expect(request_row(ui, "Priya Pending")).to_have_count(0)
@@ -700,6 +717,10 @@ def test_losing_management_mid_session_refuses_and_refreshes_the_hints(public_me
     ui, page = public_members_ui, public_members_ui.page
     ui.set_viewer_role(WORKSPACE, "Admin")
     open_members(ui)
+    # Demoted only once the page has listed the member it then removes and has finished re-checking
+    # access after loading, so the removal below is what finds the change.
+    expect(page.get_by_text("Refreshing workspace access...", exact=True)).to_have_count(0)
+    expect(row(ui, "Maya Manager").get_by_role("button", name="Remove Maya Manager", exact=True)).to_be_enabled()
     ui.set_member_role(WORKSPACE, OWNER_ID, "DocumentManager")
     row(ui, "Maya Manager").get_by_role("button", name="Remove Maya Manager", exact=True).click()
     dialog(ui, "Remove Maya Manager?").get_by_role("button", name="Remove member", exact=True).click()

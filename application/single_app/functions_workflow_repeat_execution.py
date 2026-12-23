@@ -5,7 +5,7 @@ import json
 from copy import deepcopy
 
 from functions_analysis_access import AnalysisResultUnavailable
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_workflow_collections import COLLECTION_MATERIALIZATION_BYTES
 from functions_workflow_execution import WorkflowSuspended
 from functions_workflow_flow import evaluate_predicate
@@ -14,11 +14,10 @@ from functions_workflow_node_results import (
     WorkflowLineageAuthorization, authorize_workflow_node_result_read, load_node_result,
     load_workflow_node_input, result_selectors,
 )
-from functions_workflow_repeat_state import (
-    _plain_receipt, load_repeat_admission, load_repeat_head, log_repeat_event,
-    prepare_repeat_state, repeat_identity, repeat_summary,
-)
-from functions_workflow_results import WorkflowResultNotReadyError, workflow_result_summary
+from functions_workflow_repeat_state import _plain_receipt, log_repeat_event, prepare_repeat_state, repeat_summary
+from functions_workflow_repeat_proofs import load_repeat_admission, load_repeat_head, repeat_identity
+from functions_workflow_results import workflow_result_summary
+from functions_workflow_result_sections import WorkflowResultNotReadyError
 
 
 def _boundary_payload(execution, node, region_id, identity, **fields):

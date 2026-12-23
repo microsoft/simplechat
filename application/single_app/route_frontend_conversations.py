@@ -7,6 +7,8 @@ import requests
 from flask import Response, jsonify, redirect, render_template, request
 
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from flask import url_for
 from collaboration_models import is_shared_conversation_backing
 from functions_appinsights import log_event
 from functions_chat_content_checks import strip_private_chat_checks
@@ -40,6 +42,15 @@ from functions_message_artifacts import (
     hydrate_agent_citations_from_artifacts,
 )
 from swagger_wrapper import swagger_route, get_auth_security
+
+
+# Names other modules take from this one, through `from route_frontend_conversations import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_conversations",
+]
 
 
 def _authorize_frontend_personal_conversation_access(user_id, conversation_id):

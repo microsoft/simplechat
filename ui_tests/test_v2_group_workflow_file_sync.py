@@ -1,9 +1,11 @@
 # test_v2_group_workflow_file_sync.py
 """
 UI tests for group workflow File Sync triggers, stored alerts and approvals in native V2.
-Version: 0.261.271
+Version: 1.0.296
 Implemented in: 0.261.141
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Updated for the task builder, where a task's document action is edited, and the phone's sections button: 1.0.336
+The phone path opens the sections menu once the group's route has rendered: 1.0.336
 
 These tests use the real V2 SPA bundle with the closed workflow fixture. The fixture answers the
 group File Sync source list with the real `_serialize_workflow_file_sync_source`, and validates
@@ -50,6 +52,7 @@ from ui_tests.fixtures.workflow_editor import (  # noqa: E402
     workflow_record,
     workflow_ui,  # noqa: F401
 )
+from ui_tests.fixtures.workflow_task_builder import close_builder, step_named  # noqa: E402
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     CREATE_WORKFLOW,
     create_workflow,
@@ -136,6 +139,24 @@ def monitored_workflow(identifier=MONITOR_ID, **overrides):
         ],
         **overrides,
     )
+
+
+def select_group(ui, group_id):
+    """Reach the group's workflows. On a phone the workspace sections sit behind a button."""
+    if ui.page.viewport_size["width"] >= 768:
+        ui.select_group(group_id)
+        return
+    selector = ui.page.get_by_label("Group workspace", exact=True)
+    selector.select_option(group_id)
+    expect(ui.page).to_have_url(re.compile(rf"/v2/groups/{re.escape(group_id)}(?:/[^?]+)?(?:\?.*)?$"))
+    expect(selector).to_be_enabled()
+    # The closed menu is hidden, so find it by id rather than by its role.
+    sections = ui.page.locator("#workspace-section-navigation")
+    workflows = sections.get_by_role("link", name="Workflows", exact=True, include_hidden=True)
+    # The menu closes when the group's route renders; its section links mark that render.
+    expect(workflows).to_be_attached()
+    ui.page.get_by_role("button", name="Workspace sections", exact=True).click()
+    workflows.click()
 
 
 def open_group_workflows(ui):
@@ -255,14 +276,16 @@ def test_editing_an_existing_file_sync_workflow_round_trips_every_modelled_famil
         expect(preserved).not_to_contain_text(authored_or_summarized)
     # A truly unknown legacy key is still listed as preserved-only.
     expect(preserved).to_contain_text("alert settings")
-    page.get_by_text("Runner, inputs, references and outputs", exact=True).first.click()
-    expect(labelled(page, "Document action").first).to_have_value("analyze")
+    # A task's settings are edited in the task builder, one step at a time (1.0.278).
+    summarize = step_named(page, "Summarize changes").open()
+    expect(summarize.get_by_label(re.compile(r"^Document action(?:\s*\*)?\s*$")).first).to_have_value("analyze")
     changed_files_note = page.get_by_text(
         "No evidence is selected, so this task analyzes the files each File Sync run changed.", exact=True,
     )
     expect(changed_files_note).to_be_visible()
     missing_evidence = page.get_by_text("Select at least one evidence document for this document action.", exact=True)
     expect(missing_evidence).to_have_count(0)
+    close_builder(page)
 
     labelled(page, "Description").first.fill("Summarize and flag risky changes.")
     page.get_by_role("button", name="Save workflow", exact=True).click()
@@ -290,9 +313,10 @@ def test_editing_an_existing_file_sync_workflow_round_trips_every_modelled_famil
     changed_files.uncheck(force=True)
     # Without changed files as targets, the server would refuse an Analyze task with no documents.
     expect(page.get_by_role("status").filter(has_text="Summarize changes needs selected evidence for Analyze.")).to_be_visible()
-    page.get_by_text("Runner, inputs, references and outputs", exact=True).first.click()
+    step_named(page, "Summarize changes").open()
     expect(missing_evidence).to_be_visible()
     expect(changed_files_note).to_have_count(0)
+    close_builder(page)
     writes_before = len(ui.workflow_writes)
     page.get_by_role("button", name="Save workflow", exact=True).click()
     expect(page.get_by_role("alert").filter(has_text="Summarize changes needs selected evidence for Analyze.")).to_be_visible()
@@ -455,7 +479,7 @@ def test_managers_edit_stored_alerts_natively_with_no_classic_link(workflow_ui):
     expect(rules).to_have_count(2)
     expect(alerts.get_by_role("heading", name="Rule 1: Files changed", exact=True)).to_be_visible()
     expect(alerts.get_by_label("Alert rule 2 task", exact=True)).to_have_value("summarize")
-    expect(alerts.get_by_label("If a model evaluated condition cannot be judged", exact=True)).to_have_count(0)
+    expect(alerts.get_by_label("If a condition cannot be checked", exact=True)).to_have_count(0)
     dialog.get_by_role("button", name="Cancel", exact=True).click()
     expect(dialog).to_have_count(0)
 
@@ -498,7 +522,7 @@ def test_group_durable_run_approval_decides_through_the_group_route(workflow_ui)
     ), scope_type="group")
     open_group_workflows(ui)
     runs = open_workflow_runs(page, "Group review workflow")
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     expect(page.get_by_text("Approval is required before the group task starts.", exact=True)).to_be_visible()
     page.get_by_role("button", name="Approve task", exact=True).click()
     expect(page.get_by_text("queued", exact=True).first).to_be_visible()
@@ -519,7 +543,7 @@ def test_file_sync_and_alert_sections_fit_desktop_and_mobile(workflow_ui, theme,
     ui, page = workflow_ui, workflow_ui.page
     ui.group_workflows[GROUP_ID][MONITOR_ID] = monitored_workflow()
     ui.open("/groups", theme=theme, width=width, height=height)
-    ui.select_group(GROUP_ID)
+    select_group(ui, GROUP_ID)
     edit_workflow(page, "Monitor finance drops")
     file_sync = page.get_by_role("region", name="File Sync")
     alerts = page.get_by_role("region", name="Alerts")
@@ -528,9 +552,13 @@ def test_file_sync_and_alert_sections_fit_desktop_and_mobile(workflow_ui, theme,
     expect(page.get_by_label("Continue the workflow", exact=True)).to_be_visible()
     alerts.scroll_into_view_if_needed()
     expect(page.get_by_role("list", name="Alert rules", exact=True).get_by_role("listitem")).to_have_count(2)
-    # Visually hidden text, such as the File Sync sources legend, is clipped by design.
+    # Visually hidden text, such as the File Sync sources legend, is clipped by design, and so is a
+    # task builder box's one-line label that carries its whole text in its title, such as the Start
+    # box's "Monitor File Sync every 45 minutes" on the workflow page's canvas.
     clipped = page.evaluate("""() => [...document.querySelectorAll('[data-workflow-editor-page] *')]
         .filter((element) => !element.closest('.sr-only'))
+        .filter((element) => !(element.closest('.react-flow__node') && element.classList.contains('truncate')
+            && element.getAttribute('title') === element.textContent))
         .filter((element) => element.scrollWidth > element.clientWidth + 1 && getComputedStyle(element).overflowX !== 'visible')
         .map((element) => element.tagName)""")
     assert clipped == [], clipped

@@ -2,8 +2,10 @@
 # test_agent_paths_run17.py
 """
 Functional test for the run 17 agent-path fixes.
-Version: 1.0.59
+Version: 1.0.332
 Implemented in: 1.0.59
+The continued reply reads the turn's earlier outputs from: 1.0.194
+The continued reply owes the files of the turn's request-intent record from: 1.0.332
 
 This test ensures that:
 - an agent's turn context states its scope as typed data: its description, the actions
@@ -35,6 +37,7 @@ from agent_interaction_contracts import (  # noqa: E402
     AGENT_EMPTY_REPLY_NO_FILE_NOTE, AGENT_EMPTY_REPLY_NOTE, REPLY_NO_FILE_NOTE,
 )
 from functions_generated_file_exports import has_generated_file_output  # noqa: E402
+import functions_request_intent as request_intent  # noqa: E402
 from action_runtime_contracts import register_action_plugin  # noqa: E402
 from functions_action_manifest import bind_action_origin  # noqa: E402
 from functions_agent_turn_scope import describe_agent_scope  # noqa: E402
@@ -165,6 +168,8 @@ def test_chat_route_passes_the_agent_scope_to_the_context():
 def _finalizer(generated=None, assistant_file=None, owed="csv", background="", withheld=False):
     calls = []
     namespace = {
+        "deepcopy": __import__("copy").deepcopy,
+        "get_tabular_generated_output_run_status": lambda user_id, run_id: None,
         "AGENT_EMPTY_REPLY_NOTE": AGENT_EMPTY_REPLY_NOTE,
         "AGENT_EMPTY_REPLY_NO_FILE_NOTE": AGENT_EMPTY_REPLY_NO_FILE_NOTE,
         "REPLY_NO_FILE_NOTE": REPLY_NO_FILE_NOTE,
@@ -172,7 +177,9 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
         "action_withheld": lambda message, action, conversation_id=None: withheld,
         "has_generated_file_output": has_generated_file_output,
         "XsdGeneratedOutputValidationError": type("XsdGeneratedOutputValidationError", (ValueError,), {}),
-        "_resolve_generated_file_guidance_format": lambda message, conversation_id, user_id: owed,
+        "restore_request_intent": request_intent.restore_request_intent,
+        "bind_request_intent": lambda record, conversation_id=None: record,
+        "owed_files": request_intent.owed_files,
         "maybe_create_generated_file_output": lambda **kwargs: calls.append(("file", kwargs)) or generated,
         "maybe_create_assistant_file_generated_output": (
             lambda **kwargs: calls.append(("assistant_file", kwargs)) or assistant_file
@@ -187,15 +194,26 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
     # The owed-file outcome and its note (from 1.0.90) run with the finalizer.
     names = {
         "finalize_resumed_agent_reply", "_build_assistant_file_output_handoff",
-        "resolve_owed_file_outcome", "note_owed_file_not_made",
+        "resolve_owed_file_outcome", "note_owed_file_not_made", "publish_owed_files", "owed_files_not_made",
         "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
+        # The turn's own earlier outputs, re-read when the turn resumes (from 1.0.194).
+        "_current_turn_outputs", "note_tabular_background_work",
     }
     nodes = [node for node in tree.body if (isinstance(node, ast.FunctionDef) and node.name in names) or (
         isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets)
     )]
-    assert len(nodes) == 8
+    assert len(nodes) == 12
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
-    return namespace["finalize_resumed_agent_reply"], calls
+    # The turn's request-intent record as the question kept it (from 1.0.332): the files owed.
+    saved = {
+        "contract_version": request_intent.REQUEST_INTENT_CONTRACT_VERSION, "status": "answered",
+        "files": [{"format": owed, "format_named": True}] if owed else [],
+        "permissions": {"file_export": "allowed" if owed else "withheld", "background_run": "withheld"},
+    }
+
+    def finalize(**kwargs):
+        return namespace["finalize_resumed_agent_reply"](**{"request_intent": saved, **kwargs})
+    return finalize, calls
 
 
 def test_a_continued_csv_request_ends_with_the_file():
@@ -206,12 +224,19 @@ def test_a_continued_csv_request_ends_with_the_file():
                         user_id="owner", agent_citations=citations)
     # The same publication as a first reply, with the turn's own request and citations.
     assert calls[0][0] == "file" and calls[0][1]["user_question"] == "Put the exceptions in a CSV."
-    assert calls[0][1]["function_results"] is citations
+    assert calls[0][1]["output_format"] == "csv"
+    assert calls[0][1]["function_results"] == citations
+    # The earlier turns' results the first part of the turn kept follow this turn's (1.0.319).
+    earlier = [{"function_name": "list_alarms", "earlier_turn": 2}]
+    finalize(user_message="Put the exceptions in a CSV.", reply="", conversation_id="c1",
+             user_id="owner", agent_citations=citations, earlier_turn_results=earlier)
+    assert calls[-1][1]["function_results"] == [*citations, *earlier]
     assert '"exceptions.csv"' in finished["content"] and "CSV" in finished["content"]
     assert finished["metadata"]["generated_tabular_outputs"] == [csv_file]
     assert finished["metadata"]["agent_reply_outcome"] == {
         "reply_written": False, "owed_file_format": "csv", "file_created": True, "file_pending": False,
-        "file_failure_reported": False, "file_export_withheld": False,
+        "file_failure_reported": False,
+        "files": [{"format": "csv", "file_created": True, "file_pending": False, "file_failure_reported": False}],
     }
     # A written reply is kept beside the file.
     finish_written, _ = _finalizer(generated=csv_file)

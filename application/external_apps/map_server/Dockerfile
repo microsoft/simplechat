@@ -4,7 +4,7 @@
 ARG UID=65532
 ARG GID=65532
 
-FROM mcr.microsoft.com/azurelinux/base/python:3.12.16-1-azl3.0.20261028@sha256:71a1f5a1821f4c56e45aff52e792ed6c0500631e201cfc140c4c9d22886b29f9 AS builder
+FROM mcr.microsoft.com/azurelinux/base/python:3.12.16-2-azl3.0.20261207@sha256:1c2474330800aa8e2d29a823d4efbf55100360284a5823dd5fd74a14c10d6c37 AS builder
 
 ARG UID
 ARG GID
@@ -27,7 +27,7 @@ WORKDIR /app
 COPY application/external_apps/map_server/requirements.txt /tmp/requirements.txt
 RUN python3 -m pip install --no-cache-dir -r /tmp/requirements.txt
 
-FROM mcr.microsoft.com/azurelinux/distroless/python:3.12.16-1-azl3.0.20261028@sha256:10bcfa3c563fd05f9b11495551bd36bfe919b4a2f32b68388e1c393bbeea64ac
+FROM mcr.microsoft.com/azurelinux/distroless/python:3.12.16-2-azl3.0.20261207@sha256:013fde72e8189adae8ac62c70df9eda754ff4c6ee7923b98e5089f925760377e
 
 ARG UID
 ARG GID

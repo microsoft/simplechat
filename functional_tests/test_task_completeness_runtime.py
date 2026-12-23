@@ -1,7 +1,7 @@
 # test_task_completeness_runtime.py
 """Real-module verification, correction, result eligibility and durable storage.
 
-Version: 1.0.128
+Version: 1.0.201
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418
 Same-route capability-aware JSON verification added in: 0.261.430
 Responses transport timeout regression added in: 0.261.434
@@ -9,6 +9,8 @@ Incomplete-correction retention coverage added in: 0.261.445
 Corrections reply as {"candidate": text}, and a retained final report the check leaves with
 deliverable findings is delivered with its caveat: 1.0.51
 The check waits out a provider limit within the shared wait budget: 1.0.128
+The answer checked claim by claim, the only check, its calls answered by the claim check
+stand-in; what the check made on the whole answer withheld is delivered with its note: 1.0.201
 """
 
 import importlib
@@ -28,24 +30,71 @@ from openai import (
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_orchestration_reason_render_pipeline import narrative_io  # noqa: F401
-from functions_task_completeness import NARRATIVE_OBLIGATIONS, UNMET_NOTE_HEADING
+from functions_task_completeness import UNMET_NOTE_HEADING
+from test_support.claim_check_stand_in import call_stage, reply_to_completion
 from test_support.orchestration_harness_execution import (
     CompletionClient, compose_step, decoded_frames, input_binding, render_step,
 )
 
+# A reply that is not a report of the check's call: asked again once, then the check is unavailable.
+NOT_A_REPORT = "Not a report"
+# What a workflow task's tool returned, which the claim check reads as the evidence its claims rest on.
+FACTS = {"status": "Evaluation", "proposal_due": "2027-02-15", "response_days": 15}
 
-def report(status, quote="Evaluation", refs=None):
-    return json.dumps({"requirements": [{
-        "id": "details", "requirement": "Include status, proposal deadline and response days.",
-        "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
-        "evidence_refs": refs or [], "answer_quote": quote if status == "satisfied" else "",
-        "aspect": "content",
-    }]})
+
+def with_evidence(result, facts=FACTS):
+    """A workflow task's result with the tool result its answer was written from."""
+    return {**result, "agent_citations": [{
+        "function_result": facts, "_verification_evidence": facts, "evidence_truncated": False, "success": True,
+    }]}
+
+
+def supported_only(*texts):
+    """A claim verdict for the stand-in: a claim is supported only when its text is one of ``texts``."""
+    return lambda claim: "supports" if claim["text"] in texts else "silent"
+
+
+def checks_then(replies, *, first_verdict="silent"):
+    """A workflow model: the check's calls answered by the stand-in, the first check finding no
+    support for any claim (``first_verdict``) and every later one supporting each, and every
+    other call answered from ``replies`` in order. Returns the completion and its calls."""
+    replies, calls, evidence = iter(replies), [], []
+
+    def completion(**kwargs):
+        calls.append(kwargs)
+        stage = call_stage(kwargs)
+        if stage == "completeness_claim_evidence":
+            evidence.append(kwargs)
+        content = reply_to_completion(
+            kwargs, verdict=first_verdict if len(evidence) <= 1 else "supports",
+        ) if stage else next(replies)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))], usage=None)
+
+    return completion, calls
+
+
+def responses_messages(body):
+    """A Responses API request's input as chat messages, for the stand-in."""
+    messages = []
+    for entry in body.get("input") or ():
+        content = entry.get("content")
+        if isinstance(content, list):
+            content = "".join(part.get("text") or "" for part in content if isinstance(part, dict))
+        messages.append({"role": entry.get("role"), "content": content})
+    if body.get("instructions"):
+        messages.insert(0, {"role": "system", "content": body["instructions"]})
+    return messages
 
 
 def corrected(text):
     """A correction's reply: the corrected answer as the value of its one key (from 1.0.51)."""
     return json.dumps({"candidate": text})
+
+
+def sourced(step):
+    """An answer step written from its sources only: a claim nothing supports is a finding."""
+    step["arguments"]["knowledge_basis"] = "sources"
+    return step
 
 
 def stored_steps(harness):
@@ -65,7 +114,7 @@ def test_real_workflow_verifier_selects_supported_json_without_replaying_produce
 
     def completion(**kwargs):
         calls.append(kwargs)
-        content = '{"requirements":[],"unexpected":true}' if malformed else report("satisfied")
+        content = NOT_A_REPORT if malformed else reply_to_completion(kwargs)
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))], usage=None)
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
@@ -80,7 +129,7 @@ def test_real_workflow_verifier_selects_supported_json_without_replaying_produce
     monkeypatch.setattr(runner, "_execute_workflow_dispatch", lambda *args, **kwargs: pytest.fail("Do not replay the producer"))
     workflow = {"id": "wf", "user_id": "owner", "definition_version": 2}
     task = {"id": "task", "type": "instructions", "instructions": "Include the evaluation facts.", "output_contract": {"kind": "text"}}
-    result = {"reply": "Evaluation: proposal deadline and response days retained."}
+    result = with_evidence({"reply": "Evaluation: proposal deadline and response days retained."})
     envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
     updated, checked = runner._check_workflow_completeness(
         result, envelope, workflow=workflow, task=task, settings={},
@@ -88,11 +137,15 @@ def test_real_workflow_verifier_selects_supported_json_without_replaying_produce
     )
     assert updated["reply"] == result["reply"]
     if malformed:
-        assert checked["task_completeness"]["status"] in ("incomplete", "verification_unavailable")
-        assert 1 <= len(calls) <= 2
+        assert checked["task_completeness"]["status"] == "verification_unavailable"
+        # The first call of the check and its one repair.
+        assert len(calls) == 2
     else:
         assert checked["task_completeness"]["status"] == "complete"
-        assert len(calls) == 1
+        # Claim by claim (from 1.0.201): the requested items, the labels and the evidence.
+        assert [call_stage(call) for call in calls] == [
+            "completeness_claim_items", "completeness_claim_labels", "completeness_claim_evidence",
+        ]
     assert all(call["model"] == "claude" and "tools" not in call for call in calls)
     assert all(("response_format" in call) is native_json for call in calls)
     assert client._simplechat_route_policy["operation_url"] == route["operation_url"]
@@ -128,8 +181,13 @@ def test_workflow_responses_review_preserves_route_timeout_and_closed_schema(
     def handle(request):
         body = json.loads(request.content)
         requests.append((request, body))
+        schema_format = (body.get("text") or {}).get("format") or {}
         content = answer if len(requests) == 1 else (
-            report("satisfied") if valid_report else '{"requirements":[],"unexpected":true}'
+            reply_to_completion({"messages": responses_messages(body), "response_format": {
+                "type": "json_schema", "json_schema": {
+                    "name": schema_format.get("name"), "schema": schema_format.get("schema"),
+                },
+            }}) if valid_report else NOT_A_REPORT
         )
         return httpx.Response(200, json={
             "id": f"response-{len(requests)}", "object": "response", "created_at": 1,
@@ -158,7 +216,7 @@ def test_workflow_responses_review_preserves_route_timeout_and_closed_schema(
             produced = client.chat.completions.create(
                 model=deployment, messages=[{"role": "user", "content": task["instructions"]}],
             )
-        result = {"reply": produced.choices[0].message.content}
+        result = with_evidence({"reply": produced.choices[0].message.content})
         envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
         updated, checked = runner._check_workflow_completeness(
             result, envelope, workflow=workflow, task=task, settings=settings,
@@ -168,7 +226,9 @@ def test_workflow_responses_review_preserves_route_timeout_and_closed_schema(
     assert updated["reply"] == answer
     expected_status = "complete" if valid_report else "verification_unavailable"
     assert checked["task_completeness"]["status"] == expected_status
-    assert len(requests) == (2 if valid_report else 3)
+    # The answer, then the check claim by claim (from 1.0.201): three calls, or one that is not a
+    # report and its one repair.
+    assert len(requests) == (4 if valid_report else 3)
     assert all(
         req.url.path == "/shared-foundry;rev=2/openai/v1/responses"
         and not req.url.query and body["model"] == model["modelName"]
@@ -194,9 +254,11 @@ def model_response(content, finish_reason):
 
 def test_default_on_composition_corrects_twice_with_persisted_final_assessment(harness):
     harness.settings.pop("enable_chat_orchestration_completeness_check")
-    harness.create([compose_step()], replies=[
-        "Evaluation", report("unsupported"), corrected("Evaluation, 15 days"), report("unsupported"),
-        corrected("Evaluation, 15 days, due 2027-02-15"), report("satisfied"),
+    final = "Evaluation, 15 days, due 2027-02-15"
+    # Only the last answer's claim is supported, so the check asks for two corrections.
+    harness.claim_verdict = supported_only(final)
+    harness.create([sourced(compose_step())], replies=[
+        "Evaluation", corrected("Evaluation, 15 days"), corrected(final),
     ], final_response=input_binding("prepare", "answer"))
     execution = harness.prepare()
     execution.execute()
@@ -205,7 +267,7 @@ def test_default_on_composition_corrects_twice_with_persisted_final_assessment(h
     rows = stored_steps(harness)
     assert rows[0]["task_completeness"]["corrections"] == 2
     assert rows[0]["task_completeness"]["checks"] == 3
-    assert len(harness.model_calls) == 6
+    assert len(harness.model_calls) == 3
     read_store = harness.recovery.checkpoint_store(
         saved, lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1"),
     )
@@ -213,73 +275,41 @@ def test_default_on_composition_corrects_twice_with_persisted_final_assessment(h
         "prepare", binding=execution.context.completeness_binding,
     )
     assert checkpoint["status"] == "complete"
-    assert checkpoint["candidate"] == "Evaluation, 15 days, due 2027-02-15"
+    assert checkpoint["candidate"] == final
     assert checkpoint["original"] == "Evaluation"
-    count = len(harness.model_calls)
+    count, checked = len(harness.model_calls), len(harness.claim_calls)
     harness.read()
     stored_steps(harness)
-    assert len(harness.model_calls) == count
+    assert (len(harness.model_calls), len(harness.claim_calls)) == (count, checked)
 
 
-def test_exhaustion_blocks_rendering_and_reports_a_safe_failure(harness):
+def test_exhaustion_delivers_the_answer_with_what_the_check_left(harness):
+    """Until 1.0.201 the check made on the whole answer failed the step once its corrections were
+    spent, and the file step was skipped. The claim check withholds nothing but a broken format or
+    a check that could not finish: the answer is delivered with its note, and the file is made."""
     harness.settings["enable_chat_orchestration_completeness_check"] = True
-    harness.create([compose_step(), render_step("save", "md")], replies=[
-        "Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
-        corrected("Evaluation final"), report("unsupported"),
-    ], final_response=input_binding("prepare", "answer"))
-    harness.prepare().execute()
-    saved = harness.read()
-    assert saved["status"] == "failed"
-    rows = stored_steps(harness)
-    assert rows[0]["failure"]["code"] == "completeness_incomplete"
-    assert rows[0]["task_completeness"]["corrections"] == 2
-    assert rows[1]["status"] == "skipped"
-    assert len(harness.model_calls) == 6
-
-
-def test_a_failed_answer_check_is_run_again_inside_the_same_run(harness):
-    harness.settings["enable_chat_orchestration_completeness_check"] = True
-    harness.settings["enable_chat_orchestration_reactive_loop"] = True
-    harness.create([compose_step()], replies=[
-        "Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
-        corrected("Evaluation final"), report("unsupported"),
-        # The recovery: the retained answer is checked again with a new allowance of corrections.
-        report("unsupported"), corrected("Evaluation, 15 days, due 2027-02-15"), report("satisfied"),
+    harness.claim_verdict = "silent"
+    harness.create([sourced(compose_step()), render_step("save", "md")], replies=[
+        "Evaluation", corrected("Evaluation first"), corrected("Evaluation final"),
     ], final_response=input_binding("prepare", "answer"))
     harness.prepare().execute()
     saved = harness.read()
     assert saved["status"] == "completed", saved.get("failure")
-    assert saved.get("attempt_index", 1) == 1 and not saved.get("retry_of_run_id")
-    # The answer was written once; everything after it is checking and correcting.
-    assert len(harness.model_calls) == 9
-    assert stored_steps(harness)[0]["status"] == "completed"
-
-
-def test_an_answer_that_still_fails_its_second_check_ends_the_run_once(harness):
-    harness.settings["enable_chat_orchestration_completeness_check"] = True
-    harness.settings["enable_chat_orchestration_reactive_loop"] = True
-    harness.create([compose_step()], replies=[
-        "Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
-        corrected("Evaluation final"), report("unsupported"),
-        report("unsupported"), corrected("Evaluation again"), report("unsupported"),
-        corrected("Evaluation last"), report("unsupported"),
-    ], final_response=input_binding("prepare", "answer"))
-    harness.prepare().execute()
-    saved = harness.read()
-    assert saved["status"] == "failed"
-    assert stored_steps(harness)[0]["failure"]["code"] == "completeness_incomplete"
-    # The same failure after its recovery is a stall: no third check.
-    assert len(harness.model_calls) == 11
+    rows = stored_steps(harness)
+    report = rows[0]["task_completeness"]
+    assert (report["status"], report["corrections"], report["delivered_with_gaps"]) == ("incomplete", 2, True)
+    assert rows[1]["status"] == "completed"
+    assert len(harness.model_calls) == 3
 
 
 def test_truncated_correction_does_not_replace_the_retained_candidate(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.settings["chat_orchestration_completeness_max_corrections"] = 1
+    harness.claim_verdict = "silent"
     harness.create(
-        [compose_step(), render_step("save", "md")],
+        [sourced(compose_step()), render_step("save", "md")],
         replies=[
             model_response("Evaluation", "stop"),
-            model_response(report("unsupported"), "stop"),
             model_response("Evaluation, incomplete ", "length"),
         ],
         final_response=input_binding("prepare", "answer"),
@@ -287,11 +317,15 @@ def test_truncated_correction_does_not_replace_the_retained_candidate(harness):
     execution = harness.prepare()
     execution.execute()
     saved = harness.read()
-    assert saved["status"] == "failed"
+    # The cut reply is not an answer: the retained one is kept, and under the claim check it is
+    # delivered with what the check left (until 1.0.201 the step failed and its file was skipped).
+    assert saved["status"] == "completed", saved.get("failure")
     rows = stored_steps(harness)
-    assert rows[0]["status"] == "failed"
-    assert rows[1]["status"] == "skipped"
-    assert len(harness.model_calls) == 3
+    assert rows[0]["status"] == "completed" and rows[0]["task_completeness"]["delivered_with_gaps"] is True
+    assert rows[1]["status"] == "completed"
+    assert len(harness.model_calls) == 2
+    content = harness.assistant_messages()[-1]["content"]
+    assert content.startswith("Evaluation") and "incomplete" not in content.split("\n")[0]
     read_store = harness.recovery.checkpoint_store(
         saved, lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1"),
     )
@@ -303,11 +337,12 @@ def test_truncated_correction_does_not_replace_the_retained_candidate(harness):
 
 def test_unavailable_checker_never_publishes_success(harness):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
-    harness.create([compose_step()], replies=["Evaluation", '{"requirements":[]}', '{"requirements":[]}'])
+    harness.create([compose_step()], replies=["Evaluation"], claim_replies=[NOT_A_REPORT, NOT_A_REPORT])
     harness.prepare().execute()
     assert harness.read()["status"] == "failed"
     assert stored_steps(harness)[0]["failure"]["code"] == "completeness_unavailable"
-    assert len(harness.model_calls) == 3
+    # The answer, then the check's first call and its one repair.
+    assert len(harness.model_calls) == 1 and len(harness.claim_calls) == 2
 
 
 SOURCE_MESSAGE = (
@@ -321,15 +356,9 @@ PREPARED_DRAFT = (
 )
 
 
-def draft_assessment():
-    return json.dumps({"requirements": {
-        identifier: {"status": "satisfied", "reason": "", "evidence_refs": ["user_provided_content"],
-                     "answer_quote": PREPARED_DRAFT, "aspect": "content"}
-        for identifier, _ in NARRATIVE_OBLIGATIONS
-    }})
-
-
-def create_context_draft(harness, replies, *, review="auto", intent="transform_supplied_text"):
+def create_context_draft(harness, replies, *, review="auto", intent="transform_supplied_text", check=()):
+    """The draft step of a request that supplies its own text. ``check`` replaces the check's
+    first replies; the stand-in answers the rest."""
     harness.settings["enable_chat_orchestration_completeness_check"] = True
     harness.turn["content"] = SOURCE_MESSAGE
     current = harness.messages.read_item(harness.turn["id"], harness.turn["conversation_id"])
@@ -343,16 +372,13 @@ def create_context_draft(harness, replies, *, review="auto", intent="transform_s
     )
     if intent is not None:
         step["arguments"]["content_intent"] = intent
-    harness.create([step], replies=replies, final_response=input_binding("prepare", "answer"))
+    harness.create([step], replies=replies, final_response=input_binding("prepare", "answer"), claim_replies=check)
     return step
 
 
-@pytest.mark.parametrize("checker_reply", [
-    "Not JSON", '{"requirements":{"personalized_check":{}}}', "",
-    APIConnectionError(request=httpx.Request("POST", "https://offline.invalid")),
-])
+@pytest.mark.parametrize("checker_reply", ["Not JSON", '{"items":{"personalized_check":{}}}'])
 def test_real_context_only_auto_delivers_retained_draft_after_checker_error(harness, checker_reply):
-    create_context_draft(harness, [PREPARED_DRAFT, checker_reply])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[checker_reply, checker_reply])
     execution = harness.prepare()
     frames = execution.execute()
     saved = harness.read()
@@ -361,31 +387,28 @@ def test_real_context_only_auto_delivers_retained_draft_after_checker_error(harn
     assert saved["status"] == "completed", saved.get("failure")
     final = decoded_frames(frames)[-1]
     assert final["full_content"] == messages[-1]["content"] == PREPARED_DRAFT
-    assert len(harness.model_calls) == 2 and harness.replies == []
+    assert len(harness.model_calls) == 1 and harness.replies == []
     checked = rows[0]["task_completeness"]
     assert checked["status"] == "complete" and checked["deterministic_status"] == "passed"
     assert checked["semantic_enabled"] is True and checked["stages"][-1]["status"] == "skipped"
     assert checked["evidence_basis"] == "user_message" and checked["corrections"] == 0
     assert checked["semantic_skip_reason"].startswith("completeness_")
-    payload = json.loads(harness.model_calls[1]["messages"][-1]["content"])
-    assert payload["evidence"]["user_provided_content"] == SOURCE_MESSAGE
-    assert payload["instruction"]["approved_request"] == SOURCE_MESSAGE
-    response_format = harness.model_calls[1]["response_format"]
-    assert response_format["type"] == "json_schema"
-    assert response_format["json_schema"]["schema"]["properties"]["requirements"]["required"] == [
-        identifier for identifier, _ in NARRATIVE_OBLIGATIONS
-    ]
+    # The check's first call lists what the person's own message asks for.
+    first = harness.claim_calls[0]
+    assert call_stage(first) == "completeness_claim_items"
+    assert first["response_format"]["json_schema"]["name"] == "requested_items"
+    assert "Please rewrite this as a polished note" in json.loads(first["messages"][-1]["content"])["request"]
     read_store = harness.recovery.checkpoint_store(
         saved, lambda: harness.bootstrap.read_owned_conversation("owner", "conversation-1"),
     )
     checkpoint = read_store.load_completeness("prepare", binding=execution.context.completeness_binding)
     assert checkpoint["candidate"] == PREPARED_DRAFT and checkpoint["original"] == PREPARED_DRAFT
     assert checkpoint["semantic_status"] == "skipped"
-    calls = len(harness.model_calls)
+    calls = (len(harness.model_calls), len(harness.claim_calls))
     reloaded = harness.read()
     rows_after_reload = stored_steps(harness)
     assert reloaded["status"] == "completed" and rows_after_reload[0]["task_completeness"] == checked
-    assert len(harness.model_calls) == calls
+    assert (len(harness.model_calls), len(harness.claim_calls)) == calls
 
 
 def rate_limited():
@@ -394,52 +417,74 @@ def rate_limited():
     ), body=None)
 
 
-def test_real_context_only_check_waits_out_a_limit_before_delivering_retained_draft(harness, monkeypatch):
+@pytest.mark.parametrize("checker_reply", [
+    "", APIConnectionError(request=httpx.Request("POST", "https://offline.invalid")),
+])
+def test_a_check_its_model_cannot_answer_leaves_the_draft_for_a_retry(harness, checker_reply):
+    """An empty reply or a lost connection is not a report the check could repair.
+
+    Under the check made on the whole answer, until 1.0.201, either skipped the check of a
+    supplied-text draft, which was delivered. The claim check's calls fail as every model call
+    does, so the step waits for a retry with the draft saved (as for chat since the claim check
+    became the default).
+    """
+    create_context_draft(harness, [PREPARED_DRAFT], check=[checker_reply, checker_reply])
+    harness.prepare().execute()
+    saved = harness.read()
+    rows = stored_steps(harness)
+    assert saved["status"] == "failed"
+    assert rows[0]["failure"]["code"] == "completeness_unavailable"
+    assert all(message.get("content") != PREPARED_DRAFT for message in harness.assistant_messages())
+    assert len(harness.model_calls) == 1
+
+
+def test_real_context_only_check_waits_out_a_limit_before_it_ends(harness, monkeypatch):
     # The check waits for a limit like every model call (from 1.0.128; before, the first 429
     # skipped it): a minute per limit while the waits fit in the budget. A limit that outlasts
-    # the budget skips the check, and the retained draft is delivered as before.
+    # the budget ends the check as unavailable; until 1.0.201 the check made on the whole answer
+    # was skipped then, and the retained draft delivered.
     waits = []
     monkeypatch.setattr(
-        "functions_orchestration_model_failures._wait_unless_cancelled",
+        "functions_provider_conditions._wait_unless_cancelled",
         lambda seconds, cancel_requested, **_: waits.append(seconds) or True,
     )
-    create_context_draft(harness, [PREPARED_DRAFT, rate_limited(), rate_limited(), rate_limited(), rate_limited()])
-    frames = harness.prepare().execute()
+    create_context_draft(harness, [PREPARED_DRAFT], check=[rate_limited(), rate_limited(), rate_limited(), rate_limited()])
+    harness.prepare().execute()
     saved = harness.read()
-    checked = stored_steps(harness)[0]["task_completeness"]
-    assert saved["status"] == "completed", saved.get("failure")
-    assert decoded_frames(frames)[-1]["full_content"] == PREPARED_DRAFT
-    assert waits == [60, 60, 60] and len(harness.model_calls) == 5 and harness.replies == []
-    assert checked["status"] == "complete" and checked["stages"][-1]["status"] == "skipped"
-    assert checked["semantic_skip_reason"].startswith("completeness_")
+    rows = stored_steps(harness)
+    assert saved["status"] == "failed"
+    assert rows[0]["failure"]["code"] == "completeness_unavailable"
+    assert waits == [60, 60, 60] and len(harness.model_calls) == 1 and harness.replies == []
+    assert len(harness.claim_calls) == 4
 
 
 def test_real_context_only_check_runs_after_a_limit_clears(harness, monkeypatch):
     waits = []
     monkeypatch.setattr(
-        "functions_orchestration_model_failures._wait_unless_cancelled",
+        "functions_provider_conditions._wait_unless_cancelled",
         lambda seconds, cancel_requested, **_: waits.append(seconds) or True,
     )
-    create_context_draft(harness, [PREPARED_DRAFT, rate_limited(), draft_assessment()])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[rate_limited()])
     harness.prepare().execute()
     saved = harness.read()
     checked = stored_steps(harness)[0]["task_completeness"]
     assert saved["status"] == "completed", saved.get("failure")
-    assert waits == [60] and len(harness.model_calls) == 3 and harness.replies == []
+    assert waits == [60] and len(harness.model_calls) == 1 and harness.replies == []
     assert checked["status"] == "complete" and checked["stages"][-1]["status"] != "skipped"
     assert "semantic_skip_reason" not in checked
-    assert harness.model_calls[1]["messages"] == harness.model_calls[2]["messages"]
+    # The call the limit met is made again as it was.
+    assert harness.claim_calls[0]["messages"] == harness.claim_calls[1]["messages"]
 
 
 @pytest.mark.parametrize("review,intent", [
     ("on", "transform_supplied_text"), ("auto", None), ("auto", "substantive"),
 ])
 def test_on_or_unproven_context_tasks_keep_the_review_failure_gate(harness, review, intent):
-    create_context_draft(harness, [PREPARED_DRAFT, "Not JSON", "Not JSON"], review=review, intent=intent)
+    create_context_draft(harness, [PREPARED_DRAFT], review=review, intent=intent, check=["Not JSON", "Not JSON"])
     harness.prepare().execute()
     saved = harness.read()
     rows = stored_steps(harness)
-    assert saved["status"] == "failed" and len(harness.model_calls) == 3
+    assert saved["status"] == "failed" and len(harness.model_calls) == 1
     assert rows[0]["failure"]["code"] == "completeness_unavailable"
     assert "semantic_skip_reason" not in rows[0]["task_completeness"]
 
@@ -451,27 +496,27 @@ def response_format_rejected():
 
 
 def test_schema_rejection_uses_same_closed_review_in_json_compatibility_mode(harness):
-    create_context_draft(harness, [PREPARED_DRAFT, response_format_rejected(), draft_assessment()])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[response_format_rejected()])
     harness.prepare().execute()
     saved = harness.read()
     rows = stored_steps(harness)
-    assert saved["status"] == "completed" and len(harness.model_calls) == 3
-    assert harness.model_calls[1]["response_format"]["type"] == "json_schema"
-    assert harness.model_calls[2]["response_format"] == {"type": "json_object"}
-    assert harness.model_calls[1]["messages"] == harness.model_calls[2]["messages"]
+    assert saved["status"] == "completed" and len(harness.model_calls) == 1
+    first, again = harness.claim_calls[:2]
+    assert first["response_format"]["type"] == "json_schema"
+    assert again["response_format"] == {"type": "json_object"}
+    assert first["messages"] == again["messages"]
     assert rows[0]["task_completeness"]["stages"][-1]["status"] == "completed"
     assert "semantic_skip_reason" not in rows[0]["task_completeness"]
 
 
 def test_two_format_rejections_use_bounded_prompt_only_compatibility(harness):
-    create_context_draft(harness, [
-        PREPARED_DRAFT, response_format_rejected(), response_format_rejected(), draft_assessment(),
-    ])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[response_format_rejected(), response_format_rejected()])
     harness.prepare().execute()
     saved = harness.read()
-    assert saved["status"] == "completed" and len(harness.model_calls) == 4
-    assert "response_format" not in harness.model_calls[-1]
-    assert harness.model_calls[-1]["messages"] == harness.model_calls[1]["messages"]
+    assert saved["status"] == "completed" and len(harness.model_calls) == 1
+    first, _again, plain = harness.claim_calls[:3]
+    assert "response_format" not in plain
+    assert plain["messages"] == first["messages"]
 
 
 @pytest.mark.parametrize("error_type,status", [
@@ -481,11 +526,11 @@ def test_unrelated_provider_rejections_neither_downgrade_format_nor_skip_review(
     failure = error_type("Request rejected.", response=httpx.Response(
         status, request=httpx.Request("POST", "https://offline.invalid"),
     ), body={"error": {"param": "messages", "code": "invalid_request"}})
-    create_context_draft(harness, [PREPARED_DRAFT, failure])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[failure])
     harness.prepare().execute()
     saved = harness.read()
     rows = stored_steps(harness)
-    assert saved["status"] == "failed" and len(harness.model_calls) == 2
+    assert saved["status"] == "failed" and len(harness.model_calls) == 1
     assert "semantic_skip_reason" not in rows[0]["task_completeness"]
 
 
@@ -494,8 +539,8 @@ def test_checker_refusal_and_content_filter_are_not_optional_outages(harness, mo
     original = CompletionClient.create
 
     def create(client, **kwargs):
-        if kwargs["messages"][0]["content"].startswith("Independently check"):
-            client.environment.model_calls.append(deepcopy(kwargs))
+        if call_stage(kwargs):
+            client.environment.claim_calls.append(deepcopy(kwargs))
             return SimpleNamespace(usage=None, choices=[SimpleNamespace(
                 finish_reason="content_filter" if filtered else "stop",
                 message=SimpleNamespace(content="", refusal=None if filtered else "Refused"),
@@ -507,7 +552,7 @@ def test_checker_refusal_and_content_filter_are_not_optional_outages(harness, mo
     harness.prepare().execute()
     saved = harness.read()
     rows = stored_steps(harness)
-    assert saved["status"] == "failed" and len(harness.model_calls) == 2
+    assert saved["status"] == "failed" and len(harness.model_calls) == 1 and len(harness.claim_calls) == 1
     assert "semantic_skip_reason" not in rows[0]["task_completeness"]
 
 
@@ -520,12 +565,12 @@ def test_source_authority_loss_during_checker_outage_still_blocks_delivery(harne
         )
         return APIConnectionError(request=httpx.Request("POST", "https://offline.invalid"))
 
-    create_context_draft(harness, [PREPARED_DRAFT, unavailable_after_access_loss])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[unavailable_after_access_loss])
     execution = harness.prepare()
     execution.execute()
     saved = harness.read()
     messages = harness.assistant_messages()
-    assert saved["status"] != "completed" and messages == [] and len(harness.model_calls) == 2
+    assert saved["status"] != "completed" and messages == [] and len(harness.model_calls) == 1
     assert execution.lease.stopped.is_set()
 
 
@@ -542,13 +587,13 @@ def test_user_message_changed_during_checker_outage_cannot_complete_optional_rec
         )
         return APIConnectionError(request=httpx.Request("POST", "https://offline.invalid"))
 
-    create_context_draft(harness, [PREPARED_DRAFT, unavailable_after_source_change])
+    create_context_draft(harness, [PREPARED_DRAFT], check=[unavailable_after_source_change])
     execution = harness.prepare()
     execution.execute()
     saved = harness.read()
     rows = stored_steps(harness)
     messages = harness.assistant_messages()
-    assert saved["status"] != "completed" and len(harness.model_calls) == 2
+    assert saved["status"] != "completed" and len(harness.model_calls) == 1
     assert all(message.get("content") != PREPARED_DRAFT for message in messages)
     assert all(row.get("task_completeness", {}).get("status") != "complete" for row in rows)
     assert execution.lease.stopped.is_set()
@@ -585,16 +630,15 @@ def test_content_intent_is_a_validated_plan_argument(harness, intent):
         harness.create([step])
 
 
-@pytest.mark.parametrize("with_corrections", [False, True])
 @pytest.mark.parametrize("checkpoint_missing", [False, True])
-def test_explicit_retry_rechecks_retained_candidate_without_regeneration(harness, with_corrections, checkpoint_missing):
+def test_explicit_retry_rechecks_retained_candidate_without_regeneration(harness, checkpoint_missing):
+    """A check that could not finish leaves the answer for a retry that checks it again.
+
+    Until 1.0.201 a check whose corrections were spent failed the step as well; the claim check
+    delivers that answer with its note, so only a check that could not finish is retried.
+    """
     harness.settings["enable_chat_orchestration_completeness_check"] = True
-    replies = (
-        ["Evaluation", report("unsupported"), corrected("Evaluation first"), report("unsupported"),
-         corrected("Evaluation final"), report("unsupported")]
-        if with_corrections else ["Evaluation", '{"requirements":[]}', '{"requirements":[]}']
-    )
-    harness.create([compose_step()], replies=replies)
+    harness.create([compose_step()], replies=["Evaluation"], claim_replies=[NOT_A_REPORT, NOT_A_REPORT])
     execution = harness.prepare()
     execution.execute()
     original = harness.read()
@@ -616,20 +660,24 @@ def test_explicit_retry_rechecks_retained_candidate_without_regeneration(harness
     )
     harness.run_id = child["id"]
     assert child["retry_scope"] == "check"
-    harness.replies = [report("satisfied")]
+    harness.replies, harness.claim_replies = [], []
+    checked_before = len(harness.claim_calls)
     if checkpoint_missing:
         harness.monkeypatch.setattr(type(execution.context.completeness_store), "load_completeness", lambda *args, **kwargs: None)
     harness.prepare().execute()
     if checkpoint_missing:
         assert harness.read()["status"] == "failed"
-        assert len(harness.model_calls) == len(replies)
+        assert len(harness.model_calls) == 1
         return
     assert harness.read()["status"] == "completed", harness.read().get("failure")
-    assert len(harness.model_calls) == len(replies) + 1
-    assert harness.model_calls[-1]["messages"][0]["content"].startswith("Independently check")
-    checked_payload = json.loads(harness.model_calls[-1]["messages"][-1]["content"])
-    assert checked_payload["candidate"] == ("Evaluation final" if with_corrections else "Evaluation")
-    assert stored_steps(harness)[0]["task_completeness"]["corrections"] == (2 if with_corrections else 0)
+    # The retained answer is checked again; nothing writes it again.
+    assert len(harness.model_calls) == 1 and len(harness.claim_calls) > checked_before
+    labels = next(
+        json.loads(call["messages"][-1]["content"]) for call in harness.claim_calls[checked_before:]
+        if call_stage(call) == "completeness_claim_labels"
+    )
+    assert "Evaluation" in labels["answer"]
+    assert stored_steps(harness)[0]["task_completeness"]["corrections"] == 0
 
 
 def test_semantic_review_off_preserves_mandatory_schema_correction(harness):
@@ -653,21 +701,16 @@ def test_semantic_review_off_preserves_mandatory_schema_correction(harness):
     assert report_value["stages"][-1]["status"] == "skipped"
 
 
-@pytest.mark.parametrize("initial", ['{"status":"Evaluation"}', "Not JSON"])
+@pytest.mark.parametrize("initial", ["Not JSON"])
 def test_workflow_repairs_authoritative_open_json_without_reinvoking_agent(initialized_application, monkeypatch, initial):
     runner = importlib.import_module("functions_workflow_runner")
     results = importlib.import_module("functions_workflow_results")
-    calls = []
     corrected = {"status": "Evaluation", "proposal_due": "2027-02-15", "response_days": 15}
-    scripted = [json.dumps(corrected), report("satisfied", refs=["tool:0"])]
-    if initial.startswith("{"):
-        scripted.insert(0, report("missing", refs=["tool:0"]))
-    replies = iter(scripted)
-
-    def completion(**kwargs):
-        calls.append(kwargs)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=next(replies)))], usage=None)
-
+    # JSON that is not the result is corrected before any check, then checked claim by claim.
+    # (Until 1.0.201 a JSON result the whole-answer check found missing a field was corrected
+    # from that finding too; the claim check corrects a result from its findings, as the text
+    # correction below shows.)
+    completion, calls = checks_then([json.dumps(corrected)], first_verdict="supports")
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
     monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
     monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
@@ -692,8 +735,9 @@ def test_workflow_repairs_authoritative_open_json_without_reinvoking_agent(initi
     assert checked["outputs"]["json"]["value"] == corrected
     assert checked["task_completeness"]["status"] == "complete"
     assert json.loads(updated["reply"]) == corrected
-    assert len(calls) == len(scripted) and all("tools" not in call for call in calls)
-    assert calls[-1]["messages"][0]["content"].startswith("Independently check")
+    assert all("tools" not in call for call in calls)
+    # One correction; every other call is the check's, which is the last.
+    assert len([call for call in calls if not call_stage(call)]) == 1 and call_stage(calls[-1])
     assert progress[-1]["status"] == "complete"
     assert all("candidate" not in item and "original" not in item for item in progress)
 
@@ -704,7 +748,8 @@ def test_workflow_text_correction_replies_with_the_candidate_object(initialized_
 
     A plain reply is asked for once more with the rule it broke; a second ends the correction
     and the task keeps the result it had. Before, the reply was used as it came, so one in the
-    shape of its input, {"candidate": ...}, was saved as the task's result.
+    shape of its input, {"candidate": ...}, was saved as the task's result. From 1.0.201 the
+    correction is asked for from the claim check's findings.
     """
     from functions_task_completeness import (
         CANDIDATE_REPLY_POLICY, CANDIDATE_REPLY_PROBLEM, CANDIDATE_RESPONSE_FORMAT,
@@ -714,17 +759,10 @@ def test_workflow_text_correction_replies_with_the_candidate_object(initialized_
     results = importlib.import_module("functions_workflow_results")
     facts = {"status": "Evaluation", "proposal_due": "2027-02-15", "response_days": 15}
     fixed = "Evaluation: the proposal is due 2027-02-15 and the response takes 15 days."
-    scripted = [report("missing", refs=["tool:0"])]
-    scripted += [fixed] * plain_replies
+    answers = [fixed] * plain_replies
     if plain_replies < 2:
-        scripted += [json.dumps({"candidate": fixed}), report("satisfied", refs=["tool:0"])]
-    replies = iter(scripted)
-    calls = []
-
-    def completion(**kwargs):
-        calls.append(kwargs)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=next(replies)))], usage=None)
-
+        answers.append(json.dumps({"candidate": fixed}))
+    completion, calls = checks_then(answers)
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
     monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
     monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
@@ -742,8 +780,7 @@ def test_workflow_text_correction_replies_with_the_candidate_object(initialized_
     updated, checked = runner._check_workflow_completeness(
         result, envelope, workflow=workflow, task=task, settings={}, run_id="run", durable=None, unit_key="task",
     )
-    assert len(calls) == len(scripted)
-    corrections = [call for call in calls if not call["messages"][0]["content"].startswith("Independently check")]
+    corrections = [call for call in calls if not call_stage(call)]
     assert len(corrections) == 1 + min(plain_replies, 1)
     for call in corrections:
         assert call["response_format"] == CANDIDATE_RESPONSE_FORMAT
@@ -758,7 +795,6 @@ def test_workflow_text_correction_replies_with_the_candidate_object(initialized_
         assert checked["task_completeness"]["status"] != "complete"
         assert checked["task_completeness"]["reason_code"] == "completeness_correction_invalid"
         assert updated["reply"] == "Evaluation"
-    assert '"candidate"' not in updated["reply"]
 
 
 @pytest.mark.parametrize("structured", [False, True])
@@ -779,12 +815,12 @@ def test_workflow_checkpoint_reentry_reuses_assessment_without_model_or_tool_cal
             runner_type="model", chat_capabilities_enabled=False, tasks=[task],
             flow={"id": "root", "nodes": [{"id": "task-node", "kind": "task", "task_id": "task"}], "outputs": []},
         )
-    result = {"reply": "Evaluation"}
+    result = with_evidence({"reply": "Evaluation"})
     calls = []
 
     def completion(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=report("satisfied")))], usage=None)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=reply_to_completion(kwargs)))], usage=None)
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
     monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
@@ -825,7 +861,8 @@ def test_workflow_checkpoint_reentry_reuses_assessment_without_model_or_tool_cal
             )
     assert resumed["task_completeness"] == checked["task_completeness"]
     assert resumed["task_completeness"]["status"] == "complete"
-    assert len(calls) == 1
+    # The check's three calls, made once: the resumed check reads the saved one.
+    assert len(calls) == 3
 
 
 def test_structured_task_check_keeps_the_admitted_identity_of_a_prepared_workflow(initialized_application, monkeypatch):
@@ -848,12 +885,12 @@ def test_structured_task_check_keeps_the_admitted_identity_of_a_prepared_workflo
     }
     prepared = runner._build_workflow_task_execution_workflow(workflow, task, previous_reply="Earlier output.")
     assert workflow_definition_revision(prepared) != workflow_definition_revision(workflow)
-    result = {"reply": "Evaluation"}
+    result = with_evidence({"reply": "Evaluation"})
     calls = []
 
     def completion(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=report("satisfied")))], usage=None)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=reply_to_completion(kwargs)))], usage=None)
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
     monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
@@ -884,7 +921,7 @@ def test_structured_task_check_keeps_the_admitted_identity_of_a_prepared_workflo
     assert checked["task_completeness"]["status"] == "complete"
     assert checked["identity"] == envelope["identity"]
     # The check still reads the prompt the task was actually given.
-    assert "Earlier output." in json.dumps(calls[0]["messages"])
+    assert "Earlier output." in json.dumps([call["messages"] for call in calls])
 
 
 @pytest.mark.parametrize("failure", ["failed", "pending"])
@@ -911,18 +948,19 @@ def test_immutable_document_results_are_checked_without_rewriting_source_outputs
 
     def completion(**kwargs):
         calls.append(kwargs)
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=report(verdict)))], usage=None)
+        content = reply_to_completion(kwargs, verdict="supports" if verdict == "satisfied" else "silent")
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))], usage=None)
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=completion)))
     monkeypatch.setattr(runner, "_resolve_model_workflow_client", lambda *args: (client, "gpt-4o", "aoai"))
     monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
     workflow = {"id": "wf", "user_id": "owner", "definition_version": 2}
     task = {"id": "task", "type": "instructions", "instructions": "Include the status."}
-    result = {"reply": "Evaluated one document.", "analysis_result": {
+    result = with_evidence({"reply": "Evaluated one document.", "analysis_result": {
         "per_document": True, "document_results": [{
             "document_id": "document-1", "full_result": {"text": "Evaluation"},
         }],
-    }}
+    }})
     envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
     updated, checked = runner._check_workflow_completeness(
         result, envelope, workflow=workflow, task=task, settings={},
@@ -933,22 +971,14 @@ def test_immutable_document_results_are_checked_without_rewriting_source_outputs
     assert checked["task_completeness"]["corrections"] == 0
     assert checked["task_completeness"]["status"] == ("complete" if verdict == "satisfied" else "incomplete")
     assert updated["reply"] == "Evaluated one document."
-    assert "authoritative_result" not in updated and len(calls) == 1
+    # Only the check's calls: a document result is never written again.
+    assert "authoritative_result" not in updated and calls and all(map(call_stage, calls))
 
 
 @pytest.mark.parametrize("verdict", ["satisfied", "missing"])
 def test_retained_final_report_is_check_only_and_does_not_repeat_producer(harness, narrative_io, verdict):
     harness.settings["enable_chat_orchestration_completeness_check"] = True
-    stages = []
-
-    def model_reply():
-        if harness.model_calls[-1]["messages"][0]["content"].startswith("Independently check"):
-            stages.append("checker")
-            judgment = json.loads(report(verdict, "Complete finding 006.", ["records"]))
-            judgment["requirements"][0]["requirement"] = "Retain every original finding, including the last item."
-            return json.dumps(judgment)
-        stages.append("producer")
-        return narrative_io["reply"]()
+    harness.claim_verdict = "supports" if verdict == "satisfied" else "silent"
 
     harness.create([{
         "step_id": "analyze", "capability_id": "document_analyze",
@@ -962,7 +992,7 @@ def test_retained_final_report_is_check_only_and_does_not_repeat_producer(harnes
             {"name": "records", "kind": "records-v1"},
             {"name": "report", "kind": "markdown-v1"},
         ],
-    }], replies=[model_reply] * 20, final_response=input_binding("analyze", "report"),
+    }], replies=[lambda: narrative_io["reply"]()] * 20, final_response=input_binding("analyze", "report"),
         seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
         original_seeds={"document_ids": ["document-1"], "doc_scope": "personal"})
     execution = harness.prepare()
@@ -972,9 +1002,9 @@ def test_retained_final_report_is_check_only_and_does_not_repeat_producer(harnes
     assert harness.read()["status"] == "completed", harness.read().get("failure")
     row = stored_steps(harness)[0]
     assert row["task_completeness"]["status"] == ("complete" if verdict == "satisfied" else "incomplete")
-    assert row["task_completeness"]["corrections"] == 0
-    assert stages[-1] == "checker" and stages.count("checker") == 1
-    assert stages.count("producer") > 0
+    # The report is checked once and never written again.
+    assert row["task_completeness"]["corrections"] == 0 and row["task_completeness"]["checks"] == 1
+    assert harness.claim_calls and harness.model_calls
     assert not row.get("failure")
     task = execution.context.task_results["analyze"]
     retained = harness.services().results.open_result(task.output("report")).read_text()
@@ -983,13 +1013,12 @@ def test_retained_final_report_is_check_only_and_does_not_repeat_producer(harnes
         assert row["task_completeness"]["delivered_with_gaps"] is True
         content = harness.assistant_messages()[-1]["content"]
         assert UNMET_NOTE_HEADING in content
-        assert "- Retain every original finding, including the last item." in content
     else:
         assert "delivered_with_gaps" not in row["task_completeness"]
-    count = len(harness.model_calls)
+    count, checked = len(harness.model_calls), len(harness.claim_calls)
     harness.read()
     stored_steps(harness)
-    assert len(harness.model_calls) == count
+    assert (len(harness.model_calls), len(harness.claim_calls)) == (count, checked)
 
 
 def test_compose_completeness_receives_saved_memory_and_conversation_history(harness):
@@ -1024,47 +1053,7 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
         "## Next step\n"
         "Review readiness dependencies with Rowan."
     )
-    checker_reply = json.dumps({
-        "requirements": [
-            {
-                "id": "prefix",
-                "requirement": "Start with Civic Bridge desk brief (CB-27-983413) on its own line.",
-                "status": "satisfied",
-                "reason": "Starts with the saved instruction prefix.",
-                "evidence_refs": ["saved_memory"],
-                "answer_quote": "Civic Bridge desk brief (CB-27-983413)",
-                "aspect": "content",
-            },
-            {
-                "id": "headings",
-                "requirement": "Use Markdown headings ## Decision, ## Evidence, ## Next step in order.",
-                "status": "satisfied",
-                "reason": "Uses the three required headings in order.",
-                "evidence_refs": ["saved_memory"],
-                "answer_quote": "## Decision ... ## Evidence ... ## Next step",
-                "aspect": "content",
-            },
-            {
-                "id": "persona_and_history",
-                "requirement": "Address Avery, readiness reviewer, and preserve prior baseline facts.",
-                "status": "satisfied",
-                "reason": "Addresses Avery and preserves baseline facts.",
-                "evidence_refs": ["saved_memory", "conversation_history"],
-                "answer_quote": "Avery, readiness reviewer",
-                "aspect": "content",
-            },
-            {
-                "id": "no_em_dash",
-                "requirement": "Do not use em dashes.",
-                "status": "satisfied",
-                "reason": "No em dashes are used.",
-                "evidence_refs": [],
-                "answer_quote": "",
-                "aspect": "content",
-            },
-        ]
-    })
-    harness.create([compose_step()], replies=[candidate, checker_reply], final_response=input_binding("prepare", "answer"))
+    harness.create([compose_step()], replies=[candidate], final_response=input_binding("prepare", "answer"))
     execution = harness.prepare()
     execution.context.memory_context = {
         **execution.context.memory_context,
@@ -1082,11 +1071,13 @@ def test_compose_completeness_receives_saved_memory_and_conversation_history(har
 
     saved = harness.read()
     assert saved["status"] == "completed", saved.get("failure")
-    checker_call = harness.model_calls[-1]
-    checker_payload = json.loads(checker_call["messages"][1]["content"])
-    assert "saved_memory" in checker_payload["evidence"]
-    assert "conversation_history" in checker_payload["evidence"]
-    assert "the saved memory is current: use it" in checker_payload["contract"]["generation_policy"]
+    # The claims are asked about with the saved memory and the conversation as evidence.
+    asked = [
+        json.loads(call["messages"][-1]["content"]) for call in harness.claim_calls
+        if call_stage(call) == "completeness_claim_evidence"
+    ]
+    assert asked and all("saved_memory" in payload["evidence"] for payload in asked)
+    assert all("conversation_history" in payload["evidence"] for payload in asked)
 
 
 def test_scoped_memory_candidates_do_not_leak_into_unmatched_conversations():

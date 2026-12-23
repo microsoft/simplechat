@@ -235,7 +235,7 @@ def test_configuration_uncertainty_never_returns_cached_public_facts(
     message = artifact if surface in {"file", "cached_file"} else world.output_history(with_cards=False)
     if surface == "cached_file":
         with world.app.test_request_context():
-            message = world.modules.sources.sanitize_generated_artifact_history(message, "owner")
+            message = world.modules.history.sanitize_generated_artifact_history(message, "owner")
     failure = current_metadata_failure(world, configuration, code)
     if surface == "factory":
         monkeypatch.setattr(importlib.import_module("functions_orchestration_artifacts"), "_service_factory", failure.call)
@@ -263,7 +263,7 @@ def test_configuration_uncertainty_never_returns_cached_public_facts(
                 raise AssertionError("Unverified metadata exposed a download stream.")
         else:
             with world.app.test_request_context():
-                world.modules.sources.sanitize_generated_artifact_history(message, "owner")
+                world.modules.history.sanitize_generated_artifact_history(message, "owner")
     after = persistence_snapshot(world)
     assert caught.value is failure.raised[-1]
     assert before == after and message == original_message and not failure.digest.call_count
@@ -430,7 +430,7 @@ def test_history_factory_preserves_explicit_configuration_failure_causes(lifecyc
         if code == "output_cancelled" else configuration.ExternalConfigurationServiceError
     )
     with world.app.test_request_context(), pytest.raises(expected) as caught:
-        world.modules.sources.sanitize_generated_artifact_history(message, "owner")
+        world.modules.history.sanitize_generated_artifact_history(message, "owner")
     assert caught.value is failure.raised[-1] and before == persistence_snapshot(world)
 
 

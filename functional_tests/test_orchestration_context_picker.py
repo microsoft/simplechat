@@ -23,6 +23,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from test_support.app_stubs import APP_ROOT, stubbed_app_imports  # noqa: E402
 from test_support.orchestration_research import document_action_policy_module  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 ADAPTERS = 'functions_orchestration_adapters.py'
 CONTEXT = 'functions_orchestration_context.py'
@@ -205,7 +206,7 @@ def test_analyze_can_read_sources_from_an_earlier_search_binding():
                     'inputs': {'sources': _source_input('find', 'sources')},
                 },
             ],
-        }, settings=_PERMISSIVE, available_capability_ids=_CAPABILITIES)
+        }, settings=_PERMISSIVE, available_capability_ids=_CAPABILITIES, workflow_step_preparers=workflow_step_preparers())
         by_id = {step['step_id']: step for step in plan['steps']}
         assert by_id['read']['inputs']['sources']['binding']['step_id'] == 'find'
         assert 'find' in by_id['read']['depends_on']
@@ -230,6 +231,7 @@ def test_bad_source_bindings_are_caught_without_repair():
             return validate_plan(
                 {'planner_contract_version': 2, 'steps': steps},
                 settings=_PERMISSIVE, available_capability_ids=_CAPABILITIES,
+                workflow_step_preparers=workflow_step_preparers(),
             )
 
         for bad_step, producer in (('producer', 'web_search'), ('read', 'document_search'), ('nonexistent', 'document_search')):

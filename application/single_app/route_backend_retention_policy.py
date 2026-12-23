@@ -1,12 +1,26 @@
 # route_backend_retention_policy.py
 
+import logging
+from functions_appinsights import log_event
 from config import *
+import math
+from datetime import datetime, timedelta, timezone
+from flask import jsonify, request, session
 from functions_authentication import *
 from functions_settings import *
 from functions_retention_policy import execute_retention_policy, get_all_user_settings, get_all_groups, get_all_public_workspaces
 from functions_activity_logging import log_retention_policy_force_push
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
+
+
+# Names other modules take from this one, through `from route_backend_retention_policy import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_retention_policy",
+]
 
 
 def register_route_backend_retention_policy(bp):
@@ -288,7 +302,7 @@ def register_route_backend_retention_policy(bp):
                         personal_count += 1
                     except Exception as e:
                         debug_print(f"Error updating user {user_id}: {e}")
-                        log_event(f"Error updating user {user_id} during force push: {e}", level=logging.ERROR)
+                        log_event("Error updating user during force push", extra={"user_id": user_id, "error": str(e)}, level=logging.ERROR)
                         continue
                 
                 details['personal'] = personal_count
@@ -325,7 +339,7 @@ def register_route_backend_retention_policy(bp):
                             group_count += 1
                     except Exception as e:
                         debug_print(f"Error updating group {group_id}: {e}")
-                        log_event(f"Error updating group {group_id} during force push: {e}", level=logging.ERROR)
+                        log_event("Error updating group during force push", extra={"group_id": group_id, "error": str(e)}, level=logging.ERROR)
                         continue
                 
                 details['group'] = group_count
@@ -362,7 +376,7 @@ def register_route_backend_retention_policy(bp):
                             public_count += 1
                     except Exception as e:
                         debug_print(f"Error updating public workspace {workspace_id}: {e}")
-                        log_event(f"Error updating public workspace {workspace_id} during force push: {e}", level=logging.ERROR)
+                        log_event("Error updating public workspace during force push", extra={"public_workspace_id": workspace_id, "error": str(e)}, level=logging.ERROR)
                         continue
                 
                 details['public'] = public_count

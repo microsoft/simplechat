@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 import logging
 from pathlib import Path
 import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import uuid
 
@@ -35,11 +35,12 @@ from test_m365_continuations import Approvals, PendingJobs
 from test_m365_cosmos_sdk_contract import cosmos_factory, load_runtime
 
 
-def workflow_config(container):
-    config = ModuleType("config")
-    config.cosmos_group_workflows_container = container
-    config.cosmos_personal_workflows_container = container
-    return config
+def workflow_config(runtime, container):
+    """Point the workflow loader's config at this container; it reads config when it runs."""
+    return patch.multiple(
+        runtime.load_current_workflow.__globals__["config"], create=True,
+        cosmos_group_workflows_container=container, cosmos_personal_workflows_container=container,
+    )
 
 
 @pytest.mark.parametrize("scope", ["personal", "group"])
@@ -51,7 +52,7 @@ def test_authoritative_workflow_loader_uses_scoped_sdk_read_and_preserves_projec
         record["group_id"] = "group"
     http.seed(record)
     runtime = load_runtime("functions_m365_runtime", container)
-    with patch.dict(sys.modules, {"config": workflow_config(container)}):
+    with workflow_config(runtime, container):
         current = runtime.load_current_workflow(record)
     assert type(current) is dict
     assert current["id"] == record["id"]
@@ -76,7 +77,7 @@ def test_only_authoritative_absence_or_tombstone_reports_workflow_missing(cosmos
             "status": "deleting" if deleted == "deleting_status" else "awaiting_approval",
         })
     runtime = load_runtime("functions_m365_runtime", container)
-    with patch.dict(sys.modules, {"config": workflow_config(container)}):
+    with workflow_config(runtime, container):
         with pytest.raises(M365PolicyError) as failure:
             runtime.load_current_workflow(reference)
     assert failure.value.code == "m365_workflow_missing"
@@ -95,7 +96,7 @@ def test_loader_does_not_translate_authorization_or_storage_failure_into_deletio
     reference = {"id": "workflow", "user_id": "owner"}
     if scope == "group":
         reference["group_id"] = "group"
-    with patch.dict(sys.modules, {"config": workflow_config(container)}):
+    with workflow_config(runtime, container):
         with patch.object(container, "read_item", side_effect=error):
             with pytest.raises(type(error)) as failure:
                 runtime.load_current_workflow(reference)
@@ -105,7 +106,7 @@ def test_loader_does_not_translate_authorization_or_storage_failure_into_deletio
 def test_loader_rejects_invalid_sdk_response_instead_of_classifying_it_as_missing(cosmos_factory):
     _http, container = cosmos_factory("user_id")
     runtime = load_runtime("functions_m365_runtime", container)
-    with patch.dict(sys.modules, {"config": workflow_config(container)}):
+    with workflow_config(runtime, container):
         with patch.object(container, "read_item", return_value=None):
             with pytest.raises(TypeError):
                 runtime.load_current_workflow({"id": "workflow", "user_id": "owner"})
@@ -118,7 +119,7 @@ def test_loader_rejects_a_response_for_a_different_scope(cosmos_factory, scope):
     if scope == "group":
         reference["group_id"] = "group"
     response = {**reference, "group_id" if scope == "group" else "user_id": "another-scope"}
-    with patch.dict(sys.modules, {"config": workflow_config(container)}):
+    with workflow_config(runtime, container):
         with patch.object(container, "read_item", return_value=response):
             with pytest.raises(PermissionError):
                 runtime.load_current_workflow(reference)

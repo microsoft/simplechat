@@ -1,8 +1,9 @@
 # test_action_runtime_recovery.py
 """
 Actor-bound, pre-model action recovery and authorized reporting regressions.
-Version: 0.261.486
+Version: 1.0.194
 Implemented in: 0.261.347
+A send-time pause ends on the typed waiting frame from: 1.0.194
 Request-time import lifecycle coverage added in: 0.261.348
 Streamed send-time pause and Continue coverage added in: 0.261.486
 
@@ -39,6 +40,7 @@ def recovery_env(monkeypatch):
         from functions_action_manifest import bind_action_origin
         from action_runtime_contracts import ActionLoadRequired, action_binding_key
         import functions_action_recovery as recovery
+        import functions_action_recovery_decision as decision
         import functions_action_credential_state as state
 
         monkeypatch.setattr(socket, "create_connection", lambda *args, **kwargs: pytest.fail("No network."))
@@ -82,12 +84,12 @@ def recovery_env(monkeypatch):
         healthy = bind_action_origin({"id": "mail", "name": "mail", "type": "m365_email"}, "personal", "alice")
         actions = [action, healthy]
         agent = {"id": "agent", "name": "FED agent", "actions_to_load": ["calendar", "mail"]}
-        monkeypatch.setitem(sys.modules, "route_backend_chats", seam(
-            "route_backend_chats", _resolve_canonical_chat_agent=lambda *args: deepcopy(agent),
+        monkeypatch.setitem(sys.modules, "functions_chat_agent_selection", seam(
+            "functions_chat_agent_selection", _resolve_canonical_chat_agent=lambda *args: deepcopy(agent),
         ))
 
         def load(kernel, names, values, *args, **kwargs):
-            admitted = recovery.apply_action_recovery(actions)
+            admitted = decision.apply_action_recovery(actions)
             if any(item["id"] == "calendar" for item in admitted):
                 raise ActionLoadRequired(deepcopy(actions), [action_binding_key(action)])
 
@@ -140,7 +142,7 @@ def recovery_env(monkeypatch):
             browser["user"] = {"oid": "alice"}
         context = client.get("/api/action-recovery/context").get_json()
         yield SimpleNamespace(
-            recovery=recovery, state=state, actions=actions, action=action, healthy=healthy, agent=agent,
+            recovery=recovery, decision=decision, state=state, actions=actions, action=action, healthy=healthy, agent=agent,
             app=app, client=client, headers={"X-CSRFToken": context["csrf_token"]},
             container=container, allowed=allowed, settings=settings, sent=sent, delivery=delivery,
             binding_key=action_binding_key,
@@ -166,7 +168,7 @@ def admitted(env, dto, *, request_body=None, headers=None):
         session["user"] = {"oid": "alice"}
         session["action_credentials_csrf_token"] = env.headers["X-CSRFToken"]
         env.recovery.validate_recovery_agent(env.agent, value)
-        result = env.recovery.apply_action_recovery(env.actions)
+        result = env.decision.apply_action_recovery(env.actions)
     return result
 
 
@@ -364,8 +366,8 @@ def test_same_http_request_can_reuse_its_claim_but_etag_races_cannot(recovery_en
     with env.app.test_request_context(json=value, headers=env.headers):
         session["user"] = {"oid": "alice"}
         session["action_credentials_csrf_token"] = env.headers["X-CSRFToken"]
-        first = env.recovery.apply_action_recovery(env.actions)
-        second = env.recovery.apply_action_recovery(env.actions)
+        first = env.decision.apply_action_recovery(env.actions)
+        second = env.decision.apply_action_recovery(env.actions)
         assert first == second == [env.healthy]
     dto = env.client.post("/api/chat/action-health",
         json={"request": {**body(), "action_recovery_nonce": "new-turn"}}, headers=env.headers).get_json()
@@ -528,6 +530,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     import functions_settings
     import functions_authentication as authentication
     import route_backend_chats as chats
+    import functions_chat_agent_selection as selection
     import semantic_kernel_loader as loader
     from action_runtime_contracts import ActionLoadRequired, action_binding_key
     from functions_action_manifest import bind_action_origin
@@ -558,6 +561,7 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     with patch.object(functions_settings, "get_settings", return_value=settings), \
          patch.object(chats, "get_settings", return_value=settings), \
          patch.object(chats, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
+         patch.object(selection, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
          patch.object(authentication, "get_user_profile_image", return_value=None), \
          patch.object(catalog, "resolve_action_manifest", side_effect=lambda *args: deepcopy(action)), \
          patch.object(loader, "load_agent_core_plugins", return_value=None), \
@@ -625,10 +629,11 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     import app as web
     import functions_action_catalog as catalog
     import functions_action_credential_state as state
-    import functions_action_recovery as recovery
+    import functions_action_recovery_decision as decision
     import functions_settings
     import functions_authentication as authentication
     import route_backend_chats as chats
+    import functions_chat_agent_selection as selection
     import semantic_kernel_loader as loader
     from action_runtime_contracts import ActionLoadRequired, action_binding_key
     from functions_action_manifest import bind_action_origin
@@ -661,17 +666,18 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
     def load_unavailable_action(*_args, **_kwargs):
         # Like the real loader: a claimed Continue excludes the action; otherwise it is unavailable.
         admitted_bodies.append(deepcopy(request.get_json()))
-        if recovery.apply_action_recovery([deepcopy(action)]):
+        if decision.apply_action_recovery([deepcopy(action)]):
             raise ActionLoadRequired([deepcopy(action)], [action_binding_key(action)])
 
     def reach_kernel(*_args, **_kwargs):
         # Kernel setup consults the same one-time decision from the stream worker.
-        worker_decisions.append(recovery.apply_action_recovery([deepcopy(action)]))
+        worker_decisions.append(decision.apply_action_recovery([deepcopy(action)]))
         raise KernelReached()
 
     with patch.object(functions_settings, "get_settings", return_value=settings), \
          patch.object(chats, "get_settings", return_value=settings), \
          patch.object(chats, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
+         patch.object(selection, "_resolve_canonical_chat_agent", side_effect=lambda *args: deepcopy(agent)), \
          patch.object(authentication, "get_user_profile_image", return_value=None), \
          patch.object(catalog, "resolve_action_manifest", side_effect=lambda *args: deepcopy(action)), \
          patch.object(loader, "load_agent_core_plugins", return_value=None), \
@@ -689,8 +695,13 @@ with patch.dict(os.environ, {"TENANT_ID": "fixture-tenant"}), offline_app_import
             "submission_id": "9b2f6d1e-4c3a-4e8b-a1d7-5f0e2c4b6a98", "action_recovery_nonce": "first-send",
         })
         check(paused.status_code == 200, "Stream admission failed.")
-        check([event.get("type") for event in events_of(paused)] == ["action_recovery_required"],
+        # The pause, then the typed frame every wait ends its stream on (from 1.0.194).
+        pause_events = events_of(paused)
+        check([event.get("type") for event in pause_events] == ["action_recovery_required", "waiting_on_person"],
               "The send-time pause was not the only event.")
+        check(pause_events[0].get("waiting") == pause_events[1].get("waiting")
+              and pause_events[1]["waiting"]["kind"] == "action_recovery",
+              "The pause did not carry its typed wait.")
         check(not user_turns(chats.cosmos_messages_container), "The paused question was saved.")
         # Recheck as both clients do: the same submission with a fresh nonce.
         resumed = {**admitted_bodies[0], "action_recovery_nonce": "resumed-send"}

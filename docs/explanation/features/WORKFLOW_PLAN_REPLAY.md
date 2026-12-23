@@ -406,7 +406,8 @@ There is no spend cap, so replay reuses the caps on chat-created workflows:
   existing shorter interval remains savable after an administrator raises the
   minimum. Calendar schedules always pass.
 - Replay workflows count toward `chat_orchestration_max_workflows_per_user`
-  (20 by default). Over the limit, the save is refused as `quota_exceeded` (429).
+  (20 by default). Over the limit, the save is refused as `quota_exceeded` (429),
+  and from 1.0.377 the message gives the count and the limit.
 
 ## Prompt injection
 
@@ -483,6 +484,7 @@ builds and run-history redaction against a golden captured from base
 | File | Change |
 | --- | --- |
 | `functions_workflow_plan_replay.py` | New: allowlist, freeze, hash, preview, save, run-time authorization, executor, reconciliation and typed result. |
+| `functions_workflow_plan_replay_contract.py` | From 1.0.283: the replay task's type, refusal messages and save error, and the rules that keep the frozen plan read-only on save. |
 | `functions_workflow_runner.py` | Dispatches a `plan_replay` task to the replay executor in one durable unit, and records the typed result on the run item. |
 | `functions_personal_workflows.py` | Keeps the frozen plan read-only on save and applies the shared cadence policy to replay workflows. |
 | `functions_group_workflows.py` | Refuses a `plan_replay` task. |

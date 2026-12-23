@@ -61,6 +61,8 @@ groups:
         url: /guides/model-endpoint-identity-setup/
       - title: Azure Speech managed identity
         url: /guides/azure-speech-managed-identity-setup/
+      - title: Limit tokens per user with APIM
+        url: /guides/limit-tokens-per-user-with-apim/
 
   - title: Operate and upgrade
     summary: Keep it current, sized right, and healthy.

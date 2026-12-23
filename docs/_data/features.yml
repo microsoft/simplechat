@@ -1293,7 +1293,7 @@ generated-deliverables:
   area: "Media and ingestion"
   audience: "End users"
   summary: "Turns prepared findings and content into supported downloadable files and visuals."
-  why: "Use this when the outcome must leave the chat as a usable report, presentation, dataset, or visual. Specify what must be delivered, not only what the answer should discuss."
+  why: "Use this when the outcome must leave the chat as a usable report, presentation, dataset, or visual. Specify what must be delivered, not only what the answer should discuss. In a chat reply, name every file you need, such as a PDF and a CSV: each one is made, or the reply says which was not."
   visual_sections:
     - heading: "Prepare the work once and verify each delivered output"
       text: >-
@@ -1373,7 +1373,7 @@ message-details:
         In V2, inspect Details, Sources, and recorded processing information
         for the selected reply. Read document passages, web or tool references,
         and Microsoft 365 evidence where recorded, keeping failed operations
-        distinct from successful results. Opening these panels does not rerun
+        distinct from successful results and from calls that found nothing. Opening these panels does not rerun
         tools or reconstruct missing history. Processing information is not a
         model's hidden chain of thought or a guarantee of factual completeness.
   reference:

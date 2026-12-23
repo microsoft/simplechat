@@ -1,8 +1,9 @@
 # test_orchestration_composition_metadata_recovery.py
 """Keep committed reasoning intact when a later composition cannot verify metadata.
 
-Version: 0.261.127
+Version: 1.0.223
 Implemented in: 0.261.127
+A service that did not answer is retried in the step and ends it typed from: 1.0.223
 
 Real headless execution, composition, checkpoints and retained readers run with
 the existing Azure/model transport doubles. Actual current-configuration reads
@@ -10,6 +11,7 @@ fail during the second model invocation, after the first result is committed.
 """
 
 from copy import deepcopy
+import importlib
 import json
 
 import pytest
@@ -22,10 +24,64 @@ from test_orchestration_harness_execution import (
 from test_support.orchestration_harness_execution import compose_step, input_binding
 
 
+@pytest.mark.parametrize("fault,code", [
+    ("service", "external_configuration_service_unavailable"),
+    ("timeout", "external_configuration_timeout"),
+    ("throttled", "external_configuration_throttled"),
+])
+def test_a_metadata_service_that_never_answers_fails_the_step_and_keeps_the_committed_sibling(
+    harness, current_metadata, monkeypatch, fault, code,
+):
+    """From 1.0.223 a service that did not answer is retried in the step, then fails it typed.
+
+    The attempt ends failed with a reply that states the cause, never the unverified answer;
+    the committed sibling stays committed and readable for the attempt that follows.
+    """
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "TRANSIENT_RETRY_WAIT_SECONDS", 0)
+    source = current_metadata
+    content = "The complete original prepared input."
+
+    def require_current_metadata():
+        source.arm(fault)
+        source.read()
+        raise AssertionError("Unavailable metadata must stop the model invocation.")
+
+    harness.create(
+        steps=[
+            compose_step("retained"),
+            compose_step("finish", inputs={
+                "prepared": {"binding": input_binding("retained"), "allow_partial": False},
+            }),
+        ],
+        replies=[content, require_current_metadata, require_current_metadata],
+        final_response=input_binding("finish"),
+    )
+    execution = harness.prepare()
+    try:
+        execution.execute()
+    finally:
+        execution.close()
+
+    saved = harness.read()
+    messages = harness.assistant_messages()
+    service = harness.services()
+    task = TaskResult.from_dict(saved["task_results"]["retained"])
+    reader = service.results.open_result(task.output("answer"), require_current_sources=True)
+    rows = {row["step_id"]: row for row in harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")}
+
+    assert saved["status"] == "failed" and saved["message_saved"] is True
+    assert saved["failure"]["code"] == "source_verification_unavailable"
+    assert (rows["finish"]["status"], rows["finish"]["failure"]["execution_code"]) == ("failed", code)
+    assert rows["retained"]["status"] == "completed" and task.status == "complete"
+    assert set(saved["task_results"]) == {"retained"} and reader.read_text() == content
+    assert saved["execution_lease"] is None and execution.lease.stopped.is_set()
+    assert len(source.observed) == 2 and len(harness.model_calls) == 3
+    assert len(messages) == 1 and content not in messages[0]["content"]
+    assert harness.blobs.file_uploads == 0
+    assert "PRIVATE_" not in json.dumps([saved, messages])
+
+
 @pytest.mark.parametrize("fault,retryable", [
-    ("service", True),
-    ("timeout", True),
-    ("throttled", True),
     ("invalid", False),
     ("limit", False),
 ])

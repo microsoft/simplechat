@@ -1,8 +1,9 @@
 # known_failures.py
 """Expect the failures listed in ``functional_tests/known_failures.txt``.
 
-Version: 0.261.491
+Version: 1.0.336
 Implemented in: 0.261.491
+Also applied to ``ui_tests/known_failures.txt``, by ui_tests/conftest.py: 1.0.336
 
 Many functional tests fell behind the application before the suite was
 normalized. Until each is fixed, the list keeps the suite usable: a run passes
@@ -94,7 +95,7 @@ class KnownFailuresPlugin:
         if self.skipped_files:
             terminalreporter.write_line(
                 f"known failures: {len(self.skipped_files)} listed file(s) not collected "
-                f"(see functional_tests/{LIST_FILE_NAME}; set {IGNORE_ENV}=1 to run them)."
+                f"(see {self.test_dir.name}/{LIST_FILE_NAME}; set {IGNORE_ENV}=1 to run them)."
             )
 
 
@@ -109,4 +110,7 @@ def register(config, test_dir):
     """Register the plugin for ``test_dir`` unless the ignore switch is set."""
     if os.environ.get(IGNORE_ENV, "").strip().lower() in ("1", "true", "yes"):
         return
-    config.pluginmanager.register(KnownFailuresPlugin(test_dir), "simplechat-known-failures")
+    # One plugin per test directory, so a run over functional_tests and ui_tests applies both lists.
+    name = f"simplechat-known-failures-{Path(test_dir).resolve().name}"
+    if not config.pluginmanager.has_plugin(name):
+        config.pluginmanager.register(KnownFailuresPlugin(test_dir), name)

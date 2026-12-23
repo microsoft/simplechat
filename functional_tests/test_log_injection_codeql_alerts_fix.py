@@ -11,6 +11,11 @@ before, that ``sanitize_log_message`` returns exactly what it returned in 0.261.
 line-break removal is visible to static analysis, and that the admin plugin-settings route logs
 the size of its payload instead of the payload. It also checks that the edited modules load in
 fresh normal and optimized interpreters, in either order, with every network socket blocked.
+
+Updated in 1.0.205: the utils_cache and workflow cancellation lines now go through
+``log_event`` with a fixed message and their identifiers in ``extra`` (the identifier privacy
+rule), so these cases check the fixed message and that every property the logger builds from an
+injected identifier stays on one line.
 """
 
 import ast
@@ -298,9 +303,32 @@ def holding(*items):
     return lambda: CacheContainer(items=items, cache_item=CACHE_HIT)
 
 
+def _single_line_properties(message, extra):
+    """The properties log_event builds for a record: every text value is one line."""
+    built = functions_appinsights._build_logger_extra(
+        functions_appinsights.sanitize_log_message(message),
+        functions_appinsights.sanitize_log_properties(extra or {}),
+    )
+    return [value for value in built.values() if isinstance(value, str) and ("\r" in value or "\n" in value)]
+
+
+class LogEventCapture:
+    """A stand-in for log_event that keeps each call's message, extra and options."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, message, extra=None, level=logging.INFO, exceptionTraceback=None, **kwargs):
+        self.calls.append(SimpleNamespace(
+            message=message, extra=dict(extra or {}), level=level,
+            exception_traceback=exceptionTraceback, active_exception=sys.exc_info()[1],
+        ))
+
+
 def run_utils_cache(function_name, *args, container, **kwargs):
-    """Call a utils_cache function executed from source and return its log lines."""
+    """Call a utils_cache function executed from source; return (message, extra) per log line."""
     capture = RecordCapture()
+    events = LogEventCapture()
     logger = logging.getLogger(f"{__name__}.utils_cache")
     logger.handlers[:] = [capture]
     logger.setLevel(logging.DEBUG)
@@ -315,7 +343,9 @@ def run_utils_cache(function_name, *args, container, **kwargs):
         "hashlib": hashlib,
         "timedelta": timedelta,
         "timezone": timezone,
+        "logging": logging,
         "logger": logger,
+        "log_event": events,
         "sanitize_log_message": functions_appinsights.sanitize_log_message,
         "_debug_print": lambda *debug_args, **debug_kwargs: None,
         "get_cache_settings": lambda: (True, 300),
@@ -327,42 +357,47 @@ def run_utils_cache(function_name, *args, container, **kwargs):
         namespace[function_name](*args, **kwargs)
     finally:
         logger.handlers[:] = []
-    return [record.getMessage() for record in capture.records]
+    return [(record.getMessage(), None) for record in capture.records] + [
+        (call.message, call.extra) for call in events.calls
+    ]
 
 
-# (function, args, kwargs, container, the line it logged before this fix)
+# (function, args, kwargs, container, the line it logs, the identifiers it puts in extra)
 ORDINARY_UTILS_CACHE_LINES = (
     (
         "get_group_document_fingerprint", ("group-1",), {}, failing("Cosmos query failed"),
-        "Error generating group document fingerprint for group group-1: Cosmos query failed",
+        "Error generating group document fingerprint",
+        {"group_id": "group-1", "error": "Cosmos query failed"},
     ),
     (
         "get_public_workspace_document_fingerprint", ("workspace-1",), {}, failing("Cosmos query failed"),
-        "Error generating public workspace document fingerprint for workspace workspace-1: Cosmos query failed",
+        "Error generating public workspace document fingerprint",
+        {"public_workspace_id": "workspace-1", "error": "Cosmos query failed"},
     ),
     (
         "get_cached_search_results", ("cache-key-1", "user-1", "group"), {"active_group_ids": ["group-1"]},
         holding(),
-        "Cache hit for key: cache-key-1 (scope: group, partition: group:group-1)",
+        "Search cache hit", {"doc_scope": "group"},
     ),
     (
         "cache_search_results", ("cache-key-1", [{"id": "result-1"}], "user-1", "public"),
         {"active_public_workspace_id": "workspace-0123456789abcdef"}, holding(),
         "Cached search results with key: cache-key-1, scope: public, partition: public:workspace-01234567, "
         "ttl: 300s, expires at: 2026-01-02 03:09:05+00:00",
+        None,
     ),
     (
         "invalidate_personal_search_cache", ("user-1",), {}, holding({"id": "cache-1"}),
-        "Invalidated 1 cache entries for user user-1",
+        "Invalidated cache entries for user", {"user_id": "user-1", "entry_count": 1},
     ),
     (
         "invalidate_group_search_cache", ("group-1",), {}, holding({"id": "cache-1", "user_id": "group:group-1"}),
-        "Invalidated 1 cache entries for group group-1",
+        "Invalidated cache entries for group", {"group_id": "group-1", "entry_count": 1},
     ),
     (
         "invalidate_public_workspace_search_cache", ("workspace-1",), {},
         holding({"id": "cache-1", "user_id": "public:workspace-1"}),
-        "Invalidated 1 cache entries for public workspace workspace-1",
+        "Invalidated cache entries for public workspace", {"public_workspace_id": "workspace-1", "entry_count": 1},
     ),
 )
 
@@ -370,17 +405,16 @@ ORDINARY_UTILS_CACHE_LINES = (
 INJECTED_UTILS_CACHE_LINES = (
     (
         "get_group_document_fingerprint", ("group-1\nFORGED",), {}, failing("Cosmos query failed\r\nFORGED entry"),
-        "Error generating group document fingerprint for group group-1 FORGED: Cosmos query failed FORGED entry",
+        "Error generating group document fingerprint",
     ),
     (
         "get_public_workspace_document_fingerprint", ("workspace-1\r\nFORGED",), {},
         failing("Cosmos query failed\nFORGED entry"),
-        "Error generating public workspace document fingerprint for workspace workspace-1 FORGED: "
-        "Cosmos query failed FORGED entry",
+        "Error generating public workspace document fingerprint",
     ),
     (
         "get_cached_search_results", ("cache-key-1\nFORGED", "user-1\r\nFORGED", "scope\nFORGED"), {}, holding(),
-        "Cache hit for key: cache-key-1 FORGED (scope: scope FORGED, partition: user-1 FORGED)",
+        "Search cache hit",
     ),
     (
         "cache_search_results", ("cache-key-1\r\nFORGED", [{"id": "result-1"}], "user-1\nFORGED", "scope\r\nFORGED"),
@@ -390,31 +424,31 @@ INJECTED_UTILS_CACHE_LINES = (
     ),
     (
         "invalidate_personal_search_cache", ("user-1\r\nFORGED",), {}, holding({"id": "cache-1"}),
-        "Invalidated 1 cache entries for user user-1 FORGED",
+        "Invalidated cache entries for user",
     ),
     (
         "invalidate_group_search_cache", ("group-1\nFORGED",), {},
         holding({"id": "cache-1", "user_id": "group:group-1"}),
-        "Invalidated 1 cache entries for group group-1 FORGED",
+        "Invalidated cache entries for group",
     ),
     (
         "invalidate_public_workspace_search_cache", ("workspace-1\r\nFORGED",), {},
         holding({"id": "cache-1", "user_id": "public:workspace-1"}),
-        "Invalidated 1 cache entries for public workspace workspace-1 FORGED",
+        "Invalidated cache entries for public workspace",
     ),
 )
 
 
 @pytest.mark.parametrize(
-    "function_name, args, kwargs, container_factory, expected",
+    "function_name, args, kwargs, container_factory, expected, expected_extra",
     ORDINARY_UTILS_CACHE_LINES,
     ids=[case[0] for case in ORDINARY_UTILS_CACHE_LINES],
 )
-def test_utils_cache_logs_an_ordinary_identifier_exactly_as_before(
-    function_name, args, kwargs, container_factory, expected
+def test_utils_cache_logs_an_ordinary_identifier_in_extra(
+    function_name, args, kwargs, container_factory, expected, expected_extra
 ):
-    messages = run_utils_cache(function_name, *args, container=container_factory(), **kwargs)
-    assert messages == [expected]
+    lines = run_utils_cache(function_name, *args, container=container_factory(), **kwargs)
+    assert lines == [(expected, expected_extra)]
 
 
 @pytest.mark.parametrize(
@@ -425,37 +459,39 @@ def test_utils_cache_logs_an_ordinary_identifier_exactly_as_before(
 def test_utils_cache_keeps_an_injected_identifier_on_one_line(
     function_name, args, kwargs, container_factory, expected
 ):
-    messages = run_utils_cache(function_name, *args, container=container_factory(), **kwargs)
-    assert messages == [expected]
-    assert not [message for message in messages if "\r" in message or "\n" in message]
+    lines = run_utils_cache(function_name, *args, container=container_factory(), **kwargs)
+    assert [message for message, _ in lines] == [expected]
+    assert not [message for message, _ in lines if "\r" in message or "\n" in message]
+    for message, extra in lines:
+        assert not _single_line_properties(message, extra)
 
 
 WORKFLOW_CANCEL_ROUTES = ("cancel_user_workflow_run", "cancel_active_group_workflow_run")
 
-# (route, the failure it handles, response status, the line it logged before this fix)
+# (route, the failure it handles, response status, the line it logs, its identifier keys)
 WORKFLOW_CANCEL_LINES = (
     (
         "cancel_user_workflow_run", lambda namespace: LookupError("Workflow run was not found."), 404,
-        "LookupError while cancelling personal workflow run. workflow_id={workflow_id} run_id={run_id} user_id=user-1",
+        "LookupError while cancelling personal workflow run.", ("workflow_id", "run_id", "user_id"),
     ),
     (
         "cancel_user_workflow_run",
         lambda namespace: namespace["WorkflowCancellationConflictError"]("This workflow run has already finished."),
         409,
-        "WorkflowCancellationConflictError while cancelling personal workflow run. "
-        "workflow_id={workflow_id} run_id={run_id} user_id=user-1",
+        "WorkflowCancellationConflictError while cancelling personal workflow run.",
+        ("workflow_id", "run_id", "user_id"),
     ),
     (
         "cancel_active_group_workflow_run", lambda namespace: ValueError("No active group."), 400,
-        "Invalid group workflow request during cancellation. user_id=user-1 workflow_id={workflow_id}",
+        "Invalid group workflow request during cancellation.", ("user_id", "workflow_id"),
     ),
     (
         "cancel_active_group_workflow_run", lambda namespace: LookupError("Group not found."), 404,
-        "Group workspace lookup failed during workflow cancellation. user_id=user-1 workflow_id={workflow_id}",
+        "Group workspace lookup failed during workflow cancellation.", ("user_id", "workflow_id"),
     ),
     (
         "cancel_active_group_workflow_run", lambda namespace: PermissionError("Not a group member."), 403,
-        "Unauthorized group workflow cancellation attempt. user_id=user-1 workflow_id={workflow_id}",
+        "Unauthorized group workflow cancellation attempt.", ("user_id", "workflow_id"),
     ),
 )
 WORKFLOW_CANCEL_IDS = [
@@ -464,7 +500,7 @@ WORKFLOW_CANCEL_IDS = [
 
 
 def run_workflow_cancel_route(route_name, workflow_id, run_id, failure):
-    """Call a cancellation route executed from source, decorators removed, and capture its log records."""
+    """Call a cancellation route executed from source, decorators removed, and capture its log calls."""
     module = definitions(
         "route_backend_workflows.py",
         {"WorkflowCancellationConflictError"},
@@ -478,8 +514,10 @@ def run_workflow_cancel_route(route_name, workflow_id, run_id, failure):
     def raise_failure(*args, **kwargs):
         raise failure(namespace)
 
+    events = LogEventCapture()
     namespace = {
         "logging": logging,
+        "log_event": events,
         "jsonify": lambda body: body,
         "sanitize_log_message": functions_appinsights.sanitize_log_message,
         "get_current_user_id": lambda: "user-1",
@@ -489,41 +527,34 @@ def run_workflow_cancel_route(route_name, workflow_id, run_id, failure):
     }
     exec(compile(module, "route_backend_workflows.py", "exec"), namespace)
     args = (workflow_id, run_id) if route_name == "cancel_user_workflow_run" else (workflow_id,)
-
-    capture = RecordCapture()
-    root = logging.getLogger()
-    root.addHandler(capture)
-    try:
-        response = namespace[route_name](*args)
-    finally:
-        root.removeHandler(capture)
-    return response, [record for record in capture.records if record.name == "root"]
+    response = namespace[route_name](*args)
+    return response, events.calls
 
 
 @pytest.mark.parametrize(
-    "route_name, failure, status, expected", WORKFLOW_CANCEL_LINES, ids=WORKFLOW_CANCEL_IDS,
+    "route_name, failure, status, expected, keys", WORKFLOW_CANCEL_LINES, ids=WORKFLOW_CANCEL_IDS,
 )
-def test_workflow_cancellation_logs_an_ordinary_identifier_exactly_as_before(route_name, failure, status, expected):
-    response, records = run_workflow_cancel_route(route_name, "wf-1", "run-1", failure)
-    messages = [record.getMessage() for record in records]
+def test_workflow_cancellation_logs_an_ordinary_identifier_in_extra(route_name, failure, status, expected, keys):
+    response, calls = run_workflow_cancel_route(route_name, "wf-1", "run-1", failure)
     assert response[1] == status
-    assert messages == [expected.format(workflow_id="wf-1", run_id="run-1")]
+    assert [call.message for call in calls] == [expected]
+    values = {"workflow_id": "wf-1", "run_id": "run-1", "user_id": "user-1"}
+    assert calls[0].extra == {key: values[key] for key in keys}
 
 
 @pytest.mark.parametrize(
-    "route_name, failure, status, expected", WORKFLOW_CANCEL_LINES, ids=WORKFLOW_CANCEL_IDS,
+    "route_name, failure, status, expected, keys", WORKFLOW_CANCEL_LINES, ids=WORKFLOW_CANCEL_IDS,
 )
 def test_workflow_cancellation_keeps_an_injected_identifier_on_one_line_with_its_traceback(
-    route_name, failure, status, expected
+    route_name, failure, status, expected, keys
 ):
-    response, records = run_workflow_cancel_route(route_name, "wf-1\nFORGED", "run-1\r\nFORGED", failure)
-    messages = [record.getMessage() for record in records]
-    formatted = [logging.Formatter().format(record) for record in records]
+    response, calls = run_workflow_cancel_route(route_name, "wf-1\nFORGED", "run-1\r\nFORGED", failure)
     assert response[1] == status
-    assert messages == [expected.format(workflow_id="wf-1 FORGED", run_id="run-1 FORGED")]
-    assert records[0].levelno == logging.ERROR
-    assert records[0].exc_info is not None and records[0].exc_info[1] is not None
-    assert "Traceback (most recent call last)" in formatted[0]
+    assert [call.message for call in calls] == [expected]
+    assert calls[0].level == logging.ERROR
+    # The record carries the exception being handled, as logging.exception did.
+    assert calls[0].exception_traceback is True and calls[0].active_exception is not None
+    assert not _single_line_properties(calls[0].message, calls[0].extra)
 
 
 PLUGIN_SETTINGS_FIELDS = (
@@ -619,6 +650,8 @@ def test_plugin_settings_update_still_saves_a_valid_payload():
     ]
 
 
+# route_backend_workflows no longer imports sanitize_log_message, which it never called (CodeQL
+# py/unused-import, 1.0.311); its cold-load orders below still run.
 PROBE = r'''
 import importlib
 import sys
@@ -628,7 +661,6 @@ from test_support.offline_bootstrap import offline_app_imports
 
 EDITED = {
     "utils_cache": "sanitize_log_message",
-    "route_backend_workflows": "sanitize_log_message",
     "route_backend_plugins": "log_event",
 }
 

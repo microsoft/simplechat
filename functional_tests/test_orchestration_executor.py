@@ -27,6 +27,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from test_support.app_stubs import stubbed_app_imports  # noqa: E402
 from test_support.orchestration_research import document_action_policy_module  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 SETTINGS = {'enable_user_workspace': True, 'chat_orchestration_max_steps': 8}
 
@@ -78,6 +79,7 @@ def _runtime(raw_steps, replies=None, *, final_response=None):
             settings=SETTINGS,
             contract_version=2,
             available_capability_ids=['compose'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
         fixture = ResultFixture(blob=True)
         fixture.runs['run-1'] = {

@@ -1,12 +1,18 @@
 # test_chat_content_review.py
 """
 Functional tests for private unchecked-chat review and durable reply removal.
-Version: 0.261.127
+Version: 1.0.236
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 
 Use revision-aware in-memory Cosmos adapters and the real screening evaluator.
 No Azure connection, production message, or model request is used.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import copy
 import ast
@@ -32,7 +38,7 @@ from flask import Blueprint, Flask, jsonify, request, session
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(APP))
 
-from content_screening.contracts import ScreeningValidationError
+from content_screening.contracts import ScreeningError, ScreeningValidationError
 from content_screening.policies import STARTER_RULE_TEMPLATES, default_policy
 from functions_chat_content_checks import (
     CHECK_METADATA, REMOVED_REPLY_MESSAGE, attach_chat_check, evaluate_chat_content,
@@ -331,7 +337,7 @@ class ChatContentReviewTests(unittest.TestCase):
             },
             "functions_conversation_cache": {"invalidate_conversation_cache_for_item": invalidate},
             "functions_thoughts": {"delete_scoped_thoughts_for_message": delete_notes},
-            "route_backend_chats": {"CHAT_STREAM_REGISTRY": Mock(get_session=Mock(return_value=stream))},
+            "functions_chat_stream_registry": {"CHAT_STREAM_REGISTRY": Mock(get_session=Mock(return_value=stream))},
         }.items():
             module = ModuleType(name)
             module.__dict__.update(values)
@@ -424,7 +430,7 @@ class ChatContentReviewRouteTests(unittest.TestCase):
             "list_unchecked_chat_content": list_unchecked_chat_content,
             "recheck_chat_message": recheck_chat_message,
             "ChatContentReviewConflict": ChatContentReviewConflict,
-            "ScreeningError": review.ScreeningError, "ScreeningValidationError": ScreeningValidationError,
+            "ScreeningError": ScreeningError, "ScreeningValidationError": ScreeningValidationError,
             "CosmosAccessConditionFailedError": CosmosAccessConditionFailedError,
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError, "AzureError": AzureError,
             "cosmos_safety_container": self.safety,

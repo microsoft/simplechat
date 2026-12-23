@@ -6,6 +6,7 @@ import {
     markUserMessageMetadataUnconfirmed,
     refreshUserMessageMetadata,
     renderAiMessageContent,
+    renderAssistantFollowThrough,
     setUserMessageStreamingActionsDisabled,
     updateUserMessageId,
 } from './chat-messages.js';
@@ -17,7 +18,7 @@ import { destroyInlineCharts, hydrateInlineCharts } from './chat-inline-charts.j
 import { destroyInlineDiagrams, hydrateInlineDiagrams } from './chat-inline-diagrams.js';
 import { hydrateInlineImageProposals } from './chat-inline-image-proposals.js';
 import { hydrateMath } from './chat-math.js';
-import { escapeHtml } from './chat-utils.js';
+import { escapeHtml, randomUuid } from './chat-utils.js';
 import { requestDesktopNotificationPermissionIfNeeded, showDesktopConversationNotification } from './chat-desktop-notifications.js';
 import { getMessageReasoningAdjustments, renderMessageReasoningAdjustments } from './chat-reasoning.js';
 import { getAnalysisContextRevision, offerSavedAnalysis, readSavedAnalyses } from './chat-analysis-results.js';
@@ -34,7 +35,7 @@ window.SimpleChatActionCredentials?.setContinuationConsumer(continueActionCreden
 setActionRecoveryResume(body => {
     const { action_recovery: previousDecision, ...pending } = body;
     sendMessageWithStreaming(
-        { ...pending, action_recovery_nonce: crypto.randomUUID() }, null, pending.conversation_id,
+        { ...pending, action_recovery_nonce: randomUuid() }, null, pending.conversation_id,
     );
 });
 
@@ -1551,7 +1552,7 @@ function consumeStreamingResponse(requestFactory, tempAiMessageId, tempUserMessa
 export function sendMessageWithStreaming(messageData, tempUserMessageId, currentConversationId, options = {}) {
     const { endpoint = '/api/chat/stream' } = options;
     if (!messageData.image_generation && !messageData.analysis_result_context && !messageData.workflow_result_context) {
-        messageData = { ...messageData, submission_id: messageData.submission_id || crypto.randomUUID() };
+        messageData = { ...messageData, submission_id: messageData.submission_id || randomUuid() };
     }
     void requestDesktopNotificationPermissionIfNeeded();
     const tempAiMessageId = createStreamingPlaceholder();
@@ -1993,6 +1994,9 @@ function finalizeStreamingMessage(messageId, userMessageId, finalData, fallbackA
 
     if (existingFinalMessage && !readSavedAnalyses(finalData.metadata).length && !finalData.replace_content && !finalData.blocked) {
         renderMessageReasoningAdjustments(existingFinalMessage, getMessageReasoningAdjustments(finalData));
+        if (finalData.metadata?.follow_through) {
+            renderAssistantFollowThrough(existingFinalMessage, finalData.metadata.follow_through, finalData.conversation_id);
+        }
         markStreamingConversationReadIfActive(finalData.conversation_id, 'live streaming completion');
         notifyConversationDocumentsMayHaveChanged(
             finalData.conversation_id,

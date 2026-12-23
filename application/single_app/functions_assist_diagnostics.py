@@ -53,6 +53,9 @@ ASSIST_DIAGNOSTIC_TEXT = {
         'created_item_unassigned', 'operation_invalid', 'handle_invalid', 'schedule_invalid',
         'protected_workflow', 'projection_invalid', 'save_validation', 'candidate_invalid',
         'task_limit', 'task_required', 'task_self_reference', 'new_task_key_repeated',
+        'structure_invalid', 'unsupported_step', 'step_kind', 'place_invalid', 'decision_source',
+        'decision_answer', 'decision_comparison', 'decision_value', 'skip_target', 'loop_source',
+        'gather_source', 'repeat_state', 'result_fields',
         'document_scope_unknown', 'reference_not_bound', 'alert_scope_invalid',
         'chat_execution_invalid', 'chat_mode_unavailable', 'chat_capability_unavailable', 'chat_output_unavailable',
         'schema_required', 'schema_additional_properties', 'schema_not', 'schema_enum',
@@ -71,6 +74,8 @@ ASSIST_DIAGNOSTIC_TEXT = {
         'set_results_delivery', 'set_results_recipients', 'set_results_all_group_members',
         'set_task_document_scope', 'set_task_document_selection', 'set_task_merge_options',
         'update_task_document_window', 'replace_task_document_filter',
+        'add_step', 'move_step', 'remove_step', 'set_decision', 'add_answer_check', 'set_skip_target',
+        'set_for_each', 'set_gather', 'set_repeat', 'set_task_result',
     }),
     'assist_field': frozenset({
         '/display_name', '/displayName', '/description', '/instructions', '/actions', '/model',

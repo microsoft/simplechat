@@ -20,6 +20,7 @@ import requests
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event, sanitize_log_message
+from functions_call_outcomes import failed_result
 from functions_outbound_destinations import normalize_outbound_url
 from functions_outbound_http import create_guarded_session
 from semantic_kernel_plugins.base_plugin import BasePlugin
@@ -83,6 +84,11 @@ class RocksDbResult:
 
 class RocksDbPlugin(BasePlugin):
     """RocksDB key-value plugin backed by a RocksDB HTTP/JSON service."""
+
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_value", "get_values", "key_exists", "scan_prefix", "scan_range", "list_column_families",
+        "get_database_stats",
+    })
 
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
@@ -651,23 +657,25 @@ class RocksDbPlugin(BasePlugin):
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        payload = {"operation": operation, "error": sanitize_log_message(error)}
-        if context:
-            payload.update(context)
-        return RocksDbResult(payload, self.metadata)
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return RocksDbResult(failed_result({
+            "operation": operation, "error": sanitize_log_message(error), "error_type": "operation_failed",
+            **(context or {}),
+        }), self.metadata)
 
     def _write_guard(self, operation: str) -> Optional[RocksDbResult]:
         if not self.read_only:
             return None
         return RocksDbResult(
-            {
+            failed_result({
                 "operation": operation,
                 "error": (
                     f"The '{operation}' operation is blocked because this RocksDB action is "
                     "configured as read-only."
                 ),
+                "error_type": "read_only",
                 "read_only": True,
-            },
+            }),
             self.metadata,
         )
 

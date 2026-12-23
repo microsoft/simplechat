@@ -2,8 +2,9 @@
 # test_workflow_handoff_lifecycle.py
 """
 Functional test for the one-time workflow hand-off lifecycle.
-Version: 0.261.250
+Version: 1.0.194
 Implemented in: 0.261.250
+A waiting row carries its wait's choices from: 1.0.194
 
 This test ensures that a workflow handed off from chat orchestration:
 
@@ -700,7 +701,11 @@ def test_the_status_route_shows_the_paused_disabled_hand_off_as_needing_the_user
     row = rows[0]
     require(row["status"] == "waiting" and row["phase"] == "needs_you", f"a paused hand-off needs the user: {row!r}")
     require(
-        row["waiting"] == {"reason": "paused", "action": status.WAITING_ACTION_OPEN_RUN, "gate_id": "gate-1"},
+        row["waiting"] == {
+            "reason": "paused", "action": status.WAITING_ACTION_OPEN_RUN, "gate_id": "gate-1",
+            # The paused wait's choices, carried on every waiting row from 1.0.194.
+            "choices": ["resume", "cancel"],
+        },
         f"the user is sent to the run to cancel it: {row['waiting']!r}",
     )
     actions = row["actions"]

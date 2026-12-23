@@ -47,6 +47,14 @@ def find_credential_stop(error):
     return None
 
 
+class SafeCredentialPause:
+    """Marks a plugin whose interrupted call may be made again once credentials are supplied.
+
+    The plugin either only reads, or keeps what its call completed in the credential journal.
+    The operation journal asks for this mark, so it does not import the plugins that carry it.
+    """
+
+
 class YamcsCredentialAdapter:
     slots = {"service": {"username_password", "api_key", "bearer_token"}, "proxy": {"username_password"}}
 

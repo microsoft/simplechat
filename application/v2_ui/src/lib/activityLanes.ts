@@ -15,6 +15,8 @@
 // sanitized records `route_backend_thoughts.py` returns; both carry the same `activity`
 // object, so a live run and a reloaded one produce the same report.
 
+import { foundNothing } from './toolCallOutcome';
+
 /** One unit of staged work, as `build_tabular_activity_payload` and friends emit it. */
 export interface ActivityPayload {
     [key: string]: unknown;
@@ -25,6 +27,8 @@ export interface ActivityPayload {
     title?: string;
     status?: string;
     state?: string;
+    /** What a finished tool call came to, beside its lifecycle. */
+    outcome?: string | null;
 }
 
 export interface LaneDefinition {
@@ -211,6 +215,8 @@ export interface LaneCounters {
     finished: number;
     running: number;
     failed: number;
+    /** Finished calls the service answered "not found"; part of `finished`, never of `failed`. */
+    foundNothing: number;
 }
 
 export interface LaneProgress {
@@ -353,6 +359,9 @@ export function buildLaneProgress(
     if (counters.failed > 0) {
         summaryParts.push(`${counters.failed} failed`);
     }
+    if (counters.foundNothing > 0) {
+        summaryParts.push(`${counters.foundNothing} found nothing`);
+    }
     if (isCompleted) {
         summaryParts.push(completedStatus);
     }
@@ -387,6 +396,7 @@ function countActivities(activities: Map<string, ActivityPayload>): LaneCounters
     let finished = 0;
     let running = 0;
     let failed = 0;
+    let nothing = 0;
 
     activities.forEach((activity) => {
         const status = activityStatus(activity);
@@ -394,12 +404,15 @@ function countActivities(activities: Map<string, ActivityPayload>): LaneCounters
             failed += 1;
         } else if (status === 'completed') {
             finished += 1;
+            if (foundNothing(status, activity.outcome)) {
+                nothing += 1;
+            }
         } else {
             running += 1;
         }
     });
 
-    return { total: activities.size, finished: finished + failed, running, failed };
+    return { total: activities.size, finished: finished + failed, running, failed, foundNothing: nothing };
 }
 
 /**

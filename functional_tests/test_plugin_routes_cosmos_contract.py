@@ -1,8 +1,9 @@
 # test_plugin_routes_cosmos_contract.py
 """Runtime evidence for the plugin route owners' Cosmos response contracts.
 
-Version: 0.261.557
+Version: 1.0.228
 Implemented in: 0.261.352
+1.0.228: the legacy Graph action checks are read from legacy_action_validation.py.
 
 Execute actual route and legacy-validator definitions with the installed SDK's
 CosmosDict point responses and offline external services. This covers the owners
@@ -62,7 +63,7 @@ def plugin_routes(monkeypatch):
         "MANAGED_M365_ACTION_MESSAGE": "Microsoft 365 sources are turned on and configured in Admin Settings > Enterprise Connections.",
     }
     # Load the real validator and its constants without unrelated app bootstrap.
-    tree = ast.parse((APP_ROOT / "json_schema_validation.py").read_text(encoding="utf-8"))
+    tree = ast.parse((APP_ROOT / "legacy_action_validation.py").read_text(encoding="utf-8"))
     validator_names = {
         "LegacyActionCreationError", "LEGACY_ACTION_CREATION_MESSAGE",
         "ACTION_MIGRATION_ID_PREFIX", "is_legacy_msgraph_type", "validate_legacy_action_update",
@@ -75,7 +76,7 @@ def plugin_routes(monkeypatch):
             and any(isinstance(target, ast.Name) and target.id in validator_names for target in node.targets)
         )
     ]
-    exec(compile(ast.Module(body=definitions, type_ignores=[]), "json_schema_validation.py", "exec"), namespace)
+    exec(compile(ast.Module(body=definitions, type_ignores=[]), "legacy_action_validation.py", "exec"), namespace)
     namespace["validate_legacy_action_update"] = Mock(wraps=namespace["validate_legacy_action_update"])
     execute_functions(
         "route_backend_plugins.py", {"set_user_plugins", "edit_plugin", "test_cosmos_connection"}, namespace,

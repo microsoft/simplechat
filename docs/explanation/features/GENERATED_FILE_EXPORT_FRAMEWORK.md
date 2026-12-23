@@ -2,7 +2,7 @@
 
 Implemented in version: **0.250.072**
 
-Updated through version: **0.261.358**
+Updated through version: **1.0.332**
 
 GitHub issue: [#1071](https://github.com/microsoft/simplechat/issues/1071)
 
@@ -102,16 +102,62 @@ The response request selects the format through natural language such as `create
 
 ### Function Result Source Contract
 
-Only function results from the current completed response are considered. The adapter:
+The rows of a response file are the rows the reply names: the table in the reply, or action results that the agent named with `GeneratedFile.use_action_result`, from the current turn or, from 1.0.319, an earlier turn of the conversation. The server never picks action rows itself. Named results replace the reply's table. With neither, no file is made and the reply says so.
 
-- accepts successful citation payloads in conventional `rows`, `data`, `items`, `results`, `records`, `value`, `values`, `result`, `body`, `output`, or `payload` envelopes
-- supports a row-like result object when no envelope is present
-- parses JSON-string payloads when they contain structured values
-- defensively excludes sensitive key names and secret-like fields even after plugin invocation sanitization
-- labels merged rows with their originating action when more than one action contributes rows
-- ignores `TabularProcessingPlugin` results so CSV/XLSX rows continue through the existing coverage-aware, revision-aware tabular export path
+The tool is given to the agent a chat turn was sent to when its reply owes a file. From 1.0.261 it takes a list of one to ten results:
 
-A valid assistant-rendered table takes precedence over function-result rows for CSV. For DOCX and PDF, the final assistant response is included alongside normalized function-result tables.
+```json
+{
+  "results": [
+    {
+      "function_name": "list_parameter_history",
+      "argument_columns": ["parameter"],
+      "rows_where": {"column": "monitoring_result", "values": ["WARNING"]}
+    },
+    {
+      "function_name": "list_alarms",
+      "rows_where": {"column": "severity", "values": ["WARNING"]}
+    }
+  ]
+}
+```
+
+The file then holds rows of both results:
+
+| source_result | parameter | generation_time | eng_value | monitoring_result | name | severity |
+|---|---|---|---|---|---|---|
+| list_parameter_history | /Demo/Unit-1/voltage | 2026-01-05T00:35:00+00:00 | 25.2 | WARNING | | |
+| list_alarms | | | | | /Demo/Unit-1/voltage | WARNING |
+
+- A named function contributes the rows of all its successful calls this turn. A row an earlier call already gave is dropped as a repeat.
+- `argument_columns` keeps arguments of the calls as columns, for calls whose rows do not say what they are about. Rows that differ in those arguments are not repeats.
+- `rows_where` keeps the rows whose cell equals one of the values. Without it, every row is kept.
+- With several results, `source_result` says where each row came from, and the columns are the union. A cell is empty where its result has no such column.
+- `plugin_name` is needed only when the same function was called in two actions.
+- Results from the chat's own tabular analysis of the turn can be named like any other.
+- Rows are read from `rows`, `data`, `items`, `results`, `records`, `value`, `values`, `result`, `body`, `output` or `payload` envelopes, from a row-like object, and from JSON text. Sensitive key names are left out, in rows and in arguments.
+
+The tool states the rows kept, left out and dropped, and the arguments the calls differ by. A result it cannot resolve selects nothing and returns a closed code with the results that can be named, their row counts and columns.
+
+#### Earlier turns' results (1.0.319)
+
+A result may also be one an earlier reply's actions returned. The entry gives `turn`: how many replies back it is (1 is the reply before this one). Without it, or with 0, the result is one of this turn's.
+
+```json
+{"function_name": "list_alarms", "turn": 2, "rows_where": {"column": "severity", "values": ["WARNING"]}}
+```
+
+- The chat route reads the earlier replies in the history window with their saved action results inflated from their artifact records, the most recent first (`build_conversation_history_segments`, key `earlier_action_results`). `earlier_turn_action_results` keeps the last three replies' calls, at most 60, each marked `earlier_turn`. Memory and conversation context records, earlier file selections and failed calls are left out.
+- The marked calls travel with the agent's invocation when a file is owed (`descriptor["earlier_turn_results"]`, also kept with a question the agent asks) and with the file step, which resolves the same selection from this turn's calls and the earlier ones. Saved message citations are not changed.
+- When a file is owed, the turn's conversation context carries `owed_file`: the format and the results that can be named, with their turn, counts and columns, at most 20 results of 12 columns each.
+- A turn outside 0 to 3 is refused with `turn_not_available`. A name with the wrong turn is `function_not_called` for that turn, and the reply lists what can be named. When one function is named from two turns, the earlier one's `source_result` says which turn, as in `TabularProcessingPlugin.filter_rows (turn -1)`.
+- A successful selection lists `other_nameable_results`: what could be named and was not.
+- A memory or conversation context record is never nameable, this turn or earlier.
+- A read the service answered "not there" (a typed `outcome: not_found` result) holds no row, as a returned error holds none.
+
+In run 26 the request "Put the exceptions in a CSV so the engineer can review them." followed a reply that had read three battery parameter histories, the alarms and the events. The third turn's only row result was a contact-register row, and the file held that row. With earlier results nameable, the same saved calls give a 17-row file of the first turn's warning samples, alarms and events.
+
+For DOCX and PDF, the final assistant response is included alongside the rows.
 
 ### Explicit Complete-Source Contracts
 
@@ -369,6 +415,21 @@ The legacy message PPTX planner has an LLM fallback,
 path bypasses that call. This new Render profile uses neither path and never
 imports the legacy route or composes slides implicitly.
 
+From **1.0.212** the registry gives any author of prepared content the schema
+and check its file applies before the file is made:
+`prepared_content_schema(output_format, profile)` returns the profile's
+`input_schema`, and `check_prepared_content(output_format, profile, value,
+available_images=None)` (`functions_generated_file_exports.py`) validates a
+structured value against it and, for a slide deck, runs
+`prepare_generated_slide_deck`: counts, limits, geometry and text fit. Errors
+are the owners' typed errors with their differences (`issues` or `detail`), and
+`limit_exceeded` for too many slides names the rule `slides_over_limit`. With
+`available_images`, an image shape whose reference the author was not supplied
+is refused as `invalid_data` with rule `image_unavailable`. A workflow task
+that writes a file's content (`prepared_for`, see
+[Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)) is held to this
+check, as a chat compose step's deck is held to the same deck preparation.
+
 ### Bounds, Ownership and Failure Behavior
 
 Structured/text serialization writes to a private temporary binary file in the working
@@ -474,7 +535,13 @@ The same finalizer is invoked after:
 - direct-model and agent workflows
 - source-free model responses
 
-Each response path supplies the final assistant content plus its current-turn function citations. The framework does not read arbitrary historical citations or externally supplied action identifiers. Explicit saved-output workflow publication instead supplies the typed source and request above; its behavior does not depend on model phrasing.
+Each response path supplies the final assistant content plus its current-turn function citations. The framework does not read arbitrary historical citations or externally supplied action identifiers.
+
+#### Which files a chat turn owes (1.0.332)
+
+A chat turn's files come from its request-intent record, a typed model read of the request (see [Request Intent Check](REQUEST_INTENT_CHECK.md)). The record lists every file the request asks for, in order and by format; when the request asks for a file without naming a format, the read picks one. After the reply, `publish_owed_files` writes each owed file, and the saved outcome has one entry per file. A request for "a PDF and an exception CSV" makes both files. The export helpers receive the format as an argument and do not read the request text. A read that fails owes no file.
+
+Callers without a chat turn (the workflow runner, document analysis and the document-action route) still choose the format from the request's wording. Explicit saved-output workflow publication instead supplies the typed source and request above; its behavior does not depend on model phrasing.
 
 ### Artifact Publication
 
@@ -509,10 +576,11 @@ Examples:
 
 - `Ask the billing action for invoices and save the action results as one CSV.`
 - `Create a Word document from the action results.`
+- `Put the warning samples, alarms and events in one CSV.`
 - `Export the agent's findings to PDF.`
 - `Create a PDF report from this response.`
 
-When an action returns structured data and the assistant summarizes it instead of reprinting a table, the requested generated file still receives the normalized rows. If a request is ambiguous only for CSV row granularity or columns, the assistant asks the existing single conversation clarification before finalization.
+When an action returns structured data and the agent summarizes it instead of reprinting a table, the requested file holds the action results the agent named for it. If a request is ambiguous only for CSV row granularity or columns, the assistant asks the existing single conversation clarification before finalization. The reply that answers it owes the CSV because the next turn's record says it continues the earlier file request.
 
 For a version-3 durable workflow, explicitly choose **Saved workflow output**
 as the publication source and bind one required records output. **JSON - exact
@@ -556,7 +624,8 @@ serializes only; it is not a new workflow or orchestration activation path.
 - Run the explicit renderer suites with `python -m pytest .\functional_tests\test_generated_file_saved_record_exports.py .\functional_tests\test_generated_file_structured_renderers.py -q`. Run legacy boolean-return regression scripts using their standalone runners, not pytest alone.
 - M4C-2 regression targets are `functional_tests\test_generated_file_saved_record_exports.py` for exact encoding/counts/quotas, `functional_tests\test_workflow_saved_output_artifacts.py` for source binding and materialization recovery, and `functional_tests\test_workflow_collect_publication.py` for the shared renderer-to-publication path. See the [saved-output validation commands](WORKFLOW_SAVED_OUTPUT_PUBLICATION.md#testing-and-validation); these describe coverage, not a completed test-run result.
 - `ui_tests\test_v2_workflow_saved_output_publication.py` targets source choice, typed bindings, format restrictions and compatibility through the local V2 fixture.
-- `functional_tests/test_assistant_table_csv_artifact.py` covers CSV, DOCX, PDF, structured function-result normalization, sensitive-field exclusion, multi-action provenance, assistant-table precedence, and tabular-plugin exclusion.
+- `functional_tests/test_assistant_table_csv_artifact.py` covers CSV, DOCX, PDF, structured function-result normalization, sensitive-field exclusion and named results.
+- `functional_tests/test_generated_file_several_named_results.py` covers a file made from several named results: source and argument columns, row conditions, repeats, findings and each file format.
 - `functional_tests/test_generated_json_xml_exports.py` covers JSON/XML parsing, hardened XML handling, completed file-export metadata, and format-specific View actions.
 - `ui_tests/test_chat_generated_tabular_output_card.py` covers concise completed cards and bounded CSV, JSON, and XML preview modals.
 - `functional_tests/test_generated_json_xml_exports.py` also covers payload-only model guidance, private stream gates for agent and direct-model paths, truthful generation status, and safe failure fallback.

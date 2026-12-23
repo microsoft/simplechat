@@ -2,7 +2,7 @@
 """
 Functional contracts for balanced orchestration research selection and its opt-in evaluator.
 
-Version: 1.0.97
+Version: 1.0.209
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 Harness-boundary evaluation fixtures aligned in: 0.261.445
@@ -233,10 +233,13 @@ class ResearchSelectionContracts(OfflineTestCase):
             node for node in tree.body if isinstance(node, ast.Assign)
             and any(isinstance(target, ast.Name) and target.id == "PLANNER_PROMPT_SECTIONS" for target in node.targets)
         )
-        self.assertEqual(
-            snapshot["planner_system_prompt"],
-            "".join(text for _scope, text in ast.literal_eval(sections_node.value)),
-        )
+        # A section kept with its own rules is a name here (from 1.0.268); its text is that module's.
+        sections = [
+            self.runtime.planner[section.elts[1].id] if isinstance(section.elts[1], ast.Name)
+            else ast.literal_eval(section.elts[1])
+            for section in sections_node.value.elts
+        ]
+        self.assertEqual(snapshot["planner_system_prompt"], "".join(sections))
         self.assertEqual(
             snapshot["capabilities"],
             self.runtime.registry["build_planner_capability_projection"](
@@ -258,7 +261,8 @@ class ResearchSelectionContracts(OfflineTestCase):
         research = self.runtime.registry["get_capability"]("deep_research")
         web = self.runtime.registry["get_capability"]("web_search")
         self.assertEqual(research["cost_class"], "high")
-        self.assertEqual(research["max_per_plan"], 1)
+        # From 1.0.209 research is bounded by the plan's step budget and run time, not a count.
+        self.assertIsNone(research["max_per_plan"])
         self.assertEqual(web["cost_class"], "low")
         self.assertRegex((research["summary"] + research["when_to_use"]).lower(), r"quer(?:y|ies)")
 
@@ -340,9 +344,10 @@ class ResearchSelectionContracts(OfflineTestCase):
                     self.assertEqual(len(client.calls), 2)
                     continue
                 if case_id == "research-allowlist-excluded":
+                    # From 1.0.158 the unoffered step is returned once; the same reply again ends planning.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
-                        self.plan(case_id, [model_plan()])
-                    self.assertEqual(len(self.last_client.calls), 1)
+                        self.plan(case_id, [model_plan(), model_plan()])
+                    self.assertEqual(len(self.last_client.calls), 2)
                     continue
                 _, document, client = self.plan(case_id, [model_plan()])
                 self.assertEqual([step["capability_id"] for step in document["steps"]], ["compose"])
@@ -359,14 +364,18 @@ class ResearchSelectionContracts(OfflineTestCase):
         for case_id in ("research-disabled", "research-role-missing", "research-allowlist-excluded"):
             for hint in (None, "Check whether additional discovery is justified."):
                 with self.subTest(case=case_id, replan_hint=hint):
+                    # From 1.0.158 the gated step is returned once with what the request offers;
+                    # the same reply again ends planning, and no call ever offers the gated step.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
-                        self.plan(case_id, [model_plan("deep_research")], replan_hint=hint)
+                        self.plan(case_id, [model_plan("deep_research")] * 2, replan_hint=hint)
                     client = self.last_client
-                    payload = json.JSONDecoder().raw_decode(client.calls[0]["messages"][1]["content"])[0]
+                    self.assertEqual(len(client.calls), 2)
                     expected = ["web_search"] if case_id == "research-allowlist-excluded" else [
                         "web_search", "compose",
                     ]
-                    self.assertEqual([item["id"] for item in payload["capabilities"]], expected)
+                    for call in client.calls:
+                        payload = json.JSONDecoder().raw_decode(call["messages"][1]["content"])[0]
+                        self.assertEqual([item["id"] for item in payload["capabilities"]], expected)
 
     def test_role_policy_is_actual_fail_closed_claim_normalization(self):
         for roles, allowed in (
@@ -375,11 +384,13 @@ class ResearchSelectionContracts(OfflineTestCase):
         ):
             with self.subTest(roles=roles):
                 if not allowed:
+                    # From 1.0.158 the gated step is returned once; the same reply again ends planning.
                     with self.assertRaises(self.runtime.planner["PlannerError"]):
                         self.plan(
-                            "original-playlist", [model_plan("deep_research")],
+                            "original-playlist", [model_plan("deep_research")] * 2,
                             request_overrides={"user_roles": roles},
                         )
+                    self.assertEqual(len(self.last_client.calls), 2)
                     continue
                 _, document, _ = self.plan(
                     "original-playlist", [model_plan("deep_research")],
@@ -398,26 +409,35 @@ class ResearchSelectionContracts(OfflineTestCase):
                 "type": "object", "properties": {"nested": {"type": "object"}},
             },
         }
+        # From 1.0.158 the unoffered deep_research step is returned to the planner with the
+        # capabilities the request offers; naming it again ends planning.
         with self.assertRaises(self.runtime.planner["PlannerError"]):
-            self.plan("research-role-missing", [invalid_question, model_plan("deep_research")])
+            self.plan("research-role-missing", [
+                invalid_question, model_plan("deep_research"), model_plan("deep_research"),
+            ])
         client = self.last_client
-        self.assertEqual(len(client.calls), 2)
+        self.assertEqual(len(client.calls), 3)
         for call in client.calls:
             payload = json.loads(call["messages"][1]["content"])
             self.assertNotIn("deep_research", [item["id"] for item in payload["capabilities"]])
+        correction = client.calls[2]["messages"][-1]["content"]
+        offered = json.loads(correction.split("correct every item listed): ", 1)[1])
+        self.assertEqual(offered["capability_the_step_names"], "deep_research")
+        self.assertNotIn("deep_research", offered["capabilities_this_request_offers"])
 
-    def test_research_cap_is_one_and_does_not_require_a_preceding_web_step(self):
+    def test_research_has_no_count_and_does_not_require_a_preceding_web_step(self):
+        # From 1.0.209 research has no per-plan count: two research steps are one plan, bounded
+        # by the plan's step budget and run time (before, the second was refused).
         raw = model_plan("deep_research")
         duplicate = copy.deepcopy(raw["steps"][0])
         duplicate["step_id"] = "extra_research"
         raw["steps"].insert(1, duplicate)
-        with self.assertRaises(self.runtime.planner["PlannerError"]):
-            self.plan("broad-discovery-checking", [raw] * 3)
-        diagnostic = self.last_client.calls[0]["messages"][1]["content"]
-        self.assertIn("deep_research", diagnostic)
-        # 0.261.500: the planner is asked again only while it is told something new, so the
-        # same refused reply a second time is the last. The four counts below read the same.
-        self.assertEqual(len(self.last_client.calls), 2)
+        kind, document, _client = self.plan("broad-discovery-checking", [raw] * 3)
+        self.assertEqual(kind, "plan")
+        self.assertEqual(
+            sum(step["capability_id"] == "deep_research" for step in document["steps"]), 2,
+        )
+        self.assertEqual(len(self.last_client.calls), 1)
 
     def test_unparseable_completion_cannot_masquerade_as_a_direct_choice(self):
         with self.assertRaises(self.runtime.planner["PlannerError"]):
@@ -705,7 +725,8 @@ class EvaluationContracts(OfflineTestCase):
         self.assertEqual(report["results"][0]["fallback_classification"], "unparseable_reply")
         self.assertFalse(report["results"][0]["semantic_review_eligible"])
         raw = model_plan("deep_research")
-        raw["steps"].insert(1, {**copy.deepcopy(raw["steps"][0]), "step_id": "duplicate"})
+        # A step id used twice is invalid (from 1.0.209 a second research step alone is not).
+        raw["steps"].insert(1, copy.deepcopy(raw["steps"][0]))
         rejected = self.compare(ScriptedClient(*([raw] * 6)), call_cap=6)
         self.assertEqual(rejected["status"], "completed_with_planner_failures")
         self.assertEqual(rejected["results"][0]["fallback_classification"], "validation_failure")

@@ -9,7 +9,6 @@ import re
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
-from blob_container_readiness import STORAGE_FAILURE_CODE
 from functions_analysis_access import AnalysisResultUnavailable, authorize_analysis_sources
 from functions_document_analysis_results import (
     apply_document_analysis_options,
@@ -219,8 +218,16 @@ def open_native_tabular_result(
         elif status != "failed":
             raise ValueError("The native computation state is invalid.")
         result = {"status": status, "handle": deepcopy(handle), "reader": None, "readers": {}}
-        if status == "failed" and run.get("failure_code") == STORAGE_FAILURE_CODE:
-            result["failure_code"] = STORAGE_FAILURE_CODE
+        if status == "failed":
+            # The engine's closed code and the stage it failed in (from 1.0.221). Until then only
+            # the storage code was passed on, and every other failure reached the bridge bare.
+            code = run.get("failure_code")
+            stage = run.get("failure_stage")
+            result["failure_code"] = code if isinstance(code, str) and code else None
+            result["failure_stage"] = stage if isinstance(stage, str) and stage else None
+            column = run.get("failure_column")
+            if isinstance(column, str) and column:
+                result["failure_column"] = column[:200]
         return result
     manifest = _validate_native_result_manifest(engine, run)
     readers = {
@@ -318,8 +325,7 @@ def read_native_analysis_output(user_id, conversation_id, run_id, source):
 
 def collect_native_foreground_output(invocations):
     """Use the native full-query page contract, including a proven empty result."""
-    # These helpers live on the native chat adapter, which imports the workflow runner.
-    from route_backend_chats import (
+    from functions_tabular_invocations import (
         _build_tabular_generated_output_source_candidate,
         get_tabular_invocation_error_message,
         get_tabular_invocation_result_payload,

@@ -211,6 +211,8 @@ class AdminApiHarness:
         self.bp = Blueprint("embedding_admin_test", __name__)
         namespace = dict(vars(connections))
         namespace.update({
+            # Since 1.0.300 saving connections also re-checks the speech model selections.
+            "reresolve_speech_selections": __import__("functions_speech_connections").reresolve_speech_selections,
             "bp": self.bp,
             "copy": copy,
             "logging": logging,

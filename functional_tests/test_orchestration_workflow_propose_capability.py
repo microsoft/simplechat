@@ -2,10 +2,11 @@
 # test_orchestration_workflow_propose_capability.py
 """
 Functional test for the workflow_propose orchestration capability.
-Version: 1.0.10
+Version: 1.0.295
 Implemented in: 0.261.207
 Shared schedule policy and clarification coverage implemented in: 0.261.317
 Merge tasks added in: 0.261.241
+Typed schedule question prompt from: 1.0.179
 A compiled plan runs its workflow proposal first: 1.0.10
 
 This test ensures that chat orchestration offers workflow_propose only when workflow proposals
@@ -59,6 +60,7 @@ from test_support.orchestration_harness_execution import (
     input_binding,
 )
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -155,6 +157,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=None):
         _raw_plan(steps, final), "conversation-1", OWNER, settings=deepcopy(settings or AGENT_SETTINGS),
         contract_version=2, available_capability_ids=["compose", "workflow_propose"],
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -326,9 +329,6 @@ def _unavailable_case(wf, case):
     settings, roles, planning = deepcopy(AGENT_SETTINGS), ["User"], _build(wf, [])
     if case == "shared":
         planning = _build(wf, [], conversation={**PRIVATE, "chat_type": "personal_multi_user"})
-    elif case == "quota":
-        settings["chat_orchestration_max_workflows_per_user"] = 2
-        planning = _build(wf, [], settings, quota_count=lambda user_id: 2)
     elif case == "no_context":
         planning = None
     elif case == "failed_read":
@@ -347,7 +347,6 @@ def _unavailable_case(wf, case):
 
 @pytest.mark.parametrize(("case", "reason"), [
     ("shared", "workflow_shared_conversation"),
-    ("quota", "workflow_quota_reached"),
     ("no_context", "workflow_context_unavailable"),
     ("failed_read", "workflow_context_unavailable"),
     ("role", "workflow_role_required"),
@@ -376,7 +375,8 @@ def test_a_failing_access_check_never_raises_and_logs_only_the_error_type(regist
     def fail(*args, **kwargs):
         raise RuntimeError(f"catalog text {INSTRUCTIONS}")
 
-    monkeypatch.setattr(wf, "workflow_planning_unavailable_reason", fail)
+    # The registry calls the check in the availability module (from 1.0.295), so patch it there.
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_workflow_availability"), "workflow_planning_unavailable_reason", fail)
     ids, unavailable = _available(registry, AGENT_SETTINGS, {"user_roles": ["User"], "workflow_planning": planning})
     assert ids == [] and unavailable == {"workflow_propose": "workflow_context_unavailable"}
     assert logged and logged[0][1]["extra"] == {"reason": "workflow_context_unavailable", "error_type": "RuntimeError"}
@@ -528,7 +528,9 @@ def test_a_proposal_that_cannot_be_checked_gets_the_context_rule(schema, wf, ow,
     settings = {**AGENT_SETTINGS, "chat_orchestration_max_workflows_per_user": 2}
     at_cap = _build(wf, [], settings, quota_count=lambda user_id: 2)
     error = _rejection(schema, at_cap, [ANSWER, _propose(_blueprint(planning))])
-    assert (error.code, error.rule) == ("workflow_blueprint_invalid", "workflow_context_unavailable")
+    # From 1.0.377 the cap is its own typed reason: only a change to a saved workflow gets past it.
+    assert (error.code, error.rule) == ("workflow_blueprint_invalid", "workflow_quota_reached")
+    assert "2 of 2 used" in str(error)
 
     logged = []
     monkeypatch.setattr(ow, "log_event", lambda message, **kwargs: logged.append((message, kwargs)))
@@ -568,6 +570,7 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
     record = _record()
     question = {
         "kind": "elicitation",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "message": "How often should this workflow run?",
         "requested_schema": {
             "type": "object",
@@ -587,11 +590,13 @@ def test_missing_recurring_timing_can_elicit_allowed_cadence_choices(monkeypatch
         "Every minute", "Every hour", "Daily", "Weekly",
     ]
     system = record.calls[0][0]["content"]
-    assert "When recurring timing is missing, use the existing" in system
-    assert "Do not invent a cadence." in system
-    assert "relevant allowed choices" in system
-    assert "do not\nsilently lengthen it" in system
-    assert "Do not add policy warnings when the requested schedule is allowed." in system
+    # From 1.0.179 the schedule is asked with the typed workflow_schedule question.
+    assert "When the schedule is missing or incomplete, ask for it with\nthe schedule question" in system
+    assert '"reason":\n"workflow_schedule"' in system
+    assert "Ask it at most once a turn." in system
+    assert "Do not invent a\ncadence." in system
+    assert "do not silently lengthen it" in system
+    assert "Do not add policy warnings when the\nrequested schedule is allowed." in system
 
 
 def test_explicit_every_minute_reaches_a_validated_proposal_unchanged(monkeypatch, planning):
@@ -728,7 +733,7 @@ def test_a_proposal_check_that_cannot_run_plans_the_rest_without_it(modules, mon
 
 def test_a_proposal_step_the_drop_left_behind_is_still_refused(monkeypatch, planner, ow, planning):
     # The degraded plan is checked without workflow_propose, so a drop that missed the step cannot run it.
-    monkeypatch.setattr(ow, "drop_workflow_proposals", lambda plan, truth, *, reason: (deepcopy(plan), deepcopy(truth)))
+    monkeypatch.setattr(ow, "drop_workflow_proposals", lambda plan, truth, *, reason, finding=None: (deepcopy(plan), deepcopy(truth)))
     reply = _raw_plan([ANSWER, _propose(_blueprint(planning, tasks=[_task(UNKNOWN_AGENT)]))])
     record = _record()
     with pytest.raises(planner.PlannerError) as caught:

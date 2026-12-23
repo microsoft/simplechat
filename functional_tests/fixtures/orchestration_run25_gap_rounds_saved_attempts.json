@@ -1,0 +1,2511 @@
+{
+ "about": "Four attempts of one saved turn of test run 25 (OWEB-09), reduced to step ids, codes, counts and verdicts. Source digests are placeholders and no statement keeps its words.",
+ "attempts": [
+  {
+   "attempt": 1,
+   "answer_step_id": "draft_reading_list",
+   "steps": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_complaints"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_deviations"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "analyze_site_documents"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "find_fda_iom"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "draft_reading_list",
+     "capability_id": "compose",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "draft_reading_list"
+     },
+     "inputs": {
+      "complaint_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_complaints",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "deviation_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_deviations",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "site_document_findings": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "analyze_site_documents",
+        "output_name": "findings",
+        "existing_result": null
+       }
+      },
+      "fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "find_fda_iom",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      }
+     },
+     "outputs": [
+      {
+       "name": "answer",
+       "kind": "markdown-v1"
+      }
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 8612,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 3,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 5743,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 2,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 22694,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "findings",
+        "kind": "records-v1",
+        "item_count": 6,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       },
+       {
+        "output_name": "report",
+        "kind": "markdown-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed",
+          "prepared_narrative_v1"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 17016,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     },
+     "gathered": {
+      "sources": 3,
+      "keys": [
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     }
+    },
+    {
+     "step_id": "draft_reading_list",
+     "capability_id": "compose",
+     "status": "failed",
+     "reused": false,
+     "duration_ms": 369933
+    }
+   ],
+   "absence_claims": [
+    {
+     "part": "u16",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u29",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u32",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u36",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u66",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u70",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "fda_manual_sources"
+      }
+     ]
+    },
+    {
+     "part": "u81",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "fda_manual_sources"
+      }
+     ]
+    },
+    {
+     "part": "u82",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "fda_manual_sources"
+      }
+     ]
+    },
+    {
+     "part": "u84",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u86",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "fda_manual_sources"
+      }
+     ]
+    },
+    {
+     "part": "u90",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "deviation_records"
+      }
+     ]
+    },
+    {
+     "part": "u91",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "deviation_records"
+      }
+     ]
+    },
+    {
+     "part": "u92",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "deviation_records"
+      }
+     ]
+    },
+    {
+     "part": "u93",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u94",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u95",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u96",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u98",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    }
+   ],
+   "claim_items": [
+    {
+     "id": "i1",
+     "request_parts": [
+      "r1"
+     ],
+     "deliverables": [
+      "answer"
+     ]
+    }
+   ],
+   "quoted_in_reason": 3,
+   "gap_closure": null,
+   "gap_decision": {
+    "outcome": "gather",
+    "round": 1,
+    "gather_step_count": 1
+   },
+   "gather_again_skipped": null,
+   "saved_round": {
+    "round": 1,
+    "gather_step_ids": [
+     "verify_fda_iom_references"
+    ],
+    "gap_ids": [
+     "i1"
+    ],
+    "anchors": {
+     "i1": {
+      "request_parts": [
+       "r1"
+      ],
+      "deliverables": [
+       "answer"
+      ]
+     }
+    },
+    "evidence": {
+     "find_fda_iom": {
+      "sources": 3,
+      "keys": [
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     }
+    },
+    "seen": [
+     "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+     "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+     "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+    ]
+   }
+  },
+  {
+   "attempt": 2,
+   "answer_step_id": "draft_reading_list_v2",
+   "steps": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_complaints"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_deviations"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "analyze_site_documents"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "find_fda_iom"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "verify_fda_iom_references",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "verify_fda_iom_references"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "draft_reading_list_v2",
+     "capability_id": "compose",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "draft_reading_list_v2"
+     },
+     "inputs": {
+      "complaint_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_complaints",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "deviation_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_deviations",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "site_document_findings": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "analyze_site_documents",
+        "output_name": "findings",
+        "existing_result": null
+       }
+      },
+      "initial_fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "find_fda_iom",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      },
+      "verified_fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "verify_fda_iom_references",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      }
+     },
+     "outputs": [
+      {
+       "name": "answer",
+       "kind": "markdown-v1"
+      }
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 3,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 2,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "findings",
+        "kind": "records-v1",
+        "item_count": 6,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       },
+       {
+        "output_name": "report",
+        "kind": "markdown-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed",
+          "prepared_narrative_v1"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "verify_fda_iom_references",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 28223,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     },
+     "gathered": {
+      "sources": 4,
+      "keys": [
+       "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+       "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     }
+    },
+    {
+     "step_id": "draft_reading_list_v2",
+     "capability_id": "compose",
+     "status": "failed",
+     "reused": false,
+     "duration_ms": 360292
+    }
+   ],
+   "absence_claims": [
+    {
+     "part": "u12",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u25",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "verified_fda_manual_sources"
+      }
+     ]
+    },
+    {
+     "part": "u28",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "verified_fda_manual_sources"
+      }
+     ]
+    },
+    {
+     "part": "u31",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u36",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u59",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u61",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u66",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u69",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u74",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u78",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "verified_fda_manual_sources"
+      }
+     ]
+    }
+   ],
+   "claim_items": [
+    {
+     "id": "i1",
+     "request_parts": [
+      "r1"
+     ],
+     "deliverables": [
+      "answer"
+     ]
+    }
+   ],
+   "quoted_in_reason": 3,
+   "gap_closure": {
+    "round": 1,
+    "gaps": [
+     {
+      "id": "i1",
+      "outcome": "open"
+     }
+    ]
+   },
+   "gap_decision": {
+    "outcome": "gather",
+    "round": 2,
+    "gather_step_count": 1
+   },
+   "gather_again_skipped": null,
+   "saved_round": {
+    "round": 2,
+    "gather_step_ids": [
+     "locate_precise_fda_iom_sections"
+    ],
+    "gap_ids": [
+     "i1"
+    ],
+    "anchors": {
+     "i1": {
+      "request_parts": [
+       "r1"
+      ],
+      "deliverables": [
+       "answer"
+      ]
+     }
+    },
+    "evidence": {
+     "find_fda_iom": {
+      "sources": 3,
+      "keys": [
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     },
+     "verify_fda_iom_references": {
+      "sources": 4,
+      "keys": [
+       "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+       "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     }
+    },
+    "seen": [
+     "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+     "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+     "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+     "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+     "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+    ]
+   }
+  },
+  {
+   "attempt": 3,
+   "answer_step_id": "draft_reading_list_v3",
+   "steps": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_complaints"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_deviations"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "analyze_site_documents"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "find_fda_iom"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "verify_fda_iom_references",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "verify_fda_iom_references"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "locate_precise_fda_iom_sections",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "locate_precise_fda_iom_sections"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "draft_reading_list_v3",
+     "capability_id": "compose",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "draft_reading_list_v3"
+     },
+     "inputs": {
+      "complaint_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_complaints",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "deviation_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_deviations",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "site_document_findings": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "analyze_site_documents",
+        "output_name": "findings",
+        "existing_result": null
+       }
+      },
+      "initial_fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "find_fda_iom",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      },
+      "verified_fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "verify_fda_iom_references",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      },
+      "precise_fda_iom_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "locate_precise_fda_iom_sections",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      }
+     },
+     "outputs": [
+      {
+       "name": "answer",
+       "kind": "markdown-v1"
+      }
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 3,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 2,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "findings",
+        "kind": "records-v1",
+        "item_count": 6,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       },
+       {
+        "output_name": "report",
+        "kind": "markdown-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed",
+          "prepared_narrative_v1"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "verify_fda_iom_references",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "locate_precise_fda_iom_sections",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 26075,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     },
+     "gathered": {
+      "sources": 4,
+      "keys": [
+       "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+       "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+       "5eb595adc35a67431461abb85130aa7a3a8b44efc0f320db63c533d7b2fa02e2",
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882"
+      ]
+     }
+    },
+    {
+     "step_id": "draft_reading_list_v3",
+     "capability_id": "compose",
+     "status": "failed",
+     "reused": false,
+     "duration_ms": 363905
+    }
+   ],
+   "absence_claims": [
+    {
+     "part": "u13",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u20",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u36",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u46",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u57",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "complaint_records"
+      }
+     ]
+    },
+    {
+     "part": "u62",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u66",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u69",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u72",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u77",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "precise_fda_iom_sources"
+      }
+     ]
+    }
+   ],
+   "claim_items": [
+    {
+     "id": "i1",
+     "request_parts": [
+      "r1"
+     ],
+     "deliverables": [
+      "answer"
+     ]
+    }
+   ],
+   "quoted_in_reason": 3,
+   "gap_closure": {
+    "round": 2,
+    "gaps": [
+     {
+      "id": "i1",
+      "outcome": "open"
+     }
+    ]
+   },
+   "gap_decision": {
+    "outcome": "gather",
+    "round": 3,
+    "gather_step_count": 1
+   },
+   "gather_again_skipped": null,
+   "saved_round": {
+    "round": 3,
+    "gather_step_ids": [
+     "search_official_iom_inspection_guidance"
+    ],
+    "gap_ids": [
+     "i1"
+    ],
+    "anchors": {
+     "i1": {
+      "request_parts": [
+       "r1"
+      ],
+      "deliverables": [
+       "answer"
+      ]
+     }
+    },
+    "evidence": {
+     "find_fda_iom": {
+      "sources": 3,
+      "keys": [
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     },
+     "verify_fda_iom_references": {
+      "sources": 4,
+      "keys": [
+       "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+       "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+       "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+      ]
+     },
+     "locate_precise_fda_iom_sections": {
+      "sources": 4,
+      "keys": [
+       "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+       "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+       "5eb595adc35a67431461abb85130aa7a3a8b44efc0f320db63c533d7b2fa02e2",
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882"
+      ]
+     }
+    },
+    "seen": [
+     "2c4b303cdbaf0dd7def127756797668bb1d6140eda7b690b39a8bf0bf0102e02",
+     "48973630ec8562483241b67835398d5a6445a2f1da0652e05a53f70a342fd92e",
+     "5eb595adc35a67431461abb85130aa7a3a8b44efc0f320db63c533d7b2fa02e2",
+     "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882",
+     "afd7b38a6bd8d468c6a16c11a8d23bb837ee6e02c6658739323970451ba7e2c2",
+     "ffa6a744d78d28386438b4a8e8ee32f56718633735057b1b5ddfb5d224d45d98"
+    ]
+   }
+  },
+  {
+   "attempt": 4,
+   "answer_step_id": "draft_reading_list_v4",
+   "steps": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_complaints"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "read_deviations"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "records",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "analyze_site_documents"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "findings",
+       "kind": "records-v1"
+      },
+      {
+       "name": "coverage",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "find_fda_iom"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "verify_fda_iom_references",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "verify_fda_iom_references"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "locate_precise_fda_iom_sections",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "locate_precise_fda_iom_sections"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "search_official_iom_inspection_guidance",
+     "capability_id": "web_search",
+     "role": "gather",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "search_official_iom_inspection_guidance"
+     },
+     "inputs": {},
+     "outputs": [
+      {
+       "name": "prepared",
+       "kind": "structured-v1"
+      }
+     ]
+    },
+    {
+     "step_id": "draft_reading_list_v4",
+     "capability_id": "compose",
+     "role": "reason",
+     "enabled": true,
+     "arguments": {
+      "placeholder": "draft_reading_list_v4"
+     },
+     "inputs": {
+      "complaint_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_complaints",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "deviation_records": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "read_deviations",
+        "output_name": "records",
+        "existing_result": null
+       }
+      },
+      "site_document_findings": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "analyze_site_documents",
+        "output_name": "findings",
+        "existing_result": null
+       }
+      },
+      "initial_fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "find_fda_iom",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      },
+      "verified_fda_manual_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "verify_fda_iom_references",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      },
+      "precise_fda_iom_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "locate_precise_fda_iom_sections",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      },
+      "additional_official_iom_sources": {
+       "allow_partial": false,
+       "binding": {
+        "step_id": "search_official_iom_inspection_guidance",
+        "output_name": "prepared",
+        "existing_result": null
+       }
+      }
+     },
+     "outputs": [
+      {
+       "name": "answer",
+       "kind": "markdown-v1"
+      }
+     ]
+    }
+   ],
+   "rows": [
+    {
+     "step_id": "read_complaints",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 3,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "read_deviations",
+     "capability_id": "tabular_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "records",
+        "kind": "records-v1",
+        "item_count": 2,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_source_snapshot",
+          "native_checkpoint_coverage",
+          "native_schema_order_count"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "native_complete_output_coverage"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "analyze_site_documents",
+     "capability_id": "document_analyze",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "findings",
+        "kind": "records-v1",
+        "item_count": 6,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       },
+       {
+        "output_name": "report",
+        "kind": "markdown-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed",
+          "prepared_narrative_v1"
+         ]
+        }
+       },
+       {
+        "output_name": "coverage",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 3,
+          "completed": 3,
+          "unit": "work_units"
+         },
+         "checks": [
+          "saved_native_record_identity",
+          "complete_saved_record_iteration",
+          "analysis_semantics:source_observations",
+          "assigned_source_coverage:passed",
+          "window_response_structure:passed",
+          "candidate_structure_and_evidence_locations:passed",
+          "conflicting_values:passed",
+          "factual_accuracy_and_entailment:not_performed",
+          "mathematical_correctness:not_performed",
+          "requested_field_completeness:not_performed",
+          "analysis_response_schema:passed"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "find_fda_iom",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "verify_fda_iom_references",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "locate_precise_fda_iom_sections",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": true,
+     "duration_ms": 0,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "step_id": "search_official_iom_inspection_guidance",
+     "capability_id": "web_search",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 26005,
+     "task_result": {
+      "outputs": [
+       {
+        "output_name": "prepared",
+        "kind": "structured-v1",
+        "item_count": 1,
+        "completeness": {
+         "status": "complete",
+         "coverage": {
+          "expected": 1,
+          "completed": 1,
+          "unit": "work_units"
+         },
+         "checks": [
+          "retained_adapter_output"
+         ]
+        }
+       }
+      ]
+     },
+     "gathered": {
+      "sources": 2,
+      "keys": [
+       "4a81437dc8650b7bd98859d7fe5c797b03cf8aabfbcd5b94b8d21bc4ef993491",
+       "ada987408d4654e36fc691a5d4383af83cdaf396c088eb6370a5a18235786882"
+      ]
+     }
+    },
+    {
+     "step_id": "draft_reading_list_v4",
+     "capability_id": "compose",
+     "status": "completed",
+     "reused": false,
+     "duration_ms": 442365
+    }
+   ],
+   "absence_claims": [
+    {
+     "part": "u38",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u47",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u55",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u62",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "silent",
+       "piece": ""
+      }
+     ]
+    },
+    {
+     "part": "u75",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    },
+    {
+     "part": "u76",
+     "addresses": [
+      "i1"
+     ],
+     "verdicts": [
+      {
+       "verdict": "supports",
+       "piece": "site_document_findings"
+      }
+     ]
+    }
+   ],
+   "claim_items": [
+    {
+     "id": "i1",
+     "request_parts": [
+      "r1"
+     ],
+     "deliverables": [
+      "answer"
+     ]
+    }
+   ],
+   "quoted_in_reason": 3,
+   "gap_closure": {
+    "round": 3,
+    "gaps": [
+     {
+      "id": "i1",
+      "outcome": "open"
+     }
+    ]
+   },
+   "gap_decision": null,
+   "gather_again_skipped": "no_rounds",
+   "saved_round": null
+  }
+ ]
+}

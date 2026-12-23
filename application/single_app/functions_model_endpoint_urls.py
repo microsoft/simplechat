@@ -28,6 +28,11 @@ from functions_model_endpoint_providers import (
     normalize_custom_endpoint_url_mode,
 )
 from functions_model_capabilities import resolve_model_capabilities
+from functions_model_endpoint_inference import (
+    ModelEndpointValidationError,
+    model_endpoint_inference_api,
+    resolve_native_foundry_chat_api,
+)
 from functions_model_endpoint_types import routing_schema_version
 from model_endpoint_profiles import (
     GENAI_MIL_CAPABILITIES,
@@ -59,10 +64,6 @@ ROUTING_PATH_ORDER_CONNECTION_FIRST = "connection_first"
 
 
 def _validation_error(message: str):
-    # The validation layer imports the pure routing helpers, so defer this
-    # exception-class lookup until a helper is actually executed.
-    from functions_model_endpoint_validation import ModelEndpointValidationError
-
     return ModelEndpointValidationError(message)
 
 
@@ -597,11 +598,6 @@ def resolve_model_inference_endpoint(
     endpoint, *, use_responses_api=None, provider="aoai", api_type="", url_mode="", model=None,
 ):
     """Resolve the selected model's native operation without changing the saved connection."""
-    from functions_model_endpoint_validation import (
-        model_endpoint_inference_api,
-        resolve_native_foundry_chat_api,
-    )
-
     endpoint = normalize_endpoint_text(endpoint)
     selected_api = model_endpoint_inference_api(
         endpoint, use_responses_api, provider=provider, model=model,

@@ -1,7 +1,8 @@
 # Orchestration Sources by Name
 
-Version: 0.261.506
+Version: 1.0.315
 Implemented in: 0.261.502
+Workflow inputs accounted for from: 1.0.315
 
 ## Overview
 
@@ -102,6 +103,29 @@ A selected operation the plan does not use is still a refusal.
 A model cannot write `source_coverage`. The server removes it from a reply and states it
 again each time the plan is checked, including after a plan edit.
 
+### A selected source the plan gives a workflow to read (from 1.0.315)
+
+A selected source a step hands to a workflow is accounted for, not unused:
+
+- a `workflow_propose` step names it as a document handle in a blueprint task's `inputs`;
+- a `workflow_run` step starts a saved workflow whose stored record lists it.
+
+Both resolve through the request's server-side handle records
+(`workflow_input_document_ids` in `functions_orchestration_schema.py`), never through what
+the plan wrote. The planner is not told such a source is unread, the plan card does not list
+it, and the reply does not end with "This answer did not read any of the N selected sources".
+The proposal card already lists each task's documents by name.
+
+The plan still records it, in `source_coverage.workflow_inputs`, beside `unused`. It is not
+counted as read: an earlier turn's outcome (`sources.read`) counts neither list, because
+that turn's answer read neither.
+
+| Plan | `unused` | `workflow_inputs` | Reply line |
+| --- | --- | --- | --- |
+| Proposal whose tasks read both selected sources | none | both | none |
+| Proposal whose task reads 2 of 8 selected sources | 6 | 2 | "Selected sources this answer did not use:" and the 6 names |
+| Answer that reads 1 of 2 selected sources | 1 | none | the 1 name, as before |
+
 ### Configuration
 
 | Setting | Default | Meaning |
@@ -134,6 +158,11 @@ connected to a step that names none.
 
 With "Keep a record of each turn" on, the turn's record shows the observation as an entry of
 kind `observation` with code `selected_sources_unused`.
+
+From 1.0.200, a turn that stated no sources and read the chat's latest stated ones
+(`source_scope.origin: continued`) is not told about the sources its plan leaves unread, and
+its answer does not list them. The plan's coverage still records them, with `scope: continued`.
+See [ORCHESTRATION_EARLIER_TURN_FACTS.md](ORCHESTRATION_EARLIER_TURN_FACTS.md).
 
 ## Testing and Validation
 

@@ -1,7 +1,7 @@
 # test_analysis_artifact_publication.py
 """
 Functional tests for explicit existing-artifact publication and retry receipts.
-Version: 0.261.396
+Version: 1.0.236
 Implemented in: 0.261.109
 Saved-result access wording aligned in: 0.261.232
 
@@ -34,12 +34,14 @@ import pytest
 import werkzeug
 
 from test_support.app_stubs import import_app_module
+from test_support.public_error_names import add_public_error_names
 
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
 saved_analysis = import_app_module("functions_saved_analysis")
 definitions = import_app_module("functions_workflow_definitions")
 artifact_sources = import_app_module("functions_generated_artifact_sources")
+generated_chat_artifact_address = import_app_module("functions_generated_artifact_address").generated_chat_artifact_address
 file_policy = import_app_module("functions_orchestration_execution_policy")
 
 
@@ -54,6 +56,7 @@ def load_functions(filename, names, namespace):
     assert len(selected) == len(names)
     for node in selected:
         node.decorator_list = []
+    add_public_error_names(namespace)
     exec(compile(ast.Module(body=selected, type_ignores=[]), filename, "exec"), namespace)
     return namespace
 
@@ -248,7 +251,8 @@ def publication(monkeypatch):
     )
     install("functions_appinsights", log_event=lambda *args, **kwargs: None)
     install("functions_settings", get_settings=lambda: {"enable_content_screening": False})
-    install("functions_collaboration", build_conversation_participation_context=check_conversation)
+    for owner in ("functions_collaboration", "functions_collaboration_participation"):
+        install(owner, build_conversation_participation_context=check_conversation)
     install("functions_documents", create_document=create_document, update_document=update_document,
         allowed_file=lambda name: name.endswith((".md", ".csv", ".json", ".xml", ".xsd", ".docx", ".pdf")))
     install("functions_generated_file_approvals", assert_generated_file_approval_allows_download=check_artifact)
@@ -271,11 +275,18 @@ def publication(monkeypatch):
         download_blob_content=download, queue_generated_document_processing=queue,
         _write_temp_generated_file=temporary_source["_write_temp_generated_file"])
     install("utils_cache", invalidate_group_search_cache=lambda *args: None, invalidate_personal_search_cache=lambda *args: None)
-    spec = importlib.util.spec_from_file_location("publication_under_test", APP / "functions_artifact_publication.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    def load(name, filename):
+        spec = importlib.util.spec_from_file_location(name, APP / filename)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    # The status check reads the same destinations, so it is loaded with them and only for this test.
+    access = load("functions_artifact_publication_access", "functions_artifact_publication_access.py")
+    monkeypatch.setitem(sys.modules, "functions_artifact_publication_access", access)
+    module = load("publication_under_test", "functions_artifact_publication.py")
     return types.SimpleNamespace(
-        module=module, state=state, calls=calls, messages=messages, destinations=destinations,
+        module=module, access=access, state=state, calls=calls, messages=messages, destinations=destinations,
         notifications=notifications, conversations=conversations, artifact=artifact,
     )
 
@@ -656,7 +667,7 @@ def test_upload_digest_binds_idempotent_streams_to_actual_bytes_and_producer():
         "build_conversation_participation_context": lambda *args: {"is_owner": True},
         "analysis_artifact_metadata": saved_analysis.analysis_artifact_metadata,
         "has_generated_artifact_source": artifact_sources.has_generated_artifact_source,
-        "generated_chat_artifact_address": artifact_sources.generated_chat_artifact_address,
+        "generated_chat_artifact_address": generated_chat_artifact_address,
         "requires_generated_file_approval": lambda *args, **kwargs: False,
         "CLIENTS": {"storage_account_office_docs_client": types.SimpleNamespace(get_blob_client=lambda **kwargs: blob)},
         "storage_account_personal_chat_container_name": "chat",

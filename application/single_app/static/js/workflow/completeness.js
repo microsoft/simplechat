@@ -12,7 +12,7 @@ export function appendWorkflowCompleteness(parent, tasks) {
         }
         const labels = {
             complete: Number(report.corrections) > 0 ? "Corrected and complete" : "Complete",
-            incomplete: "Incomplete",
+            incomplete: report.delivered_with_gaps === true ? "Delivered with points to confirm" : "Incomplete",
             verification_unavailable: "Verification unavailable",
             checking: "Checking answer",
             correcting: "Correcting answer",

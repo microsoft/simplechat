@@ -13,7 +13,7 @@ server-side renderer can supply the same asset shape without any protocol change
 import re
 from typing import Any, Dict, List, Optional
 
-from functions_export_visuals import (
+from functions_export_visual_markup import (
     EXPORT_VISUAL_KIND_DIAGRAM,
     build_export_visual_html,
     build_visual_asset_map,
@@ -74,7 +74,7 @@ def replace_inline_mermaid_blocks_with_export_html(
     """Swap Mermaid fences for PNG-backed HTML when a rasterized asset is available.
 
     ``visual_assets`` must already have passed through
-    ``functions_export_visuals.normalize_visual_assets``; unvalidated input produces an
+    ``functions_export_visual_markup.normalize_visual_assets``; unvalidated input produces an
     empty asset map and leaves the content unchanged.
     """
     rendered_content = str(content or '')

@@ -1,13 +1,19 @@
 # test_workflow_publication_completion.py
 """
 Functional tests for explicit workflow publication completion.
-Version: 0.261.118
+Version: 1.0.235
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.118
 
 Production normalization, receipt decisions and native lifecycle observations use
 closed fictional storage/processing boundaries. Native Analyze-to-runner coverage
 is in test_workflow_structured_publication.py; no live files are published.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 import hashlib
@@ -25,8 +31,9 @@ from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_readiness import validate_publication_reference, workflow_outputs_ready, WorkflowOutputUnavailable
 from functions_artifact_publication_readiness import (
     PUBLICATION_BINDING, PUBLICATION_PROCESSING, begin_publication_processing,
-    finish_publication_processing, inspect_publication_readiness, public_publication_status,
+    finish_publication_processing, inspect_publication_readiness,
 )
+from functions_artifact_publication_status import public_publication_status
 from content_screening.access import public_document_payload, reject_screening_fields
 from content_screening.contracts import DocumentHeldError, ScreeningValidationError
 
@@ -285,7 +292,7 @@ def test_current_source_and_destination_authority_is_required_to_observe(publica
 def test_personal_destination_is_not_disclosed_to_another_workflow_viewer(publication):
     result = submit(publication)
     with pytest.raises(PermissionError, match="private"):
-        publication.module.authorize_publication_status_read("another-member", result["publication"], actor_user_id="actor")
+        publication.access.authorize_publication_status_read("another-member", result["publication"], actor_user_id="actor")
 
 
 @pytest.mark.parametrize("policy", ["submitted", "approved"])

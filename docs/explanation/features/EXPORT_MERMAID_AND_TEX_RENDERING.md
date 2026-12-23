@@ -115,7 +115,8 @@ interface that does not rasterize.
 
 | Module | Responsibility |
 |---|---|
-| `functions_export_visuals.py` | Shared wrapper markup, `visual_assets` validation, and the `replace_inline_visual_blocks_with_export_html()` entry point |
+| `functions_export_visual_markup.py` | Shared wrapper markup, and `visual_assets` and PNG validation |
+| `functions_export_visuals.py` | The `replace_inline_visual_blocks_with_export_html()` entry point, which runs the renderers below |
 | `functions_tex_export.py` | TeX detection and matplotlib `mathtext` rendering |
 | `functions_mermaid_export.py` | Mermaid fence detection, source extraction and asset substitution |
 | `functions_mermaid_server_render.py` | Headless Chromium rasterization for diagrams no browser covered |

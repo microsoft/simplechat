@@ -27,11 +27,14 @@ from test_support.orchestration_harness_execution import decoded_frames, native_
 def download_outputs(harness):
     services = harness.services()
     routes = importlib.import_module("route_enhanced_citations")
+    access = importlib.import_module("functions_chat_artifact_access")
     app = Flask("orchestration-reason-render")
     payloads = {}
     with harness.monkeypatch.context() as patched, harness.publication_only(services):
-        patched.setattr(routes, "cosmos_conversations_container", harness.conversations)
-        patched.setattr(routes, "cosmos_messages_container", harness.messages)
+        # The route serves the file; functions_chat_artifact_access reads its message through config.
+        for module in (routes, access.config):
+            patched.setattr(module, "cosmos_conversations_container", harness.conversations)
+            patched.setattr(module, "cosmos_messages_container", harness.messages)
         outputs = services.rendering.list_public_outputs("run-1")
         artifacts = services.rendering.committed_artifacts("run-1")
         for output in outputs:

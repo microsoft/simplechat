@@ -15,6 +15,7 @@ import os
 import sys
 from types import SimpleNamespace
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.module_imports import load_module_imports  # noqa: E402
 
 
@@ -22,7 +23,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
 sys.path.append(os.path.join(ROOT_DIR, 'application', 'single_app'))
 
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 TARGET_FUNCTIONS = {
     'get_tabular_discovery_function_names',
     'get_tabular_analysis_function_names',
@@ -41,7 +42,7 @@ TARGET_FUNCTIONS = {
 
 def load_tabular_route_helpers():
     """Load selected helpers from the chat route source."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         route_content = file_handle.read()
 
     parsed = ast.parse(route_content, filename=ROUTE_FILE)
@@ -57,7 +58,7 @@ def load_tabular_route_helpers():
         're': __import__('re'),
     }
     # Module-level names the copied helpers read (imports and constants).
-    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
+    load_module_imports(CHAT_SOURCES, selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 

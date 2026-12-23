@@ -20,6 +20,8 @@ from unittest.mock import patch
 from flask import Flask, g
 import pandas as pd
 
+from test_support.chat_sources import CHAT_SOURCES
+
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
@@ -32,7 +34,6 @@ PLUGIN_FILE = os.path.join(
     'semantic_kernel_plugins',
     'tabular_processing_plugin.py',
 )
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
 
 PLUGIN_SPEC = importlib.util.spec_from_file_location('tabular_processing_plugin', PLUGIN_FILE)
 PLUGIN_MODULE = importlib.util.module_from_spec(PLUGIN_SPEC)
@@ -198,7 +199,7 @@ def test_route_registers_resolved_blob_locations_for_tabular_analysis():
     print('Testing route registration of resolved blob locations...')
 
     try:
-        with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+        with CHAT_SOURCES.open(encoding='utf-8') as file_handle:
             route_content = file_handle.read()
 
         assert 'tabular_plugin.remember_resolved_blob_location(' in route_content, route_content

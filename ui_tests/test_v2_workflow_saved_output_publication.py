@@ -1,9 +1,10 @@
 # test_v2_workflow_saved_output_publication.py
 """
 Closed V2 List coverage for exact saved-record file publication.
-Version: 0.261.271
+Version: 1.0.296
 Implemented in: 0.261.119
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Updated for the current workflow editor: the publication fields are the Publish artifact step's settings in the task builder (1.0.284), and a group's pages on a phone are opened at their address: 1.0.336
 
 The real production SPA saves through production definition validation. Fictional
 HTTP fixtures exercise scoped authoring, capability fallback, safe readback,
@@ -39,11 +40,13 @@ from ui_tests.fixtures.workflow_saved_output_publication import (
     saved_output_ui,  # noqa: F401
     use_saved_output,
 )
+from ui_tests.fixtures import workflow_task_builder as steps  # noqa: E402
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     edit_workflow,
     open_workflow_runs,
     workflow_editor,
     workflow_editor_path,
+    workflows_path,
 )
 
 
@@ -57,9 +60,13 @@ def saved_workflow(ui, scope="user"):
 
 
 def publication_fields(page):
-    block = page.get_by_role("region", name="Publish artifact block", exact=True)
-    block.get_by_text("Runner, inputs, references and outputs", exact=True).click()
-    return block
+    """The Publish artifact step's settings in the task builder, with its details unfolded."""
+    return steps.step(page, "Publish artifact").open()
+
+
+def phone(viewport):
+    """A phone folds the workspace sections away (0.261.323): a group's pages are opened at their address."""
+    return viewport.get("width", 1280) < 768
 
 
 def open_editor(ui, scope="user", **viewport):
@@ -67,7 +74,10 @@ def open_editor(ui, scope="user", **viewport):
     record.pop("active_run_id", None)
     record.pop("status", None)
     ui.workflow_runs[record["id"]] = []
-    if scope == "group":
+    if scope == "group" and phone(viewport):
+        ui.open(workflows_path(GROUP_ID), **viewport)
+        edit_workflow(ui.page, record["name"])
+    elif scope == "group":
         ui.open("/groups", **viewport)
         ui.select_group(GROUP_ID)
         edit_workflow(ui.page, record["name"])
@@ -94,7 +104,7 @@ def policy_field(block):
 
 
 def save_editor(ui):
-    ui.page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(ui.page)
     expect(workflow_editor(ui.page)).to_have_count(0)
     return ui.workflow_writes[-1]
 
@@ -363,7 +373,7 @@ def test_wrong_producer_kind_is_unavailable_and_cannot_save(saved_output_ui, kin
     record["flow"]["nodes"][-2]["join"]["exports"][0]["else"] = {"node_id": "collect-findings", "output": "records"}
     block = open_editor(ui)
     expect(input_field(block, "producer").locator('option[value="saved-records"]')).to_have_attribute("disabled", "")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="exactly one required saved records")).to_be_visible()
     assert not ui.workflow_writes
     input_field(block, "producer").select_option("collect-findings")
@@ -390,7 +400,7 @@ def test_saved_publication_binding_must_be_one_required_explicit_records_output(
         binding["source"]["output"] = invalid
     original = copy.deepcopy(task)
     block = open_editor(ui)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="exactly one required saved records")).to_be_visible()
     if invalid == "loop_item":
         expect(input_field(block, "source").locator('option[value="loop_item"]')).to_have_attribute("disabled", "")
@@ -403,7 +413,7 @@ def test_mixed_join_cannot_disguise_a_scalar_as_records(saved_output_ui):
     record["flow"]["nodes"][-2]["join"]["exports"][0]["else"] = {"node_id": "analyze", "output": "json"}
     block = open_editor(ui)
     expect(input_field(block, "producer").locator('option[value="output-join"]')).to_have_attribute("disabled", "")
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text="exactly one required saved records")).to_be_visible()
     assert not ui.workflow_writes
 
@@ -424,7 +434,7 @@ def test_saved_output_does_not_weaken_reachability_or_required_producer_checks(s
         publication_task(record)["inputs"][0]["source"]["node_id"] = "missing-producer"
         error = "missing producer or undeclared output"
     open_editor(ui)
-    page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(page)
     expect(page.get_by_role("alert").filter(has_text=error)).to_be_visible()
     assert not ui.workflow_writes
 
@@ -477,6 +487,7 @@ def test_list_keyboard_source_join_and_completion_controls_fit_viewport(saved_ou
         control.scroll_into_view_if_needed()
         box = control.bounding_box()
         assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1
+    steps.close_builder(page)
     save = page.get_by_role("button", name="Save workflow", exact=True)
     save.focus()
     save.press("Enter")
@@ -526,11 +537,9 @@ def test_saved_export_keeps_exact_attempt_completion_and_unavailable_readback(sa
             "version": 1, "status": "accepted_partial", "counts": {"records": 2},
             "reason_codes": ["partial_output_accepted"],
         }
-    ui.open("/groups" if scope == "group" else "/workspace/workflows", width=390, height=844)
-    if scope == "group":
-        ui.select_group(GROUP_ID)
+    ui.open(workflows_path(GROUP_ID if scope == "group" else None), width=390, height=844)
     runs = open_workflow_runs(page, saved_workflow(ui, scope)["name"])
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     page.get_by_role("button", name=f"Show execution attempts for {eid}", exact=True).click()
     details = page.get_by_role("region", name=f"Publication for execution {eid} attempt 2", exact=True)
     expect(details).to_contain_text(status["id"])

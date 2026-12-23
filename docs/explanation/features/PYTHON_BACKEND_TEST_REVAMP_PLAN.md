@@ -53,7 +53,8 @@ runtime defects. Clear this PR check independently of the rest of the revamp.
   classifications blindly or expand a legacy exemption to make CI pass.
 - [ ] Follow the [Cosmos boundary rules](../../../.github/instructions/cosmos-response-boundaries.instructions.md)
   and run the [existing gate](../../../scripts/check_cosmos_response_boundaries.py)
-  and its `--run-contracts` mode with external network access blocked. Exit
+  and its `--run-contracts` mode with external network access blocked (CI runs
+  it in four parallel shards, one process per file, since 1.0.218). Exit
   criteria: zero review gaps and passing contract tests on the same tree.
 
 ## Remaining backend overhaul

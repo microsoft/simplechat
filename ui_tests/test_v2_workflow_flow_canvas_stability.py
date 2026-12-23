@@ -1,15 +1,15 @@
 # test_v2_workflow_flow_canvas_stability.py
 """
 Offline real-bundle browser regressions for a stable workflow Flow canvas (#1573).
-Version: 0.261.271
+Version: 1.0.296
 Implemented in: 0.261.205
-The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+The task builder's canvas replaces the editor's Flow surface: 1.0.284
 
 A re-render that doesn't change the diagram must not rebuild the React Flow nodes. New node
 objects reset React Flow's measured handle bounds, so every edge is removed from the page
 until the nodes are measured again, and a later rebuild can leave the edges missing. These
-tests watch the canvas with a MutationObserver while the editor saves, fails a save and takes
-typing outside the diagram, and while a read-only run Flow receives runtime polls. No node or
+tests watch the canvas with a MutationObserver while the task builder takes typing and moves
+between steps, and while a read-only run Flow receives runtime polls. No node or
 control edge may be removed or added. The canvas handlers must still reach the latest editor
 state afterwards: pointer and keyboard selection, collapse, keyboard navigation and a focus
 request.
@@ -24,7 +24,6 @@ app, model, workflow admission, publication or Azure browser is contacted. Run w
 PLAYWRIGHT_SERVICE_URL='' and PYTHONPATH including ui_tests/fixtures.
 """
 
-import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -39,6 +38,7 @@ sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
 # The shared fixtures import pure application helpers after setting their paths.
 from ui_tests import test_v2_workflow_flow_authoring as authoring
+from ui_tests.fixtures import workflow_task_builder as steps
 from ui_tests.fixtures.workflow_flow import FLOW_NAME, FLOW_RUN_ID, FLOW_WORKFLOW_ID, workflow_flow_ui  # noqa: F401
 from ui_tests.fixtures.workflow_workbench import open_workflow_runs  # noqa: E402
 from ui_tests.test_v2_workflow_flow_authoring import authoring_ui, connect_options  # noqa: F401
@@ -167,139 +167,38 @@ def is_save(request):
     return request.method == "POST" and urlsplit(request.url).path == "/api/user/workflows"
 
 
-def compiled_status(view):
-    return view.get_by_role("status").filter(has_text=re.compile(r"^Compiler-validated draft\."))
+BUILDER_LINE = ".wf-builder-line"
 
 
-def node_order(view):
-    return view.locator(".react-flow__node").evaluate_all("nodes => nodes.map((node) => node.dataset.id)")
-
-
-def open_compiled_flow(ui):
-    editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
-    authoring.expect_compiled(view)
-    return view
-
-
-@pytest.mark.parametrize("status", [400, 409, 503])
-def test_non_diagram_rerenders_keep_every_flow_node_and_edge_mounted(authoring_ui, status):
-    ui, page = authoring_ui, authoring_ui.page
-    editor = authoring.open_editor(ui)
-    view = authoring.switch_surface(editor, "Flow")
-    fields = authoring.select_node(view, "evaluate")
-    fields.get_by_label("Task name", exact=True).fill("Kept while the editor re-renders")
-    fields.get_by_label("Instructions", exact=True).fill("Keep this unsaved instruction while the editor re-renders.")
-    authoring.open_details(fields)
-    authoring.expect_compiled(view)
-    edges = install_probe(page, view)
-    previews = len(ui.preview_requests)
-
-    # Saving and a failed save re-render the editor without changing the diagram.
-    if status == 409:
-        ui.mutate_revision(FLOW_WORKFLOW_ID)
-    else:
-        ui.reject_next("POST", "/api/user/workflows", status=status, error="Fictional authoring save was rejected.")
-    ui.hold_save_response = True
-    with page.expect_request(is_save):
-        editor.get_by_role("button", name="Save workflow", exact=True).click()
-    try:
-        expect(editor.get_by_role("button", name="Saving…", exact=True)).to_be_disabled()
-        assert_no_churn(page, edges, "while saving")
-    finally:
-        ui.release_save_responses()
-    expect(editor.get_by_role("alert").first).to_be_visible()
-    expect(editor.get_by_role("button", name="Save workflow", exact=True)).to_be_enabled()
-    assert_no_churn(page, edges, f"after the failed {status} save")
-
-    # The decision field builder changes a field draft, not the previewed definition.
-    builder = fields.get_by_label("Decision field name", exact=True)
-    builder.click()
-    page.keyboard.type("extra")
-    expect(builder).to_have_value("extra")
-    expect(builder).to_be_focused()
-    assert_no_churn(page, edges, "while typing outside the diagram")
-    assert len(ui.preview_requests) == previews, "Typing in the field builder must not revalidate the draft."
-    expect(compiled_status(view)).to_be_visible()
-    expect(fields.get_by_label("Task name", exact=True)).to_have_value("Kept while the editor re-renders")
-
-    # The canvas handlers still reach the latest editor state after those re-renders.
-    finish = authoring.node_button(view, "finish")
-    finish.focus()
-    page.keyboard.press("Enter")
-    expect(finish).to_have_attribute("aria-pressed", "true")
-    expect(authoring.configuration(view).get_by_text("Canonical ID: finish", exact=True)).to_be_visible()
-    choose = authoring.node_button(view, "choose")
-    toggle = view.locator(".react-flow__node[data-id='choose'] button.workflow-flow-collapse")
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    toggle.focus()
-    page.keyboard.press("Enter")
-    expect(toggle).to_have_attribute("aria-expanded", "false")
-    expect(choose).to_have_attribute("aria-pressed", "true")
-    expect(authoring.configuration(view).get_by_text("Canonical ID: choose", exact=True)).to_be_visible()
-    choose.focus()
-    page.keyboard.press("ArrowRight")
-    expect(toggle).to_have_attribute("aria-expanded", "true")
-    expect(choose).to_be_focused()
-    order = node_order(view)
-    following = order[order.index("choose") + 1]
-    assert following != "bypass-note", "An expanded If block must list its own regions next."
-    page.keyboard.press("ArrowDown")
-    expect(authoring.node_button(view, following)).to_be_focused()
-    authoring.configuration(view).get_by_role("button", name="Return to selected block", exact=True).click()
-    expect(choose).to_be_focused()
-    expect(view.locator(EDGE)).to_have_count(edges)
-    assert_edges_meet_handles(view, "after the canvas handlers ran")
-    assert not ui.workflow_writes
-
-
-def test_focus_and_selection_changes_keep_control_edges_mounted_and_on_their_handles(authoring_ui):
-    ui, page = authoring_ui, authoring_ui.page
-    view = open_compiled_flow(ui)
-    order = node_order(view)
-    assert len(order) > 4
-    edges = install_probe(page, view)
-
-    # Focus moves the canvas tab stop, and Enter selects a node, which widens its border.
-    authoring.node_button(view, order[0]).focus()
-    for key in ("ArrowDown", "Enter", "ArrowDown", "ArrowDown", "Enter", "ArrowUp"):
-        page.keyboard.press(key)
-        settle(page, 100)
-    expect(authoring.node_button(view, order[3])).to_have_attribute("aria-pressed", "true")
-    expect(authoring.node_button(view, order[1])).to_have_attribute("aria-pressed", "false")
-    expect(authoring.node_button(view, order[2])).to_be_focused()
-    assert_no_churn(page, edges, "on focus and selection changes")
-    assert_edges_meet_handles(view, "after the selection changed")
-    assert not ui.workflow_writes
-
-
-def test_rapid_focus_and_selection_changes_leave_every_control_edge_drawn(authoring_ui):
-    ui, page = authoring_ui, authoring_ui.page
-    view = open_compiled_flow(ui)
-    order = node_order(view)
-    # Fit the view again so the clicks below don't depend on when the initial fit ran.
-    view.get_by_role("button", name="Fit Flow", exact=True).click()
-    edges = install_probe(page, view)
-
-    # Each click and key rebuilds nodes again before React Flow has measured the last rebuild.
-    # The clicks come first: keyboard focus reveals a node at full size, which hides the rest.
-    reachable = view.locator(".react-flow").evaluate(CLICKABLE_NODES)
-    clicks = (reachable[::2] + reachable[1::2])[:5]
-    assert len(clicks) >= 2, f"The fitted canvas must show at least two clickable nodes: {reachable}"
-    for click in clicks:
-        page.mouse.click(click["x"], click["y"])
-    authoring.node_button(view, order[0]).focus()
-    for key in ["ArrowDown"] * 6 + ["ArrowUp"] * 6 + ["ArrowDown", "Enter", "ArrowUp", "Enter"] * 2:
-        page.keyboard.press(key)
-    expect(authoring.node_button(view, order[0])).to_have_attribute("aria-pressed", "true")
-    expect(authoring.node_button(view, order[0])).to_be_focused()
-
+def install_builder_probe(page, dialog):
+    """The same watch on the task builder's canvas, whose lines are drawn by the builder itself."""
     settle(page)
-    expect(view.locator(EDGE)).to_have_count(edges)
-    assert install_probe(page, view) == edges
-    page.wait_for_timeout(1000)
-    assert_no_churn(page, edges, "after rapid focus and selection changes settled")
-    assert_edges_meet_handles(view, "after rapid focus and selection changes settled")
+    edges = dialog.locator(".react-flow").evaluate(INSTALL_PROBE.replace(EDGE, BUILDER_LINE))
+    assert edges > 0, "The builder must show its lines before it is watched."
+    return edges
+
+
+def test_typing_and_selecting_in_the_task_builder_keep_every_box_and_line_mounted(authoring_ui):
+    ui, page = authoring_ui, authoring_ui.page
+    authoring.open_editor(ui)
+    dialog = steps.open_builder(page)
+    edges = install_builder_probe(page, dialog)
+    evaluate = steps.Step(page, "evaluate")
+    evaluate.get_by_label("Instructions", exact=True).fill("Keep this unsaved instruction while the builder re-renders.")
+    evaluate.open()
+    field = evaluate.get_by_label("Decision field name", exact=True)
+    field.click()
+    page.keyboard.type("extra")
+    expect(field).to_have_value("extra")
+    expect(field).to_be_focused()
+    assert_no_churn(page, edges, "while typing in a step's settings")
+    for step in ("finish", "choose", "note", "evaluate", "choose", "finish"):
+        box = steps.box(page, step)
+        box.focus()
+        page.keyboard.press("Enter")
+    expect(steps.settings(page)).to_have_attribute("data-workflow-authoring-id", "finish")
+    assert_no_churn(page, edges, "while moving between steps")
+    expect(evaluate.get_by_label("Decision field name", exact=True)).to_have_value("extra")
     assert not ui.workflow_writes
 
 
@@ -311,7 +210,7 @@ def test_runtime_polls_keep_read_only_flow_nodes_and_edges_mounted(workflow_flow
     ui.workflow_runtimes[key]["state"] = "running"
     ui.open("/workspace/workflows")
     runs = open_workflow_runs(page, FLOW_NAME)
-    runs.get_by_role("button", name="Show run task results", exact=True).click()
+    runs.get_by_role("button", name="Technical details for this run", exact=True).click()
     runs.get_by_role("button", name="Show Flow for this run", exact=True).click()
     view = page.get_by_role("region", name="Workflow Flow", exact=True)
     expect(view.get_by_text("Run's frozen definition", exact=True)).to_be_visible()

@@ -13,8 +13,9 @@ import { v2ApiFetch } from './v2SourcePolicy';
 import type { ChatStreamEvent, ChatStreamRequest } from './types';
 import { publishCredentialRequest } from './actionCredentialEvents';
 import { publishUserInput } from './userInput';
+import { isPersonWait, WAITING_FRAME_TYPE, type PersonWait } from './personWait';
 import {
-    currentActionRecoveryHeaders, getActionRecoveryRevision, prepareActionRequest, publishActionRecoveryFailure,
+    actionSendHeaders, beginActionSend, holdActionRecovery, prepareActionRequest, publishActionRecoveryFailure, type ActionSend,
 } from './actionRecovery';
 import { startStreamTiming, STREAM_TIMING_REQUEST_HEADER, takeStreamTimingRequest } from './streamTiming';
 
@@ -120,6 +121,11 @@ export interface ChatStreamResult {
     reconnected: boolean;
     credentialWaiting?: boolean;
     actionRecoveryWaiting?: boolean;
+    /**
+     * The turn stopped for the person (from 1.0.194): the server's typed wait, from the stream's
+     * waiting frame or its status read. Not an error; the caller shows the wait from it.
+     */
+    waiting?: PersonWait;
     /** Preflight ended before the stream POST; safe to retain the unsent draft, never replay it. */
     preflightRejected?: boolean;
 }
@@ -311,6 +317,12 @@ async function consumeStreamResponse(
 ): Promise<void> {
     /** Returns true when the frame was terminal and reading should stop. */
     const handleEvent = (event: ChatStreamEvent): boolean => {
+        // A frame that stands for a wait on the person carries the server's typed wait.
+        if (isPersonWait(event.waiting)) result.waiting = event.waiting;
+        if (event.type === WAITING_FRAME_TYPE) {
+            // The stream's terminal frame for a wait: the caller shows it from the saved state.
+            return result.waiting !== undefined;
+        }
         if (event.type === 'user_input_required' && event.input_request) {
             publishUserInput(event.input_request);
             return true;
@@ -435,6 +447,13 @@ async function attachToLiveStream(
     handlers.onReconnecting?.();
 
     const status = await fetchStreamStatus(conversationId, submissionId);
+    // A turn that stopped for the person ended; the wait is its outcome, not a lost stream
+    // (from 1.0.194; in run 23 the page said the response ended unexpectedly).
+    if (status?.status === WAITING_FRAME_TYPE && isPersonWait(status.waiting)) {
+        result.waiting = status.waiting;
+        result.errored = false;
+        return true;
+    }
     if (!status?.pending) {
         return false;
     }
@@ -521,6 +540,8 @@ export interface ChatStreamOptions {
     url?: string;
     /** Whether a dropped transport may be reattached to. Defaults to true. */
     allowRecovery?: boolean;
+    /** This request's own action check, when it may outlive the chat it was sent from. */
+    actionSend?: ActionSend;
 }
 
 /**
@@ -539,7 +560,8 @@ export async function streamChat(
     signal?: AbortSignal,
     options: ChatStreamOptions = {},
 ): Promise<ChatStreamResult> {
-    const recoveryRevision = getActionRecoveryRevision();
+    const send = options.actionSend ?? beginActionSend();
+    const recoveryRevision = send.revision;
     const result: ChatStreamResult = {
         accumulated: '',
         completed: false,
@@ -549,7 +571,7 @@ export async function streamChat(
     };
 
     try {
-        const prepared = await prepareActionRequest(body, signal);
+        const prepared = await prepareActionRequest(body, signal, send);
         if (!prepared || signal?.aborted) {
             result.cancelled = true;
             result.preflightRejected = true;
@@ -571,7 +593,8 @@ export async function streamChat(
     const trackingHandlers: ChatStreamHandlers = {
         ...handlers,
         onActionRecovery: (event) => {
-            publishActionRecoveryFailure(event, body, recoveryRevision);
+            if (send.left) holdActionRecovery(event, send);
+            else publishActionRecoveryFailure(event, body, recoveryRevision);
             handlers.onActionRecovery?.(event);
         },
         onConversationMetadata: (event) => {
@@ -598,7 +621,7 @@ export async function streamChat(
             headers: {
                 'Content-Type': 'application/json',
                 Accept: 'text/event-stream',
-                ...currentActionRecoveryHeaders(),
+                ...actionSendHeaders(send),
                 ...(timingRequested ? { [STREAM_TIMING_REQUEST_HEADER]: '1' } : {}),
             },
             body: JSON.stringify(body),

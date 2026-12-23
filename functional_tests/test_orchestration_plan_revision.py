@@ -2,8 +2,9 @@
 # test_orchestration_plan_revision.py
 """
 Functional test for the plan a planner writes to follow a failed attempt.
-Version: 0.261.552
+Version: 1.0.221
 Implemented in: 0.261.552
+Engine fault code expected from: 1.0.221
 
 This test ensures that a failed attempt whose plan cannot usefully be run again is followed
 by a plan the planner writes from how each step ended; that the planner is given the
@@ -577,9 +578,12 @@ def test_a_turn_whose_calculation_fails_is_answered_from_a_revised_plan(harness)
         assert harness.planner.PLAN_REVISION_INSTRUCTIONS in asked[0]["content"]
         given = json.loads(asked[1]["content"])["plan_revision"]
         assert [step["step_id"] for step in given["completed_steps"]] == ["facts"]
+        # From 1.0.221 a calculation the engine stopped is an engine fault, and the planner is
+        # shown the engine's observation; until then it was result_invalid with no facts.
         assert [(step["step_id"], step["failure"]["code"]) for step in given["failed_steps"]] == [
-            ("compute", "result_invalid"),
+            ("compute", "engine_fault"),
         ]
+        assert given["failed_steps"][0]["observation"]["code"] == "engine_fault"
         assert [step["step_id"] for step in given["steps_not_run"]] == ["prepare"]
         # The planner was told once, with the capability, that such a plan waits for the
         # person (from 1.0.3), and that was recorded in the turn's ledger. It then wrote a

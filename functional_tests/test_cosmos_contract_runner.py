@@ -1,8 +1,8 @@
 # test_cosmos_contract_runner.py
 """Functional tests for portable, isolated Cosmos contract subprocess execution.
 
-Version: 0.261.430
-Implemented in: 0.261.399
+Version: 1.0.218
+Implemented in: 0.261.399; one process per file in 1.0.218
 
 The full selection must survive Windows command limits without changing node
 IDs, child exit codes, or network blocking before collection.
@@ -64,40 +64,51 @@ def contract_runner_root(tmp_path, monkeypatch):
     return root
 
 
+
+
 @pytest.mark.parametrize("launch_failure", [False, True])
-def test_contract_runner_preserves_large_selections_and_cleans_argument_file(
+def test_contract_runner_runs_one_guarded_child_per_file_and_cleans_argument_files(
     contract_runner_root, monkeypatch, launch_failure,
 ):
     root = contract_runner_root
+    long_ids = [
+        f"functional_tests/test_owner_long.py::test_contract[case {index:04d} with spaces]"
+        for index in range(512)
+    ]
     targets = [
-        f"functional_tests/test_owner_{index:04d}.py::test_contract[case with spaces]"
-        for index in range(512)
+        *long_ids,
+        "functional_tests/test_owner_whole.py",
+        "functional_tests/test_owner_mixed.py",
+        "functional_tests/test_owner_mixed.py::test_already_inside_the_whole_file",
     ]
-    expected = [
-        f"{root / 'functional_tests' / f'test_owner_{index:04d}.py'}::test_contract[case with spaces]"
-        for index in range(512)
-    ]
-    old_length = len(subprocess.list2cmdline([sys.executable, "-m", "pytest", *expected]))
+    expected = {
+        "test_owner_long.py": [str(root / target) for target in sorted(long_ids)],
+        "test_owner_whole.py": [str(root / "functional_tests" / "test_owner_whole.py")],
+        "test_owner_mixed.py": [str(root / "functional_tests" / "test_owner_mixed.py")],
+    }
+    old_length = len(subprocess.list2cmdline([sys.executable, "-m", "pytest", *expected["test_owner_long.py"]]))
     assert old_length > 32767
     monkeypatch.setattr(checker, "runtime_test_targets", lambda inventory: targets)
     monkeypatch.setenv("PYTHONPATH", "retained-python-path")
     monkeypatch.setenv("COSMOS_RUNNER_SENTINEL", "retained")
-    captured = {}
+    seen = {}
 
-    def run_child(command, *, cwd, env, check):
+    def run_child(command, *, cwd, env, check, **kwargs):
         argument_files = [argument[1:] for argument in command if argument.startswith("@")]
         assert len(argument_files) == 1
         argument_file = Path(argument_files[0])
-        captured["argument_file"] = argument_file
         actual = argument_file.read_text(encoding="utf-8").splitlines()
-        command_length = len(subprocess.list2cmdline(command))
-        assert actual == expected
-        assert command_length < 32767
-        assert command[:5] == [
-            sys.executable, "-m", "pytest", "-p", "test_support.cosmos_network_guard",
-        ]
+        name = Path(actual[0].partition("::")[0]).name
+        seen[name] = argument_file
+        assert actual == expected[name]
+        assert len(subprocess.list2cmdline(command)) < 32767
+        assert command[:3] == [sys.executable, "-m", "pytest"]
+        # The guard is a -p plugin, so it loads before any selector is collected.
+        guard = command.index("test_support.cosmos_network_guard")
+        assert command[guard - 1] == "-p" and guard < command.index(f"@{argument_file}")
         assert command[-3:] == ["-q", "--disable-warnings", "--tb=short"]
         assert cwd == root and check is False
+        assert kwargs["capture_output"] is True and kwargs["timeout"] == checker.CONTRACT_FILE_TIMEOUT_SECONDS
         assert env["COSMOS_RUNNER_SENTINEL"] == "retained"
         assert env["PYTHONPATH"].split(os.pathsep) == [
             str(root / "application" / "single_app"), str(root / "functional_tests"),
@@ -105,21 +116,22 @@ def test_contract_runner_preserves_large_selections_and_cleans_argument_file(
         ]
         if launch_failure:
             raise OSError("Contract child could not start.")
-        return SimpleNamespace(returncode=7)
+        code = 7 if name == "test_owner_whole.py" else 0
+        return SimpleNamespace(returncode=code, stdout="1 passed in 0.01s\n", stderr="")
 
     monkeypatch.setattr(checker.subprocess, "run", run_child)
     if launch_failure:
         with pytest.raises(OSError, match="could not start"):
             checker.main()
     else:
-        result = checker.main()
-        assert result == 7
-    argument_directory_exists = captured["argument_file"].parent.exists()
-    assert argument_directory_exists is False
+        assert checker.main() == 1
+        assert set(seen) == set(expected)
+    assert seen
+    assert not any(argument_file.parent.exists() for argument_file in seen.values())
 
 
 def test_contract_runner_uses_real_child_selection_and_guard_before_collection(
-    contract_runner_root, monkeypatch,
+    contract_runner_root, monkeypatch, capsys,
 ):
     tests = contract_runner_root / "functional_tests"
     tests.mkdir()
@@ -145,15 +157,9 @@ def test_contract_runner_uses_real_child_selection_and_guard_before_collection(
     ]
     monkeypatch.setattr(checker, "runtime_test_targets", lambda inventory: targets)
     monkeypatch.setenv("PYTHONPATH", str(ROOT / "functional_tests"))
-    run_child = subprocess.run
-    results = []
-
-    def capture_child(command, **kwargs):
-        result = run_child(command, capture_output=True, text=True, timeout=60, **kwargs)
-        results.append(result)
-        return result
-
-    monkeypatch.setattr(checker.subprocess, "run", capture_child)
     result = checker.main()
-    assert result == 0, results[0].stdout + results[0].stderr
-    assert len(results) == 1 and "2 passed" in results[0].stdout
+    output = capsys.readouterr().out
+    assert result == 0, output
+    assert "ok      functional_tests/test_selected.py" in output
+    assert "2 passed" in output
+    assert "1 of 1 contract test files passed (2 tests), 0 failed." in output

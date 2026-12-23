@@ -26,14 +26,9 @@ from functions_document_queries import (
     build_document_facets,
     filter_documents_by_place,
 )
-from functions_documents import (
-    ALLOWED_DOCUMENT_SORT_FIELDS,
-    _document_revision_sort_key,
-    build_workspace_tags_from_counts,
-    sanitize_tags_for_filter,
-    select_current_documents,
-    sort_documents,
-)
+from functions_documents import ALLOWED_DOCUMENT_SORT_FIELDS, build_workspace_tags_from_counts, sort_documents
+from functions_document_revisions import _document_revision_sort_key, select_current_documents
+from functions_document_tag_filters import sanitize_tags_for_filter
 from functions_public_document_access import (
     PublicDocumentReadError,
     get_public_document_actions,
@@ -50,9 +45,9 @@ from functions_public_document_policy import (
     public_document_visible_to_role,
 )
 from functions_settings import get_settings
+from functions_document_origin import ORIGIN_KIND_FIELD
 from functions_document_provenance import (
     ORIGIN_CONVERSATION_FILTER_PARAM,
-    ORIGIN_KIND_FIELD,
     ORIGIN_RUN_FILTER_PARAM,
     ORIGIN_SUMMARY_PARAM,
     ORIGIN_WORKFLOW_FILTER_PARAM,

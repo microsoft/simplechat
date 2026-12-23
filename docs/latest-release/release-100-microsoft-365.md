@@ -22,7 +22,7 @@ This matters because your mail, calendar and files can feed the same planned, ci
 4. Select a citation to open its source card, then open the item in Outlook.
 5. Ask for a reply to be drafted, then review it before choosing Send, Edit or Cancel.
 6. For a weekly summary, accept the workflow Orchestrate proposes, or add Microsoft 365 sources to a task in the workflow editor.
-7. If Microsoft 365 is not offered, ask your admin; it appears only for the sources they turn on.
+7. If Microsoft 365 is not offered, open Settings: it says whether your admin has turned on any source and whether you have been given access.
 
 ## Where to Find It
 

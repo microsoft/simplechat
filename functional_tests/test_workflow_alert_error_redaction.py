@@ -1,7 +1,7 @@
 # test_workflow_alert_error_redaction.py
 """
 Workflow alert exception-disclosure regressions.
-Version: 0.261.030
+Version: 1.0.322
 Implemented in: 0.261.030
 
 Exercises real alert evaluation and public projections with isolated logging
@@ -157,7 +157,7 @@ def test_real_run_resume_handlers_preserve_status_and_exclude_diagnostics(scope,
     alerts, _ = load_alerts()
     saved = []
     namespace = load_functions(
-        "functions_workflow_runner.py", {"_record_workflow_alert_decision"},
+        "functions_workflow_runner.py", {"_record_workflow_alert_decision", "_saved_model_evaluation_state"},
         {
             "sanitize_workflow_alert_decision": sanitize_workflow_alert_decision,
             "summarize_alert_decision": alerts.summarize_alert_decision,
@@ -208,6 +208,8 @@ def test_real_run_resume_handlers_preserve_status_and_exclude_diagnostics(scope,
         "update_group_workflow_runtime_fields": lambda group, workflow_id, changes: {**workflow, **changes},
         "workflow_result_runtime_status": workflow_result_runtime_status,
         "workflow_result_is_waiting": workflow_result_is_waiting,
+        # The M365User run check (1.0.294) admits this caller; it is tested in test_m365_user_app_role.py.
+        "_m365_admission_refusal": lambda workflow: None,
     }
     exec(compile(ast.Module(body=[handler], type_ignores=[]), str(APP / "route_backend_workflows.py"), "exec"), route_namespace)
     app = Flask(__name__)

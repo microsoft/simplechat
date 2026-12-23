@@ -19,11 +19,14 @@ import uuid
 from config import cosmos_public_documents_container, cosmos_public_workspaces_container
 from content_screening.access import assert_document_available
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
-from content_screening.service import prepare_document_upload
+from content_screening.document_scans import prepare_document_upload
 from functions_activity_logging import log_document_metadata_update_transaction
 from functions_appinsights import log_event
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
 from functions_documents import (
-    DocumentMutationPropagationError,
     DocumentRevisionDeleteError,
     allowed_file,
     build_document_download_response,
@@ -32,16 +35,14 @@ from functions_documents import (
     delete_document_revision,
     get_default_tag_color,
     get_safe_tag_color,
-    normalize_tag,
-    process_document_reprocess_extraction_background,
-    process_document_upload_background,
     process_metadata_extraction_background,
-    select_current_documents,
     summarize_document_search_sync,
     update_document,
     validate_tag_color,
     validate_tags,
 )
+from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
+from functions_document_tag_filters import normalize_tag
 from functions_file_sync import (
     FILE_SYNC_DELETE_ACTIONS,
     FILE_SYNC_SCOPE_PUBLIC,

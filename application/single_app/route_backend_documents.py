@@ -10,10 +10,27 @@ from content_screening.access import (
     register_document_api_guards,
 )
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
+import tempfile
+from azure.cosmos import exceptions
+import json
+from content_screening.contracts import document_is_available
+from content_screening.document_scans import prepare_document_upload
+from functions_document_access_index import sync_document_access_index_for_document_fail_open, validate_document_access_index_shadow
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
+from functions_logging import add_file_task_to_file_processing_log
+from functions_document_revisions import DocumentMutationPropagationError, select_current_documents
 from config import *
+import traceback
+import uuid
+from azure.core.exceptions import ResourceNotFoundError
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from flask import jsonify, request
+from werkzeug.utils import secure_filename
 from functions_authentication import *
 from functions_documents import *
-from content_screening.service import prepare_document_upload
 from functions_appinsights import log_event
 from functions_settings import *
 from functions_group import get_user_groups
@@ -42,7 +59,12 @@ from functions_document_queries import (
     build_document_facets,
     filter_documents_by_place as filter_workspace_documents_by_place,
 )
-from functions_document_provenance import DocumentOriginFilterError, origin_list_filter, summary_requested
+from functions_document_provenance import (
+    DocumentOriginFilterError,
+    origin_list_filter,
+    remember_document_origin_summary,
+    summary_requested,
+)
 from utils_cache import invalidate_personal_search_cache
 from functions_debug import *
 from functions_activity_logging import log_document_upload, log_document_metadata_update_transaction
@@ -60,6 +82,15 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from functions_document_readiness import documents_ready_required
 from functions_route_errors import log_route_exception
+
+
+# Names other modules take from this one, through `from route_backend_documents import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_documents",
+]
 
 
 def _extract_citation_document_id(chunk, citation_id):
@@ -992,7 +1023,7 @@ def register_route_backend_documents(bp):
         
         # Tags Filter (comma-separated, AND logic - document must have all specified tags)
         if tags_filter:
-            from functions_documents import sanitize_tags_for_filter
+            from functions_document_tag_filters import sanitize_tags_for_filter
             tags_list = sanitize_tags_for_filter(tags_filter)
 
             if tags_list:
@@ -1183,7 +1214,9 @@ def register_route_backend_documents(bp):
         return get_document(
             user_id,
             document_id,
-            include_origin_summary=summary_requested(request.args),
+            origin_summary_reader=(
+                remember_document_origin_summary if summary_requested(request.args) else None
+            ),
         )
 
     @bp.route('/api/documents/<document_id>/versions', methods=['GET'])
@@ -1938,7 +1971,8 @@ def register_route_backend_documents(bp):
         if not tag_name:
             return jsonify({'error': 'tag_name is required'}), 400
         
-        from functions_documents import normalize_tag, validate_tag_color, validate_tags
+        from functions_documents import validate_tag_color, validate_tags
+        from functions_document_tag_filters import normalize_tag
         from functions_settings import get_user_settings, update_user_settings
         from datetime import datetime, timezone
         
@@ -2178,9 +2212,13 @@ def register_route_backend_documents(bp):
         debug_print(f"[UPDATE_TAG] Request data - new_name: {new_name}, new_color: {new_color}")
         
         from functions_documents import (
-            normalize_tag, validate_tag_color, validate_tags, get_documents,
-            update_document, summarize_document_search_sync
+            validate_tag_color,
+            validate_tags,
+            get_documents,
+            update_document,
+            summarize_document_search_sync,
         )
+        from functions_document_tag_filters import normalize_tag
         from functions_settings import get_user_settings, update_user_settings
         from utils_cache import invalidate_personal_search_cache
         
@@ -2345,9 +2383,8 @@ def register_route_backend_documents(bp):
         if not user_id:
             return jsonify({'error': 'User not authenticated'}), 401
         
-        from functions_documents import (
-            normalize_tag, update_document, summarize_document_search_sync
-        )
+        from functions_documents import update_document, summarize_document_search_sync
+        from functions_document_tag_filters import normalize_tag
         from functions_settings import get_user_settings, update_user_settings
         
         try:

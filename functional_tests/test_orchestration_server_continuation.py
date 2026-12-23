@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation.py
 """
 Functional test for the server-side next attempt after a failed orchestration run.
-Version: 1.0.51
+Version: 1.0.201
 Implemented in: 0.261.462
 Correction replies as {"candidate": text}: 1.0.51
 
@@ -24,13 +24,18 @@ from test_orchestration_harness_routes import modules, real_http_harness  # noqa
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
 
-def _answer_report(status):
-    return json.dumps({"requirements": [{
-        "id": "details", "requirement": "Include status, proposal deadline and response days.",
-        "status": status, "reason": "Requested facts omitted." if status != "satisfied" else "",
-        "evidence_refs": [], "answer_quote": "Evaluation" if status == "satisfied" else "",
-        "aspect": "content",
-    }]})
+NOT_A_REPORT = "Not a report"
+
+
+def _check_unavailable(checks):
+    """Replies that leave the answer check unavailable ``checks`` times: each check's first call
+    is answered twice with something that is not its report (one repair, then unavailable).
+
+    Under the claim check, the only answer check from 1.0.201, an attempt's answer fails only
+    when its check cannot be made: what the check finds is delivered with its note. Until
+    1.0.201 these tests failed an attempt with the whole-answer check's findings instead.
+    """
+    return [NOT_A_REPORT] * (2 * checks)
 
 
 def _wait_for_attempts(harness, count, *, seconds=60):
@@ -65,15 +70,10 @@ def test_the_server_runs_the_next_attempt_after_the_response_has_ended(real_http
     )
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            "Evaluation", _answer_report("unsupported"), "Evaluation first", _answer_report("unsupported"),
-            "Evaluation final", _answer_report("unsupported"),
-            # One round inside the run: checked again, corrected twice, still incomplete.
-            _answer_report("unsupported"), "Evaluation third", _answer_report("unsupported"),
-            "Evaluation fourth", _answer_report("unsupported"),
-            # The attempt the server starts by itself checks the retained answer again.
-            _answer_report("satisfied"),
-        ],
+        replies=["Evaluation"],
+        # The check is unavailable, and again in the one round inside the run. The attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
     response = runtime.client.post("/api/v2/orchestration/run", json={
@@ -90,7 +90,9 @@ def test_the_server_runs_the_next_attempt_after_the_response_has_ended(real_http
     assert first["latest_attempt_run_id"] == second["id"]
     assert second["retry_of_run_id"] == record["id"] and second["attempt_index"] == 2
     assert second["status"] == "completed", second.get("failure")
-    assert len(harness.model_calls) == 12
+    assert first["failure"]["code"] == "completeness_unavailable"
+    # The answer is written once; every attempt checks that same answer.
+    assert len(harness.model_calls) == 1 and harness.claim_replies == []
 
 
 def test_the_server_starts_nothing_when_the_setting_is_off(real_http_harness):
@@ -99,11 +101,8 @@ def test_the_server_starts_nothing_when_the_setting_is_off(real_http_harness):
     harness.settings.update(enable_chat_orchestration_completeness_check=True)
     record = harness.create(
         steps=[compose_step()],
-        replies=[
-            # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
-            "Evaluation", _answer_report("unsupported"), json.dumps({"candidate": "Evaluation first"}),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation final"}), _answer_report("unsupported"),
-        ],
+        replies=["Evaluation"],
+        claim_replies=_check_unavailable(1),
         final_response=input_binding("prepare"),
     )
     runtime.client.post("/api/v2/orchestration/run", json={
@@ -112,7 +111,8 @@ def test_the_server_starts_nothing_when_the_setting_is_off(real_http_harness):
     attempts = _wait_for_attempts(harness, 1)
     time.sleep(1.5)
     assert len(_wait_for_attempts(harness, 1)) == len(attempts) == 1
-    assert len(harness.model_calls) == 6
+    assert attempts[0]["failure"]["code"] == "completeness_unavailable"
+    assert len(harness.model_calls) == 1 and harness.claim_replies == []
 
 
 def test_reading_unchanged_memory_again_does_not_change_the_binding(modules, monkeypatch):

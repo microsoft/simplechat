@@ -8,7 +8,8 @@ from functools import partial
 
 from azure.core.exceptions import AzureError
 
-from content_screening.access import build_available_document_response, public_history_messages, read_available_document_bytes
+from content_screening.access import build_available_document_response, read_available_document_bytes
+from content_screening.history import public_history_messages
 from content_screening.contracts import ScreeningError
 from collaboration_models import (
     GROUP_MULTI_USER_CHAT_TYPE,
@@ -16,6 +17,9 @@ from collaboration_models import (
     is_shared_conversation_backing,
 )
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime
+from flask import jsonify, redirect
 from functions_appinsights import log_event
 from functions_chat_content_checks import CHECK_METADATA, attach_chat_check, check_chat_content, strip_private_chat_checks
 from functions_chat_content_review import patch_chat_message_metadata, record_blocked_chat_attempt
@@ -109,7 +113,6 @@ import functions_msgraph_pending_actions
 from functions_simplechat_operations import (
     ConversationForkConflictError,
     create_personal_conversation_for_current_user,
-    delete_blob_backed_chat_message_files,
     derive_conversation_title_from_message,
     fork_personal_conversation_for_user,
 )
@@ -121,13 +124,13 @@ from functions_orchestration_recovery import (
     conversation_cleanup_failure_context,
 )
 from functions_orchestration_artifacts import is_retained_orchestration_file
-from functions_orchestration_external_configuration import ExternalConfigurationServiceError
-from functions_orchestration_external_identity import ExternalIdentityServiceError
+from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
+from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
 from functions_orchestration_output_store import OutputError, OutputStorageError
 from functions_orchestration_result_contracts import ResultContractError
+from functions_chat_analysis_cleanup import cleanup_chat_analysis_conversation, cleanup_chat_analysis_messages
+from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 from functions_saved_analysis import (
-    cleanup_chat_analysis_conversation,
-    cleanup_chat_analysis_messages,
     is_saved_analysis_unavailable,
     sanitize_saved_analysis_messages,
 )
@@ -141,6 +144,15 @@ from functions_workflow_result_masking import message_asks_about_workflow_result
 from functions_workflow_result_reader import WorkflowResultUnavailable, workflow_result_error_payload
 from functions_workflow_result_store import WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError
 from utils_cache import invalidate_personal_search_cache
+
+
+# Names other modules take from this one, through `from route_backend_conversations import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_conversations",
+]
 
 
 def _is_retained_orchestration_file(message):
@@ -2201,13 +2213,13 @@ def register_route_backend_conversations(bp):
                     invalidate_personal_search_cache(conversation_item.get('user_id'))
                 if workspace_delete_result.get('failed_documents'):
                     log_event(
-                        f"[CONVERSATION_DELETE] Failed to delete some selected linked workspace documents for {conversation_id}",
-                        workspace_delete_result,
+                        "[CONVERSATION_DELETE] Failed to delete some selected linked workspace documents",
+                        {**(workspace_delete_result or {}), "conversation_id": conversation_id},
                         level=logging.WARNING,
                     )
             except Exception as workspace_delete_error:
                 log_event(
-                    f"[CONVERSATION_DELETE] Failed to delete selected linked workspace documents for {conversation_id}: {workspace_delete_error}",
+                    "[CONVERSATION_DELETE] Failed to delete selected linked workspace documents", extra={"conversation_id": conversation_id, "error": str(workspace_delete_error)},
                     level=logging.WARNING,
                     exceptionTraceback=True,
                 )
@@ -2670,7 +2682,7 @@ def register_route_backend_conversations(bp):
                 )
             except Exception as linked_documents_error:
                 log_event(
-                    f"[CONVERSATION_METADATA] Failed to list linked workspace documents for {conversation_id}: {linked_documents_error}",
+                    "[CONVERSATION_METADATA] Failed to list linked workspace documents", extra={"conversation_id": conversation_id, "error": str(linked_documents_error)},
                     level=logging.WARNING,
                     exceptionTraceback=True,
                 )
@@ -2854,7 +2866,7 @@ def register_route_backend_conversations(bp):
             conversation_item = None
         except Exception as e:
             log_event(
-                f"[CONVERSATION_KIND] Failed to read personal conversation {conversation_id}: {e}",
+                "[CONVERSATION_KIND] Failed to read personal conversation", extra={"conversation_id": conversation_id, "error": str(e)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )
@@ -2894,7 +2906,7 @@ def register_route_backend_conversations(bp):
             return personal_or(*not_found_response)
         except Exception as e:
             log_event(
-                f"[CONVERSATION_KIND] Failed to resolve shared conversation {conversation_id}: {e}",
+                "[CONVERSATION_KIND] Failed to resolve shared conversation", extra={"conversation_id": conversation_id, "error": str(e)},
                 level=logging.WARNING,
                 exceptionTraceback=True,
             )

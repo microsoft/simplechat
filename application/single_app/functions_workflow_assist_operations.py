@@ -46,6 +46,7 @@ from functions_workflow_assist_editor import (
     workflow_alert_config,
     workflow_schedule_for_editor,
 )
+from functions_workflow_assist_steps import StepOperations, flow_steps_view, repeat_round_limit, step_operation_schemas
 from functions_workflow_definitions import WorkflowAlertValidationError, WorkflowPublicValidationError
 from functions_workflow_configuration import (
     WORKFLOW_CAPABILITY_IDS, WORKFLOW_VISUAL_REQUIREMENTS, WorkflowConfigurationError,
@@ -83,6 +84,7 @@ ASSIST_ALERT_VALUE_MAX_LENGTH = 400
 ASSIST_ALERT_MAX_VALUES = 25
 ASSIST_ALERT_REGEX_MAX_LENGTH = 200
 ASSIST_ALERT_PROMPT_MAX_LENGTH = 2000
+ASSIST_ALERT_FIELD_MAX_LENGTH = 256
 ASSIST_TIMEZONE_MAX_LENGTH = 64
 ASSIST_REFERENCE_ID_MAX_LENGTH = 128
 ASSIST_ALIAS_MAX_LENGTH = 64
@@ -95,7 +97,9 @@ ASSIST_ALERT_SEVERITIES = ('info', 'low', 'medium', 'high', 'critical')
 ASSIST_ALERT_DELIVERIES = ('default', 'notify_only', 'popup')
 ASSIST_ALERT_SCOPES = ('final', 'any_task', 'task')
 ASSIST_ALERT_PRIORITIES = ('low', 'medium', 'high')
-ASSIST_ALERT_CONDITIONS = ('run_status', 'task_status', 'text_match', 'file_sync', 'model_evaluation', 'agent_signal', 'no_output')
+ASSIST_ALERT_CONDITIONS = (
+    'run_status', 'task_status', 'text_match', 'record_value', 'file_sync', 'model_evaluation', 'agent_signal', 'no_output',
+)
 ASSIST_ALERT_RUN_STATUSES = ('completed', 'failed', 'cancelled', 'completed_with_task_errors')
 ASSIST_ALERT_TASK_STATUSES = ('succeeded', 'failed')
 ASSIST_ALERT_TEXT_MODES = ('contains_any', 'contains_all', 'not_contains', 'regex')
@@ -636,6 +640,7 @@ def sanitize_label(value, limit=200):
 
 _ALERT_CONDITION_KEYS = (
     'type', 'statuses', 'mode', 'pattern', 'values', 'case_sensitive', 'outcome', 'prompt', 'signal_name', 'min_severity',
+    'field', 'operator', 'value',
 )
 
 
@@ -887,17 +892,7 @@ def build_draft_view(draft, handles):
             for identity in delivery.get('recipient_ids') or []
         ]
     if handles.flow_index:
-        flow = []
-        for node_id in handles.flow_index['order']:
-            entry = handles.flow_index['nodes'][node_id]
-            region = handles.flow_index['regions'].get(entry['region_id']) or {}
-            item = {'node': handles.node_handles[node_id], 'kind': entry['kind']}
-            if entry['task_id'] is not None:
-                item['task'] = handles.task_handles.get(entry['task_id'])
-            if region.get('owner') is not None:
-                item['inside'] = handles.node_handles.get(region['owner'])
-            flow.append(item)
-        view['flow'] = flow
+        view['flow'] = flow_steps_view(draft, handles)
     documents = []
     for handle, entry in handles.documents.items():
         if handle in handles.reference_handles.values():
@@ -959,6 +954,7 @@ def build_options_view(handles):
             if handles.default_model is not None else None
         ),
         'max_tasks': assist_max_tasks(options),
+        'max_repeat_rounds': repeat_round_limit(options) or 0,
         'minimum_interval_seconds': schedule.get('min_interval_seconds') if _is_int(schedule.get('min_interval_seconds')) else 0,
     }
     execution = options.get('chat_execution') or {}
@@ -1232,6 +1228,9 @@ OPERATION_SCHEMAS = {
         'filter': filter_schema(depth=1),
     }, ['task', 'path', 'filter']),
 }
+OPERATION_SCHEMAS.update(step_operation_schemas(
+    ASSIST_TASK_NAME_MAX_LENGTH, ASSIST_TASK_INSTRUCTIONS_MAX_LENGTH, HANDLE_PATTERN, ASSIST_MAX_TARGET_DOCUMENTS,
+))
 OPERATION_NAMES = tuple(OPERATION_SCHEMAS)
 
 ENVELOPE_SCHEMA = {
@@ -1402,8 +1401,11 @@ def _invalid_input_pairs(workflow):
     return pairs
 
 
-class _Applier:
+class _Applier(StepOperations):
     """Applies operations, in order, to a deep copy of the draft."""
+
+    task_name_limit = ASSIST_TASK_NAME_MAX_LENGTH
+    task_instructions_limit = ASSIST_TASK_INSTRUCTIONS_MAX_LENGTH
 
     def __init__(self, draft, handles, context):
         self.draft = draft
@@ -1427,6 +1429,15 @@ class _Applier:
         self.alert_rules = None
         self.added_rules = 0
         self.email_tasks = []
+        self._steps_init()
+
+    @staticmethod
+    def _error(message, rule='operation_invalid'):
+        raise _OperationError(message, rule)
+
+    @staticmethod
+    def _clean(value, label, max_length, multiline=False):
+        return model_text(value, label, max_length, multiline=multiline)
 
     # -- lookups ---------------------------------------------------------
 
@@ -1651,6 +1662,12 @@ class _Applier:
         if condition_type == 'model_evaluation':
             prompt = model_text(raw['prompt'], 'The condition', ASSIST_ALERT_PROMPT_MAX_LENGTH, multiline=True)
             return {'type': condition_type, 'prompt': prompt}
+        if condition_type == 'record_value':
+            return {
+                'type': condition_type,
+                'field': model_text(raw['field'], 'The record field', ASSIST_ALERT_FIELD_MAX_LENGTH),
+                'operator': raw['operator'], 'value': raw['value'],
+            }
         if condition_type == 'file_sync':
             return {'type': condition_type, 'outcome': raw['outcome']}
         if condition_type == 'agent_signal':
@@ -1662,13 +1679,20 @@ class _Applier:
             }
         return {'type': condition_type}
 
+    @staticmethod
+    def _check_alert_scope(condition, scope):
+        if condition['type'] in ASSIST_SCOPELESS_CONDITIONS and scope['type'] != 'final':
+            raise _OperationError('Run status, File Sync and agent signal rules watch the whole run, so their scope must be final.',
+                                  'alert_scope_invalid')
+        if condition['type'] == 'record_value' and scope['type'] != 'task':
+            raise _OperationError('A record value rule must be scoped to the task that calculates the records.',
+                                  'alert_scope_invalid')
+
     def op_add_alert_rule(self, op):
         self._alerts()
         condition = self._alert_condition(op['condition'])
         scope = op.get('scope') or {'type': 'final'}
-        if condition['type'] in ASSIST_SCOPELESS_CONDITIONS and scope['type'] != 'final':
-            raise _OperationError('Run status, File Sync and agent signal rules watch the whole run, so their scope must be final.',
-                                  'alert_scope_invalid')
+        self._check_alert_scope(condition, scope)
         task_id = self._task_id(scope['task']) if scope['type'] == 'task' else ''
         # newWorkflowAlertRule's shape, with the model's choices.
         self.alert_rules.append((None, {
@@ -1702,9 +1726,7 @@ class _Applier:
         if 'scope' in op:
             scope = op['scope']
             rule['scope'] = {'type': scope['type'], 'task_id': self._task_id(scope['task']) if scope['type'] == 'task' else ''}
-        if rule['condition']['type'] in ASSIST_SCOPELESS_CONDITIONS and rule['scope']['type'] != 'final':
-            raise _OperationError('Run status, File Sync and agent signal rules watch the whole run, so their scope must be final.',
-                                  'alert_scope_invalid')
+        self._check_alert_scope(rule['condition'], rule['scope'])
 
     def op_remove_alert_rule(self, op):
         self._alerts()
@@ -1863,7 +1885,7 @@ class _Applier:
     def _refuse_structured(self):
         if self.structured:
             raise _OperationError(
-                'This workflow is a flow. Only the flow editor adds, removes, moves or connects its tasks.',
+                'This workflow has decisions or loops. Use add_step, move_step and remove_step for its steps.',
                 'protected_workflow',
             )
 
@@ -2427,6 +2449,7 @@ class _Applier:
             'new_references': [item for item in self.new_references if item not in self.removed_references],
             'placed_documents': set(self.placed),
             'email_tasks': list(self.email_tasks),
+            'converted': self.converted,
         }
 
 

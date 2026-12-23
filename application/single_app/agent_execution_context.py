@@ -35,6 +35,33 @@ class AgentDelegationTimeout(AgentDelegationError, TimeoutError):
     """A measured delegation deadline, distinct from explicit user cancellation."""
 
 
+# The function a kernel is running and the plugin name it was called under: (plugin, function).
+_called_function = ContextVar("agent_called_function", default=None)
+
+
+@contextmanager
+def called_function(plugin_name, function_name):
+    """The kernel call being run, for the record its plugin writes of it (from 1.0.261).
+
+    A call's record carries the plugin's class label. The agent knows the same tool by the name
+    it has on the kernel, the action's name, so the record keeps that name too.
+    """
+    token = _called_function.set((plugin_name, function_name))
+    try:
+        yield
+    finally:
+        _called_function.reset(token)
+
+
+def called_plugin_name(function_name):
+    """The plugin name ``function_name`` was called under, or ``None`` outside its kernel call.
+
+    A function that another one calls directly has no kernel name of its own.
+    """
+    plugin_name, running = _called_function.get() or (None, None)
+    return plugin_name or None if running == function_name else None
+
+
 @dataclass
 class DelegationBudget:
     """One lock-protected budget shared by descendants, siblings and retries."""
@@ -44,6 +71,10 @@ class DelegationBudget:
     root_id: str = field(default_factory=lambda: str(uuid.uuid4()))
     records: list = field(default_factory=list)
     _tool_invocations: list = field(default_factory=list, repr=False)
+    # What the chat turn gathered for its agent before the agent ran, as the citations the reply
+    # carries: the chat's own tabular results and context reads (from 1.0.160). They are part of
+    # the turn's records, so a question the agent asks keeps them for its continuation.
+    _turn_citations: list = field(default_factory=list, repr=False)
     _authentication_requirement: Optional[Exception] = field(default=None, repr=False)
     _authentication_published: bool = field(default=False, repr=False)
     _drained_records: dict = field(default_factory=dict, repr=False)
@@ -71,6 +102,16 @@ class DelegationBudget:
     def invocations(self):
         with self._lock:
             return list(self._tool_invocations)
+
+    def keep_turn_citations(self, citations):
+        """Keep what the turn gathered before its agent ran; replaces any kept before."""
+        kept = deepcopy([citation for citation in citations or () if isinstance(citation, dict)])
+        with self._lock:
+            self._turn_citations = kept
+
+    def turn_citations(self):
+        with self._lock:
+            return deepcopy(self._turn_citations)
 
     def require_authentication(self, error):
         with self._lock:

@@ -1,7 +1,7 @@
 # test_group_document_blob_upload_etag.py
 """
 Functional test for group document blob uploads with Enhanced Citations.
-Version: 0.261.511
+Version: 1.0.304
 Implemented in: 0.261.217
 
 Runs the real upload_to_blob and _upsert_document_and_sync_access_index definitions against
@@ -103,6 +103,8 @@ def load_upload(container, blobs):
     }
     names = {"upload_to_blob", "_upsert_document_and_sync_access_index"}
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
+    # _upsert_document_and_sync_access_index moved below functions_documents (import layering part C).
+    tree.body += ast.parse((APP_ROOT / "functions_document_revisions.py").read_text(encoding="utf-8")).body
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
     assert {node.name for node in nodes} == names
     # The Office reference MIME types are a plain constant in the transform sources module.

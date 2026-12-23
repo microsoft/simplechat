@@ -404,13 +404,13 @@ custom input avoid forcing an answer into an unsuitable empty field.
 | Control | Behavior | Use it for |
 | --- | --- | --- |
 | Next / Back and question steps | Navigate the set without sending answers or calling a model. Required answers must be valid before advancing. | Work through related decisions while retaining your draft in this tab. |
-| Write my own | Opens custom text only for open questions; it replaces a single suggestion or accompanies multiple selected answers. | Give an answer not represented by the suggestions. Closed enums remain constrained. |
+| Write my own | Opens custom text only for open questions; it replaces a single suggestion or accompanies multiple selected answers. For a question that takes several answers, write one per line; the question states how many it needs (from 1.0.224). | Give an answer not represented by the suggestions. Closed enums remain constrained. |
 | Add context or a file | Reveals the existing rich editor with authorized references, uploads, and saved prompts. | Explain an answer or identify a source without replacing a required closed choice. |
 | Review answers / Edit | Shows the complete set and returns to a chosen question. | Correct assumptions before anything is sent. |
 | Use these answers | Submits the full set once and continues the saved request. | Resume planning or local-agent work; not approve outgoing operations. |
 | Continue without answers / Cancel | Declines without forwarding draft content, or abandons the request. Completed actions are not undone. | Make refusal explicit rather than hiding a pending decision. |
 | Minimize / Show questions | Hides or restores a local-agent interview without answering it. | Keep conversation context visible while deciding. |
-| Continue saved work / Refresh saved status | Continues already accepted answers, or checks an existing continuation rather than replaying it. | Recover after a connection loss. |
+| Continue saved work / Refresh saved status | Continues already accepted answers, or checks an existing continuation rather than replaying it. Once an orchestrated run is working on your answers again, this card leaves the screen and the run's plan card shows the progress (from 1.0.314). | Recover after a connection loss. |
 | Stop / Stop saved work | Targets the active saved standalone request, including while its provider is waiting. Orchestration keeps its run-level Stop control. | Stop remaining work without repeating or undoing completed operations. |
 
 See [Answer an agent's follow-up questions]({{ '/guides/answer-agent-questions/' | relative_url }}).
@@ -591,16 +591,29 @@ conclusions are complete or correct.
 | Tool-call disclosure in Sources | Recorded operation label, arguments, result when available, execution outcome, and error when recorded. A failure without a result still shows its arguments and error. | Distinguish an executed operation's result from a failed request or the assistant's description of what it intended to do. |
 | Show reasoning | The reply's recorded reasoning activities, including failed tool activity when execution recorded a failure. | Understand the progression of work without treating reasoning text as proof of a tool result. |
 
-The tool disclosure says **Tool call failed**, **Tool call succeeded**, or
-**Outcome not recorded** according to the recorded execution outcome.
-OpenAPI HTTP/request/parse error returns are now recorded as failed invocations,
-even when the connector returns an error object instead of raising an exception.
-A successful response can contain business fields named `error`, `status_code`,
+The tool disclosure says **Tool call succeeded**, **Nothing found**, **Tool call
+failed**, or **Outcome not recorded** according to the recorded execution outcome.
+**Nothing found** means the call worked and the service answered that what was asked
+for was not found: a search that matched nothing, or a file or record that isn't there.
+A wrong address can get the same answer from a service, so check the arguments when
+you expected a result.
+
+{% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Nothing found with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
+
+An error any action returns is recorded as a failed invocation, even when the
+action returns an error object instead of raising an exception. A read that the
+service answered with "not found" is not a failure and keeps its result. A
+successful response can contain business fields named `error`, `status_code`,
 or `success`; those field names alone do not classify the execution.
 
 Opening Sources does not rerun a tool. Missing citations are not reconstructed
 from model prose, and blocked/safety replies do not expose suppressed evidence.
-Previously recorded incorrect success values are not rewritten by this fix.
+Previously recorded incorrect success values are not rewritten by this fix, and a
+"not found" call saved before 1.0.330 still says **Tool call succeeded**.
+
+An exported conversation gives the same outcome for each tool call: the words in
+Markdown and PDF, and an `outcome` value of `returned`, `not_found` or `failed` in
+JSON. In the classic interface, select a tool under a reply to see its outcome.
 See [Message details and sources]({{ '/features/message-details/' | relative_url }}).
 
 ## Microsoft 365 citations and Open online
@@ -885,6 +898,8 @@ permissions and lifecycle; saving a result in chat is not publication.
 | `speech-input-btn` | Starts voice input capture for speech-to-text in chat. | Use it to dictate longer prompts, work hands-free, or reduce typing. | [`enable_speech_to_text_input`]({{ '/admin/knowledge/' | relative_url }}) |
 | `send-recording-btn` | Submits the captured recording for transcription and chat input. | Use it after recording a prompt you want SimpleChat to process. | Always available |
 | `cancel-recording-btn` | Stops and discards the current voice recording. | Use it when you misspoke, captured background noise, or no longer want to send the dictated prompt. | Always available |
+
+When live dictation is available, the message box stays in view and your words appear in it as you speak; you can click into the box and edit while you talk. The microphone button turns into a stop button: click it to finish, which sends the turn after a short countdown, as a recording does. Press **Esc** in the box to stop without sending, or click the small **x** beside the button to remove the dictated words and keep anything you typed. Without live dictation, the recording controls above are used. In the V2 interface the same controls sit in the composer's recording pill, and words still being recognized show in a lighter color until they are final.
 
 ## Context references (V2 interface)
 
@@ -1186,9 +1201,10 @@ saved effective plan, not the current composer selections or a new planner call.
 
 | Control | What it does | Why you would use it | Enabled by |
 | --- | --- | --- | --- |
+| A finished step's card | Since **1.0.255**, listed under a reply that has no answer. Opens the saved result of a step that finished, such as an agent's reply or an analysis report. Nothing runs again. | Read the work that did finish without asking again. | A personal conversation, a request that ended with no answer, and current access to what the step read |
 | Retry from failed step | Creates a linked attempt that restores valid completed-step results and executes the incomplete work. | Recover after a failure without repeating successful plan steps or duplicating the question. | `enable_chat_orchestration`, current access, and recoverable saved checkpoints. For an attempt with files, only when a failed file can't be retried on its own and no file is still being prepared (since **0.261.303**) |
 | Use available information | Since **0.261.399**, creates a linked answer-and-narrative-file attempt from accepted saved findings, explaining unavailable information in the content. Source analysis and completed external operations are not repeated. | Get a useful answer from an older attempt that stopped at a complete-only narrative input, rather than retrying the same refusal. | The server has verified that only eligible narrative output work remains, with reusable checkpoints, current access, and no active or newer attempt |
-| Confirm retry / Cancel | Confirms the possible external effects of retrying a failed agent/action, or dismisses the confirmation without executing it. Since **0.261.212** it also appears for a step that starts a saved workflow; its retry never starts the workflow twice, and links the run when the plan already started it. Since **0.261.304** it closes as soon as the retry starts, and it doesn't appear for a **Use an action** step that stopped for Microsoft 365 sign-in, approval or policy, which only reads data. | Decide whether it is safe to repeat the failed step's internal tool activity. | A recoverable attempt that requires external-effect confirmation |
+| Confirm retry / Cancel | Confirms the possible external effects of retrying a failed agent/action, or dismisses the confirmation without executing it. Since **0.261.212** it also appears for a step that starts a saved workflow; its retry never starts the workflow twice, and links the run when the plan already started it. Since **0.261.304** it closes as soon as the retry starts, and it doesn't appear for a **Use an action** step that stopped for Microsoft 365 sign-in, approval or policy, which only reads data. It also doesn't appear for an action that only reads: Document Search, Yamcs and, from **1.0.249**, an OpenAPI action whose operations are all GET or HEAD. | Decide whether it is safe to repeat the failed step's internal tool activity. | A recoverable attempt that requires external-effect confirmation |
 | Allow this time / Always allow for SharePoint (or OneDrive) / Quick read only | Since **0.261.304**, shown in the stopped message when a step needs the user's approval to read more of a SharePoint or OneDrive file than a quick read covers, with the amount it needs to read. Each choice saves the decision through the approvals API and continues the plan immediately. **Always allow** also saves the per-source preference; **Quick read only** answers from what fits and says what it left out. | Approve or decline deeper file analysis without leaving the conversation or retrying by hand. | A **Use an action** step stopped with `m365_approval_required` for extended analysis that the user can still decide; other approvals link to **Approvals** |
 | Continue | Since **0.261.304**, continues a stopped plan whose Microsoft 365 approval was already decided, for example on the **Approvals** page. | Pick up the plan after deciding elsewhere, without a confirmation. | A recoverable attempt stopped for an approval that is no longer pending |
 | Run prepared retry | Starts a recovery attempt that was already prepared but has not executed. | Continue after preparation was saved but execution was interrupted by navigation or connection loss. | An unstarted saved recovery attempt |
@@ -1298,10 +1314,36 @@ the answer's files, and nothing is created until you choose. See
 | Check again | Reads the proposal's status again after automatic checking stops. | Confirm the result when creating the workflow takes longer than expected. | The proposal is still being created |
 | Try again | Reloads the proposals after a failed read. | Recover the card after a network or server error. | The proposals couldn't be loaded |
 
+From **1.0.179**, a proposal that a later proposal in the same conversation
+replaced reads **Replaced** and offers no actions.
+
+From **1.0.326**, when you ask to change a workflow the same conversation created,
+and nobody has edited it in the workflow editor since, a **Proposed changes** card
+follows the answer instead:
+
+| Control | What it does | Why you would use it | Enabled by |
+| --- | --- | --- | --- |
+| New or changed | Marks each task that the change adds or alters. The card also says how many tasks are removed and whether the schedule changes. | See exactly what applying would change. | Same as Instructions |
+| Apply changes | Saves the changes to the workflow. It stays on or paused as it was. The card then reads **Changes applied**. | Change the workflow without leaving chat. | Same as Instructions, while the changes wait for a decision and the workflow is unchanged since they were proposed |
+| Edit in workflow editor | Opens the saved workflow in Workflows. | Make the change yourself instead. | The workflow exists |
+| Deny | Declines the changes after you confirm. The workflow stays as it is. | Keep the workflow as it is. | Same as Apply changes |
+
+If the workflow was edited or deleted after the changes were proposed, the card
+says so and offers no Apply. Ask again in chat, or edit it in the workflow editor.
+While the workflow is running, Apply asks you to wait for the run to finish. When chat needs the schedule,
+it asks with a question card whose fields come from the workflow schedule:
+choose how often, and the card then shows only the fields that choice needs, such
+as a time picker for the time of day.
+
 While a proposal is being created, the card checks its status every few seconds
 for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in
 your profile, and while a run waits for Run as approval, it links to Approvals.
+
+From **1.0.320**, each task lists what the agent or the default model can use,
+for example "The default model can use: Web search" or "Reading linked pages"
+for a task that reads links you gave. When web search or reading linked pages
+isn't available to workflows, the card says the proposal can't be created.
 
 Since **0.261.251**, a created card reads the workflow and its recent runs once
 to show **Next run** and **Last run**. It doesn't keep checking, so open the
@@ -1328,14 +1370,14 @@ offered only in a conversation that's private to you. See
 | --- | --- | --- | --- |
 | Hand-off notice | On the plan card, says the plan hands work off to a one-time workflow, so it always waits for your approval, and that approving it only prepares the workflow. | Know that approving the plan starts nothing. A countdown or Auto never approves a hand-off plan. | `enable_chat_orchestration_workflow_handoff` and the settings it requires, for a plan with a hand-off step |
 | Hand off large work (Run view) | Puts the hand-off step in words: the workflow's name, what it reviews, for example "3 named documents" or "a search of 2 workspaces, the 50 best matches", and its task titles. The tasks' instructions and the document references aren't shown. | Check what the step prepares before you approve the plan. | Same as Hand-off notice |
-| Workflow hand-off card | Shows the workflow's name and description, what it covers, for example "200 documents" or "up to 500 best-matching documents", the workspaces a search reads, that it runs once and isn't scheduled, the Info alert it sends, and each task with the model or agent it runs on. While the hand-off waits, the card says when the offer expires. | See exactly what the workflow will review before anything is created. | Your own private conversation, under an answer whose plan prepared a hand-off |
+| Workflow hand-off card | Shows the workflow's name and description, what it covers, for example "200 documents" or "up to 500 best-matching documents", the workspaces a search reads, that it runs once and isn't scheduled, the Info alert it sends, and each task with the model or agent it runs on. Since **1.0.210**, **This run will deliver** lists each file the run will make, with its format. While the hand-off waits, the card says when the offer expires. | See exactly what the workflow will review before anything is created. | Your own private conversation, under an answer whose plan prepared a hand-off |
 | Status label | Reads **Awaiting your decision**, **Creating**, **Workflow created**, **Run queued**, **Declined**, **Expired**, **Unavailable**, **Can't be used** or **Workflow deleted**, with a sentence on what that means. For a hand-off that can't be used, the sentence gives the reason, for example that the request covers more documents than one hand-off can review. | Know whether the hand-off still needs you and, if it can't go ahead, why. | Always, on the card |
 | Accept | Asks you to confirm, repeating what the workflow covers, then creates the workflow turned off, so it never runs on a schedule, and starts its one run. | Start the review when the card matches what you asked for. | The hand-off is waiting for your decision |
 | Edit | Opens the prepared workflow in the workflow editor. **Save** asks you to confirm, then creates the workflow as edited and starts its one run. An edit must keep the manual trigger and the For each over documents or a workspace search, and its tasks can use only your own local agents. URL Access and Run as aren't available. If the edit is refused, the editor stays open with your draft and says why. | Change the name, a task's wording or what it runs on before anything is created. | Same as Accept |
 | Decline | Asks you to confirm, then declines the hand-off. Nothing is created. | Say you don't want this work done. You can ask again in chat at any time. | The hand-off is waiting for your decision, or it can't be used and hasn't expired |
 | Start its run | Asks you to confirm, then starts the one run of the workflow the hand-off already created. | Finish an accept that created the workflow but couldn't start its run. | The workflow exists but its run hasn't started |
 | Open workflow | Opens the created workflow in Workflows. | Look at the workflow the hand-off created. | The workflow exists and the card isn't showing its run |
-| Handed-off workflow | Shows the run like a run on the **Started workflows** card: its status, the step it's on and the time elapsed, with **Cancel run**, **Retry**, **Review and approve**, **Reconnect Microsoft 365**, **Open run** and **Results posted below** as they apply. Until the run is first checked, or when runs aren't tracked, it shows the run's status as of when the message loaded, with **Open run**. | Follow the review without leaving the chat. The run's outcome is posted in the chat when it ends. | You accepted the hand-off and its run was queued. Runs are tracked while `allow_user_workflows` and `enable_chat_orchestration_workflow_runs` are both on |
+| Handed-off workflow | Shows the run like a run on the **Started workflows** card: its status, the step it's on and the time elapsed, with **Cancel run**, **Retry**, **Review and approve**, **Reconnect Microsoft 365**, **Open run** and **Results posted below** as they apply. Until the run is first checked, or when runs aren't tracked, it shows the run's status as of when the message loaded, with **Open run**. | Follow the review without leaving the chat. The run's outcome is posted in the chat when it ends, with a card for each file it made and a "Not delivered" line, with the reason, for each file it couldn't make. Since **1.0.211** a file that can't be made doesn't stop the run: it ends **Partly completed** with its report and the other files, and the card says how many files were made, for example "3 of 4 files made". | You accepted the hand-off and its run was queued. Runs are tracked while `allow_user_workflows` and `enable_chat_orchestration_workflow_runs` are both on |
 | Check now | Reads this chat's runs again straight away. The card then shows when they were last checked. | Get the run's latest status without waiting for the next automatic check. | Runs are tracked and the hand-off's run was queued |
 | Check again | Reads the hand-off's status again after automatic checking stops. | Confirm the result when creating the workflow takes longer than expected, for example after you accepted it in another tab. | The hand-off is still being created |
 | Try again | Retries an accept that can still succeed, such as one that created the workflow but couldn't queue its run, which queues that same run. On a failed read, it loads the hand-offs again. | Recover from a busy or temporary failure without asking again in chat. | The accept was refused in a way that can succeed, or the hand-offs couldn't be loaded |
@@ -1401,7 +1443,7 @@ and only from a conversation that's private to you. See
 | --- | --- | --- | --- |
 | Saved workflows notice | Says the plan always waits for you to approve it, and lists each workflow it would start with its trigger. A workflow that's turned off shows **Paused**. A paused workflow still runs once when you start it here, and starting it doesn't turn it back on. | Check which workflows will start before you approve. A countdown or Auto never starts one. | `enable_chat_orchestration`, `allow_user_workflows` and `enable_chat_orchestration_workflow_runs`, in a conversation that's private to you |
 | Workflow (Run view) | Shows the name of the workflow a step starts, with **Paused** when it's turned off. | Match each step to the workflow it starts. | A plan with a step that starts a saved workflow |
-| Started workflows | Lists, under the answer, each workflow the plan started with its run's status. While runs are tracked, the status stays current: **Queued**, **Running**, **Needs you**, **Completed**, **Partly completed**, **Failed**, **Timed out** or **Cancelled**, with the step the run is on, the time elapsed, why it's waiting and where its results went. Otherwise, and until a run is first checked, the status is as of when the message loaded: **Queued**, **Running**, **Waiting**, **Completed**, **Partly completed**, **Failed**, **Cancelled** or **Skipped**. A status V2 can't read with certainty shows **Status unavailable** and only **Open run**. | See at a glance whether the work you started is still going, without leaving the chat. | Your own private conversation, after a plan started a workflow. Runs are tracked while `allow_user_workflows` and `enable_chat_orchestration_workflow_runs` are both on |
+| Started workflows | Lists, under the answer, each workflow the plan started with its run's status. While runs are tracked, the status stays current: **Queued**, **Running**, **Needs you**, **Needs your decision**, **Completed**, **Partly completed**, **Failed**, **Timed out** or **Cancelled**, with the step the run is on, the time elapsed, why it's waiting and where its results went. Otherwise, and until a run is first checked, the status is as of when the message loaded: **Queued**, **Running**, **Waiting**, **Completed**, **Partly completed**, **Failed**, **Cancelled** or **Skipped**. A status V2 can't read with certainty shows **Status unavailable** and only **Open run**. | See at a glance whether the work you started is still going, without leaving the chat. | Your own private conversation, after a plan started a workflow. Runs are tracked while `allow_user_workflows` and `enable_chat_orchestration_workflow_runs` are both on |
 | Open run | Opens the workflow in Workflows with its run history open at that run. | Follow the run's progress and read its results. | The workflow and its run still exist |
 | Unavailable | Replaces **Open run** with the reason the run can't be opened, for example because the workflow was deleted or the run is no longer in its history. | Understand why a link is missing without losing the rest. | The run can't be opened, or starting workflows from chat was turned off |
 | Try again | Reloads the started workflows after a failed read. | Recover the links after a network or server error. | The started workflows couldn't be loaded |
@@ -1409,6 +1451,7 @@ and only from a conversation that's private to you. See
 | Cancel run | Asks you to confirm, then asks the run to stop. Anything it already did stays done, and a cancelled run can't be retried. | Stop a run you no longer need. | Runs are tracked, and the run is queued, running or waiting and can still be cancelled |
 | Retry | Resumes the same failed run, reusing the steps that already finished. It never starts a new run. If the run can't be resumed, the card says why, for example because the workflow changed after the run started. | Recover from a failure without asking the plan again. | Runs are tracked, the run failed and can still be resumed, and starting workflows from chat is still on |
 | Review and approve | Opens the run in Workflows, where the step's approval prompt and choices are shown. Nothing is approved from the chat. | Decide on the step the run is waiting for. | The run is waiting for your approval |
+| Review and decide | Opens the run in Workflows, where the failed task and its **Retry** and **Cancel** choices are shown. Nothing is retried from the chat; **Cancel run** stays on the card. | Decide what happens to a run whose task failed. | A task failed and the run is waiting for your decision |
 | Reconnect Microsoft 365 | Opens the Microsoft 365 connection in your profile. | Let a run that's waiting for you to sign in continue. | The run is waiting for a Microsoft 365 sign-in |
 | Results posted below | Scrolls to the message the run posted in this chat. | Jump from the run to its results. | The run's results were posted to this chat and that message is loaded |
 | Running tag | Shows a small spinner beside the chat in the chat list, labelled with the workflow's name, for example "Running Weekly digest", or "Running 2 workflows" when there are several. | See which chats are waiting on a workflow, from any page. | Runs are tracked, a run started from that chat is still going or its results are being posted, and the chat has no unread reply |
@@ -1440,6 +1483,12 @@ you aren't looking at the page. The message starts with a line such as
 the chat was deleted or shared before the run finished, a workflow notification
 opens the run instead. Without that setting, results arrive where the workflow
 already sends them, such as its conversation or alerts.
+
+The message also carries a card for each file the run made, with a "Not
+delivered" line for each file it couldn't make: files a hand-off asked for from
+**1.0.210**, and the file each **Merge files** task made from **1.0.213**. The
+file stays in the run's own conversation; downloading it checks that you can
+still use the workflow and its run.
 
 {% include media.html src="reference/chat-controls-workflow-posted-result.png" alt="A workflow result posted into the chat that started it, with its Results from label and the Follow up and Open run buttons below it." title="Results posted to the chat" capture="Capture a workflow result posted into the chat that started it, showing its Results from label and the Follow up and Open run buttons. Redact the conversation title, workflow name and result content." %}
 

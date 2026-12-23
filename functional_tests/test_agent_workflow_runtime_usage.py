@@ -175,7 +175,6 @@ def test_scoped_agent_does_not_duplicate_delegated_execution(runtime, activity, 
     monkeypatch.setattr(runtime, "_target_messages", AsyncMock(return_value=([], [])))
     monkeypatch.setattr(runtime, "_preflight_captured_agent", lambda *args: None)
     operations = ModuleType("functions_orchestration_operations")
-    operations.current_operation_journal = lambda: None
     operations.integration_inputs_require_budget = lambda: False
     operations.require_integration_model_budget = lambda *args: None
     monkeypatch.setitem(sys.modules, "functions_orchestration_operations", operations)
@@ -390,7 +389,7 @@ def test_legacy_group_chat_actual_sdk_actor_attempts_are_counted(runtime, activi
             members=[member], manager=RoundRobinGroupChatManager(max_rounds=1), name="orchestrator",
         )
         orchestrator.id = "global-orchestrator"
-        with runtime.legacy_group_chat_usage("actor", "conversation", agent=orchestrator):
+        with runtime.usage.legacy_group_chat_usage("actor", "conversation", agent=orchestrator):
             worker.start()
             try:
                 result = await orchestrator.invoke(task="PRIVATE prompt", runtime=worker)
@@ -427,7 +426,7 @@ def test_legacy_group_chat_actual_sdk_actor_attempts_are_counted(runtime, activi
 
     with app.test_request_context("/api/chat"):
         session["user"] = {"oid": "actor", "roles": ["User"]}
-        with runtime.legacy_group_chat_usage("actor", "conversation"):
+        with runtime.usage.legacy_group_chat_usage("actor", "conversation"):
             asyncio.run(scoped())
     assert len(activity.records) == before + 1
 
@@ -456,7 +455,7 @@ def test_classic_orchestration_safe_fallback_retains_failed_usage_outcome(runtim
     app.secret_key = "test-only"
     with app.test_request_context("/api/chat"):
         session["user"] = {"oid": "actor", "roles": ["User"]}
-        with runtime.legacy_group_chat_usage(
+        with runtime.usage.legacy_group_chat_usage(
             "actor", "conversation", agent=SimpleNamespace(id="orchestrator", name="Orchestrator"),
         ) as state:
             response = asyncio.run(namespace["run_sk_call"](invoke, _usage_outcome=state))

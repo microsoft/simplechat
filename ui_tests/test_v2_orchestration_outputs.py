@@ -6,6 +6,8 @@ Implemented in: 0.261.127
 Simplified file cards covered in: 0.261.141
 Container-only file access messages covered in: 0.261.232
 Compact file row with a type icon and per-type details covered in: 0.261.481
+Updated for the current run recovery: 1.0.336 (saved files show before a lost stream's run is
+settled into history, so the stream-loss check waits for the history entry).
 Refs: microsoft/simplechat#1509, microsoft/simplechat#1621
 
 Executes the production React thread/drawer, stores, SSE reader and HTTP clients
@@ -786,6 +788,13 @@ def test_incremental_step_outputs_keep_siblings_and_stream_loss_reads_saved_file
         "Automatic retry scheduled" if mode in ("transport", "bare_done") else "Failed"
     )
     expect(files.get_by_role("button", name="Check saved file status", exact=True)).to_be_enabled()
+    # The saved files show while the lost stream is still being reconciled; the run settles into
+    # the conversation's history once the saved record is read.
+    page.wait_for_function(
+        """(conversation) => (window.OrchHarness.stores.orchestration.useOrchestrationStore
+            .getState().history[conversation] || []).length > 0""",
+        arg=CONVERSATION,
+    )
     assert [request["path"] for request in write_calls(api)] == [editor_tests.RUN]
     state = recovery_tests.main_state(page)
     assert state["history"][CONVERSATION][0]["status"] == "failed"

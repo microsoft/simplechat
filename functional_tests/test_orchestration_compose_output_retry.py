@@ -1,7 +1,7 @@
 # test_orchestration_compose_output_retry.py
 """Records guidance, JSON mode and the single corrective call for content preparation.
 
-Version: 0.261.358
+Version: 1.0.189
 Implemented in: 0.261.141
 Explicit chart/diagram omission correction implemented in: 0.261.341
 Prepared slide schema, count and geometry correction implemented in: 0.261.356
@@ -170,7 +170,11 @@ def test_output_shapes_come_from_the_declared_columns(initialized_application):
     ]})
 
     assert records.startswith('Output "rows" is a JSON array with one object per row, not CSV or table text.')
-    assert 'exactly the keys "State" (string), "Population" (integer or null), "Coastal" (true or false).' in records
+    # Any cell may be null, whatever its column declares (from 1.0.254).
+    assert (
+        'exactly the keys "State" (string or null), "Population" (integer or null), '
+        '"Coastal" (true or false or null). A cell is null where the supplied inputs hold no value for it.'
+    ) in records
     shape = json.loads(records.partition("Shape: ")[2])
     assert list(shape) == ["rows"] and list(shape["rows"][0]) == ["State", "Population", "Coastal"]
     assert composition._output_shape({"name": "summary", "kind": "markdown-v1"}) == (
@@ -571,13 +575,14 @@ def test_a_second_visual_omission_keeps_the_answer_and_partial_delivery(harness)
 
     saved = harness.read()
     (answer,) = _visual_answers(harness)
-    assert saved["outcome"] == "partial"
-    assert saved["failure"]["code"] == "visual_not_delivered"
+    # The answer step was told in place which visual it owed and answered without it: the
+    # answer is delivered with the note and nothing runs again (from 1.0.189).
+    assert saved["outcome"] == "completed" and saved.get("failure") is None
     assert saved["deliverable_states"] == [{
         "id": "visual", "state": "not_delivered", "message": "The answer did not include it.",
     }]
     assert "The revised prose answer." in answer["content"] and "Not delivered" in answer["content"]
-    assert saved["redraw_step_ids"] == ["schedule"]
+    assert saved["redraw_step_ids"] == []
     assert len(_compose_calls(harness)) == 2
 
 
@@ -633,7 +638,7 @@ def test_a_shape_correction_that_still_omits_the_visual_does_not_get_a_third_cal
     harness.prepare().execute()
 
     (answer,) = _visual_answers(harness)
-    assert harness.read()["outcome"] == "partial" and "Still prose." in answer["content"]
+    assert harness.read()["outcome"] == "completed" and "Still prose." in answer["content"]
     assert len(_compose_calls(harness)) == 2
 
 
@@ -663,7 +668,9 @@ def test_a_visual_correction_that_would_not_fit_keeps_the_valid_partial_answer(h
     harness.prepare().execute()
 
     (answer,) = _visual_answers(harness)
-    assert harness.read()["outcome"] == "partial" and "The usable prose answer." in answer["content"]
+    # A correction that does not fit the step's context would not fit on another attempt
+    # either: the answer is delivered with the note (from 1.0.189).
+    assert harness.read()["outcome"] == "completed" and "The usable prose answer." in answer["content"]
     assert len(_compose_calls(harness)) == 1
     assert len(audits) == 2 and audits[1] == audits[0] + 2
 

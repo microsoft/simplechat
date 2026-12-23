@@ -34,12 +34,13 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
-from azure.cosmos import exceptions
 
-import functions_personal_workflows
 from functions_appinsights import log_event, workflow_log_context
 from functions_m365_workflow_binding import M365_WAITING_STATES, workflow_saved_by_run_as
-from functions_orchestration_registry import CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+)
 from functions_orchestration_result_contracts import canonical_digest
 from functions_orchestration_runs import (
     WORKFLOW_PROPOSAL_DECISIONS_FIELD,
@@ -49,19 +50,40 @@ from functions_orchestration_runs import (
     update_workflow_proposal_decision,
 )
 from functions_orchestration_schema import is_legacy_plan
-from functions_orchestration_workflow_context import (
+# The decision states, the stale-claim rule, the workflow read and the replace write are shared with
+# the proposal step, which cannot import this module (from 1.0.179).
+from functions_orchestration_workflow_proposal_decisions import (
+    DECISION_APPLIED,
+    DECISION_CREATED,
+    DECISION_CREATING,
+    DECISION_DENIED,
+    DECISION_REPLACED,
+    PROPOSAL_CLAIM_SECONDS,
+    RELATION_REQUIRED_STATES,
+    REPLACEABLE_STATES,
+    effective_proposal_decision as _effective_decision,
+    read_proposal_workflow as _read_workflow,
+    replace_conversation_proposal,
+    workflow_revisable_from_chat,
+    workflow_revision_holder,
+)
+from functions_orchestration_workflow_context import conversation_is_private
+from functions_orchestration_workflow_availability import (
     WORKFLOW_REASON_DISABLED,
     WORKFLOW_REASON_ROLE_REQUIRED,
     WORKFLOW_REASON_SHARED_CONVERSATION,
-    conversation_is_private,
+    workflow_finding_text,
     workflow_planning_gate,
 )
 from functions_orchestration_workflows import (
     WORKFLOW_PROPOSAL_STATUS_READY,
     WORKFLOW_PROPOSAL_VERSION,
+    proposal_limit_finding,
+    proposal_linked_urls,
+    revision_task_key,
     workflow_proposal_id,
 )
-from functions_workflow_definitions import workflow_origin_material_change
+from functions_workflow_definitions import workflow_definition_revision, workflow_origin_material_change
 from functions_workflow_drafts import (
     DRAFT_MAX_ERRORS,
     DRAFT_MESSAGE_MAX_LENGTH,
@@ -71,18 +93,11 @@ from functions_workflow_drafts import (
     create_personal_workflow_from_payload,
     dry_run_personal_workflow,
     dry_run_workflow_blueprint,
-    orchestration_workflow_id,
+    revise_personal_workflow_from_blueprint,
 )
 
 
 _LOG_PREFIX = '[ORCHESTRATION_WORKFLOW_PROPOSALS]'
-
-# A claim older than this no longer blocks another accept: its request stopped before finishing.
-PROPOSAL_CLAIM_SECONDS = 120
-
-DECISION_CREATING = 'creating'
-DECISION_CREATED = 'created'
-DECISION_DENIED = 'denied'
 
 MODE_PAUSED = 'paused'
 MODE_ENABLED = 'enabled'
@@ -96,13 +111,20 @@ STATE_DENIED = 'denied'
 STATE_DELETED = 'deleted'
 STATE_EXPIRED = 'expired'
 STATE_UNAVAILABLE = 'unavailable'
+STATE_REPLACED = 'replaced'
+# From 1.0.326: a revision of a workflow this conversation created, applied by the user, or being applied.
+STATE_APPLIED = 'applied'
+STATE_APPLYING = 'applying'
 PROPOSAL_STATES = (
     STATE_PENDING, STATE_CREATING, STATE_CREATED_ENABLED, STATE_CREATED_PAUSED, STATE_DENIED,
-    STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE,
+    STATE_DELETED, STATE_EXPIRED, STATE_UNAVAILABLE, STATE_REPLACED, STATE_APPLIED, STATE_APPLYING,
 )
 
 REASON_CONTENT_REVIEW = 'content_review'
 REASON_PROPOSAL_UNAVAILABLE = 'proposal_unavailable'
+# Why a revision can no longer be applied: its workflow changed since, or is gone (from 1.0.326).
+REASON_WORKFLOW_CHANGED = 'workflow_changed'
+REASON_WORKFLOW_GONE = 'workflow_gone'
 # Reasons the requester cannot act on proposals here at all: nothing is shown and nothing is allowed.
 ACCESS_REASONS = (WORKFLOW_REASON_DISABLED, WORKFLOW_REASON_ROLE_REQUIRED, WORKFLOW_REASON_SHARED_CONVERSATION)
 
@@ -132,9 +154,14 @@ ERROR_MESSAGES = {
     'proposal_unavailable': 'This workflow proposal is no longer available.',
     'proposal_expired': 'This workflow proposal has expired. Ask again for a new one.',
     'proposal_denied': 'This workflow proposal was denied.',
+    'proposal_replaced': 'A newer proposal in this conversation replaced this one.',
     'proposal_accepted': 'This workflow proposal was already accepted.',
     'proposal_busy': 'This workflow proposal is being updated. Try again in a moment.',
     'workflow_deleted': 'The workflow from this proposal was deleted. Choose Create again to create it again.',
+    REASON_WORKFLOW_CHANGED: (
+        'This workflow changed since these changes were proposed. Ask again in chat, or edit it in the workflow editor.'
+    ),
+    REASON_WORKFLOW_GONE: 'The workflow these changes are for no longer exists.',
     'proposal_kind_mismatch': 'This is a workflow hand-off, not a workflow proposal.',
     SERVICE_UNAVAILABLE_CODE: 'Workflow proposals are unavailable right now. Try again later.',
 }
@@ -148,9 +175,12 @@ _ERROR_STATUS = {
     'proposal_unavailable': 409,
     'proposal_expired': 409,
     'proposal_denied': 409,
+    'proposal_replaced': 409,
     'proposal_accepted': 409,
     'proposal_busy': 409,
     'workflow_deleted': 409,
+    REASON_WORKFLOW_CHANGED: 409,
+    REASON_WORKFLOW_GONE: 409,
     'proposal_kind_mismatch': 409,
     SERVICE_UNAVAILABLE_CODE: 503,
 }
@@ -445,40 +475,6 @@ def _is_handoff_id(run, value):
 # State
 # ---------------------------------------------------------------------------
 
-def _read_workflow(user_id, proposal_id):
-    """The workflow this proposal created, if it still exists; a storage failure raises."""
-    workflow_id = orchestration_workflow_id(user_id, proposal_id)
-    try:
-        record = functions_personal_workflows.cosmos_personal_workflows_container.read_item(
-            item=workflow_id, partition_key=user_id,
-        )
-    except exceptions.CosmosResourceNotFoundError:
-        return None
-    origin = record.get('origin') if isinstance(record, dict) and isinstance(record.get('origin'), dict) else {}
-    if (
-        not isinstance(record, dict) or record.get('id') != workflow_id or record.get('user_id') != user_id
-        or origin.get('proposal_id') != proposal_id or record.get('deleting') or record.get('status') == 'deleting'
-        # A one-time hand-off workflow is never a proposal's workflow.
-        or origin.get('one_time') is True
-    ):
-        return None
-    return record
-
-
-def _effective_decision(decision, now):
-    """The decision that holds now: a claim that went stale gives way to the one it replaced."""
-    if not isinstance(decision, dict):
-        return None
-    state = decision.get('state')
-    if state == DECISION_CREATING:
-        claimed_at = _parse_time(decision.get('claimed_at'))
-        if claimed_at is not None and abs((now - claimed_at).total_seconds()) < PROPOSAL_CLAIM_SECONDS:
-            return decision
-        previous = decision.get('previous')
-        return previous if isinstance(previous, dict) and previous.get('state') == DECISION_CREATED else None
-    return decision if state in (DECISION_CREATED, DECISION_DENIED) else None
-
-
 def _expired(sidecar, now):
     expires_at = _parse_time(sidecar.get('expires_at'))
     return expires_at is None or now >= expires_at
@@ -501,10 +497,51 @@ def _gate(settings, identity, conversation):
     return None
 
 
+def _revision(proposal):
+    """The workflow a revision proposal changes, from its sidecar, or None for a create proposal (from 1.0.326)."""
+    revises = proposal.sidecar.get('revises')
+    return revises if isinstance(revises, dict) and revises.get('root_proposal_id') else None
+
+
+def _revision_applied(proposal, workflow, decision):
+    origin = workflow.get('origin') if isinstance(workflow, dict) and isinstance(workflow.get('origin'), dict) else {}
+    # The workflow is the authority, as for a create: a lost decision write never hides an applied change.
+    return (decision or {}).get('state') == DECISION_APPLIED or origin.get('revision_proposal_id') == proposal.proposal_id
+
+
+def _assess_revision(proposal, revises, *, removed, user_id, now, expired):
+    workflow = _read_workflow(user_id, revises['root_proposal_id'])
+    decision = _effective_decision(proposal.decision, now)
+    if removed:
+        return _Assessment(STATE_UNAVAILABLE, REASON_CONTENT_REVIEW, workflow, decision, expired, True)
+    if _revision_applied(proposal, workflow, decision):
+        return _Assessment(STATE_APPLIED, None, workflow, decision, expired, False)
+    decided = (decision or {}).get('state')
+    if decided == DECISION_DENIED:
+        return _Assessment(STATE_DENIED, None, workflow, decision, expired, False)
+    if decided == DECISION_REPLACED:
+        return _Assessment(STATE_REPLACED, None, workflow, decision, expired, False)
+    if decided == DECISION_CREATING:
+        return _Assessment(STATE_APPLYING, None, workflow, decision, expired, False)
+    if not _ready(proposal):
+        reason = _text(proposal.sidecar.get('reason')) or REASON_PROPOSAL_UNAVAILABLE
+        return _Assessment(STATE_UNAVAILABLE, reason, workflow, None, expired, False)
+    if workflow is None or workflow.get('id') != revises.get('workflow_id'):
+        return _Assessment(STATE_UNAVAILABLE, REASON_WORKFLOW_GONE, None, None, expired, False)
+    if workflow_definition_revision(workflow) != revises.get('definition_revision'):
+        return _Assessment(STATE_UNAVAILABLE, REASON_WORKFLOW_CHANGED, workflow, None, expired, False)
+    if expired:
+        return _Assessment(STATE_EXPIRED, None, workflow, None, expired, False)
+    return _Assessment(STATE_PENDING, None, workflow, None, expired, False)
+
+
 def _assess(proposal, *, blocked_reason, removed, user_id, now):
     expired = _expired(proposal.sidecar, now)
     if blocked_reason:
         return _Assessment(STATE_UNAVAILABLE, blocked_reason, None, None, expired, True)
+    revises = _revision(proposal)
+    if revises is not None:
+        return _assess_revision(proposal, revises, removed=removed, user_id=user_id, now=now, expired=expired)
     workflow = _read_workflow(user_id, proposal.proposal_id)
     decision = _effective_decision(proposal.decision, now)
     if removed:
@@ -515,6 +552,8 @@ def _assess(proposal, *, blocked_reason, removed, user_id, now):
     decided = (decision or {}).get('state')
     if decided == DECISION_DENIED:
         return _Assessment(STATE_DENIED, None, None, decision, expired, False)
+    if decided == DECISION_REPLACED:
+        return _Assessment(STATE_REPLACED, None, None, decision, expired, False)
     if decided == DECISION_CREATING:
         return _Assessment(STATE_CREATING, None, None, decision, expired, False)
     if decided == DECISION_CREATED:
@@ -529,6 +568,18 @@ def _assess(proposal, *, blocked_reason, removed, user_id, now):
 
 def _actions(assessment, proposal):
     state = assessment.state
+    if _revision(proposal) is not None:
+        # A revision is applied as proposed or opened in the workflow editor; it creates nothing.
+        return {
+            'accept': state == STATE_PENDING,
+            'edit': False,
+            'deny': (
+                assessment.reason not in ACCESS_REASONS and state in (STATE_PENDING, STATE_UNAVAILABLE)
+                and assessment.decision is None and not assessment.expired
+            ),
+            'create_again': False,
+            'open_workflow': assessment.workflow is not None and not assessment.blocked,
+        }
     return {
         'accept': state == STATE_PENDING,
         'edit': state == STATE_PENDING,
@@ -610,13 +661,21 @@ def _workflow_projection(workflow):
 
 def _describe(proposal, assessment, identity):
     disclosed = not assessment.blocked and proposal.blueprint_ok
-    created = assessment.state in (STATE_CREATED_ENABLED, STATE_CREATED_PAUSED)
+    revision = _revision(proposal) is not None
+    created = assessment.state in (STATE_CREATED_ENABLED, STATE_CREATED_PAUSED) or (
+        revision and assessment.workflow is not None and not assessment.blocked
+    )
     similar = proposal.sidecar.get('similar_workflows')
+    finding = proposal_limit_finding(proposal.sidecar) if assessment.reason == 'quota_reached' else None
     return {
         'proposal_id': proposal.proposal_id,
         'step_id': proposal.step_id,
+        # From 1.0.326: a revision changes the workflow this conversation created; its card applies it.
+        'kind': 'revision' if revision else 'create',
         'state': assessment.state,
         'reason': assessment.reason,
+        # The limit with its numbers, when it refused this proposal (from 1.0.377).
+        **({'reason_text': workflow_finding_text(finding), 'finding': finding} if finding is not None else {}),
         'created_at': proposal.sidecar.get('created_at'),
         'expires_at': proposal.sidecar.get('expires_at'),
         'actions': _actions(assessment, proposal),
@@ -677,6 +736,8 @@ def _refuse_decided(decision, *, create_again=False):
     state = (decision or {}).get('state')
     if state == DECISION_DENIED:
         raise ProposalError('proposal_denied')
+    if state == DECISION_REPLACED:
+        raise ProposalError('proposal_replaced')
     if state == DECISION_CREATING:
         raise ProposalError('proposal_busy')
     if state == DECISION_CREATED and not create_again:
@@ -824,6 +885,113 @@ def _existing_accept(proposal, user_id, workflow, now):
     return 200, _created_response(proposal, workflow, created=False), None
 
 
+def _applied_response(proposal, workflow, *, applied):
+    return {
+        'proposal_id': proposal.proposal_id,
+        'applied': bool(applied),
+        'workflow': _workflow_projection(workflow) if isinstance(workflow, dict) else None,
+        'state': STATE_APPLIED,
+    }
+
+
+def _confirm_applied(proposal, user_id, workflow, *, claim_id, now):
+    """Record that the revision was applied. A failure is logged: the workflow's origin is the authority."""
+    decision = {
+        'state': DECISION_APPLIED,
+        'applied_at': _iso(now),
+        'workflow_id': workflow.get('id'),
+        'claim_id': claim_id,
+    }
+
+    def confirm(previous):
+        if isinstance(previous, dict) and previous.get('state') == DECISION_APPLIED:
+            return previous
+        return decision
+
+    try:
+        _decide(proposal, user_id, confirm)
+    except Exception as exc:
+        _log(
+            'A workflow revision decision could not be confirmed.', logging.WARNING, **_log_context(proposal),
+            proposal_id=proposal.proposal_id, workflow_id=workflow.get('id'), error_type=type(exc).__name__,
+        )
+
+
+def _apply_revision(proposal, *, identity, settings):
+    """Apply a revision proposal to the workflow this conversation created, once (from 1.0.326).
+
+    The workflow must still be the definition the change was proposed against: a workflow edited
+    in the editor, changed by another revision, deleted, or running is refused and nothing is
+    written. Returns ``(200, body, saved workflow or None)``: the caller records a workflow update
+    activity for a workflow this request changed (``body['state']`` is ``applied``).
+    """
+    user_id = identity.get('user_id')
+    revises = _revision(proposal)
+    now = _now()
+    workflow = _read_workflow(user_id, revises['root_proposal_id'])
+    decision = _effective_decision(proposal.decision, now)
+    if _revision_applied(proposal, workflow, decision):
+        return 200, _applied_response(proposal, workflow, applied=False), None
+    _refuse_decided(decision)
+    if not _ready(proposal):
+        raise ProposalError('proposal_unavailable')
+    if workflow is None or workflow.get('id') != revises.get('workflow_id'):
+        raise ProposalError(REASON_WORKFLOW_GONE)
+    if not workflow_revisable_from_chat(workflow) or (
+        workflow_definition_revision(workflow) != revises.get('definition_revision')
+    ):
+        raise ProposalError(REASON_WORKFLOW_CHANGED)
+    if _expired(proposal.sidecar, now):
+        raise ProposalError('proposal_expired')
+    claim_id = uuid.uuid4().hex
+
+    def claim(previous):
+        current = _effective_decision(previous, now)
+        state = (current or {}).get('state')
+        if state == DECISION_APPLIED:
+            raise _AlreadyCreated()
+        if state in (DECISION_DENIED, DECISION_CREATING, DECISION_REPLACED):
+            _refuse_decided(current)
+        return {'state': DECISION_CREATING, 'claim_id': claim_id, 'claimed_at': _iso(now), 'revision': True}
+
+    try:
+        _decide(proposal, user_id, claim)
+    except _AlreadyCreated:
+        return 200, _applied_response(proposal, _read_workflow(user_id, revises['root_proposal_id']), applied=False), None
+    except ProposalDecisionBusy:
+        raise ProposalError('proposal_busy') from None
+    except LookupError:
+        raise ProposalError('proposal_unavailable') from None
+
+    try:
+        outcome = revise_personal_workflow_from_blueprint(
+            user_id, proposal.blueprint, _handles(proposal), workflow=workflow,
+            revision={
+                'proposal_id': proposal.proposal_id, 'revised_at': _iso(now),
+                'definition_revision': revises['definition_revision'],
+            },
+            settings=settings, user_info=_user_info(identity),
+        )
+    except Exception:
+        _release_claim(proposal, user_id, claim_id)
+        raise
+    if not outcome.get('ok') or not isinstance(outcome.get('workflow'), dict):
+        _release_claim(proposal, user_id, claim_id)
+        failure = _draft_failure(outcome.get('errors'))
+        _log(
+            'A workflow revision was not applied.', **_log_context(proposal), proposal_id=proposal.proposal_id,
+            code=failure.code, error_codes=[error['code'] for error in failure.errors],
+        )
+        raise failure
+    saved = outcome['workflow']
+    _confirm_applied(proposal, user_id, saved, claim_id=claim_id, now=now)
+    _log(
+        'A workflow revision was applied.', **_log_context(proposal), proposal_id=proposal.proposal_id,
+        workflow_id=saved.get('id'),
+    )
+    return 200, _applied_response(proposal, saved, applied=True), saved
+
+
 def accept_proposal(run, conversation, proposal_id, body, *, identity, settings, response_removed):
     """Create the proposal's workflow, once. Returns ``(HTTP status, body, created workflow or None)``.
 
@@ -836,10 +1004,21 @@ def accept_proposal(run, conversation, proposal_id, body, *, identity, settings,
     workflow creation activity when a workflow is returned as created.
     """
     user_id = identity.get('user_id')
-    mode, create_again, payload = _accept_request(body)
+    if not isinstance(body, dict) or set(body) - ACCEPT_FIELDS:
+        raise ProposalError('invalid_request')
+    # A revision is applied with no choices (from 1.0.326); a create names its mode or an editor draft.
+    creating = bool(set(body) & (ACCEPT_FIELDS - {'conversation_id'}))
+    parsed = _accept_request(body) if creating else None
     proposal = _open_proposal(
         run, conversation, proposal_id, identity=identity, settings=settings, response_removed=response_removed,
     )
+    if _revision(proposal) is not None:
+        if creating:
+            raise ProposalError('invalid_request')
+        return _apply_revision(proposal, identity=identity, settings=settings)
+    if parsed is None:
+        raise ProposalError('invalid_request')
+    mode, create_again, payload = parsed
     if not _ready(proposal):
         raise ProposalError('proposal_unavailable')
     now = _now()
@@ -868,7 +1047,7 @@ def accept_proposal(run, conversation, proposal_id, body, *, identity, settings,
         state = (current or {}).get('state')
         if state == DECISION_CREATED and not create_again:
             raise _AlreadyCreated()
-        if state in (DECISION_DENIED, DECISION_CREATING):
+        if state in (DECISION_DENIED, DECISION_CREATING, DECISION_REPLACED):
             _refuse_decided(current)
         return {
             'state': DECISION_CREATING,
@@ -938,16 +1117,23 @@ def deny_proposal(run, conversation, proposal_id, body, *, identity, settings):
     user_id = identity.get('user_id')
     proposal = _open_proposal(run, conversation, proposal_id, identity=identity, settings=settings)
     now = _now()
+    revises = _revision(proposal)
     if _read_workflow(user_id, proposal.proposal_id) is not None:
         raise ProposalError('proposal_accepted')
     decision = _effective_decision(proposal.decision, now)
+    if revises is not None and _revision_applied(
+        proposal, _read_workflow(user_id, revises['root_proposal_id']), decision,
+    ):
+        raise ProposalError('proposal_accepted')
     state = (decision or {}).get('state')
     if state == DECISION_DENIED:
         return 200, {'proposal_id': proposal.proposal_id, 'state': STATE_DENIED}
-    if state == DECISION_CREATED:
+    if state in (DECISION_CREATED, DECISION_APPLIED):
         raise ProposalError('proposal_accepted')
     if state == DECISION_CREATING:
         raise ProposalError('proposal_busy')
+    if state == DECISION_REPLACED:
+        raise ProposalError('proposal_replaced')
     if _expired(proposal.sidecar, now):
         raise ProposalError('proposal_expired')
 
@@ -956,10 +1142,12 @@ def deny_proposal(run, conversation, proposal_id, body, *, identity, settings):
         current_state = (current or {}).get('state')
         if current_state == DECISION_DENIED:
             return previous
-        if current_state == DECISION_CREATED:
+        if current_state in (DECISION_CREATED, DECISION_APPLIED):
             raise ProposalError('proposal_accepted')
         if current_state == DECISION_CREATING:
             raise ProposalError('proposal_busy')
+        if current_state == DECISION_REPLACED:
+            raise ProposalError('proposal_replaced')
         return {'state': DECISION_DENIED, 'denied_at': _iso(now)}
 
     try:
@@ -982,7 +1170,8 @@ def proposal_draft(run, conversation, proposal_id, *, identity, settings, respon
     proposal = _open_proposal(
         run, conversation, proposal_id, identity=identity, settings=settings, response_removed=response_removed,
     )
-    if not _ready(proposal):
+    if not _ready(proposal) or _revision(proposal) is not None:
+        # A revision is applied as proposed or changed in the editor on the saved workflow (from 1.0.326).
         raise ProposalError('proposal_unavailable')
     now = _now()
     if _read_workflow(user_id, proposal.proposal_id) is not None:
@@ -1000,16 +1189,140 @@ def proposal_draft(run, conversation, proposal_id, *, identity, settings, respon
     return 200, {'proposal_id': proposal.proposal_id, 'workflow': workflow, 'url_access_note': URL_ACCESS_NOTE}
 
 
+# ---------------------------------------------------------------------------
+# This conversation's proposals, for the planner of a later turn (from 1.0.179)
+# ---------------------------------------------------------------------------
+
+# How many of the conversation's latest proposals the planner is told about.
+CONVERSATION_PROPOSALS_MAX = 3
+
+
+def conversation_proposal_facts(runs, *, user_id, turn_id, response_removed=None, now=None):
+    """The latest proposals made in this conversation's earlier turns: ``{'entries', 'handles'}``.
+
+    ``runs`` are the conversation's run records, newest last. A run of the current ``turn_id`` is
+    left out, so a retry is never asked how it relates to its own proposal. Each proposal is
+    verified as the card verifies it and assessed with the card's own states, and one whose run's
+    response was removed by content review (``response_removed(run)``) is left out. At most
+    ``CONVERSATION_PROPOSALS_MAX``, newest first.
+
+    ``entries`` is what the planner sees: a handle, the name, the state, the turn, the trigger and
+    the task count; the newest open or accepted one also carries its blueprint as proposed, so a
+    follow-up can change one part and keep the rest. ``handles`` maps each handle to the
+    producing run and proposal id, server-side only. A proposal that cannot be read is skipped.
+    """
+    from functions_orchestration_workflow_context import workflow_handle
+
+    now = now or _now()
+    found, seen = [], set()
+    for run in reversed([run for run in runs or () if isinstance(run, dict)]):
+        if len(found) >= CONVERSATION_PROPOSALS_MAX:
+            break
+        if not run.get('id') or run.get('turn_id') == turn_id or is_legacy_plan(run.get('plan')):
+            continue
+        try:
+            proposals = _resolve_proposals(run, user_id)
+            if proposals and callable(response_removed) and response_removed(run):
+                continue
+        except Exception as exc:
+            _log(
+                'An earlier workflow proposal could not be read for planning.', logging.WARNING,
+                run_id=run.get('id'), conversation_id=run.get('conversation_id'), error_type=type(exc).__name__,
+            )
+            continue
+        for proposal in proposals:
+            if proposal.proposal_id not in seen and proposal.blueprint_ok:
+                seen.add(proposal.proposal_id)
+                found.append((run, proposal))
+    entries, handles, taken, detailed = [], {}, set(), False
+    for run, proposal in found[:CONVERSATION_PROPOSALS_MAX]:
+        try:
+            assessment = _assess(proposal, blocked_reason=None, removed=False, user_id=user_id, now=now)
+        except Exception as exc:
+            _log(
+                'An earlier workflow proposal could not be assessed for planning.', logging.WARNING,
+                run_id=run.get('id'), conversation_id=run.get('conversation_id'), error_type=type(exc).__name__,
+            )
+            continue
+        blueprint = proposal.blueprint
+        name = blueprint.get('name') if isinstance(blueprint.get('name'), str) else 'Workflow'
+        handle = workflow_handle('proposals', proposal.proposal_id, name, taken)
+        entry = {
+            'handle': handle,
+            'name': name,
+            'state': assessment.state,
+            'turn_index': run.get('turn_index'),
+            'trigger': deepcopy(blueprint.get('trigger')),
+            'task_count': len(blueprint.get('tasks') or ()),
+        }
+        revises = _revision(proposal)
+        if revises is not None:
+            entry['kind'] = 'revision'
+        target = _revision_target(proposal, assessment)
+        if assessment.state in ACCEPTED_STATES:
+            # From 1.0.326: whether a proposal may change this entry's workflow. True only for the entry whose
+            # blueprint the workflow is now, while nobody has edited it in the workflow editor.
+            entry['revisable'] = target is not None
+        # A revisable entry always carries its blueprint: a revision restates the whole workflow.
+        if target is not None or (not detailed and assessment.state in RELATION_REQUIRED_STATES):
+            entry['blueprint'] = deepcopy(blueprint)
+            detailed = True
+        entries.append(entry)
+        linked_urls = proposal_linked_urls(blueprint)
+        handles[handle] = {
+            'run_id': proposal.producer.get('id'), 'proposal_id': proposal.proposal_id, 'state': assessment.state,
+            **({'revises_workflow_id': revises.get('workflow_id')} if revises is not None else {}),
+            **({'revisable': True, 'revision_target': target} if target is not None else {}),
+            # The links its tasks read, which a change to it may keep (from 1.0.326).
+            **({'linked_urls': linked_urls} if linked_urls else {}),
+        }
+    return {'entries': entries, 'handles': handles}
+
+
+# The card states in which the entry's workflow exists as the user accepted or changed it (from 1.0.326).
+ACCEPTED_STATES = (STATE_CREATED_ENABLED, STATE_CREATED_PAUSED, STATE_APPLIED)
+
+
+def _revision_target(proposal, assessment):
+    """What a revision of this entry's workflow is proposed against, or None when chat may not change it.
+
+    Chat may change a workflow this conversation created only while its definition is this entry's
+    blueprint (the created one, or the last revision applied to it) and nobody edited it in the
+    workflow editor since (from 1.0.326). The record stays server-side: the planner sees ``revisable``.
+    """
+    workflow = assessment.workflow
+    if assessment.state not in ACCEPTED_STATES or not isinstance(workflow, dict):
+        return None
+    if not workflow_revisable_from_chat(workflow) or workflow_revision_holder(workflow) != proposal.proposal_id:
+        return None
+    revises = _revision(proposal)
+    root_proposal_id = revises['root_proposal_id'] if revises is not None else proposal.proposal_id
+    handles = _handles(proposal)
+    return {
+        'workflow_id': workflow.get('id'),
+        'root_proposal_id': root_proposal_id,
+        'base_proposal_id': proposal.proposal_id,
+        'definition_revision': workflow_definition_revision(workflow),
+        'task_keys': [revision_task_key(task, handles) for task in proposal.blueprint.get('tasks') or ()],
+        'trigger_key': canonical_digest(proposal.blueprint.get('trigger')),
+    }
+
+
 __all__ = [
     'ACCEPT_MODES',
+    'CONVERSATION_PROPOSALS_MAX',
+    'RELATION_REQUIRED_STATES',
+    'REPLACEABLE_STATES',
     'PROPOSAL_CLAIM_SECONDS',
     'PROPOSAL_STATES',
     'ProposalError',
     'SERVICE_UNAVAILABLE_CODE',
     'URL_ACCESS_NOTE',
     'accept_proposal',
+    'conversation_proposal_facts',
     'deny_proposal',
     'error_payload',
     'proposal_draft',
     'proposal_status',
+    'replace_conversation_proposal',
 ]

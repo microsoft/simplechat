@@ -181,7 +181,11 @@ class ImageEditProviderOperationTests(ImageRuntimeTestCase):
         self.assertFalse(capability["input_fidelity"])
 
     def test_bootstrap_exposes_complete_safe_image_capabilities(self):
-        namespace = {"resolve_image_edit_capability": image_edit.resolve_image_edit_capability}
+        namespace = {
+            "resolve_image_edit_capability": image_edit.resolve_image_edit_capability,
+            # Since 1.0.300 the bootstrap also says whether spoken replies offer HD and SD.
+            "TEXT_TO_SPEECH_SELECTION_KEY": "text_to_speech_model_selection", "AZURE_SPEECH_PROVIDER": "azure_speech",
+        }
         load_route_functions("route_backend_v2.py", ("_build_capabilities",), namespace)
         projection = namespace["_build_capabilities"](settings_for("MAI-Image-2.6"))["image_edit"]
         self.assertEqual(projection["mode"], "edit")

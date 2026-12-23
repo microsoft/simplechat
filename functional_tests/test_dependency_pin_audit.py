@@ -1,7 +1,7 @@
 # test_dependency_pin_audit.py
 """Regressions for honest direct-pin and transitive-lock auditing.
 
-Version: 0.261.460
+Version: 1.0.169
 Implemented in: 0.261.454
 """
 
@@ -173,6 +173,69 @@ def test_inherited_security_pin_requires_matching_immutable_baseline(tmp_path, m
     ))
     findings = audit.audit_selections(tmp_path)
     assert [item["rule"] for item in findings] == ["inherited-pin"]
+
+
+SECURITY_EXCEPTION = {
+    "advisory": "Example advisory",
+    "approved_by": "Repository owner",
+    "approved_at": "2026-12-09",
+    "reason": "Emergency OS package patch.",
+}
+
+
+def test_security_exception_admits_a_young_release_only_when_fully_recorded(tmp_path):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "Dockerfile").write_text(f"FROM vendor/image:1.2.4@sha256:{'a' * 64}\n", encoding="utf-8")
+    selection = {
+        "reference": f"vendor/image:1.2.4@sha256:{'a' * 64}",
+        "file": "Dockerfile",
+        "released_at": "2026-12-09T00:00:00Z",
+    }
+    ledger = tmp_path / "scripts" / "dependency-selections.json"
+
+    def findings_for(entry):
+        ledger.write_text(json.dumps({"selected_at": "2026-12-09T12:00:00Z", "selections": [entry]}), encoding="utf-8")
+        return [item["rule"] for item in audit.audit_selections(tmp_path)]
+
+    assert findings_for(selection) == ["release-age"]
+    assert findings_for({**selection, "security_exception": dict(SECURITY_EXCEPTION)}) == []
+    incomplete = {key: value for key, value in SECURITY_EXCEPTION.items() if key != "advisory"}
+    assert findings_for({**selection, "security_exception": incomplete}) == ["security-exception"]
+    assert findings_for({**selection, "security_exception": {**SECURITY_EXCEPTION, "approved_at": "today"}}) == [
+        "security-exception",
+    ]
+
+
+def test_rpm_lock_security_exception_skips_only_the_age_rule(tmp_path):
+    image = f"vendor/builder:1.2.4@sha256:{'a' * 64}"
+    dockerfile = tmp_path / "application" / "single_app" / "Dockerfile"
+    dockerfile.parent.mkdir(parents=True)
+    dockerfile.write_text(f"FROM {image} AS builder\n", encoding="utf-8")
+    lock = tmp_path / "docker-customization" / "azurelinux-packages.lock.json"
+    lock.parent.mkdir()
+    young = {"url": "https://packages.microsoft.com/a.rpm", "sha256": "b" * 64, "published_at": 1796817600}
+    manifest = {
+        "base_image": image,
+        "selected_at": "2026-12-09T12:00:00+00:00",
+        "profiles": {"common": [young], "chromium": [young]},
+    }
+
+    def rules_for(entry):
+        lock.write_text(json.dumps(entry), encoding="utf-8")
+        return sorted(item["rule"] for item in audit.audit_rpm_lock(tmp_path))
+
+    assert rules_for(manifest) == ["release-age", "release-age"]
+    assert rules_for({**manifest, "security_exception": dict(SECURITY_EXCEPTION)}) == []
+    tampered = {"url": "https://example.com/a.rpm", "sha256": "b" * 64, "published_at": 1796817600}
+    exempt_but_tampered = {
+        **manifest,
+        "security_exception": dict(SECURITY_EXCEPTION),
+        "profiles": {"common": [tampered], "chromium": [young]},
+    }
+    assert rules_for(exempt_but_tampered) == ["rpm-integrity"]
+    assert rules_for({**manifest, "security_exception": {"advisory": "x"}}) == [
+        "release-age", "release-age", "security-exception",
+    ]
 
 
 def test_compiler_sdk_cannot_silently_replace_locked_versions():

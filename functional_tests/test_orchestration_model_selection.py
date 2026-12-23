@@ -89,7 +89,7 @@ class ModelSelectionTests(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         patcher = patch.object(
-            self.modules.planner, 'resolve_planner_client',
+            self.modules.planner_client, 'resolve_planner_client',
             side_effect=lambda settings: (
                 self.legacy_client, settings.get('chat_orchestration_planner_deployment') or 'gpt-4o'
             ),

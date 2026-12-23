@@ -264,7 +264,10 @@ function ModelCapabilities({ model, connection, disabled, errors, onChange }: {
     const metadataId = useId();
     const embeddingOnly = connection.provider === 'openai_compatible';
     const embeddingUnavailableReason = embeddingConnectionUnavailableReason(connection, model);
-    const capabilities = CAPABILITY_OPTIONS.filter(({ key }) => !embeddingOnly || key === 'embeddings');
+    const speechConnection = connection.provider === 'azure_speech';
+    const capabilities = CAPABILITY_OPTIONS.filter(({ key }) => !speechConnection && (!embeddingOnly || key === 'embeddings'));
+    const speechUses = ([['text_to_speech', 'Spoken replies'], ['transcription', 'Dictation transcription']] as const)
+        .filter(([key]) => model.capability_status?.[key]?.supported);
     const embedding = embeddingOnly || modelSupportsCapability(model, 'embeddings') || isKnownEmbeddingModel(model) || Boolean(model.embedding_config || model.embedding_operation);
     const routing = model.embedding_operation;
     const operation = effectiveEmbeddingOperation(connection, model);
@@ -308,6 +311,14 @@ function ModelCapabilities({ model, connection, disabled, errors, onChange }: {
                     <p className="mt-1 text-xs text-text-3">{key === 'embeddings' && embeddingUnavailableReason || capabilityDescription(model.capability_status?.[key], key)}</p>
                 </div>
             ))}
+            {speechUses.map(([key, label]) => (
+                <p key={key} className="text-xs text-text-3">
+                    {label}: {capabilityDescription(model.capability_status?.[key], key)}. Choose it in Admin Settings, Voice.
+                </p>
+            ))}
+            {speechConnection && !speechUses.length ? (
+                <p className="text-xs text-text-3">Speech model. Save the connection to see whether it reads replies aloud or transcribes dictation.</p>
+            ) : null}
             {!embeddingOnly && model.capability_status?.vision ? (
                 <p className="text-xs text-text-3">
                     Image input (vision): {model.capability_status.vision.supported ? 'supported' : 'not supported'}
@@ -574,9 +585,12 @@ function ConnectionEditor({
     const mai = usesMaiChatCompletions(draft.connection?.endpoint);
     const embeddingOnly = draft.provider === 'openai_compatible';
     const custom = draft.provider === 'custom';
+    const speech = draft.provider === 'azure_speech';
     const explicit = usesExplicitModelRouting(draft);
     const authType = String(draft.auth?.type ?? (custom || embeddingOnly ? 'api_key' : 'managed_identity'));
-    const authOptions = custom ? CUSTOM_AUTH_TYPE_OPTIONS : AUTH_TYPE_OPTIONS.filter((option) => !embeddingOnly || option.value === 'api_key');
+    const authOptions = custom ? CUSTOM_AUTH_TYPE_OPTIONS : AUTH_TYPE_OPTIONS.filter((option) =>
+        (!embeddingOnly || option.value === 'api_key')
+        && (!speech || option.value === 'managed_identity' || option.value === 'api_key'));
     // Model discovery and chat model tests share one gate: admin always; a group writer when a new
     // draft's scope advertises `test`, or an existing row carries the `test` action. This mirrors the
     // server, which lets a writer test an unsaved configuration but refuses members and locked groups
@@ -736,6 +750,8 @@ function ConnectionEditor({
             return;
         }
         if (embeddingOnly && capability !== 'embeddings') return;
+        // Speech models are tried from Voice settings, where they read and transcribe.
+        if (capability === 'text_to_speech' || capability === 'transcription') return;
         if (capability === 'chat' && explicit && !savedBinding) {
             setFormError('Save the connection and model before testing this route.');
             return;
@@ -933,7 +949,10 @@ function ConnectionEditor({
                     disabled={busy}
                     onChange={(event) => setField('provider', event.target.value)}
                 >
-                    {PROVIDER_OPTIONS.map((option) => (
+                    {PROVIDER_OPTIONS.filter((option) =>
+                        // Speech models serve the application-wide Voice settings only.
+                        option.value !== 'azure_speech' || adapter.scope.kind === 'admin' || draft.provider === 'azure_speech',
+                    ).map((option) => (
                         <option key={option.value} value={option.value}>
                             {option.label}
                         </option>
@@ -946,11 +965,13 @@ function ConnectionEditor({
             <SectionHeading>Connection</SectionHeading>
 
             <Field
-                label={embeddingOnly ? 'Embedding API base URL' : foundry ? 'Foundry endpoint' : 'Endpoint URL'}
+                label={embeddingOnly ? 'Embedding API base URL' : foundry ? 'Foundry endpoint' : speech ? 'Speech endpoint' : 'Endpoint URL'}
                 error={errors.endpoint}
                 htmlFor="connection-endpoint"
                 help={
-                    embeddingOnly
+                    speech
+                        ? 'The Azure Speech or Foundry resource endpoint, for example https://my-speech.cognitiveservices.azure.com. Use a resource in a region that offers the MAI models.'
+                        : embeddingOnly
                         ? 'Use the explicit OpenAI-compatible API base, for example https://gateway.example/api/v1. Its path is preserved; no Azure route is added.'
                         : custom
                         ? 'The Custom API URL. HTTPS is required unless both private-host and plaintext HTTP permissions are explicitly enabled.'
@@ -967,13 +988,51 @@ function ConnectionEditor({
                     id="connection-endpoint"
                     type="url"
                     className={inputClass}
-                    placeholder={embeddingOnly ? 'https://gateway.example/api/v1' : custom ? 'https://api.example.com' : foundry ? 'https://…/api/projects/my-project' : 'https://my-resource.openai.azure.com'}
+                    placeholder={speech ? 'https://my-speech.cognitiveservices.azure.com' : embeddingOnly ? 'https://gateway.example/api/v1' : custom ? 'https://api.example.com' : foundry ? 'https://…/api/projects/my-project' : 'https://my-resource.openai.azure.com'}
                     value={String(draft.connection?.endpoint ?? '')}
                     disabled={busy}
                     spellCheck={false}
                     onChange={(event) => setField('connection.endpoint', event.target.value)}
                 />
             </Field>
+
+            {speech ? (
+                <>
+                    <Field
+                        label="Region"
+                        error={errors.region}
+                        htmlFor="connection-speech-region"
+                        help="The resource's Azure region, such as eastus. Needed for MAI voices with a managed identity."
+                    >
+                        <input
+                            id="connection-speech-region"
+                            type="text"
+                            className={inputClass}
+                            value={String(draft.connection?.region ?? '')}
+                            disabled={busy}
+                            spellCheck={false}
+                            onChange={(event) => setField('connection.region', event.target.value.trim().toLowerCase())}
+                        />
+                    </Field>
+                    <Field
+                        label="Resource ID"
+                        error={errors.resource_id}
+                        htmlFor="connection-speech-resource-id"
+                        help="The Speech resource's full resource ID. Required with a managed identity, which also needs the Cognitive Services Speech User role on the resource."
+                    >
+                        <input
+                            id="connection-speech-resource-id"
+                            type="text"
+                            className={inputClass}
+                            placeholder="/subscriptions/…/resourceGroups/…/providers/Microsoft.CognitiveServices/accounts/…"
+                            value={String(draft.connection?.resource_id ?? '')}
+                            disabled={busy}
+                            spellCheck={false}
+                            onChange={(event) => setField('connection.resource_id', event.target.value.trim())}
+                        />
+                    </Field>
+                </>
+            ) : null}
 
             {!explicit && !embeddingOnly && (draft.provider === 'aoai' || foundry || custom && draft.api_type === 'openai') && (
                 <EditorSwitch

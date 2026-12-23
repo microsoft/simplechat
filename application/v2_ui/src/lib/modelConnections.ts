@@ -35,7 +35,7 @@ import type { CatalogProfile } from './modelCatalog';
 /* -------------------------------------------------------------------------- */
 
 /** Providers offered in the editor. Matches `is_frontend_visible_model_endpoint_provider`. */
-export type ConnectionProvider = 'aoai' | 'aifoundry' | 'new_foundry' | 'custom' | 'openai_compatible';
+export type ConnectionProvider = 'aoai' | 'aifoundry' | 'new_foundry' | 'custom' | 'openai_compatible' | 'azure_speech';
 
 export type ConnectionAuthType = 'managed_identity' | 'service_principal' | 'api_key' | 'bearer' | 'oauth2_client_credentials';
 
@@ -45,9 +45,16 @@ export type ManagementCloud = 'public' | 'usgovernment' | 'custom';
 
 export type IdentityHeaderMode = 'inherit' | 'enabled' | 'disabled';
 
-export type ImplementedCapability = 'chat' | 'image_generation' | 'embeddings';
+export type ImplementedCapability = 'chat' | 'image_generation' | 'embeddings' | 'text_to_speech' | 'transcription';
 
-export const CAPABILITY_OPTIONS: Array<{ key: ImplementedCapability; label: string; supportKey: 'supportsChat' | 'supportsImageGeneration' | 'supportsEmbeddings' }> = [
+/** Spoken replies and dictation transcription: chosen in Voice settings, never toggled per model. */
+export type SpeechCapability = 'text_to_speech' | 'transcription';
+
+export function isSpeechCapability(capability: ImplementedCapability): capability is SpeechCapability {
+    return capability === 'text_to_speech' || capability === 'transcription';
+}
+
+export const CAPABILITY_OPTIONS: Array<{ key: Exclude<ImplementedCapability, SpeechCapability>; label: string; supportKey: 'supportsChat' | 'supportsImageGeneration' | 'supportsEmbeddings' }> = [
     { key: 'chat', label: 'chat', supportKey: 'supportsChat' },
     { key: 'image_generation', label: 'images', supportKey: 'supportsImageGeneration' },
     { key: 'embeddings', label: 'embeddings', supportKey: 'supportsEmbeddings' },
@@ -138,6 +145,8 @@ export interface ConnectionModel extends ConnectionCapacity {
         chat?: ModelCapabilityStatus;
         image_generation?: ModelCapabilityStatus;
         embeddings?: ModelCapabilityStatus;
+        text_to_speech?: ModelCapabilityStatus;
+        transcription?: ModelCapabilityStatus;
         vision?: { supported: boolean; source: string };
     };
     [key: string]: unknown;
@@ -208,6 +217,9 @@ export interface ModelConnection extends ConnectionCapacity {
         client_key_path?: string;
         project_api_version?: string;
         project_name?: string;
+        /** Azure Speech connections: the resource's region, and its resource ID for a managed identity. */
+        region?: string;
+        resource_id?: string;
         operation_settings?: {
             embeddings?: EmbeddingOperationSettings;
             [key: string]: unknown;
@@ -279,7 +291,16 @@ export const PROVIDER_OPTIONS: Array<{ value: ConnectionProvider; label: string;
         label: 'OpenAI-compatible (embeddings only)',
         hint: 'A verified OpenAI-compatible embedding API base URL. API key authentication and manually configured text embedding models only; no Azure discovery.',
     },
+    {
+        value: 'azure_speech',
+        label: 'Azure Speech (MAI voices and transcription)',
+        hint: 'An Azure Speech or Foundry resource for MAI-Voice spoken replies and MAI-Transcribe dictation. Its models are used only for speech, chosen in Voice settings. MAI models are in preview and offered in some regions only.',
+    },
 ];
+
+export function isSpeechProvider(provider: unknown): boolean {
+    return text(provider) === 'azure_speech';
+}
 
 export const AUTH_TYPE_OPTIONS: Array<{
     value: ConnectionAuthType;
@@ -544,6 +565,7 @@ export function visibleFields(connection: ModelConnection): {
     const authType = embeddingOnly ? 'api_key' : (text(connection.auth?.type) || (custom ? 'api_key' : 'managed_identity')) as ConnectionAuthType;
     const foundry = isFoundryProvider(provider);
     const cloud = text(connection.auth?.management_cloud) || 'public';
+    const speech = provider === 'azure_speech';
 
     return {
         project: foundry,
@@ -559,8 +581,9 @@ export function visibleFields(connection: ModelConnection): {
         userAssignedClientId:
             !external && authType === 'managed_identity' &&
             text(connection.auth?.managed_identity_type) === 'user_assigned',
-        openAiVersion: !external && !isNativeFoundryEndpoint(provider, connection.connection?.endpoint),
-        discovery: !external && authType !== 'api_key',
+        openAiVersion: !external && !speech && !isNativeFoundryEndpoint(provider, connection.connection?.endpoint),
+        // An Azure Speech connection offers the known MAI models, so "discovery" needs no Azure access.
+        discovery: speech || (!external && authType !== 'api_key'),
     };
 }
 
@@ -618,7 +641,15 @@ export function validateConnection(
         }
     }
 
-    if (!explicit && !custom && !mai && !nativeFoundry && !usesResponsesApi(connection.connection) && !text(connection.connection?.openai_api_version)) {
+    if (provider === 'azure_speech') {
+        if (!['managed_identity', 'api_key'].includes(authType)) {
+            errors.auth_type = 'Azure Speech connections use a managed identity or a key.';
+        }
+        if (authType === 'managed_identity' && !text(connection.connection?.resource_id)) {
+            errors.resource_id = 'A managed identity needs the Speech resource ID.';
+        }
+    }
+    if (provider !== 'azure_speech' && !explicit && !custom && !mai && !nativeFoundry && !usesResponsesApi(connection.connection) && !text(connection.connection?.openai_api_version)) {
         errors.openai_api_version = 'An OpenAI API version is required.';
     }
     if (!explicit && !custom && !usesResponsesApi(connection.connection) && /^(v1|preview|latest)$/i.test(text(connection.connection?.openai_api_version)) &&
@@ -981,6 +1012,10 @@ export function modelNeedsEmbeddingGateway(model: ConnectionModel): boolean {
 }
 
 export function modelSupportsCapability(model: ConnectionModel, capability: ImplementedCapability): boolean {
+    if (isSpeechCapability(capability)) {
+        // Only the server knows which speech job a model does; it reports it in capability_status.
+        return model.capability_status?.[capability]?.supported === true;
+    }
     if (isKnownEmbeddingModel(model) && capability !== 'embeddings') {
         return false;
     }
