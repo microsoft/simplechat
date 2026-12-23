@@ -42,6 +42,8 @@ interface Drawn {
     waiting: boolean;
     /** The token came from reading the map again, and hasn't loaded a tile yet. */
     untried: boolean;
+    /** How many times it was tried again. */
+    round: number;
 }
 
 /** Whose imagery is on the map, each named once. It is on the map itself because the licences ask for that. */
@@ -86,16 +88,20 @@ export function createMapImagery(
     };
 
     const load = async (id: string, tile: OlImageTile, url: string, lastTry = false): Promise<void> => {
-        // An answer to an address this layer no longer uses says nothing about it.
+        // An answer to an address this layer no longer uses, or from before it was tried again, says nothing about it.
+        const round = drawn.get(id)?.round;
         const current = () => {
             const entry = drawn.get(id);
-            return !disposed && entry?.token === mapLayerTileToken(url) ? entry : null;
+            return !disposed && entry?.round === round && entry?.token === mapLayerTileToken(url) ? entry : null;
         };
         try {
             const response = await fetch(url, { credentials: CREDENTIALS_MODE });
             if (response.ok) {
-                const address = URL.createObjectURL(await response.blob());
+                const picture = await response.blob();
                 const image = tile.getImage();
+                // OpenLayers has dropped the tile, and its image with it.
+                if (!image) return;
+                const address = URL.createObjectURL(picture);
                 const release = () => URL.revokeObjectURL(address);
                 image.addEventListener('load', release, { once: true });
                 image.addEventListener('error', release, { once: true });
@@ -163,7 +169,7 @@ export function createMapImagery(
             ...(layer.minZoom > 0 ? { minZoom: layer.minZoom - 1 } : {}),
         });
         clipToSide(layer.id, olLayer);
-        const entry = { layer: olLayer, source, token: layer.tileToken, waiting: false, untried: false };
+        const entry = { layer: olLayer, source, token: layer.tileToken, waiting: false, untried: false, round: 0 };
         drawn.set(layer.id, entry);
         olMap.addLayer(olLayer);
         return entry;
@@ -207,6 +213,7 @@ export function createMapImagery(
             if (!entry) return;
             onProblem(layerId, '');
             entry.untried = false;
+            entry.round += 1;
             entry.source.refresh();
         },
         extent(layers) {

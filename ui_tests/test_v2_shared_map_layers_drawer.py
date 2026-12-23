@@ -40,6 +40,7 @@ class LayersFixture(MapHistoryFixture):
         self.background = []
         self.token = "first"
         self.reads = 0
+        self.renews = False
         self.places = True
         self.layers = lambda token: [
             layer(1, "Natural color, 24 Aug", token=token, items=["SCENE_A", "SCENE_B"]),
@@ -50,6 +51,8 @@ class LayersFixture(MapHistoryFixture):
 
         def snapshot(version=None):
             self.reads += 1
+            if self.renews and self.reads > 1:
+                self.token = "second"
             return {
                 **answer(version), "basemaps": ["microsoft.base.road", "microsoft.imagery"], "layers": self.layers(self.token),
                 **({} if self.places else {"markers": []}),
@@ -122,11 +125,13 @@ def test_the_drawer_lists_the_imagery_with_dates_and_legends(ui):
         dialog.screenshot(path=str(Path(SCREENSHOTS) / "layers-drawer.png"))
 
 
-def test_a_hidden_layer_asks_for_nothing(ui):
+def test_a_hidden_layer_asks_for_its_picture_only(ui):
     open_drawer(ui)
-    until(ui, lambda: len(ui.tiles.tokens()) == 2, "the two shown layers load")
+    until(ui, lambda: {tile_token(1, "first"), tile_token(2, "first")} <= ui.tiles.tokens(), "the two shown layers load")
     ui.page.wait_for_timeout(300)
-    assert ui.tiles.tokens() == {tile_token(1, "first"), tile_token(2, "first")}
+    # The strip of dates has a picture of each dated layer, which is one tile.
+    hidden = [(tile["z"], tile["x"], tile["y"]) for tile in ui.tiles.asked if tile["token"] == tile_token(3, "first")]
+    assert len(set(hidden)) == 1, hidden
 
 
 def test_choices_are_the_readers_own_and_are_kept(ui):
@@ -184,9 +189,8 @@ def test_the_drawer_works_from_the_keyboard(ui):
 
 def test_an_expired_token_reads_the_map_once(ui):
     ui.tiles.expired = {tile_token(number, "first") for number in (1, 2, 3)}
+    ui.renews = True
     dialog = open_map(ui)
-    until(ui, lambda: ui.reads >= 1 and ui.tiles.asked, "the map and its tiles are asked for")
-    ui.token = "second"
     until(ui, lambda: tile_token(1, "second") in ui.tiles.tokens() and tile_token(2, "second") in ui.tiles.tokens(), "both layers get a new token")
     ui.page.wait_for_timeout(500)
     # Two layers ran out together. Reading the map for one may start before the other is known, and never more.
