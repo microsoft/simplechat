@@ -7,10 +7,10 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### Bug Fixes
 
 *   **Seven CodeQL Notes On Development Are Cleared**
-    *   Two application modules no longer import a name they do not use, and one functional test no longer assigns a variable it never reads.
+    *   Two application modules no longer import a name they do not use, a third imports it from the module that defines it, and one functional test no longer assigns a variable it never reads.
     *   Four browser tests keep the pytest fixture they import and now reference it in `IMPORTED_FIXTURES`, the form other browser tests use.
     *   No behavior changes.
-    *   (Ref: `functions_workflow_runner.py`, `functions_orchestration_workflow_context.py`, `test_orchestration_existing_workflow_answer.py`, `ui_tests/`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+    *   (Ref: `functions_workflow_runner.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_workflows.py`, `test_orchestration_existing_workflow_answer.py`, `ui_tests/`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
 
 ### **(v1.0.407)**
 
