@@ -2,9 +2,10 @@
 """
 Functional contracts for the lightweight V2 active-scope read and phase timings.
 
-Version: 1.0.142
+Version: 1.0.402
 Implemented in: 0.261.305
 Updated in: 1.0.142 (the OrchestrationUser per-user check is stubbed with the others)
+Updated in: 1.0.402 (a legal workspace that keeps a case record is marked)
 
 The real route bodies, scope helper, timer, and authentication decorators execute
 against isolated storage seams, without importing Azure client initialization.
@@ -22,6 +23,7 @@ from unittest.mock import Mock
 import pytest
 from flask import Blueprint, Flask, jsonify, request, session
 
+from functions_case_record_policy import keeps_case_record
 from functions_ui_mode import get_ui_policy
 from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.versioning import assert_app_version_at_least
@@ -69,6 +71,7 @@ def environment():
         "build_workspace_section_availability": Mock(return_value={"enabled": False, "sections": {}}),
         "count_pending_safety_warnings": Mock(return_value=0),
         "documents_available": Mock(return_value=True),
+        "keeps_case_record": keeps_case_record,
         "ADMIN_NAV": [],
         # Bootstrap projects the administrator UI policy (7b4bad89f); with both settings
         # passed in, the real projection reads no storage.
@@ -142,6 +145,17 @@ def test_stale_preferences_are_filtered_and_match_bootstrap(environment, group_i
     assert active == {key: full[key] for key in active}
     assert active["active_group_id"] == ("group-a" if group_id == "group-a" else None)
     assert active["active_public_workspace_id"] is None
+
+
+def test_only_a_legal_workspace_that_keeps_a_case_record_is_marked(environment):
+    legal = {"workspace_type": "legal", "lifecycle": {"legal": {"since": "2026-12-20T09:00:00+00:00"}}}
+    environment.groups.append({"id": "case", "name": "Case 12", **legal})
+    unmarked = [{"id": "group-a", "name": "Group A"}, {"id": "case", "name": "Case 12"}]
+    assert environment.client.get("/api/v2/bootstrap").get_json()["scope"]["groups"] == unmarked
+    environment.namespace["get_settings"].return_value["enable_legal_case_records"] = True
+    assert environment.client.get("/api/v2/bootstrap").get_json()["scope"]["groups"] == [
+        unmarked[0], {**unmarked[1], "keeps_case_record": True},
+    ]
 
 
 def test_deleted_active_group_is_not_echoed(environment):
