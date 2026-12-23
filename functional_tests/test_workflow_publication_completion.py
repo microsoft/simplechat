@@ -391,6 +391,9 @@ def test_existing_destination_routes_use_the_durable_receipt(publication, monkey
         "check_group_status_allows_operation": lambda *args: (True, ""),
         "check_public_workspace_status_allows_operation": lambda *args: (True, ""),
         "assert_group_role": publication.module.assert_group_role,
+        # The group may be edited here, so nothing raises the refusal the route catches.
+        "assert_group_editable": lambda _group_id: None,
+        "LegalHoldRefusal": type("LegalHoldRefusal", (Exception,), {}),
         "get_document_metadata": metadata,
         "decide_artifact_publication": publication.module.decide_artifact_publication,
         "_cleanup_group_generated_artifact_notifications": lambda *args: None,

@@ -36,6 +36,9 @@ from flask import session
 from test_support.app_source import run_definitions
 from test_support.group_directory_harness import group_directory_environment, person
 
+from functions_workspace_archive_state import ARCHIVE_UNFINISHED_MESSAGE, archive_unfinished
+from public_errors import PublicPermissionError
+
 
 GROUP = "group-1"
 ADMIN = {"oid": "cc-admin", "roles": ["Admin"], "name": "Casey Control", "preferred_username": "cc.admin@example.test"}
@@ -59,6 +62,9 @@ def module_env():
             "functions_group": env.modules.group,
             "log_group_status_change": lambda **kwargs: env.status_logs.append(kwargs),
             "log_event": env.log_event,
+            # A group whose archive is unfinished keeps its status.
+            "archive_unfinished": archive_unfinished, "ARCHIVE_UNFINISHED_MESSAGE": ARCHIVE_UNFINISHED_MESSAGE,
+            "PublicPermissionError": PublicPermissionError,
         })
         yield env
 
