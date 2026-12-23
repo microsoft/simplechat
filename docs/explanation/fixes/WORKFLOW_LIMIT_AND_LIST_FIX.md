@@ -53,7 +53,43 @@ done, or that nothing existed, when neither was so.
   alone decides what loses its description or is left out, so it no longer takes
   room from agents, documents and sources. When some aren't listed, the server
   states how many are.
-- Every listed workflow is checked for whether chat can wait for its result.
+- The first 20 listed workflows, and every other one that keeps its description,
+  are checked for whether chat can wait for their result. See
+  [What the wait check reads](#what-the-wait-check-reads).
+- The card of a change shows the new name when the change renames the workflow.
+  Its heading keeps the saved workflow's name.
+
+### What the wait check reads
+
+With **Wait For Quick Workflows In Chat** on, each planning pass reads the whole
+saved definitions of the workflows it checks, in one query. The read is limited to
+the first 20 entries of the list and the entries that keep a description within the
+list's 24,000 characters. Workflows without durable execution and one-time
+hand-off workflows are left out. A workflow the request names is first in the
+list, so it is always checked.
+
+**One pass can read at most 210 definitions.** That takes 210 workflows with
+one-character names and no descriptions.
+
+| Saved workflows | Listed | Keep a description | Definitions read | Definitions read before 1.0.423 | Size read |
+| --- | --- | --- | --- | --- | --- |
+| 20 | 20 | 20 | 20 | 20 at most | 44 KB |
+| 29 | 29 | 29 | 27 | 20 at most | 68 KB |
+| 60 | 60 | 60 | 56 | 20 at most | 144 KB |
+| 80 | 80 | 48 | 46 | 20 at most | 108 KB |
+| 100 | 100 | 22 | 20 | 20 at most | 54 KB |
+| 500 | 118 | 0 | 18 | 20 at most | 52 KB |
+| 210, shortest possible | 210 | 210 | 210 | 20 at most | about 450 KB |
+
+The rows repeat the names, descriptions, schedules and task counts of the 29
+workflows in the saved case, with the instruction lengths of the saved proposals.
+Longer instructions raise the size read, not the number of definitions. The check
+itself added under 1 ms to building the context in each row. The Azure Cosmos DB
+request units and network time weren't measured: these figures come from an
+offline test.
+
+Past the first 20, a workflow that loses its description is listed and can be
+started, but chat doesn't wait for its result.
 
 ### Files modified
 
@@ -68,7 +104,7 @@ done, or that nothing existed, when neither was so.
 | `functions_orchestration_deliverables.py` | The finding on an unavailable workflow, in the note and in the report |
 | `functions_orchestration_workflow_schedule.py`, `elicitation_typed_choices.py` | No question about a workflow that can't be created |
 | `functions_workflow_drafts.py`, `functions_workflow_plan_replay.py` | The count and the limit in a refused save |
-| `functions_orchestration_workflow_proposals.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts`, `workflowPlanReplay.ts` | The proposal card and the repeat-a-plan card show the server's sentence |
+| `functions_orchestration_workflow_proposals.py`, `WorkflowProposalCard.tsx`, `workflowProposals.ts`, `workflowPlanReplay.ts` | The proposal card and the repeat-a-plan card show the server's sentence; the card of a change shows a new name |
 
 ## Validation
 
@@ -86,7 +122,7 @@ says. "Before" is the saved outcome.
 
 ### Limits that remain
 
-- With **Wait For Quick Workflows In Chat** on, each planning pass reads the whole
-  definition of every listed durable workflow, not of 20 at most.
+- Whether chat can wait for a workflow is worked out from its whole definition on
+  each planning pass, so the number checked is limited.
 - The scan stops at 500 workflows. At that size the total is marked as a minimum.
 - Two saves at the same moment can both pass the count, as before.

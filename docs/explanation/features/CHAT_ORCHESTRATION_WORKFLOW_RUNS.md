@@ -193,10 +193,12 @@ workflow capability is on:
    the most recently updated first, with durable ones ahead when runs were on, so
    a run of one workflow could push another out of the list.
 
-Every listed workflow is checked for whether chat can wait for it, wherever it
-stands in the list. That takes one read of whole definitions, which leaves out
-workflows without durable execution and one-time hand-off workflows, because
-those can never be waited for.
+The first 20 listed workflows, and every other one that keeps its description, are
+checked for whether chat can wait for them. That takes one query for whole
+definitions, which leaves out workflows without durable execution and one-time
+hand-off workflows, because those can never be waited for. A workflow the request
+names is first in the list, so it is always checked. See
+[What the wait check reads](../fixes/WORKFLOW_LIMIT_AND_LIST_FIX.md#what-the-wait-check-reads).
 
 From 1.0.313 a catalog entry also has `"saved_in_this_conversation": true`
 when a proposal in this conversation saved the workflow. The catalog query

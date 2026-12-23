@@ -15,7 +15,8 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Chat Sees Every Saved Workflow**
     *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
     *   Running one workflow no longer pushes another out of the list.
-    *   Chat can wait for the result of any quick workflow it lists.
+    *   Chat can wait for the result of quick workflows past the first 20 in the list, while their descriptions fit the size limit.
+    *   A card that proposes changes to a workflow now shows the new name when the change renames it.
     *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
 
 ### **(v1.0.344)**

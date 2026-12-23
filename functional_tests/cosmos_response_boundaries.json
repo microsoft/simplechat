@@ -23006,7 +23006,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "929bb1ac86417f19793d0c43cb77d2af3bd84f507707ee80e4499ce072204408"
+        "module_sha256": "e9a9438edbe8272498e07d77ee6e300825b243f5ef94c69bc128ff97566e3364"
       },
       "classification": "sdk-compatible",
       "contract": "Enabled global-agent discovery materializes plain cross-partition query rows; nested catalog shape checks do not consume a point wrapper. Re-review at 1.0.306: the boundary's own AST is unchanged; the module's imports changed when part A of the import layering work moved definitions it uses (or that sat beside it) into lower modules, which changed only the module fingerprint. Review 1.0.313: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged. Re-reviewed 1.0.320 (run 26 WF-09: workflow tasks that read the web, runs delivered with points to confirm, refused provider runs): only the module changed; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -23027,7 +23027,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "929bb1ac86417f19793d0c43cb77d2af3bd84f507707ee80e4499ce072204408"
+        "module_sha256": "e9a9438edbe8272498e07d77ee6e300825b243f5ef94c69bc128ff97566e3364"
       },
       "classification": "sdk-compatible",
       "contract": "Projected personal-agent query rows are plain dictionaries materialized into a list in the user partition; no point document reaches the planning catalog. Re-review at 1.0.306: the boundary's own AST is unchanged; the module's imports changed when part A of the import layering work moved definitions it uses (or that sat beside it) into lower modules, which changed only the module fingerprint. Review 1.0.313: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged. Re-reviewed 1.0.320 (run 26 WF-09: workflow tasks that read the web, runs delivered with points to confirm, refused provider runs): only the module changed; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -23048,7 +23048,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "929bb1ac86417f19793d0c43cb77d2af3bd84f507707ee80e4499ce072204408"
+        "module_sha256": "e9a9438edbe8272498e07d77ee6e300825b243f5ef94c69bc128ff97566e3364"
       },
       "classification": "sdk-compatible",
       "contract": "The explicit workflow-id selection returns a list of plain query rows from the user partition, or an empty list before storage for an empty selection. Review 1.0.97: only the docstring changed, which now names its second reader, existing_workflow_reports; the query, its partition and the rows it returns are unchanged, and that reader reads the same plain rows (it keeps those whose user_id matches and that are not being deleted). Re-review at 1.0.306: the boundary's own AST is unchanged; the module's imports changed when part A of the import layering work moved definitions it uses (or that sat beside it) into lower modules, which changed only the module fingerprint. Review 1.0.313: only other code in the module changed (chat plans read saved-analysis runs as excerpts and give the answer typed run facts); this function's source and its Cosmos calls are unchanged. Re-reviewed 1.0.320 (run 26 WF-09: workflow tasks that read the web, runs delivered with points to confirm, refused provider runs): only the module changed; this owner's body, its Cosmos calls and its response consumers are unchanged.",
@@ -23069,7 +23069,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "929bb1ac86417f19793d0c43cb77d2af3bd84f507707ee80e4499ce072204408"
+        "module_sha256": "e9a9438edbe8272498e07d77ee6e300825b243f5ef94c69bc128ff97566e3364"
       },
       "classification": "sdk-compatible",
       "contract": "The bounded personal-workflow catalog is a list of plain projected query rows in the user partition, not a point-response normalization boundary. Review 1.0.156: the query is now WORKFLOW_CATALOG_QUERY, written from WORKFLOW_CATALOG_COLUMNS, and adds two projected array columns (the reference inputs' document ids and the tasks' document actions, each an ARRAY subquery); it is still one TOP-bounded query in the user partition, its rows are still plain dictionaries materialized into a list, and the catalog keeps only the named columns of each row. Re-review at 1.0.306: the boundary's own AST is unchanged; the module's imports changed when part A of the import layering work moved definitions it uses (or that sat beside it) into lower modules, which changed only the module fingerprint. Review 1.0.313: WORKFLOW_CATALOG_COLUMNS adds the projected scalar column origin.conversation_id, so the catalog can flag a workflow saved in this conversation; still one TOP-bounded query in the user partition with plain rows, and the function's own source is unchanged. Re-reviewed 1.0.320 (run 26 WF-09: workflow tasks that read the web, runs delivered with points to confirm, refused provider runs): only the module changed; this owner's body, its Cosmos calls and its response consumers are unchanged.",

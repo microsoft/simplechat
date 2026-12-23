@@ -93,6 +93,10 @@ CATALOG_MAX_DOCUMENTS = 25
 # 29 and was never listed), with a character budget of their own. Over it, descriptions go first,
 # from the last entry up, and then the last entries; ``workflow_counts`` says how many are listed.
 CATALOG_WORKFLOWS_MAX_CHARACTERS = 24000
+# The first listed workflows are always looked at for a quick-run wait, as they were before 1.0.423:
+# over the budget every description goes before any entry does, and the first are those the request
+# names. After them, only the ones that keep a description are.
+WAIT_CATALOG_WORKFLOWS_MIN = 20
 CATALOG_MAX_AGENT_ACTIONS = 8
 CATALOG_MAX_CHARACTERS = 12000
 WORKFLOW_SCAN_LIMIT = 500
@@ -1163,11 +1167,16 @@ def _with_run_wait(context, *, settings, user_id, readers):
     handles = context['handles']['workflows']
     entries = context['catalog']['workflows']
     ids = {}
-    # Every listed workflow is looked at, wherever it stands in the list (from 1.0.423). The whole
-    # definition is read, so one the catalog already shows is not quick is left out: it has no
-    # durable execution, or it is a hand-off's one-time workflow.
-    for entry in entries:
-        if not isinstance(entry, dict) or entry.get('durable') is not True or entry.get('one_time') is True:
+    # The whole definition is read, so the read is bounded by what the catalog's character budget
+    # describes (from 1.0.423): past the first ones, an entry cut to its short form is not looked
+    # at. Nor is one the catalog already shows is not quick: it has no durable execution, or it is
+    # a hand-off's one-time workflow.
+    for position, entry in enumerate(entries):
+        if (
+            not isinstance(entry, dict)
+            or (position >= WAIT_CATALOG_WORKFLOWS_MIN and 'description' not in entry)
+            or entry.get('durable') is not True or entry.get('one_time') is True
+        ):
             continue
         handle = entry.get('handle')
         record = handles.get(handle) if isinstance(handle, str) else None

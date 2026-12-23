@@ -310,11 +310,15 @@ function Microsoft365({ proposal }: { proposal: WorkflowProposal }) {
 function ProposalDetails({ proposal }: { proposal: WorkflowProposal }) {
     const summary = proposal.summary;
     if (!summary) return null;
+    // The heading names the saved workflow, so a change of its name is stated here (from 1.0.423).
+    const savedName = proposal.kind === 'revision' ? proposal.workflow?.name : '';
+    const newName = savedName && summary.name && summary.name !== savedName ? summary.name : '';
     return (
         <>
             {summary.description ? <p className="break-words text-text-2">{summary.description}</p> : null}
             <dl className="space-y-1.5">
                 {proposal.kind === 'revision' ? <Detail term="Changes">{revisionChanges(summary)}</Detail> : null}
+                {newName ? <Detail term="New name">{newName}</Detail> : null}
                 <Detail term="When">{whenText(summary)}</Detail>
                 <Detail term="How often">{howOftenText(summary)}</Detail>
                 <Detail term="Alerts"><span className="whitespace-pre-line">{alertsText(summary)}</span></Detail>

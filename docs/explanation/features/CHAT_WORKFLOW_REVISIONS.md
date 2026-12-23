@@ -12,7 +12,9 @@ and [Workflow proposal schedule questions and follow-ups](WORKFLOW_PROPOSAL_FOLL
 A conversation that created a workflow can now change it. Ask in the same
 conversation, for example "add a first step that reads the current readings", and
 the plan proposes a **revision**: the whole workflow as it would be, on a
-**Proposed changes** card that marks what's new or changed. Nothing changes until
+**Proposed changes** card that marks what's new or changed. The card's heading is
+the saved workflow's current name, and a change of name is shown as **New name**
+(from 1.0.423). Nothing changes until
 the user chooses **Apply changes**.
 
 Before this change, a proposal could only create a workflow. Once the user had

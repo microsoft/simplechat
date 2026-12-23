@@ -733,6 +733,7 @@ def test_a_revision_marks_what_changes_and_applies_it(card_ui):
     article = card(page, name=f"Changes to {NAME}")
     expect(article).to_contain_text("Proposed changes")
     expect(article).to_contain_text("1 task is new or changed.")
+    expect(article).not_to_contain_text("New name")
     tasks = article.get_by_role("list", name="Workflow tasks").locator("> li")
     expect(tasks.nth(0)).to_contain_text("New or changed")
     expect(tasks.nth(1)).not_to_contain_text("New or changed")
@@ -746,6 +747,17 @@ def test_a_revision_marks_what_changes_and_applies_it(card_ui):
     expect(article.get_by_role("button", name="Apply changes")).to_have_count(0)
     assert [call["body"] for call in api.writes()] == [{"conversation_id": CONVERSATION}]
     expect(article).to_be_focused()
+
+
+def test_a_revision_that_renames_the_workflow_shows_both_names(card_ui):
+    """Version 1.0.423: the heading names the saved workflow, and the new name is its own line."""
+    page, api = card_ui
+    api.proposal = revision_proposal()
+    api.proposal["summary"]["name"] = "A different workflow"
+    mount(page, api)
+    article = card(page, name=f"Changes to {NAME}")
+    expect(article.get_by_role("term").filter(has_text="New name")).to_have_count(1)
+    expect(article).to_contain_text("A different workflow")
 
 
 def test_a_refused_revision_says_why_and_changes_nothing(card_ui):

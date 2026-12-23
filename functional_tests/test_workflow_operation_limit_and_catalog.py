@@ -61,6 +61,8 @@ CASES = json.loads(
     (Path(__file__).parent / "test_support" / "orchestration_run27_workflow_limit_and_list_case.json").read_text("utf-8"),
 )
 CONVERSATION = "conversation-1"
+# The most whole definitions one planning pass can read: what the list's budget can describe.
+MOST_DEFINITIONS_READ = 210
 
 
 def _text(label, length):
@@ -522,6 +524,49 @@ def test_a_quick_workflow_can_be_waited_for_wherever_it_stands_in_the_list(wf): 
     assert target["waitable"] is True and entries.index(target) >= CASES["TRIB-10"]["old_catalog_limit"]
     # One read, without the two one-time workflows the list already shows are not quick.
     assert len(read) == 1 and len(read[0]) == 27
+
+
+def test_the_wait_read_is_bounded_by_what_the_budget_describes(wf):  # noqa: F811
+    """Whole definitions are read for the first 20 entries and any other that keeps its description."""
+    read = []
+
+    def many(count, description, name=None):
+        return [{
+            "id": f"00000000-0000-4000-8000-{index:012d}", "user_id": OWNER, "name": name or f"{index:03d}",
+            "description": description, "trigger_type": "manual", "is_enabled": True, "durable_execution": True,
+            "created_at": f"2026-01-01T00:{index // 60:02d}:{index % 60:02d}+00:00", "tasks": [{"name": "Task"}],
+        } for index in range(count)]
+
+    def reading(workflows):
+        read.clear()
+        planning = _build(
+            wf, [], CONTEXT_ON, workflows=lambda user_id: deepcopy(workflows),
+            wait_workflows=lambda user_id, ids: read.append(list(ids)) or [
+                workflow for workflow in workflows if workflow["id"] in ids
+            ],
+        )
+        entries = planning["catalog"]["workflows"]
+        looked_at = [
+            entry for position, entry in enumerate(entries)
+            if position < wf.WAIT_CATALOG_WORKFLOWS_MIN or "description" in entry
+        ]
+        handles = planning["handles"]["workflows"]
+        assert [sorted(handles[entry["handle"]]["id"] for entry in looked_at)] == read
+        # An entry in its short form is listed and can be started; no plan waits for it.
+        assert all((entry.get("waitable") is True) is (entry in looked_at) for entry in entries)
+        return len(entries), len(read[0])
+
+    # Some descriptions fit: those are read.
+    listed_count, definitions = reading(many(100, "d" * 400))
+    assert listed_count == 100 and wf.WAIT_CATALOG_WORKFLOWS_MIN < definitions < 100
+    # None fits: the first 20 are still read, and one the request names is first in the list.
+    listed_count, definitions = reading(many(500, "d" * 400))
+    assert definitions == wf.WAIT_CATALOG_WORKFLOWS_MIN < listed_count < 500
+    # The most one pass can read: the shortest names and no descriptions at all.
+    _listed_count, definitions = reading(many(MOST_DEFINITIONS_READ, "", name="-"))
+    assert definitions == MOST_DEFINITIONS_READ
+    _listed_count, definitions = reading(many(MOST_DEFINITIONS_READ + 1, "", name="-"))
+    assert definitions <= MOST_DEFINITIONS_READ
 
 
 def test_a_run_of_a_workflow_does_not_move_the_others(wf):  # noqa: F811
