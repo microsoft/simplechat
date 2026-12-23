@@ -50,7 +50,6 @@ from planetary_computer_settings import (
 )
 
 
-MAP_LAYER_TILE_ROUTE = "/api/map-layers/tile"
 TILE_PIXELS = 256
 TILE_MEDIA_TYPE = "image/webp"
 MOSAIC_QUALITY = 85

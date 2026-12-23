@@ -12,7 +12,7 @@ from flask import Response, jsonify, request
 
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, login_required, user_required
-from functions_map_layers import LAYER_TILES, MAP_LAYER_TILE_ROUTE, TILE_MEDIA_TYPE, LayerTileError
+from functions_map_layers import LAYER_TILES, TILE_MEDIA_TYPE, LayerTileError
 from functions_settings import get_settings
 from swagger_wrapper import get_auth_security, swagger_route
 
@@ -28,7 +28,7 @@ def _tile_number(name: str) -> int:
 
 
 def register_route_backend_map_layers(bp):
-    @bp.route(MAP_LAYER_TILE_ROUTE, methods=["GET"])
+    @bp.route("/api/map-layers/tile", methods=["GET"])
     @swagger_route(security=get_auth_security())
     @login_required
     @user_required
