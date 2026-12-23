@@ -1,6 +1,6 @@
 # Document Provenance and Usage
 
-Implemented in version: **1.0.349**. Adding older conversations: **1.0.421**.
+Implemented in version: **1.0.349**. Adding older conversations: **1.0.436**.
 
 Application version tracking: `application\single_app\config.py`.
 

@@ -1,7 +1,7 @@
 # test_classic_map_artifacts.py
 """
 Browser test for maps, charts and diagrams in the classic document lists.
-Version: 1.0.421
+Version: 1.0.436
 Implemented in: 1.0.367
 
 This test ensures that the shared helper the classic personal and group lists use gives a map, chart or

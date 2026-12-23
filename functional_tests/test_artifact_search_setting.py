@@ -2,8 +2,8 @@
 # test_artifact_search_setting.py
 """
 Functional test for choosing which kinds of saved item workspace search can find.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.436
+Implemented in: 1.0.436
 
 This test ensures that every kind is found by default, that a kind an administrator clears loses its search
 chunks and gets them back when it is chosen again, that an item saved or changed meanwhile never becomes

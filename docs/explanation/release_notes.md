@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.421)**
+### **(v1.0.436)**
 
 #### New Features
 
@@ -21,6 +21,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   In the classic chat, someone who chose never to save now finds **Save to workspace** in a small menu below a chart, diagram or image.
     *   (Ref: `workspace-artifacts.js`, `chat-workspace-save.js`, `group_workspaces.html`, `test_classic_map_artifacts.py`, `test_classic_saved_blocks.py`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
+### **(v1.0.431)**
+
+#### New Features
+
+*   **The Shared Map Server Can Apply Several Changes as One**
+    *   The map server accepts a list of typed changes, such as adding a place, moving it, hiding an imagery layer or starting a phase, and applies them as one version of the map with one entry in its change log. If any of them can't be done, none is, and the answer says what is wrong with each.
+    *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
+    *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
+    *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
 ### **(v1.0.418)**
 
 #### New Features
@@ -33,6 +43,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Group approval, the version limit and deleting work as they do for charts. Uploaded images are not affected.
     *   Saving copies the image's files to the workspace's Blob Storage. Without Blob Storage, an image can't be saved.
     *   (Ref: `functions_saved_images.py`, `functions_saved_image_files.py`, `route_backend_saved_blocks.py`, `ImageEditor.tsx`, `useSavedImageItem.ts`, `chat-workspace-save.js`, `test_saved_image_artifacts.py`, `test_v2_saved_images.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
 ### **(v1.0.417)**
 
 #### New Features
