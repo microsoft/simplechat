@@ -404,6 +404,7 @@ def file_sync_harness():
             "normalize_file_sync_allowed_public_workspace_ids": lambda value: [str(entry) for entry in (value or [])],
         },
         "functions_group": {"assert_group_role": lambda user_id, group_id, allowed_roles=None: "Owner"},
+        "functions_legal_hold": {"assert_group_editable": lambda group_id: None},
         "functions_documents": {
             "allowed_file": lambda file_name: True,
             # Same (is_valid, error_message, normalized_tags) shape as the real validator;

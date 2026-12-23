@@ -269,6 +269,7 @@ class AdminApiHarness:
             "legal_hold_setting_errors": lambda *_args: {},
             "case_record_setting_errors": lambda *_args: {},
             "legal_workspace_setting_errors": lambda *_args: {},
+            "workspace_archive_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": lambda updates, _current: (copy.deepcopy(updates), {}, []),
             "get_admin_settings_api_secret_fields": lambda: [],
             "get_secret_field_keys": set,

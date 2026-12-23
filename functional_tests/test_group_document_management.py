@@ -279,6 +279,7 @@ def management(environment):
         "clear_excel_inventory_cache": excel_inventory.clear_excel_inventory_cache,
         "is_document_processing_complete": status_helpers.is_document_processing_complete,
         "is_document_processing_failure": status_helpers.is_document_processing_failure,
+        "is_document_being_processed": status_helpers.is_document_being_processed,
         "os": os, "json": json, "datetime": datetime, "timezone": timezone,
         "tempfile": tempfile, "uuid": uuid, "traceback": traceback, "logging": logging,
         "partial": partial, "mimetypes": mimetypes, "BytesIO": BytesIO, "zipfile": zipfile,
@@ -311,6 +312,7 @@ def management(environment):
         "ALLOWED_EXTENSIONS": {"pdf", "png", "txt", "csv", "docx"},
         "prepare_document_deletion": prepare_delete,
         "assert_document_deletable": lambda _document: None,
+        "assert_group_editable": lambda _group_id: None,
         "assert_group_document_source_writable": importlib.import_module(
             "functions_group_document_projection_fence"
         ).assert_group_document_source_writable,
