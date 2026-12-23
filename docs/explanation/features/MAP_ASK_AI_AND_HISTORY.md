@@ -1,7 +1,7 @@
 # Map Ask AI and history
 
 Implemented in version: **1.0.383** (the typed operations and the shared map server's part), **1.0.384** (history, undo and
-restore) and **1.0.389** (Ask AI on shared maps).
+restore), **1.0.389** (Ask AI on shared maps) and **1.0.390** (maps inside an answer).
 
 GitHub issues: [#2276](https://github.com/microsoft/simplechat/issues/2276), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -21,7 +21,7 @@ feature is built in steps:
 | The typed operations, and applying a list of them as one change | Built in 1.0.383 |
 | Undoing a change and restoring a version, with the History tab | Built in 1.0.384 |
 | Ask AI on shared maps | Built in 1.0.389 |
-| Ask AI and history on maps inside an answer | Not built yet |
+| Ask AI and history on maps inside an answer | Built in 1.0.390 |
 
 ## Ask AI
 
@@ -185,6 +185,39 @@ flowchart LR
 - **Nothing is dropped quietly.** Text that is too long, a color by name or a key that isn't known is refused, not
   trimmed or ignored.
 
+## Maps inside an answer
+
+A map an agent drew in an answer has an **Edit** button when **Allow Ask AI on Maps** is on. The editor shows the map with
+the same **Ask AI** tab and its own **History**.
+
+![Editing a map in an answer by describing the change](../../images/map-history/inline-map-editor.png)
+
+- Each change is a new version of that answer's map, with the instruction and the person's name. Nothing is added to the
+  conversation.
+- **History** lists the versions, and **Restore** keeps any of them, back to the map the answer was made with. Going back
+  removes nothing. A map keeps 20 versions, and the first always stays.
+- The version that is kept is the one the chat shows, in both interfaces. It is also the one the model reads as context
+  later, and the one an export and a copied conversation carry.
+- The owner of a personal conversation can edit its maps. In a shared conversation everyone who takes part can, as with
+  diagrams and charts, and the others see the map change.
+
+The rule for positions is the same. These maps have no phases and no imagery layers, and their basemap is the road map or
+satellite imagery. Finding a place by name goes through the shared map server, so it needs that as well as
+**Allow Location Lookups**: a map in an answer keeps no sign-in it could look places up with.
+
+### How the versions are stored
+
+The map an action returned is stored whole beside the message, and is never rewritten. Each version is a record next to it,
+and one history record says which is kept. `build_message_artifact_payload_map` puts the kept version in the map's place
+wherever a conversation's stored results are read, so no reader has to know about versions. A version is stored without its
+tile address, because that address carries a sign-in token.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/conversation/<conversation_id>/map/<artifact_id>/history` | The versions, and whether Ask AI is on. |
+| `POST /api/conversation/<conversation_id>/map/<artifact_id>/assist` | As for a shared map: `instruction`, `submission_id`, `turns` and the model. |
+| `POST /api/conversation/<conversation_id>/map/<artifact_id>/restore` | Keep `revision_id`. It is empty for the map the answer was made with. |
+
 ## The operations
 
 The list is closed. There is no operation for adding imagery, restoring a version, renaming a map, linking a
@@ -273,6 +306,9 @@ All three take the same `conversation_id`, or `document_id` and `workspace`, as 
 | `mapserver/history.py` | What it takes to put items back, and when an item was on the map. |
 | `application/single_app/functions_map_history.py` | Who may undo and restore, and the calls. |
 | `application/single_app/functions_map_assist.py` | One Ask AI request: what the model is told, what it may look up, and the loop. |
+| `application/single_app/inline_map_payload.py` | Typed changes to a map in an answer, and putting the kept version in its place. |
+| `application/single_app/functions_inline_map_history.py`, `route_backend_inline_maps.py` | The versions of a map in an answer, and its routes. |
+| `application/v2_ui/src/components/chat/InlineMapEditor.tsx`, `src/lib/inlineMapHistory.ts` | The editor of a map in an answer. |
 | `application/single_app/map_assist_geometry.py` | Where a position may come from. |
 | `application/v2_ui/src/components/chat/MapAssistPanel.tsx`, `src/lib/sharedMapAssist.ts` | The Ask AI tab. |
 | `application/v2_ui/src/components/chat/MapHistoryPanel.tsx`, `src/lib/sharedMapHistory.ts` | The History tab. |
@@ -287,6 +323,8 @@ All three take the same `conversation_id`, or `document_id` and `workspace`, as 
 - `functional_tests/test_map_assist.py`: scripted model replies through the real routes and map server. It covers every
   source of a position and nine ways to give one without a source, findings and corrections, questions, people who can only
   view, a request sent again, and what is logged.
+- `functional_tests/test_inline_map_editor.py`, `test_v2_inline_map_history_logic.mjs` and
+  `ui_tests/test_v2_inline_map_editor.py`: maps in an answer.
 - `functional_tests/test_v2_shared_map_assist_logic.mjs` and `ui_tests/test_v2_shared_map_ask_ai.py`: the tab and the popup.
 - `functional_tests/test_map_restore_and_undo.py`: a restore to each of twelve versions gives exactly that version's
   snapshot, every earlier version still shows what it showed, restores of restores, undo with later changes, source records
@@ -303,4 +341,6 @@ All three take the same `conversation_id`, or `document_id` and `workspace`, as 
   shows today's.
 - History names the agent and the person, not the message a change was made in.
 - A shared map has no stored view. When Ask AI moves the view, it moves only for the person who asked.
-- Ask AI is in the new interface only. The classic viewer has History.
+- Ask AI is in the new interface only. The classic viewer has History, and the classic chat shows the kept version of a map
+  in an answer.
+- A map in an answer can be edited once the answer is saved, and its popup has no **Ask AI about this**.

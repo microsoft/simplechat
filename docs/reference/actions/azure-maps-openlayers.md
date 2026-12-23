@@ -88,6 +88,9 @@ The new chat also shows a point's details on hover, has a **Full screen** button
 everything on the map as text under **List what the map shows**. There the mouse wheel zooms only
 with Ctrl (Cmd on a Mac), so scrolling a conversation never zooms a map by accident.
 
+From **1.0.390**, when an admin allows Ask AI on maps, a map in an answer has an **Edit** button. A person describes a change,
+and it becomes a new version of that map without a new message. The agent reads the version that is kept.
+
 ## Shared maps
 
 With the shared map server source, the agent has these functions instead of `create_map_visualization`:

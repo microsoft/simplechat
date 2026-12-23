@@ -16,6 +16,7 @@ import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom
 import * as orchestrationStore from '../../../application/v2_ui/src/stores/orchestrationStore';
 import * as chatStore from '../../../application/v2_ui/src/stores/chatStore';
 import * as bootstrapStore from '../../../application/v2_ui/src/stores/bootstrapStore';
+import * as inlineMapStore from '../../../application/v2_ui/src/stores/inlineMapStore';
 import * as collaborationStore from '../../../application/v2_ui/src/stores/collaborationStore';
 import * as generatedDocumentsStore from '../../../application/v2_ui/src/stores/generatedDocumentsStore';
 import * as generatedExportRunStore from '../../../application/v2_ui/src/stores/generatedExportRunStore';
@@ -445,6 +446,7 @@ const harness = {
         orchestration: orchestrationStore,
         chat: chatStore,
         bootstrap: bootstrapStore,
+        inlineMaps: inlineMapStore,
         collaboration: collaborationStore,
         generatedDocuments: generatedDocumentsStore,
         generatedExportRuns: generatedExportRunStore,

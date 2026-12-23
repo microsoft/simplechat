@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.390)**
+
+#### New Features
+
+*   **Edit a Map Inside an Answer**
+    *   A map an agent drew in an answer now has an **Edit** button. Describe a change, such as renaming a place, drawing a line between two of them or switching to satellite imagery, and that map changes. No new message and no second map.
+    *   **History** in the editor lists each version, with who asked for it and what they asked. **Restore** goes back to any of them, including the map the answer was made with.
+    *   The version you keep is the one the chat shows in both interfaces, the one the model uses as context later, and the one an export carries. In a shared conversation, everyone who takes part can edit, and the others see the map change.
+    *   It uses the same switch as Ask AI on shared maps, **Allow Ask AI on Maps**, which is off by default. It doesn't need the shared map server, except to find places by name.
+    *   (Ref: `inline_map_payload.py`, `functions_inline_map_history.py`, `route_backend_inline_maps.py`, `functions_message_artifacts.py`, `InlineMapEditor.tsx`, `InlineMapCard.tsx`, `test_inline_map_editor.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
 ### **(v1.0.389)**
 
 #### New Features

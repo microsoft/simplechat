@@ -6289,11 +6289,11 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "label": "Allow Ask AI on Maps",
             "help": (
-                "Lets people ask about a shared map, or change it by describing the change, in the map's own panel. What is on "
-                "the map goes to the person's chat model. Finding places by name also needs Allow Location Lookups."
+                "Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map "
+                "in an answer in its editor. What is on the map goes to the person's chat model. Finding places by name also "
+                "needs the shared map server and Allow Location Lookups."
             ),
             "default": False,
-            "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
         {
             "key": "enable_map_restore",
