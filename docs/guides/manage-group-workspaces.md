@@ -97,11 +97,12 @@ your organization uses legal workspaces and lets you create them. Choose
 **Legal** for an investigation or a case.
 
 - The workspace is on legal hold from the start, and the hold can't be released.
-- For now, nobody can delete the workspace, its documents, prompts or agent
-  memory, or the conversations that use its documents. Check what you upload.
+- Deleting a document, prompt or agent memory needs a second person. The workspace
+  itself, and the conversations that use its documents, can't be deleted for now.
+  Check what you upload.
 - The type can't be changed after the workspace is created.
-- Its page shows a **Legal workspace** badge and a notice to every member. The
-  directory shows the badge only to members.
+- A bar on every section tells members that the workspace is on hold. **What this
+  means** opens the full rules. The directory shows a badge only to members.
 - Who can read a conversation is the same as in any other group.
 
 #### Keep the case details
@@ -110,6 +111,9 @@ A legal workspace has a **Case** page under **Manage**. Every member can read it
 the Owner and Admins can edit it. It holds the case number and title, type, lead
 investigator, status, opened and closed dates, records schedule, disposition date,
 classification, reference numbers, related cases and any fields your administrators added.
+
+The page starts with a summary and the case's dates. Choose **Edit** on a card to change
+that card. A case with nothing in it yet opens every card so you can fill it in at once.
 
 - **Status** is open, cold or closed. Closing a case fills in today's date if you leave
   **Closed** empty.

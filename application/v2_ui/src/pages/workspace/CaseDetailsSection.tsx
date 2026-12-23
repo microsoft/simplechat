@@ -1,15 +1,19 @@
 // CaseDetailsSection.tsx
-// The Case section of a legal workspace. Every member reads it; the Owner and Admins edit it.
+// The Case section of a legal workspace: a summary with the case's dates, then a card for each group
+// of fields. Every member reads it. The Owner and Admins edit one card at a time, or all of them at
+// once while the case has nothing in it.
 //
 // One save sends only what changed, with the revision the form was loaded with. When someone else
 // saved first, their values are loaded under the draft and the person's own edits are kept.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { clsx } from 'clsx';
+import { Briefcase, CalendarClock, Link2, ListPlus, Loader2, Pencil, X, type LucideIcon } from 'lucide-react';
+import { SectionCard } from '../../components/ui/SectionCard';
 import { GlassButton, GlassPanel } from '../../components/ui/primitives';
-import { SectionError, SectionIntro, SectionSkeleton } from '../../components/workspace/primitives';
+import { Pill, SectionError, SectionIntro, SectionSkeleton } from '../../components/workspace/primitives';
 import {
-    CASE_FIELD_LABELS, CASE_STATUS_LABELS, CASE_TEXT_FIELDS, CaseDetailsChangedError, caseChanges, caseDraft,
+    CASE_FIELD_LABELS, CASE_STATUS_LABELS, CASE_TEXT_FIELDS, CaseDetailsChangedError, caseChanges, caseDayText, caseDraft,
     caseRebaseFields, fetchCaseDetails, saveCaseDetails,
     type CaseCustomField, type CaseDetails, type CaseDraft, type CaseTextField, type RelatedCase,
 } from '../../lib/caseDetails';
@@ -29,11 +33,6 @@ const EDIT_REFUSALS: Record<string, string> = {
 const messageOf = (cause: unknown, fallback: string) => (cause instanceof Error && cause.message ? cause.message : fallback);
 const caseName = (item: RelatedCase) => (item.case_number ? `${item.case_number} \u00b7 ${item.name}` : item.name);
 
-/** A stored date is a day, not a moment, so it is read as one wherever the reader is. */
-function dayText(value: string | null) {
-    return value ? new Date(`${value}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '';
-}
-
 function dispositionReached(value: string | null) {
     if (!value) return false;
     const now = new Date();
@@ -44,38 +43,91 @@ function RelatedLink({ item }: { item: RelatedCase }) {
     return <a className="break-words text-accent underline" href={`/v2${groupWorkspacePath(item.id)}`}>{caseName(item)}</a>;
 }
 
-function CaseReadView({ value }: { value: CaseDetails }) {
-    const { details, custom_fields: fields } = value;
-    const text = (name: CaseTextField) => {
-        if (name === 'status') return CASE_STATUS_LABELS[details.status] ?? details.status;
-        if (name === 'opened_on' || name === 'closed_on' || name === 'disposition_date') return dayText(details[name]);
-        return details[name];
-    };
-    const custom = (field: CaseCustomField) => {
-        const stored = details.custom[field.key];
-        return field.type === 'date' ? dayText(stored ? String(stored) : null) : String(stored ?? '');
-    };
-    const row = (key: string, label: string, content: string) => (
-        <div key={key}><dt className="text-xs text-text-3">{label}</dt>
-            <dd className="break-words text-sm text-text-1">{content || 'Not set'}</dd></div>
-    );
+type CardId = 'about' | 'records' | 'links' | 'custom';
+const CARDS: { id: CardId; title: string; icon: LucideIcon; meta?: string }[] = [
+    { id: 'about', title: 'About the case', icon: Briefcase },
+    { id: 'records', title: 'Dates and records', icon: CalendarClock },
+    { id: 'links', title: 'References and related cases', icon: Link2 },
+    { id: 'custom', title: 'More fields', icon: ListPlus, meta: 'Set up by an administrator' },
+];
+const DISPOSITION_HINT = 'Reminds the Owner and Admins on this date. Nothing is deleted.';
+
+/** Nothing entered yet, so there is no record to read and every card opens for editing. */
+function isEmptyCase({ details }: CaseDetails) {
+    return details.status === 'open' && !details.related_cases.length && !details.reference_numbers.length
+        && !Object.keys(details.custom).length && CASE_TEXT_FIELDS.every((name) => name === 'status' || !details[name]);
+}
+
+const STATUS_TONES: Record<string, 'ok' | 'warn' | 'neutral'> = { open: 'ok', cold: 'warn' };
+
+function CaseSummary({ details }: { details: CaseDetails['details'] }) {
+    const reached = dispositionReached(details.disposition_date);
+    const steps = [
+        { label: 'Opened', date: caseDayText(details.opened_on) || 'Not set', done: Boolean(details.opened_on) },
+        { label: 'Closed', date: caseDayText(details.closed_on) || (['closed', 'archived'].includes(details.status) ? 'Not set' : 'Not closed'), done: Boolean(details.closed_on) },
+        { label: 'Disposition', date: caseDayText(details.disposition_date) || 'Not set', done: reached },
+    ];
+    const about = [details.case_type, details.lead_investigator && `Lead: ${details.lead_investigator}`].filter(Boolean).join(' \u00b7 ');
     return (
-        <GlassPanel className="p-4">
-            <dl className="grid gap-4 sm:grid-cols-2">
-                {CASE_TEXT_FIELDS.map((name) => row(name, CASE_FIELD_LABELS[name], text(name)))}
-                {row('references', 'Reference numbers', details.reference_numbers.join(', '))}
-                <div><dt className="text-xs text-text-3">Related cases</dt>
-                    <dd className="text-sm text-text-1">{details.related_cases.length
-                        ? <ul>{details.related_cases.map((item) => <li key={item.id}><RelatedLink item={item} /></li>)}</ul>
-                        : 'None that you can see'}</dd></div>
-                {fields.map((field) => row(field.key, field.label, custom(field)))}
-            </dl>
+        <GlassPanel className="space-y-5 p-5" data-testid="case-summary">
+            <div className="flex flex-wrap items-start gap-2">
+                <div className="min-w-0 flex-1 basis-60">
+                    {details.case_number ? <p className="break-words text-xs font-semibold tracking-wide text-text-3">{details.case_number}</p> : null}
+                    <h2 className="break-words text-lg font-semibold text-text-1">{details.case_title || 'Untitled case'}</h2>
+                    {about ? <p className="break-words text-sm text-text-3">{about}</p> : null}
+                </div>
+                <Pill tone={STATUS_TONES[details.status] ?? 'neutral'}>{CASE_STATUS_LABELS[details.status] ?? details.status}</Pill>
+                {details.classification ? <Pill>{details.classification}</Pill> : null}
+            </div>
+            <ol className="grid grid-cols-3" aria-label="Case dates">
+                {steps.map((step, index) => (
+                    <li key={step.label} className="relative pr-2">
+                        {index < steps.length - 1 ? <span aria-hidden="true" className="absolute top-[7px] left-4 h-0.5 w-full bg-edge-strong" /> : null}
+                        <span aria-hidden="true" className={clsx('relative block h-4 w-4 rounded-full border-2',
+                            step.done ? 'border-accent bg-accent' : 'border-edge-strong bg-surface-solid')} />
+                        <span className="mt-2 block text-sm font-medium text-text-1">{step.label}</span>
+                        <span className="block text-xs text-text-3">{step.date}</span>
+                    </li>
+                ))}
+            </ol>
         </GlassPanel>
     );
 }
 
-function CaseForm({ value, draft, disabled, onChange }: {
-    value: CaseDetails; draft: CaseDraft; disabled: boolean; onChange: (next: CaseDraft) => void;
+function CardFacts({ card, value }: { card: CardId; value: CaseDetails }) {
+    const { details, custom_fields: fields } = value;
+    const row = (key: string, label: string, content: ReactNode) => (
+        <div key={key} className="min-w-0"><dt className="text-xs text-text-3">{label}</dt>
+            <dd className="break-words text-sm text-text-1">{content || 'Not set'}</dd></div>
+    );
+    const text = (name: 'case_number' | 'case_title' | 'case_type' | 'lead_investigator' | 'classification' | 'records_schedule') =>
+        row(name, CASE_FIELD_LABELS[name], details[name]);
+    const day = (name: 'opened_on' | 'closed_on' | 'disposition_date') => row(name, CASE_FIELD_LABELS[name], caseDayText(details[name]));
+    const custom = (field: CaseCustomField) => {
+        const stored = details.custom[field.key];
+        if (stored === undefined || stored === '') return '';
+        return field.type === 'date' ? caseDayText(String(stored)) : typeof stored === 'number' ? stored.toLocaleString() : stored;
+    };
+    return (
+        <dl className="grid gap-4 sm:grid-cols-2">
+            {card === 'about' ? <>
+                {text('case_number')}{text('case_title')}{text('case_type')}{row('status', CASE_FIELD_LABELS.status, CASE_STATUS_LABELS[details.status] ?? details.status)}
+                {text('lead_investigator')}{text('classification')}
+            </> : card === 'records' ? <>
+                {day('opened_on')}{details.closed_on ? day('closed_on') : null}{text('records_schedule')}
+                {row('disposition_date', CASE_FIELD_LABELS.disposition_date, details.disposition_date ? <>{caseDayText(details.disposition_date)}
+                    <span className="mt-0.5 block text-xs text-text-3">{DISPOSITION_HINT}</span></> : '')}
+            </> : card === 'links' ? <>
+                {row('references', 'Reference numbers', details.reference_numbers.join(', '))}
+                {row('related', 'Related cases', details.related_cases.length
+                    ? <ul>{details.related_cases.map((item) => <li key={item.id}><RelatedLink item={item} /></li>)}</ul> : 'None that you can see')}
+            </> : fields.map((field) => row(field.key, field.label, custom(field)))}
+        </dl>
+    );
+}
+
+function CardForm({ card, value, draft, disabled, onChange }: {
+    card: CardId; value: CaseDetails; draft: CaseDraft; disabled: boolean; onChange: (next: CaseDraft) => void;
 }) {
     const choices = value.choices ?? { case_types: [], statuses: [value.details.status], related_cases: [] };
     const known = new Map([...value.details.related_cases, ...choices.related_cases].map((item) => [item.id, item]));
@@ -92,7 +144,8 @@ function CaseForm({ value, draft, disabled, onChange }: {
         </label>
     );
     return (
-        <GlassPanel className="grid gap-4 p-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
+            {card === 'about' ? <>
             {input('case_number')}
             {input('case_title')}
             <label className={LABEL}>{CASE_FIELD_LABELS.case_type}
@@ -102,7 +155,6 @@ function CaseForm({ value, draft, disabled, onChange }: {
                     {types.map((type) => <option key={type} value={type}>{type}</option>)}
                 </select>
             </label>
-            {input('lead_investigator')}
             <label className={LABEL}>{CASE_FIELD_LABELS.status}
                 <select className={FIELD} value={draft.text.status} disabled={disabled || choices.statuses.length < 2}
                     onChange={(event) => setText('status', event.target.value)}>
@@ -111,14 +163,17 @@ function CaseForm({ value, draft, disabled, onChange }: {
                     ))}
                 </select>
             </label>
+            {input('lead_investigator')}
             {input('classification')}
+            </> : card === 'records' ? <>
             {input('opened_on', 'date')}
             {draft.text.status === 'closed' ? input('closed_on', 'date') : null}
             {input('records_schedule')}
             <div>
                 {input('disposition_date', 'date')}
-                <p className="mt-1 text-xs text-text-3">Reminds the Owner and Admins on this date. Nothing is deleted.</p>
+                <p className="mt-1 text-xs text-text-3">{DISPOSITION_HINT}</p>
             </div>
+            </> : card === 'links' ? <>
             <label className={LABEL}>Reference numbers, one per line
                 <textarea className={FIELD} rows={3} value={draft.references} disabled={disabled}
                     onChange={(event) => onChange({ ...draft, references: event.target.value })} />
@@ -146,7 +201,7 @@ function CaseForm({ value, draft, disabled, onChange }: {
                 </ul>
                 <p className="mt-1 text-xs text-text-3">Members see a related case only if they belong to it too.</p>
             </div>
-            {value.custom_fields.map((field) => (
+            </> : value.custom_fields.map((field) => (
                 <label key={field.key} className={LABEL}>{field.label}
                     {field.type === 'choice' ? (
                         <select className={FIELD} value={draft.custom[field.key] ?? ''} disabled={disabled}
@@ -162,7 +217,7 @@ function CaseForm({ value, draft, disabled, onChange }: {
                     )}
                 </label>
             ))}
-        </GlassPanel>
+        </div>
     );
 }
 
@@ -182,6 +237,9 @@ export function CaseDetailsSection({ groupId, interactionDisabled, onBusyChange,
     const [notice, setNotice] = useState('');
     const [saving, setSaving] = useState(false);
     const [attempt, setAttempt] = useState(0);
+    // The card open for editing. A case with nothing in it opens every card instead.
+    const [editing, setEditing] = useState<CardId | null>(null);
+    const root = useRef<HTMLDivElement>(null);
     const mounted = useRef(true);
     useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
@@ -205,6 +263,17 @@ export function CaseDetailsSection({ groupId, interactionDisabled, onBusyChange,
     useEffect(() => { onDirtyChange(dirty); return () => onDirtyChange(false); }, [dirty, onDirtyChange]);
     useEffect(() => { onBusyChange(saving); return () => onBusyChange(false); }, [saving, onBusyChange]);
 
+    const focusIn = (selector: string) => requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(selector)?.focus());
+    const edit = (card: CardId) => {
+        setEditing(card);
+        focusIn(`#case-${card} input, #case-${card} textarea, #case-${card} select`);
+    };
+    const close = (card: CardId | null) => {
+        setEditing(null);
+        if (card) focusIn(`#case-${card}-title`);
+    };
+    const discard = () => { setDraft(base); setSaveError(''); setNotice(''); };
+
     const save = async () => {
         if (!value || !draft || !base || saving) return;
         setSaving(true);
@@ -214,6 +283,7 @@ export function CaseDetailsSection({ groupId, interactionDisabled, onBusyChange,
             const next = await saveCaseDetails(groupId, changes, value.revision);
             if (!mounted.current) return;
             adopt(next);
+            close(editing);
             toast.success('Case details saved.');
         } catch (cause) {
             if (!mounted.current) return;
@@ -237,36 +307,68 @@ export function CaseDetailsSection({ groupId, interactionDisabled, onBusyChange,
         }
     };
 
+    const cards = CARDS.filter((card) => card.id !== 'custom' || value?.custom_fields.length);
+    // Only one card has unsaved changes at a time, so what Save sends is always in view.
+    const buttons = (cancel: () => void, cancelLabel: string, saveLabel: string, cancelDisabled: boolean) => (
+        <div className="flex flex-wrap justify-end gap-2">
+            <GlassButton type="button" size="sm" disabled={saving || cancelDisabled} onClick={cancel}>{cancelLabel}</GlassButton>
+            <GlassButton type="submit" size="sm" variant="primary" disabled={!dirty || saving || interactionDisabled}>
+                {saving ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : null}{saveLabel}
+            </GlassButton>
+        </div>
+    );
+    const submit = (event: FormEvent) => { event.preventDefault(); void save(); };
+    const empty = value !== null && value.can_edit && isEmptyCase(value);
+    const messages = <>
+        {notice ? <p role="status" className="rounded-xl border border-edge bg-info-soft px-3 py-2 text-sm text-text-1">{notice}</p> : null}
+        {saveError ? <SectionError message={saveError} /> : null}
+    </>;
+
     return (
-        <div className="space-y-4" data-testid="case-details">
-            <SectionIntro title="Case details" description="What this case is and where it stands. Every member of this workspace can read it." />
+        <div ref={root} className="space-y-4" data-testid="case-details">
             {loadError ? <SectionError message={loadError} action={
                 <GlassButton size="sm" variant="subtle" onClick={() => setAttempt((count) => count + 1)}>Retry case details</GlassButton>} /> : null}
-            {!value || !draft ? (loadError ? null : <SectionSkeleton />) : (
+            {!value || !draft ? (loadError ? null : <SectionSkeleton />) : empty ? (
+                <form className="space-y-4" onSubmit={submit}>
+                    <SectionIntro title="Case details" description="Nothing has been entered for this case yet. Every member of this workspace can read what you add." />
+                    {cards.map((card) => (
+                        <SectionCard key={card.id} id={`case-${card.id}`} title={card.title} icon={card.icon} meta={card.meta} headingLevel={3}>
+                            <CardForm card={card.id} value={value} draft={draft} disabled={saving} onChange={setDraft} />
+                        </SectionCard>
+                    ))}
+                    {messages}
+                    {buttons(discard, 'Discard', 'Save case details', !dirty)}
+                </form>
+            ) : (
                 <>
+                    <CaseSummary details={value.details} />
                     {dispositionReached(value.details.disposition_date) ? (
                         <p role="note" className="rounded-xl border border-edge bg-warn-soft px-3 py-2 text-sm text-text-1">
-                            This case reached its disposition date, {dayText(value.details.disposition_date)}. Nothing has been deleted.
+                            This case reached its disposition date, {caseDayText(value.details.disposition_date)}. Nothing has been deleted.
                         </p>
                     ) : null}
-                    {notice ? <p role="status" className="rounded-xl border border-edge bg-info-soft px-3 py-2 text-sm text-text-1">{notice}</p> : null}
-                    {value.can_edit ? (
-                        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-                            <CaseForm value={value} draft={draft} disabled={saving} onChange={setDraft} />
-                            {saveError ? <SectionError message={saveError} /> : null}
-                            <div className="flex justify-end gap-2">
-                                <GlassButton type="button" variant="subtle" disabled={!dirty || saving}
-                                    onClick={() => { setDraft(base); setSaveError(''); setNotice(''); }}>Discard</GlassButton>
-                                <GlassButton type="submit" variant="primary" disabled={!dirty || saving || interactionDisabled}>
-                                    {saving ? <Loader2 size={15} className="animate-spin" aria-hidden="true" /> : null}Save case details
-                                </GlassButton>
-                            </div>
-                        </form>
-                    ) : (
-                        <>
-                            <CaseReadView value={value} />
-                            <p className="text-xs text-text-3">{EDIT_REFUSALS[value.edit_refusal ?? ''] ?? EDIT_REFUSALS.group_manager_required}</p>
-                        </>
+                    {cards.map((card) => {
+                        const open = value.can_edit && editing === card.id;
+                        return (
+                            <SectionCard key={card.id} id={`case-${card.id}`} title={card.title} icon={card.icon} meta={card.meta} headingLevel={3}
+                                actions={value.can_edit && !open ? (
+                                    <GlassButton size="sm" variant="subtle" disabled={saving || dirty} aria-label={`Edit ${card.title}`}
+                                        title={dirty ? 'Save or cancel the card you are editing first.' : undefined} onClick={() => edit(card.id)}>
+                                        <Pencil size={13} aria-hidden="true" />Edit
+                                    </GlassButton>
+                                ) : undefined}>
+                                {open ? (
+                                    <form className="space-y-4" onSubmit={submit}>
+                                        <CardForm card={card.id} value={value} draft={draft} disabled={saving} onChange={setDraft} />
+                                        {messages}
+                                        {buttons(() => { discard(); close(card.id); }, 'Cancel', 'Save', false)}
+                                    </form>
+                                ) : <CardFacts card={card.id} value={value} />}
+                            </SectionCard>
+                        );
+                    })}
+                    {value.can_edit ? null : (
+                        <p className="text-xs text-text-3">{EDIT_REFUSALS[value.edit_refusal ?? ''] ?? EDIT_REFUSALS.group_manager_required}</p>
                     )}
                 </>
             )}

@@ -10,7 +10,7 @@ import { GroupWorkspacePicker } from '../components/workspace/GroupWorkspacePick
 import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFrame';
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
 import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
-import { LegalWorkspaceBadge, LegalWorkspaceNotice } from '../components/workspace/LegalWorkspace';
+import { LegalWorkspaceBar } from '../components/workspace/LegalWorkspace';
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
@@ -391,13 +391,13 @@ export function GroupWorkspacePage() {
                             <p className="break-words text-sm font-semibold text-text-1">{context.workspace.name}</p>
                             <p className="text-xs text-text-3">Role: {groupRoleLabel(context.role)}</p>
                         </div>
-                        {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBadge /> : null}
                         <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>
                     </div>
                 ) : null}
                 {dirty ? <p role="status" className="text-xs text-warn">Save or cancel your group changes before switching groups.</p> : null}
                 {state.refreshing ? <p role="status" className="text-xs text-text-3">Refreshing workspace access...</p> : null}
             </div>
+            {ready && context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBar key={context.scope.id} /> : null}
         </>
     );
 
@@ -448,7 +448,6 @@ export function GroupWorkspacePage() {
                                 <div><dt className="text-xs text-text-3">About this group</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
-                            {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceNotice /> : null}
                             <WorkspaceConversationNotice scopeType="group" />
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
                                 description="Shared documents, prompts and automation for this group. A locked section shows why it's unavailable to you." />

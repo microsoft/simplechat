@@ -26,9 +26,9 @@ All three are saved in the write that creates the group, so it never exists with
 
 ### What it changes
 
-- The group, its documents, prompts and agent memory, and the conversations that used its documents can't be deleted, by the rules of legal hold. For now there is no way to delete any of it, not even with approval.
+- The group, its documents, prompts and agent memory, and the conversations that used its documents are kept by the rules of legal hold. Deleting a document, prompt or agent memory needs a second person (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). The group itself and those conversations can't be deleted for now.
 - The hold can't be released while the workspace is legal. Asking is refused with a 409 and no request is stored. `release_legal_hold` checks again when it saves, so a request approved after the group became legal changes nothing and is marked failed. This still applies when `enable_legal_workspaces` is off.
-- Members see a badge and a notice on the workspace page, and a badge in the directory. The directory doesn't tell anyone else that a group is a legal workspace.
+- Members see a bar on every section of the workspace, which opens the full rules, and a badge in the directory. The directory doesn't tell anyone else that a group is a legal workspace.
 
 It does not change who can read a conversation or list conversations. `test_legal_workspace.py` lists every module that reads the type, and fails when a new one is not recorded with what it does.
 
@@ -41,7 +41,7 @@ Stored on the group as `case_details`. A legal workspace without them is an open
 - `related_cases` holds group ids. A person is told about a related case only when they are a member of it. The others are left out of the answer without a count, are kept when that person saves, and don't affect the `revision` they get. Linking a case that doesn't exist, isn't legal or isn't theirs gives one answer. Links are one-way.
 - `disposition_date` sends the Owner and Admins one notification when it arrives, from a background check every six hours. `lifecycle.disposition_reminder` records the date they were reminded of. Nothing is deleted.
 - Each change writes a `case_details_changed` activity record with the values before and after. The group's own activity feed says only that the details changed.
-- Control Center administrators see the case number, title, type, lead investigator, status and dates, and can filter and export by them. They don't see related cases, reference numbers or the extra fields in the list. The activity record has them.
+- Control Center administrators see the case number, title, type, lead investigator, status and dates, and can filter, sort by case number or opened date, and export by them. Once a legal workspace exists, the Groups page has a **Legal workspaces** list with its own filters and columns. They don't see related cases, reference numbers or the extra fields in the list. The activity record has them.
 - An archive package includes the details, except the related cases, which `not_included` names. Whoever reads a package may not be a member of them.
 
 ### API
@@ -90,11 +90,10 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 - `functional_tests/test_case_details.py`, `ui_tests/test_v2_case_details.py`: the case details
 - `functional_tests/test_legal_hold_release.py`: the real approvals and routes refuse to release a legal workspace's hold
 - `functional_tests/test_v2_group_workspace_context.py`: the workspace page's fields, and that the type adds only the Case section
-- `ui_tests/test_v2_group_directory.py`: the choice in the dialog, the request it sends, and the notice
+- `ui_tests/test_v2_group_directory.py`: the choice in the dialog, the request it sends, and the bar
 
 ### Limitations
 
 - An existing group can't be turned into a legal workspace yet, and a legal one can't be turned back.
 - The hold has the limits of legal hold: editing a document's details or a prompt is not blocked.
-- One item can't be deleted from a legal workspace yet, even with approval.
 - The server-rendered pages don't offer or name legal workspaces.

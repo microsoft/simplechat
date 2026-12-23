@@ -10,7 +10,9 @@ from functions_legal_workspace_policy import WORKSPACE_TYPES, is_legal_workspace
 
 
 GROUP_STATUSES = ("active", "locked", "upload_disabled", "inactive")
-GROUP_SORTS = ("name", "owner", "members", "documents", "tokens", "last_activity")
+# The case sorts are for the legal workspaces list. A group without a value comes last either way.
+CASE_SORTS = ("case_number", "opened_on")
+GROUP_SORTS = ("name", "owner", "members", "documents", "tokens", "last_activity", *CASE_SORTS)
 GROUP_BULK_LIMIT = 500
 CASE_ROW_FIELDS = (
     "case_number", "case_title", "case_type", "lead_investigator", "status", "opened_on", "closed_on", "disposition_date",
@@ -263,7 +265,10 @@ def filter_group_inventory(rows, filters):
     selected = [row for row in rows if matches(row)]
     field = filters["sort"]
     def sort_value(row):
-        value = row["owner"]["display_name"] or row["owner"]["email"] if field == "owner" else row.get(field)
+        if field in CASE_SORTS:
+            value = (row.get("case") or {}).get(field) or None
+        else:
+            value = row["owner"]["display_name"] or row["owner"]["email"] if field == "owner" else row.get(field)
         return value.casefold() if isinstance(value, str) else value
     present = [row for row in selected if sort_value(row) is not None]
     missing = [row for row in selected if sort_value(row) is None]
@@ -271,6 +276,15 @@ def filter_group_inventory(rows, filters):
     present.sort(key=sort_value, reverse=filters["direction"] == "desc")
     missing.sort(key=lambda row: row["id"])
     return present + missing
+
+
+def case_summary(rows):
+    """What the legal workspaces list needs before it is filtered: how many there are, and the types in use."""
+    cases = [row["case"] for row in rows if row.get("case")]
+    return {
+        "total": len(cases),
+        "types": sorted({case["case_type"] for case in cases if case["case_type"]}, key=str.casefold),
+    }
 
 
 def validate_group_status_payload(data):
