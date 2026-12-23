@@ -391,6 +391,7 @@ class TabularProcessingPlugin:
             assert_group_role(
                 user_id, normalized_group_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
+                agreement='chat',
             )
             return True
         except (LookupError, PermissionError, ValueError):

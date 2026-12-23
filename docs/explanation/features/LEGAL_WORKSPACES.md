@@ -44,6 +44,10 @@ Stored on the group as `case_details`. A legal workspace without them is an open
 - Control Center administrators see the case number, title, type, lead investigator, status and dates, and can filter and export by them. They don't see related cases, reference numbers or the extra fields in the list. The activity record has them.
 - An archive package includes the details.
 
+### Agreement
+
+A legal workspace always has a workspace agreement, asked before anything opens, whether or not `enable_group_workspace_agreements` is on. Until its Owner writes one, `DEFAULT_LEGAL_AGREEMENT_TEXT` applies. The case details wait for it too. See [WORKSPACE_AGREEMENTS.md](WORKSPACE_AGREEMENTS.md).
+
 ### API
 
 | Route | Change |

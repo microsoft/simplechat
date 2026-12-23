@@ -117,6 +117,22 @@ classification, reference numbers, related cases and any fields your administrat
   case only if they belong to it too.
 - **Disposition date** reminds the Owner and Admins when it arrives. It doesn't delete anything.
 
+#### Accept a workspace agreement
+
+Some groups have an agreement that every member accepts first. A legal workspace always has
+one. Open the group, read the text and choose **Accept**. Until then its documents, prompts,
+conversations and workflows stay closed to you, and a chat that names the group tells you to
+open it. **Members** and **Settings** stay available. If the Owner changes the text, everyone
+accepts again.
+
+A workflow or File Sync source runs as a person. If that person hasn't accepted, it doesn't
+run, and they get a notification with a link to the group.
+
+As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
+Markdown. In a group that isn't legal, turn it on and choose whether to ask before opening
+the group, uploading or chatting. Saving a new text asks everyone again, you included.
+Changing when it is asked does not.
+
 ### Browse group documents
 
 Native document browsing is available from version **0.261.128**, with

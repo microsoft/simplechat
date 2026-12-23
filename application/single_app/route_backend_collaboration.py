@@ -1309,6 +1309,7 @@ def register_route_backend_collaboration(bp):
                     current_user['user_id'],
                     group_id,
                     allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+                    agreement='chat',
                 )
                 allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
                 if not allowed:

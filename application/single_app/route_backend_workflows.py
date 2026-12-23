@@ -943,11 +943,12 @@ def _assert_group_workflow_feature_enabled(group_id, settings=None):
 
 
 def _resolve_active_group_for_workflows(user_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES):
+    # A run's results are written from the group's documents, so reading them needs its agreement.
     group_id = _normalize_identifier(request.args.get('group_id') or request.args.get('groupId'))
     if group_id:
-        assert_group_role(user_id, group_id, allowed_roles=allowed_roles)
+        assert_group_role(user_id, group_id, allowed_roles=allowed_roles, agreement='open')
     else:
-        group_id = require_active_group(user_id, allowed_roles=allowed_roles)
+        group_id = require_active_group(user_id, allowed_roles=allowed_roles, agreement='open')
     settings = _assert_group_workflow_feature_enabled(group_id)
     return group_id, settings
 
@@ -1306,7 +1307,7 @@ def _resolve_workflow_activity_context(user_id, conversation_id='', workflow_id=
 
 
 def _resolve_group_workflow_activity_context(user_id, group_id, conversation_id='', workflow_id='', run_id=''):
-    assert_group_role(user_id, group_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES)
+    assert_group_role(user_id, group_id, allowed_roles=GROUP_WORKFLOW_MEMBER_ROLES, agreement='open')
     _assert_group_workflow_feature_enabled(group_id)
 
     workflow_id = _normalize_identifier(workflow_id)

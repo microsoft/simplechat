@@ -77,6 +77,8 @@ from functions_settings import (
     is_group_workspace_file_download_enabled,
     is_public_workspace_file_download_enabled,
 )
+from functions_workspace_agreement import needs_acceptance
+from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreementUnavailable, current_agreement
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
 from functions_workspace_conversation_usage import workspace_conversation_list_enabled
 from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
@@ -146,6 +148,21 @@ def _links_section(section, role, settings):
         enabled and manager,
         CHAT_LINKS_MANAGER_REASON if enabled else CHAT_LINKS_DISABLED_REASON,
     )
+
+
+def _agreement_state(group, user_id, settings):
+    """Whether the group has an agreement and the viewer still has to accept it before opening its content.
+
+    It only decides what the page shows. Each content route checks for itself.
+    """
+    agreement = current_agreement(group, settings)
+    if agreement is None:
+        return {"applies": False, "needed": False}
+    try:
+        needed = needs_acceptance(group, user_id, ASK_ON_OPEN, settings=settings)
+    except WorkspaceAgreementUnavailable:
+        needed = True
+    return {"applies": True, "needed": needed}
 
 
 def build_group_workspace_context(user_id, group_id, settings, *, user_info=None):
@@ -333,6 +350,7 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
             "workspace_type": workspace_type(group),
             "legal_since": legal_since(group),
         },
+        "agreement": _agreement_state(group, user_id, settings),
         "role": role,
         "status": status,
         "can_manage_workspace": role in ("Owner", "Admin"),

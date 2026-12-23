@@ -117,6 +117,7 @@ from functions_settings import (
     is_group_workspace_file_download_admin_enabled,
     is_group_workspace_file_download_enabled,
 )
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workspace_branding import (
     DEFAULT_WORKSPACE_HERO_COLOR,
     get_workspace_logo_metadata,
@@ -186,7 +187,9 @@ def refusal(reason, group=None):
 
 def group_settings_error_response(error):
     """Map boundary errors to stable responses; anything else is a logged, generic 500."""
-    if isinstance(error, GroupDirectoryError):
+    if isinstance(error, WorkspaceAgreementError):
+        payload, status = error.payload(), error.status_code
+    elif isinstance(error, GroupDirectoryError):
         payload, status = {"error": error.description, **error.fields}, error.code
     elif isinstance(error, HTTPException) and isinstance(error.code, int) and 400 <= error.code < 500:
         payload, status = {"error": GROUP_DIRECTORY_REQUEST_MESSAGE, "error_code": "invalid_request"}, error.code

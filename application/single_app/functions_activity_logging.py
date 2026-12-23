@@ -2224,6 +2224,42 @@ def log_case_details_changed(group_id: str, user_id: str, user_email: str, chang
         )
 
 
+def log_workspace_agreement_changed(
+    group_id: str, user_id: str, user_email: str, before: Dict[str, Any], after: Dict[str, Any],
+) -> None:
+    """
+    Record a change to a group's workspace agreement, with the text before and after.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the Owner who changed it
+        user_email (str): Email of the Owner who changed it
+        before (Dict[str, Any]): {'enabled', 'version', 'text', 'ask_on'} before the change
+        after (Dict[str, Any]): the same fields after it
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'workspace_agreement_changed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'agreement_change': {'from': before, 'to': after},
+            'description': 'Changed the workspace agreement',
+        })
+    except Exception as error:
+        log_event(
+            message='A workspace agreement was changed but the activity record could not be saved.',
+            extra={'group_id': group_id, 'version': after.get('version'), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
     """
     Record that a group's legal hold was released. The group keeps the released hold too.

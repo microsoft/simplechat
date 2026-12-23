@@ -150,6 +150,7 @@ ACTIVITY_SUMMARIES = {
     "legal_workspace_created": "Created the group as a legal workspace",
     # Not which fields: a related case can be one the reader is not a member of.
     "case_details_changed": "Changed the case details",
+    "workspace_agreement_changed": "Changed the workspace agreement",
 }
 # Outside the workspace's own people, only an administrator can do these.
 ADMINISTRATOR_ACTIVITY_TYPES = (

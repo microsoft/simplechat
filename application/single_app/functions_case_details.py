@@ -63,6 +63,8 @@ from functions_group_settings_policy import (
 from functions_legal_workspace_policy import WORKSPACE_TYPE_FIELD, WORKSPACE_TYPE_LEGAL, is_legal_workspace
 from functions_notifications import create_notification
 from functions_settings import get_settings
+from functions_workspace_agreement import require_workspace_agreement
+from functions_workspace_agreement_policy import ASK_ON_OPEN
 
 CASE_DETAILS_SCHEMA_VERSION = 1
 CASE_STATUS_REFUSAL_MESSAGE = "This group is locked or inactive, so its case details can't be changed."
@@ -154,6 +156,7 @@ def read_case_details(user_id, group_id):
     reject_query_parameters()
     group, role = load_group_for_member(user_id, group_id)
     _require_legal(group)
+    require_workspace_agreement(group, user_id, ASK_ON_OPEN)
     if role not in GROUP_SETTINGS_MANAGER_ROLES:
         allowed, reason = check_group_status_allows_operation(group, "view")
         if not allowed:
@@ -185,6 +188,7 @@ def update_case_details(user_id, group_id):
     settings = get_settings()
     group, role = load_group_for_member(user_id, group_id)
     _require_legal(group)
+    require_workspace_agreement(group, user_id, ASK_ON_OPEN, settings=settings)
     _require_editor(group, role)
     body, revision = _read_body(CASE_FIELDS, "Only the listed case details can be changed.")
     if len(body) < 2:

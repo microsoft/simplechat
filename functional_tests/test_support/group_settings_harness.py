@@ -281,6 +281,7 @@ class GroupSettingsEnvironment:
 
     def __init__(self):
         self.settings = dict(BASE_SETTINGS)
+        self.agreements = FakeContainer("cosmos_workspace_agreements_container", "group_id")
         self.groups = DirectoryGroupsContainer()
         self.activity_logs = ActivityLogsContainer()
         self.group_documents = GroupDocumentsContainer()
@@ -327,10 +328,11 @@ class GroupSettingsEnvironment:
         self.settings.clear()
         self.settings.update(BASE_SETTINGS)
         for container in (self.groups, self.activity_logs, self.group_documents, self.user_settings,
-                          self.public_workspaces):
+                          self.public_workspaces, self.agreements):
             container.records.clear()
             container.calls.clear()
             container.before_replace.clear()
+        self.accepted_cache.clear()
         self.groups.queries.clear()
         self.activity_logs.queries.clear()
         self.activity_logs.fail_queries = 0
@@ -424,6 +426,7 @@ def group_settings_environment():
             cosmos_groups_container=env.groups,
             cosmos_activity_logs_container=env.activity_logs,
             cosmos_group_documents_container=env.group_documents,
+            cosmos_workspace_agreements_container=env.agreements,
             cosmos_user_settings_container=env.user_settings,
             cosmos_public_workspaces_container=env.public_workspaces,
         )
@@ -519,13 +522,16 @@ def group_settings_environment():
 
         branding = _load(stack, "functions_workspace_branding")
         stats_windows = _load(stack, "functions_stats_windows")
+        agreement = _load(stack, "functions_workspace_agreement")
         group = _load(stack, "functions_group")
         directory_policy = _load(stack, "functions_group_directory_policy")
         directory = _load(stack, "functions_group_directory")
         policy = _load(stack, "functions_group_settings_policy")
         settings_functions = _load(stack, "functions_group_settings")
+        env.accepted_cache = agreement._accepted
         insights = _load(stack, "functions_group_insights")
         _load(stack, "functions_case_details")
+        _load(stack, "functions_workspace_agreement_settings")
         routes = _load(stack, "route_backend_group_settings")
         legacy_routes = _load(stack, "route_backend_groups")
         retention_routes = _load(stack, "route_backend_retention_policy")

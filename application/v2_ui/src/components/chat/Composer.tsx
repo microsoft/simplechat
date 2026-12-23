@@ -1692,6 +1692,8 @@ export function Composer({
             // documents are named. Sending the ids without the scope that reaches them would
             // suppress the probe and then find nothing.
             ...scope,
+            // The groups the person picked, so the server refuses one whose agreement isn't accepted instead of leaving it out.
+            ...(workspaces.groupIds.length ? { selected_group_ids: workspaces.groupIds } : {}),
         };
         const tags = contextTags(turnContextItems);
         if (tags.length > 0) {

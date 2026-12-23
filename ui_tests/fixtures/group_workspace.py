@@ -1165,6 +1165,7 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
             "hero_color": "#0078d4", "logo_url": None,
             "workspace_type": "standard", "legal_since": None,
         },
+        "agreement": {"applies": False, "needed": False},
         "role": role, "status": status, "can_manage_workspace": automation,
         "sections": sections,
         "native_delegation": section(
@@ -1562,6 +1563,14 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             # M7C: the group Activity and Statistics views and the Settings danger zone read the
             # insight routes. It precedes /settings only for clarity; the paths do not overlap.
             self._group_insights(route, entry)
+            return
+        if path.startswith("/api/groups/") and path.endswith("/agreement") and method == "GET":
+            # No group here has an agreement, and the deployment doesn't offer them, so the Owner's
+            # Settings page shows no editor. test_v2_workspace_agreement.py arranges the others.
+            self._json(route, {
+                "group_id": path.split("/")[3], "group_name": "", "agreement": None, "required": False,
+                "can_edit": False, "edit_refusal": "workspace_agreements_disabled",
+            })
             return
         if path.startswith("/api/groups/") and "/settings" in path:
             # M7C: the native group Settings view reads and writes profile, logo, downloads and

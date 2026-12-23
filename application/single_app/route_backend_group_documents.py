@@ -99,6 +99,7 @@ from swagger_wrapper import swagger_route, get_auth_security
 from functions_document_readiness import documents_ready_required
 from functions_legal_hold import LegalHoldRefusal
 from functions_route_errors import log_route_exception
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from public_errors import public_error_message
 
 
@@ -252,9 +253,13 @@ def _get_generated_artifact_actor_name(user_info, fallback_user_id):
     )
 
 
-def _require_active_group_document_context(user_id, allowed_roles, permission_message='Access denied'):
+def _require_active_group_document_context(
+    user_id, allowed_roles, permission_message='Access denied', agreement='open',
+):
     try:
-        active_group_id = require_active_group(user_id, allowed_roles=allowed_roles)
+        active_group_id = require_active_group(user_id, allowed_roles=allowed_roles, agreement=agreement)
+    except WorkspaceAgreementError as error:
+        return None, None, None, (jsonify(error.payload()), error.status_code)
     except ValueError:
         return None, None, None, (jsonify({'error': 'No active group selected'}), 400)
     except LookupError:
@@ -1394,7 +1399,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_DOWNLOAD_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return None, None, (jsonify(error.payload()), error.status_code)
         except ValueError:
             return None, None, (jsonify({'error': 'No active group selected'}), 400)
         except LookupError:
@@ -1835,7 +1843,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -1959,7 +1970,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2024,7 +2038,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2118,6 +2135,7 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager"),
+                agreement='upload',
             )
             group_doc = find_group_by_id(group_id=active_group_id)
             if not group_doc:
@@ -2403,7 +2421,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2527,7 +2548,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2607,7 +2631,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2704,7 +2731,7 @@ def register_route_backend_group_documents(bp):
             group_ids = [gid.strip() for gid in group_ids_param.split(',') if gid.strip()]
         else:
             try:
-                group_ids = [require_active_group(user_id)]
+                group_ids = [require_active_group(user_id, agreement='open')]
             except (ValueError, LookupError, PermissionError):
                 group_ids = []
 

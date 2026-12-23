@@ -246,6 +246,11 @@ a case is recorded in Activity Logs with the values before and after.
 | Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
 | Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |
 
+Every member of a legal workspace accepts its agreement before its documents, chats and tools open to
+them, the Owner included. The Owner can replace the default text, and everyone then accepts again. Each
+acceptance is stored with the person, the time, the version and the words. **Workspace agreements** in the
+group workspace settings offers the same to other groups.
+
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
 approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is

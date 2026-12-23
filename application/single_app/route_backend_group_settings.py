@@ -12,6 +12,8 @@
 - ``PATCH /api/groups/<group_id>/settings/retention`` changes its retention policy;
 - ``GET`` and ``PATCH /api/groups/<group_id>/case-details`` read and change the case details of a
   legal workspace;
+- ``GET`` and ``PATCH /api/groups/<group_id>/agreement`` and ``POST .../agreement/accept`` read, change
+  and accept its workspace agreement;
 - ``GET /api/groups/<group_id>/insights/activity``, ``/insights/stats`` and
   ``/insights/file-count`` read the activity feed, the statistics and the count of
   the group's current documents.
@@ -39,6 +41,9 @@ from functions_group_settings import (
     update_group_retention,
 )
 from functions_settings import enabled_required
+from functions_workspace_agreement_settings import (
+    accept_workspace_agreement, read_workspace_agreement, update_workspace_agreement,
+)
 from swagger_wrapper import swagger_route, get_auth_security
 
 
@@ -136,6 +141,37 @@ def register_route_backend_group_settings(bp):
     def api_group_case_details_update(group_id):
         """Change the case details sent with ``revision``, for the owner or an admin."""
         return no_store(*update_case_details(get_current_user_id(), group_id))
+
+    @bp.route('/api/groups/<group_id>/agreement', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_settings_boundary
+    def api_group_agreement_read(group_id):
+        """Read the group's workspace agreement and whether the caller accepted it, for any member."""
+        reject_request_body()
+        return no_store(*read_workspace_agreement(get_current_user_id(), group_id))
+
+    @bp.route('/api/groups/<group_id>/agreement', methods=['PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_settings_boundary
+    def api_group_agreement_update(group_id):
+        """Change ``{revision, enabled?, text?, ask_on?}``, for the owner."""
+        return no_store(*update_workspace_agreement(get_current_user_id(), group_id))
+
+    @bp.route('/api/groups/<group_id>/agreement/accept', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @enabled_required("enable_group_workspaces")
+    @_group_settings_boundary
+    def api_group_agreement_accept(group_id):
+        """Accept the text named by ``{version, text_sha256}``, for the caller only."""
+        return no_store(*accept_workspace_agreement(get_current_user_id(), group_id))
 
     @bp.route('/api/groups/<group_id>/insights/activity', methods=['GET'])
     @swagger_route(security=get_auth_security())

@@ -87,6 +87,7 @@ about a setting still resolves to the same words.
 | Enable Group Workspaces | Lets users form groups that share a document library, prompts and agents. Gates everything else in the section. | On | `enable_group_workspaces`; capability toggle |
 | Allow Users to Create Groups | Off freezes the group list without disabling existing groups, and overrides the role requirement below. | On | `enable_group_creation`; the classic page renders this inverted, as "Disable Group Creation" |
 | Require CreateGroups App Role | Narrows group creation to holders of the `CreateGroups` role. | Off | `require_member_of_create_group` |
+| Workspace agreements | Lets a group's Owner write an agreement that members accept before they use the group. Off stops asking and keeps the texts and acceptances. Legal workspaces always have one. | Off | `enable_group_workspace_agreements` |
 | Require Owner to Manage Group Agents, Actions and Workflows | Restricts changing a group's agents, actions and workflows to the Owner; Admins keep read access. | Off | `require_owner_for_group_agent_management` |
 | Enable Public Workspaces | Adds a workspace type signed-in app users can read without being a member. | Off | `enable_public_workspaces`; capability toggle |
 | End-user display name | Renames the type for end users only, up to 32 characters. Admin settings keep saying Public Workspace. | Empty | `public_workspace_display_name` |

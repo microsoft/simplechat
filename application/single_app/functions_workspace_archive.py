@@ -70,7 +70,7 @@ ITEM_KINDS = (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY, KIND_DOCUMENT, KI
 NOT_INCLUDED = (
     'activity_log', 'agent_and_action_configuration', 'approvals', 'chat_attachment_files',
     'conversation_access_records', 'documents_shared_from_other_groups', 'extracted_text', 'membership_history',
-    'readable_transcripts', 'workflow_definitions', 'workflow_run_steps',
+    'readable_transcripts', 'workflow_definitions', 'workflow_run_steps', 'workspace_agreement_acceptances',
 )
 NOTE_GROUP_WAS_WRITABLE = 'group_was_writable_while_building'
 NOTE_PAST_CONVERSATIONS_FAILED = 'some_past_conversations_could_not_be_read'
@@ -89,7 +89,7 @@ MAX_FAILURES_IN_A_ROW = 10
 GROUP_FIELDS = (
     'id', 'name', 'description', 'status', 'statusHistory', 'lifecycle', 'retention_policy',
     'disable_file_downloads', 'createdDate', 'modifiedDate', 'workspace_type',
-    'case_details',
+    'case_details', 'workspace_agreement',
 )
 MEMBER_FIELDS = ('owner', 'admins', 'documentManagers', 'users', 'pendingUsers')
 # Derived from the fact's text, and large.

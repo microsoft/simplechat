@@ -23,6 +23,7 @@ from collaboration_models import (
 )
 from config import cosmos_collaboration_conversations_container, cosmos_collaboration_user_state_container
 from functions_group import assert_group_role, check_group_status_allows_operation, find_group_by_id
+from functions_workspace_agreement import require_workspace_agreement
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
@@ -201,6 +202,7 @@ def assert_user_can_view_collaboration_conversation(user_id, conversation_doc, a
             user_id,
             group_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+            agreement='open',
         )
         allowed, reason = check_group_status_allows_operation(group_doc, 'view')
         if not allowed:
@@ -260,6 +262,7 @@ def assert_user_can_participate_in_collaboration_conversation(user_id, conversat
         allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
         if not allowed:
             raise PublicPermissionError(reason)
+        require_workspace_agreement(group_doc, user_id, 'chat')
 
     return access_context
 

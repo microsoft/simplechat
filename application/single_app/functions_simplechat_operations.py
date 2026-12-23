@@ -103,6 +103,7 @@ from functions_group import (
     get_user_groups,
     get_user_role_in_group,
     require_active_group,
+    require_group_agreement,
 )
 from functions_notifications import create_notification, delete_notifications_by_metadata
 from functions_orchestration_execution_policy import (
@@ -388,6 +389,7 @@ def _authorize_fork_conversation_context(
                     user_id,
                     context_id,
                     allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
+                    agreement='chat',
                 )
             except (LookupError, PermissionError) as access_error:
                 raise ConversationForkConflictError(
@@ -1003,6 +1005,7 @@ def create_personal_conversation_for_current_user(
         allowed, reason = check_group_status_allows_operation(group_doc, "chat")
         if not allowed:
             raise PublicPermissionError(reason)
+        require_group_agreement(current_user["userId"], group_doc["id"], "chat")
     conversation_item = {
         "id": conversation_id,
         "user_id": current_user["userId"],
@@ -1915,6 +1918,7 @@ def create_group_collaboration_conversation_for_current_user(
     allowed, reason = check_group_status_allows_operation(group_doc, "chat")
     if not allowed:
         raise PublicPermissionError(reason)
+    require_group_agreement(current_user_info["userId"], group_doc["id"], "chat")
 
     conversation_doc, _ = create_group_collaboration_conversation_record(
         title=str(title or "").strip(),
@@ -3752,6 +3756,7 @@ def _resolve_group_upload_target_for_current_user(
     allowed, reason = check_group_status_allows_operation(group_doc, "upload")
     if not allowed:
         raise PublicPermissionError(reason)
+    require_group_agreement(current_user_id, normalized_group_id, "upload")
 
     try:
         assert_group_role(

@@ -145,7 +145,9 @@ from functions_orchestration_context import (
     validate_clarification_answers,
     validate_conversation_snapshot,
 )
+from functions_group import agreed_request_groups
 from functions_image_references import ImageReferenceError
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 import functions_conversation_reference_runtime as _conversation_reference_runtime
 from functions_conversation_references import ConversationReferenceError
 from functions_person_wait import build_person_wait
@@ -4888,6 +4890,9 @@ def register_route_backend_orchestration(bp):
 
         try:
             seeds = resolve_seeds(data)
+            seeds['active_group_ids'] = agreed_request_groups(data, seeds['active_group_ids'], user_id)
+        except WorkspaceAgreementError as exc:
+            return jsonify(exc.payload()), exc.status_code
         except ModelCatalogError as exc:
             return jsonify({'error': exc.public_message, 'field': exc.field}), 400
         except ImageReferenceError as exc:
