@@ -100,6 +100,7 @@ With the shared map server source, the agent has these functions instead of `cre
 | `update_map_feature`, `retract_map_feature` | Corrects or retracts one feature. A retracted feature stays in the map's history. |
 | `get_map_summary` | Phases, counts and recent changes, so the agent can see what's already there. |
 | `show_map` | Points the conversation at the map, optionally as it stood at an earlier version. |
+| `export_map` | Saves the map, or chosen phases of it, as a GeoJSON or KML file in the conversation. From 1.0.435. |
 
 A map belongs to the conversation's scope: the person's own, or the group's in a group conversation, where Owners,
 Admins and Document Managers can change it and other members can view it.
@@ -121,6 +122,9 @@ conversation header opens it too. The classic chat opens the map on a page of it
 From **1.0.388**, **Download** on the map saves its places, routes and areas as **GeoJSON**, for GIS tools, or **KML**, for
 Google Earth. The file holds the version and the phases on screen, so replay the timeline or hide a phase first to choose
 what goes in. It leaves out imagery, photos and the names of the people who added places, and it says what it left out.
+
+From **1.0.435**, you can also ask for the file: "Map the inspection sites and give me the map as KML". The agent saves the
+map as it stands then, and the file is listed under the answer. Someone who may only view the map can ask for it too.
 
 A map that belongs to one reply has **Download GeoJSON** below it.
 

@@ -171,6 +171,7 @@ from functions_model_capabilities import resolve_model_token_budget
 from functions_model_catalog import ModelCatalogError
 from functions_orchestration_approval import approval_run_id
 from functions_orchestration_approval_items import approval_delivery, approval_functions, held_by_step
+from functions_published_files import published_by_step, published_file_delivery
 from functions_orchestration_correction import larger_reply_budget
 from functions_orchestration_planning import settle_planning_attempt
 from functions_orchestration_field_requests import (
@@ -2076,6 +2077,7 @@ class HarnessExecution:
         prepared, citations, reader = "", [], None
         evidence_status = None
         assets, charts, held, workflow_result_contexts = {}, {}, None, []
+        saved_files = None
         m365_records, external_citations = [], []
         if error is None:
             try:
@@ -2106,13 +2108,17 @@ class HarnessExecution:
                         assets = generated_image_assets(self.context.task_results, self._read_image_asset)
                         charts = gathered_charts(self.record["plan"], self.context.task_results, self._read_gathered_value)
                         held = held_by_step(self.record["plan"], self.context.task_results, self._read_gathered_value)
+                        saved_files = published_by_step(
+                            self.record["plan"], self.context.task_results, self._read_gathered_value,
+                            self.record["conversation_id"],
+                        )
                         m365_records = self._gathered_m365_records()
                         external_citations = self._gathered_external_citations(include_memory=bool(prepared))
             except Exception as exc:
                 self._raise_delivery_infrastructure_failure(exc)
                 _log_failure("Execution context could not be reauthorized.", self.record, exc)
                 error, prepared, citations, assets, charts, workflow_result_contexts = exc, "", [], {}, {}, []
-                m365_records, external_citations = [], []
+                m365_records, external_citations, saved_files = [], [], None
                 evidence_status = None
         if error is not None:
             failure = _failure(error)
@@ -2197,6 +2203,11 @@ class HarnessExecution:
             )
             if held is not None and status != "waiting" else []
         )
+        # The files the plan promised from an action, and whether its function saved each (from 1.0.435).
+        file_states = (
+            published_file_delivery(self.record["plan"], statuses, saved_files)
+            if saved_files is not None and status != "waiting" else []
+        )
         # The reason decides the outcome here; the saved and published states keep their shape.
         visual_states = [
             {name: value for name, value in state.items() if name != "reason"} for state in visual_states
@@ -2215,8 +2226,8 @@ class HarnessExecution:
             # Deterministic, model-free: what the user asked for and did not receive.
             notes = delivery_notes(
                 self.record["plan"], statuses,
-                file_steps_with_outputs={output["step_id"] for output in outputs},
-                visual_states=[*visual_states, *approval_states],
+                file_steps_with_outputs={output["step_id"] for output in outputs} | set(saved_files or ()),
+                visual_states=[*visual_states, *approval_states, *file_states],
                 file_outputs=outputs,
             )
             if notes:
@@ -2532,6 +2543,10 @@ class HarnessExecution:
                 current, user_id=self.record["user_id"], message_id=message_id,
                 load_result=self.services.results.store.load_orchestration,
             )
+        action_files = [card for cards in (saved_files or {}).values() for card in cards]
+        if action_files and error is None and not output_check.blocked:
+            # Read, listed and copied as every other generated file of a reply is.
+            metadata["generated_analysis_artifacts"] = action_files
         if current.get("m365_pending_action_ids"):
             metadata["m365_pending_action_ids"] = list(current["m365_pending_action_ids"])
         thread = self._regeneration_thread()

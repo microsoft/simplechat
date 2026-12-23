@@ -69,6 +69,7 @@ from functions_orchestration_failures import (
     RECORDS_COLUMNS_NOT_FILLED, RECORDS_ENUMERATION_DIFFERS, observation_subject,
 )
 from functions_orchestration_memory import OrchestrationMemoryError
+from functions_published_files import published_files, published_outputs
 from functions_orchestration_registry import (
     CAPABILITY_COMPOSE,
     CAPABILITY_GENERATE_IMAGE,
@@ -849,6 +850,11 @@ def _run_files(context):
     if not isinstance(files, list):
         files = getattr(context, 'artifacts', None)
     return list(files) if isinstance(files, list) else []
+
+
+def _made_files(context, inputs):
+    """The run's files so far, and those the actions behind this step's inputs saved (from 1.0.435)."""
+    return [*_run_files(context), *published_files(entry['value'] for entry in inputs.values())]
 
 
 def _plan_step_state(entry, step, context):
@@ -1997,7 +2003,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         messages.extend(
             {'role': 'system', 'content': guidance}
             for guidance in compose_deliverable_guidance(
-                step, images, workflow_proposals, files=_run_files(context),
+                step, images, workflow_proposals, files=_made_files(context, inputs),
             )
         )
         # Visual guidance precedes saved memory, so memory (which it defers to) is read last.
@@ -2628,7 +2634,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                     })
 
             deliverable_guidance = compose_deliverable_guidance(
-                step, images, workflow_proposals, files=_run_files(context),
+                step, images, workflow_proposals, files=_made_files(context, inputs),
             )
             visual_guidance = build_answer_visual_guidance(visuals, has_existing_charts=bool(charts))
             completeness_generation_policy = ' '.join(part for part in (
@@ -2720,7 +2726,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # which the record names as the pieces they are (from 1.0.83).
                 delivered=_delivered_outputs(
                     context, images=images, charts=_input_charts(inputs),
-                    held=held_outputs(entry['value'] for entry in inputs.values()), step=step,
+                    held=[
+                        *held_outputs(entry['value'] for entry in inputs.values()),
+                        *published_outputs(entry['value'] for entry in inputs.values()),
+                    ], step=step,
                 ),
                 run_record=_run_record(step, context, pieces=_input_pieces(step, model_inputs)),
                 results=tuple(model_inputs),

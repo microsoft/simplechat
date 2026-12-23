@@ -2,7 +2,7 @@
 # test_azure_maps_location_services.py
 """
 Functional test for the Azure Maps action's location lookups.
-Version: 1.0.346
+Version: 1.0.435
 Implemented in: 1.0.346
 
 This test ensures that place, address, nearby, route, reachable area and time zone lookups build the
@@ -479,6 +479,7 @@ def test_nothing_a_person_looks_up_reaches_a_log():
 def test_switches_decide_which_functions_an_action_has():
     shared_names = [
         "open_map", "start_phase", "add_to_map", "update_map_feature", "retract_map_feature", "get_map_summary", "show_map",
+        "export_map",
     ]
     with app_modules() as state:
         def names(**options):

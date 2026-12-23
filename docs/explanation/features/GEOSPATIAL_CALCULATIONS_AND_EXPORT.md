@@ -5,15 +5,13 @@
 A built-in action type that computes distances, areas, buffers and overlaps in code, so an answer never states a number the
 model worked out from coordinates.
 
-- **Implemented in version:** 1.0.386; map export in 1.0.388
+- **Implemented in version:** 1.0.386; map export in 1.0.388; files saved by an agent in 1.0.435
 - **Issue:** microsoft/simplechat#2273, part of microsoft/simplechat#2264
 - **Dependencies:** `shapely` 2.2.0 (new) and `pyproj` 3.8.0 (from vector file support). No GDAL.
 - **On by default:** `enable_geospatial_action`. It makes no outbound call.
 
-This version holds the action type and its five calculations on shapes given in a call. Three parts of #2273 follow in their
-own changes: reading the features of an uploaded file, data layers on a map, and a function that lets an agent save an export. The
-file functions will need **Enhanced Citations**, because that is the only setting under which the original of an upload is
-kept.
+It works on shapes given in a call. Reading the features of an uploaded file and drawing data layers on a map are separate
+changes of #2273.
 
 ## Where a number comes from
 
@@ -36,7 +34,7 @@ flowchart TB
 | --- | --- |
 | `geospatial_settings.py` | The switch, the vertex limit and what a saved action holds |
 | `functions_geospatial_operations.py` | The calculations. No storage, no request |
-| `semantic_kernel_plugins/geospatial_plugin.py` | The five functions, all read-only |
+| `semantic_kernel_plugins/geospatial_plugin.py` | The five calculations, which only read, and `create_geojson_file` |
 | `static/json/schemas/geospatial.definition.json` | `NoAuth` only |
 | `route_backend_plugins.py` | Defaults on save; the type cannot be created while turned off |
 | `functions_action_catalog.py`, `semantic_kernel_loader.py` | A turned-off action is neither offered to a plan nor loaded |
@@ -116,6 +114,46 @@ flowchart LR
 | `functions_shared_maps.py`, `route_backend_shared_maps.py` | The client and the download route |
 | `MapDownloadMenu.tsx`, `mapDownload.ts`, `shared-map-viewer.js`, `chat-inline-maps.js` | The menus and the inline download |
 
+## Files an agent saves
+
+From 1.0.435 an agent can save a map file itself: `create_geojson_file` on a Geospatial action, and `export_map` on an Azure
+Maps action that uses the shared map server.
+
+```mermaid
+flowchart TB
+    Step["Action or agent step<br/>may not save files"] --> Call{"Is the function declared<br/>in PUBLISHED_FILE_FORMATS?"}
+    Call -- "No" --> Refuse["Refused"]
+    Call -- "Yes, in that format" --> Save["save_action_file<br/>one file, this step only"]
+    Save --> Store["Conversation's generated files"]
+    Save --> Record["Record kept with<br/>the step's result"]
+    Record --> Told["Answer step is told<br/>the file is made"]
+    Record --> Card["File card under the answer"]
+    Record --> Missing["Promised but not recorded:<br/>the answer says so"]
+```
+
+- **The permission belongs to the function.** A plugin lists its publishing functions and their formats. An orchestrated step
+  still refuses every other way of saving a file, including the other tools of the same agent. The permission covers one
+  save, for the step's own person and conversation.
+- **A plan can promise the file.** The planner is told which actions save which format, only where the person has one. A
+  GeoJSON or KML file deliverable is accepted from an `action_invoke` step that uses such an action, and from no other step.
+  An agent step may save a file, but a plan cannot promise one from it.
+- **What was saved is read from the save's own record**, never from text. The record is kept with the step's result, so a
+  retry that uses the step again still lists the file. A file from an attempt that failed is not listed.
+- **A repeated step gives the same file.** The file's address comes from the run, the step, the format, the name and the
+  content. For an export the map, version and phases stand for the content, because an export states when it was made.
+- The answer lists the file in `generated_analysis_artifacts`, as it does other generated files, so the file card, the saved
+  history and a workflow's results show it without a reader of their own. A direct chat and a workflow's agent list it the
+  same way.
+- A file is saved as given: nothing is repaired, and a coordinate system other than WGS 84 is refused.
+
+| File | Role |
+| --- | --- |
+| `functions_published_files.py` | Which functions save files, and what a saved file's record holds |
+| `functions_action_files.py` | `save_action_file`, the one place a plugin saves a file |
+| `functions_orchestration_execution_policy.py` | The step's permission: `StepPublications`, `publisher_file_scope` |
+| `functions_orchestration_deliverables.py` | What the planner is told, and what a plan may promise |
+| `functions_shared_map_action.py` | `export_map` |
+
 ## Usage
 
 See the [action reference]({{ '/reference/actions/geospatial/' | relative_url }}).
@@ -130,11 +168,13 @@ never has to copy a buffer's coordinates from one call into the next.
 - `functional_tests/test_geospatial_plugin.py`: the functions, logging, registration and the switch
 - `ui_tests/test_workspace_geospatial_action_modal.py`: the classic wizard
 - `functional_tests/test_shared_map_export.py`: both formats, earlier versions, hostile text, access and refusals
+- `functional_tests/test_action_published_files.py`: who may save, what a plan may promise, repeats, and what the answer lists
 - `functional_tests/test_v2_map_download_logic.mjs`: an inline map gives the same file in both chats
 - `ui_tests/test_shared_map_download.py`: both menus in a browser
 
 ### Known limitations
 
+- A file an agent saved cannot be drawn on a map as a data layer yet.
 - The map server keeps a polygon's outer ring only, so an exported area has no holes.
 - A ring is taken as its smaller side, so a shape larger than half the Earth is measured wrongly.
 - Datum changes use the best transformation that needs no grid file. Its accuracy is stated when PROJ states one.

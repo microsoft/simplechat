@@ -117,6 +117,7 @@ from functions_message_image_revisions import (
     read_image_revisions, remove_image_revisions, resolve_current_revision, revision_blob_location,
 )
 from functions_orchestration_deliverables import generated_image_block
+from functions_published_files import files_from_citations
 from functions_chart_operations import append_proactive_chart_guidance
 from functions_collaboration import (
     create_collaboration_message_notifications,
@@ -7060,6 +7061,12 @@ def _create_assistant_message(conversation, workflow, result, trigger_source, ru
         if descriptor and descriptor not in saved_analyses:
             saved_analyses.append(descriptor)
     raw_agent_citations = list(result.get('agent_citations') or [])
+    # The files the agent's actions saved (from 1.0.435), unless the result lists them already.
+    listed_files = {item.get('artifact_message_id') for item in generated_analysis_artifacts if isinstance(item, dict)}
+    generated_analysis_artifacts.extend(
+        card for card in files_from_citations(raw_agent_citations, conversation.get('id'))
+        if card['artifact_message_id'] not in listed_files
+    )
     xsd_generation_contract = result.get('_xsd_generation_contract')
     generated_file_output = None
     # A merge task's merged file is its output; its instructions never ask for a second file.

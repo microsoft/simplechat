@@ -87,6 +87,7 @@ from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, InputBinding, ResultContractError, output_name,
 )
 from functions_orchestration_visuals import collect_run_charts, place_chart_blocks
+from functions_published_files import PUBLISHED_FORMATS, publishing_action_refs
 
 
 KIND_ANSWER = 'answer'
@@ -400,6 +401,11 @@ def build_deliverable_availability(
         else:
             record['status'] = 'available'
         formats[entry['format_id']] = record
+    # Formats an action of this caller saves itself (from 1.0.435), such as a map file. Described only
+    # where there is such an action; otherwise the planner is told exactly what it was before.
+    action_files = publishing_action_refs(actions) if CAPABILITY_ACTION_INVOKE in available else {}
+    for file_format, action_refs in action_files.items():
+        formats[file_format] = _available(produced_by=[CAPABILITY_ACTION_INVOKE], action_refs=action_refs)
     compose = CAPABILITY_COMPOSE in available
     images_enabled = bool(settings.get('enable_image_generation'))
     explicit_images = _available(
@@ -417,8 +423,9 @@ def build_deliverable_availability(
         if capability_id in available
     ]
     facts = [
-        ('Only render_file creates a downloadable file. Text, CSV, or Markdown written into the chat '
-        'answer is not a file.'),
+        ('Only render_file' + (
+            ', or an action_invoke step whose action saves that format itself,' if action_files else ''
+        ) + ' creates a downloadable file. Text, CSV, or Markdown written into the chat answer is not a file.'),
         ('web_search, url_fetch, and deep_research return text and links only. They cannot retrieve, '
         'download, or embed existing images or photographs.'),
     ]
@@ -487,6 +494,13 @@ def build_deliverable_availability(
         if CAPABILITY_TABULAR_MERGE in available and CAPABILITY_DOCUMENT_MERGE in available:
             # Only when the plan could deliver either layout is it worth asking which one.
             facts.append(MERGE_LAYOUT_FACT)
+    if action_files:
+        recipes.append({'for': f'{" or ".join(_format_label(item) for item in action_files)}', 'steps': (
+            'one action_invoke step per file whose action_ref that format lists, whose task says to save '
+            'the file and in which format, and which delivers the file deliverable; bind its "prepared" '
+            'output to the compose step that is the final_response. render_file cannot make these formats, '
+            'and the content written as text is not the file. The file is listed after the answer.'
+        )})
     if explicit_images['status'] == 'available':
         facts.extend([
             ('generate_image follows the visual style the user asks for, including photorealistic '
@@ -520,8 +534,9 @@ def build_deliverable_availability(
             _compose_reason(unavailable),
         ),
         KIND_FILE: {
-            **(_available() if rendering else _unavailable(file_reason)),
-            'produced_by': [CAPABILITY_RENDER_FILE], 'formats': formats,
+            **(_available() if rendering or action_files else _unavailable(file_reason)),
+            'produced_by': [CAPABILITY_RENDER_FILE, *([CAPABILITY_ACTION_INVOKE] if action_files else [])],
+            'formats': formats,
         },
         KIND_IMAGE: {'explicit': explicit_images, 'suggested': suggested_images},
         KIND_CHART: _available(produced_by=chart_producers) if chart_producers else _unavailable(
@@ -908,6 +923,19 @@ def _holding_refs(availability, item):
     return (availability.get(KIND_APPROVAL_ITEM) or {}).get(item, {}).get('action_refs') or []
 
 
+def _saving_refs(availability, file_format):
+    """The actions the server truth says save this format, or None where there is no truth (a saved plan)."""
+    if availability is None:
+        return None
+    return availability[KIND_FILE]['formats'].get(file_format, {}).get('action_refs') or []
+
+
+def _saves_file(step, refs):
+    return step['capability_id'] == CAPABILITY_ACTION_INVOKE and (
+        refs is None or (step.get('arguments') or {}).get('action_ref') in refs
+    )
+
+
 def _check_producer(step, deliverable, final_step, availability=None):
     """Raise unless this step's capability can produce the deliverable's kind and format."""
     kind, capability = deliverable['kind'], step['capability_id']
@@ -927,6 +955,19 @@ def _check_producer(step, deliverable, final_step, availability=None):
                     f'Step "{step_id}" makes {output.get("output_format")}, but {_label(deliverable)} is '
                     f'{deliverable["format"]}. The output_format must match.', rule='file_format_mismatch',
                 )
+    elif kind == KIND_FILE and _saves_file(step, _saving_refs(availability, deliverable['format'])):
+        # The action saves the file itself; whether it did is read from its result (functions_published_files).
+        if availability is None and deliverable['format'] not in PUBLISHED_FORMATS:
+            raise DeliverableError(
+                f'Step "{step_id}" cannot deliver {_label(deliverable)}: no action saves that format.',
+                rule='file_producer_mismatch',
+            )
+    elif kind == KIND_FILE and _saving_refs(availability, deliverable['format']):
+        raise DeliverableError(
+            f'Step "{step_id}" cannot deliver {_label(deliverable)}: only an action_invoke step whose '
+            f'action_ref is one of {", ".join(_saving_refs(availability, deliverable["format"]))} saves '
+            'that format.', rule='file_producer_mismatch',
+        )
     elif kind == KIND_FILE:
         if capability != CAPABILITY_RENDER_FILE:
             raise DeliverableError(
@@ -999,7 +1040,8 @@ def _link_unambiguous(deliverables, steps, final_step, availability=None):
     ``delivers`` belongs to the only planned file deliverable of its exact format, an image
     step to the plan's only explicit image deliverable, and a workflow_propose step to the
     plan's only planned workflow deliverable. The only planned email, or invite, for approval
-    belongs to the only step whose action holds one.
+    belongs to the only step whose action holds one, and the only planned map file of a format to the
+    only step whose action saves that format.
     """
     planned = [deliverable for deliverable in deliverables if deliverable['status'] == STATUS_PLANNED]
     claimed = {identifier for step in steps for identifier in step['delivers']}
@@ -1020,6 +1062,15 @@ def _link_unambiguous(deliverables, steps, final_step, availability=None):
         ]
         if len(wanted) == 1 and wanted[0]['id'] not in claimed:
             makers = [step for step in steps if _holds_for_approval(step, _holding_refs(availability, item))]
+            if len(makers) == 1:
+                makers[0]['delivers'].append(wanted[0]['id'])
+    for file_format in PUBLISHED_FORMATS if availability is not None else ():
+        wanted = [
+            deliverable for deliverable in planned
+            if deliverable['kind'] == KIND_FILE and deliverable['format'] == file_format
+        ]
+        if len(wanted) == 1 and wanted[0]['id'] not in claimed:
+            makers = [step for step in steps if _saves_file(step, _saving_refs(availability, file_format))]
             if len(makers) == 1:
                 makers[0]['delivers'].append(wanted[0]['id'])
     for step in steps:
@@ -1418,6 +1469,7 @@ def _format_label(value):
         'docx': 'Word document (.docx)', 'pdf': 'PDF', 'pptx': 'PowerPoint deck (.pptx)',
         'xlsx': 'Excel workbook (.xlsx)', 'csv': 'CSV file', 'md': 'Markdown file',
         'txt': 'text file', 'json': 'JSON file', 'yaml': 'YAML file', 'xml': 'XML file',
+        'geojson': 'GeoJSON file', 'kml': 'KML file',
     }.get(value, f'{value} file')
 
 

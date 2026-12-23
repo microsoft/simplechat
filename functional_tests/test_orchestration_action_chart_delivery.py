@@ -188,6 +188,8 @@ def _enable_action(harness, monkeypatch, *, with_chart=True):
         if result.get("operation_receipts"):
             # As functions_orchestration_result_runtime.retain_gather_result keeps them.
             prepared["operation_receipts"] = result["operation_receipts"]
+        if result.get("published_files"):
+            prepared["published_files"] = result["published_files"]
         return context.result_service.persist_task_result(
             producer=context.result_producer(step), role="gather", status="complete",
             outputs=[results.NamedOutput("prepared", "structured-v1", prepared, complete)],

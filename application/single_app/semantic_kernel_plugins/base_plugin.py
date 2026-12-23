@@ -9,6 +9,10 @@ class BasePlugin(ABC):
     # names its reads here. A function is listed only after it has been read and found to send,
     # create, change or delete nothing; one that is not listed is treated as able to write.
     READ_ONLY_FUNCTIONS = frozenset()
+    # The functions of this plugin that save a file in the conversation, and each one's formats (from
+    # 1.0.435): ``{"create_geojson_file": ("geojson",)}``. An orchestrated step lets no other function
+    # save one. The known functions are listed in ``functions_published_files``.
+    PUBLISHED_FILE_FORMATS: Dict[str, Any] = {}
 
     def call_only_reads(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> bool:
         """Whether a call of this function with these arguments can only read.

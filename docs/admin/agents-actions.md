@@ -343,7 +343,8 @@ Values outside the range are clamped on save rather than rejected.
 ### Geospatial {#geospatial-card}
 
 Since **1.0.386**, agents can compute distances, areas, buffers and overlaps, and
-convert coordinates between systems. The work is done inside SimpleChat and
+convert coordinates between systems. Since **1.0.435** they can also save shapes
+as a GeoJSON file in the conversation. The work is done inside SimpleChat and
 nothing is sent to another service. See the
 [action reference]({{ '/reference/actions/geospatial/' | relative_url }}) for what
 agents can do.

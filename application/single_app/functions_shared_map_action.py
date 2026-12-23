@@ -19,6 +19,7 @@ from flask import g, has_request_context
 from semantic_kernel.functions import kernel_function
 
 from agent_execution_context import current_agent_execution
+from functions_action_files import ActionFileError, action_file_name, save_action_file
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info
 from functions_document_usage import USE_KIND_SHOWN
@@ -32,6 +33,7 @@ from functions_map_artifacts import (
     note_map_shown,
     record_map_use,
 )
+from functions_published_files import GENERATED_FILE_KEY, PUBLISHING_FUNCTIONS
 from functions_shared_maps import (
     SHARED_MAP_CHANGE_RENDER_TYPE,
     MapActor,
@@ -51,6 +53,7 @@ SHARED_MAP_FUNCTION_NAMES = (
     "retract_map_feature",
     "get_map_summary",
     "show_map",
+    "export_map",
 )
 # The map server takes up to 40 features per call by default; larger sets are sent in parts.
 FEATURES_PER_CALL = 40
@@ -223,6 +226,8 @@ class SharedMapActionFunctions:
             return result
         except SharedMapError as exc:
             return {"success": False, "error": exc.message, "error_type": exc.code}
+        except ActionFileError as exc:
+            return {"success": False, "error": exc.public_message, "error_type": "file_not_saved"}
         except Exception as exc:
             log_event(
                 "[SHARED_MAPS] A shared map function failed.",
@@ -578,3 +583,46 @@ class SharedMapActionFunctions:
             return result
 
         return self._run("show_map", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Save the shared map as a file the person can download and open in mapping software. file_format is "
+            "geojson or kml. Leave map_id empty for this conversation's map. phases limits it to phase IDs such as "
+            "P1,P2; leave it empty for the whole map. The file holds the map's points, paths and areas with their "
+            "details, not its imagery layers, photos or background map. It is listed with the answer: do not write a "
+            "link to it. Call it once for each format wanted, after the map is finished."
+        )
+    )
+    def export_map(self, file_format: str = "geojson", phases: str = "", map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            wanted = str(file_format or "").strip().lower().lstrip(".")
+            if wanted not in PUBLISHING_FUNCTIONS["export_map"]:
+                raise SharedMapError(400, "invalid_request", "file_format must be geojson or kml.")
+            client = self._shared_map_client()
+            actor = self._shared_map_actor()
+            target, access = self._resolve_map(client, actor, map_id)
+            details = self._map_details(client, access, target)
+            version = int(details.get("version") or 1)
+            chosen = ",".join(part.strip() for part in str(phases or "").split(",") if part.strip())
+            # The version and title this person may see, as the Download menu's export gives them.
+            name, content = client.export(
+                access.actor, target, wanted, as_of_version=version, phases=chosen,
+                title="" if access.live else access.frozen_title,
+            )
+            title = str(details.get("title") or "")
+            card = save_action_file(
+                self, "export_map", file_name=action_file_name(name, wanted, "map"), content=content,
+                file_format=wanted, user_id=access.actor.user_id, conversation_id=actor.conversation_id,
+                summary=f"Version {version} of the map, without its layers or photos",
+                # The file states when it was made, so its bytes differ each time.
+                identity=f"{target}:{version}:{chosen}",
+            )
+            return {
+                "file_name": card["file_name"], "title": title, "version": version,
+                "summary": f"Saved \"{title}\" at version {version} as {card['file_name']}.",
+                "left_out": "Imagery layers, photos and the background map are not in the file.",
+                GENERATED_FILE_KEY: card,
+            }
+
+        return self._run("export_map", run)

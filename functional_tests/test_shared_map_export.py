@@ -2,12 +2,13 @@
 # test_shared_map_export.py
 """
 Functional test for downloading a shared map as GeoJSON or KML.
-Version: 1.0.388
+Version: 1.0.435
 Implemented in: 1.0.388
 
 This test ensures that a map exports as valid GeoJSON and KML at its current and earlier versions, that a
 file says what it leaves out, that text from an agent stays text in every tool, that nobody's name is in
-a file, and that SimpleChat's route lets a person download only what they can open.
+a file, that SimpleChat's route lets a person download only what they can open, and that an agent's
+export_map saves the same file in the conversation.
 """
 
 import importlib
@@ -230,7 +231,7 @@ def site(monkeypatch):
         app.register_blueprint(blueprint)
         routes.MapServerClient = modules.functions_map_artifacts.MapServerClient
         yield SimpleNamespace(
-            http=app.test_client(), modules=modules, routes=routes,
+            http=app.test_client(), modules=modules, routes=routes, action=action,
             url=f"/api/shared-maps/{opened['shared_map']['map_id']}/export",
         )
         sys.modules.pop("route_backend_shared_maps", None)
@@ -244,6 +245,36 @@ def test_a_person_downloads_a_map_they_can_open(site):
     assert [item["properties"]["label"] for item in response.get_json(force=True)["features"]] == ["Stop 0", "Stop 1"]
     kml = site.http.get(site.url, query_string={"conversation_id": PERSONAL_CONVERSATION, "format": "kml", "as_of_version": 1})
     assert kml.mimetype == "application/vnd.google-earth.kml+xml" and b"<Placemark>" not in kml.data
+
+
+def test_an_agent_saves_the_map_as_a_file_in_the_conversation(site, monkeypatch):
+    functions = site.modules.functions_shared_map_action
+    saved = []
+
+    def save(action, function, **options):
+        saved.append((function, options))
+        return {"file_name": options["file_name"], "artifact_message_id": "file-1"}
+
+    monkeypatch.setattr(functions, "save_action_file", save)
+    result = site.action.export_map(file_format="KML", phases=" P1 ")
+    assert result["success"] is True, result
+    assert (result["file_name"], result["version"]) == ("Harbour-survey-v2.kml", 2)
+    assert result["generated_file"]["artifact_message_id"] == "file-1" and "layers" in result["left_out"]
+    function, options = saved[0]
+    assert function == "export_map" and options["content"].startswith(b"<?xml")
+    assert (options["user_id"], options["conversation_id"]) == ("user-1", PERSONAL_CONVERSATION)
+    # The same version is the same file, though the export states when it was made.
+    site.action.export_map(file_format="kml", phases="P1")
+    assert saved[1][1]["identity"] == options["identity"]
+    site.action.add_to_map(features_json=json.dumps(points(3)))
+    site.action.export_map(file_format="kml", phases="P1")
+    assert saved[2][1]["identity"] != options["identity"]
+
+    assert site.action.export_map(file_format="shp")["error_type"] == "invalid_request"
+    monkeypatch.setattr(functions, "save_action_file", lambda *args, **kwargs: (_ for _ in ()).throw(
+        functions.ActionFileError("This step may not save a file.")
+    ))
+    assert site.action.export_map()["error"] == "This step may not save a file."
 
 
 def test_the_route_refuses_what_it_cannot_check(site):
