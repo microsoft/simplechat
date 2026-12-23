@@ -7,6 +7,7 @@ import time
 from copy import deepcopy
 
 from functions_claim_check import (
+    ABSENCE_NOT_CHECKED_FIELDS,
     ACTOR_ANSWER,
     AWAITED_CLAIM,
     AWAITED_ITEM,
@@ -206,7 +207,7 @@ in the answer and, for a claim the evidence contradicts, what the evidence says.
 finding: state what the evidence supports, or say precisely what it does not establish. Keep
 everything in the answer that no finding names. Never invent facts, call tools, expand the
 task's scope or relax the output contract. Return ONLY the complete answer in the required
-format, without commentary or a report of the changes."""
+format, without commentary or a report of the changes. A finding has a kind. """ + ABSENCE_NOT_CHECKED_FIELDS
 
 
 class CompletenessError(ValueError):
@@ -742,7 +743,7 @@ def public_completeness_report(state):
             {
                 key: item[key]
                 for key in (
-                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences",
+                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "absence_shown", "differences",
                     # What would fill each gap an answer states, and what the reply's note asks
                     # the person for a gap only they can fill (from 1.0.132).
                     "gap_kinds", "gap_deliverables", "person_only_shown",

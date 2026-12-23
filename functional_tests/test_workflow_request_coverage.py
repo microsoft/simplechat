@@ -39,7 +39,7 @@ def _child(outcomes, outcome, **options):
     record = outcomes.request_record(
         outcome, label="Web search", capability_id="web_search", request={"query": SEARCHED["query"]}, **options,
     )
-    failed = outcome != outcomes.CALL_RETURNED
+    failed = outcome not in (outcomes.CALL_RETURNED, outcomes.CALL_NOT_FOUND)
     return {
         "id": "child", "conversation_id": "conversation", "assistant_message_id": "answer",
         "status": "completed", "outcome": "completed", "message_saved": True, "finalization_status": "saved",
@@ -66,7 +66,7 @@ def task_of(initialized_application, monkeypatch):  # noqa: F811
     chat = importlib.import_module("functions_workflow_chat_execution")
     monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
 
-    def check(case, result, *, earlier=(), references=()):
+    def check(case, result, *, earlier=(), references=(), consumed=(), person_only=()):
         model = Model(
             labels={unit: tuple(label) for unit, label in case["labels"].items()}, items=case["items"],
             verdicts=case["verdicts"],
@@ -74,6 +74,8 @@ def task_of(initialized_application, monkeypatch):  # noqa: F811
 
         def create(**kwargs):
             reply = json.loads(model(kwargs["messages"], call_stage(kwargs)))
+            if "person_only" in reply:
+                reply["person_only"] = list(person_only)
             for verdict in (reply.get("verdicts") or {}).values():
                 verdict.update(same_subject=True, link="")
             return SimpleNamespace(
@@ -88,6 +90,7 @@ def task_of(initialized_application, monkeypatch):  # noqa: F811
         }
         task = {"id": "task", "name": "Updates", "type": "instructions", "instructions": case["request"]}
         envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
+        envelope["consumed_inputs"] = list(consumed)
         result, envelope = runner._check_workflow_completeness(
             result, envelope, workflow=workflow, task=task, run_id="run", durable=None, unit_key="task",
             settings={"workflow_completeness_max_corrections": 0}, earlier_tasks=earlier,
@@ -122,7 +125,7 @@ def _gaps(envelope):
 
 
 def test_wf09_a_task_whose_search_returned_nothing_says_so(task_of):
-    envelope, reply = task_of.check(SEARCHED, task_of.child("returned", count=0))
+    envelope, reply = task_of.check(SEARCHED, task_of.child("not_found", count=0))
     assert _findings(envelope) == [] and envelope["task_completeness"]["status"] == "complete"
     # Before: five of five satisfied, no gap named and no line.
     assert _gaps(envelope)
@@ -143,19 +146,75 @@ def test_wf09_a_task_whose_search_was_not_made_is_delivered_with_the_finding(tas
     envelope, reply = task_of.check(SEARCHED, task_of.child(outcome, **options))
     assert _findings(envelope) == ["absence_not_checked"]
     assert envelope["task_completeness"]["delivered_with_gaps"] is True
-    assert "but no source was checked for it" in reply and "- Not checked. Web search" in reply and line in reply
+    assert reply.count("no search, read or call made for this answer completed") == 1
+    assert "- Not checked. Web search" in reply and line in reply
     assert "Task failed" not in reply and envelope["outputs"]["text"]["value"] == SEARCHED["answer"]
 
 
+EARLIER = [{"task": {"id": "first", "name": "Read"}, "completed": True}]
+
+
 @pytest.mark.parametrize("given", [
-    {"earlier": [{"task": {"id": "first", "name": "Read"}, "completed": True}]},
+    {"earlier": EARLIER, "consumed": [{"task_id": "first"}]},
     {"references": [{"title": "Site log", "text": "columns: id, opened_on"}]},
 ])
-def test_a_task_that_read_anything_else_keeps_its_true_absence(task_of, given):
-    envelope, _reply = task_of.check(
+def test_limit_an_absence_is_not_tied_to_the_input_it_is_about(task_of, given):
+    """A limit of the rule, not a goal. It is about the answer and not each statement, so this false
+    "No updates were found." passes once the task was given any other result, whatever it is about."""
+    envelope, reply = task_of.check(
         SEARCHED, task_of.child("failed", code="provider_rate_limited", message=BUSY), **given,
     )
     assert _findings(envelope) == []
+    assert "- Not checked. Web search" in reply, "the reply still says that the search was not completed"
+
+
+def test_an_earlier_task_this_one_was_not_given_does_not_count(task_of):
+    envelope, _reply = task_of.check(
+        SEARCHED, task_of.child("failed", code="provider_rate_limited", message=BUSY), earlier=EARLIER,
+    )
+    assert _findings(envelope) == ["absence_not_checked"]
+
+
+# What each route gives its check beside the results of its searches: the names it uses.
+CHAT_ONLY = ("conversation_history", "saved_memory", "images", "unavailable_inputs", "user_provided_content")
+TASK_ONLY = ("submitted_task_context", "tool:0", "tool:1")
+
+
+@pytest.mark.parametrize("read, chat, task", [
+    (False, CHAT_ONLY, TASK_ONLY),
+    (True, (*CHAT_ONLY, "existing_workflows"), (*TASK_ONLY, "reference:0")),
+    (True, ("native_audit_contract",), ("hybrid_citations:0",)),
+    (True, ("a_kind_added_later",), ("a_kind_added_later:0",)),
+])
+def test_one_function_decides_what_was_read_on_both_routes(read, chat, task):
+    outcomes = importlib.import_module("functions_call_outcomes")
+    failed = outcomes.answer_input("search", outcomes.request_coverage([
+        outcomes.request_record("failed", label="Web search", code="provider_timeout"),
+    ]))
+    for names in (chat, task):
+        assert bool(outcomes.unchecked_inputs(outcomes.answer_reads([failed], names))) is not read, names
+
+
+def test_limit_text_pasted_in_the_request_is_not_a_result_that_was_read(task_of):
+    """The other direction of the limit: a true statement about pasted text is a finding when the one
+    search beside it failed. The finding is delivered with its note and withholds nothing."""
+    outcomes = importlib.import_module("functions_call_outcomes")
+    assert outcomes.ANSWER_EVIDENCE_READ["user_provided_content"] is False
+    pasted = {**SEARCHED, "request": f"{SEARCHED['request']}\n\nMy draft: the site opens at nine."}
+    envelope, reply = task_of.check(pasted, task_of.child("failed", code="provider_timeout"))
+    assert _findings(envelope) == ["absence_not_checked"]
+    assert envelope["outputs"]["text"]["value"] == SEARCHED["answer"] and reply.startswith("## Updates")
+
+
+def test_what_only_the_person_can_give_is_asked_under_a_tasks_reply(task_of):
+    """Reached in a workflow's reply since its report names the gaps an answer states."""
+    check = importlib.import_module("functions_workflow_answer_check")
+    envelope, reply = task_of.check(
+        SEARCHED, task_of.child("not_found", count=0), person_only=["u1"],
+    )
+    assert _gaps(envelope) and all(gap["gap_kinds"] == ["person_only"] for gap in _gaps(envelope))
+    assert reply.count(check.PERSON_ONLY_HEADING) == 1
+    assert check.PERSON_ONLY_HEADING not in envelope["outputs"]["text"]["value"]
 
 
 def test_wf07_an_agent_tasks_empty_reads_are_stated(task_of):
@@ -195,11 +254,6 @@ def test_the_pages_a_task_names_are_stated_page_by_page(task_of):
     })
     (entry,) = result["answer_inputs"]
     assert (entry["input"], entry["outcome"]) == ("url_access", "failed")
-
-
-def test_only_the_task_writes_the_lines_of_its_chat_run():
-    source = (ROOT / "application/single_app/functions_orchestration_execution.py").read_text(encoding="utf-8")
-    assert 'coverage_lines = "" if self.record.get("workflow_execution") else answer_coverage_note(' in source
 
 
 if __name__ == "__main__":

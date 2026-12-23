@@ -302,7 +302,7 @@ def test_an_action_that_can_act_still_waits_for_confirmation(turn):
 
 
 def test_a_failed_call_beside_one_that_found_nothing_is_stated_with_it(turn):
-    turn.calls = 2
+    turn.calls, turn.arguments = 2, [{"search": SEARCH, "count": "month"}, {"search": SEARCH, "count": "year"}]
     turn.replies = [Reply(500), Reply(404)]
     run = turn.run()
     assert run.rows[0]["status"] == "completed"
@@ -310,6 +310,17 @@ def test_a_failed_call_beside_one_that_found_nothing_is_stated_with_it(turn):
         (1, "failed"), (2, "not_found"),
     ]
     assert "the call failed (HTTP 500)" in turn.compose_calls[0][-1]["content"]
+
+
+def test_a_failed_call_is_made_good_when_the_same_request_is_answered_with_not_found(turn):
+    """One rule on every route (from 1.0.425): the service answered the request that had failed."""
+    turn.calls, turn.replies = 2, [Reply(500), Reply(404)]
+    run = turn.run()
+    assert run.rows[0]["status"] == "completed"
+    failed, answered = run.rows[0]["request_coverage"]["requests"]
+    assert (failed["outcome"], failed["corrected"], answered["outcome"]) == ("failed", True, "not_found")
+    note = importlib.import_module("functions_answer_delivery").answer_coverage_note(run.plan, run.rows)
+    assert "Searched: nothing returned." in note and "Not checked" not in note
 
 
 def test_a_failed_read_beside_returned_data_completes_the_step_and_is_stated(turn):

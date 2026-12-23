@@ -27,6 +27,7 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
+from functions_call_outcomes import value_for_reader
 from functions_operation_journal_context import OPERATION_JOURNAL, current_step_calls
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
@@ -75,7 +76,7 @@ def integration_inputs(step, context):
 
     try:
         readers = resolve_step_inputs(step, context)
-        values = {name: read_complete_input(reader) for name, reader in readers.items()}
+        values = {name: value_for_reader(read_complete_input(reader)) for name, reader in readers.items()}
         if len(canonical_bytes(values)) > MAX_INTEGRATION_INPUT_BYTES:
             raise ResultContractError('result_requires_streaming')
         for reader in readers.values():

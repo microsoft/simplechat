@@ -393,11 +393,11 @@ from functions_task_completeness import (
     ask_for_candidate, candidate_messages, check_and_correct, completeness_policy, public_completeness_report,
 )
 from functions_claim_check import TURN_PIECE
-from functions_call_outcomes import NOT_CHECKED, answer_input, request_coverage
+from functions_call_outcomes import NOT_CHECKED, answer_input, answer_reads, request_coverage
 from functions_web_search_results import review_request_records
 from functions_workflow_answer_check import (
     RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, run_points_to_confirm,
-    answer_reads, task_answer_note, task_run_record,
+    task_answer_note, task_run_record,
 )
 from semantic_kernel_plugins.plugin_invocation_thoughts import register_plugin_invocation_thought_callback
 
@@ -4210,7 +4210,9 @@ def _attach_workflow_url_access_result(execution_result, url_access_context=None
     if source_review_result:
         execution_result['source_review'] = compact_source_review_result_for_metadata(source_review_result)
         execution_result['web_search_citations'] = list(source_review_result.get('citations') or [])
-        pages = request_coverage(review_request_records(source_review_result, research=False))
+        pages = request_coverage(review_request_records(
+            source_review_result, research=False, links_given=True,
+        ))
         if pages:
             # One record for each page the task named: read, or not checked and why.
             execution_result['answer_inputs'] = [
@@ -7742,7 +7744,10 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             contract=contract, evidence=evidence, policy=policy, answer_again=answer_again,
             invoke=invoke, validate=validate, checkpoint=checkpoint, saved_state=saved, recheck=recheck,
             run_record=task_run_record(task, earlier_tasks, reads), results=tuple(reads),
-            gathered=answer_reads(envelope.get('answer_inputs'), evidence, earlier_tasks),
+            # An earlier task counts only when this task was given its result.
+            gathered=answer_reads(envelope.get('answer_inputs'), [
+                *evidence, *(['earlier_tasks'] if envelope.get('consumed_inputs') else []),
+            ]),
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',
                 level=logging.WARNING, extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'error_type': error_type},

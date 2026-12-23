@@ -89,10 +89,6 @@ def workflow_check_contract(contract):
     return {**normalized, **({"schema": schema} if schema else {})}
 
 
-# A task's failed call is made good by a later answer to the same request, also "not there".
-_ANSWERED = (CALL_RETURNED, CALL_NOT_FOUND)
-
-
 def _citation_outcome(citation):
     """What a cited call came to: its record's ``outcome``, or ``success`` before 1.0.330, else None."""
     outcome = citation.get("outcome")
@@ -134,7 +130,7 @@ def workflow_answer_inputs(result):
                }),
         })
     for position in range(len(calls)):
-        if made_good(calls, position, answered=_ANSWERED):
+        if made_good(calls, position):
             calls[position]["corrected"] = True
     coverage = request_coverage([call_request_record(call, label=call["label"]) for call in calls])
     return [*inputs, *([answer_input("tools", coverage)] if coverage else [])]
@@ -187,7 +183,7 @@ def failed_workflow_tool_citation_count(citations):
         })
     failed = {
         (record["function"], record["arguments"]) for position, record in enumerate(records)
-        if record["outcome"] == CALL_FAILED and not made_good(records, position, answered=_ANSWERED)
+        if record["outcome"] == CALL_FAILED and not made_good(records, position)
     }
     return len(failed) + anonymous_failures
 

@@ -175,11 +175,11 @@ def workflow_result_helpers():
         # count of answers delivered with points to confirm (from 1.0.320).
         **{name: getattr(functions_workflow_answer_check, name) for name in (
             "RUN_CLOCK_FIELD", "RUN_CLOCK_POLICY_KEY", "check_withholds", "mark_delivered",
-            "run_clock_piece", "run_points_to_confirm", "answer_reads", "task_answer_note", "task_run_record",
+            "run_clock_piece", "run_points_to_confirm", "task_answer_note", "task_run_record",
         )},
         # What each search, read and page of a task came to (from 1.0.425).
         **{name: getattr(functions_call_outcomes, name) for name in (
-            "NOT_CHECKED", "answer_input", "request_coverage",
+            "NOT_CHECKED", "answer_input", "answer_reads", "request_coverage",
         )},
         "review_request_records": review_request_records,
         "TURN_PIECE": TURN_PIECE,

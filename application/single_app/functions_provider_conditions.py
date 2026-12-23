@@ -202,7 +202,6 @@ def provider_facts_of_run(run):
 # What a provider's answer said of a request it did not carry out (from 1.0.425). Closed.
 SIGNAL_REQUEST_INVALID = 'request_invalid'
 SIGNAL_RESPONSE_FILTERED = 'response_filtered'
-SIGNAL_QUOTA = 'quota'
 
 
 def provider_signal_of_run(run):
@@ -216,7 +215,7 @@ def provider_signal_of_run(run):
         return SIGNAL_RESPONSE_FILTERED
     if facts['provider_code'] in PROVIDER_REQUEST_REFUSED_CODES or facts['status'] in (400, 422):
         return SIGNAL_REQUEST_INVALID
-    return SIGNAL_QUOTA if facts['status'] == 403 and facts['quota_exceeded'] else None
+    return None
 
 
 def provider_condition(facts):

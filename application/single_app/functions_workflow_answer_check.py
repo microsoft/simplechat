@@ -21,8 +21,6 @@ Run-level count of answers delivered with points to confirm: 1.0.320
 """
 
 from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
-from functions_call_outcomes import answer_input
-from functions_claim_check import TURN_PIECE
 from functions_task_completeness import answer_deliverable_with_gaps
 
 # The run's start and time zone on a run's prepared workflow copy. Never part of a definition.
@@ -111,22 +109,6 @@ def task_answer_note(result):
         # What was searched and returned nothing, what was not checked, and the sources' dates.
         *([checked] if isinstance(checked, str) and checked else ()),
     ])
-
-
-def answer_reads(inputs, evidence, earlier=()):
-    """The results a task's answer was to read, with what each came to (from 1.0.425).
-
-    ``inputs`` are those its searches, reads and calls state. Anything else it was given was read:
-    each kind of ``evidence`` that is not a tool call, its prompt or the run's clock, and the result
-    of an ``earlier`` task that completed. "Nothing was found" is then a finding only when no input
-    of the task was checked.
-    """
-    kinds = {name.partition(":")[0] for name in evidence} - {"tool", "submitted_task_context", TURN_PIECE}
-    return [
-        *(item for item in inputs or () if isinstance(item, dict)),
-        *(answer_input(name, None) for name in sorted(kinds)),
-        *([answer_input("earlier_tasks", None)] if any(item["completed"] for item in earlier) else []),
-    ]
 
 
 def delivered_with_points_to_confirm(summary):

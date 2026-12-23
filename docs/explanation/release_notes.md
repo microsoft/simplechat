@@ -8,11 +8,11 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 
 *   **"Nothing Found" Says Whether Anything Was Searched**
     *   A search that worked and returned nothing, one that failed and one that was never made could look the same in an answer. Each search, page read and action call now keeps one record of what it came to, and the reply lists them under **What was checked for this answer**: **Searched: nothing returned**, or **Not checked** with the reason.
-    *   An answer that says something was not found, when none of the sources it was to use could be checked, is now delivered with a note that says so.
-    *   When a source states the date of its data, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
-    *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply whose web search failed says **Not checked** instead of "returned no results".
+    *   An answer that says something was not found, when no search, read or call made for it completed, is now delivered with a note that says so.
+    *   When a page states a date in its own published details, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
+    *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply uses the same lines, so a failed web search says **Not checked** with its reason instead of "returned no results".
     *   This covers chat, orchestrated answers and saved workflow tasks. A task's lines are in the workflow's reply, never in the output a later task or file uses. A workflow's answer check also names the gaps its answer states.
-    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py`, `test_request_coverage_absence_rule.py`, `test_workflow_request_coverage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py`, `test_request_coverage_absence_rule.py`, `test_workflow_request_coverage.py`, `test_request_coverage_full_turn.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
 
 ### **(v1.0.381)**
 

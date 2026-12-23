@@ -789,11 +789,6 @@ def perform_web_search(
                 "request_coverage": search_request_record(
                     run, web_search_query_text or user_message, count=run.get("result_count"),
                     result_type=run.get("source_kind"),
-                    # When the provider last saw each source change, as it gives it.
-                    dates=[
-                        citation.get("last_updated_at") for citation in result["citations"]
-                        if citation.get("source_kind") == run.get("source_kind")
-                    ],
                 ),
             } for run in result["runs"])
         return True

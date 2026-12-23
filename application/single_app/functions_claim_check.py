@@ -226,7 +226,15 @@ _NEEDS_SUPPORT_SOURCES = frozenset(("source", "context", "general"))
 SHOWN_MISSING = "Part of what you asked for may not be covered"
 SHOWN_UNSUPPORTED = "Some statements could not be confirmed against the sources"
 SHOWN_UNSUPPORTED_WORK = "Some statements about what this run did could not be confirmed against its record"
-SHOWN_ABSENCE_NOT_CHECKED = "The answer says something was not found, but no source was checked for it"
+SHOWN_ABSENCE_NOT_CHECKED = (
+    "The answer says something was not found, but no search, read or call made for this answer completed"
+)
+# The same finding for a model that writes the answer again: what each of its fields holds.
+ABSENCE_NOT_CHECKED_FIELDS = (
+    'absence_not_checked: sentence says that something was not found, and no search, read or call made '
+    'for this answer completed; not_checked lists each with its outcome, where failed is a request that '
+    'did not complete and not_asked is one that was not made.'
+)
 # What a difference the check found says to the person (from 1.0.83): what the answer says, in
 # its own place, and what the piece that states otherwise says, in that piece's words. It is
 # information for the person: an answer with a difference is delivered with it, never withheld.
@@ -1854,7 +1862,7 @@ def _stated_as_absent(claims, outcomes, items):
     said the other two were not in the retrieved material was recorded as meeting the item, and
     the turn never gathered again (run 18A: OWEB-05, W-09). Read from the kinds the labels call
     assigns, the items each claim addresses and the evidence call's verdicts, never the wording.
-    One no source was checked for (``absence_not_checked``) states the same gap.
+    One for which nothing made for the answer completed (``absence_not_checked``) states the same gap.
     """
     stated = []
     for item in items:
@@ -2003,7 +2011,8 @@ def requirements_from_claims(
         "reason": " ".join(part for part in (
             "A source says otherwise than: " + sentences(contradicted) + "." if contradicted else "",
             "No supplied evidence supports: " + sentences(unsupported) + "." if unsupported else "",
-            "Nothing was checked for: " + sentences(unasked) + "." if unasked else "",
+            "No search, read or call made for this answer completed, and it says something was not found: "
+            + sentences(unasked) + "." if unasked else "",
         ) if part) or f"Each of the {len(claims)} claims holds.",
         "evidence_refs": sorted({piece for finding in contradicted for piece in finding.get("pieces", ())})
         if contradicted else [] if unsupported or unasked else pieces,
@@ -2012,6 +2021,9 @@ def requirements_from_claims(
             claims_shown(unsupported, SHOWN_UNSUPPORTED, SHOWN_UNSUPPORTED_WORK),
             claims_shown(unasked, SHOWN_ABSENCE_NOT_CHECKED, SHOWN_ABSENCE_NOT_CHECKED),
         ) if part)} if unsupported or unasked else {}),
+        # The part of ``shown`` about it, for a reader that states it elsewhere.
+        **({"absence_shown": claims_shown(unasked, SHOWN_ABSENCE_NOT_CHECKED, SHOWN_ABSENCE_NOT_CHECKED)}
+           if unasked else {}),
         **({"differences": [difference_line(finding) for finding in contradicted]} if contradicted else {}),
         **({"awaits": awaited_claims} if awaited_claims else {}),
     }

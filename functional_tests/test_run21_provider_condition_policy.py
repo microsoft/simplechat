@@ -401,9 +401,9 @@ def test_a_limit_that_outlasts_the_budget_is_reported_by_its_typed_cause(polling
     assert "encountered an error" not in content and PROVIDER_SENTENCE not in content
     assert "actual-thread" not in content
     # The reply itself carries the cause, written by the server whatever the model wrote.
-    assert results.web_search_unavailable_note(runs) == f"**Not checked: the web search for this reply was not completed.** {busy}"
     assert results.note_web_searches("I could not search the web.", runs) == (
-        f"I could not search the web.\n\n**Not checked: the web search for this reply was not completed.** {busy}"
+        "I could not search the web.\n\nWhat was checked for this answer:\n"
+        f'- Not checked. Web search "public question". {busy}'
     )
     assert results.note_web_searches("An answer.", [{"success": True, "status": "completed"}]) == "An answer."
     # The record of the search that gave up carries the code, the cause and the wait.
@@ -431,9 +431,8 @@ def test_the_searches_of_one_turn_share_one_wait_budget(polling_runtime, monkeyp
     assert waits == [60, 60, 60] and state.calls.count("create-run") == before + 1
     assert runs[-1]["attempts"] == 1 and runs[-1]["waited_seconds"] == 0
     results = importlib.import_module("functions_web_search_results")
-    assert results.web_search_unavailable_note(runs).startswith("**Not checked: the web search for this reply was not completed.**")
-    mixed = [{"success": True, "status": "completed"}, *runs]
-    assert results.web_search_unavailable_note(mixed).startswith("**Not checked: 2 of 3 web searches were not completed.**")
+    # The two searches sent the same request and met the same cause: said once.
+    assert results.note_web_searches("An answer.", runs).count("- Not checked. Web search") == 1
 
 
 def test_a_cancel_during_the_wait_ends_the_search(polling_runtime, monkeypatch):
@@ -449,7 +448,10 @@ def test_a_cancel_during_the_wait_ends_the_search(polling_runtime, monkeypatch):
     assert runs[-1]["status"] == "cancelled" and "cause" not in runs[-1]
     assert messages == []
     results = importlib.import_module("functions_web_search_results")
-    assert results.web_search_unavailable_note(runs) is None
+    # Stated as a search that was not made; it did not fail.
+    (record,) = [run["request_coverage"] for run in runs]
+    assert (record["outcome"], record["code"]) == ("not_asked", "cancelled")
+    assert "- Not checked. Web search" in results.note_web_searches("An answer.", runs)
 
 
 def test_an_orchestrated_search_reads_the_same_code_and_leaves_the_wait_to_its_step(polling_runtime, monkeypatch):

@@ -47,7 +47,9 @@ from functions_answer_gathering import (
     gather_statements, size_of, statements_as_pieces,
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
-from functions_call_outcomes import COVERAGE_NOT_RECORDED, answer_input, answer_inputs
+from functions_call_outcomes import (
+    COVERAGE_NOT_RECORDED, answer_input, answer_inputs, answer_reads, value_for_reader,
+)
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
 from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE, answer_findings
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
@@ -634,11 +636,11 @@ def _missing_optional_inputs(step, context):
     return missing
 
 
-def _gathered_for_answer(step, context, inputs, other_results=()):
+def _gathered_for_answer(step, context, inputs, evidence=()):
     """The results this answer was to read, with what each covered (from 1.0.425).
 
-    ``inputs`` are those it holds. An earlier turn's result states its own record. ``other_results``
-    are results given to the answer beside its inputs, each read.
+    ``inputs`` are those it holds. An earlier turn's result states its own record. ``evidence`` names
+    what the answer was given beside them; ``functions_call_outcomes.answer_reads`` says which count.
     """
     entries = answer_inputs(
         getattr(context, 'plan_steps', None) or (), step['step_id'],
@@ -649,7 +651,7 @@ def _gathered_for_answer(step, context, inputs, other_results=()):
         saved = value.get('request_coverage') if isinstance(value, dict) else None
         if entry['outcome'] == COVERAGE_NOT_RECORDED and isinstance(saved, dict):
             entry.update(answer_input(entry['input'], saved))
-    return [*entries, *(answer_input(name, None) for name in other_results)]
+    return answer_reads(entries, evidence)
 
 
 def _answer_visuals(step, settings, context):
@@ -1506,8 +1508,10 @@ def _model_inputs(inputs, charts):
 
     The server places every chart drawn upstream from the exact retrieved rows at its token, so
     the model is sent the token instead of a second copy of the chart's data. Every other value,
-    including the retrieved rows, is sent in full.
+    including the retrieved rows, is sent in full. What a step's searches and calls came to is sent
+    as the reader's copy of it (``functions_call_outcomes.coverage_for_reader``; from 1.0.425).
     """
+    inputs = {name: {**entry, 'value': value_for_reader(entry['value'])} for name, entry in inputs.items()}
     if not charts:
         return inputs
     tokens = {chart['chart_markdown']: f"[[chart:{chart['chart_id']}]]" for chart in charts}
@@ -2678,10 +2682,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # about them and about when they asked (from 1.0.132).
                 **({TURN_PIECE: turn_piece} if turn_piece else {}),
             }
-            gathered_results = _gathered_for_answer(step, context, inputs, other_results=[
-                *(['existing_workflows'] if existing_workflows else []),
-                *(['started_workflows'] if started_workflows else []),
-            ])
+            gathered_results = _gathered_for_answer(
+                step, context, inputs, [name for name in completeness_evidence if name not in model_inputs],
+            )
             legacy_evidence = dict(completeness_evidence)
             completeness_evidence['user_provided_content'] = context.user_request
             response, completeness_state = check_and_correct(

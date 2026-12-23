@@ -37,39 +37,97 @@ found" in every case, because no piece of evidence said otherwise.
 |---|---|
 | `outcome` | `returned`, `not_found`, `not_asked` or `failed` |
 | `returned_count` | How many items came back, or null when the result does not state it |
+| `no_source` | A search was answered with text that named no source |
 | `code`, `provider_signal`, `message` | Why it failed or was not made: closed codes, and the application's own sentence |
 | `request`, `request_sha256` | What was asked, bounded, and the digest of all of it |
 | `as_of` | How current the data is: `source_stated`, `retrieved_at` or `unknown` |
 
-A read that returned a list with no items is `not_found`. `request_coverage` sums up a step's
+The producer decides the outcome, once, and nothing changes it later. A search counts its own
+results and states `not_found` for none. A function call keeps the outcome of its call record, so an
+empty list a function returned is a call that succeeded, on its card and in the record; its count is
+0 and it adds no line. A search service that answered with text and named no source `returned`
+something: the answer is given that text, and the line says that no source was named.
+
+`request_coverage` sums up a step's
 records. It is `returned` when any request returned something, then `not_found`, then `failed`,
 then `not_asked`.
 
 | Producer | What it records |
 |---|---|
-| Web search | One record for each query, or for each result kind with Web IQ. No citation is `not_found` |
-| Read links | One record for each address. No address is `not_asked` |
+| Web search | One record for each query, or for each result kind with Web IQ. No source and no text is `not_found` |
+| Read links | One record for each address. No address is `not_asked`; links given and none opened are `failed` |
 | Deep research | One record for each search, and one for the pages read |
-| Workspace document search | One record, with the number of passages |
+| Workspace document search | One record, with the number of passages. Reading a document's comments states how many it holds |
+| Conversation search | One record, with the number of conversations |
 | Action and agent steps | One record for each tool call |
 | Classic chat | The same records for its searches and reviewed pages |
 
 The record is kept with the step's result (`request_coverage`), so it survives a checkpoint, a
 retry and reuse. A gather step that failed or was skipped without stating one gets its record from
-the executor. It stays on the server: `public_step_record` does not name it.
+the executor. It is not sent to the browser: `public_step_record` does not name it.
+
+The other gather capabilities read the one thing the plan names, so they complete only with that
+read. `GATHERS_WITHOUT_RECORD` in `functions_orchestration_executor.py` lists each with its reason,
+and a test walks the registry, so a new gather capability must be placed.
+
+| Capability | Why its completed step states no record |
+|---|---|
+| Inspect a document, inspect spreadsheets | Reads the structure of a file the plan names |
+| Read conversations | Reads messages of the conversations the person named |
+| Workflow results | Reads the saved result of a run the plan names, and its own note says what was read |
+| Run a workflow | The workflow's reply carries its own lines |
+
+A failed call is made good by a later call that the service answered, with data or with "not there",
+when it was the same function with the same arguments. Every route uses this one rule
+(`made_good`); before, only a workflow task counted "not there".
+
+### What a model reads
+
+The record is part of the step's saved result, and the model that writes the answer and the model
+that checks it both read that result. An action, an agent or an image that is given the result reads
+it too. They get a copy made for a reader (`coverage_for_reader`): the outcome, how many requests
+there were, and for each its label, function, request, count, date, code and reason. The version, the
+digest, the capability and the provider's signal are left out, because they are for the server.
+
+| Step | Characters a model reads | As saved |
+|---|---|---|
+| One web search | About 270 | About 400 |
+| Five calls with three arguments each | About 820 | About 1,600 |
+| The most a step can have | Under 16,000 | About 32,000 |
+
+The bounds are 20 records for each step as saved and 10 for a reader, those that did not come back
+first. One request holds at most 12 fields, 300 characters for a value and 600 for the whole request,
+with field names. Before the review of this change there was no bound on the whole request.
 
 ### The absence rule
 
-The check is given what each result the answer was to use came to. When the answer says something was not found and
-every one of those results is `not_asked` or `failed`, the statement is a finding,
-`absence_not_checked`. The answer step gets it back with the inputs that were not checked.
+When the answer says something was not found, and every search, read and call made for it is
+`not_asked` or `failed`, the statement is a finding, `absence_not_checked`. The note and the finding
+say what the server knows and no more: the answer says something was not found, and no search, read or
+call made for this answer completed. The answer step gets the finding back with each of them and its
+outcome.
 
 - It is a finding, delivered with its note. It never fails a turn or starts an attempt by itself.
 - One result that was read is enough for the rule not to apply. "The file has no such column" over
   a table that was read still holds, also when an optional search beside it failed.
 - An absence that a piece states, or that only the person can fill, holds as before.
-- The rule reads the labels and the typed records, never the words. No prompt names it to the model
-  that checks, and the model's part is the same with or without it.
+- The rule reads the labels and the typed records, never the words. The model that checks is not
+  asked about it: its instructions do not name it. The two prompts that ask for an answer to be
+  written again describe the finding's fields, in the same words.
+
+One function, `answer_reads`, decides what an answer was given to read, for a chat's answer step and
+for a workflow's task. `ANSWER_EVIDENCE_READ` lists each kind of evidence beside the results:
+
+| Kind | Counts as read | Why |
+|---|---|---|
+| Saved workflows the answer states or started, a native document inspection | Yes | Content read for this answer |
+| Cited passages and pages, reference sources, analyses, saved results | Yes | Content read for this answer |
+| Earlier tasks | Only when this task was given their result | A task that was given nothing read nothing |
+| Tool calls | No | Each states what it came to in its own record |
+| The request, with any pasted text | No | Every answer has it, and it is what is asked |
+| Conversation history, saved memory | No | Most answers have them, so the rule would rarely apply |
+| The clock, what could not be read, images to place, proposed workflows | No | The server's own facts |
+| A kind that is not listed | Yes | Nothing new is taken as unchecked |
 
 ### What the reply says
 
@@ -79,7 +137,8 @@ The server writes the lines under the answer, with no model:
 What was checked for this answer:
 - Searched: nothing returned. Web search "new notices". The source did not say how current its data is.
 - Not checked. Web search "older notices". The web search service is busy right now.
-- Read links "https://example.test/notice". The source dates its data 2026-12-20.
+- Linked page "https://example.test/notice". The source states the date 2026-12-20.
+- Web search (news) "storm notices". The search service answered without naming a source.
 ```
 
 At most eight lines are written, and the last one counts the rest. A request that returned data
@@ -88,10 +147,13 @@ and states no date adds no line.
 | Before | After |
 |---|---|
 | "Nothing found" on a tool call | "Searched: nothing returned" |
-| "Web search returned no results for this reply." | "Not checked: the web search for this reply was not completed." |
+| "Web search returned no results for this reply." | The same lines as every other route, "Not checked" with the reason |
 
-A date is shown only when the source states it: a page's own published metadata, or the date Web IQ
-gives. A date read from an address or from the page's text is not used.
+A date is shown only when a page states it in its own published metadata. A date read from an address
+or from the page's text is not used, and neither is the time a search provider last saw a source
+change, because that is not the source's own date. The page writes its metadata, so only a value that
+is a whole date or date-time is kept (`stated_date`). Any other text is dropped, never shortened into
+the line.
 
 ### Saved workflow tasks
 
@@ -101,14 +163,12 @@ check was given the tool calls alone, so it never saw that run's searches.
 - `workflow_chat_result` hands over what the chat run's answer was to read and what each came to
   (`answer_inputs`). An agent task's calls and the links a task reads are recorded the same way.
 - They are kept with the task's result, and `_check_workflow_completeness` applies the absence rule
-  to them. Anything else the task was given counts as read: earlier tasks' results, reference
-  sources and saved analyses.
+  to them, with the same `answer_reads`.
 - The lines are written with the task's other notes in the workflow's reply. The chat run of a task
-  leaves them out, so the task's output stays the answer alone.
+  leaves them out, and leaves out the finding's note, so the reply says each once.
 - A task's report names the gaps its answer states (`gap_kinds`), as a chat's does with Gather
   Again on. No setting is added, and nothing gathers again in a workflow because of it.
-- A task's failed calls are counted from each call's recorded outcome. As before, a later answer of
-  "not found" to the same request makes a task's failed call good.
+- A task's failed calls are counted from each call's recorded outcome.
 
 ## Files
 
@@ -116,9 +176,10 @@ check was given the tool calls alone, so it never saw that run's searches.
 |---|---|
 | `functions_call_outcomes.py` | The record, the summary, the inputs an answer reads, the lines |
 | `functions_web_search_results.py`, `functions_chat_web_search.py`, `functions_provider_conditions.py`, `functions_source_review.py` | Records of searches and pages, provider signals, a page's stated date |
-| `functions_orchestration_adapters.py`, `functions_orchestration_actions.py` | Each producer's record |
+| `functions_orchestration_adapters.py`, `functions_orchestration_actions.py`, `functions_orchestration_conversation_capabilities.py` | Each producer's record |
 | `functions_orchestration_executor.py`, `functions_orchestration_result_runtime.py` | The record on the step and with the kept result |
 | `functions_claim_check.py`, `functions_task_completeness.py`, `functions_orchestration_composition.py`, `functions_answer_gathering.py` | The absence rule |
+| `functions_orchestration_operations.py`, `functions_orchestration_images.py` | The reader's copy for an action, an agent or an image |
 | `functions_answer_delivery.py`, `functions_orchestration_execution.py`, `route_backend_chats.py` | The lines under the answer |
 | `functions_workflow_chat_execution.py`, `functions_workflow_runner.py`, `functions_workflow_results.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py` | The workflow side |
 | `tool-call-outcome.js`, `toolCallOutcome.ts` | The label |
@@ -138,15 +199,24 @@ identifiers replaced.
 `test_orchestration_action_not_found_result.py` runs the WF-07 plan through the real action, executor
 and result store.
 
+`test_request_coverage_full_turn.py` runs whole turns with the real document search step: a failed
+search in a chat, the same in the chat run of a workflow's task, and a search reused by a retry.
+
 `test_workflow_request_coverage.py` puts the same two cases through a workflow task: its chat run's
 result, its saved result, its check and the reply.
 
 ## Limits
 
+- **The rule is about the answer, not about each statement**, and it is wrong in both directions
+  because of that. A false "No updates were found." is not a finding when anything else was read for
+  the answer, whatever it was about. A true "The draft you pasted does not mention pricing." is a
+  finding when the one search beside it failed: the note is added, and the answer step may be asked
+  to write it again, up to the check's limit of corrections. In both cases the answer is delivered
+  and the lines under it say which search did not complete. The two tests named
+  `test_limit_...` hold this limit.
 - A chat run's other notes are still part of the reply its workflow task receives.
 - An agent step's record counts every tool call. One that only read the clock counts as returned,
   so the absence rule does not apply to that step.
-- Text the person pasted beside a failed search is not counted as a source that was read.
 - When a service delays its data and does not say so, the line says only that no date was stated.
 - A list with no items inside a larger object is not counted, so that call is `returned`.
 - The check version is unchanged: the replies the check keeps mean what they did, and the rule is

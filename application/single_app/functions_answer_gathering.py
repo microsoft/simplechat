@@ -26,7 +26,7 @@ of any kind. It is not used here.
 
 import json
 
-from functions_claim_check import MAX_EVIDENCE_CALLS, ask_by_groups
+from functions_claim_check import ABSENCE_NOT_CHECKED_FIELDS, MAX_EVIDENCE_CALLS, ask_by_groups
 from functions_orchestration_result_contracts import ResultContractError
 
 
@@ -66,9 +66,7 @@ ANSWER_AGAIN_POLICY = (
     'states that the two are the same. contradicted: an input states '
     'otherwise than sentence; source_wording is that input\'s own words and pieces names it. '
     'does_not_follow: the conclusion sentence does not follow from the statements in rests_on, for '
-    'the reason in why. absence_not_checked: sentence says that something was not found, and '
-    'not_checked names the inputs that were to hold it, none of which was read: outcome failed is a '
-    'request that did not complete and not_asked is one that was not made. emptied: the last rewrite left the structure it names without content; rule '
+    'the reason in why. ' + ABSENCE_NOT_CHECKED_FIELDS + ' emptied: the last rewrite left the structure it names without content; rule '
     'says what was emptied and what to do. stated_gap: the earlier answer said, in sentence when it '
     'is given, that the inputs do not hold something requested_item asks for; new_inputs names the '
     'inputs gathered for it since: write what they hold of it, or say that they do not hold it. '

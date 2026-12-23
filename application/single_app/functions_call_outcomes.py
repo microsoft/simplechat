@@ -28,12 +28,18 @@ agent step, a chat agent and a saved workflow read the logger's flag, so the sam
 Log Analytics error was a failed call in one route and an answer in the other three. The logger
 now sets that flag from ``call_outcome``, so every route reads one rule.
 
+From 1.0.425 the module also owns the record of what each search and call covered
+(``request_record``), which results count as read for an answer (``answer_reads``) and the lines a
+person reads about them (``coverage_lines``). An outcome is still only what its producer states:
+``returned_count`` counts a result that is a list, and never changes what the call came to.
+
 This module imports nothing of the application, so a plugin and every route can use it.
 """
 
 import hashlib
 import json
 import re
+from datetime import date, datetime, timezone
 
 
 # The call came back with data; the thing it asked for is not there, which is the service's
@@ -170,23 +176,23 @@ def is_refused_result(value):
     )
 
 
-def made_good(records, position, *, answered=(CALL_RETURNED,)):
+def made_good(records, position):
     """Whether a later call made good the failed call at ``position`` (from 1.0.329).
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made
-    good by a later call that returned and was the same function with the same arguments or,
+    good by a later call that the service answered, with data or with "not there" (from 1.0.425),
+    and that was the same function with the same arguments or,
     when the failed call was refused for what it asked and so did nothing, the same function at
     all: that is the corrected request. A call whose answer was lost is never made good, because
     it may have been carried out. The action step, an agent step and a saved workflow's task all
-    read this. ``answered`` are the outcomes of a later call that count: a workflow's task counts
-    "not there" too, because the service answered the same request (from 1.0.425).
+    read this.
     """
     record = records[position]
     if record.get('outcome') != CALL_FAILED or record.get('error_type') == OUTCOME_UNKNOWN_ERROR_TYPE:
         return False
     return any(
-        later.get('outcome') in answered and later.get('function') == record.get('function')
+        later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND) and later.get('function') == record.get('function')
         and (record.get('refused') or later.get('arguments') == record.get('arguments'))
         for later in records[position + 1:]
     )
@@ -218,7 +224,7 @@ NOT_ASKED_REASONS = {
     'search_disabled': 'Web search is turned off.',
     'empty_query': 'There was no search text to send.',
     'no_link': 'The request held no link to read.',
-    'cancelled': 'It was cancelled before it was made.',
+    'cancelled': 'It was cancelled before it completed.',
     'dependency_unavailable': 'A step it needed did not complete.',
 }
 
@@ -230,13 +236,25 @@ REQUEST_COVERAGE_VERSION = 1
 MAX_COVERAGE_RECORDS = 20
 MAX_REQUEST_FIELDS = 12
 MAX_REQUEST_CHARS = 300
+# All of a request's names and values together. A call's arguments may hold whole documents.
+MAX_REQUEST_TOTAL_CHARS = 600
+# The most records a model is given of one step; ``request_count`` says how many there were.
+MAX_READER_RECORDS = 10
 _MAX_NAME_CHARS = 200
+_MAX_FIELD_NAME_CHARS = 60
 _CLOSED_CODE = re.compile(r'[a-z][a-z0-9_]{0,79}')
+
+# The application's name for what each capability asks, wherever its record is written.
+REQUEST_LABELS = {
+    'web_search': 'Web search', 'url_fetch': 'Linked page', 'deep_research': 'Research',
+    'document_search': 'Document search', 'conversation_search': 'Conversation search',
+}
 
 COVERAGE_NOTE_HEADING = 'What was checked for this answer:'
 SEARCHED_NOTHING_RETURNED = 'Searched: nothing returned'
 NOT_CHECKED = 'Not checked'
 NO_DATE_STATED = 'The source did not say how current its data is.'
+NO_SOURCE_NAMED = 'The search service answered without naming a source.'
 MAX_COVERAGE_LINES = 8
 _LINE_REQUEST_CHARS = 160
 
@@ -247,36 +265,67 @@ def _short(value, limit=_MAX_NAME_CHARS):
 
 def _bounded_request(request):
     """The arguments as sent, each within its limit. Nothing in them is interpreted."""
-    bounded = {}
+    bounded, left = {}, MAX_REQUEST_TOTAL_CHARS
     for name, value in list((request or {}).items())[:MAX_REQUEST_FIELDS]:
-        if value is None or isinstance(value, (bool, int, float)):
-            bounded[str(name)[:_MAX_NAME_CHARS]] = value
-            continue
-        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-        bounded[str(name)[:_MAX_NAME_CHARS]] = text[:MAX_REQUEST_CHARS]
+        name = str(name)[:_MAX_FIELD_NAME_CHARS]
+        if not (value is None or isinstance(value, (bool, int, float))):
+            text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+            value = text[:max(0, min(MAX_REQUEST_CHARS, left - len(name)))]
+        left -= len(name) + len(str(value))
+        if left < 0:
+            break
+        bounded[name] = value
     return bounded
 
 
 def request_digest(request):
-    """A digest of a request as it was sent, whole, so the same request is known again."""
+    """A digest of a request as it was sent, whole, so the same request is known again.
+
+    Written from 1.0.425 for the next part of this work, which refuses a plan that repeats a
+    request the provider refused; ``provider_signal`` is kept for the same. Nothing reads them yet.
+    """
     text = json.dumps(request or {}, ensure_ascii=False, sort_keys=True, default=str, separators=(',', ':'))
     return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+
+def stated_date(value):
+    """``value`` as an ISO date or date-time when all of it is one, else ``None``.
+
+    A date reaches a line the server writes, so text that is not a date is never kept.
+    """
+    if not isinstance(value, str) or len(value) > 40:
+        return None
+    text = value.strip()
+    try:
+        return date.fromisoformat(text).isoformat()
+    except ValueError:
+        pass
+    try:
+        return datetime.fromisoformat(text).isoformat()
+    except ValueError:
+        return None
+
+
+def _moment(value):
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
 def as_of(*, stated=(), retrieved_at=None):
     """How current a result is: the dates its source states, else when it was read, else unknown.
 
     ``stated`` are dates typed fields of the source gave, never one read from a page's text. With
-    several, ``value`` is the latest and ``earliest`` the first.
+    several, ``value`` is the latest and ``earliest`` the first. A value that is not a date or a
+    date-time is no date.
     """
-    dates = sorted({value.strip()[:40] for value in stated or () if isinstance(value, str) and value.strip()})
+    dates = sorted({value for value in map(stated_date, stated or ()) if value}, key=_moment)
     if dates:
         return {
             'value': dates[-1], 'basis': AS_OF_SOURCE_STATED,
             **({'earliest': dates[0]} if dates[0] != dates[-1] else {}),
         }
-    if isinstance(retrieved_at, str) and retrieved_at.strip():
-        return {'value': retrieved_at.strip()[:40], 'basis': AS_OF_RETRIEVED_AT}
+    if stated_date(retrieved_at):
+        return {'value': stated_date(retrieved_at), 'basis': AS_OF_RETRIEVED_AT}
     return {'value': None, 'basis': AS_OF_UNKNOWN}
 
 
@@ -298,7 +347,7 @@ def returned_count(value):
 
 def request_record(
     outcome, *, label, capability_id=None, function=None, request=None, count=None, current=None,
-    code=None, message=None, provider_signal=None, reads_only=True, corrected=False,
+    code=None, message=None, provider_signal=None, reads_only=True, corrected=False, no_source=False,
 ):
     """One search or call: what was asked, what came back, and how current it is.
 
@@ -308,14 +357,14 @@ def request_record(
     (``NOT_ASKED_REASONS``) or is the failure's closed code, whose application-owned sentence is
     ``message``. ``reads_only`` is false for a call not known to have only read: whether it was
     done is not a question of coverage. ``corrected`` is a failed call a later one made good.
+    ``no_source`` is a search answered with text that named no source.
 
-    A read that came back with a known count of none was answered with nothing: ``not_found``.
+    The outcome is the producer's, and is never changed here: a search that counts its own results
+    states ``not_found`` for none (``search_outcome``), and a function call's is its call record's.
     """
     if outcome not in COVERAGE_OUTCOMES:
         raise ValueError('A request record states one of the coverage outcomes.')
     count = count if type(count) is int and count >= 0 else None
-    if outcome == CALL_RETURNED and count == 0 and reads_only:
-        outcome = CALL_NOT_FOUND
     record = {
         'outcome': outcome, 'label': _short(label) or 'Request',
         'request': _bounded_request(request), 'request_sha256': request_digest(request),
@@ -337,7 +386,14 @@ def request_record(
         record['reads_only'] = False
     if corrected and outcome == CALL_FAILED:
         record['corrected'] = True
+    if no_source and outcome == CALL_RETURNED:
+        record['no_source'] = True
     return record
+
+
+def search_outcome(count):
+    """What a search that was answered came to, by how many results its producer counted."""
+    return CALL_NOT_FOUND if type(count) is int and count == 0 else CALL_RETURNED
 
 
 def request_coverage(records):
@@ -362,6 +418,42 @@ def request_coverage(records):
         'request_count': len(records),
         'requests': [dict(records[index]) for index in sorted(kept[:MAX_COVERAGE_RECORDS])],
     }
+
+
+_READER_FIELDS = ('outcome', 'label', 'function', 'request', 'returned_count', 'code', 'message', 'corrected', 'no_source')
+
+
+def coverage_for_reader(coverage):
+    """A step's coverage as a model reads it beside the step's result, or ``{}``.
+
+    What was asked, what it came to, why, and a date that is known. The digest, the version, the
+    capability and the provider's signal are for the server alone. At most ``MAX_READER_RECORDS``
+    records are given, what did not come back first; ``request_count`` is of them all.
+    """
+    records = [
+        record for record in ((coverage.get('requests') if isinstance(coverage, dict) else None) or ())
+        if isinstance(record, dict)
+    ]
+    if not records:
+        return {}
+    first = sorted(range(len(records)), key=lambda index: (records[index].get('outcome') == CALL_RETURNED, index))
+    return {
+        'outcome': coverage_outcome(coverage), 'request_count': coverage.get('request_count', len(records)),
+        'requests': [
+            {
+                **{name: records[index][name] for name in _READER_FIELDS if records[index].get(name) is not None},
+                **({'as_of': dict(records[index]['as_of'])} if (records[index].get('as_of') or {}).get('value') else {}),
+            }
+            for index in sorted(first[:MAX_READER_RECORDS])
+        ],
+    }
+
+
+def value_for_reader(value):
+    """A step's saved value as a model reads it: its coverage is the reader's copy, the rest as saved."""
+    if not isinstance(value, dict) or not isinstance(value.get('request_coverage'), dict):
+        return value
+    return {**value, 'request_coverage': coverage_for_reader(value['request_coverage'])}
 
 
 def call_request_record(call, *, label, capability_id=None):
@@ -397,6 +489,40 @@ def answer_input(name, coverage):
             if isinstance(record, dict)
         ],
     }
+
+
+# What an answer is given beside the results of its searches, reads and calls, by the name of its
+# evidence piece, in a chat's answer step and in a saved workflow's task. True counts as a source
+# read for the answer: "nothing was found" may be about it. False does not, with the reason. A kind
+# not listed counts as read, so nothing new is ever taken as unchecked.
+ANSWER_EVIDENCE_READ = {
+    # Content read for this answer.
+    'existing_workflows': True, 'started_workflows': True, 'native_audit_contract': True,
+    'hybrid_citations': True, 'web_search_citations': True, 'workflow_reference_sources': True,
+    'reference': True, 'analysis': True, 'saved': True,
+    'earlier_tasks': True,  # A workflow task's own inputs, only when the task was given one.
+    # A tool call states what it came to in its own record, which is among the inputs.
+    'tool': False,
+    # The request itself: every answer has it, and it is what is asked, not where it is looked for.
+    'user_provided_content': False, 'submitted_task_context': False,
+    # Background most answers have. Counted, it would turn the rule off after a chat's first turn.
+    'conversation_history': False, 'saved_memory': False,
+    # The server's own facts: the clock, what could not be read, and what the run itself makes.
+    'turn_context': False, 'unavailable_inputs': False, 'images': False, 'proposed_workflows': False,
+}
+
+
+def answer_reads(inputs, evidence=()):
+    """What an answer was given to read, each with what it came to: the one rule of both routes.
+
+    ``inputs`` are the results of its searches, reads and calls (``answer_input``). ``evidence`` are
+    the names of the other pieces it was given, each a kind, or a kind and a position after a colon.
+    """
+    kinds = {str(name).partition(':')[0] for name in evidence or ()}
+    return [
+        *(item for item in inputs or () if isinstance(item, dict)),
+        *(answer_input(kind, None) for kind in sorted(kinds) if ANSWER_EVIDENCE_READ.get(kind, True)),
+    ]
 
 
 def unchecked_inputs(inputs):
@@ -465,6 +591,9 @@ def _asked(record):
     """What was asked, in the application's name for it and the arguments as sent."""
     request = record.get('request') if isinstance(record.get('request'), dict) else {}
     label = _line_text(record.get('label') or 'Request')
+    kind = request.get('result_type')
+    if isinstance(kind, str) and kind:
+        label = f'{label} ({_line_text(kind)})'  # One search may ask for several kinds of result.
     function = record.get('function')
     if not function:
         text = next((request[name] for name in ('query', 'url') if isinstance(request.get(name), str)), '')
@@ -489,21 +618,22 @@ def coverage_lines(records):
         outcome, current = record.get('outcome'), record.get('as_of')
         current = current if isinstance(current, dict) else {}
         dated = ''
-        if current.get('basis') == AS_OF_SOURCE_STATED and isinstance(current.get('value'), str):
-            earliest = current.get('earliest')
+        latest = stated_date(current.get('value')) if current.get('basis') == AS_OF_SOURCE_STATED else None
+        if latest:
+            earliest = stated_date(current.get('earliest'))
             dated = (
-                f'from {_line_text(earliest)} to {_line_text(current["value"])}' if isinstance(earliest, str)
-                else _line_text(current['value'])
+                f'The sources state dates from {earliest[:10]} to {latest[:10]}.'
+                if earliest and earliest[:10] != latest[:10] else f'The source states the date {latest[:10]}.'
             )
         if outcome == CALL_NOT_FOUND:
-            line = f'{SEARCHED_NOTHING_RETURNED}. {_asked(record)}. ' + (
-                f'The source dates its data {dated}.' if dated else NO_DATE_STATED
-            )
+            line = f'{SEARCHED_NOTHING_RETURNED}. {_asked(record)}. {dated or NO_DATE_STATED}'
         elif outcome in UNCHECKED_OUTCOMES:
             reason = record.get('message')
             line = f'{NOT_CHECKED}. {_asked(record)}.' + (f' {_short(reason, 300)}' if reason else '')
+        elif outcome == CALL_RETURNED and record.get('no_source'):
+            line = f'{_asked(record)}. {NO_SOURCE_NAMED}'
         elif outcome == CALL_RETURNED and dated:
-            line = f'{_asked(record)}. The source dates its data {dated}.'
+            line = f'{_asked(record)}. {dated}'
         else:
             continue
         if line not in lines:

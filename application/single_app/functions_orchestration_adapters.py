@@ -61,8 +61,9 @@ from copy import deepcopy
 from agent_interaction_contracts import UserInputRequired
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_call_outcomes import (
-    CALL_FAILED, CALL_NOT_ASKED, CALL_NOT_FOUND, CALL_RETURNED, call_outcome, call_request_record,
-    is_refused_result, made_good, request_coverage, request_record, result_object, returned_count,
+    CALL_FAILED, CALL_NOT_ASKED, CALL_NOT_FOUND, CALL_RETURNED, NO_SOURCE_NAMED, NOT_CHECKED, REQUEST_LABELS,
+    SEARCHED_NOTHING_RETURNED, call_outcome, call_request_record, coverage_outcome, is_refused_result, made_good,
+    request_coverage, request_record, result_object, returned_count, search_outcome,
 )
 from functions_m365_pending_review import iana_time_zone
 from functions_orchestration_context import (
@@ -151,7 +152,7 @@ from functions_orchestration_schema import (
 )
 from functions_provider_conditions import provider_condition_of_run, provider_run_condition_of
 from functions_web_search_results import (
-    PAGE_LABEL, PAGE_NOT_READ, WEB_SEARCH_LABEL, review_request_records,
+    PAGE_LABEL, WEB_SEARCH_LABEL, review_request_records,
 )
 from functions_orchestration_visuals import (
     agent_visual_note,
@@ -460,7 +461,8 @@ def _failure_site(error):
     return exception_log_fields(error).get('error_site')
 
 
-DOCUMENT_SEARCH_LABEL = 'Document search'
+DOCUMENT_SEARCH_LABEL = REQUEST_LABELS[CAPABILITY_DOCUMENT_SEARCH]
+DOCUMENT_COMMENTS_LABEL = 'Document comments'
 
 
 def _with_coverage(result, records):
@@ -775,7 +777,12 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        return _failed_result('Document search failed.', exc)
+        failed = _failed_result('Document search failed.', exc)
+        failure = failed.get('failure') or {}
+        return _with_coverage(failed, [request_record(
+            CALL_FAILED, label=DOCUMENT_SEARCH_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
+            request={'query': query}, code=failure.get('code'), message=failure.get('message'),
+        )])
 
     results = list(results or [])
     document_ids = []
@@ -786,7 +793,7 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
 
     citations = _citations_from_search_results(results)
     coverage = request_coverage([request_record(
-        CALL_RETURNED, label=DOCUMENT_SEARCH_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
+        search_outcome(len(results)), label=DOCUMENT_SEARCH_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
         request={'query': query, 'document_ids': requested_ids, 'top_n': top_n}, count=len(results),
     )])
     task_result = None
@@ -928,15 +935,21 @@ def _run_native_comments(step, context, *, settings, user_id, emit, cancel_reque
         ] != [tuple(source.get(key) for key in identity_fields) for source in manifest]:
             raise PermissionError('The selected document changed during inspection.')
         failure_rule = 'native_result_retention'
+        # One result of each document says what was inspected; the rest are its comments.
+        comments = len(results) - len(manifest)
+        inspected = request_coverage([request_record(
+            search_outcome(comments), label=DOCUMENT_COMMENTS_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
+            request={'files': [_text(source.get('file_name')) for source in manifest]}, count=comments,
+        )])
         task = retain_document_search_result(
             step, context, results, source_manifest=manifest, citations=citations,
-            search_scope={'native_inspection': coverage},
+            search_scope={'native_inspection': coverage}, request_coverage=inspected,
         )
-        return build_step_result(
+        return _with_coverage(build_step_result(
             status=STEP_STATUS_PARTIAL if task.status == 'partial' else STEP_STATUS_COMPLETED,
             summary=f'Retained native annotation evidence from {len(manifest)} document(s).',
             task_result=task, citations=citations,
-        )
+        ), inspected['requests'])
     except MixedSourceCancellationError:
         return _cancelled_result('Native comment inspection was cancelled.')
     except Exception as exc:
@@ -1871,11 +1884,16 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
             failure=failure,
         ), _run_coverage(web_runs))
 
-    summary = (
-        f'Web search returned {len(web_citations)} source(s).'
-        if web_citations
-        else 'Web search returned no results.'
-    )
+    summary = f'Web search returned {len(web_citations)} source(s).'
+    if not web_citations:
+        # Said as the reply's lines say it, from the search's own record (from 1.0.425).
+        asked = _run_coverage(web_runs)
+        outcome = coverage_outcome(request_coverage(asked))
+        summary = (
+            f'{NOT_CHECKED}. {asked[0].get("message") or ""}'.strip() if outcome == CALL_NOT_ASKED
+            else NO_SOURCE_NAMED if any(record.get('no_source') for record in asked)
+            else f'{SEARCHED_NOTHING_RETURNED}.'
+        )
     return _with_coverage(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=summary,
@@ -1970,7 +1988,8 @@ def _finalize_source_review(
     pages = [page for page in (result.get('pages') or ()) if isinstance(page, dict)]
     notes = _notes_from_source_review(result)
     research = capability_id == CAPABILITY_DEEP_RESEARCH
-    records = review_request_records(result, research=research)
+    # A read-links step is made only for links the person gave.
+    records = review_request_records(result, research=research, links_given=not research)
     citations = _citations_from_source_review(result)
 
     if pages:
@@ -2012,11 +2031,6 @@ def _finalize_source_review(
                 'No linked pages could be read for this request. Explain that the provided link could not be read and do not invent content.'
             ]
 
-    if not records and not research:
-        # The links were given and none was opened: they are unread, whatever kept them so.
-        records = [request_record(
-            CALL_FAILED, label=PAGE_LABEL, capability_id=capability_id, code='unreadable', message=PAGE_NOT_READ,
-        )]
     return _with_coverage(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=empty_summary,

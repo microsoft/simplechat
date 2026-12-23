@@ -80,7 +80,9 @@ from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
 )
-from functions_call_outcomes import CALL_FAILED, CALL_NOT_ASKED, request_coverage, request_record
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_NOT_ASKED, REQUEST_LABELS, request_coverage, request_record,
+)
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_shown_outputs import step_shown_outputs
 from functions_orchestration_registry import (
@@ -974,12 +976,25 @@ def _recorded_observation_codes():
     )
 
 
+# The gather capabilities whose completed step states no record of what it asked: each reads the one
+# thing its plan names, so it completes only with that read, and a failed one is recorded here.
+# A new gather capability states a record or is placed here with its reason.
+GATHERS_WITHOUT_RECORD = {
+    'document_inspect': 'Reads the structure of a document the plan names.',
+    'tabular_inspect': 'Reads the sheets and columns of a file the plan names.',
+    'conversation_read': 'Reads messages of the conversations the person named.',
+    'workflow_results': 'Reads the saved result of a run the plan names, and its own note says what was read.',
+    'workflow_run': 'Runs a saved workflow, whose reply carries its own lines about what was checked.',
+}
+
+
 def _step_coverage(step, status, result):
     """What a gather step covered: its own record, or one failed request for a step that failed.
 
     A step that ended before it could state its requests was not checked, whatever stopped it, so
     no producer has to remember to say so (from 1.0.425). A completed step with no record is left
-    without one, which is never read as unchecked.
+    without one, which is never read as unchecked: ``GATHERS_WITHOUT_RECORD`` says why each such
+    capability needs none.
     """
     if step['role'] != 'gather' or not isinstance(result, dict):
         return None
@@ -991,7 +1006,8 @@ def _step_coverage(step, status, result):
     skipped = failure.get('code') == 'dependency_unavailable'
     return request_coverage([request_record(
         CALL_NOT_ASKED if skipped else CALL_FAILED,
-        label=(get_capability(step['capability_id']) or {}).get('label'), capability_id=step['capability_id'],
+        label=REQUEST_LABELS.get(step['capability_id']) or (get_capability(step['capability_id']) or {}).get('label'),
+        capability_id=step['capability_id'],
         code=failure.get('code'), message=failure.get('message'),
         reads_only=(step.get('arguments') or {}).get('execution_intent') != 'operate',
     )])

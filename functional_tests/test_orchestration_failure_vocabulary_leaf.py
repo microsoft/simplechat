@@ -54,7 +54,7 @@ def test_leaf_modules_import_no_orchestration_module():
         "blob_container_readiness", "functions_call_outcomes", "functions_m365_operations",
         "hashlib", "json", "re",
     }
-    assert _imported_modules("functions_call_outcomes.py") == {"hashlib", "json", "re"}
+    assert _imported_modules("functions_call_outcomes.py") == {"datetime", "hashlib", "json", "re"}
     assert _imported_modules("functions_execution_check_scope.py") == {
         "contextlib", "contextvars", "threading",
     }

@@ -83,6 +83,30 @@ def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
     return [note for note in notes if note]
 
 
+def without_absence_notes(reports):
+    """``reports`` without the line of an absence nothing was checked for (from 1.0.425).
+
+    For the chat run of a saved workflow's task, whose whole reply is the task's output: the task's
+    own check states the finding, once, below the workflow's reply.
+    """
+    kept = []
+    for report in reports or ():
+        if isinstance(report, dict) and any(
+            isinstance(item, dict) and item.get('absence_shown') for item in report.get('requirements') or ()
+        ):
+            requirements = []
+            for item in report['requirements']:
+                absence = item.get('absence_shown') if isinstance(item, dict) else None
+                if absence:
+                    item = {**item, 'shown': (item.get('shown') or '').replace(absence, '').strip()}
+                    if not item['shown'] and not item.get('differences'):
+                        continue
+                requirements.append(item)
+            report = {**report, 'requirements': requirements}
+        kept.append(report)
+    return kept
+
+
 def _steps_coverage(execution_steps):
     return {
         row.get('step_id'): row['request_coverage'] for row in execution_steps or ()
@@ -121,11 +145,7 @@ def answer_coverage_note(plan, execution_steps):
     coverage = _steps_coverage(execution_steps)
     final_step = (plan.get('final_response') or {}).get('step_id')
     read = answer_inputs(plan.get('steps'), final_step, coverage)
-    own = coverage.get(final_step)
-    return coverage_note([
-        *((own or {}).get('requests') or ()),
-        *(record for entry in read for record in entry['requests']),
-    ])
+    return coverage_note([record for entry in read for record in entry['requests']])
 
 
 def local_time_piece(moment, zone):
