@@ -236,7 +236,7 @@ class LoopInputTests(unittest.TestCase):
             ),
             "functions_appinsights": module("functions_appinsights", log_event=lambda *_args, **_kwargs: None),
             "functions_group": module(
-                "functions_group", assert_group_role=self.authorize_group,
+                "functions_group", assert_group_role=self.authorize_group, require_group_agreement=lambda *_args: None,
                 find_group_by_id=lambda identity: deepcopy(self.groups.get(identity)),
                 check_group_status_allows_operation=self.workspace_available,
             ),
