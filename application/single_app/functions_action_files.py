@@ -35,7 +35,7 @@ class ActionFileError(PublicValueError):
 def action_file_name(file_name, file_format, fallback):
     """A plain file name with the format's extension, whatever the model wrote."""
     stem = _UNSAFE_NAME_CHARACTERS.sub(" ", str(file_name or "").replace("\\", "/").split("/")[-1])
-    stem = re.sub(r"\.(geojson|json|kml|kmz)$", "", " ".join(stem.split()), flags=re.IGNORECASE)
+    stem = re.sub(rf"\.({re.escape(file_format)}|json|xml)$", "", " ".join(stem.split()), flags=re.IGNORECASE)
     return f"{stem[:MAX_FILE_NAME_LENGTH].strip(' .') or fallback}.{file_format}"
 
 

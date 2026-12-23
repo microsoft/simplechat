@@ -31,6 +31,7 @@ from test_support.m365 import CosmosContainer  # noqa: E402
 import functions_action_files as action_files  # noqa: E402
 import functions_orchestration_deliverables as deliverables  # noqa: E402
 import functions_published_files as published  # noqa: E402
+from semantic_kernel_plugins import base_plugin, plugin_loader  # noqa: E402
 from agent_execution_context import (  # noqa: E402
     AgentExecutionFrame, DelegationBudget, ExecutionIdentity, agent_execution,
 )
@@ -40,7 +41,7 @@ from functions_orchestration_execution_policy import (  # noqa: E402
 )
 
 MAPS, SHAPES, OTHER = "global:global:maps", "global:global:shapes", "global:global:other"
-DECLARED = published.published_file_formats("create_geojson_file")
+DECLARED = {"create_geojson_file": ("geojson",)}
 PLUGIN = SimpleNamespace(PUBLISHED_FILE_FORMATS=DECLARED)
 
 
@@ -190,10 +191,13 @@ def test_file_names_are_plain(given, expected):
 
 def test_the_catalog_says_which_actions_save_which_formats():
     shared = {"type": "azure_maps_openlayers", "additionalFields": {"map_source": "shared_map_server"}}
-    assert published.action_file_formats({"type": "geospatial"}) == ["geojson"]
-    assert published.action_file_formats(shared) == ["geojson", "kml"]
-    for other in ({"type": "azure_maps_openlayers"}, {"type": "openapi"}, {}, None):
-        assert published.action_file_formats(other) == []
+    assert plugin_loader.action_file_formats({"type": "geospatial"}) == ["geojson"]
+    assert plugin_loader.action_file_formats(shared) == ["geojson", "kml"]
+    for other in (
+        {"type": "azure_maps_openlayers"}, {"type": "chart"}, {"type": "no_such_type"}, {"type": "../base"},
+        {"type": "logged_plugin_loader"}, {"type": 3}, {}, None,
+    ):
+        assert plugin_loader.action_file_formats(other) == [], other
     catalog = importlib.import_module("functions_action_catalog")
     projected = catalog.build_action_planner_projection([
         {"action_ref": SHAPES, "type": "geospatial", "display_name": "Shapes", "file_formats": ["geojson"]},
@@ -205,19 +209,55 @@ def test_the_catalog_says_which_actions_save_which_formats():
     assert checkpoints.bound_action_catalog(SimpleNamespace(action_catalog=[{**entry, "file_formats": ["geojson"]}])) == [entry]
 
 
-def test_the_action_types_are_the_plugins_own():
-    import ast
+def test_a_new_action_type_needs_only_its_plugins_declaration(monkeypatch, tmp_path):
+    """A plugin written here, and named nowhere in the application, reaches every reader of the declaration."""
+    (tmp_path / "survey_plugin.py").write_text("""
+from semantic_kernel_plugins.base_plugin import BasePlugin
 
-    from geospatial_settings import GEOSPATIAL_PLUGIN_TYPE
+class SurveyPlugin(BasePlugin):
+    PUBLISHED_FILE_FORMATS = {"save_track": ("gpx",)}
+    metadata = {}
 
-    tree = ast.parse((ROOT / "application" / "single_app" / "functions_azure_maps.py").read_text(encoding="utf-8"))
-    constants = {
-        node.targets[0].id: node.value.value for node in tree.body
-        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Constant)
-    }
-    assert published._GEOSPATIAL_TYPE == GEOSPATIAL_PLUGIN_TYPE
-    assert published._AZURE_MAPS_TYPE == constants["AZURE_MAPS_PLUGIN_TYPE"]
-    assert published._SHARED_MAP_SOURCE == constants["AZURE_MAPS_SOURCE_SHARED_SERVER"]
+    def __init__(self, manifest=None):
+        super().__init__(manifest)
+""", encoding="utf-8")
+    package = importlib.import_module("semantic_kernel_plugins")
+    monkeypatch.setattr(package, "__path__", [*package.__path__, str(tmp_path)])
+    monkeypatch.setattr(plugin_loader, "PLUGIN_DIR", str(tmp_path))
+    catalog = importlib.import_module("functions_action_catalog")
+    entry = catalog._descriptor({"id": "s", "name": "Survey", "type": "survey"}, "global", "global", "Global")
+    assert entry["file_formats"] == ["gpx"]
+
+    known = truth(actions=[entry])
+    assert known["file"]["formats"]["gpx"]["action_refs"] == [entry["action_ref"]]
+    assert compiled(file_entry("gpx"), step=action(entry["action_ref"]), delivers=(), availability=known) == ["map_file"]
+    assert compiled(file_entry("gpx"), step=action(OTHER), availability=known) == "file_producer_mismatch"
+
+    made = card(output_format="gpx", file_name="track.gpx")
+    found = published.files_from_citations([{
+        "plugin_name": "SurveyPlugin", "function_name": "save_track", "function_result": {"generated_file": made},
+    }], "conversation-1")
+    assert found == [made]
+
+
+def test_every_declared_function_exists_and_is_logged_under_its_class_name():
+    """A chat reads the declaration through the class a call is recorded under, and the catalog through its type."""
+    directory = Path(plugin_loader.__file__).parent
+    declaring = [path.stem for path in directory.glob("*_plugin.py") if (
+        path.stem != "base_plugin" and "PUBLISHED_FILE_FORMATS" in path.read_text(encoding="utf-8")
+    )]
+    assert len(declaring) >= 2
+    for name in declaring:
+        module = importlib.import_module(f"semantic_kernel_plugins.{name}")
+        found = [item for item in vars(module).values() if (
+            isinstance(item, type) and item.__module__ == module.__name__ and getattr(item, "PUBLISHED_FILE_FORMATS", None)
+        )]
+        assert len(found) == 1, name
+        for function in found[0].PUBLISHED_FILE_FORMATS:
+            method = getattr(found[0], function)
+            source = Path(method.__wrapped__.__code__.co_filename if hasattr(method, "__wrapped__") else module.__file__)
+            assert f'plugin_function_logger("{found[0].__name__}"' in source.read_text(encoding="utf-8"), name
+            assert base_plugin.declared_publisher(found[0].__name__, function)
 
 
 ACTIONS = [
@@ -301,7 +341,6 @@ def test_without_such_an_action_nothing_changes():
 
 def test_a_saved_plan_is_accepted_whatever_the_actions_do_now():
     assert compiled(file_entry("kml")) == ["map_file"]
-    assert compiled(file_entry("csv")) == "file_producer_mismatch"
 
 
 def test_the_planner_is_told_only_where_there_is_such_an_action():
@@ -310,6 +349,10 @@ def test_the_planner_is_told_only_where_there_is_such_an_action():
     assert known["file"]["formats"]["geojson"]["action_refs"] == [MAPS, SHAPES]
     assert any("GeoJSON" in recipe["for"] for recipe in known["recipes"])
     assert not any("GeoJSON" in recipe["for"] for recipe in plain["recipes"])
+    # The recipe states what the availability holds: the step, the action and the format.
+    recipe = next(recipe["steps"] for recipe in known["recipes"] if "GeoJSON" in recipe["for"])
+    assert "action_invoke" in recipe and "action_refs" in recipe and "format" in recipe
+    assert "not the file" not in recipe and "render_file" not in recipe
     assert plain["facts"][0].startswith("Only render_file creates a downloadable file.")
     # Without file rendering the action still makes its own files.
     assert truth(available=("compose", "action_invoke"))["file"]["status"] == "available"
@@ -400,13 +443,17 @@ def card(identifier="file-1", conversation_id="conversation-1", **extra):
 
 def test_a_chat_reply_lists_files_from_calls_of_publishing_functions_only():
     def citation(function, result, **extra):
-        return {"function_name": function, "function_result": result, **extra}
+        return {"plugin_name": "AzureMapsOpenLayersPlugin", "function_name": function, "function_result": result, **extra}
+
+    importlib.import_module("semantic_kernel_plugins.azure_maps_openlayers_plugin")
 
     good = citation("export_map", {"generated_file": card()})
     found = published.files_from_citations([
         good, good, citation("search", {"generated_file": card("file-2")}),
         citation("export_map", {"generated_file": card("file-3", "conversation-2")}),
         citation("export_map", {"generated_file": card("file-4")}, success=False),
+        # A tool of the same name in another plugin declares nothing.
+        citation("export_map", {"generated_file": card("file-6")}, plugin_name="McpPlugin"),
         citation("export_map", "text"), citation("export_map", {"generated_file": {"file_name": "x"}}),
         citation("export_map", {"generated_file": card("file-5", capability="render_file")}), None,
     ], "conversation-1")

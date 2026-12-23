@@ -131,7 +131,9 @@ flowchart TB
     Record --> Missing["Promised but not recorded:<br/>the answer says so"]
 ```
 
-- **The permission belongs to the function.** A plugin lists its publishing functions and their formats. An orchestrated step
+- **The permission belongs to the function.** A plugin lists its publishing functions and their formats in
+  `PUBLISHED_FILE_FORMATS`. That is the only place it is said: the action catalog, the plan rules and the list of an
+  answer's files all read it from the class, so a new action type needs nothing else. An orchestrated step
   still refuses every other way of saving a file, including the other tools of the same agent. The permission covers one
   save, for the step's own person and conversation.
 - **A plan can promise the file.** The planner is told which actions save which format, only where the person has one. A
@@ -148,7 +150,8 @@ flowchart TB
 
 | File | Role |
 | --- | --- |
-| `functions_published_files.py` | Which functions save files, and what a saved file's record holds |
+| `semantic_kernel_plugins/base_plugin.py`, `semantic_kernel_plugins/plugin_loader.py` | The declaration, and reading it for a stored action |
+| `functions_published_files.py` | What a saved file's record holds, and how a run reads it |
 | `functions_action_files.py` | `save_action_file`, the one place a plugin saves a file |
 | `functions_orchestration_execution_policy.py` | The step's permission: `StepPublications`, `publisher_file_scope` |
 | `functions_orchestration_deliverables.py` | What the planner is told, and what a plan may promise |

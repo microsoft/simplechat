@@ -4,35 +4,22 @@
 Version: 1.0.435
 Implemented in: 1.0.435
 
-A few action functions make a file the person can download: ``create_geojson_file`` and ``export_map``.
-This module is the one statement of which functions those are and what a saved file's record holds. It
-imports nothing from the application, so plugins, the action catalog, the plan rules, the answer step
-and the end of a run all read it.
+Some action functions make a file the person can download, such as ``export_map``. Which functions those
+are, and in which formats, is said once: by the plugin, in ``BasePlugin.PUBLISHED_FILE_FORMATS``. This
+module lists none of them. It holds what a saved file's record is and how the plan rules, the answer step
+and the end of a run read it.
 
-- A plugin declares its functions in ``PUBLISHED_FILE_FORMATS``, from ``PUBLISHING_FUNCTIONS`` here. No
-  other function can save a file in an orchestrated step (functions_orchestration_execution_policy).
+- No other function can save a file in an orchestrated step (functions_orchestration_execution_policy).
 - A plan can promise a file only from an action the catalog says makes that format (``publishing_action_refs``).
 - Whether one was made is read from the record the save itself wrote with the step, never from what a
   model wrote (``published_by_step``).
 """
 
-GEOJSON_FORMAT = 'geojson'
-KML_FORMAT = 'kml'
+from semantic_kernel_plugins.base_plugin import declared_publisher
 
-# Each publishing function and the formats it saves.
-PUBLISHING_FUNCTIONS = {
-    'create_geojson_file': (GEOJSON_FORMAT,),
-    'export_map': (GEOJSON_FORMAT, KML_FORMAT),
-}
-PUBLISHED_FORMATS = (GEOJSON_FORMAT, KML_FORMAT)
+
 # What a saved file's card says made it. V2 and the saved history read it as any other generated file.
 PUBLISHED_FILE_CAPABILITY = 'action_file'
-
-# The action types that offer a publishing function, written here because the action catalog must not
-# load the plugins. A test holds them to the plugins' own constants.
-_GEOSPATIAL_TYPE = 'geospatial'
-_AZURE_MAPS_TYPE = 'azure_maps_openlayers'
-_SHARED_MAP_SOURCE = 'shared_map_server'
 
 CARD_FIELDS = (
     'capability', 'artifact_message_id', 'conversation_id', 'storage_scope', 'file_name', 'output_format', 'summary',
@@ -47,24 +34,6 @@ _MESSAGES = {
     'no_file': 'The action did not save the file.',
     'fewer_files': 'Only {made} of the {expected} planned files were saved.',
 }
-
-
-def published_file_formats(*function_names):
-    """``PUBLISHED_FILE_FORMATS`` for a plugin that offers these publishing functions."""
-    return {name: PUBLISHING_FUNCTIONS[name] for name in function_names}
-
-
-def action_file_formats(action):
-    """The formats a stored action can save, from its type and, for Azure Maps, its map source."""
-    declared = action.get('type') if isinstance(action, dict) else None
-    declared = declared.strip().lower() if isinstance(declared, str) else ''
-    if declared == _GEOSPATIAL_TYPE:
-        return list(PUBLISHING_FUNCTIONS['create_geojson_file'])
-    fields = action.get('additionalFields') or action.get('additional_fields') if declared == _AZURE_MAPS_TYPE else None
-    source = fields.get('map_source') if isinstance(fields, dict) else None
-    if isinstance(source, str) and source.strip().lower() == _SHARED_MAP_SOURCE:
-        return list(PUBLISHING_FUNCTIONS['export_map'])
-    return []
 
 
 def published_file_card(message, conversation_id, summary=''):
@@ -107,7 +76,7 @@ def files_from_citations(citations, conversation_id):
         result = citation.get('function_result') if isinstance(citation, dict) else None
         if (
             isinstance(result, dict) and citation.get('success') is not False
-            and citation.get('function_name') in PUBLISHING_FUNCTIONS
+            and declared_publisher(citation.get('plugin_name'), citation.get('function_name'))
         ):
             found.append({PUBLISHED_FILES_KEY: [result.get(GENERATED_FILE_KEY)]})
     return published_files(found, conversation_id)

@@ -24,9 +24,9 @@ from functions_m365_operations import (
 )
 from functions_orchestration_approval_items import ITEM_OF_FUNCTION
 from functions_orchestration_person_fields import planner_fields
-from functions_published_files import action_file_formats
 from geospatial_settings import geospatial_run_refusal
 from planetary_computer_settings import planetary_computer_run_refusal
+from semantic_kernel_plugins.plugin_loader import action_file_formats
 
 
 _SCOPES = frozenset({"personal", "group", "global"})
@@ -327,7 +327,7 @@ def _descriptor(action, scope_type, scope_id, scope_label):
         descriptor["operation_capabilities"] = capabilities
     file_formats = action_file_formats(action)
     if file_formats:
-        # The files a function of this action can save (from 1.0.435).
+        # The files a function of this action can save, as its plugin declares (from 1.0.435).
         descriptor["file_formats"] = file_formats
     return descriptor
 

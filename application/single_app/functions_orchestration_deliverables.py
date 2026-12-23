@@ -87,7 +87,7 @@ from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, InputBinding, ResultContractError, output_name,
 )
 from functions_orchestration_visuals import collect_run_charts, place_chart_blocks
-from functions_published_files import PUBLISHED_FORMATS, publishing_action_refs
+from functions_published_files import publishing_action_refs
 
 
 KIND_ANSWER = 'answer'
@@ -496,10 +496,9 @@ def build_deliverable_availability(
             facts.append(MERGE_LAYOUT_FACT)
     if action_files:
         recipes.append({'for': f'{" or ".join(_format_label(item) for item in action_files)}', 'steps': (
-            'one action_invoke step per file whose action_ref that format lists, whose task says to save '
-            'the file and in which format, and which delivers the file deliverable; bind its "prepared" '
-            'output to the compose step that is the final_response. render_file cannot make these formats, '
-            'and the content written as text is not the file. The file is listed after the answer.'
+            'one action_invoke step per file: its action_ref is one of that format\'s action_refs, its task '
+            'names the format, and it delivers the file deliverable; bind its "prepared" output to the '
+            'compose step that is the final_response.'
         )})
     if explicit_images['status'] == 'available':
         facts.extend([
@@ -957,11 +956,8 @@ def _check_producer(step, deliverable, final_step, availability=None):
                 )
     elif kind == KIND_FILE and _saves_file(step, _saving_refs(availability, deliverable['format'])):
         # The action saves the file itself; whether it did is read from its result (functions_published_files).
-        if availability is None and deliverable['format'] not in PUBLISHED_FORMATS:
-            raise DeliverableError(
-                f'Step "{step_id}" cannot deliver {_label(deliverable)}: no action saves that format.',
-                rule='file_producer_mismatch',
-            )
+        # A saved plan was held to the actions' formats when it was made.
+        return
     elif kind == KIND_FILE and _saving_refs(availability, deliverable['format']):
         raise DeliverableError(
             f'Step "{step_id}" cannot deliver {_label(deliverable)}: only an action_invoke step whose '
@@ -1040,7 +1036,7 @@ def _link_unambiguous(deliverables, steps, final_step, availability=None):
     ``delivers`` belongs to the only planned file deliverable of its exact format, an image
     step to the plan's only explicit image deliverable, and a workflow_propose step to the
     plan's only planned workflow deliverable. The only planned email, or invite, for approval
-    belongs to the only step whose action holds one, and the only planned map file of a format to the
+    belongs to the only step whose action holds one, and the only planned file of a format to the
     only step whose action saves that format.
     """
     planned = [deliverable for deliverable in deliverables if deliverable['status'] == STATUS_PLANNED]
@@ -1064,7 +1060,10 @@ def _link_unambiguous(deliverables, steps, final_step, availability=None):
             makers = [step for step in steps if _holds_for_approval(step, _holding_refs(availability, item))]
             if len(makers) == 1:
                 makers[0]['delivers'].append(wanted[0]['id'])
-    for file_format in PUBLISHED_FORMATS if availability is not None else ():
+    saved_formats = [
+        name for name, record in availability[KIND_FILE]['formats'].items() if record.get('action_refs')
+    ] if availability is not None else []
+    for file_format in saved_formats:
         wanted = [
             deliverable for deliverable in planned
             if deliverable['kind'] == KIND_FILE and deliverable['format'] == file_format

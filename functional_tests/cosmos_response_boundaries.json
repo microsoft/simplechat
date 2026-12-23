@@ -9055,7 +9055,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "090d035b4179476f231a6cef22a1435c7adf33d95eaeed303c0657ef0061703d"
+        "module_sha256": "547d608c0572b3991b99d25a90e5891f2e90df24a5af75fbba93762c16dbc3d8"
       },
       "classification": "sdk-compatible",
       "contract": "_stored_actions: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.268: the module now gives the planner each function's person fields; this owner's body, its calls and its response consumers are unchanged. Re-reviewed 1.0.364: the module now also leaves out a Planetary Computer action while an admin has the type turned off; this owner is unchanged. Re-reviewed 1.0.386: the module now also leaves out a Geospatial action while an admin has the type turned off; this owner is unchanged. Re-reviewed 1.0.435: files an action's function saves are recorded with their step and listed with the reply; no Cosmos read, query or write, nor the use of any response, changed.",
@@ -9076,7 +9076,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "090d035b4179476f231a6cef22a1435c7adf33d95eaeed303c0657ef0061703d"
+        "module_sha256": "547d608c0572b3991b99d25a90e5891f2e90df24a5af75fbba93762c16dbc3d8"
       },
       "classification": "sdk-compatible",
       "contract": "resolve_action_manifest: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.268: the module now gives the planner each function's person fields; this owner's body, its calls and its response consumers are unchanged. Re-reviewed 1.0.364: the module now also leaves out a Planetary Computer action while an admin has the type turned off; this owner's point reads and SDK response use are unchanged; it only reads the action's type and the plain settings. Re-reviewed 1.0.386: the refusal of a switched-off type now goes through _switched_off, which also covers the Geospatial type; this owner's point reads and SDK response use are unchanged. Re-reviewed 1.0.435: files an action's function saves are recorded with their step and listed with the reply; no Cosmos read, query or write, nor the use of any response, changed.",
@@ -9258,10 +9258,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "db97e81a9ca551b78513f6562498d3b044455aa71a0f106c97aeba36707a5ff1"
+        "module_sha256": "9a9e1954f688707ee8ed39e5deb673fe40f0b79d269e3456543e393ae25bb1d2"
       },
       "classification": "sdk-compatible",
-      "contract": "The point document is read as a mapping by key and never tested for the exact dict type; only its id and file name reach the card. Not found means the step has not saved this file yet.",
+      "contract": "The point document is read as a mapping by key and never tested for the exact dict type; only its id and file name reach the card. Not found means the step has not saved this file yet. Re-reviewed 1.0.435: files an action's function saves are recorded with their step and listed with the reply; no Cosmos read, query or write, nor the use of any response, changed.",
       "tests": [
         "functional_tests/test_action_published_files.py::test_the_file_a_step_already_saved_is_found_by_its_own_address_and_key"
       ],
@@ -36406,8 +36406,8 @@
     "application/single_app/content_screening/repository.py::_read_page": "690638509e256b4fcf9485dd0839b0ca00e52623c7a092de5ead694034e21275",
     "application/single_app/conversation_memory_runtime.py::resolve_m365_memory": "8496a78bd1dc8e2763d99f79e77b8e60cdd7248646c0a0de67e7143a06998bab",
     "application/single_app/conversation_memory_runtime.py::resolve_memory_context": "3eee7fe1c379e4f45765ebc561b056c327e93adac790a9c64013a35bec3b37b5",
-    "application/single_app/functions_action_catalog.py::_stored_actions": "db8af55f85c1f38a2b725d51368eaf9476c5a75942bb497f3ffff06af91ef23b",
-    "application/single_app/functions_action_catalog.py::resolve_action_manifest": "1cb1deccc5a7cba98ba5c79b40e1c7150f0d21fc622eecd1b0f7c602dacfcd22",
+    "application/single_app/functions_action_catalog.py::_stored_actions": "e9d68e766e6fad21a73b286800f33ded2589f007e2f9ddce8e0bdd2067efa49f",
+    "application/single_app/functions_action_catalog.py::resolve_action_manifest": "bffcd74adadd0a7074ccd4bdb83a0dc95fc35531ef4be36a2d9d240f647e9b90",
     "application/single_app/functions_agent_delegation.py::_list_records": "9b4d4a7d31be42b3b5681de9ff9d8bf834d7c2814cdb35342032287d892704e9",
     "application/single_app/functions_agent_delegation.py::_read_agent": "98b0527a67765b824cd1624b3f71b181664ccb8a0a8d47cb1b5ffa43767c9db0",
     "application/single_app/functions_agent_templates.py::get_agent_template": "a0ffb2a0fa0984b8cbe639155f0382e9e856e7bae86c3ca7b36e7f3030f01063",

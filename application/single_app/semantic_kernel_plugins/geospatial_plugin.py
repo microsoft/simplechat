@@ -27,7 +27,7 @@ from functions_geospatial_operations import (
     parse_meters,
     relate_geometries,
 )
-from functions_published_files import GENERATED_FILE_KEY, GEOJSON_FORMAT, published_file_formats
+from functions_published_files import GENERATED_FILE_KEY
 from functions_settings import get_settings
 from geospatial_settings import (
     GEOSPATIAL_DISPLAY_NAME,
@@ -44,11 +44,12 @@ CALCULATION_NAMES = (
     "measure_distance", "measure_geometry", "buffer_geometry", "relate_geometries", "convert_coordinates",
 )
 FUNCTION_NAMES = (*CALCULATION_NAMES, "create_geojson_file")
+GEOJSON_FORMAT = "geojson"
 
 
 class GeospatialPlugin(BasePlugin):
     READ_ONLY_FUNCTIONS = frozenset(CALCULATION_NAMES)
-    PUBLISHED_FILE_FORMATS = published_file_formats("create_geojson_file")
+    PUBLISHED_FILE_FORMATS = {"create_geojson_file": (GEOJSON_FORMAT,)}
 
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)

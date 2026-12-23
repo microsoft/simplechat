@@ -33,7 +33,7 @@ from functions_map_artifacts import (
     note_map_shown,
     record_map_use,
 )
-from functions_published_files import GENERATED_FILE_KEY, PUBLISHING_FUNCTIONS
+from functions_published_files import GENERATED_FILE_KEY
 from functions_shared_maps import (
     SHARED_MAP_CHANGE_RENDER_TYPE,
     MapActor,
@@ -45,6 +45,8 @@ from functions_shared_maps import (
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
+# The formats the map server writes a map in.
+MAP_EXPORT_FORMATS = ("geojson", "kml")
 SHARED_MAP_FUNCTION_NAMES = (
     "open_map",
     "start_phase",
@@ -597,7 +599,7 @@ class SharedMapActionFunctions:
     def export_map(self, file_format: str = "geojson", phases: str = "", map_id: str = "") -> dict:
         def run() -> Dict[str, Any]:
             wanted = str(file_format or "").strip().lower().lstrip(".")
-            if wanted not in PUBLISHING_FUNCTIONS["export_map"]:
+            if wanted not in MAP_EXPORT_FORMATS:
                 raise SharedMapError(400, "invalid_request", "file_format must be geojson or kml.")
             client = self._shared_map_client()
             actor = self._shared_map_actor()
