@@ -3,9 +3,10 @@
 
 A content source is a conversation, a memory, a generated file, a prompt or an agent. One rule
 is fixed: a source enters a graph only when everyone who can open that graph can already see the
-source. ``list_content_sources`` applies it and is the only place that does. The version build
-and every reader ask it again, so an item that is deleted or leaves the audience disappears from
-answers at once, and from the next version.
+source. ``list_content_sources`` applies it and is the only place that does.
+``list_included_sources`` then leaves out what an administrator, the owner or a person removed.
+The version build and every reader ask again, so an item that is deleted, removed or leaves the
+audience disappears from answers at once, and from the next version.
 
 Who sees what, from the stored records:
 
@@ -51,6 +52,10 @@ from functions_collaboration_participation import (
 )
 from functions_conversation_references import _public_message
 from functions_generated_artifact_sources import has_generated_artifact_source
+from functions_knowledge_graph_settings import (
+    KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE,
+    get_knowledge_graph_sources_for_scope,
+)
 from functions_knowledge_graph_store import (
     SOURCE_AGENT,
     SOURCE_CONVERSATION,
@@ -58,17 +63,13 @@ from functions_knowledge_graph_store import (
     SOURCE_MEMORY,
     SOURCE_PROMPT,
     build_content_source_id,
+    build_knowledge_graph_scope_key,
+    get_excluded_source_ids,
     split_source_id,
 )
 from functions_orchestration_memory import conversation_is_private
 
 
-# The kinds of source each kind of graph can hold.
-CONTENT_SOURCES_BY_SCOPE = {
-    "personal": (SOURCE_CONVERSATION, SOURCE_MEMORY, SOURCE_GENERATED_FILE, SOURCE_PROMPT, SOURCE_AGENT),
-    "group": (SOURCE_CONVERSATION, SOURCE_GENERATED_FILE, SOURCE_PROMPT, SOURCE_AGENT),
-    "public": (SOURCE_PROMPT,),
-}
 # These are read by the model, or for a file without readable text only looked at. The others
 # become nodes from their record alone.
 READ_SOURCE_TYPES = frozenset({SOURCE_CONVERSATION, SOURCE_MEMORY, SOURCE_GENERATED_FILE})
@@ -362,24 +363,47 @@ _LISTERS = {
 
 
 def list_content_sources(scope_type, scope_id, source_types=None):
-    """Return every item that belongs in this workspace's graph now, by source id.
+    """Return every item that may be in this workspace's graph now, by source id.
 
     ``source_types`` keeps only those kinds; a kind this workspace's graph cannot hold is never read.
     """
     return {
         source.source_id: source
-        for source_type in CONTENT_SOURCES_BY_SCOPE[scope_type]
+        for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]
         if source_types is None or source_type in source_types
         for source in _LISTERS[source_type](scope_type, scope_id)
     }
 
 
+def list_included_sources(scope_type, scope_id, source_types=None, settings=None):
+    """Return the items of ``list_content_sources`` that nobody has switched off or removed."""
+    included = get_knowledge_graph_sources_for_scope(scope_type, scope_id, settings)
+    wanted = [source_type for source_type in included if source_types is None or source_type in source_types]
+    if not wanted:
+        return {}
+    removed = get_excluded_source_ids(build_knowledge_graph_scope_key(scope_type, scope_id))
+    return {
+        source_id: source for source_id, source in list_content_sources(scope_type, scope_id, wanted).items()
+        if source_id not in removed
+    }
+
+
 def get_content_source(scope_type, scope_id, source_id):
-    """Return one item that belongs in this workspace's graph now, or None."""
+    """Return one item that may be in this workspace's graph now, or None."""
     source_type, item_id = split_source_id(source_id)
-    if source_type not in CONTENT_SOURCES_BY_SCOPE[scope_type]:
+    if source_type not in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]:
         return None
     return next(iter(_LISTERS[source_type](scope_type, scope_id, item_id)), None)
+
+
+def get_included_source(scope_type, scope_id, source_id, settings=None):
+    """Return one item that belongs in this workspace's graph now, or None."""
+    if (
+        split_source_id(source_id)[0] not in get_knowledge_graph_sources_for_scope(scope_type, scope_id, settings)
+        or source_id in get_excluded_source_ids(build_knowledge_graph_scope_key(scope_type, scope_id))
+    ):
+        return None
+    return get_content_source(scope_type, scope_id, source_id)
 
 
 def read_readable_content_sources(scope_type, scope_id, source_ids):
@@ -391,7 +415,7 @@ def read_readable_content_sources(scope_type, scope_id, source_ids):
     wanted = {source_id for source_id in source_ids if split_source_id(source_id)[0] != "document"}
     if not wanted:
         return {}
-    current = list_content_sources(scope_type, scope_id, {split_source_id(source_id)[0] for source_id in wanted})
+    current = list_included_sources(scope_type, scope_id, {split_source_id(source_id)[0] for source_id in wanted})
     return {source_id: current[source_id] for source_id in wanted if source_id in current}
 
 
@@ -491,7 +515,7 @@ def read_answers_with_file(source):
 
 
 __all__ = [
-    "CONTENT_SOURCES_BY_SCOPE", "ContentSource", "build_text_units", "cited_document_ids",
-    "conversation_text_units", "get_content_source", "is_private_conversation_of", "list_content_sources",
+    "ContentSource", "build_text_units", "cited_document_ids", "conversation_text_units", "get_content_source",
+    "get_included_source", "is_private_conversation_of", "list_content_sources", "list_included_sources",
     "read_answers_with_file", "read_conversation_messages", "read_readable_content_sources",
 ]

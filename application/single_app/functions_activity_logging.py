@@ -2190,7 +2190,7 @@ def log_knowledge_graph_settings_change(
     """Log a change to a workspace's or user's knowledge graph toggles.
 
     ``old_values`` and ``new_values`` hold the toggles by name, for example
-    ``{"enabled": False, "include_conversations": False}``. The action names the change
+    ``{"enabled": False, "include_conversations": True}``. The action names the change
     readers look for first: whether the graph was turned on or off.
     """
     normalized_user_id = coerce_activity_log_user_id(user_id)

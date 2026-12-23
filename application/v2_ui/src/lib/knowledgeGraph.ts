@@ -113,7 +113,31 @@ export function isKnowledgeGraphWorking(status: KnowledgeGraphStatus | null): bo
 
 export interface KnowledgeGraphSourceCount {
     source_type: KnowledgeGraphSourceType;
+    /** Allowed by administrators and not switched off here. */
+    included: boolean;
     count: number;
+}
+
+/** The kinds a person can remove one by one. */
+export const KNOWLEDGE_GRAPH_REMOVABLE_SOURCES = ['conversation', 'memory', 'generated_file'] as const;
+export type KnowledgeGraphRemovableSource = typeof KNOWLEDGE_GRAPH_REMOVABLE_SOURCES[number];
+
+/** A conversation, memory or generated file as the Sources tab lists it. */
+export interface KnowledgeGraphSourceItem {
+    id: string;
+    source_type: KnowledgeGraphSourceType;
+    name: string;
+    updated_at: string | null;
+    removed: boolean;
+    in_graph: boolean;
+    can_change: boolean;
+}
+
+export interface KnowledgeGraphSourceQuery {
+    query?: string;
+    sourceType?: KnowledgeGraphRemovableSource | '';
+    page?: number;
+    pageSize?: number;
 }
 
 /** A conversation, memory or other item an entity was read from. */
@@ -205,6 +229,9 @@ export interface KnowledgeGraphClient {
     edges: (query?: KnowledgeGraphEdgeQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphListedEdge>>;
     /** Managers only; the server refuses anyone else. */
     versions: (signal?: AbortSignal) => Promise<KnowledgeGraphVersion[]>;
+    sourceItems: (query?: KnowledgeGraphSourceQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphSourceItem>>;
+    /** Remove one item from the graph, or add it back. */
+    setSourceIncluded: (sourceId: string, included: boolean) => Promise<void>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -330,7 +357,7 @@ function readSourceCounts(value: unknown): KnowledgeGraphSourceCount[] {
     if (!Array.isArray(value)) throw invalid('status');
     return value.map((item) => {
         if (!isRecord(item) || !isSourceType(item.source_type) || !isCount(item.count)) throw invalid('status');
-        return { source_type: item.source_type, count: item.count };
+        return { source_type: item.source_type, included: item.included === true, count: item.count };
     });
 }
 
@@ -341,6 +368,22 @@ function readSources(value: unknown): KnowledgeGraphSource[] {
         if (!isRecord(item) || !isIdentifier(item.id) || !isSourceType(item.source_type)) throw invalid('source');
         return { id: item.id, source_type: item.source_type, name: readText(item.name, 'source') };
     });
+}
+
+function readSourceItem(value: unknown): KnowledgeGraphSourceItem {
+    if (!isRecord(value) || !isIdentifier(value.id) || !isSourceType(value.source_type) || !isIdentifier(value.name)
+        || typeof value.removed !== 'boolean' || typeof value.in_graph !== 'boolean'
+        || typeof value.can_change !== 'boolean') throw invalid('source list');
+    return {
+        id: value.id, source_type: value.source_type, name: value.name,
+        // Conversations keep their own time format, which is shown and never compared.
+        updated_at: typeof value.updated_at === 'string' ? value.updated_at : null,
+        removed: value.removed, in_graph: value.in_graph, can_change: value.can_change,
+    };
+}
+
+export function readKnowledgeGraphSourcePage(value: unknown): KnowledgeGraphPage<KnowledgeGraphSourceItem> {
+    return readPage(value, readSourceItem, 'source list');
 }
 
 export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
@@ -515,6 +558,17 @@ export function createKnowledgeGraphClient(scope: KnowledgeGraphScope): Knowledg
             page_size: pageSize(query.pageSize),
         }), signal)),
         versions: async (signal) => readKnowledgeGraphVersions(await api.get<unknown>(`${base}/versions`, signal)),
+        sourceItems: async (query = {}, signal) => readKnowledgeGraphSourcePage(
+            await api.get<unknown>(withQuery(`${base}/sources`, {
+                query: query.query?.trim(),
+                source_type: query.sourceType,
+                page: query.page ?? 1,
+                page_size: pageSize(query.pageSize),
+            }), signal),
+        ),
+        setSourceIncluded: async (sourceId, included) => {
+            await api.patch<unknown>(`${base}/sources/${encodeURIComponent(sourceId)}`, { included });
+        },
     };
 }
 
@@ -544,6 +598,10 @@ const SOURCE_NOUNS: Record<KnowledgeGraphSourceType, [one: string, many: string]
     prompt: ['prompt', 'prompts'],
     agent: ['agent', 'agents'],
 };
+
+export function knowledgeGraphSourceNoun(type: KnowledgeGraphSourceType, many = true): string {
+    return SOURCE_NOUNS[type][many ? 1 : 0];
+}
 
 /** What the published version holds beside documents, such as "12 conversations, 1 memory". Empty for none. */
 export function knowledgeGraphSourceSummary(sources: readonly KnowledgeGraphSourceCount[]): string {

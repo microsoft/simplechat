@@ -56,6 +56,7 @@ CONTRACT_DEFAULTS = {
     "knowledge_graph_allowed_user_ids": [],
     "knowledge_graph_extraction_model": "",
     "knowledge_graph_retained_versions": 2,
+    **dict.fromkeys(knowledge_graph.KNOWLEDGE_GRAPH_SOURCE_SETTINGS, True),
     "knowledge_graph_tabular_max_values_per_column": 2000,
     "knowledge_graph_tabular_max_entities_per_file": 10000,
     "knowledge_graph_tabular_max_pairs_per_relationship": 20000,
@@ -173,6 +174,7 @@ def test_the_classic_form_saves_normalized_values():
         "knowledge_graph_extraction_model_selection":
             {"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "aoai"},
         "knowledge_graph_retained_versions": 4,
+        **dict.fromkeys(knowledge_graph.KNOWLEDGE_GRAPH_SOURCE_SETTINGS, False),
         "knowledge_graph_tabular_max_values_per_column": 500,
         "knowledge_graph_tabular_max_entities_per_file": 1,
         "knowledge_graph_tabular_max_pairs_per_relationship": 20000,
@@ -380,6 +382,9 @@ def test_an_administrators_access_change_is_recorded_with_what_changed(monkeypat
     assert changes == {
         "knowledge_graph_allowed_user_ids": {"added": ["user-3"], "removed": ["user-1"]},
         "knowledge_graph_require_user_assignment": {"from": True, "to": False},
+    }
+    assert describe({}, {"knowledge_graph_personal_include_memories": False}) == {
+        "knowledge_graph_personal_include_memories": {"from": True, "to": False},
     }
     container = FakeContainer("cosmos_activity_logs_container", "user_id")
     monkeypatch.setattr(activity_logging, "cosmos_activity_logs_container", container)

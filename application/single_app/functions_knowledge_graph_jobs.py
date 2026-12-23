@@ -47,8 +47,8 @@ from functions_knowledge_graph_content import (
     build_text_units,
     cited_document_ids,
     conversation_text_units,
-    get_content_source,
-    list_content_sources,
+    get_included_source,
+    list_included_sources,
     read_answers_with_file,
     read_conversation_messages,
 )
@@ -89,6 +89,7 @@ from functions_knowledge_graph_queue import (
     set_document_graph_status,
 )
 from functions_knowledge_graph_settings import (
+    KNOWLEDGE_GRAPH_SOURCE_SETTINGS,
     get_knowledge_graph_extraction_model_selection,
     is_knowledge_graph_allowed_for_scope,
     is_knowledge_graph_enabled_for_scope,
@@ -203,7 +204,7 @@ RECONCILED_SETTINGS = (
     "knowledge_graph_allowed_group_ids", "knowledge_graph_allowed_public_workspace_ids",
     "knowledge_graph_require_user_assignment", "knowledge_graph_allowed_user_ids",
     "knowledge_graph_extraction_model", "knowledge_graph_extraction_model_selection",
-    "enable_multi_model_endpoints",
+    "enable_multi_model_endpoints", *KNOWLEDGE_GRAPH_SOURCE_SETTINGS,
     "knowledge_graph_tabular_max_values_per_column", "knowledge_graph_tabular_max_entities_per_file",
     "knowledge_graph_tabular_max_pairs_per_relationship", "knowledge_graph_tabular_max_tables_per_file",
 )
@@ -546,9 +547,9 @@ def _is_resting(source):
     return updated_at <= datetime.now(timezone.utc) - timedelta(minutes=CONVERSATION_REST_MINUTES)
 
 
-def _run_scan_sources(job, scope, _settings, lease):
+def _run_scan_sources(job, scope, settings, lease):
     """Queue what is new or changed, drop what is gone, and build when either happened."""
-    current = list_content_sources(scope.type, scope.id)
+    current = list_included_sources(scope.type, scope.id, settings=settings)
     known = {entry["source_id"]: entry for entry in list_source_jobs(scope.key) if _is_content_job(entry)}
     changed = False
     for source_id in known.keys() - current.keys():
@@ -596,7 +597,7 @@ def _read_generated_file(source, scope):
 def _run_extract_content(job, scope, settings, lease):
     """Read one conversation, memory or generated file, after asking again whether it belongs here."""
     source_id = job["source_id"]
-    source = get_content_source(scope.type, scope.id, source_id)
+    source = get_included_source(scope.type, scope.id, source_id, settings)
     if source is None:
         _forget_source(scope, source_id)
         queue_graph_build(scope.key, job.get("requested_by"))
@@ -628,14 +629,14 @@ def _run_extract_content(job, scope, settings, lease):
     return results
 
 
-def _collect_content(scope, job, draft, lease):
+def _collect_content(scope, job, draft, settings, lease):
     """Add the workspace's content sources to the draft. Returns ``{source_id: error}`` of the failed.
 
     They are listed again here, so an item whose audience changed after it was read stays out.
     """
     known = {entry["source_id"]: entry for entry in list_source_jobs(scope.key) if _is_content_job(entry)}
     failed, missing = {}, False
-    for source_id, source in list_content_sources(scope.type, scope.id).items():
+    for source_id, source in list_included_sources(scope.type, scope.id, settings=settings).items():
         if not source.is_read:
             draft.add_source(source)
             continue
@@ -878,7 +879,7 @@ def _run_build_version(job, scope, settings, lease):
             scope, job, {document["id"]: document for document in select_current_documents(all_documents)},
             draft, lease,
         )
-        failed.update(_collect_content(scope, job, draft, lease))
+        failed.update(_collect_content(scope, job, draft, settings, lease))
     except _MissingExtraction:
         return {"outcome": "waiting"}  # Reading it again queues another build.
     published_key = get_published_graph_key(scope.key)
@@ -1118,7 +1119,7 @@ def _clean_up_after_lost_job(job, scope):
     if job["job_type"] == JOB_EXTRACT_SOURCE:
         try:
             read = (
-                get_content_source(scope.type, scope.id, job["source_id"]) if _is_content_job(job)
+                get_included_source(scope.type, scope.id, job["source_id"]) if _is_content_job(job)
                 else _read_document(scope, job["source_id"])
             )
             if read is None:

@@ -2368,6 +2368,17 @@ def get_settings(use_cosmos=False, include_source=False):
         'knowledge_graph_allowed_public_workspace_ids': [],
         'knowledge_graph_require_user_assignment': True,
         'knowledge_graph_allowed_user_ids': [],
+        # What a graph may hold beside documents, per kind of workspace
+        'knowledge_graph_personal_include_conversations': True,
+        'knowledge_graph_personal_include_memories': True,
+        'knowledge_graph_personal_include_generated_files': True,
+        'knowledge_graph_personal_include_prompts': True,
+        'knowledge_graph_personal_include_agents': True,
+        'knowledge_graph_group_include_conversations': True,
+        'knowledge_graph_group_include_generated_files': True,
+        'knowledge_graph_group_include_prompts': True,
+        'knowledge_graph_group_include_agents': True,
+        'knowledge_graph_public_include_prompts': True,
         'knowledge_graph_extraction_model': '',
         'knowledge_graph_extraction_model_selection': {
             'endpoint_id': '',

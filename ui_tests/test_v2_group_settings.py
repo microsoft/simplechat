@@ -534,6 +534,23 @@ def test_the_owner_turns_the_knowledge_graph_on_and_off(group_settings_ui):
     assert all(set(call.body) == {"enabled", "revision"} for call in calls)
 
 
+def test_the_owner_switches_a_source_off(group_settings_ui):
+    ui = group_settings_ui
+    ui.configure("group-a", role="Owner", status="active", knowledge_graph_allowed=True)
+    open_settings(ui)
+    conversations = by_testid(ui, "knowledge-graph-source-conversation")
+    expect(conversations).to_have_count(0)
+    by_testid(ui, "group-settings-knowledge-graph-toggle").click()
+    expect(conversations).to_be_checked()
+    expect(by_testid(ui, "knowledge-graph-source-memory")).to_have_count(0)
+    conversations.click()
+    expect(ui.page.get_by_text(
+        "Conversations are left out of the knowledge graph from its next version.", exact=True,
+    )).to_be_visible()
+    expect(conversations).not_to_be_checked()
+    assert set(settings_calls(ui, "PATCH", "knowledge-graph")[-1].body) == {"include_conversations", "revision"}
+
+
 def test_an_admin_sees_the_knowledge_graph_choice_and_why_it_is_locked(group_settings_ui):
     ui = group_settings_ui
     ui.configure("group-a", role="Admin", status="active", knowledge_graph_allowed=True)

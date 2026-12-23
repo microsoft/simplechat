@@ -292,8 +292,8 @@ def test_knowledge_graph_write_parity(env):
                    body={"revision": fixture._revision(FIXTURE_WS, "knowledge_graph"), "enabled": True})
     fixture_settings, real_settings = assert_settings_parity("knowledge-graph", answer, real)
     assert_section("knowledge-graph", fixture_settings, real_settings, "knowledge_graph",
-                   {"enabled", "include_conversations", "revision"})
-    for key in ("enabled", "include_conversations"):
+                   {"enabled", "include_prompts", "allowed_sources", "revision"})
+    for key in ("enabled", "include_prompts", "allowed_sources"):
         assert fixture_settings["knowledge_graph"][key] == real_settings["knowledge_graph"][key]
 
 

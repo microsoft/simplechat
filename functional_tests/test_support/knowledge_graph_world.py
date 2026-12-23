@@ -2,7 +2,7 @@
 """
 In-memory installation for the knowledge graph job tests.
 
-Version: 1.0.412
+Version: 1.0.415
 Implemented in: 1.0.362
 
 Cosmos, AI Search and Blob are in memory and the model is scripted; the store, queue, extraction,
@@ -25,6 +25,8 @@ import functions_knowledge_graph_extraction as extraction
 import functions_knowledge_graph_files as files
 import functions_knowledge_graph_jobs as jobs
 import functions_knowledge_graph_queue as queue
+import functions_knowledge_graph_reads as reads
+import functions_knowledge_graph_settings as graph_settings
 import functions_knowledge_graph_store as store
 from test_knowledge_graph_store import GraphContainer, SearchIndex
 from test_support.cosmos_query_guard import assert_cosmos_query_supported
@@ -375,6 +377,10 @@ class World:
         }
         for name, container in self.records.items():
             monkeypatch.setattr(content, f"cosmos_{name}_container", container)
+        # The kinds of source an administrator or owner switched off.
+        self.switched_off = set()
+        for module in (content, reads):
+            monkeypatch.setattr(module, "get_knowledge_graph_sources_for_scope", self._included_sources)
         self.file_bytes, self.refused_files = {}, set()
         monkeypatch.setattr(jobs, "download_blob_content", lambda container, path: self.file_bytes[path])
         monkeypatch.setattr(jobs, "assert_generated_chat_artifact_is_published_for_user", self._authorize_file)
@@ -398,6 +404,11 @@ class World:
         return [
             ([byte / 255 for byte in hashlib.sha256(text.encode()).digest()[:profile.dimensions]],
              {"total_tokens": 7}) for text in texts
+        ]
+
+    def _included_sources(self, scope_type, scope_id, settings=None):
+        return [
+            name for name in graph_settings.KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type] if name not in self.switched_off
         ]
 
     def _authorize_file(self, user_id, message):

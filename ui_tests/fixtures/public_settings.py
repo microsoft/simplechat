@@ -392,7 +392,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             "logo_version": 1,
             "disable_file_downloads": False,
             "retention": {"conversation_retention_days": "default", "document_retention_days": "default"},
-            "knowledge_graph": {"enabled": False, "include_conversations": False},
+            "knowledge_graph": {"enabled": False, "include_prompts": True},
         }
         for section in ("profile", "logo", "downloads", "retention", "knowledge_graph"):
             self.settings_revisions[(workspace_id, section)] = 0
@@ -504,7 +504,8 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             }
         if flags["knowledge_graph_allowed"]:
             read["knowledge_graph"] = {
-                **store["knowledge_graph"], "revision": self._revision(workspace_id, "knowledge_graph"),
+                **store["knowledge_graph"], "allowed_sources": ["prompt"],
+                "revision": self._revision(workspace_id, "knowledge_graph"),
             }
         return read
 
@@ -809,13 +810,13 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
 
     def _write_knowledge_graph(self, workspace_id, entry):
         self._require(workspace_id, "edit_knowledge_graph")
-        fields = ("enabled", "include_conversations")
+        fields = ("enabled", "include_prompts")
         body, revision = self._read_body(
-            entry, fields, "Only enabled and include_conversations can be changed here.",
+            entry, fields, "Only enabled and the include settings can be changed here.",
         )
         changes = {field: body[field] for field in fields if field in body}
         if not changes:
-            _invalid("Include enabled or include_conversations to change.")
+            _invalid("Include enabled or an include setting to change.")
         for field, value in changes.items():
             if not isinstance(value, bool):
                 _invalid(f"Set {field} to true or false.")

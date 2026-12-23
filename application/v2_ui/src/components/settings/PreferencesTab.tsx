@@ -52,6 +52,8 @@ import { ColorModeCard } from './ColorModeCard';
 import { CompletionAudioCard, MicrophoneCard, SpokenRepliesCard } from './VoiceAudioCards';
 import { RetentionCard } from './RetentionCard';
 import { FactMemoryBench } from './FactMemoryBench';
+import { SourceSwitches } from '../knowledgeGraph/SourceSwitches';
+import { KNOWLEDGE_GRAPH_SOURCE_TYPES } from '../../lib/knowledgeGraph';
 import { M365Cards } from './M365Cards';
 import { LatestFeaturesCard, TutorialsCard } from './GuidanceCards';
 import { VISUAL_STYLE_SETTING_KEYS } from '../../lib/blockVisualStyle';
@@ -538,6 +540,20 @@ export function PreferencesTab() {
                             onChange={(next) => update({ knowledge_graph_enabled: next })}
                             label="Build a knowledge graph for my workspace"
                         />
+                        {settings.knowledge_graph_enabled === true && (
+                            <SourceSwitches
+                                personal
+                                allowed={KNOWLEDGE_GRAPH_SOURCE_TYPES.filter((type) => enabled(`knowledge_graph_personal_source_${type}`))}
+                                values={{
+                                    include_conversations: settings.knowledge_graph_include_conversations,
+                                    include_memories: settings.knowledge_graph_include_memories,
+                                    include_generated_files: settings.knowledge_graph_include_generated_files,
+                                    include_prompts: settings.knowledge_graph_include_prompts,
+                                    include_agents: settings.knowledge_graph_include_agents,
+                                }}
+                                onChange={(field, included) => update({ [`knowledge_graph_${field}`]: included })}
+                            />
+                        )}
                     </SettingsCard>
                 )}
                 {!enabled('enable_knowledge_graph_personal') && settings.knowledge_graph_enabled === true && (

@@ -1,7 +1,7 @@
 # knowledge_graph.py
 """
 Closed HTTP fixtures for the V2 knowledge graph section.
-Version: 1.0.357
+Version: 1.0.415
 Implemented in: 1.0.357
 
 `KnowledgeGraphRoutes` answers the read API of docs/explanation/features/KNOWLEDGE_GRAPH.md over a
@@ -11,6 +11,7 @@ server does, and a request the contract doesn't describe is recorded as unexpect
 """
 
 import re
+from urllib.parse import unquote
 
 from functional_tests.test_support.knowledge_graph_fixture import build_graph
 from ui_tests.fixtures.group_workspace import GroupWorkspaceFixture, group_context
@@ -20,13 +21,15 @@ from ui_tests.fixtures.workspace_authoring import OWNER_ID, SPA_INDEX, Workspace
 
 DISABLED_STATUS = {
     "enabled": False, "published_version": None, "building_version": None, "node_count": 0,
-    "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None, "status": None, "published_at": None,
+    "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None, "sources": [], "status": None,
+    "published_at": None,
 }
 ALLOWED_QUERY = {
     "status": set(), "schema": set(), "versions": set(), "node": set(),
     "nodes": {"query", "entity_type", "node_kind", "sort", "page", "page_size"},
     "edges": {"query", "relationship_type", "node_id", "page", "page_size"},
     "neighborhood": {"depth", "limit"},
+    "sources": {"query", "source_type", "page", "page_size"},
 }
 
 
@@ -41,10 +44,17 @@ class KnowledgeGraphRoutes:
     scope_id = ""
     path = ""
     can_see_versions = True
+    # Whether every entity was also read from a conversation.
+    read_from_conversations = False
 
     def init_graph(self, *, nodes=320, building=False):
         self.graph = build_graph(nodes, building)
         self.by_id = {node["id"]: node for node in self.graph["nodes"]}
+        self.source_items = [{
+            "id": f"conversation:c{number}", "source_type": "conversation", "name": f"Planning meeting {number}",
+            "updated_at": "2026-12-18T15:42:00", "removed": False, "in_graph": True, "can_change": self.can_see_versions,
+        } for number in range(1, 13)]
+        self.source_changes = []
         self.graph_requests = []
         self.graph_failures = {}
 
@@ -67,6 +77,10 @@ class KnowledgeGraphRoutes:
             super()._dispatch(route, entry)
             return
         scope_type, scope_id, rest = match.groups()
+        if entry.method == "PATCH" and rest.startswith("sources/") and (scope_type, scope_id) == (
+                self.scope_type, self.scope_id):
+            self._change_source(route, unquote(rest.removeprefix("sources/")), entry.body)
+            return
         parts = rest.split("/")
         resource = {1: parts[0], 2: "node", 3: "neighborhood"}.get(len(parts), "")
         query = {key: values[0] for key, values in entry.query.items()}
@@ -89,6 +103,19 @@ class KnowledgeGraphRoutes:
 
     def _graph_status(self, _query):
         return self.graph["status"]
+
+    def _graph_sources(self, query):
+        return self._page([
+            item for item in self.source_items
+            if query.get("query", "").lower() in item["name"].lower()
+            and query.get("source_type") in (None, item["source_type"])
+        ], query)
+
+    def _change_source(self, route, source_id, body):
+        self.source_changes.append((source_id, body))
+        item = next(item for item in self.source_items if item["id"] == source_id)
+        item["removed"] = not body["included"]
+        self._json(route, {"id": source_id, "removed": item["removed"]})
 
     def _graph_schema(self, _query):
         return self.graph["schema"]
@@ -116,7 +143,9 @@ class KnowledgeGraphRoutes:
         node = self.by_id[node_id]
         return {"node": node, "source_documents": [
             document for document in self.graph["documents"] if document["id"] in node["source_document_ids"]
-        ]}
+        ], "sources": [
+            {"id": "conversation:c1", "source_type": "conversation", "name": "Planning meeting 1"},
+        ] if self.read_from_conversations else []}
 
     def _graph_neighborhood(self, query, node_id):
         limit = int(query["limit"])

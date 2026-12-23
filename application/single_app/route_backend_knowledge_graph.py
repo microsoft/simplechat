@@ -1,5 +1,5 @@
 # route_backend_knowledge_graph.py
-"""Read routes of a workspace's published knowledge graph.
+"""Routes of a workspace's published knowledge graph, and of the single items it leaves out.
 
 The workspace is always the one in the path. Access, filtering and payloads are decided in
 ``functions_knowledge_graph_reads``; the shapes are the "Read API" section of
@@ -23,6 +23,11 @@ from functions_knowledge_graph_reads import (
     read_graph_schema,
     read_graph_status,
     read_graph_versions,
+)
+from functions_knowledge_graph_source_items import (
+    REMOVABLE_SOURCE_TYPES,
+    read_graph_source_items,
+    set_graph_source_item,
 )
 from functions_knowledge_graph_store import MAX_PAGE_SIZE, NODE_KINDS, NODE_SORTS
 from swagger_wrapper import swagger_route, get_auth_security
@@ -85,7 +90,7 @@ def _page():
 
 
 def register_route_backend_knowledge_graph(bp):
-    """Register the knowledge graph read routes."""
+    """Register the knowledge graph routes."""
 
     @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/status', methods=['GET'])
     @swagger_route(security=get_auth_security())
@@ -160,3 +165,28 @@ def register_route_backend_knowledge_graph(bp):
     def api_knowledge_graph_versions(scope_type, scope_id):
         """List the retained versions, for the workspace's owner and admins."""
         return read_graph_versions(get_current_user_id(), scope_type, scope_id)
+
+    @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/sources', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_knowledge_graph_read_boundary
+    def api_knowledge_graph_sources(scope_type, scope_id):
+        """List conversations, memories and generated files: ``source_type``, ``query``, ``page``, ``page_size``."""
+        return read_graph_source_items(
+            get_current_user_id(), scope_type, scope_id, query=_text('query'),
+            source_type=_choice('source_type', REMOVABLE_SOURCE_TYPES), **_page(),
+        )
+
+    @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/sources/<source_id>', methods=['PATCH'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_knowledge_graph_read_boundary
+    def api_knowledge_graph_source_update(scope_type, scope_id, source_id):
+        """Remove one item from the graph or add it back: ``{included}``."""
+        body = request.get_json(silent=True)
+        return set_graph_source_item(
+            get_current_user_id(), scope_type, scope_id, source_id,
+            body.get('included') if isinstance(body, dict) else None,
+        )

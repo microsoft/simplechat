@@ -82,6 +82,14 @@ def read(workspace):
     return response.get_json()["settings"]
 
 
+def toggles(workspace, enabled=False, **changes):
+    """Every toggle the owner has: the graph is off and each source on until they say otherwise."""
+    names = ("include_prompts",) if workspace.name == "public" else (
+        "include_conversations", "include_generated_files", "include_prompts", "include_agents",
+    )
+    return {"enabled": enabled, **dict.fromkeys(names, True), **changes}
+
+
 def changes_logged(workspace):
     return [call for call in workspace.env.activity.calls if call[0] == "log_knowledge_graph_settings_change"]
 
@@ -97,10 +105,17 @@ def assert_refused(response, status, code, text=None):
         assert response.get_json()["error"] == text
 
 
-def test_both_toggles_start_off(workspace):
+def scans_queued(workspace):
+    return [args for name, args, _ in workspace.env.graph_queue.calls if name == "notify_sources_changed"]
+
+
+def test_the_graph_starts_off_with_every_source_on(workspace):
     settings = read(workspace)
     assert settings["knowledge_graph"] == {
-        "enabled": False, "include_conversations": False,
+        **toggles(workspace),
+        "allowed_sources": ["prompt"] if workspace.name == "public" else [
+            "conversation", "generated_file", "prompt", "agent",
+        ],
         "revision": workspace.env.revision("knowledge_graph", workspace.scope.id),
     }
     assert "edit_knowledge_graph" in settings["settings_management"]["operations"]
@@ -134,15 +149,14 @@ def test_the_owner_turns_it_on_and_off(workspace):
     assert response.status_code == 200, response.get_json()
     assert response.get_json()["settings"]["knowledge_graph"]["enabled"] is True
     stored = scope.stored(env)
-    assert stored["knowledge_graph"] == {"enabled": True, "include_conversations": False}
+    assert stored["knowledge_graph"] == toggles(workspace, enabled=True)
     ignored = {"knowledge_graph", "modifiedDate", "_etag", "_ts"}
     assert {k: v for k, v in stored.items() if k not in ignored} == {k: v for k, v in before.items() if k not in ignored}
     assert env.bumps == []
 
     name, args, kwargs = changes_logged(workspace)[0]
     assert args == ("owner-1", workspace.name, scope.id,
-                    {"enabled": False, "include_conversations": False},
-                    {"enabled": True, "include_conversations": False})
+                    toggles(workspace), toggles(workspace, enabled=True))
     assert kwargs == {"workspace_name": stored["name"]}
 
     assert patch(workspace, {"enabled": False}).status_code == 200
@@ -152,9 +166,25 @@ def test_the_owner_turns_it_on_and_off(workspace):
 
 
 def test_each_toggle_is_kept_when_the_other_changes(workspace):
-    patch(workspace, {"include_conversations": True})
+    patch(workspace, {"include_prompts": False})
     patch(workspace, {"enabled": True})
-    assert workspace.scope.stored(workspace.env)["knowledge_graph"] == {"enabled": True, "include_conversations": True}
+    assert workspace.scope.stored(workspace.env)["knowledge_graph"] == toggles(
+        workspace, enabled=True, include_prompts=False,
+    )
+
+
+def test_switching_a_source_off_is_logged_and_looked_at_without_reading_everything_again(workspace):
+    patch(workspace, {"enabled": True})
+    assert patch(workspace, {"include_prompts": False}).status_code == 200
+    assert len(backfills_queued(workspace)) == 1
+    assert scans_queued(workspace) == [(workspace.name, workspace.scope.id, "owner-1")]
+    _name, args, _ = changes_logged(workspace)[-1]
+    assert args[3:] == (toggles(workspace, enabled=True), toggles(workspace, enabled=True, include_prompts=False))
+
+
+def test_a_source_administrators_do_not_allow_is_not_offered(workspace):
+    workspace.env.settings[f"knowledge_graph_{workspace.name}_include_prompts"] = False
+    assert "prompt" not in read(workspace)["knowledge_graph"]["allowed_sources"]
 
 
 def test_saving_the_stored_value_again_logs_nothing(workspace):
@@ -184,11 +214,11 @@ def test_a_stale_revision_is_refused(workspace):
 
 
 @pytest.mark.parametrize("body,text", [
-    ({}, "Include enabled or include_conversations to change."),
+    ({}, "Include enabled or an include setting to change."),
     ({"enabled": "true"}, "Set enabled to true or false."),
     ({"enabled": 1}, "Set enabled to true or false."),
-    ({"include_conversations": None}, "Set include_conversations to true or false."),
-    ({"enabled": True, "name": "x"}, "Only enabled and include_conversations can be changed here."),
+    ({"include_prompts": None}, "Set include_prompts to true or false."),
+    ({"enabled": True, "name": "x"}, "Only enabled and the include settings can be changed here."),
 ])
 def test_the_body_is_strict(workspace, body, text):
     assert_refused(patch(workspace, body), 400, "invalid_request", text)
@@ -209,14 +239,17 @@ def test_an_owner_choice_survives_administrators_turning_the_feature_off(workspa
 def personal_route(monkeypatch, *, allowed, stored):
     """The real ``/api/user/settings`` body, with its storage and the resolver's answer supplied."""
     saved, logged, queued = [], [], []
+    from functions_knowledge_graph_settings import get_personal_knowledge_graph_settings
     monkeypatch.setitem(sys.modules, "functions_knowledge_graph_settings", module_stub(
         "functions_knowledge_graph_settings", is_knowledge_graph_allowed_for_scope=lambda kind, user_id: allowed,
+        get_personal_knowledge_graph_settings=get_personal_knowledge_graph_settings,
     ))
     monkeypatch.setitem(sys.modules, "functions_activity_logging", module_stub(
         "functions_activity_logging", log_knowledge_graph_settings_change=lambda *args: logged.append(args),
     ))
     monkeypatch.setitem(sys.modules, "functions_knowledge_graph_queue", module_stub(
         "functions_knowledge_graph_queue", notify_scope_enabled=lambda *args: queued.append(args),
+        notify_sources_changed=lambda *args: queued.append(("sources", *args)),
     ))
     tree = ast.parse((APP_ROOT / "route_backend_users.py").read_text(encoding="utf-8"))
     route = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "user_settings")
@@ -232,9 +265,9 @@ def personal_route(monkeypatch, *, allowed, stored):
     load_module_imports("route_backend_users.py", [route], namespace)
     exec(compile(ast.fix_missing_locations(ast.Module(body=[route], type_ignores=[])), "route", "exec"), namespace)
 
-    def save(value):
+    def save(value, name="knowledge_graph_enabled"):
         with Flask(__name__).test_request_context(
-            "/api/user/settings", method="POST", json={"settings": {"knowledge_graph_enabled": value}},
+            "/api/user/settings", method="POST", json={"settings": {name: value}},
         ):
             response, status = namespace["user_settings"]()
             return status, response.get_json()
@@ -245,8 +278,19 @@ def test_a_user_opts_in_when_administrators_allow_it(monkeypatch):
     save, saved, logged, queued = personal_route(monkeypatch, allowed=True, stored={})
     assert save(True)[0] == 200
     assert saved == [("user-1", {"knowledge_graph_enabled": True})]
-    assert logged == [("user-1", "personal", "user-1", {"enabled": False}, {"enabled": True})]
+    [(*who, before, after)] = logged
+    assert who == ["user-1", "personal", "user-1"] and before == {**after, "enabled": False}
+    assert after["enabled"] and all(after.values()), "Every source is on until the user says otherwise."
     assert queued == [("personal", "user-1", "user-1")]
+
+
+def test_a_user_switches_a_source_off(monkeypatch):
+    save, saved, logged, queued = personal_route(monkeypatch, allowed=True, stored={"knowledge_graph_enabled": True})
+    assert save(False, "knowledge_graph_include_memories")[0] == 200
+    assert saved == [("user-1", {"knowledge_graph_include_memories": False})]
+    assert logged[0][-1] == {**logged[0][-2], "include_memories": False}
+    assert queued == [("sources", "personal", "user-1", "user-1")]
+    assert save("no", "knowledge_graph_include_memories")[0] == 400
 
 
 def test_a_user_cannot_opt_in_when_administrators_do_not_allow_it(monkeypatch):
@@ -262,8 +306,8 @@ def test_a_user_can_always_opt_out(monkeypatch):
     save, saved, logged, queued = personal_route(monkeypatch, allowed=False, stored={"knowledge_graph_enabled": True})
     assert save(False)[0] == 200
     assert saved == [("user-1", {"knowledge_graph_enabled": False})]
-    assert logged == [("user-1", "personal", "user-1", {"enabled": True}, {"enabled": False})]
-    assert queued == []
+    assert logged[0][-1] == {**logged[0][-2], "enabled": False}
+    assert ("personal", "user-1", "user-1") not in queued
 
 
 def test_saving_the_same_choice_logs_nothing(monkeypatch):

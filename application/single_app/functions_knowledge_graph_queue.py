@@ -283,6 +283,13 @@ def notify_memory_deleted(user_id, memory_id):
     _forget_content("personal", user_id, build_content_source_id(SOURCE_MEMORY, memory_id), user_id=user_id)
 
 
+@_never_fails
+def notify_sources_changed(scope_type, scope_id, user_id=None):
+    """What a workspace's graph includes was changed: a kind of source, or a single item."""
+    if is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
+        queue_source_scan(build_knowledge_graph_scope_key(scope_type, scope_id), requested_by=user_id)
+
+
 def queue_source_scan(scope_key, requested_by=None):
     """Have the worker compare a workspace's content sources with what its graph holds."""
     return queue_graph_job(scope_key, JOB_SCAN_SOURCES, requested_by=requested_by)
@@ -295,6 +302,6 @@ __all__ = [
     "get_document_container", "get_document_scope", "is_graph_document_type", "is_graph_tabular_type",
     "mark_document_not_held", "notify_conversation_deleted", "notify_conversation_text_removed",
     "notify_document_deleted", "notify_document_metadata_changed", "notify_document_ready",
-    "notify_memory_deleted", "notify_scope_enabled", "queue_document_extraction", "queue_graph_build",
-    "queue_source_scan", "set_document_graph_status",
+    "notify_memory_deleted", "notify_scope_enabled", "notify_sources_changed", "queue_document_extraction",
+    "queue_graph_build", "queue_source_scan", "set_document_graph_status",
 ]

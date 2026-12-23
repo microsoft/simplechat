@@ -1334,6 +1334,34 @@ def save_reconciled_settings_fingerprint(fingerprint):
 # --- Writes that only the job system needs ----------------------------------------------
 
 
+def _exclusions_id(scope_key):
+    return f'{_require_scope_key(scope_key)}:exclusions'
+
+
+def get_excluded_source_ids(scope_key):
+    """Return the ids of the single items people removed from a workspace's graph."""
+    record = _read_item(cosmos_graph_versions_container, _exclusions_id(scope_key), scope_key)
+    return set((record or {}).get('source_ids') or [])
+
+
+def set_source_excluded(scope_key, source_id, excluded):
+    """Remove one item from a workspace's graph, or let it back in. Returns whether that changed anything."""
+    changed = False
+
+    def change(record):
+        nonlocal changed
+        source_ids = set(record['source_ids'])
+        changed = (source_id in source_ids) != excluded
+        (source_ids.add if excluded else source_ids.discard)(source_id)
+        record.update(source_ids=sorted(source_ids), updated_at=_now_iso())
+
+    item_id = _exclusions_id(scope_key)
+    _update_item(cosmos_graph_versions_container, item_id, scope_key, change, default={
+        'id': item_id, 'scope_key': scope_key, 'item_type': 'source_exclusions', 'source_ids': [],
+    })
+    return changed
+
+
 def get_last_source_scan():
     """Return when every workspace was last asked to look for changed sources, or None."""
     state = _read_item(cosmos_graph_versions_container, RECONCILE_STATE_ID, SYSTEM_PARTITION)

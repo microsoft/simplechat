@@ -65,7 +65,7 @@ and the public workspace context publish:
 | `PUT` and `DELETE /api/public-workspaces/W/settings/logo` | Upload or remove the logo |
 | `PATCH /api/public-workspaces/W/settings/downloads` | `disable_file_downloads`, a boolean |
 | `PATCH /api/public-workspaces/W/settings/retention` | The conversation and document retention days |
-| `PATCH /api/public-workspaces/W/settings/knowledge-graph` | `enabled` and `include_conversations` (from 1.0.353) |
+| `PATCH /api/public-workspaces/W/settings/knowledge-graph` | `enabled` (from 1.0.353) and `include_prompts` (from 1.0.415) |
 | `GET /api/public-workspaces/W/insights/activity` | The activity feed |
 | `GET /api/public-workspaces/W/insights/stats` | The statistics, for a window |
 | `GET /api/public-workspaces/W/insights/file-count` | The number of current documents |
@@ -83,7 +83,7 @@ details payload, so it carries no owner email and no member list:
 - `logo`: whether one is stored, its version and its URL;
 - `downloads`: only when the administrator allows downloads for the workspace;
 - `knowledge_graph`: only when an administrator allows the knowledge graph for the
-  workspace, with the owner's `enabled` and `include_conversations`; a write that
+  workspace, with the owner's `enabled` and `include_prompts`; a write that
   changes one records `knowledge_graph_settings_change` (see `KNOWLEDGE_GRAPH.md`);
 - `retention`: only when public retention policies are on, with each value as
   the retention job resolves it (days, `"none"` or `"default"`), and the
