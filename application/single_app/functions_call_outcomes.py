@@ -182,16 +182,19 @@ _OPERATION_ARGUMENTS = {'call_operation': 'operation_id', 'call_tool': 'tool_nam
 
 
 def called_operation(function, arguments):
-    """What a call ran: its function, with the operation it names when it can run any (from 1.0.425).
+    """What a call ran, as its function and the operation it names (from 1.0.425).
 
-    ``None`` when the function can run any operation and the arguments do not say which. The name
-    is compared as it was given.
+    The operation is ``None`` for a function that is its own operation. The whole is ``None`` when
+    the function can run any operation and the arguments do not say which. The name is compared as
+    it was given.
     """
     named = _OPERATION_ARGUMENTS.get(function) if isinstance(function, str) else None
     if named is None:
-        return (function,)
+        return function, None
     operation = arguments.get(named) if isinstance(arguments, dict) else None
-    return (function, operation.strip()) if isinstance(operation, str) and operation.strip() else None
+    if not isinstance(operation, str) or not operation.strip():
+        return None
+    return function, operation.strip()
 
 
 def made_good(records, position):

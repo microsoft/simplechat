@@ -218,6 +218,15 @@ def test_a_refused_write_through_a_generic_function_is_corrected_by_its_own_oper
     assert actions._mark_corrected_calls([refused(None), call(None)]) == []
 
 
+def test_what_a_call_ran_is_its_function_and_the_operation_it_names():
+    called = importlib.import_module("functions_call_outcomes").called_operation
+    assert called("updateRow", {"operation_id": "ignored"}) == ("updateRow", None)
+    assert called("call_operation", {"operation_id": " updateRow "}) == ("call_operation", "updateRow")
+    assert called("call_tool", {"tool_name": "update_row"}) == ("call_tool", "update_row")
+    for arguments in ({}, {"operation_id": " "}, {"operation_id": 3}, None):
+        assert called("call_operation", arguments) is None
+
+
 def test_not_there_makes_good_only_the_same_request(turn):  # noqa: F811
     outcomes_of = importlib.import_module("functions_call_outcomes")
     failed = record("getRow", "failed", error_type="http_status", status_code=400, refused=True, arguments={"id": 1})
