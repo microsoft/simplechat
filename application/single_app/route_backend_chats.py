@@ -66,10 +66,12 @@ from functions_model_persona import (
 from functions_model_endpoint_validation import ModelEndpointValidationError
 from functions_agent_credential_recovery import model_configuration_error_payload
 from functions_model_catalog import apply_model_profile
-from functions_fact_memory_autosave import (
-    run_fact_memory_autosave,
-    should_run_fact_memory_autosave,
-    user_requested_memory_update,
+from functions_orchestration_memory import conversation_is_private
+from functions_turn_follow_through import (
+    FOLLOW_THROUGH_METADATA_KEY,
+    FOLLOW_THROUGH_TIMEOUT_SECONDS,
+    resolve_follow_through_options,
+    run_turn_follow_through,
 )
 from functions_fact_memory_context import (
     FACT_MEMORY_TYPE_FACT,
@@ -3979,10 +3981,8 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
         if reply_files:
             content = _build_assistant_file_output_handoff(reply_files[0])
         generated = next((output for output in analysis_artifacts[made_before:] if output not in reply_files), None)
-        background_handoff = _build_active_tabular_background_handoff_content(tabular_outputs)
-        if background_handoff:
-            content = background_handoff
-        elif generated and not content.strip():
+        content = note_tabular_background_work(content, tabular_outputs, () if reply_files else owed)
+        if generated and not content.strip():
             # The file is the deliverable; an agent that wrote no words still gets a reply
             # that names it, as a file written from the reply does.
             content = _build_assistant_file_output_handoff(generated)
@@ -4963,11 +4963,49 @@ def build_search_augmentation_system_prompt(retrieved_content):
 
 
 def _build_active_tabular_background_handoff_content(generated_tabular_outputs):
-    for output_metadata in generated_tabular_outputs or []:
-        handoff_content = _build_tabular_background_handoff_content(output_metadata)
-        if handoff_content:
-            return handoff_content
-    return ''
+    """The server's status for every background run the turn started, one paragraph each.
+
+    With more than one run each paragraph names its table (before 1.0.371 only the first run was
+    named).
+    """
+    active = [
+        (output_metadata, handoff_content)
+        for output_metadata in generated_tabular_outputs or []
+        for handoff_content in [_build_tabular_background_handoff_content(output_metadata)]
+        if handoff_content
+    ]
+    if len(active) == 1:
+        return active[0][1]
+    paragraphs = []
+    for output_metadata, handoff_content in active:
+        source_name = str(output_metadata.get('source_file_name') or '').strip()
+        paragraph = f'{source_name}: {handoff_content}' if source_name else handoff_content
+        if paragraph not in paragraphs:
+            paragraphs.append(paragraph)
+    return '\n\n'.join(paragraphs)
+
+
+def note_tabular_background_work(content, generated_tabular_outputs, reply_file_formats=()):
+    """``content`` with the status of the turn's background table runs after it.
+
+    The reply is kept (from 1.0.371): the status used to replace it, so an agent that had read
+    its sources and answered was saved as one line about a job. ``reply_file_formats`` are the
+    files the reply was to be written as. A JSON or XML one that a run is making instead leaves
+    the reply's text as unused file content, which was held back from the stream, so the status
+    stands alone, as it does for a reply with no words.
+    """
+    status = _build_active_tabular_background_handoff_content(generated_tabular_outputs)
+    text = str(content or '').rstrip()
+    if not status:
+        return content
+    pending = [output for output in generated_tabular_outputs if _generated_output_pending(output)]
+    reply_is_unused_file = any(
+        has_generated_file_output(pending, output_format)
+        for output_format in reply_file_formats or () if output_format in {'json', 'xml'}
+    )
+    if not text or reply_is_unused_file:
+        return status
+    return content if status in text else f'{text}\n\n{status}'
 
 
 def _log_tabular_generated_output_handoff(conversation_id, user_question, output_metadata, injection_target):
@@ -5172,6 +5210,34 @@ def _bound_chat_completion(gpt_client, timeout_seconds):
         return None
     return bind_callable_with_timeout(
         gpt_client, completions_create, timeout_seconds=timeout_seconds, max_retries=0,
+    )
+
+
+def run_chat_turn_follow_through(
+    *, user_message, answer, settings, user_settings, conversation_item, user_id, conversation_id,
+    scope_type, scope_id, selected_agent, gpt_client, gpt_model, conversation_history=None,
+):
+    """Follow-ups and memory changes for a normal chat turn (functions_turn_follow_through).
+
+    An agent turn already had the memory tool attached inline, so its memory is left alone; it
+    still gets follow-ups. Returns ``(metadata or None, thoughts, usage)``.
+    """
+    options = resolve_follow_through_options(
+        settings, user_settings,
+        private_conversation=conversation_is_private(conversation_item, user_id),
+        memory_scope_available=bool(scope_id) and selected_agent is None,
+    )
+    if not options.any:
+        return None, [], {}
+    recent_user_messages = [
+        message.get('content') for message in conversation_history or []
+        if isinstance(message, dict) and message.get('role') == 'user' and isinstance(message.get('content'), str)
+    ]
+    return run_turn_follow_through(
+        _bound_chat_completion(gpt_client, FOLLOW_THROUGH_TIMEOUT_SECONDS), gpt_model,
+        options=options, user_message=user_message, answer=answer, conversation_id=conversation_id,
+        scope_type=scope_type, scope_id=scope_id, recent_user_messages=recent_user_messages,
+        log_context={'execution_path': 'chat'},
     )
 
 
@@ -13438,24 +13504,16 @@ def register_route_backend_chats(bp):
                 token_usage_data = None
             ai_message = _append_inline_chart_blocks_to_message(ai_message, agent_citations_list)
 
-            if should_run_fact_memory_autosave(user_message, fact_memory_enabled, selected_agent):
-                fact_memory_autosave_payload = asyncio.run(run_fact_memory_autosave(
-                    user_message=user_message,
-                    assistant_message=ai_message,
-                    settings=settings,
-                    gpt_model=gpt_model,
-                    scope_id=scope_id,
-                    scope_type=scope_type,
-                    conversation_id=conversation_id,
-                    user_id=user_id,
-                    model_context=tabular_model_context,
-                ))
-                for thought in fact_memory_autosave_payload.get('thoughts', []):
-                    thought_tracker.add_thought(
-                        thought.get('step_type') or 'fact_memory',
-                        thought.get('content'),
-                        thought.get('detail'),
-                    )
+            # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
+            follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
+                user_message=user_message, answer=ai_message, settings=settings,
+                user_settings=get_user_settings(user_id).get('settings', {}),
+                conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                gpt_client=gpt_client, gpt_model=gpt_model, conversation_history=conversation_history_for_api,
+            )
+            for thought in follow_through_thoughts:
+                thought_tracker.add_thought(thought['step_type'], thought['content'], thought.get('detail'))
 
             # Emit responded thought for non-agent paths (agent paths emit their own inside callbacks)
             if not selected_agent:
@@ -13505,6 +13563,7 @@ def register_route_backend_chats(bp):
                 mixed_source_native_token_usage,
                 (selected_agent.last_usage or token_usage_data) if isinstance(selected_agent, AgentExecution) else token_usage_data,
                 delegation_usage(delegation_budget),
+                follow_through_usage,
             )
             if mixed_source_manifest:
                 emit_mixed_source_telemetry(
@@ -13622,11 +13681,11 @@ def register_route_backend_chats(bp):
                 )
             if assistant_file_generated_output:
                 ai_message = _build_assistant_file_output_handoff(assistant_file_generated_output)
-            tabular_background_handoff_content = _build_active_tabular_background_handoff_content(
-                generated_tabular_outputs_list
+            # The status of a background table run follows the reply (from 1.0.371).
+            ai_message = note_tabular_background_work(
+                ai_message, generated_tabular_outputs_list,
+                () if assistant_file_generated_output else turn_owed_files,
             )
-            if tabular_background_handoff_content:
-                ai_message = tabular_background_handoff_content
             # A web search that gave up is stated by its typed cause, written by the server
             # (from 1.0.162): the person is told why whatever the reply model wrote.
             ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
@@ -13712,6 +13771,7 @@ def register_route_backend_chats(bp):
                         'thread_attempt': assistant_thread_attempt
                     },
                     **({'requested_length': requested_length_record} if requested_length_record else {}),
+                    **({FOLLOW_THROUGH_METADATA_KEY: follow_through_metadata} if follow_through_metadata else {}),
                     'token_usage': token_usage_data  # Store token usage information
                 } # Used by SK and reasoning effort
             })
@@ -18347,24 +18407,18 @@ def register_route_backend_chats(bp):
                         if not suppress_streamed_file_payload:
                             yield f"data: {json.dumps({'content': appended_chart_content})}\n\n"
 
-                    if should_run_fact_memory_autosave(user_message, fact_memory_enabled, selected_agent):
-                        fact_memory_autosave_payload = asyncio.run(run_fact_memory_autosave(
-                            user_message=user_message,
-                            assistant_message=accumulated_content,
-                            settings=settings,
-                            gpt_model=gpt_model,
-                            scope_id=scope_id,
-                            scope_type=scope_type,
-                            conversation_id=conversation_id,
-                            user_id=user_id,
-                            model_context=tabular_model_context,
-                        ))
-                        for thought in fact_memory_autosave_payload.get('thoughts', []):
-                            yield emit_thought(
-                                thought.get('step_type') or 'fact_memory',
-                                thought.get('content'),
-                                thought.get('detail'),
-                            )
+                    # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
+                    follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
+                        user_message=user_message, answer=accumulated_content, settings=settings,
+                        user_settings=get_user_settings(user_id).get('settings', {}),
+                        conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                        scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                        gpt_client=gpt_client, gpt_model=gpt_model,
+                        conversation_history=conversation_history_for_api,
+                    )
+                    for thought in follow_through_thoughts:
+                        yield emit_thought(thought['step_type'], thought['content'], thought.get('detail'))
+                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
 
                     user_info_for_assistant = response_message_context.get('user_info')
                     user_thread_id = response_message_context.get('thread_id')
@@ -18457,11 +18511,11 @@ def register_route_backend_chats(bp):
                             },
                             level=logging.WARNING,
                         )
-                    tabular_background_handoff_content = _build_active_tabular_background_handoff_content(
-                        generated_tabular_outputs_list
+                    # The status of a background table run follows the reply (from 1.0.371).
+                    accumulated_content = note_tabular_background_work(
+                        accumulated_content, generated_tabular_outputs_list,
+                        () if assistant_file_generated_output else turn_owed_files,
                     )
-                    if tabular_background_handoff_content:
-                        accumulated_content = tabular_background_handoff_content
                     # A web search that gave up is stated by its typed cause, written by the
                     # server (from 1.0.162): the person is told why whatever the model wrote.
                     accumulated_content = note_web_search_unavailable(
@@ -18547,6 +18601,7 @@ def register_route_backend_chats(bp):
                                 if owed_file_outcome.get('owed_file_format') else {}
                             ),
                             **({'requested_length': requested_length_record} if requested_length_record else {}),
+                            **({FOLLOW_THROUGH_METADATA_KEY: follow_through_metadata} if follow_through_metadata else {}),
                             'thread_info': {
                                 'thread_id': user_thread_id,
                                 'previous_thread_id': user_previous_thread_id,

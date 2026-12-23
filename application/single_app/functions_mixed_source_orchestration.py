@@ -1679,7 +1679,11 @@ def execute_tabular_evidence_sources(
     request_correlation_id=None,
     user_id=None,
 ):
-    """Execute the existing tabular runner once per source and require terminal coverage."""
+    """Execute the existing tabular runner once per source and record what each read came to.
+
+    ``execute_source`` may return a ``status``: ``pending`` for a source left to a background run,
+    ``failed`` for one whose run could not start. Without one the read is completed.
+    """
     normalized_selection_mode = normalize_selection_mode(
         selection_mode,
         default=SELECTION_MODE_RELEVANCE,
@@ -1692,6 +1696,7 @@ def execute_tabular_evidence_sources(
 
     envelopes = []
     completed_count = 0
+    pending_count = 0
     failed_count = 0
     skipped_count = 0
     for raw_source in list(tabular_sources or []):
@@ -1741,19 +1746,24 @@ def execute_tabular_evidence_sources(
             summary = str(result.get("summary") or "").strip()
             if not summary:
                 raise ValueError("Tabular execution returned no bounded summary")
-            completed_count += 1
+            status = str(result.get("status") or EVIDENCE_STATUS_COMPLETED).strip().lower()
+            if status not in {EVIDENCE_STATUS_COMPLETED, EVIDENCE_STATUS_PENDING, EVIDENCE_STATUS_FAILED}:
+                raise ValueError("Tabular execution returned an unsupported status")
+            completed_count += status == EVIDENCE_STATUS_COMPLETED
+            pending_count += status == EVIDENCE_STATUS_PENDING
+            failed_count += status == EVIDENCE_STATUS_FAILED
             envelopes.append(build_evidence_envelope(
                 document_id=document_id,
                 source_kind=SOURCE_KIND_TABULAR,
                 engine=EVIDENCE_ENGINE_TABULAR_TOOLS,
-                status=EVIDENCE_STATUS_COMPLETED,
+                status=status,
                 summary=summary,
                 evidence=result.get("evidence"),
                 citations=result.get("citations"),
                 generated_artifacts=result.get("generated_artifacts"),
                 coverage={
                     "selection_mode": normalized_selection_mode,
-                    "terminal": True,
+                    "terminal": status != EVIDENCE_STATUS_PENDING,
                     **dict(result.get("coverage") or {}),
                     PROVENANCE_FIELD: source.get(PROVENANCE_FIELD),
                 },
@@ -1781,6 +1791,7 @@ def execute_tabular_evidence_sources(
             "selection_mode": normalized_selection_mode,
             "tabular_candidate_count": len(list(tabular_sources or [])),
             "tabular_completed_count": completed_count,
+            "tabular_pending_count": pending_count,
             "tabular_failed_count": failed_count,
             "tabular_skipped_count": skipped_count,
             "request_correlation_id": request_correlation_id,

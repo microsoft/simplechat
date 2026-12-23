@@ -2826,6 +2826,15 @@ def _checkpoint_artifact_versions(artifacts, conversation_id, user_id):
     }
 
 
+def _revision_workflow_planning(outcome):
+    """The workflow context an automatic revision was planned from, to store beside its plan.
+
+    The per-user limit may have been counted again while planning, and the next attempt's checks
+    read the stored context (from 1.0.377). Empty when the turn has none.
+    """
+    return workflow_planning_option((outcome.get('turn_context') or {}).get('workflow_planning'))
+
+
 def _current_workflow_planning(record, user_id, settings, conversation_id=None):
     """The turn's stored workflow planning context, with its privacy read again now.
 
@@ -3207,7 +3216,10 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
         )
         plan = successor.check(outcome['document'])
         update_orchestration_run(
-            run_id, user_id, {'plan_revision': accepted_plan_revision(plan, wider=successor.wider)},
+            run_id, user_id, {
+                'plan_revision': accepted_plan_revision(plan, wider=successor.wider),
+                **_revision_workflow_planning(outcome),
+            },
             conversation_id=conversation_id,
         )
         saved = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
@@ -3410,7 +3422,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                             # The answer step whose answer the round revises (gap round speed).
                             held_step_id=facts.get('step_id'),
                         ),
-                    )},
+                    ), **_revision_workflow_planning(outcome)},
                     conversation_id=conversation_id,
                 )
                 decision = gap_decision(
@@ -5749,6 +5761,8 @@ def register_route_backend_orchestration(bp):
                         ledger=turn_ledger,
                         provider_wait_notice=planning_holder.get('provider_wait_notice'),
                         provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
+                        # A limit counted again while planning is stored with the turn (from 1.0.377).
+                        on_workflow_limit=lambda counted: turn_context['workflow_planning'].update(counted),
                     )
 
                 try:

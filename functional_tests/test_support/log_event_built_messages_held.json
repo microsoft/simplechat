@@ -17,7 +17,6 @@
     "functions_conversation_memory.py": 1,
     "functions_document_analysis.py": 1,
     "functions_documents.py": 1,
-    "functions_fact_memory_autosave.py": 3,
     "functions_file_sync.py": 6,
     "functions_global_agents.py": 3,
     "functions_group_endpoint_access.py": 1,
