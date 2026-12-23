@@ -34,6 +34,7 @@ from werkzeug.wrappers import Response
 from test_orchestration_conversation_context import LATEST, RESOLVED, fake_module, load_modules, message, winery_history
 from test_orchestration_model_selection import TERRA_SELECTION, endpoint_runtime, model_endpoint
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: F401
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.app_stubs import stubbed_config
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_harness_execution import compose_step, input_binding
@@ -236,7 +237,7 @@ class ConversationRouteTests(unittest.TestCase):
         with stubbed_config(**config):
             self.modules = load_modules()
             with patch.dict(sys.modules, dependencies):
-                import route_backend_orchestration as route
+                route = attempt_modules()
                 import functions_orchestration_runs as store
                 import functions_orchestration_plan_editing as editing
                 import functions_orchestration_recovery as recovery

@@ -25,6 +25,7 @@ from unittest.mock import Mock
 import pytest
 
 from test_orchestration_harness_routes import OUTPUT_ID, RETRY_ID, login, modules, runtime  # noqa: F401
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.versioning import assert_app_version_at_least
 from test_support.workflow_step_preparers import workflow_step_preparers
 
@@ -89,7 +90,7 @@ def test_admission_module_and_toggle_are_gone():
     assert importlib.util.find_spec("functions_orchestration_admission") is None
     assert not (APP / "functions_orchestration_admission.py").exists()
     template = (APP / "templates" / "admin" / "_panes" / "chat-orchestration.html").read_text(encoding="utf-8")
-    route = (APP / "route_backend_orchestration.py").read_text(encoding="utf-8")
+    route = attempt_source()
     admin_route = (APP / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
     fields = (APP / "admin_settings_fields.py").read_text(encoding="utf-8")
     checkpoints = (APP / "functions_orchestration_checkpoints.py").read_text(encoding="utf-8")

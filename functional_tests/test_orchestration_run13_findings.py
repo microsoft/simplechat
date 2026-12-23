@@ -28,6 +28,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -460,7 +461,7 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     assert described == [("run-1", ["memo"])]
     editing = _read("application", "single_app", "functions_orchestration_plan_editing.py")
     assert "planner_context['retained_result_details'] = facts.get('details') or {}" in editing
-    route = _read("application", "single_app", "route_backend_orchestration.py")
+    route = attempt_source()
     # The plan revision after a failed attempt (_revise_failed_plan), the person's revision of a
     # plan (orchestration_revise_plan) and, from 1.0.145, the planner's decision about a gap an
     # answer states (_decide_gap), and from 1.0.177 the check of that revised plan

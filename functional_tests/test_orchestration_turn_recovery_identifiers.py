@@ -39,6 +39,7 @@ from flask import g, has_request_context
 sys.path.append(str(Path(__file__).resolve().parent))
 
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.orchestration_attempt_modules import attempt_source  # noqa: E402
 from test_support.app_stubs import import_app_module  # noqa: E402
 
 
@@ -50,7 +51,7 @@ ROUTE_FILE = ROOT_DIR / "application" / "single_app" / "route_backend_orchestrat
 
 def _function_source(name):
     """The source of one function in the route module, found wherever it is nested."""
-    source = ROUTE_FILE.read_text(encoding="utf-8")
+    source = attempt_source()
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name == name:

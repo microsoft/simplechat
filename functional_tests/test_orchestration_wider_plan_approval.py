@@ -19,6 +19,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -128,7 +129,7 @@ def test_a_wider_plan_is_saved_with_what_it_adds_and_the_server_does_not_start_i
     prepare = source[source.index("def prepare_retry("):]
     assert "server_continuation and use_available and recovery.get('revised_plan_needs_approval') is True" in prepare
     assert "code='approval_required'" in prepare
-    route = _source("route_backend_orchestration.py")
+    route = attempt_source()
     follow = route[route.index("def _continue_failed_run("):route.index("def _mark_turn_not_continued(")]
     # From 1.0.145 an attempt the planner gave no revised plan has ended before the approval check.
     assert follow.index("if not revised:") < follow.index("if recovery.get('revised_plan_needs_approval') is True:")

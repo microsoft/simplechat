@@ -183,7 +183,7 @@ def test_the_application_reaches_the_replay_module_only_from_inside_a_function()
         found = _imports_of(_module(name), CONTRACT_MODULE)
         require(found == [(attribute, False) for attribute in reached],
                 f"{name} reaches the replay contract as {found}, not {reached}")
-    routes = _module("route_backend_orchestration")
+    routes = _module("functions_orchestration_attempt_inputs")
     owners = sorted(
         (owner.name if owner is not routes else "<module>")
         for owner in [routes, *(item for item in ast.walk(routes) if isinstance(item, ast.FunctionDef))]

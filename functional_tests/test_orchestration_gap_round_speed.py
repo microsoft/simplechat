@@ -37,6 +37,7 @@ from types import SimpleNamespace
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -253,7 +254,7 @@ def test_a_round_names_the_answer_step_it_set_out_to_fill():
     facts = loop.gap_round_facts(1, ["look"], [{"id": "i1"}], {}, held_step_id="write")
     assert facts["held"] == {"step_id": "write"}
     assert "held" not in loop.gap_round_facts(1, ["look"], [{"id": "i1"}], {})
-    route = (Path(APP_ROOT) / "route_backend_orchestration.py").read_text(encoding="utf-8")
+    route = attempt_source()
     decide = route[route.index("def _decide_gap("):route.index("ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT")]
     assert "held_step_id=facts.get('step_id')" in decide
     print("Test passed!")

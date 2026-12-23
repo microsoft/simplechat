@@ -40,6 +40,7 @@ sys.path.insert(0, str(APP_ROOT))
 
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401
 from test_support.documents_ready import documents_ready_settings  # noqa: E402
+from test_support.orchestration_attempt_modules import attempt_source  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
 
@@ -278,8 +279,7 @@ def test_a_repeated_correction_continues_as_a_plan_revision_with_the_findings():
         }]},
     }
     assert progress.repeated_correction_finding(other["execution_steps"][0]) is None
-    with open(os.path.join(str(APP_ROOT), "route_backend_orchestration.py"), encoding="utf-8") as handle:
-        source = handle.read()
+    source = attempt_source()
     findings = source[source.index("def _step_findings("):]
     findings = findings[:findings.index("\ndef ")]
     assert "repeated = repeated_correction_finding(row)" in findings

@@ -23,6 +23,7 @@ from unittest.mock import Mock, patch
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT, stubbed_app_imports  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.orchestration_research import _definitions  # noqa: E402
@@ -249,7 +250,7 @@ def test_route_resolves_the_catalog_once_per_plan():
     """Planning, execution, and retry each reauthorize once, never per step."""
     print("Testing catalog resolution placement...")
     try:
-        tree = _tree(ROUTE)
+        tree = ast.parse(attempt_source())
 
         calls = [
             node for node in ast.walk(tree)

@@ -29,6 +29,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -209,7 +210,7 @@ def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     saved = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
     assert "form_data.get('enable_chat_orchestration_gather_again') == 'on'" in saved
     assert progress.gather_again_enabled(ON) is True and progress.gather_again_enabled(None) is False
-    route = (APP_ROOT / "route_backend_orchestration.py").read_text(encoding="utf-8")
+    route = attempt_source()
     # The request's worker follows the attempt, and says so to the attempt before it runs, with
     # the planner's decision in a copy of the request's context (from 1.0.145).
     assert "followed=after is not None and reactive_loop_enabled(settings)," in route

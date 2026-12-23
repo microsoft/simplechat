@@ -25,6 +25,7 @@ import pytest
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_harness_routes import modules  # noqa: E402,F401 (fixture)
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -175,7 +176,7 @@ def test_the_authors_calls_are_bounded_by_the_turns_budget():
     assert "state[\"calls_used\"] + calls_left_in_turn(exchange.ledger, settings)" in native
     assert native.count("state[\"calls_used\"] >= calls_limit()") == 2
     assert "LOWERING_MAX_CALLS = 24" in native
-    route = _read("route_backend_orchestration.py")
+    route = attempt_source()
     # From 1.0.223 a spent budget is also a reason a hold ends with its answer, decided after it.
     assert "decision, reason = None, 'turn_call_budget'" in route
     # The budget is read from the saved ledger by a reader that creates nothing.
@@ -298,7 +299,7 @@ def test_a_turn_is_not_admitted_beside_an_attempt_of_the_turn_before(modules, mo
     monkeypatch.setattr(route, "list_conversation_runs", unreadable)
     assert busy() is None
 
-    source = _read("route_backend_orchestration.py")
+    source = attempt_source()
     assert "'code': 'turn_in_progress'" in source and "server_continuation=True," in source
     # An attempt the server could not start goes back to the person; a plan refused at
     # admission is left as it was, for their own retry.
@@ -357,7 +358,7 @@ def test_a_reader_of_run_history_does_not_prove_an_inherited_checkpoint(modules,
     record = {"id": "run-2"}
     assert recovery.reconcile_for_reading(record, lambda: None) is record
     assert calls == [{"_defer_inherited_validation": True}]
-    route = _read("route_backend_orchestration.py")
+    route = attempt_source()
     # Every reader of a saved run goes through it; only preparing a retry proves the checkpoint.
     assert "reconcile_checkpoints(" not in route and route.count("reconcile_for_reading(") >= 5
     assert "return {**run, 'recovery_blocked_code': exc.code}" in route
@@ -396,7 +397,7 @@ def test_a_tabular_requirement_names_only_what_its_step_reads():
 
 
 def test_the_resolvers_question_goes_to_the_planner():
-    route = _read("route_backend_orchestration.py")
+    route = attempt_source()
     assert "resolution['open_question'] = resolution['clarification']" in route
     assert "code='resolver_question_given_to_planner'" in route
     # The resolver no longer ends a turn with a question of its own.
@@ -409,7 +410,7 @@ def test_the_records_added_for_the_next_run_are_written():
     execution = _read("functions_orchestration_execution.py")
     assert "A reply cut at its output budget was asked for again with a larger one." in execution
     assert "'refusal_kind'" in execution or '"refusal_kind"' in execution
-    route = _read("route_backend_orchestration.py")
+    route = attempt_source()
     for record in (
         "The next attempt was prepared and admitted.", "Execution admission refused a changed conversation.",
         "An attempt the server could not start was left for the person.",

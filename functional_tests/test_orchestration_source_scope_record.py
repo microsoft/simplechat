@@ -20,6 +20,7 @@ from copy import deepcopy
 import pytest
 
 from test_orchestration_source_kind_planning import modules, real_http_harness, source_runtime
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.orchestration_harness_execution import compose_step, input_binding
 
 
@@ -335,7 +336,7 @@ def test_a_large_scope_over_many_turns_meets_no_byte_limit(source_runtime):
 def test_a_shared_conversation_turn_inherits_nothing(source_runtime, monkeypatch):
     runtime, harness = source_runtime, source_runtime.harness
     stated_turn(runtime, ["document-0"])
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     monkeypatch.setattr(route, "is_orchestration_backing", lambda conversation: True)
     monkeypatch.setattr(route, "_mirror_planned_turn", lambda *args, **kwargs: None)
     message = "And now?"

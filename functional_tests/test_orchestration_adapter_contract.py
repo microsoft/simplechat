@@ -18,6 +18,7 @@ import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT, stubbed_app_imports  # noqa: E402
 from test_support.orchestration_research import stubbed_orchestration_imports  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
@@ -178,7 +179,7 @@ def test_adapters_never_touch_flask_state():
 
 
 def test_route_captures_identity_before_the_thread_starts():
-    tree = _tree(ROUTE)
+    tree = ast.parse(attempt_source())
     functions = _functions(tree)
     capture = functions.get('_request_identity')
     assert capture is not None
@@ -220,7 +221,7 @@ def test_request_gates_are_applied_by_the_planner_and_registry():
         and any(keyword.arg == 'request_context' for keyword in node.keywords)
         for node in ast.walk(plan_request)
     )
-    route_tree = _tree(ROUTE)
+    route_tree = ast.parse(attempt_source())
     assert any(
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)

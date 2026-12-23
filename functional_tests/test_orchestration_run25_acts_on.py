@@ -25,6 +25,7 @@ import pytest
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(TESTS_DIR)
 
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.earlier_outputs import CONVERSATION_ID, USER_ID, build_runs  # noqa: E402
 from test_support.offline_bootstrap import offline_app_imports  # noqa: E402
 
@@ -63,7 +64,7 @@ def app():
     before = set(sys.modules)
     with offline_app_imports():
         yield SimpleNamespace(
-            route=importlib.import_module("route_backend_orchestration"),
+            route=attempt_modules(),
             planner=importlib.import_module("functions_orchestration_planner"),
         )
     for name in set(sys.modules) - before:

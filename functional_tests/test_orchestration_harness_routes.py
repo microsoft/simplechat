@@ -14,6 +14,7 @@ Only external settings/storage I/O is replaced. The production Flask routes,
 Blueprint guards, result services and shared format registry run unchanged.
 """
 
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.screening_gate import activate_screening_for_module  # noqa: E402
 
 # Content Screening is withheld from 1.0; these tests describe it active.
@@ -68,7 +69,7 @@ def modules():
         bootstrap = importlib.import_module("functions_orchestration_bootstrap")
         imported = SimpleNamespace(
             execution_loop=environment.loop,
-            route=importlib.import_module("route_backend_orchestration"),
+            route=attempt_modules(),
             bootstrap=bootstrap,
             auth=importlib.import_module("functions_authentication"),
             config=importlib.import_module("config"),

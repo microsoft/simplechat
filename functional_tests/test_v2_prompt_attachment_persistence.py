@@ -391,9 +391,12 @@ def _orchestration_boundary(info, content):
         "DEPENDENCY_PLAN_CONTRACT_VERSION": registry.DEPENDENCY_PLAN_CONTRACT_VERSION,
     }
     _load_functions(
-        "route_backend_orchestration.py", namespace,
+        "functions_orchestration_attempt_inputs.py", namespace,
         "_now_iso", "_save_message", "_save_turn_message", "_with_source_scope",
-        "_validate_turn_memory_context", "_persist_planned_turn", "_mirror_planned_turn",
+        "_validate_turn_memory_context",
+    )
+    _load_functions(
+        "route_backend_orchestration.py", namespace, "_persist_planned_turn", "_mirror_planned_turn",
     )
     function = _function("route_backend_orchestration.py", "orchestration_plan")
     selections = [

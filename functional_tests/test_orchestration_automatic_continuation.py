@@ -19,6 +19,8 @@ import sys
 
 import pytest
 
+from test_support.orchestration_attempt_modules import attempt_source
+
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fixture)
@@ -198,7 +200,7 @@ def test_the_server_starts_the_next_attempt_and_the_page_only_follows_it():
     assert 'void reconcileOrchestrationRun(conversationId, nextRunId);' in helper
     # Following is tracked whatever is on screen; only showing its plan needs the conversation open.
     assert helper.index('activeConversationId === conversationId') < helper.index('.beginRun({')
-    route = _read('single_app', 'route_backend_orchestration.py')
+    route = attempt_source()
     # A read of the run records the offer under its own path (from 1.0.19).
     assert "log_continuation_offer(decision, reason, record, public.get('recovery'), path=OFFER_PATH_RUN_READ)" in route
     assert '_continue_failed_run(run_id, conversation_id or record[' in route
@@ -211,7 +213,7 @@ def test_the_server_starts_the_next_attempt_and_the_page_only_follows_it():
 
 
 def test_the_route_decides_and_a_click_is_not_held_to_the_rule():
-    route = _read('single_app', 'route_backend_orchestration.py')
+    route = attempt_source()
     # The flag is removed before the request reaches the shared retry preparation, so a
     # clicked retry and an automatic one are prepared by the same fenced code.
     assert "data = {key: value for key, value in data.items() if key != 'automatic'}" in route
