@@ -115,6 +115,8 @@ for attachment processing and retry controls.
 - `.gpx` - GPS waypoints, routes and tracks
 - `.gpkg` - GeoPackage feature layers
 - `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
+  If a map file doesn't name its coordinate system, you
+  [choose it after the upload](add-documents.md#choosing-a-coordinate-system) (from version **1.0.379**).
   See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
 
 **Maps an agent made** (from version **1.0.367**, when your admins have set up shared maps): these aren't uploads.

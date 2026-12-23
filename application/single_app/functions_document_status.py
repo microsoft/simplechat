@@ -21,6 +21,16 @@ _COMPLETE = re.compile(
     re.IGNORECASE,
 )
 
+# A map file that declares no coordinate system waits here until a person chooses one. The status
+# is neither a failure nor progress: nothing more happens until someone acts.
+COORDINATE_SYSTEM_NEEDED_STATUS = "Coordinate system needed"
+_NEEDS_INPUT = re.compile(r"^coordinate system needed(?:$|[\s:]|\.(?:$|\s))", re.IGNORECASE)
+
+
+def is_document_waiting_for_input(status):
+    """Recognize a document that waits for a person, so nothing polls it or calls it failed."""
+    return isinstance(status, str) and _NEEDS_INPUT.match(status.strip()) is not None
+
 
 def is_document_processing_failure(status):
     """Recognize terminal failures, not error words in processing details."""

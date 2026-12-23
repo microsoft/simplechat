@@ -79,8 +79,12 @@ from openai import AzureOpenAI
 from typing import List
 from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
+from functions_coordinate_systems import (
+    DocumentWaitingError, assigned_coordinate_system_fields, coordinate_system_hold,
+)
 from functions_geojson import build_geojson_chunks, geojson_document_metadata, summarize_geojson
 from functions_geospatial_convert import (
+    CoordinateSystemNeededError,
     conversion_document_metadata,
     conversion_summary_lines,
     convert_vector_file,
@@ -10165,11 +10169,30 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     is_public_workspace = public_workspace_id is not None
 
     update_callback(status="Reading map file...")
+    document_item = get_document_metadata(
+        document_id=document_id, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+    ) or {}
     try:
         geojson_data, conversion = convert_vector_file(
             temp_file_path, original_filename,
             max_unpacked_bytes=effective_upload_limit(original_filename, get_settings()).max_bytes,
+            assigned_crs=document_item.get("geo_assigned_crs") or None,
         )
+    except CoordinateSystemNeededError as e:
+        # The document waits for a person to choose, and the choice needs the file again. Without
+        # Blob Storage, or for a file that is being screened or published, it is refused instead.
+        if (
+            current_extraction(document_id) is not None or document_item.get(PUBLICATION_BINDING)
+            or not (enable_enhanced_citations or CLIENTS.get("storage_account_office_docs_client"))
+        ):
+            raise Exception(f"{original_filename} can't be used: {e}") from e
+        upload_to_blob(
+            temp_file_path=temp_file_path, user_id=user_id, document_id=document_id,
+            blob_filename=original_filename, update_callback=update_callback,
+            group_id=group_id, public_workspace_id=public_workspace_id,
+            mark_enhanced_citations=bool(enable_enhanced_citations),
+        )
+        raise coordinate_system_hold(e) from e
     except PublicValueError as e:
         if original_filename.lower().endswith('.geojson'):
             raise Exception(f"{original_filename} is not valid GeoJSON: {e}") from e
@@ -10203,7 +10226,10 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     summary = summarize_geojson(geojson_data)
     # The index text is built; a large file's parsed geometry isn't held while chunks are embedded.
     del geojson_data
-    update_callback(**geojson_document_metadata(summary), **conversion_document_metadata(conversion))
+    update_callback(
+        **geojson_document_metadata(summary), **conversion_document_metadata(conversion),
+        **assigned_coordinate_system_fields(conversion["assigned_crs_used"]),
+    )
     log_event(
         "[GEOSPATIAL_INGESTION] Built index chunks",
         extra={
@@ -13244,7 +13270,9 @@ def _process_document_upload_background_impl(
                     'status': final_status,
                     'upload_date': doc_metadata.get('upload_date') if doc_metadata else None,
                     'document_classification': doc_metadata.get('document_classification') if doc_metadata else None
-                }
+                },
+                # A map file is processed again when its coordinate system is chosen; it is still one upload.
+                idempotency_key=document_id if file_ext.lstrip('.') in GEOSPATIAL_EXTENSIONS else None,
             )
 
             # Log embedding token usage separately for easy reporting
@@ -13384,6 +13412,12 @@ def _process_document_upload_background_impl(
                 level=logging.ERROR,
             )
             raise ScreeningError(code=capture.failure_code) from e
+        if isinstance(e, DocumentWaitingError):
+            update_doc_callback(**e.fields)
+            sync_chat_upload_workspace_attachment_status(get_document_metadata(
+                document_id=document_id, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+            ))
+            return None
         error_msg = f"Processing failed: {str(e)}"
         print(f"Error processing {document_id} ({original_filename}): {error_msg}")
         _update_failed_document_chunk_count(

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.379)**
+
+#### New Features
+
+*   **Choose the Coordinate System of a Map File That Doesn't Name One**
+    *   A shapefile without its `.prj`, a GeoPackage layer with no system or a GeoJSON file with a linked `crs` is now kept in the workspace with the status **Coordinate system needed**, where before the upload was refused. Nothing is guessed.
+    *   Search for the system by name, area or EPSG code, see where it would put the file, then select **Use this system**. The stored file is read again and indexed. A system that doesn't fit the coordinates returns the file to waiting, with the reason.
+    *   It works in personal, group and public workspaces, in the V2 and classic interfaces. Owners, Admins and Document Managers choose in a shared workspace. The choice can be changed later for a file that names no system itself.
+    *   These files are listed with the errors in document filters. A chat attachment with no workspace copy, and an installation without Blob Storage, still need a file that names its system.
+    *   (Ref: `functions_coordinate_systems.py`, `functions_document_coordinate_system.py`, `route_backend_coordinate_systems.py`, `functions_geospatial_convert.py`, `CoordinateSystemSection.tsx`, `document-coordinate-system.js`, `GEOSPATIAL_VECTOR_FORMATS.md`, `test_geospatial_coordinate_system_choice.py`, [#2272](https://github.com/microsoft/simplechat/issues/2272))
+
 ### **(v1.0.367)**
 
 #### New Features
