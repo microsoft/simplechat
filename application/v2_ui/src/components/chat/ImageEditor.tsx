@@ -290,6 +290,7 @@ export function ImageEditor({
                         <span className="shrink-0 text-xs text-text-3">Generating…</span>
                     )}
                     {downloadHref && (
+                        // xss-check: ignore reviewed: downloadHref is only ever built by savedImageUrl(), from a literal /api path and encoded segments.
                         <a href={downloadHref} download title="Download" aria-label="Download this image"
                             className="shrink-0 rounded-lg p-1.5 text-text-3 transition-colors hover:bg-surface-2 hover:text-text-1">
                             <Download size={17} aria-hidden="true" />
