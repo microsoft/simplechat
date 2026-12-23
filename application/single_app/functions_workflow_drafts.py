@@ -1562,7 +1562,7 @@ def check_orchestration_workflow_quota(user_id, settings):
     The cap counts the user's workflows that chat orchestration created and that are not being
     deleted. Two accepts at the same moment can both pass, so the cap can be exceeded by the number
     of concurrent accepts. A failed count raises, so the cap fails closed. The error carries the
-    typed ``finding`` it was decided by, with both numbers (from 1.0.423).
+    typed ``finding`` it was decided by, with both numbers (from 1.0.377).
     """
     user_id = _required_id(user_id, 'user id')
     limit = get_chat_orchestration_max_workflows_per_user(_required_settings(settings))

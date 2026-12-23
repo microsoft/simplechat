@@ -674,7 +674,7 @@ def _describe(proposal, assessment, identity):
         'kind': 'revision' if revision else 'create',
         'state': assessment.state,
         'reason': assessment.reason,
-        # The limit with its numbers, when it refused this proposal (from 1.0.423).
+        # The limit with its numbers, when it refused this proposal (from 1.0.377).
         **({'reason_text': workflow_finding_text(finding), 'finding': finding} if finding is not None else {}),
         'created_at': proposal.sidecar.get('created_at'),
         'expires_at': proposal.sidecar.get('expires_at'),

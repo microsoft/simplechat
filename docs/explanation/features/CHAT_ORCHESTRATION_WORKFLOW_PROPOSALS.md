@@ -172,7 +172,7 @@ reason, and the plan goes ahead without it:
 | `workflow_shared_conversation` | The conversation isn't private to the requester. |
 | `workflow_context_unavailable` | The planning context couldn't be built, for example because a catalog or quota read failed. It fails closed. |
 
-The per-user cap isn't one of these reasons from 1.0.423: it refuses creating a workflow,
+The per-user cap isn't one of these reasons from 1.0.377: it refuses creating a workflow,
 which the plan check decides for the step a plan has (see [Limits](#limits)). A
 request to change a workflow is answered the same way at the cap as below it.
 
@@ -296,7 +296,7 @@ created. When a proposal can't be created as planned, the sidecar keeps one
 closed reason, such as `quota_reached`, `no_suitable_agent`,
 `file_sync_source_unavailable` or `cadence_below_minimum`, which the card maps to
 fixed text. For `quota_reached` the sidecar also keeps the typed finding with its
-numbers, and the card shows the server's own sentence for it (from 1.0.423).
+numbers, and the card shows the server's own sentence for it (from 1.0.377).
 
 "Runs per month" on the card uses a 30-day month (22 weekdays). For File Sync
 it's the number of checks, and the workflow runs only when a check finds changes.
@@ -378,7 +378,7 @@ unavailable agents, documents or sources, and 400 otherwise.
 
 - One proposal per plan, and at most five tasks.
 - **Workflows Created From Chat Per User** (`chat_orchestration_max_workflows_per_user`,
-  default 20). It refuses creating a workflow and nothing else. From 1.0.423, at
+  default 20). It refuses creating a workflow and nothing else. From 1.0.377, at
   the cap:
 
   | Operation | At the cap |

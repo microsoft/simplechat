@@ -298,7 +298,7 @@ def workflow_schedule_question(elicitation, *, workflow_planning, answered_quest
     context = elicitation.get('clarification_context') or {}
     finding = workflow_create_finding(workflow_planning)
     if finding is not None and revised_proposal_record(context.get('relation'), workflow_planning) is None:
-        # The schedule of a workflow that cannot be created is never asked for (from 1.0.423).
+        # The schedule of a workflow that cannot be created is never asked for (from 1.0.377).
         raise WorkflowScheduleQuestionError(finding['code'], workflow_create_refusal(finding))
     known = normalize_known(context.get('known'))
     target = TARGET_FILE_SYNC_SCHEDULE if known.get('type') == 'file_sync' else TARGET_TRIGGER

@@ -21,7 +21,7 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
-Recaptured in 1.0.423 (the workflow limit per operation, and every saved workflow listed, run 27).
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
 Every difference is one of these: every saved workflow is listed, newest created first,
 with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
 proposal capability and the typed limit finding with its numbers; and the limit's sentence.
@@ -529,7 +529,7 @@ def _proposal_reasons(payload):
 def _golden_from(captured):
     """The committed fixture shape: readable, diffable, and exact once re-serialized.
 
-    From 1.0.423 proposals stay available at the cap, so that request has the ready one's prompt
+    From 1.0.377 proposals stay available at the cap, so that request has the ready one's prompt
     and what the limit refuses.
     """
     ready = captured["planner"]["ready"]
@@ -636,12 +636,12 @@ def test_the_fixture_covers_the_cases_that_matter():
     golden = _load_golden()
     contexts = golden["contexts"]
     ready = contexts["ready"]["context"]
-    # The named workflow is the oldest. From 1.0.423 it comes first and every other is listed too.
+    # The named workflow is the oldest. From 1.0.377 it comes first and every other is listed too.
     names = [entry["name"] for entry in ready["catalog"]["workflows"]]
     assert names[0] == "Manual one" and "Contract watcher" in names
     assert ready["workflow_counts"] == {"listed": len(names), "total": len(names)} and len(names) == 21
     assert contexts["quota_reached"]["context"]["quota_reached"] is True
-    # From 1.0.423 a user at the limit gets the whole context, so the same reads are made.
+    # From 1.0.377 a user at the limit gets the whole context, so the same reads are made.
     assert contexts["quota_reached"]["reads"] == contexts["ready"]["reads"]
     assert contexts["quota_unreadable"]["context"]["context_unavailable"] is True
     assert contexts["catalog_unreadable"]["context"]["context_unavailable"] is True

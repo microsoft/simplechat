@@ -372,7 +372,7 @@ def test_the_proposal_cap_does_not_make_starting_a_workflow_unavailable(registry
         )
     ]
     assert planning["quota_reached"] is True
-    # From 1.0.423 the cap refuses a new workflow in the plan check, not the capability.
+    # From 1.0.377 the cap refuses a new workflow in the plan check, not the capability.
     assert sorted(ids) == sorted(["workflow_propose", WORKFLOW_RUN]) and unavailable == {}
 
 

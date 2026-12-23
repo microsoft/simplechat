@@ -1,6 +1,6 @@
 # Workflow Limit and Saved-Workflow List Fix
 
-Fixed in version: **1.0.423**
+Fixed in version: **1.0.377**
 
 ## Issue
 
@@ -71,7 +71,7 @@ list, so it is always checked.
 **One pass can read at most 210 definitions.** That takes 210 workflows with
 one-character names and no descriptions.
 
-| Saved workflows | Listed | Keep a description | Definitions read | Definitions read before 1.0.423 | Size read |
+| Saved workflows | Listed | Keep a description | Definitions read | Definitions read before 1.0.377 | Size read |
 | --- | --- | --- | --- | --- | --- |
 | 20 | 20 | 20 | 20 | 20 at most | 44 KB |
 | 29 | 29 | 29 | 27 | 20 at most | 68 KB |

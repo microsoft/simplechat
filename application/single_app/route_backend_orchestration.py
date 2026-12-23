@@ -2830,7 +2830,7 @@ def _revision_workflow_planning(outcome):
     """The workflow context an automatic revision was planned from, to store beside its plan.
 
     The per-user limit may have been counted again while planning, and the next attempt's checks
-    read the stored context (from 1.0.423). Empty when the turn has none.
+    read the stored context (from 1.0.377). Empty when the turn has none.
     """
     return workflow_planning_option((outcome.get('turn_context') or {}).get('workflow_planning'))
 
@@ -5761,7 +5761,7 @@ def register_route_backend_orchestration(bp):
                         ledger=turn_ledger,
                         provider_wait_notice=planning_holder.get('provider_wait_notice'),
                         provider_wait_cancelled=planning_holder.get('provider_wait_cancelled'),
-                        # A limit counted again while planning is stored with the turn (from 1.0.423).
+                        # A limit counted again while planning is stored with the turn (from 1.0.377).
                         on_workflow_limit=lambda counted: turn_context['workflow_planning'].update(counted),
                     )
 

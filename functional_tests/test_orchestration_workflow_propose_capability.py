@@ -528,7 +528,7 @@ def test_a_proposal_that_cannot_be_checked_gets_the_context_rule(schema, wf, ow,
     settings = {**AGENT_SETTINGS, "chat_orchestration_max_workflows_per_user": 2}
     at_cap = _build(wf, [], settings, quota_count=lambda user_id: 2)
     error = _rejection(schema, at_cap, [ANSWER, _propose(_blueprint(planning))])
-    # From 1.0.423 the cap is its own typed reason: only a change to a saved workflow gets past it.
+    # From 1.0.377 the cap is its own typed reason: only a change to a saved workflow gets past it.
     assert (error.code, error.rule) == ("workflow_blueprint_invalid", "workflow_quota_reached")
     assert "2 of 2 used" in str(error)
 

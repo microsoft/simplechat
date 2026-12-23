@@ -201,7 +201,7 @@ MODEL_HAS_EMAIL = {"summary": {"tasks": [{"runner": "model", "action_kinds": ["e
         "status": "unavailable", "reason": "quota_reached", "missing_actions": [],
         "reason_text": "The limit on workflows created from chat is reached. Delete one in Workflows to make room.",
     }),
-    # From 1.0.423 a limit reached when the step ran keeps its numbers.
+    # From 1.0.377 a limit reached when the step ran keeps its numbers.
     ({"status": "unavailable", "reason": "quota_reached", "finding": LIMIT_FINDING, **HAS_EMAIL}, {
         "status": "unavailable", "reason": "quota_reached", "missing_actions": [], "finding": LIMIT_FINDING,
         "reason_text": (
@@ -236,7 +236,7 @@ def test_the_outcome_is_what_the_card_shows_before_anyone_decides(ow, monkeypatc
         assert (state, reason) == ("pending", None)
     else:
         assert (state, reason) == ("unavailable", outcome["reason"])
-        # The card shows the server's sentence for a limit finding, else its fixed text (from 1.0.423).
+        # The card shows the server's sentence for a limit finding, else its fixed text (from 1.0.377).
         limit = ow.proposal_limit_finding(sidecar)
         shown = ow.WORKFLOW_PROPOSAL_REASON_TEXT[reason] if limit is None else ow.workflow_finding_text(limit)
         assert shown == outcome["reason_text"]

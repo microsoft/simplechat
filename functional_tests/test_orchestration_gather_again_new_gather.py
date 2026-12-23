@@ -322,7 +322,7 @@ def test_the_route_saves_the_planners_plan_for_a_gap_with_the_round_it_begins(mo
     )
     assert saved[0]["plan_revision"]["gap"]["anchors"] == covered
 
-    # A workflow limit counted again while planning is saved with the plan (from 1.0.423): the
+    # A workflow limit counted again while planning is saved with the plan (from 1.0.377): the
     # next attempt is checked against it. A turn without a workflow context saves none.
     counted = {"limits": {"quota_used": 20, "quota_limit": 20}, "quota_reached": True}
     assert "workflow_planning" not in saved[0]

@@ -407,7 +407,7 @@ There is no spend cap, so replay reuses the caps on chat-created workflows:
   minimum. Calendar schedules always pass.
 - Replay workflows count toward `chat_orchestration_max_workflows_per_user`
   (20 by default). Over the limit, the save is refused as `quota_exceeded` (429),
-  and from 1.0.423 the message gives the count and the limit.
+  and from 1.0.377 the message gives the count and the limit.
 
 ## Prompt injection
 

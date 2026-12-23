@@ -92,7 +92,7 @@ def test_the_server_step_saves_an_accepted_plan_or_a_refusal_and_never_raises(mo
     assert saved[0]["plan_revision"]["status"] == "accepted" and saved[0]["plan_revision"]["plan"] == plan
     # A plan inside the approved one is saved with nothing to approve.
     assert "wider" not in saved[0]["plan_revision"] and "workflow_planning" not in saved[0]
-    # A workflow limit counted again while planning is saved with the plan (from 1.0.423).
+    # A workflow limit counted again while planning is saved with the plan (from 1.0.377).
     counted = {"limits": {"quota_used": 20, "quota_limit": 20}, "quota_reached": True}
     _accepted, limited, _entries = _revise(
         route, monkeypatch, checked=plan, turn_context={"workflow_planning": counted},

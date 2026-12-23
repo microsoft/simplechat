@@ -359,7 +359,7 @@ def test_nothing_is_read_without_a_requester(wf):
 # ---------------------------------------------------------------------------
 
 def test_a_user_at_the_cap_gets_the_whole_context(wf):
-    """From 1.0.423: the cap refuses a new workflow, never a change to a saved one."""
+    """From 1.0.377: the cap refuses a new workflow, never a change to a saved one."""
     calls, below_calls = [], []
     settings = {**AGENT_SETTINGS, "chat_orchestration_max_workflows_per_user": 3}
     context = _build(wf, calls, settings, quota_count=lambda user_id: 3)
@@ -700,7 +700,7 @@ def test_the_catalog_drops_documents_then_sources_and_lists_every_workflow(wf):
     others = {kind: entries for kind, entries in catalog.items() if kind != "workflows"}
     size = len(json.dumps(others, ensure_ascii=False, separators=(",", ":")))
     assert size <= wf.CATALOG_MAX_CHARACTERS
-    # From 1.0.423 the workflows have a budget of their own, and every one of them is listed.
+    # From 1.0.377 the workflows have a budget of their own, and every one of them is listed.
     size = len(json.dumps(catalog["workflows"], ensure_ascii=False, separators=(",", ":")))
     assert size <= wf.CATALOG_WORKFLOWS_MAX_CHARACTERS
     assert context["workflow_counts"] == {"listed": 30, "total": 30}

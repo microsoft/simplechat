@@ -66,7 +66,7 @@ const STATE_LABELS: Record<WorkflowProposalState, string> = {
 };
 
 // Why a proposal cannot be used, by the server's closed reason. A limit comes with the server's own
-// sentence and its numbers (reason_text, from 1.0.423), which is shown instead.
+// sentence and its numbers (reason_text, from 1.0.377), which is shown instead.
 const REASON_TEXT: Record<string, string> = {
     workflows_unavailable: 'Personal workflows are not available to you right now.',
     quota_reached: 'The limit on workflows created from chat is reached. Delete one in Workflows to make room.',
@@ -310,7 +310,7 @@ function Microsoft365({ proposal }: { proposal: WorkflowProposal }) {
 function ProposalDetails({ proposal }: { proposal: WorkflowProposal }) {
     const summary = proposal.summary;
     if (!summary) return null;
-    // The heading names the saved workflow, so a change of its name is stated here (from 1.0.423).
+    // The heading names the saved workflow, so a change of its name is stated here (from 1.0.377).
     const savedName = proposal.kind === 'revision' ? proposal.workflow?.name : '';
     const newName = savedName && summary.name && summary.name !== savedName ? summary.name : '';
     return (

@@ -593,7 +593,7 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
     candidate = deepcopy(blueprint)
     _fill_time_zone(candidate, workflow_planning.get('time_zone') or WORKFLOW_DEFAULT_TIME_ZONE)
     finding = workflow_create_finding(workflow_planning)
-    # Everything but a change to a saved workflow would create one (from 1.0.423). Where there is one
+    # Everything but a change to a saved workflow would create one (from 1.0.377). Where there is one
     # to change, the step says first which of the two it is, before it is told of the limit. One
     # that said "new" stays new: a change is applied over the saved workflow it names.
     if finding is None or workflow_revision_open(workflow_planning):
@@ -986,7 +986,7 @@ def build_workflow_proposal(step, context, *, settings, user_id, producer, creat
                 enabled=False, check_quota=target is None,
             )
             codes = sorted({error['code'] for error in outcome.get('errors') or ()})
-            # The limit reached since the plan was checked: the card gets the finding (from 1.0.423).
+            # The limit reached since the plan was checked: the card gets the finding (from 1.0.377).
             finding = next((error['finding'] for error in outcome.get('errors') or () if error.get('finding')), None)
             if not outcome.get('ok') and not codes:
                 codes = ['blueprint_invalid']
@@ -1083,7 +1083,7 @@ def _missing_actions(sidecar):
 
 
 def proposal_limit_finding(sidecar):
-    """The typed limit finding a proposal was refused with, or None (from 1.0.423)."""
+    """The typed limit finding a proposal was refused with, or None (from 1.0.377)."""
     return stored_workflow_finding(sidecar.get('finding')) if sidecar.get('reason') == 'quota_reached' else None
 
 
@@ -1100,7 +1100,7 @@ def workflow_proposal_outcome(step, status, result):
     Returns closed values only: ``status`` (a ``PROPOSAL_OUTCOME_*`` value), ``reason`` and the
     card's ``reason_text`` for it, ``missing_actions``, the action kinds a task needs that its
     runner does not have, and, when the per-user limit refused it, the typed ``finding`` with its
-    numbers (from 1.0.423).
+    numbers (from 1.0.377).
     """
     sidecar = result.get('workflow_proposal') if isinstance(result, dict) else None
     if status != STEP_STATUS_COMPLETED or not isinstance(sidecar, dict):

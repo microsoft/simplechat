@@ -6,7 +6,7 @@ four workflow capabilities. The capability registry calls the four ``*_unavailab
 ``functions_orchestration_workflow_context`` builds the planning context they read and keeps every
 name here importable.
 
-From 1.0.423 this module also owns what each workflow operation may do under the per-user limit on
+From 1.0.377 this module also owns what each workflow operation may do under the per-user limit on
 workflows created from chat (``workflow_operation_findings``). The limit counts created workflows,
 so it refuses ``create`` and nothing else: a change to a saved workflow, a run, a read and a
 hand-off are never refused for it. Every refusal is one typed finding with the numbers it was
@@ -40,7 +40,7 @@ WORKFLOW_REASON_SHARED_CONVERSATION = 'workflow_shared_conversation'
 WORKFLOW_REASON_QUOTA_REACHED = 'workflow_quota_reached'
 WORKFLOW_REASON_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
 
-# What a request can do with a personal workflow (from 1.0.423).
+# What a request can do with a personal workflow (from 1.0.377).
 WORKFLOW_OPERATION_CREATE = 'create'
 WORKFLOW_OPERATION_REVISE = 'revise'
 WORKFLOW_OPERATION_RUN = 'run'
@@ -64,7 +64,7 @@ def _count(value):
 
 
 def workflow_operation_findings(operation, facts):
-    """Why ``operation`` is refused under the per-user workflow limit, as typed findings (from 1.0.423).
+    """Why ``operation`` is refused under the per-user workflow limit, as typed findings (from 1.0.377).
 
     ``facts`` holds ``quota_used`` and ``quota_limit``: the workflows chat created for this user and
     the administrator's limit. Returns ``[]`` when the operation is allowed, else one finding:
@@ -109,7 +109,7 @@ def workflow_finding_text(finding):
 
 
 def workflow_create_finding(context):
-    """The finding that refuses a new workflow in this planning context, or None (from 1.0.423)."""
+    """The finding that refuses a new workflow in this planning context, or None (from 1.0.377)."""
     limits = context.get('limits') if isinstance(context, dict) else None
     findings = workflow_operation_findings(WORKFLOW_OPERATION_CREATE, limits)
     return findings[0] if findings else None
@@ -303,7 +303,7 @@ def workflow_handoff_gate(settings, user_roles):
 def workflow_planning_ready(context):
     """Whether a stored planning context can support a proposal in this turn.
 
-    A context at the per-user limit is ready too (from 1.0.423): it can support a change to a saved
+    A context at the per-user limit is ready too (from 1.0.377): it can support a change to a saved
     workflow. ``workflow_create_finding`` says whether it can support a new one.
     """
     return (
@@ -323,7 +323,7 @@ def workflow_planning_unavailable_reason(settings, request_context):
     workflows, and its ``workflow_planning`` is the context stored with the turn. A context that
     is missing or could not be built fails closed, so a proposal is never offered on a guess.
 
-    The per-user limit is not a reason (from 1.0.423). It refuses creating a workflow, which the
+    The per-user limit is not a reason (from 1.0.377). It refuses creating a workflow, which the
     plan check decides for the step a plan has, so a request to change a workflow is planned and
     answered the same way at the limit as below it.
     """

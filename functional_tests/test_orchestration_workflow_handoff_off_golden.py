@@ -30,7 +30,7 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
-Recaptured in 1.0.423 (the workflow limit per operation, and every saved workflow listed, run 27).
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
 Every difference is one of these: every saved workflow is listed, newest created first,
 with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
 proposal capability and the typed limit finding with its numbers; and the limit's sentence.

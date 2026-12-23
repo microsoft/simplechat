@@ -556,7 +556,7 @@ of the current period, gathered and answered with the usual steps as above.
 """
 
 # Appended after the proposal instructions only at the per-user limit on workflows created from chat
-# (from 1.0.423). It names the fields; the plan and question checks hold a reply to the limit.
+# (from 1.0.377). It names the fields; the plan and question checks hold a reply to the limit.
 WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS = """workflow_planning.operations says which workflow operations are available to this request. "create" is
 a new workflow; its "finding" and "message" give the limit and the numbers that refuse it. "revise"
 is a "relation" of kind "revises", available when an entry of conversation_proposals is "revisable".
@@ -564,7 +564,7 @@ The clarification_context of a workflow_schedule question may carry the same "re
 workflow_propose step it is asked for.
 """
 
-# Appended after the workflow instructions whenever the workflows catalog is shown (from 1.0.423).
+# Appended after the workflow instructions whenever the workflows catalog is shown (from 1.0.377).
 WORKFLOW_COUNTS_INSTRUCTIONS = """workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows
 lists, of how many there are, and has a "message" when some are not listed. An entry without a
 "description" is listed in short form.
@@ -2369,7 +2369,7 @@ def plan_request(
     returned to the planner like any other refused plan.
 
     ``on_workflow_limit(counted)`` is given the per-user workflow limit when it is counted again
-    while planning (from 1.0.423), so the caller keeps it in the context it stores with the plan.
+    while planning (from 1.0.377), so the caller keeps it in the context it stores with the plan.
     """
     settings = settings if isinstance(settings, dict) else {}
     plan_contract_version({'planner_contract_version': contract_version})
@@ -3110,7 +3110,7 @@ def plan_request(
             and workflow_create_finding(workflow_planning) is None and _reply_needs_workflow_limit(parsed, kind)
         ):
             # Counted again before a question about a workflow is shown, or a plan with one is
-            # accepted (from 1.0.423). A plan that continues a failed attempt keeps the count its
+            # accepted (from 1.0.377). A plan that continues a failed attempt keeps the count its
             # turn was planned with: its proposal step may already have run.
             from functions_orchestration_workflow_context import recount_workflow_limit
 

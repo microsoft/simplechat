@@ -750,7 +750,7 @@ def test_a_revision_marks_what_changes_and_applies_it(card_ui):
 
 
 def test_a_revision_that_renames_the_workflow_shows_both_names(card_ui):
-    """Version 1.0.423: the heading names the saved workflow, and the new name is its own line."""
+    """Version 1.0.377: the heading names the saved workflow, and the new name is its own line."""
     page, api = card_ui
     api.proposal = revision_proposal()
     api.proposal["summary"]["name"] = "A different workflow"
@@ -925,7 +925,7 @@ def test_a_proposal_that_cannot_be_used_says_why_in_fixed_words(card_ui, state, 
 
 
 def test_a_limit_is_shown_with_the_numbers_the_server_sends(card_ui):
-    """From 1.0.423 the server's own sentence replaces the fixed words, for a new workflow."""
+    """From 1.0.377 the server's own sentence replaces the fixed words, for a new workflow."""
     page, api = card_ui
     sentence = "The limit on workflows created from chat is reached: 20 of 20 used. Delete one in Workflows to make room."
     api.proposal = {**proposal("unavailable", reason="quota_reached"), "reason_text": sentence}

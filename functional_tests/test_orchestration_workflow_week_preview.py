@@ -93,7 +93,7 @@ def test_only_a_turn_that_may_propose_a_workflow_gets_the_line(wf, planning):
     }
     lines = {name: wf.workflow_answer_time_line(context, ZONE, NOW) for name, context in contexts.items()}
     assert lines == {name: "" for name in contexts}
-    # From 1.0.423 the per-user limit refuses only a new workflow, so a change may still be proposed.
+    # From 1.0.377 the per-user limit refuses only a new workflow, so a change may still be proposed.
     at_the_limit = {**deepcopy(planning), "quota_reached": True, "limits": {"quota_used": 20, "quota_limit": 20}}
     assert wf.workflow_answer_time_line(at_the_limit, ZONE, NOW) == NEW_YORK_LINE
 

@@ -335,7 +335,7 @@ def test_runs_only_reads_just_the_workflows(wf):
     assert context["quota_reached"] is None and context["workflow_runs"] == {"ready": True}
     assert set(context["catalog"]) == {"workflows"} and set(context["handles"]) == {"workflows"}
     workflows = context["catalog"]["workflows"]
-    # From 1.0.423 every saved workflow is listed with its description.
+    # From 1.0.377 every saved workflow is listed with its description.
     live = [workflow for workflow in _workflows() if not workflow.get("deleting")]
     assert len(workflows) == len(live) > 20
     assert context["workflow_counts"] == {"listed": len(live), "total": len(live)}
@@ -369,7 +369,7 @@ def test_the_proposal_cap_does_not_block_starting_a_workflow(wf):
     assert (context["limits"]["quota_used"], context["limits"]["quota_limit"]) == (3, 3)
     assert context["workflow_runs"] == {"ready": True} and run_ready is True
     assert _names(context)[0] == "Weekly digest"
-    # From 1.0.423 the cap refuses a new workflow in the plan check, not the capability.
+    # From 1.0.377 the cap refuses a new workflow in the plan check, not the capability.
     assert proposal_reason is None
     assert run_reason is None
 
@@ -414,7 +414,7 @@ def test_both_on_is_the_proposal_context_plus_the_marker(wf):
     assert proposal_reason is None and run_reason is None
     marker = both.pop("workflow_runs")
     assert marker == {"ready": True}
-    # From 1.0.423 one order serves both: the named workflow first.
+    # From 1.0.377 one order serves both: the named workflow first.
     assert _names(both)[0] == _names(base)[0] == "Weekly digest"
     assert both == base
 
@@ -434,7 +434,7 @@ def test_without_a_name_every_workflow_is_offered(wf):
     calls = []
     context = _build(wf, calls, RUN_SETTINGS, request_text="Run my workflow now.")
     names = _names(context)
-    # From 1.0.423 none is left out for its age or for not being durable.
+    # From 1.0.377 none is left out for its age or for not being durable.
     assert {"Weekly digest", "Contract watcher"} <= set(names)
 
 

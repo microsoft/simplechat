@@ -114,7 +114,7 @@ application `settings` explicitly and needs no request context.
 | `create_personal_workflow_from_blueprint(user_id, blueprint, handles, *, origin, settings, user_info=None, enabled=False, ...)` | The same checks, then creates the workflow at most once per proposal |
 | `create_personal_workflow_from_payload(user_id, workflow_data, *, origin, settings, user_info=None, ...)` | Creates an accepted proposal the user edited in the workflow editor, under the same id and origin |
 | `dry_run_personal_workflow(...)`, `dry_run_group_workflow(...)` | Build an editor payload exactly as a save would, for an assistant previewing a change |
-| `check_orchestration_workflow_quota(user_id, settings)` | `quota_exceeded` with its typed `finding` and both numbers (from 1.0.423), or `None` under the cap |
+| `check_orchestration_workflow_quota(user_id, settings)` | `quota_exceeded` with its typed `finding` and both numbers (from 1.0.377), or `None` under the cap |
 | `orchestration_workflow_id(user_id, proposal_id)` | The workflow id a proposal maps to |
 | `read_only_document_resolver(...)` | The write-free document resolver, for callers that build their own drafts |
 

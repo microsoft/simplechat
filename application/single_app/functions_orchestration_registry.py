@@ -356,7 +356,7 @@ def _workflow_request_gate(settings, context):
 
     It needs the workflow planning context stored with the turn: a private conversation and
     catalogs that were read successfully. A user at the per-user cap may still be offered a change
-    to a workflow this conversation created (from 1.0.423). A context that is missing or
+    to a workflow this conversation created (from 1.0.377). A context that is missing or
     cannot be checked makes proposals unavailable for this request only; unlike the gates above it
     never raises, so a workflow problem never stops the rest of a plan.
     """

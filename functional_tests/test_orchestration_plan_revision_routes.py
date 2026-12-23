@@ -290,7 +290,7 @@ class PlanRevisionRouteTests(unittest.TestCase):
         self.assertNotEqual(original, rewritten)
 
     def test_a_workflow_limit_counted_again_during_an_edit_is_stored_with_the_new_revision(self):
-        """Version 1.0.423: the next edit, or a recovery, is checked against the latest count."""
+        """Version 1.0.377: the next edit, or a recovery, is checked against the latest count."""
         editor = self.open_editor()
         record = self.runs.read_item(editor['plan']['run_id'], 'conv1')
         record['workflow_planning'] = {'limits': {'quota_used': 19, 'quota_limit': 20}, 'quota_reached': False}

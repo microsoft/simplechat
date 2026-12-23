@@ -73,7 +73,7 @@ _CONTEXT_FIELDS = (
     'reasoning_adjustments', 'memory_audience', 'memory_scope',
     'planner_contract_version', 'result_aliases',
     # The same server-built workflow context, with the per-user limit as this revision's planning
-    # last counted it (from 1.0.423).
+    # last counted it (from 1.0.377).
     'workflow_planning',
 )
 _IMMUTABLE_FIELDS = (

@@ -89,11 +89,11 @@ WORKFLOW_DEFAULT_TIME_ZONE = 'UTC'
 CATALOG_MAX_AGENTS = 25
 CATALOG_MAX_SOURCES = 25
 CATALOG_MAX_DOCUMENTS = 25
-# Every saved workflow is listed (from 1.0.423; run 27, TRIB-10, whose workflow was the 27th newest of
+# Every saved workflow is listed (from 1.0.377; run 27, TRIB-10, whose workflow was the 27th newest of
 # 29 and was never listed), with a character budget of their own. Over it, descriptions go first,
 # from the last entry up, and then the last entries; ``workflow_counts`` says how many are listed.
 CATALOG_WORKFLOWS_MAX_CHARACTERS = 24000
-# The first listed workflows are always looked at for a quick-run wait, as they were before 1.0.423:
+# The first listed workflows are always looked at for a quick-run wait, as they were before 1.0.377:
 # over the budget every description goes before any entry does, and the first are those the request
 # names. After them, only the ones that keep a description are.
 WAIT_CATALOG_WORKFLOWS_MIN = 20
@@ -854,7 +854,7 @@ def _workflow_source_keys(workflow):
 # Placeholder a File Sync workflow's document action holds for the document each run syncs.
 _DYNAMIC_DOCUMENT_ID = '__dynamic_file_sync_document__'
 # The most document ids the server-only handle record keeps for one saved workflow (from 1.0.133),
-# and for all of them together (from 1.0.423, the most 20 workflows could keep before).
+# and for all of them together (from 1.0.377, the most 20 workflows could keep before).
 WORKFLOW_RECORD_MAX_DOCUMENTS = 100
 WORKFLOW_RECORDS_MAX_DOCUMENTS = 2000
 
@@ -922,7 +922,7 @@ def _short_entry(entry):
 
 
 def _workflow_entries(user_id, readers, taken, *, request_text=None, conversation_id=None):
-    """Every saved workflow for the catalog, and how many there are (from 1.0.423).
+    """Every saved workflow for the catalog, and how many there are (from 1.0.377).
 
     One the request names comes first, then one saved from this conversation (run 26), then the
     rest, each group newest created first. Creation time never changes, so a run of a workflow does
@@ -1041,7 +1041,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
 
     For proposals, a failed read sets ``context_unavailable: True``, which leaves proposals
     unavailable for the turn (they fail closed). A user at the per-user cap gets
-    ``quota_reached: True`` and, from 1.0.423, the rest of the context as well: the cap refuses a new
+    ``quota_reached: True`` and, from 1.0.377, the rest of the context as well: the cap refuses a new
     workflow, never a change to one this conversation created. The context also holds:
 
     * ``time_zone`` and ``request_local_time``: the validated browser time zone (UTC when it is
@@ -1058,7 +1058,7 @@ def build_workflow_planning_context(settings, *, user_id, user_info, conversatio
     read leaves the marker off, so starting a workflow fails closed.
 
     The workflows catalog lists every saved workflow that fits its character budget, and
-    ``workflow_counts`` says how many of the total are listed (from 1.0.423). A
+    ``workflow_counts`` says how many of the total are listed (from 1.0.377). A
     workflow whose whole name appears in ``request_text`` comes first.
 
     Reading the results of the user's finished workflow runs works the same way with its own
@@ -1168,7 +1168,7 @@ def _with_run_wait(context, *, settings, user_id, readers):
     entries = context['catalog']['workflows']
     ids = {}
     # The whole definition is read, so the read is bounded by what the catalog's character budget
-    # describes (from 1.0.423): past the first ones, an entry cut to its short form is not looked
+    # describes (from 1.0.377): past the first ones, an entry cut to its short form is not looked
     # at. Nor is one the catalog already shows is not quick: it has no durable execution, or it is
     # a hand-off's one-time workflow.
     for position, entry in enumerate(entries):
@@ -1335,7 +1335,7 @@ def _proposal_planning_context(settings, context, *, user_id, user_info, time_zo
 
 
 def recount_workflow_limit(context, *, settings, user_id, readers=None, on_counted=None):
-    """The planning context with the per-user limit counted again now (from 1.0.423). Never raises.
+    """The planning context with the per-user limit counted again now (from 1.0.377). Never raises.
 
     The planner's own call can take a minute, and the person can create a workflow from another
     conversation meanwhile (run 27, WF-05: the proposal was refused only when its step ran, after
@@ -1553,7 +1553,7 @@ def _with_handoff_marker(context, *, settings, user_id, readers, documents, scop
 
 
 def workflow_list_line(context):
-    """The server's own line for a catalog that lists only some saved workflows, else '' (from 1.0.423)."""
+    """The server's own line for a catalog that lists only some saved workflows, else '' (from 1.0.377)."""
     counts = context.get('workflow_counts') if isinstance(context, dict) else None
     if not isinstance(counts, dict) or counts['listed'] >= counts['total']:
         return ''

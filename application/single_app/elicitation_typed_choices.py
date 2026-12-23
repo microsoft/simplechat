@@ -215,7 +215,7 @@ def workflow_choice_question(elicitation, *, workflow_planning, propose_availabl
         raise TypedChoiceQuestionError('workflow_choice_unavailable')
     finding = workflow_create_finding(workflow_planning)
     if finding is not None:
-        # "Create a new workflow" could not be kept, so there is no choice to offer (from 1.0.423).
+        # "Create a new workflow" could not be kept, so there is no choice to offer (from 1.0.377).
         raise TypedChoiceQuestionError(finding['code'], workflow_create_refusal(finding))
     handles = (elicitation.get('clarification_context') or {}).get('workflows')
     if (

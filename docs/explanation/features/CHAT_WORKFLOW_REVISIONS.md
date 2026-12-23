@@ -14,7 +14,7 @@ conversation, for example "add a first step that reads the current readings", an
 the plan proposes a **revision**: the whole workflow as it would be, on a
 **Proposed changes** card that marks what's new or changed. The card's heading is
 the saved workflow's current name, and a change of name is shown as **New name**
-(from 1.0.423). Nothing changes until
+(from 1.0.377). Nothing changes until
 the user chooses **Apply changes**.
 
 Before this change, a proposal could only create a workflow. Once the user had
@@ -101,7 +101,7 @@ one may keep that one's links the same way.
 When the relation is `revises`, `build_workflow_proposal`:
 
 - skips the per-user cap on workflows created from chat (nothing new is created)
-  and lists no similar workflows. From 1.0.423 a user at the cap is offered the
+  and lists no similar workflows. From 1.0.377 a user at the cap is offered the
   change in the first place; before, the capability was unavailable at the cap,
   so a change was never planned;
 - marks each task `changed` against the saved tasks' keys (title, instructions,

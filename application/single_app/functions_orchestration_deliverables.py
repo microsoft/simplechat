@@ -216,7 +216,7 @@ _KIND_LABELS = {
 _FIELDS = frozenset({
     'id', 'kind', 'format', 'item', 'requested', 'quantity', 'description', 'status', 'unavailable_reason',
 })
-# ``unavailable_finding`` is the typed finding a workflow limit was decided by (from 1.0.423).
+# ``unavailable_finding`` is the typed finding a workflow limit was decided by (from 1.0.377).
 _SERVER_FIELDS = frozenset({'implicit', 'unavailable_message', 'unavailable_finding'})
 _RESULT_KIND_FOR_SOURCE = {
     'records': 'records-v1', 'text': 'text-v1', 'markdown': 'markdown-v1',
@@ -295,7 +295,7 @@ def _compose_reason(unavailable):
 
 
 def workflow_limit_entry(finding):
-    """The availability of a new workflow the per-user limit refuses, with its typed finding (from 1.0.423)."""
+    """The availability of a new workflow the per-user limit refuses, with its typed finding (from 1.0.377)."""
     return {**_unavailable(finding['code']), 'message': workflow_finding_text(finding), 'finding': finding}
 
 
@@ -672,7 +672,7 @@ def _verdict(availability, deliverable, *, planned_images=0, planned_workflows=0
         if deliverable['status'] == STATUS_UNAVAILABLE and planned_workflows >= MAX_WORKFLOWS_PER_PLAN:
             return 'workflow_one_per_request'
         # A proposal may still change a saved workflow, but not create one. The step's own check
-        # refuses a planned one that would create (from 1.0.423).
+        # refuses a planned one that would create (from 1.0.377).
         create = (entry.get('operations') or {}).get('create')
         if deliverable['status'] == STATUS_UNAVAILABLE and create is not None:
             return create['reason']

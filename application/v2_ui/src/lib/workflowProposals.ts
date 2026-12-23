@@ -180,7 +180,7 @@ export interface WorkflowProposal {
     kind: WorkflowProposalKind;
     state: WorkflowProposalState;
     reason: string | null;
-    /** The server's sentence for the reason, with its numbers, when it has one (from 1.0.423). */
+    /** The server's sentence for the reason, with its numbers, when it has one (from 1.0.377). */
     reason_text: string | null;
     created_at: string | null;
     expires_at: string | null;

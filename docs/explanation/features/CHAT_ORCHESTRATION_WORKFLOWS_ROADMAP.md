@@ -1100,7 +1100,7 @@ Phase 3 ships as three PRs. 3a needs nothing else, 3b needs Phase 2 and A2, and 
     answers, plan-editor revisions and retries) keeps the validated zone. A turn that may propose a workflow writes
     its answer with the local-time line a calendar run uses.
   - The capability is unavailable in shared and collaborative chats (`workflow_shared_conversation`) and at the
-    per-user cap (`workflow_quota_reached`, rechecked on accept). Since 1.0.423 the cap refuses only creating: a
+    per-user cap (`workflow_quota_reached`, rechecked on accept). Since 1.0.377 the cap refuses only creating: a
     change to a workflow the conversation created is still proposed.
   - **Edit** opens the V2 editor seeded with the proposal, and Save there accepts it. The editor authors personal
     File Sync now, including on structured (v3) drafts (gotcha 58).

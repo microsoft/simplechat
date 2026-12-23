@@ -21,7 +21,7 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
-Recaptured in 1.0.423 (the workflow limit per operation, and every saved workflow listed, run 27).
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
 Every difference is one of these: every saved workflow is listed, newest created first,
 with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
 proposal capability and the typed limit finding with its numbers; and the limit's sentence.
@@ -469,7 +469,7 @@ def test_the_fixture_covers_the_cases_that_matter():
     # The workflow the request names comes first.
     assert ready["catalog"]["workflows"][0]["name"] == "Manual one"
     assert contexts["quota_reached"]["context"]["workflow_runs"] == {"ready": True}
-    # From 1.0.423 a user at the limit gets the whole context.
+    # From 1.0.377 a user at the limit gets the whole context.
     assert contexts["quota_reached"]["context"]["quota_reached"] is True
     assert "time_zone" in contexts["quota_reached"]["context"]
     assert "time_zone" not in contexts["proposals_off"]["context"]

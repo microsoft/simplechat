@@ -2,8 +2,8 @@
 # test_workflow_operation_limit_and_catalog.py
 """
 Functional test for the per-operation workflow limit and the complete saved-workflow list.
-Version: 1.0.423
-Implemented in: 1.0.423
+Version: 1.0.377
+Implemented in: 1.0.377
 
 This test ensures that the per-user limit on workflows created from chat refuses creating one and
 nothing else, that the refusal is one typed finding with its numbers wherever it is shown, and that
@@ -178,7 +178,7 @@ def _count_as(monkeypatch, used):
 
 
 def test_version_includes_the_operation_limit():
-    assert_app_version_at_least("1.0.423")
+    assert_app_version_at_least("1.0.377")
 
 
 # ---------------------------------------------------------------------------

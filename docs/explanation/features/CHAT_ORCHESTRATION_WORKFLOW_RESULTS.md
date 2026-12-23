@@ -162,7 +162,7 @@ and proposals off.
 `build_workflow_planning_context` builds the context once per turn, and it's
 stored with the turn. Reading results uses the catalog that starting a workflow
 already uses: each workflow's handle, name, description, trigger summary,
-`enabled` and `durable`, without workflows being deleted. From 1.0.423 every
+`enabled` and `durable`, without workflows being deleted. From 1.0.377 every
 saved workflow is listed within a character budget, workflows the request
 names first and then the newest created, with `workflow_counts` for how many are
 listed of the total. See
