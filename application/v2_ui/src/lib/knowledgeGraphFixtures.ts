@@ -11,7 +11,7 @@
 
 import {
     readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNodeDetail,
-    readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
+    readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphSourcePage, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
     type KnowledgeGraphClient, type KnowledgeGraphScope,
 } from './knowledgeGraph';
 
@@ -210,7 +210,7 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
             node_count: nodes.length, edge_count: edges.length, size_bytes: size, updated_at: '2026-12-18T15:42:00Z',
             build: options.building
                 ? { total_documents: documents.length + 6, completed_documents: documents.length - 4, failed_documents: 1 } : null,
-            sources: [{ source_type: 'conversation', count: 12 }, { source_type: 'prompt', count: 1 }],
+            sources: [{ source_type: 'conversation', included: true, count: 12 }, { source_type: 'prompt', included: true, count: 1 }],
         },
         schema: {
             revision: 2, origin: 'proposed',
@@ -267,6 +267,10 @@ export function createKnowledgeGraphFixtureClient(
     const page = <T,>(items: T[], number = 1, size = 50) => ({
         items: items.slice((number - 1) * size, number * size), page: number, page_size: size, total: items.length,
     });
+    const sourceItems = Array.from({ length: 12 }, (_, index) => ({
+        id: `conversation:c${index + 1}`, source_type: 'conversation', name: `Planning meeting ${index + 1}`,
+        updated_at: '2026-12-18T15:42:00Z', removed: false, in_graph: true, can_change: true,
+    }));
     const matches = (value: unknown, query: string) => String(value ?? '').toLowerCase().includes(query);
     return {
         scope,
@@ -326,5 +330,15 @@ export function createKnowledgeGraphFixtureClient(
             return readKnowledgeGraphEdgePage(page(items, query.page, query.pageSize));
         },
         versions: async (signal) => { await wait(signal); return readKnowledgeGraphVersions({ items: fixture.versions }); },
+        sourceItems: async (query = {}, signal) => {
+            await wait(signal);
+            const text = query.query?.trim().toLowerCase() ?? '';
+            return readKnowledgeGraphSourcePage(page(sourceItems.filter((item) => matches(item.name, text)
+                && (!query.sourceType || item.source_type === query.sourceType)), query.page, query.pageSize));
+        },
+        setSourceIncluded: async (sourceId, included) => {
+            await wait();
+            sourceItems.filter((item) => item.id === sourceId).forEach((item) => { item.removed = !included; });
+        },
     };
 }

@@ -1,7 +1,7 @@
 # test_v2_knowledge_graph_section.py
 """
 Browser coverage for the V2 knowledge graph section, its tabs and the overview indicator.
-Version: 1.0.357
+Version: 1.0.398
 Implemented in: 1.0.357
 
 Loads the real production SPA over a closed HTTP boundary that serves the read API contract from the
@@ -353,11 +353,39 @@ def test_every_tab_fits_and_is_captured(make_ui, theme, width, height):
     name = f"{theme}-{width}"
     capture(ui, f"graph-{name}")
     ui.assert_no_overflow()
-    for tab in ("Schema", "Entities", "Relationships", "Versions"):
+    for tab in ("Schema", "Entities", "Relationships", "Sources", "Versions"):
         choose_tab(ui, tab)
         expect(ui.page.get_by_role("tabpanel", name=tab, exact=True).get_by_role("listitem").first).to_be_visible()
         capture(ui, f"{tab.lower()}-{name}")
         ui.assert_no_overflow()
+
+
+def test_a_conversation_is_removed_and_added_back(make_ui):
+    ui = make_ui("personal")
+    ui.read_from_conversations = True
+    open_hub(ui)
+    expect(details(ui).get_by_text("Planning meeting 1", exact=True)).to_be_visible()
+    choose_tab(ui, "Sources")
+    panel = ui.page.get_by_role("tabpanel", name="Sources", exact=True)
+    expect(panel.get_by_text("12 conversations", exact=True)).to_be_visible()
+    panel.get_by_placeholder("Search sources").fill("meeting 12")
+    expect(panel.get_by_role("list", name="Sources", exact=True).get_by_role("listitem")).to_have_count(1)
+    panel.get_by_role("button", name="Remove Planning meeting 12 from the graph", exact=True).click()
+    expect(panel.get_by_text("Removed", exact=True)).to_be_visible()
+    panel.get_by_role("button", name="Add Planning meeting 12 back", exact=True).click()
+    expect(panel.get_by_text("In graph", exact=True)).to_be_visible()
+    assert ui.source_changes == [
+        ("conversation:c12", {"included": False}), ("conversation:c12", {"included": True}),
+    ]
+
+
+def test_a_reader_sees_the_sources_without_a_remove_button(make_ui):
+    ui = make_ui("public")
+    open_hub(ui)
+    choose_tab(ui, "Sources")
+    panel = ui.page.get_by_role("tabpanel", name="Sources", exact=True)
+    expect(panel.get_by_text("Planning meeting 1", exact=True)).to_be_visible()
+    expect(panel.get_by_role("button", name=re.compile("^Remove"))).to_have_count(0)
 
 
 def test_a_large_graph_stays_usable(make_ui):

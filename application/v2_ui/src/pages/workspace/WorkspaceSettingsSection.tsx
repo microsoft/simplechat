@@ -26,6 +26,7 @@ import { Image as ImageIcon, Loader2, Trash2, Upload, type LucideIcon } from 'lu
 import { EmptyState, GlassButton, GlassPanel, Skeleton } from '../../components/ui/primitives';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { SectionIntro } from '../../components/workspace/primitives';
+import { SourceSwitches } from '../../components/knowledgeGraph/SourceSwitches';
 import { codePointLength } from '../../lib/groupDirectory';
 import { rebaseDraft, rebaseNotice, type RebaseField } from '../../lib/rebaseDraft';
 import { ApiError } from '../../lib/apiClient';
@@ -34,6 +35,7 @@ import {
     GroupLogoMissingError, GroupSettingsChangedError, GroupSettingsWriteConflictError,
     type GroupProfileChanges, type GroupRetentionBounds, type GroupRetentionValue,
     type GroupSettingsManagement, type WorkspaceSettings, type WorkspaceSettingsAdapter,
+    type WorkspaceKnowledgeGraphChanges,
 } from '../../lib/groupSettings';
 import { toast } from '../../stores/toastStore';
 
@@ -613,16 +615,16 @@ export function WorkspaceSettingsSection({
         if (refused) reReadContext();
     };
 
-    const saveKnowledgeGraph = async (enabled: boolean) => {
+    const saveKnowledgeGraph = async (changes: WorkspaceKnowledgeGraphChanges, saved: string) => {
         if (!settings?.knowledge_graph) return;
         setKnowledgeGraphBusy(true);
         setKnowledgeGraphError('');
         setNotice(null);
         let refused = false;
         try {
-            const next = await adapter.updateKnowledgeGraph({ enabled }, settings.knowledge_graph.revision);
+            const next = await adapter.updateKnowledgeGraph(changes, settings.knowledge_graph.revision);
             applySettings(next);
-            setNotice({ tone: 'status', text: enabled ? 'Knowledge graph turned on.' : 'Knowledge graph turned off.' });
+            setNotice({ tone: 'status', text: saved });
             onSavedRef.current();
         } catch (cause) {
             refused = await settleWrite(cause, setKnowledgeGraphError, settings);
@@ -936,12 +938,23 @@ export function WorkspaceSettingsSection({
                             checked={settings.knowledge_graph.enabled}
                             disabled={disabled || !canEditKnowledgeGraph || editorDirty}
                             data-testid={testId('knowledge-graph-toggle')}
-                            onChange={(event) => void saveKnowledgeGraph(event.target.checked)} />
+                            onChange={(event) => void saveKnowledgeGraph(
+                                { enabled: event.target.checked },
+                                event.target.checked ? 'Knowledge graph turned on.' : 'Knowledge graph turned off.',
+                            )} />
                         <span className="min-w-0">
                             <span className="block text-sm text-text-1">{scope.knowledgeGraphToggleLabel}</span>
                             <span className="block text-xs text-text-3">{scope.knowledgeGraphHint}</span>
                         </span>
                     </label>
+                    {settings.knowledge_graph.enabled ? (
+                        <SourceSwitches allowed={settings.knowledge_graph.allowed_sources ?? []} values={settings.knowledge_graph}
+                            disabled={disabled || !canEditKnowledgeGraph || editorDirty}
+                            onChange={(field, included, label) => void saveKnowledgeGraph(
+                                { [field]: included },
+                                `${label} ${included ? 'are part of' : 'are left out of'} the knowledge graph from its next version.`,
+                            )} />
+                    ) : null}
                     {!canEditKnowledgeGraph && knowledgeGraphReason
                         ? <p className="text-xs text-text-3">{knowledgeGraphReason}</p> : null}
                     {knowledgeGraphBusy ? <p role="status" className="text-xs text-text-3">Saving...</p> : null}

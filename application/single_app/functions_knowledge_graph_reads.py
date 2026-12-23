@@ -33,8 +33,12 @@ from content_screening.access import _approved_share, _require_available_metadat
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
 from functions_group_document_access import _group_document_share_status, require_group_document_read_context
 from functions_group_document_policy import group_document_approval_pending
-from functions_knowledge_graph_content import CONTENT_SOURCES_BY_SCOPE, read_readable_content_sources
-from functions_knowledge_graph_settings import is_knowledge_graph_enabled_for_scope
+from functions_knowledge_graph_content import read_readable_content_sources
+from functions_knowledge_graph_settings import (
+    KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE,
+    get_knowledge_graph_sources_for_scope,
+    is_knowledge_graph_enabled_for_scope,
+)
 from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
     count_elements,
@@ -245,10 +249,11 @@ def read_graph_status(user_id, scope_type, scope_id):
     graph = _open_graph(scope_type, scope_id)
     state = get_workspace_graph_state(graph.scope_key)
     status.update({field: state.get(field) for field in status if field not in ('enabled', 'build', 'sources')})
+    included = get_knowledge_graph_sources_for_scope(scope_type, scope_id)
     held = Counter(source.source_type for source in graph.sources.values())
     status.update(enabled=True, build=_build_payload(state), sources=[
-        {'source_type': source_type, 'count': held[source_type]}
-        for source_type in CONTENT_SOURCES_BY_SCOPE[scope_type]
+        {'source_type': source_type, 'included': source_type in included, 'count': held[source_type]}
+        for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]
     ])
     if graph.denied_document_ids:
         # The stored counts cover the whole version; count again without the denied documents.

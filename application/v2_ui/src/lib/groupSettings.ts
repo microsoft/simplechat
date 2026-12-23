@@ -56,11 +56,17 @@ export interface GroupDownloadsSettings {
 /** The owner's knowledge graph toggles, sent only when administrators allow the workspace to use it. */
 export interface WorkspaceKnowledgeGraphSettings {
     enabled: boolean;
-    include_conversations: boolean;
+    /** One switch per kind of source this workspace type can hold. */
+    include_conversations?: boolean;
+    include_generated_files?: boolean;
+    include_prompts?: boolean;
+    include_agents?: boolean;
+    /** The kinds administrators allow here, such as "conversation". */
+    allowed_sources: string[];
     revision: string;
 }
 
-export type WorkspaceKnowledgeGraphChanges = Partial<Omit<WorkspaceKnowledgeGraphSettings, 'revision'>>;
+export type WorkspaceKnowledgeGraphChanges = Partial<Omit<WorkspaceKnowledgeGraphSettings, 'revision' | 'allowed_sources'>>;
 
 export interface GroupRetentionBounds {
     min_days: number;

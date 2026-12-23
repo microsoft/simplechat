@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.397 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API, retrieval, the V2 interface, and conversations, memories, generated files, prompts and agents)
+Version: 1.0.398 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API, retrieval, the V2 interface, and conversations, memories, generated files, prompts and agents)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -36,16 +36,21 @@ Global, in `functions_settings.py` defaults:
 | `knowledge_graph_allowed_public_workspace_ids` | list of str | `[]` | Allowlist |
 | `knowledge_graph_require_user_assignment` | bool | `True` | Only allowlisted users may have a personal graph |
 | `knowledge_graph_allowed_user_ids` | list of str | `[]` | Allowlist of user ids. Never sent to non-admin pages |
+| `knowledge_graph_personal_include_conversations`, `..._memories`, `..._generated_files`, `..._prompts`, `..._agents` | bool | `True` | What a personal graph may hold beside documents |
+| `knowledge_graph_group_include_conversations`, `..._generated_files`, `..._prompts`, `..._agents` | bool | `True` | The same for a group's graph |
+| `knowledge_graph_public_include_prompts` | bool | `True` | The same for a public workspace's graph |
 | `knowledge_graph_extraction_model` | str | `''` | Deployment name of the chosen model, stored with the selection. While AI Connections are off, the selection is empty and this alone names the model |
 | `knowledge_graph_extraction_model_selection` | object | `{'endpoint_id': '', 'model_id': '', 'provider': ''}` | Same shape and resolver as `metadata_extraction_model_selection` |
 | `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace, 1 to 10 |
 
 Workspace level:
 
-- Group and public workspace records carry `knowledge_graph: {"enabled": bool, "include_conversations": bool}`, both `False` by default, edited through a `knowledge_graph` section of the workspace settings APIs: `PATCH /api/groups/<id>/settings/knowledge-graph` and `PATCH /api/public-workspaces/<id>/settings/knowledge-graph`, body `{revision, enabled?, include_conversations?}`, for the owner only (operation `edit_knowledge_graph`).
-- User settings carry `knowledge_graph_enabled: bool` for the personal workspace, set through `/api/user/settings`.
+- Group and public workspace records carry `knowledge_graph: {"enabled": bool, "include_<source>": bool, ...}`. `enabled` is `False` by default and each `include_` switch `True`. A group has `include_conversations`, `include_generated_files`, `include_prompts` and `include_agents`; a public workspace has `include_prompts`. They are edited through a `knowledge_graph` section of the workspace settings APIs: `PATCH /api/groups/<id>/settings/knowledge-graph` and `PATCH /api/public-workspaces/<id>/settings/knowledge-graph`, body `{revision, enabled?, include_<source>?...}`, for the owner only (operation `edit_knowledge_graph`).
+- User settings carry `knowledge_graph_enabled: bool` for the personal workspace, and `knowledge_graph_include_conversations`, `..._memories`, `..._generated_files`, `..._prompts` and `..._agents`, each `True` by default. They are set through `/api/user/settings`.
 
 One resolver answers every "is it on" question: `is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None)` in `functions_knowledge_graph_settings.py`. No other module reads the keys above to decide enablement. A failed read of the workspace record is raised, not returned as "off".
+
+One resolver answers what a graph includes: `get_knowledge_graph_sources_for_scope(scope_type, scope_id, settings=None)` in the same module.
 
 The same module also offers:
 
@@ -108,7 +113,7 @@ Every node and edge carries `source_document_ids`, with at least one document. R
 - **Entity `attributes`:** `merged_from` lists the `[type, normalized name]` pairs that became this node, when there is more than one. `merge_pending` is true when the model could not be asked whether the entity is the same as another.
 - **Document `attributes`:** `file_name`, `title`, `authors`, `keywords`, `publication_date` and `organization`, those that are set. The abstract is the node's description.
 
-**`graph_versions`**, partition key `/scope_key`. `item_type` is `workspace_state`, `version`, `job` or `ontology`.
+**`graph_versions`**, partition key `/scope_key`. `item_type` is `workspace_state`, `version`, `job`, `ontology` or `source_exclusions`.
 
 ```
 workspace_state: id = scope_key, published_version, building_version, ontology_revision,
@@ -135,6 +140,7 @@ ontology:        id = "{scope_key}:ontology", revision,
                  entity_types: [{name, description}],
                  relationship_types: [{name, description}],
                  origin: "proposed" | "edited"
+source_exclusions: id = "{scope_key}:exclusions", source_ids: [], updated_at     # items people removed
 ```
 
 `build` is the progress of `building_version`. The job system writes it; publishing or deleting that version clears it.
@@ -196,6 +202,7 @@ notify_scope_enabled(scope_type, scope_id, user_id=None)     # also after the on
 notify_conversation_deleted(conversation, user_id=None)
 notify_conversation_text_removed(conversation_id, user_id)   # a message was deleted or masked
 notify_memory_deleted(user_id, memory_id)
+notify_sources_changed(scope_type, scope_id, user_id=None)   # a source switched, or an item removed or added back
 ```
 
 New and changed conversations, memories, generated files, prompts and agents are not reported. The scheduled scan finds them.
@@ -225,6 +232,8 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 | `GET /nodes/<node_id>/neighborhood?depth=&limit=` | `{center_node_id, nodes: [node], edges: [edge], truncated}` |
 | `GET /edges?query=&relationship_type=&node_id=&page=&page_size=` | `{items: [edge with end labels], page, page_size, total}` |
 | `GET /versions` | `{items: [version]}` (the workspace's owner and admins only) |
+| `GET /sources?source_type=&query=&page=&page_size=` | `{items: [{id, source_type, name, updated_at, removed, in_graph, can_change}], page, page_size, total}`: conversations, memories and generated files, the newest first |
+| `PATCH /sources/<source_id>` | Body `{included: bool}`. `{id, removed}`. 404 for an item that may not be in this graph, 403 for someone who may not change it |
 
 Rules for every route:
 
@@ -237,7 +246,7 @@ Rules for every route:
 Details the user interface relies on:
 
 - **`/status` always answers a caller who may read the workspace.** When the graph is not turned on for the workspace it returns 200 with `enabled: false`, zero counts and `null` for the versions, `updated_at` and `build`. It is not a 403 or a 404.
-- **`sources`** on `/status` is `[{source_type, count}]`, one entry for each kind of source this workspace can hold beside documents, with how many the caller can see in the published version. It is empty while the graph is off.
+- **`sources`** on `/status` is `[{source_type, included, count}]`, one entry for each kind of source this workspace can hold beside documents: whether it is switched on, and how many the caller can see in the published version. It is empty while the graph is off.
 - **`build`** is `null` when nothing is building. Otherwise it is `{total_documents, completed_documents, failed_documents}` for `building_version`, so every member can see progress, not only managers.
 - **`sort`** on `/nodes` is `name` (default) or `degree` (highest first). The graph view opens on the most connected node.
 - **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
@@ -494,6 +503,16 @@ microsoft/simplechat#2245, without its theme summaries, which are not built.
 
 **Group conversations today.** The app now creates every group conversation for invited members only. Only older ones, stored without a visibility, are open to the whole group. So today a group graph gets those older conversations, and new group conversations enter no graph. No conversation is open to a whole public workspace, so a public graph holds prompts beside its documents and nothing else.
 
+**Choosing what is included.** Every source is on once the graph is on. Three levels can leave something out, and none can let in what the access rule keeps out.
+
+| Level | Who | Where | Stored in |
+|---|---|---|---|
+| A kind of source, for a kind of workspace | Administrator | Admin Settings, Knowledge Graph, both interfaces | `knowledge_graph_<type>_include_<source>` |
+| A kind of source, for one workspace | Owner of the group or public workspace; a user for their own | Workspace **Settings**; **Preferences** > **Memory and data** | `knowledge_graph.include_<source>`; `knowledge_graph_include_<source>` |
+| One conversation, memory or generated file | The user for their own graph; in a group its owner, its admins, and whoever started the conversation | The graph's **Sources** tab | `source_exclusions` |
+
+What is left out is hidden from answers and from the graph view at once, what was read from it is deleted, and the next version is built without it. Adding it back reads it again. Removing a conversation does not remove its generated files; they are on the list too. Every change is recorded: an owner's or person's as `knowledge_graph_settings_change`, an administrator's with `knowledge_graph_access_updated`.
+
 **How each joins.**
 
 - **Conversations, memories and generated files** are read by the extraction model, cached by a hash of their text, and merged like documents. A message is one text unit; `chunk_id` is the message id and `page_number` its place in the conversation. Deleted, masked, blocked, retried and generated-file messages are not read.
@@ -653,6 +672,7 @@ The first slice of #2242. It is built against the read API above and shows nothi
 | Schema | Entity types and relationship types with their descriptions and counts. Read-only for now. |
 | Entities | Every entity, with search, a type filter, paging and **Show in graph**. |
 | Relationships | Every relationship as a sentence, with search, a type filter and paging. |
+| Sources | What the graph includes beside documents, and removing a conversation, memory or generated file or adding it back. |
 | Versions | The version in use, build progress, and for the owner and admins the version history. |
 
 The details panel gives the selected node's description, type, other names, source files and connections. Source files link to the document in group and public workspaces; a personal document has no address of its own, so it is named without a link.
@@ -740,6 +760,7 @@ Everything is on **Admin Settings** > **Knowledge** > **Knowledge Graph**, in bo
 
 1. Turn on **Enable the knowledge graph**. The rest of the settings appear.
 2. Choose the kinds of workspace that may use it. Group and public workspaces are on; personal workspaces are off.
+    Under **What a graph includes beside documents**, switch off any source these workspaces should not use. Conversations, memories and generated files are read by the model, which uses tokens; prompts and agents are not.
 3. Say who may use it:
     - **Group and public workspaces:** **Only assigned group and public workspaces** is on by default. Add the groups and public workspaces to its two lists, or turn the switch off to allow all of them. With nothing on the lists, none can use it.
     - **Personal workspaces:** once **Personal workspaces** is on, **Only assigned users** appears, on by default. Add the users to its list, or turn the switch off to allow everyone. With nobody on the list, no user can use it.
@@ -762,6 +783,8 @@ Later:
 
 - **Group or public workspace:** the owner opens the workspace's **Settings** in the new interface and turns on **Build a knowledge graph**. The card appears only when an administrator allows that workspace. Admins of the workspace can see the choice but not change it.
 - **Personal workspace:** open **Settings** > **Preferences** > **Memory and data** in the new interface and turn on **Build a knowledge graph for my workspace**. The control appears only when an administrator allows you to have one.
+
+Once it is on, the switches under it choose what the graph includes beside documents. To leave out a single conversation, memory or generated file, open the workspace's **Knowledge graph**, choose **Sources** and select **Remove**. **Add back** undoes it.
 
 Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
 
@@ -792,6 +815,7 @@ Jobs, build and publish:
 Conversations and other content:
 
 - `functional_tests/test_knowledge_graph_content_sources.py`: every source from its record to the published version, attempts to get each one into a graph it does not belong in, an audience that shrinks after reading, the schedule, deletion, and which answers may use them.
+- `functional_tests/test_knowledge_graph_source_controls.py`: the three levels of control through the real resolver and routes, who may change what, and that no control lets in what the audience cannot see.
 - `functional_tests/test_knowledge_graph_removal_hooks.py`: retention and memory deletion report what they deleted.
 
 All use in-memory Azure services and a scripted model. The jobs have not been run against live Azure services or a real model.
@@ -807,7 +831,7 @@ Settings and enablement:
 
 Creating the index and re-indexing have not been run against a live search service.
 
-Known limits: `include_conversations` is accepted and stored by the API and not read. Choosing which sources a graph includes follows in the next part of microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
+Known limits: Classic workspace pages have no control for the toggle.
 
 Storage:
 

@@ -15,6 +15,7 @@ import { EntitiesTab } from '../../components/knowledgeGraph/EntitiesTab';
 import { GraphViewTab } from '../../components/knowledgeGraph/GraphViewTab';
 import { RelationshipsTab } from '../../components/knowledgeGraph/RelationshipsTab';
 import { SchemaTab } from '../../components/knowledgeGraph/SchemaTab';
+import { SourcesTab } from '../../components/knowledgeGraph/SourcesTab';
 import { BuildProgress, VersionsTab } from '../../components/knowledgeGraph/VersionsTab';
 import { useGraphRead, useKnowledgeGraphExplorer, useKnowledgeGraphStatus } from '../../components/knowledgeGraph/useKnowledgeGraph';
 
@@ -23,6 +24,7 @@ const TABS = [
     { id: 'schema', label: 'Schema' },
     { id: 'entities', label: 'Entities' },
     { id: 'relationships', label: 'Relationships' },
+    { id: 'sources', label: 'Sources' },
     { id: 'versions', label: 'Versions' },
 ] as const;
 type TabId = typeof TABS[number]['id'];
@@ -63,7 +65,7 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
         else explorer.startFrom(nodeId);
         select('graph');
     };
-    const nothingPublished = status.published_version === null && tab !== 'schema' && tab !== 'versions';
+    const nothingPublished = status.published_version === null && tab !== 'schema' && tab !== 'sources' && tab !== 'versions';
     return (
         <>
             <div role="tablist" aria-label="Knowledge graph views" className="flex shrink-0 gap-1 overflow-x-auto border-b border-edge">
@@ -99,6 +101,7 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
                         {tab === 'schema' ? <SchemaTab schema={schema} />
                             : tab === 'entities' ? <EntitiesTab client={client} schemaTypes={entityTypes} onShow={show} />
                                 : tab === 'relationships' ? <RelationshipsTab client={client} relationshipTypes={relationshipTypes} onShow={show} />
+                                    : tab === 'sources' ? <SourcesTab client={client} status={status} />
                                     : <VersionsTab client={client} status={status} canSeeVersions={canSeeVersions} />}
                     </div>
                 )}

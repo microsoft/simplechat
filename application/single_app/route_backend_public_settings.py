@@ -124,7 +124,7 @@ def register_route_backend_public_settings(bp):
     @enabled_required("enable_public_workspaces")
     @_public_settings_boundary
     def api_public_settings_knowledge_graph_update(workspace_id):
-        """Set ``{revision, enabled?, include_conversations?}``."""
+        """Set ``{revision, enabled?, include_<source>?...}``."""
         return no_store(*update_public_knowledge_graph(get_current_user_id(), workspace_id))
 
     @bp.route('/api/public-workspaces/<workspace_id>/insights/activity', methods=['GET'])

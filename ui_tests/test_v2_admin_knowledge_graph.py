@@ -243,10 +243,12 @@ class PreferencesFixture(WorkspaceAuthoringFixture):
     """The user's own settings page, with the flag the server resolves for them."""
 
     allowed = False
+    allowed_sources = ("conversation", "memory")
 
     def _bootstrap(self):
         payload = super()._bootstrap()
         payload["features"]["enable_knowledge_graph_personal"] = self.allowed
+        payload["features"].update({f"knowledge_graph_personal_source_{name}": True for name in self.allowed_sources})
         return payload
 
     def _route(self, route):
@@ -288,4 +290,22 @@ def test_preferences_follow_what_the_administrator_allows(page, allowed, opted_i
             expect(toggle).to_be_checked()
         page.wait_for_timeout(1000)  # the settings store saves after a pause
         assert ui.preferences["knowledge_graph_enabled"] is (not opted_in)
+    ui.assert_clean()
+
+
+def test_a_person_switches_a_source_off_in_preferences(page):
+    ui = PreferencesFixture(page)
+    ui.allowed = True
+    ui.preferences["knowledge_graph_enabled"] = True
+    ui.open("/settings")
+    conversations = page.get_by_test_id("knowledge-graph-source-conversation")
+    memories = page.get_by_test_id("knowledge-graph-source-memory")
+    memories.scroll_into_view_if_needed()
+    expect(conversations).to_be_checked()
+    expect(memories).to_be_checked()
+    expect(page.get_by_test_id("knowledge-graph-source-agent")).to_have_count(0)
+    memories.uncheck()
+    page.wait_for_timeout(1000)  # the settings store saves after a pause
+    assert ui.preferences["knowledge_graph_include_memories"] is False
+    assert "knowledge_graph_include_conversations" not in ui.preferences
     ui.assert_clean()

@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.398)**
+
+#### New Features
+
+*   **Choose What a Knowledge Graph Includes**
+    *   Administrators choose which sources a personal, group or public graph may hold beside documents: conversations, memories, generated files, prompts and agents. All are on by default.
+    *   The owner of a group or public workspace, and a user for their own, can switch each allowed source off.
+    *   A **Sources** tab in the knowledge graph lists conversations, memories and generated files, and removes a single one or adds it back. It is hidden from answers at once and left out of the next version.
+    *   Every change is recorded in the activity log.
+    *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_settings.py`, `functions_knowledge_graph_source_items.py`, `route_backend_knowledge_graph.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `SourcesTab.tsx`, `SourceSwitches.tsx`, `test_knowledge_graph_source_controls.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.397)**
 
 #### New Features

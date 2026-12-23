@@ -123,7 +123,7 @@ def register_route_backend_group_settings(bp):
     @enabled_required("enable_group_workspaces")
     @_group_settings_boundary
     def api_group_settings_knowledge_graph_update(group_id):
-        """Set ``{revision, enabled?, include_conversations?}``."""
+        """Set ``{revision, enabled?, include_<source>?...}``."""
         return no_store(*update_group_knowledge_graph(get_current_user_id(), group_id))
 
     @bp.route('/api/groups/<group_id>/insights/activity', methods=['GET'])

@@ -93,6 +93,7 @@ from functions_governance import GOVERNANCE_AUDITED_SETTING_KEYS
 from functions_idle_timeout import build_idle_timeout_bootstrap
 from functions_knowledge_graph_settings import (
     describe_knowledge_graph_access_changes,
+    get_allowed_knowledge_graph_sources,
     is_knowledge_graph_allowed_for_scope,
     mark_suggested_graph_extraction_model,
     resolve_knowledge_graph_extraction_model_selection,
@@ -1215,6 +1216,11 @@ def register_route_backend_v2(bp):
                     user_id,
                     settings,
                 ),
+                # The sources administrators let a personal graph include, each a switch the user sees.
+                **{
+                    f"knowledge_graph_personal_source_{source_type}": True
+                    for source_type in get_allowed_knowledge_graph_sources("personal", settings)
+                },
             }
 
             user_groups_raw = []

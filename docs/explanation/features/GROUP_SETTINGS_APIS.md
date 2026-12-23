@@ -111,7 +111,7 @@ what `operations` lists.
 | `DELETE` | `/api/groups/<g>/settings/logo` | `{revision}` | 200 `{settings}` |
 | `PATCH` | `/api/groups/<g>/settings/downloads` | `{revision, disable_file_downloads}` | 200 `{settings}` |
 | `PATCH` | `/api/groups/<g>/settings/retention` | `{revision, conversation_retention_days?, document_retention_days?}` | 200 `{settings}` |
-| `PATCH` | `/api/groups/<g>/settings/knowledge-graph` | `{revision, enabled?, include_conversations?}` | 200 `{settings}` |
+| `PATCH` | `/api/groups/<g>/settings/knowledge-graph` | `{revision, enabled?, include_conversations?, include_generated_files?, include_prompts?, include_agents?}` | 200 `{settings}` |
 | `GET` | `/api/groups/<g>/insights/activity?limit=` | none | 200 `{activity, limit}` |
 | `GET` | `/api/groups/<g>/insights/stats?days=` or `?start_date=&end_date=` | none | 200 `{stats}` |
 | `GET` | `/api/groups/<g>/insights/file-count` | none | 200 `{file_count}` |
@@ -155,7 +155,7 @@ transport tests pin that.
 - `downloads` is present only when an administrator allows downloads for the
   group. `file_downloads_enabled` says whether members can download now, given
   the administrator's switch and the group's own.
-- `knowledge_graph`, `{enabled, include_conversations, revision}`, is present
+- `knowledge_graph`, `{enabled, include_conversations, include_generated_files, include_prompts, include_agents, allowed_sources, revision}`, is present
   only when an administrator allows the knowledge graph for the group (from
   1.0.353; see `KNOWLEDGE_GRAPH.md`). A write that changes a value records
   `knowledge_graph_settings_change`.

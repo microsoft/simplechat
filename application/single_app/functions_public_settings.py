@@ -26,7 +26,7 @@ classic details payload, so it carries no owner email and no member list:
 - ``downloads``: present only when the administrator allows file downloads for the
   workspace, with the workspace's own switch;
 - ``knowledge_graph``: present only when administrators let the workspace use the
-  knowledge graph, with the owner's ``enabled`` and ``include_conversations`` toggles;
+  knowledge graph, with the owner's ``enabled`` and ``include_*`` toggles;
 - ``retention``: present only when public retention policies are on. Each value is
   what the retention job resolves it as: a number of days, ``"none"`` or ``"default"``
   (the organization default, which a missing value also means). The settings' bounds
@@ -67,7 +67,7 @@ revision are checked again on the copy being written. A workspace deleted mid-wr
 - The downloads write takes ``disable_file_downloads`` as a boolean only.
 - The retention write merges the values it is sent into the stored policy. Each is a
   whole number of days within the configured bounds, ``"none"`` or ``"default"``.
-- The knowledge graph write takes ``enabled`` and ``include_conversations``, either or
+- The knowledge graph write takes ``enabled`` and the ``include_*`` toggles, one or
   both, as booleans only. It has no classic writer.
 
 The cache and audit effects are the classic writers': the profile and downloads writes
@@ -90,12 +90,13 @@ from flask import jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from functions_activity_logging import log_knowledge_graph_settings_change
-from functions_knowledge_graph_queue import notify_scope_enabled
+from functions_knowledge_graph_queue import notify_scope_enabled, notify_sources_changed
 from functions_appinsights import log_event
 from functions_knowledge_graph_settings import (
     KNOWLEDGE_GRAPH_SCOPE_PUBLIC,
-    KNOWLEDGE_GRAPH_WORKSPACE_FIELDS,
+    get_allowed_knowledge_graph_sources,
     get_workspace_knowledge_graph_settings,
+    knowledge_graph_workspace_fields,
 )
 from functions_public_directory import PublicDirectoryError, _require_user_id
 from functions_public_settings_policy import (
@@ -435,7 +436,9 @@ def build_public_settings(workspace, role, settings):
         }
     if public_knowledge_graph_allowed(settings, workspace):
         payload["knowledge_graph"] = {
-            **get_workspace_knowledge_graph_settings(workspace),
+            **get_workspace_knowledge_graph_settings(workspace, KNOWLEDGE_GRAPH_SCOPE_PUBLIC),
+            # What administrators let this workspace include; a switch for anything else has no effect.
+            "allowed_sources": get_allowed_knowledge_graph_sources(KNOWLEDGE_GRAPH_SCOPE_PUBLIC, settings),
             "revision": section_revision(workspace, "knowledge_graph"),
         }
     return payload
@@ -703,9 +706,9 @@ def update_public_retention(user_id, workspace_id):
 
 
 def _knowledge_graph_changes(body):
-    changes = {field: body[field] for field in KNOWLEDGE_GRAPH_WORKSPACE_FIELDS if field in body}
+    changes = {field: body[field] for field in knowledge_graph_workspace_fields(KNOWLEDGE_GRAPH_SCOPE_PUBLIC) if field in body}
     if not changes:
-        raise _invalid("Include enabled or include_conversations to change.")
+        raise _invalid("Include enabled or an include setting to change.")
     for field, value in changes.items():
         if not isinstance(value, bool):
             raise _invalid(f"Set {field} to true or false.")
@@ -720,7 +723,8 @@ def update_public_knowledge_graph(user_id, workspace_id):
     workspace, role = load_public_workspace(user_id, workspace_id)
     require_operation(workspace, role, settings, "edit_knowledge_graph")
     body, revision = _read_body(
-        KNOWLEDGE_GRAPH_WORKSPACE_FIELDS, "Only enabled and include_conversations can be changed here.",
+        knowledge_graph_workspace_fields(KNOWLEDGE_GRAPH_SCOPE_PUBLIC),
+        "Only enabled and the include settings can be changed here.",
     )
     changes = _knowledge_graph_changes(body)
     previous = {}
@@ -729,7 +733,7 @@ def update_public_knowledge_graph(user_id, workspace_id):
         require_operation(fresh, caller_role(fresh, user_id), settings, "edit_knowledge_graph")
         require_revision(fresh, "knowledge_graph", revision)
         # Assigned on every attempt, so a retried write reports the values it replaced.
-        previous["values"] = get_workspace_knowledge_graph_settings(fresh)
+        previous["values"] = get_workspace_knowledge_graph_settings(fresh, KNOWLEDGE_GRAPH_SCOPE_PUBLIC)
         stored = fresh.get("knowledge_graph")
         fresh["knowledge_graph"] = {
             **(stored if isinstance(stored, dict) else {}), **previous["values"], **changes,
@@ -738,7 +742,7 @@ def update_public_knowledge_graph(user_id, workspace_id):
         return fresh
 
     committed = _write(workspace_id, apply, cache_reason=None)
-    current = get_workspace_knowledge_graph_settings(committed)
+    current = get_workspace_knowledge_graph_settings(committed, KNOWLEDGE_GRAPH_SCOPE_PUBLIC)
     if current != previous["values"]:
         log_knowledge_graph_settings_change(
             user_id, KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, previous["values"], current,
@@ -746,4 +750,6 @@ def update_public_knowledge_graph(user_id, workspace_id):
         )
         if current["enabled"] and not previous["values"]["enabled"]:
             notify_scope_enabled(KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, user_id)
+        else:
+            notify_sources_changed(KNOWLEDGE_GRAPH_SCOPE_PUBLIC, workspace_id, user_id)
     return _written_settings(committed, user_id, settings)

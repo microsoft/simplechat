@@ -338,6 +338,7 @@ def test_the_read_api_names_sources_apart_from_documents(world):
     answer = reads.read_graph_node(USER, "personal", USER, ada["id"])
     assert [item["id"] for item in answer["source_documents"]] == ["d1"]
     assert answer["sources"] == [{"id": "conversation:c1", "source_type": "conversation", "name": "Chat c1"}]
+    assert all(item["included"] for item in reads.read_graph_status(USER, "personal", USER)["sources"])
     counts = {item["source_type"]: item["count"] for item in reads.read_graph_status(USER, "personal", USER)["sources"]}
     assert counts == {"conversation": 1, "memory": 0, "generated_file": 0, "prompt": 0, "agent": 0}
 

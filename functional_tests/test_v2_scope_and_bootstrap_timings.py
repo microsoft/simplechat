@@ -69,6 +69,7 @@ def environment():
         "build_workspace_section_availability": Mock(return_value={"enabled": False, "sections": {}}),
         "count_pending_safety_warnings": Mock(return_value=0),
         "documents_available": Mock(return_value=True),
+        "get_allowed_knowledge_graph_sources": Mock(return_value=["conversation"]),
         "ADMIN_NAV": [],
         # Bootstrap projects the administrator UI policy (7b4bad89f); with both settings
         # passed in, the real projection reads no storage.

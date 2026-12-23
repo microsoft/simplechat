@@ -345,7 +345,8 @@ def test_knowledge_graph_write_shape_parity(env):
     assert (status, real.status_code) == (200, 200)
     assert_settings_parity("knowledge-graph", payload, real.get_json())
     assert_section_parity("knowledge-graph", payload["settings"], real.get_json()["settings"], "knowledge_graph",
-                          {"enabled", "include_conversations", "revision"})
+                          {"enabled", "include_conversations", "include_generated_files", "include_prompts",
+                           "include_agents", "allowed_sources", "revision"})
     assert payload["settings"]["knowledge_graph"]["enabled"] is real.get_json()["settings"]["knowledge_graph"]["enabled"]
 
 

@@ -20,6 +20,13 @@ workspace's stored toggle, to decide enablement. All of these must hold:
 It decides whether an owner is offered the toggle. An owner's stored choice is kept while
 administrators disallow the workspace, and has no effect until they allow it again.
 
+What a graph includes beside documents is decided here too, by
+``get_knowledge_graph_sources_for_scope``. A kind of source is included when the workspace type
+can hold it, administrators allow it for that type and the owner has not switched it off. Each
+is on until someone turns it off, so a missing value counts as on. The settings are named
+``knowledge_graph_<workspace type>_include_<name>``, an owner's switches ``include_<name>`` on
+the workspace record and ``knowledge_graph_include_<name>`` in the user's settings.
+
 An unknown scope type or an empty id is never enabled. A failed read of the workspace
 record is raised, not reported as "off": a caller that removes a graph when the feature is
 turned off must not act on a storage error.
@@ -41,8 +48,17 @@ KNOWLEDGE_GRAPH_SCOPE_TYPES = (
     KNOWLEDGE_GRAPH_SCOPE_GROUP,
     KNOWLEDGE_GRAPH_SCOPE_PUBLIC,
 )
-KNOWLEDGE_GRAPH_WORKSPACE_FIELDS = ("enabled", "include_conversations")
 KNOWLEDGE_GRAPH_USER_SETTING = "knowledge_graph_enabled"
+# The kinds of source each kind of graph can hold beside documents.
+KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE = {
+    KNOWLEDGE_GRAPH_SCOPE_PERSONAL: ("conversation", "memory", "generated_file", "prompt", "agent"),
+    KNOWLEDGE_GRAPH_SCOPE_GROUP: ("conversation", "generated_file", "prompt", "agent"),
+    KNOWLEDGE_GRAPH_SCOPE_PUBLIC: ("prompt",),
+}
+_SOURCE_FIELDS = {
+    "conversation": "include_conversations", "memory": "include_memories",
+    "generated_file": "include_generated_files", "prompt": "include_prompts", "agent": "include_agents",
+}
 KNOWLEDGE_GRAPH_RETAINED_VERSIONS_DEFAULT = 2
 KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MIN = 1
 KNOWLEDGE_GRAPH_RETAINED_VERSIONS_MAX = 10
@@ -87,14 +103,67 @@ def is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None):
     return scope_id in allowed
 
 
-def get_workspace_knowledge_graph_settings(workspace):
-    """A group or public workspace record's stored toggles, each ``False`` unless stored as ``True``."""
+def knowledge_graph_source_setting(scope_type, source_type):
+    """The administrator's setting that allows a kind of source for a kind of workspace."""
+    return f"knowledge_graph_{scope_type}_{_SOURCE_FIELDS[source_type]}"
+
+
+KNOWLEDGE_GRAPH_SOURCE_SETTINGS = tuple(
+    knowledge_graph_source_setting(scope_type, source_type)
+    for scope_type, source_types in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE.items() for source_type in source_types
+)
+KNOWLEDGE_GRAPH_USER_SOURCE_SETTINGS = tuple(
+    f"knowledge_graph_{_SOURCE_FIELDS[source_type]}"
+    for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[KNOWLEDGE_GRAPH_SCOPE_PERSONAL]
+)
+
+
+def knowledge_graph_workspace_fields(scope_type):
+    """The toggles a group's or public workspace's owner has."""
+    return ("enabled", *(_SOURCE_FIELDS[source_type] for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]))
+
+
+def get_workspace_knowledge_graph_settings(workspace, scope_type):
+    """A group or public workspace record's toggles: the graph is off, and each source on, until stored otherwise."""
     stored = workspace.get("knowledge_graph") if isinstance(workspace, dict) else None
     stored = stored if isinstance(stored, dict) else {}
-    return {field: stored.get(field) is True for field in KNOWLEDGE_GRAPH_WORKSPACE_FIELDS}
+    return {
+        field: stored.get(field) is True if field == "enabled" else stored.get(field) is not False
+        for field in knowledge_graph_workspace_fields(scope_type)
+    }
 
 
-def _owner_enabled(scope_type, scope_id):
+def get_personal_knowledge_graph_settings(user_settings):
+    """The same toggles from a user's settings, for their personal workspace."""
+    stored = user_settings if isinstance(user_settings, dict) else {}
+    return {
+        "enabled": stored.get(KNOWLEDGE_GRAPH_USER_SETTING) is True,
+        **{name.removeprefix("knowledge_graph_"): stored.get(name) is not False
+           for name in KNOWLEDGE_GRAPH_USER_SOURCE_SETTINGS},
+    }
+
+
+def get_allowed_knowledge_graph_sources(scope_type, settings=None):
+    """The kinds of source administrators allow for this kind of workspace, in a fixed order."""
+    source = functions_settings.get_settings() if settings is None else settings
+    source = source if isinstance(source, dict) else {}
+    return [
+        source_type for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE.get(scope_type, ())
+        if source.get(knowledge_graph_source_setting(scope_type, source_type), True) is not False
+    ]
+
+
+def get_knowledge_graph_sources_for_scope(scope_type, scope_id, settings=None):
+    """The kinds of source this workspace's graph includes: allowed, and not switched off by its owner.
+
+    It does not say whether the graph itself is on. A failed read of the owner's record is raised.
+    """
+    allowed = get_allowed_knowledge_graph_sources(scope_type, settings)
+    toggles = _owner_toggles(scope_type, _scope_id(scope_id)) if allowed else {}
+    return [source_type for source_type in allowed if toggles[_SOURCE_FIELDS[source_type]]]
+
+
+def _owner_toggles(scope_type, scope_id):
     # The record readers are imported here, not at the top, so the group and public settings
     # policies, which decide only from the values they are given, can import this module
     # without loading the workspace storage modules.
@@ -102,7 +171,7 @@ def _owner_enabled(scope_type, scope_id):
         # The snapshot reader never creates or repairs the document, and a background job
         # has no signed-in user to match.
         document = functions_settings.read_user_settings_snapshot(scope_id, allow_cross_user=True)
-        return (document.get("settings") or {}).get(KNOWLEDGE_GRAPH_USER_SETTING) is True
+        return get_personal_knowledge_graph_settings(document.get("settings"))
     if scope_type == KNOWLEDGE_GRAPH_SCOPE_GROUP:
         from functions_group import find_group_by_id
 
@@ -111,7 +180,7 @@ def _owner_enabled(scope_type, scope_id):
         from functions_public_workspaces import find_public_workspace_by_id
 
         workspace = find_public_workspace_by_id(scope_id)
-    return get_workspace_knowledge_graph_settings(workspace)["enabled"]
+    return get_workspace_knowledge_graph_settings(workspace, scope_type)
 
 
 def is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None):
@@ -119,7 +188,7 @@ def is_knowledge_graph_enabled_for_scope(scope_type, scope_id, settings=None):
     turned on by its owner. The workspace record is read only when administrators allow it."""
     if not is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings):
         return False
-    return _owner_enabled(scope_type, _scope_id(scope_id))
+    return _owner_toggles(scope_type, _scope_id(scope_id))["enabled"]
 
 
 # ---------------------------------------------------------------------------
@@ -265,6 +334,7 @@ def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoi
             "enable_knowledge_graph_public",
             "knowledge_graph_require_workspace_assignment",
             "knowledge_graph_require_user_assignment",
+            *KNOWLEDGE_GRAPH_SOURCE_SETTINGS,
         )
     }
     updates.update({
@@ -296,11 +366,14 @@ _ACCESS_SWITCHES = {
     "enable_knowledge_graph": False, "enable_knowledge_graph_personal": False,
     "enable_knowledge_graph_group": True, "enable_knowledge_graph_public": True,
     "knowledge_graph_require_workspace_assignment": True, "knowledge_graph_require_user_assignment": True,
+    **dict.fromkeys(KNOWLEDGE_GRAPH_SOURCE_SETTINGS, True),
 }
 
 
 def describe_knowledge_graph_access_changes(before, after):
-    """What a settings save changed about who may use the knowledge graph; empty when nothing.
+    """What a settings save changed about who may use the knowledge graph, and with which sources.
+
+    Empty when nothing did.
 
     ``after`` may hold only the saved keys. A switch is ``{"from", "to"}``, and a list is
     ``{"added", "removed"}`` with the ids.
@@ -333,14 +406,21 @@ __all__ = [
     "KNOWLEDGE_GRAPH_SCOPE_PERSONAL",
     "KNOWLEDGE_GRAPH_SCOPE_PUBLIC",
     "KNOWLEDGE_GRAPH_SCOPE_TYPES",
+    "KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE",
+    "KNOWLEDGE_GRAPH_SOURCE_SETTINGS",
     "KNOWLEDGE_GRAPH_USER_SETTING",
-    "KNOWLEDGE_GRAPH_WORKSPACE_FIELDS",
+    "KNOWLEDGE_GRAPH_USER_SOURCE_SETTINGS",
     "build_graph_extraction_model_scores",
     "describe_knowledge_graph_access_changes",
+    "get_allowed_knowledge_graph_sources",
     "get_knowledge_graph_extraction_model_selection",
+    "get_knowledge_graph_sources_for_scope",
+    "get_personal_knowledge_graph_settings",
     "get_workspace_knowledge_graph_settings",
     "is_knowledge_graph_allowed_for_scope",
     "is_knowledge_graph_enabled_for_scope",
+    "knowledge_graph_source_setting",
+    "knowledge_graph_workspace_fields",
     "mark_suggested_graph_extraction_model",
     "parse_knowledge_graph_admin_form",
     "resolve_knowledge_graph_extraction_model_selection",

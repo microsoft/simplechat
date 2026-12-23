@@ -202,7 +202,7 @@ def test_every_route_returns_the_contract_shape(world):
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
         "build": None,
         "sources": [
-            {"source_type": name, "count": 0} for name in ("conversation", "generated_file", "prompt", "agent")
+            {"source_type": name, "included": True, "count": 0} for name in ("conversation", "generated_file", "prompt", "agent")
         ],
     }
     assert world.get("group/g-1/schema") == {

@@ -634,6 +634,10 @@ def register_route_backend_users(bp):
                     'desktopNotificationsEnabled',
                     # Whether the user's own workspace has a knowledge graph
                     'knowledge_graph_enabled',
+                    # What that graph includes beside documents
+                    'knowledge_graph_include_conversations', 'knowledge_graph_include_memories',
+                    'knowledge_graph_include_generated_files', 'knowledge_graph_include_prompts',
+                    'knowledge_graph_include_agents',
                     'recentCollaborators',
                     # Personal workspace settings managed by other backend/frontend flows
                     'personal_model_endpoints', 'tag_definitions',
@@ -868,25 +872,29 @@ def register_route_backend_users(bp):
                         settings_to_update.pop("plugins")
 
                 knowledge_graph_change = None
-                if "knowledge_graph_enabled" in settings_to_update:
+                requested_knowledge_graph = {
+                    name: value for name, value in settings_to_update.items()
+                    if name == "knowledge_graph_enabled" or name.startswith("knowledge_graph_include_")
+                }
+                if requested_knowledge_graph:
                     # Loaded at request time to keep the route's bootstrap dependencies unchanged.
-                    from functions_knowledge_graph_settings import is_knowledge_graph_allowed_for_scope
+                    from functions_knowledge_graph_settings import (
+                        get_personal_knowledge_graph_settings,
+                        is_knowledge_graph_allowed_for_scope,
+                    )
 
-                    requested_knowledge_graph = settings_to_update["knowledge_graph_enabled"]
-                    if not isinstance(requested_knowledge_graph, bool):
+                    if not all(isinstance(value, bool) for value in requested_knowledge_graph.values()):
                         return jsonify({"error": "Invalid knowledge graph preference"}), 400
                     # Turning it off is always allowed, so a user is never stuck with it on.
-                    if requested_knowledge_graph and not is_knowledge_graph_allowed_for_scope("personal", user_id):
+                    if requested_knowledge_graph.get("knowledge_graph_enabled") and not is_knowledge_graph_allowed_for_scope("personal", user_id):
                         return jsonify({
                             "error": "An administrator hasn't turned on the knowledge graph for your personal workspace."
                         }), 403
-                    stored_knowledge_graph = (
-                        get_user_settings(user_id).get("settings") or {}
-                    ).get("knowledge_graph_enabled") is True
-                    if stored_knowledge_graph != requested_knowledge_graph:
-                        knowledge_graph_change = (
-                            {"enabled": stored_knowledge_graph}, {"enabled": requested_knowledge_graph},
-                        )
+                    stored_settings = get_user_settings(user_id).get("settings") or {}
+                    knowledge_graph_change = (
+                        get_personal_knowledge_graph_settings(stored_settings),
+                        get_personal_knowledge_graph_settings({**stored_settings, **requested_knowledge_graph}),
+                    )
 
                 active_group_updated = False
                 active_public_workspace_updated = False
@@ -928,13 +936,15 @@ def register_route_backend_users(bp):
                     success = True
 
                 if success:
-                    if knowledge_graph_change:
+                    if knowledge_graph_change and knowledge_graph_change[0] != knowledge_graph_change[1]:
                         from functions_activity_logging import log_knowledge_graph_settings_change
-                        from functions_knowledge_graph_queue import notify_scope_enabled
+                        from functions_knowledge_graph_queue import notify_scope_enabled, notify_sources_changed
 
                         log_knowledge_graph_settings_change(user_id, "personal", user_id, *knowledge_graph_change)
-                        if knowledge_graph_change[1]["enabled"]:
+                        if knowledge_graph_change[1]["enabled"] and not knowledge_graph_change[0]["enabled"]:
                             notify_scope_enabled("personal", user_id, user_id)
+                        else:
+                            notify_sources_changed("personal", user_id, user_id)
                     return jsonify({"message": "User settings updated successfully"}), 200
                 else:
                     # update_user_settings should ideally log the specific error
