@@ -73,7 +73,7 @@ def load_store_class():
         'VALID_MEMORY_TYPES': {'fact', 'instruction', 'describer'},
         'UNSET': object(),
         'generate_embedding': lambda value: ([float(len(str(value or ''))), 1.0], {'model_deployment_name': 'test-embedding-model'}),
-        'assert_group_data_deletable': lambda _group_id: None,
+        'assert_group_data_deletable': lambda _group_id, _item_id=None: None,
         'persist_fact_with_embedding': lambda container, item, vector: container.upsert_item(item),
         'log_event': lambda *args, **kwargs: None,
         'exceptions': types.SimpleNamespace(CosmosResourceNotFoundError=FakeCosmosResourceNotFoundError),

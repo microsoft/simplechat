@@ -10,11 +10,6 @@ audience: admin
 
 This guide helps administrators choose a deployment path, line up the required Azure and identity prerequisites, run the deployment through the correct reference guide, and prove the new SimpleChat site is ready for first configuration.
 
-{% include media.html type="video"
-                      title="Deploy SimpleChat as an administrator walkthrough"
-                      poster="video-posters/guide-admin-deploy-simplechat.png"
-                      capture="Recording planned. Walk the full journey end to end and explain the decisions an admin makes along the way." %}
-
 ## Why it matters
 
 Deployment choices decide the runtime model you will operate later. The repo-supported deployers run SimpleChat as a container-based App Service, while the manual notes are for intentional native Python App Service deployments. Picking the wrong path can lead to the wrong startup command, upgrade command, or rollback expectation.

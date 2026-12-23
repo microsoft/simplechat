@@ -57,6 +57,7 @@ export const GROUP_REQUEST_TYPES = [
     'delete_user_documents',
     'release_legal_hold',
     'view_workspace_conversations',
+    'delete_held_item',
 ] as const;
 
 export const CONVERSATION_ACCESS_TYPE = 'view_workspace_conversations';
@@ -77,6 +78,7 @@ export const REQUEST_TYPE_LABELS: Record<string, string> = {
     delete_user_documents: 'Delete User Documents',
     release_legal_hold: 'Release Legal Hold',
     view_workspace_conversations: 'Read Group Conversations',
+    delete_held_item: 'Delete an Item on Legal Hold',
     warn_user: 'Warn User',
     suspend_user: 'Suspend User',
     block_user: 'Block User',

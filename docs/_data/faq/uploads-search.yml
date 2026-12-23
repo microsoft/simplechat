@@ -1,0 +1,77 @@
+# Questions about uploads, indexing, and grounded answers.
+- id: uploads-failing
+  q: Why are file uploads failing?
+  a: |-
+    Start with the services the upload pipeline writes to.
+
+    - The app service can reach AI Search, Document Intelligence, Storage, Speech, Video Indexer, and every other service you turned on for uploads.
+    - Managed identity role assignments or configured keys are valid for those services.
+    - Application Insights and App Service logs show whether the failure happens during extraction, embedding, indexing, or storage.
+    - File Processing Logs in Admin Settings can show the exact stage that failed.
+  links:
+    - { title: "Knowledge settings", url: /admin/knowledge/ }
+    - { title: "Troubleshooting", url: /troubleshooting/ }
+  pages:
+    - /guides/upload-and-manage-documents/
+    - /admin/knowledge/
+    - /troubleshooting/
+
+- id: answers-miss-documents
+  q: Why don't answers use the documents I expect?
+  a: |-
+    Check indexing and embeddings before you change prompts.
+
+    - The documents finished processing in the workspace.
+    - The Azure AI Search index holds the documents you expect, and its count goes up after uploads.
+    - The embeddings deployment is configured and reachable from the app.
+    - Document search is turned on in chat, and the question uses words that match what's in the documents.
+  links:
+    - { title: "Upload and manage documents", url: /guides/upload-and-manage-documents/ }
+    - { title: "Architecture: how documents become searchable", url: /explanation/architecture/ }
+  pages:
+    - /guides/upload-and-manage-documents/
+    - /guides/upload-documents-in-chat/
+    - /explanation/architecture/
+
+- id: cannot-upload-to-group
+  q: Why can't I upload documents to my group workspace?
+  a: |-
+    Uploading to a group needs the Owner, Admin or Document manager role in that group. A
+    Member can read and chat but not upload. If you have one of those roles, the group may be
+    `locked` or `upload_disabled`, which stops uploads for everyone until an admin changes its
+    status.
+
+    Ask the group's Owner for the Document manager role, or ask your admin about the group's
+    status.
+  links:
+    - { title: "Share documents with your team and chat over them", url: /guides/share-documents-with-your-team/ }
+  pages:
+    - /guides/share-documents-with-your-team/
+    - /guides/admin-help-with-access/
+    - /guides/manage-group-workspaces/
+
+- id: documents-and-web-in-one-answer
+  q: Can one answer cite both my documents and the web?
+  a: |-
+    Yes. Choose sources in **Documents** and turn on **Web** before you send. The answer cites
+    passages from your documents and the public pages it found. Only your message goes to the
+    web search provider; your documents and conversation history don't. **Web** appears only
+    when your admin has turned on web search.
+  links:
+    - { title: "Research a question across your documents and the web", url: /guides/research-across-documents-and-web/ }
+    - { title: "Use web search", url: /guides/use-web-search/ }
+  pages:
+    - /guides/research-across-documents-and-web/
+    - /guides/use-web-search/
+
+- id: no-deep-research-button
+  q: Why don't I see Deep research in chat?
+  a: |-
+    In an ordinary chat, **Deep research** appears only after you turn on **Web** or put a link
+    in your message. If it still doesn't appear, your admin hasn't turned it on, or it is
+    limited to people with the `DeepResearchUser` app role.
+  links:
+    - { title: "Use deep research", url: /guides/use-deep-research/ }
+  pages:
+    - /guides/research-across-documents-and-web/
+    - /guides/use-deep-research/

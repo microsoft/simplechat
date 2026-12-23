@@ -6,7 +6,7 @@ In a group workspace, an Owner or Admin can be given approved access to read a c
 
 An Owner or Admin asks in the group's **Conversations** list. The request is decided on the **Approvals** page.
 
-**Version implemented: 1.0.357**
+**Version implemented: 1.0.375**
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)) with the group conversation list turned on, Azure Cosmos DB.
 

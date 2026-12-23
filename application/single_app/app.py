@@ -146,6 +146,7 @@ from route_backend_group_directory import register_route_backend_group_directory
 from route_backend_group_membership import register_route_backend_group_membership
 from route_backend_group_settings import register_route_backend_group_settings
 from route_backend_legal_hold import register_route_backend_legal_hold
+from route_backend_workspace_archive import register_route_backend_workspace_archive
 from route_backend_conversation_access import register_route_backend_conversation_access
 from route_backend_conversation_access_requests import register_route_backend_conversation_access_requests
 from route_backend_workspace_conversation_usage import register_route_backend_workspace_conversation_usage
@@ -1731,9 +1732,10 @@ register_route_blueprint('backend_group_membership', register_route_backend_grou
 # ------------------- API Group Settings Routes ---------
 register_route_blueprint('backend_group_settings', register_route_backend_group_settings, user_required_blueprint)
 register_route_blueprint(
-    'backend_workspace_conversation_usage', register_route_backend_workspace_conversation_usage, user_required_blueprint,
+    'backend_workspace_conversation_usage', register_route_backend_workspace_conversation_usage, login_required_blueprint,
 )
-register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, user_required_blueprint)
+register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, login_required_blueprint)
+register_route_blueprint('backend_workspace_archive', register_route_backend_workspace_archive, login_required_blueprint)
 register_route_blueprint(
     'backend_conversation_access', register_route_backend_conversation_access, user_required_blueprint,
 )

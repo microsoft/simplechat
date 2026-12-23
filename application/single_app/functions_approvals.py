@@ -56,6 +56,7 @@ __all__ = [
     "TYPE_BLOCK_USER",
     "TYPE_DELETE_DOCUMENTS",
     "TYPE_DELETE_GROUP",
+    "TYPE_DELETE_HELD_ITEM",
     "TYPE_DELETE_USER_DOCUMENTS",
     "TYPE_RELEASE_LEGAL_HOLD",
     "TYPE_SUSPEND_USER",
@@ -93,12 +94,15 @@ TYPE_BLOCK_USER = "block_user"
 TYPE_CONTENT_SCREENING_REVIEW = "content_screening_review"
 TYPE_RELEASE_LEGAL_HOLD = "release_legal_hold"
 TYPE_VIEW_WORKSPACE_CONVERSATIONS = "view_workspace_conversations"
+TYPE_DELETE_HELD_ITEM = "delete_held_item"
 
 # The group's current Owner and Admins decide these, with a platform admin as fallback. Who that is
 # is read from the group when someone looks or decides, not from the request. A decision is saved
 # only if nobody decided first, and the request is kept after it expires.
 # For a request to read conversations, functions_conversation_access_review narrows who that is.
-GROUP_ADMIN_APPROVAL_TYPES = frozenset({TYPE_RELEASE_LEGAL_HOLD, TYPE_VIEW_WORKSPACE_CONVERSATIONS})
+GROUP_ADMIN_APPROVAL_TYPES = frozenset({
+    TYPE_RELEASE_LEGAL_HOLD, TYPE_DELETE_HELD_ITEM, TYPE_VIEW_WORKSPACE_CONVERSATIONS,
+})
 GROUP_ADMIN_APPROVER_ROLES = ('Owner', 'Admin')
 
 USER_TARGETED_APPROVAL_TYPES = {
@@ -148,8 +152,11 @@ def _save_decision(approval: Dict[str, Any]) -> Dict[str, Any]:
         raise ApprovalDecisionConflict('Someone else already decided this request. Refresh to see it.') from error
 
 
-def list_pending_group_requests(group_id: str, request_type: str) -> List[Dict[str, Any]]:
-    """The group's pending requests of this type that have not expired, newest first."""
+def list_pending_group_requests(group_id: str, request_type: str, **metadata: Any) -> List[Dict[str, Any]]:
+    """The group's pending requests of this type that have not expired, newest first.
+
+    Named values must match the request's metadata.
+    """
     pending = [
         approval for approval in cosmos_approvals_container.query_items(
             query='SELECT * FROM c WHERE c.request_type = @request_type AND c.status = @status',
@@ -158,13 +165,14 @@ def list_pending_group_requests(group_id: str, request_type: str) -> List[Dict[s
             ],
             partition_key=group_id,
         ) if not _has_expired(approval)
+        and all((approval.get('metadata') or {}).get(name) == value for name, value in metadata.items())
     ]
     return sorted(pending, key=_get_approval_sort_value, reverse=True)
 
 
-def find_pending_group_request(group_id: str, request_type: str) -> Optional[Dict[str, Any]]:
+def find_pending_group_request(group_id: str, request_type: str, **metadata: Any) -> Optional[Dict[str, Any]]:
     """The group's newest pending request of this type that has not expired, or None."""
-    return next(iter(list_pending_group_requests(group_id, request_type)), None)
+    return next(iter(list_pending_group_requests(group_id, request_type, **metadata)), None)
 
 
 def _has_expired(approval: Dict[str, Any]) -> bool:
@@ -1650,5 +1658,6 @@ def _format_request_type(request_type: str) -> str:
         TYPE_CONTENT_SCREENING_REVIEW: "Content Screening Review",
         TYPE_RELEASE_LEGAL_HOLD: "Release Legal Hold",
         TYPE_VIEW_WORKSPACE_CONVERSATIONS: "Read Group Conversations",
+        TYPE_DELETE_HELD_ITEM: "Delete an Item on Legal Hold",
     }
     return type_labels.get(request_type, request_type)

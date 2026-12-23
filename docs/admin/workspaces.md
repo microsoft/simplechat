@@ -7,9 +7,6 @@ audience: admin
 admin_tab: workspaces
 ---
 
-
-# Workspaces settings
-
 ## What this group controls
 
 Workspaces decides which of the three workspace types exist in your deployment, who is
@@ -29,8 +26,6 @@ decide whether a file can leave that audience, which is the point at which a doc
 management decision becomes a data movement decision.
 
 {% include media.html src="admin-settings/workspaces.png" alt="Screenshot of the Workspaces group in Admin Settings." title="Workspaces settings" %}
-
-{% include media.html type="video" title="Workspaces settings walkthrough" poster="video-posters/admin-workspaces.png" capture="Recording planned. Walk through each tab in the Workspaces group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -111,8 +106,6 @@ downloads were never enabled.
 Lets a user hand a workspace file to another user or workspace from inside the application,
 rather than downloading it and sending it on. It is a separate decision from downloads: you
 can allow movement within SimpleChat while still refusing to hand out the original file.
-
-{% include media.html id="slide-file-sharing" %}
 
 The recipient's access does not transfer ownership of the original. Removing
 a shared reference, deleting the source, approving access, and allowing a

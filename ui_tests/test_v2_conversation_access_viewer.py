@@ -1,8 +1,8 @@
 # test_v2_conversation_access_viewer.py
 """
 Browser test for reading a group's conversation through approved access.
-Version: 1.0.357
-Implemented in: 1.0.357
+Version: 1.0.419
+Implemented in: 1.0.419
 
 This test ensures that Read is offered only on conversations the person has approval for, that
 opening one sends one read and takes the list's place, that the conversation is shown with nothing

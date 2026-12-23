@@ -2,6 +2,222 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.419)**
+
+#### New Features
+
+*   **A Read-Only Page For An Approved Conversation**
+    *   A group's Owner or Admin with approved access to a conversation gets a **Read** button on it in the group's **Conversations** list. It opens in place of the list, laid out like the chat, and going back returns to the list as it was.
+    *   **Your access** beside the messages shows the time left, whose conversation it is, the reason, who approved it and what is not shown.
+    *   Nothing on the page can change, export or join the conversation. Charts and diagrams have no Edit or download, and images and clips in an answer are not loaded.
+    *   Asking for access is not available in this version, so nobody can be given it yet. While approved access is turned on, the notice on a group's page and in chat says that an Owner or Admin can read a conversation if a different person approves.
+    *   (Ref: `GrantedConversationViewer.tsx`, `ConversationUsageList.tsx`, `conversationAccess.ts`, `readOnlyMessage.ts`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+#### Bug Fixes
+
+*   **Approval Notices No Longer Reach Every Member Of A Group**
+    *   The notification that asks approvers to decide a request about a group, such as deleting it, transferring it or releasing its legal hold, was also shown to every member of the group, with the reason and who asked. Only the people who can decide the request, and the proposed new owner in a transfer, see these notices now.
+    *   Members could never open or decide the request. An approver who is a member no longer sees the notice twice.
+    *   (Ref: `functions_notifications.py`, `test_notifications_status_and_search_filters.py`, `APPROVAL_NOTICE_GROUP_VISIBILITY_FIX.md`)
+
+*   **A Mask Saved In An Unexpected Form Hides The Whole Message**
+    *   When approved access can't read where a message's masked text starts and ends, the whole message is hidden.
+    *   (Ref: `functions_conversation_access_view.py`, `test_conversation_access_view.py`)
+
+### **(v1.0.413)**
+
+#### New Features
+
+*   **Delete One Item On Legal Hold With A Second Person**
+    *   A document with its versions, a prompt or an agent memory in a group on legal hold can now be deleted while the hold stays. An Owner, an Admin or a Control Center administrator asks with a reason, and a different person approves it.
+    *   The approval covers that one item. Nothing is deleted if the item or the hold changed after the request, or if another group's hold also covers it.
+    *   A record of the item, who asked, who approved and why is kept in the activity log.
+    *   It works in a legal workspace too. Asking is through the API in this version.
+    *   (Ref: `functions_held_item_delete.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `functions_approvals.py`)
+### **(v1.0.410)**
+
+#### New Features
+
+*   **Scenarios Start From A Goal And Walk Through It**
+    *   Twelve scenario pages answer "I want to get this done; how?": cited answers from your own documents, a team library, HR, IT and service desk answers, numbers from spreadsheets, research with the web, an assistant for one job, database questions, email and calendar, a finished file, a weekly briefing, a pilot rollout, and content checks.
+    *   Each page says what you end up with, what an admin sets up and what you do, the steps with links to the guides, and prompts to try. A diagram drawn in the site's own style shows how the parts connect, left to right on a wide screen and top to bottom on a phone.
+    *   The Scenarios page lists 18 goals in three groups: find answers, get work done, and run SimpleChat. The sample database and procedure pages now list their files and link to the scenario that uses them.
+    *   (Ref: `docs/scenarios/`, `docs/scenarios/_map.html`, `docs/_data/scenarios.yml`, `docs/_data/nav/scenarios.yml`, `docs/explanation/scenarios/`)
+
+*   **FAQ Answers What SimpleChat Can Do And Who Sets It Up**
+    *   A new FAQ topic, "What SimpleChat can do for you", has ten questions about goals, each pointing to its scenario. Five new rollout questions cover what works right after deployment, who sets up what, piloting with app roles, who can build agents, and what a public workspace is.
+    *   The questions also appear on the scenario and guide pages they are about. Twelve video spots and six screenshots for the scenarios are listed on the media status page.
+    *   (Ref: `docs/_data/faq/goals.yml`, `docs/_data/faq/rollout.yml`, `docs/_data/faq_topics.yml`, `docs/start/faqs.md`, `docs/_data/video_slots.yml`)
+
+*   **Documentation Adds Six End-To-End Guides For Users And Admins**
+    *   Three guides for users: research across documents and the web, share documents with your team, and pick up an earlier conversation.
+    *   Three guides for admins: set up a team workspace, pilot a capability with a small group, and help someone who can't get in.
+    *   Each guide says who it is for and what you need, follows one task from start to finish, and ends with a table of what can go wrong. The pilot guide covers the Orchestrate and Microsoft 365 app roles.
+    *   The FAQ gains questions on access, uploads and search, and workspaces and conversations, shown on the pages they are about.
+    *   (Ref: `docs/guides/research-across-documents-and-web.md`, `docs/guides/share-documents-with-your-team.md`, `docs/guides/pick-up-an-earlier-conversation.md`, `docs/guides/admin-set-up-a-team-workspace.md`, `docs/guides/admin-pilot-a-capability.md`, `docs/guides/admin-help-with-access.md`, `docs/_data/faq/`, `docs/_data/nav/use.yml`, `docs/_data/nav/administer.yml`)
+
+*   **Documentation: An Actions Catalog, And How Orchestrate And Workflows Work**
+    *   The actions reference is now a catalog grouped by purpose, with one line for each action saying what it does and when to choose it. Every action page has the same parts: what it does, when to use it and when not, an example request, what an admin sets up, and where it's used. A new page covers the built-in agent tools.
+    *   New guides, How Orchestrate works and How workflows work, follow one orchestrated turn and one workflow run from start to result, each with a drawn diagram. They cover the plan and its approval, the sources a plan may read, questions during a run, the answer check, files and limits, and for workflows the triggers, the task builder's steps, waits for a person and where results go.
+    *   The Orchestration and Workflow admin pages map each step of a turn or run to the settings that shape it, and list the answer-check and recovery settings with their defaults and ranges.
+    *   New FAQ topics for agents and actions, Orchestrate, and workflows, with navigation entries and planned video spots.
+    *   (Ref: `docs/reference/actions/index.md`, `docs/reference/actions/built-in-agent-tools.md`, `docs/guides/how-orchestrate-works.md`, `docs/guides/how-workflows-work.md`, `docs/_includes/orchestrate-turn-diagram.html`, `docs/_includes/workflow-run-diagram.html`, `docs/admin/orchestration.md`, `docs/admin/workflow.md`, `docs/_data/faq/`)
+
+#### Bug Fixes
+
+*   **Documentation Links To Feature And Fix Write-Ups No Longer Lead To Missing Pages**
+    *   Seventeen links on eleven pages pointed at feature and fix write-ups that the site does not publish. They now open the file on GitHub.
+    *   An internal assessment plan is no longer published as a page.
+    *   (Ref: `docs/_config.yml`, `docs/admin/appearance.md`, `docs/admin/orchestration.md`, `docs/admin/workflow.md`, `docs/guides/`, `test_docs_published_references.py`)
+
+### **(v1.0.407)**
+
+#### New Features
+
+*   **Documentation Adds A Security Section And A Networking Guide**
+    *   A new Security section explains how SimpleChat is secured, layer by layer, and what your organization owns. It covers sign-in and app roles, the roles the deployment gives the managed identity, App Service hardening, where data goes and what leaves your environment, and a troubleshooting table of symptoms security and network controls cause.
+    *   A Networking group in Deploy and operate covers choosing a network design, deploying on private endpoints, DNS for private deployments, publishing through Azure Front Door with a web application firewall, and a checklist for every proxy, gateway and firewall in front of the app.
+    *   Six new FAQ questions cover private endpoints, existing virtual networks, when Front Door is needed, nested groups and the app registration secret.
+    *   (Ref: `docs/security/`, `docs/deploy/networking/`, `docs/_data/nav/security.yml`, `docs/_data/nav_sections.yml`, `docs/_data/faq/security.yml`)
+
+#### User Interface Enhancements
+
+*   **Security And Network Pages Have Diagrams That Fit Phones**
+    *   Twelve diagrams show the network designs, sign-in, app roles and nested groups, the data boundary, the managed identity's roles, the private network, DNS resolution, the Front Door lock-down, the network edge, client certificates, and a troubleshooting decision tree.
+    *   They are drawn in HTML and CSS, so they stack on phones and follow the dark theme. Path diagrams come from one data file, so a new one needs no new markup.
+    *   The top bar fits all eight sections between 1200 and 1400 pixels wide.
+    *   (Ref: `docs/_includes/flow.html`, `docs/_data/diagrams.yml`, `docs/_includes/diagrams/`, `docs/assets/css/main.scss`)
+
+### **(v1.0.406)**
+
+#### New Features
+
+*   **Documentation Site Rebuilt Around Seven Sections, With Scenarios, An FAQ And Community Calls**
+    *   The site now has seven sections: Get started, Use, Scenarios, Administer, Deploy and operate, Reference, and Community. They are defined once, and the top bar, sidebar, breadcrumbs and search all read the same data. The sidebar opens on the current page's section.
+    *   Every page has the same shell: a breadcrumb, one title, a short summary, the page's videos under the title, and "Questions about this" at the end.
+    *   Scenarios lists seven outcomes in the reader's words, who has to set each one up, and the page that walks through it. The FAQ's 13 questions also appear on the pages they are about. Community collects the community calls and overview videos, and the architecture page has a drawn diagram.
+    *   Old URLs redirect to their new pages.
+    *   (Ref: `docs/_data/nav_sections.yml`, `docs/_data/nav/`, `docs/_data/faq/`, `docs/_data/scenarios.yml`, `docs/_includes/topbar.html`, `docs/_includes/sidenav.html`, `DOCUMENTATION_SITE_1_0_REDESIGN.md`, `test_docs_redesign_media_and_nav.py`)
+
+*   **Documentation Videos Show As Cards, And Reader Pages Show No Placeholders**
+    *   Ten YouTube videos (seven community calls, two overviews and one how-to) show as cards drawn by the docs. Nothing loads from YouTube until a reader opens one.
+    *   Pages no longer show placeholder cards for missing screenshots or videos. The 44 planned video spots and 66 missing screenshots are listed on the maintainers' media status page, with where each one goes and what it should show. `scripts/build_docs_media_worklist.py` rebuilds that list.
+    *   Every screenshot uses one frame and the same click-to-enlarge viewer. Presentation slides no longer appear on doc pages.
+    *   (Ref: `docs/_data/videos.yml`, `docs/_data/video_slots.yml`, `docs/_data/media_worklist.yml`, `docs/_includes/video-card.html`, `docs/contributing/media-status.md`, `scripts/build_docs_media_worklist.py`)
+
+#### User Interface Enhancements
+
+*   **Documentation Pages Fit Phones And Keep Hidden Links Out Of Reach**
+    *   61 pages no longer show their title twice.
+    *   On phones the closed menu is hidden as well as moved off-screen, so keyboard and screen reader users no longer land on links they cannot see.
+    *   Long URLs, file names and setting names wrap instead of widening the page. All 442 reader pages fit at 390 and 360 pixels wide.
+    *   (Ref: `docs/assets/css/main.scss`, `docs/_layouts/page.html`, `test_docs_showcase_pages.py`, `test_docs_site_responsive.js`)
+### **(v1.0.402)**
+
+#### New Features
+
+*   **Legal Workspaces**
+    *   A group workspace can be created for an investigation or a case. It is on legal hold from the start, so the workspace, its documents and the conversations that use them can't be deleted by people or by retention.
+    *   The hold can't be released while the workspace is legal, even by two people.
+    *   Members see a badge and a notice on the workspace page. The group directory shows the badge only to members.
+    *   Who can read a conversation is unchanged, and existing groups are unaffected.
+    *   Off by default. Turn on **Legal workspaces** in Data Lifecycle, after legal hold. **Require CreateLegalWorkspaces App Role** limits who can create one.
+    *   (Ref: `functions_legal_workspace.py`, `functions_legal_workspace_policy.py`, `functions_group_directory.py`, `CreateGroupDialog.tsx`, `LEGAL_WORKSPACES.md`)
+
+### **(v1.0.392)**
+
+#### New Features
+
+*   **Archive Packages of Group Workspaces**
+    *   A Control Center administrator can copy a group into one package: its documents with every version, its prompts, its agent memory, and the conversations that used its documents. A manifest lists every file with its SHA-256 hash, so the package can be checked later without SimpleChat.
+    *   A package is sealed only after every file was read back and matched. If something can't be copied, the package stays unsealed, and a retry carries on from there. Anything that should be there and is missing is listed as a gap.
+    *   Where a document version has a hash from its arrival, the stored file is compared with it.
+    *   Packages are kept in the backup storage account and are not encrypted by the application, so limit who can read that account.
+    *   Administrators turn it on with **Archive packages of group workspaces** under Data Lifecycle. It is off by default, needs conversation recording and backup storage, and is through the API in this version.
+    *   (Ref: `functions_workspace_archive.py`, `functions_workspace_archive_package.py`, `route_backend_workspace_archive.py`, `functions_data_management.py`, `WORKSPACE_ARCHIVE_PACKAGE.md`)
+
+### **(v1.0.391)**
+
+#### Bug Fixes
+
+*   **Correct Statements About Workflows Are No Longer Marked Unconfirmed**
+    *   After a saved workflow was started from chat, the reply could say that "is saved and enabled" could not be confirmed, although it was true. The answer check now sees whether the workflow is saved, on, scheduled and started.
+    *   A reply that said nothing is created until you approve the proposal was shown as differing from the run's record. The check now sees that a proposal is waiting for approval, or why it cannot be created.
+    *   The check also knows how many rows an exported table has, what the run could not provide and why, and what you decided on earlier workflow proposals. A statement that really differs is still shown, with what the application recorded.
+    *   (Ref: `functions_orchestration_run_record.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_typed_outcome_checks.py`, `ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md`)
+### **(v1.0.384)**
+
+#### New Features
+
+*   **See Every Version of a Document, With Its Hash**
+    *   Select the arrow beside a document to see all its versions. Each one shows the SHA-256 hash of the file as it arrived, its size, who added it, when, and how: upload, file sync, chat, generated file or workflow.
+    *   It works in personal, group and public workspaces. Anyone who can see a document can see who added each version, including in public workspaces.
+    *   Versions added while the setting is off show **Not recorded** and are not hashed later. A version that is held or waiting for approval hides its hash.
+    *   Older versions can't be opened or downloaded from the list.
+    *   Administrators turn it on with **Hash each document version and show every version** under Data Lifecycle. It is off by default.
+    *   (Ref: `functions_document_version_receipt.py`, `functions_documents.py`, `DocumentVersionList.tsx`, `DOCUMENT_VERSION_HASHES.md`)
+
+### **(v1.0.381)**
+
+#### Bug Fixes
+
+*   **Workflows Wait on Their Own Work Without Asking You**
+    *   A workflow whose task waits on a background calculation now continues when the calculation ends. Before, it could restart itself every few seconds until its time limit and then fail.
+    *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
+    *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
+    *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
+    *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
+    *   Queued workflows are no longer held back by waiting ones.
+    *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)
+
+### **(v1.0.377)**
+
+#### Bug Fixes
+
+*   **The Workflow Limit Stops Only New Workflows**
+    *   A person at the limit on workflows created from chat can again change a workflow made in that conversation, and can run and read the results of the ones they have. Only creating another is refused.
+    *   The refusal now says how many are used of how many allowed, and what to do: delete one, or ask an administrator to raise the limit. The answer, the proposal card and a refused save say the same thing.
+    *   Chat no longer asks for a schedule, or whether to create a workflow, when the limit was reached while it was planning.
+    *   (Ref: `functions_orchestration_workflow_availability.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflows.py`, `WorkflowProposalCard.tsx`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
+*   **Chat Sees Every Saved Workflow**
+    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
+    *   Running one workflow no longer pushes another out of the list.
+    *   Chat can wait for the result of quick workflows past the first 20 in the list, while their descriptions fit the size limit.
+    *   A card that proposes changes to a workflow now shows the new name when the change renames it.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+### **(v1.0.375)**
+
+#### New Features
+
+*   **Approved, Read-Only Access to a Group's Conversations**
+    *   The groundwork for letting a group's Owner or Admin read a conversation that used the group's documents, after a different person approves. Asking for access is not available in this version, so nobody can be given it yet.
+    *   Access is read-only, ends by itself and can be revoked. It can't be used to change, export or join a conversation, and every conversation opened is recorded in Activity Logs.
+    *   Masked text stays masked, attached files and images are shown by name only, and documents from other workspaces are not named.
+    *   Administrators can turn it off, set the longest time access can last, and limit it to turns that used the group's documents. It is off by default and covers group workspaces only.
+    *   (Ref: `functions_conversation_access.py`, `functions_conversation_access_view.py`, `route_backend_conversation_access.py`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+### **(v1.0.371)**
+
+#### Bug Fixes
+
+*   **Agents Answer Questions About a Whole Table**
+    *   Asking an agent to analyze a small table could return only a line saying a background job had started, in place of the answer the agent had written. A table of up to 500 rows is now read and answered in the reply. The existing inline row and batch limits decide.
+    *   When a larger table or a requested file does start a background job, its status follows the reply instead of replacing it. With several jobs, each one names its file.
+    *   A follow-up question no longer treats a table left to a background job as already read, which could make the agent ask for a document the conversation already had.
+    *   (Ref: `functions_tabular_generated_outputs.py`, `functions_mixed_source_orchestration.py`, `route_backend_chats.py`, `test_agent_table_answer_kept.py`, `AGENT_TABLE_ANSWER_KEPT_FIX.md`)
+### **(v1.0.368)**
+
+#### Bug Fixes
+
+*   **Approved Group Deletions Remove Everything They Report**
+    *   An approved **Delete all documents** for a group left the documents' search index entries behind and reported 0 documents deleted. The entries are now removed and the count is right.
+    *   An approved **Delete group** left the group's legacy conversations and messages behind while reporting the group as completely deleted. They are now deleted.
+    *   When something cannot be deleted, the approval is marked failed, and its result and the activity record say how much remains. Items under a legal hold are kept, and counted separately.
+    *   Data left behind by earlier versions is not cleaned up by this update.
+    *   (Ref: `route_backend_control_center.py`, `_execute_delete_documents`, `_execute_delete_group`, `test_control_center_group_delete_cleanup.py`, `CONTROL_CENTER_GROUP_DELETE_CLEANUP_FIX.md`)
+
 ### **(v1.0.366)**
 
 #### New Features

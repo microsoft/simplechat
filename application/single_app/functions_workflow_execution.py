@@ -11,9 +11,14 @@ from copy import deepcopy
 from functions_workflow_execution_context import (
     WorkflowSuspended, current_workflow_execution, workflow_execution_scope,
 )
+from functions_orchestration_failures import FAILURE_MESSAGES
+from functions_orchestration_waits import (
+    KIND_BACKGROUND_OUTPUT, WAIT_LIMIT_CODE, open_wait, wait_ended,
+)
 from functions_workflow_result_store import load_workflow_task_result, save_workflow_task_result
 from functions_workflow_runtime_contract import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
+    WorkflowStatedFailure,
     WorkflowTaskPolicyError,
     safe_workflow_failure_summary,
     workflow_task_failure,
@@ -25,7 +30,9 @@ from m365_interaction import M365SignInRequired
 __all__ = [
     "DurableWorkflowExecution",
     "WorkflowSuspended",
+    "WorkflowWaitEnded",
     "assert_workflow_execution_owned",
+    "continued_wait",
     "current_workflow_execution",
     "durable_workflow_enabled",
     "execution_fingerprint",
@@ -43,6 +50,24 @@ _operation = ContextVar("durable_workflow_operation", default=None)
 def execution_fingerprint(value):
     encoded = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
     return hashlib.sha256(encoded.encode("ascii")).hexdigest()
+
+
+class WorkflowWaitEnded(WorkflowStatedFailure):
+    """A wait on the run's own work reached its end and the work is still not done (from 1.0.381)."""
+
+    def __init__(self):
+        super().__init__(FAILURE_MESSAGES[WAIT_LIMIT_CODE], code=WAIT_LIMIT_CODE)
+
+
+def continued_wait(kind, references, *, previous, now, waits_on=None, awaited=None, limit_at=None):
+    """The record of a wait on the run's own work, or ``WorkflowWaitEnded`` when it is over."""
+    wait = open_wait(
+        kind, now=now, awaited=awaited if awaited is not None else references, waits_on=waits_on,
+        limit_at=limit_at, previous=previous,
+    )
+    if wait_ended(wait, now):
+        raise WorkflowWaitEnded()
+    return wait
 
 
 def durable_workflow_enabled(workflow):
@@ -129,6 +154,8 @@ class DurableWorkflowExecution:
         self.workflow = workflow
         self.run_id = run_id
         self.settings = settings or {}
+        # Set by the worker: called once, when this pass starts a unit's work (from 1.0.381).
+        self.on_running = None
         self.save_result = save_result
         self.load_result = load_result
 
@@ -286,8 +313,10 @@ class DurableWorkflowExecution:
         units[key] = {
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe),
+            **({"wait": previous["wait"]} if previous.get("wait") and previous.get("state") == "waiting_output" else {}),
         }
         self._update(record, {"units": units, "phase": key})
+        self.report_running()
         try:
             result = self.invoke_unit_operation(key, operation, replay_safe=replay_safe)
         except (M365ApprovalRequired, M365SignInRequired):
@@ -308,6 +337,7 @@ class DurableWorkflowExecution:
                 recorded_effect=units[key].get("effect_certainty"),
             )
             gated = not replay_safe and resolved_failure.get("effect_certainty") in ("possible", "committed")
+            units[key].pop("wait", None)
             units[key].update(state="failed", **resolved_failure)
             if (
                 resolved_failure.get("terminal_failure") is False
@@ -336,6 +366,7 @@ class DurableWorkflowExecution:
         units = deepcopy(record.get("units") or {})
         if units[key].get("attempt") != attempt:
             raise WorkflowRuntimeConflict("workflow_ownership_lost")
+        units[key].pop("wait", None)
         units[key].update(state="completed", result_ref=reference)
         self._update(record, {"units": units})
         return result
@@ -380,6 +411,12 @@ class DurableWorkflowExecution:
         units[key]["result_ref"] = reference
         self._update(record, {"units": units})
 
+    def report_running(self):
+        """Say once per pass that the run is working, when it starts work and not when it only looks."""
+        report, self.on_running = self.on_running, None
+        if report is not None:
+            report()
+
     def wait_for_m365(self, state, *, selectors=None):
         record = self.check()
         self.store.wait(self.lease.token, state=state, gate={
@@ -392,16 +429,26 @@ class DurableWorkflowExecution:
         })
         raise WorkflowSuspended(state)
 
-    def wait_for_output(self, key, references):
+    def wait_for_output(self, key, references, *, kind=KIND_BACKGROUND_OUTPUT, waits_on=None, awaited=None):
+        """Release the run until the awaited work ends. The unit keeps when the wait opened and ends.
+
+        Waiting again for the same thing is the same wait: one gate id and one end (from 1.0.381).
+        Raises ``WorkflowWaitEnded`` once that end has passed.
+        """
         record = self.check()
         units = deepcopy(record.get("units") or {})
-        if (units.get(key) or {}).get("state") == "running":
-            units[key]["state"] = "waiting_output"
-            record = self._update(record, {"units": units})
+        unit = units.setdefault(key, {})
+        wait = continued_wait(
+            kind, references, previous=unit.get("wait"), now=self.store._now(), waits_on=waits_on, awaited=awaited,
+        )
+        unit["wait"] = wait
+        if unit.get("state") == "running":
+            unit["state"] = "waiting_output"
+        self._update(record, {"units": units})
         self.store.wait(self.lease.token, state="waiting_output", gate={
-            "id": uuid.uuid4().hex, "kind": "output", "unit_id": key,
-            "input_digest": (record.get("units") or {}).get(key, {}).get("input_digest", ""),
+            "id": execution_fingerprint([self.run_id, key, unit.get("attempt"), "output"]),
+            "kind": "output", "unit_id": key, "input_digest": unit.get("input_digest", ""),
             "reason": "Waiting for the required background output to finish.",
-            "choices": [], "references": references,
+            "choices": [], "references": references, "wait": wait,
         })
         raise WorkflowSuspended("waiting_output")

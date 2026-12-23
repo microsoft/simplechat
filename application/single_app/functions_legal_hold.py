@@ -17,7 +17,12 @@ index can be turned off while a hold is active. When it is on and the check can'
 delete is refused: a delete can be tried again, and destroyed evidence can't be brought back.
 
 One person can place a hold. Releasing one takes a request and a different person's approval
-(``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``.
+(``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``. The hold
+of a legal workspace can't be released while the workspace is legal, whether or not new legal
+workspaces are turned on.
+
+One held item can also be deleted while the hold stays, with the same two people
+(``functions_held_item_delete``). ``approved_item_delete`` is the only way past these checks.
 
 The application removing its own unfinished work, such as an answer that was canceled while it was
 being written, is not a deletion by a person or by retention and is not checked.
@@ -28,9 +33,12 @@ needs it.
 """
 
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event
+from functions_legal_workspace_policy import is_legal_workspace
 from functions_settings import get_settings
 from functions_workspace_conversation_usage import USAGE_INDEX_ENABLED_SETTING, usage_scope_key
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
@@ -39,6 +47,8 @@ from public_errors import PublicError, PublicLookupError, PublicPermissionError,
 LEGAL_HOLD_ENABLED_SETTING = 'enable_legal_hold'
 HOLD_REASON_MAX_LENGTH = 1000
 HOLD_CASE_NUMBER_MAX_LENGTH = 100
+# The one group and the item ids an approved delete is removing right now, in this context only.
+_APPROVED_DELETE = ContextVar('legal_hold_approved_delete', default=None)
 _CONVERSATION_LINKS = (
     'id', 'collaboration_conversation_id', 'source_conversation_id', 'legacy_source_conversation_id',
 )
@@ -105,6 +115,26 @@ def list_held_group_ids():
             enable_cross_partition_query=True,
         )
     }
+
+
+@contextmanager
+def approved_item_delete(group_id, item_ids):
+    """Let one group's hold lose these items while the block runs.
+
+    Only for carrying out a request two people agreed to. Another group's hold still applies, and
+    work handed to another thread is not covered.
+    """
+    token = _APPROVED_DELETE.set((_text(group_id), frozenset(_text(item_id) for item_id in item_ids) - {''}))
+    try:
+        yield
+    finally:
+        _APPROVED_DELETE.reset(token)
+
+
+def _without_approved(held_group_ids, item_id):
+    """The held groups that still count for this item."""
+    group_id, item_ids = _APPROVED_DELETE.get() or ('', frozenset())
+    return held_group_ids - {group_id} if _text(item_id) in item_ids else held_group_ids
 
 
 def _groups_named_by(conversation):
@@ -178,7 +208,8 @@ def _stored_conversation(conversation_id):
     return {'id': conversation_id}
 
 
-def _document_is_held(document):
+def _document_is_held(document, held_group_ids=None):
+    # ``held_group_ids`` is read here unless the caller already has it.
     # A share is stored as "<group id>,<status>".
     groups = {_text(document.get('group_id'))} | {
         _text(entry).split(',', 1)[0].strip() for entry in document.get('shared_group_ids') or []
@@ -187,7 +218,9 @@ def _document_is_held(document):
     conversation_id = _text(document.get('conversation_id')) if document.get('created_from_chat_upload') else ''
     if not groups and not conversation_id:
         return False
-    held_group_ids = list_held_group_ids()
+    if held_group_ids is None:
+        held_group_ids = list_held_group_ids()
+    held_group_ids = _without_approved(held_group_ids, document.get('id'))
     if groups & held_group_ids:
         return True
     return bool(held_group_ids and conversation_id) and conversation_is_held(
@@ -201,16 +234,36 @@ def assert_document_deletable(document):
     _refuse_when_held(lambda: _document_is_held(document), ItemHeldError, document_id=_text(document.get('id')))
 
 
-def assert_group_data_deletable(group_id):
-    """Refuse to delete a held group's prompts, agent memory, or all its documents at once."""
+def assert_group_data_deletable(group_id, item_id=None):
+    """Refuse to delete a held group's prompts, agent memory, or all its documents at once.
+
+    ``item_id`` is the one prompt or memory being deleted. Leave it out for a delete of everything.
+    """
     group_id = _text(group_id)
     if group_id:
-        _refuse_when_held(lambda: group_id in list_held_group_ids(), ItemHeldError, group_id=group_id)
+        _refuse_when_held(lambda: group_id in _without_approved(list_held_group_ids(), item_id), ItemHeldError, group_id=group_id)
+
+
+def _owns_held_document(group_id):
+    """Whether another group's hold covers one of this group's documents."""
+    held_group_ids = list_held_group_ids()
+    if not held_group_ids:
+        return False
+    from config import cosmos_group_documents_container
+    return any(_document_is_held(document, held_group_ids) for document in cosmos_group_documents_container.query_items(
+        query=(
+            'SELECT c.id, c.group_id, c.shared_group_ids, c.conversation_id, c.created_from_chat_upload '
+            'FROM c WHERE c.group_id = @group_id'
+        ),
+        parameters=[{'name': '@group_id', 'value': group_id}],
+        enable_cross_partition_query=True,
+    ))
 
 
 def assert_group_deletable(group_id):
-    """Refuse to delete a held group. Return its ETag, for a delete that fails if a hold is placed
-    in between, or None when legal hold is off or the group is gone."""
+    """Refuse to delete a held group, or one that owns a held document: the document would be left
+    without its group. Return the group's ETag, for a delete that fails if a hold is placed in
+    between, or None when legal hold is off or the group is gone."""
     group = {}
 
     def is_held():
@@ -220,7 +273,7 @@ def assert_group_deletable(group_id):
             group.update(cosmos_groups_container.read_item(item=group_id, partition_key=group_id))
         except CosmosResourceNotFoundError:
             return False
-        return active_hold(group) is not None
+        return active_hold(group) is not None or _owns_held_document(group_id)
 
     _refuse_when_held(is_held, ItemHeldError, group_id=_text(group_id))
     return group.get('_etag')
@@ -267,11 +320,26 @@ def validate_release_reason(reason):
     return reason
 
 
+def hold_can_be_released(group):
+    """Whether this group has a hold that two people may release."""
+    return active_hold(group) is not None and not is_legal_workspace(group)
+
+
+def assert_hold_releasable(group):
+    """Refuse to release a legal workspace's hold, or one that is not there. Return the hold."""
+    hold = active_hold(group)
+    if not hold:
+        raise LegalHoldConflictError('This group is not on legal hold.')
+    if not hold_can_be_released(group):
+        raise LegalHoldConflictError('This is a legal workspace, so its legal hold can\'t be released.')
+    return hold
+
+
 def release_legal_hold(approval):
     """Release the hold an approved request names, and return it as it is kept in ``hold_history``.
 
     The request is for the hold that was active when it was made. If that hold was released and
-    another one placed since, nothing changes.
+    another one placed since, nothing changes. Nor does it if the group is a legal workspace by now.
     """
     from functions_group import update_group_document_with_etag_guard
     requester_id, approver_id = _text(approval.get('requester_id')), _text(approval.get('approved_by_id'))
@@ -284,6 +352,7 @@ def release_legal_hold(approval):
         hold = active_hold(group)
         if not hold or not placed_at or hold.get('placed_at') != placed_at:
             raise LegalHoldConflictError('This hold was already released or replaced, so nothing was changed.')
+        assert_hold_releasable(group)
         released.clear()
         released.update({
             **hold, 'active': False,

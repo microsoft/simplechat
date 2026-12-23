@@ -2,8 +2,8 @@
 # test_conversation_access_view.py
 """
 Functional test for what a person with approved access sees of a conversation.
-Version: 1.0.357
-Implemented in: 1.0.357
+Version: 1.0.419
+Implemented in: 1.0.375
 
 This test ensures that a reader sees message text and citations and nothing else: files and images
 are named but not shown, documents from other workspaces are not named in citations or in the text's

@@ -45,6 +45,7 @@ from functions_orchestration_deliverables import (
     PROPOSAL_OUTCOME_NOT_PREPARED,
     PROPOSAL_OUTCOME_READY,
     PROPOSAL_OUTCOME_UNAVAILABLE,
+    workflow_limit_entry,
 )
 from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_PROPOSE
 from functions_orchestration_result_contracts import (
@@ -77,7 +78,17 @@ from functions_orchestration_workflow_context import (
     request_urls,
     workflow_draft_handles,
 )
-from functions_orchestration_workflow_availability import workflow_planning_ready
+from functions_orchestration_workflow_availability import (
+    RELATION_REVISES,
+    WORKFLOW_REASON_QUOTA_REACHED,
+    revised_proposal_record,
+    stored_workflow_finding,
+    workflow_create_finding,
+    workflow_create_refusal,
+    workflow_revision_open,
+    workflow_finding_text,
+    workflow_planning_ready,
+)
 from functions_workflow_drafts import (
     BLUEPRINT_TASK_TITLE_MAX_LENGTH,
     WORKFLOW_ORIGIN_SOURCE_ORCHESTRATION,
@@ -122,7 +133,7 @@ WORKFLOW_PROPOSAL_REASONS = (
 WORKFLOW_PROPOSAL_REASON_TEXT = {
     'workflows_unavailable': 'Personal workflows are not available to you right now.',
     'quota_reached': (
-        'You have reached the limit on workflows created from chat. Delete one in Workflows to make room.'
+        'The limit on workflows created from chat is reached. Delete one in Workflows to make room.'
     ),
     'model_unavailable': 'The default model is not available for workflows, so this proposal cannot be created.',
     'web_access_unavailable': (
@@ -162,9 +173,9 @@ RULE_RELATION_INVALID = 'workflow_relation_invalid'
 RULE_SCHEDULE_ANSWER_MISMATCH = 'schedule_answer_mismatch'
 RELATION_REPLACES = 'replaces'
 RELATION_NEW = 'new'
-# From 1.0.326: a proposal that changes a workflow this conversation created, which nobody edited in the
-# workflow editor since. Its card applies the change to that workflow instead of creating one.
-RELATION_REVISES = 'revises'
+# From 1.0.326 RELATION_REVISES: a proposal that changes a workflow this conversation created, which
+# nobody edited in the workflow editor since. Its card applies the change to that workflow instead of
+# creating one.
 
 MAX_SIMILAR_WORKFLOWS = 3
 SIMILAR_NAME_RATIO = 0.85
@@ -283,11 +294,9 @@ def _conversation_handles(planning):
 
 def _revision_target(arguments, planning):
     """The server-side record of the workflow a ``revises`` relation changes, or None (from 1.0.326)."""
-    relation = arguments.get('relation') if isinstance(arguments.get('relation'), dict) else {}
-    if relation.get('kind') != RELATION_REVISES:
-        return None
-    record = _conversation_handles(planning).get(relation.get('proposal'))
-    if not isinstance(record, dict) or record.get('revisable') is not True:
+    relation = arguments.get('relation')
+    record = revised_proposal_record(relation, planning)
+    if record is None:
         return None
     target = record.get('revision_target')
     return target if isinstance(target, dict) and target.get('workflow_id') else None
@@ -583,7 +592,20 @@ def prepare_workflow_proposal_arguments(raw, arguments, *, settings, workflow_pl
         raise _context_unavailable()
     candidate = deepcopy(blueprint)
     _fill_time_zone(candidate, workflow_planning.get('time_zone') or WORKFLOW_DEFAULT_TIME_ZONE)
-    _check_relation(arguments, workflow_planning)
+    finding = workflow_create_finding(workflow_planning)
+    # Everything but a change to a saved workflow would create one (from 1.0.377). Where there is one
+    # to change, the step says first which of the two it is, before it is told of the limit. One
+    # that said "new" stays new: a change is applied over the saved workflow it names.
+    if finding is None or workflow_revision_open(workflow_planning):
+        _check_relation(arguments, workflow_planning)
+    if finding is not None and (
+        workflow_planning.get('new_workflow_refused') is True
+        or revised_proposal_record(arguments.get('relation'), workflow_planning) is None
+    ):
+        raise PlanValidationError(
+            workflow_create_refusal(finding), code=WORKFLOW_BLUEPRINT_INVALID_CODE,
+            rule=WORKFLOW_REASON_QUOTA_REACHED,
+        )
     if isinstance(candidate, dict):
         _check_schedule_answer(candidate, workflow_planning)
     # The server derives each model task's Microsoft 365 sources and web kinds from task_actions below.
@@ -940,6 +962,7 @@ def build_workflow_proposal(step, context, *, settings, user_id, producer, creat
 
     codes = []
     reason = None
+    finding = None
     relation = arguments.get('relation') if isinstance(arguments.get('relation'), dict) else {}
     if not ready or (relation.get('kind') == RELATION_REVISES and target is None):
         reason = 'proposal_unavailable'
@@ -963,6 +986,8 @@ def build_workflow_proposal(step, context, *, settings, user_id, producer, creat
                 enabled=False, check_quota=target is None,
             )
             codes = sorted({error['code'] for error in outcome.get('errors') or ()})
+            # The limit reached since the plan was checked: the card gets the finding (from 1.0.377).
+            finding = next((error['finding'] for error in outcome.get('errors') or () if error.get('finding')), None)
             if not outcome.get('ok') and not codes:
                 codes = ['blueprint_invalid']
             reason = workflow_proposal_reason(codes, blueprint=blueprint, task_actions=task_actions, planning=planning)
@@ -986,6 +1011,7 @@ def build_workflow_proposal(step, context, *, settings, user_id, producer, creat
         'expires_at': _iso(created_at + WORKFLOW_PROPOSAL_TTL) if isinstance(created_at, datetime) else None,
         'status': status,
         'reason': reason,
+        **({'finding': finding} if finding is not None and reason == 'quota_reached' else {}),
         'error_codes': codes,
         'blueprint_digest': canonical_digest(blueprint),
         'handles': used,
@@ -1056,6 +1082,11 @@ def _missing_actions(sidecar):
     return missing
 
 
+def proposal_limit_finding(sidecar):
+    """The typed limit finding a proposal was refused with, or None (from 1.0.377)."""
+    return stored_workflow_finding(sidecar.get('finding')) if sidecar.get('reason') == 'quota_reached' else None
+
+
 def workflow_proposal_outcome(step, status, result):
     """What became of a workflow proposal when its step ended, for the answer that reports it.
 
@@ -1067,8 +1098,9 @@ def workflow_proposal_outcome(step, status, result):
     complete leaves no card: ``not_prepared``.
 
     Returns closed values only: ``status`` (a ``PROPOSAL_OUTCOME_*`` value), ``reason`` and the
-    card's ``reason_text`` for it, and ``missing_actions``, the action kinds a task needs that its
-    runner does not have.
+    card's ``reason_text`` for it, ``missing_actions``, the action kinds a task needs that its
+    runner does not have, and, when the per-user limit refused it, the typed ``finding`` with its
+    numbers (from 1.0.377).
     """
     sidecar = result.get('workflow_proposal') if isinstance(result, dict) else None
     if status != STEP_STATUS_COMPLETED or not isinstance(sidecar, dict):
@@ -1080,9 +1112,11 @@ def workflow_proposal_outcome(step, status, result):
     # The card gives a proposal without a reason the general one. A proposal's reason is always
     # from the closed list; anything else is given the general reason too, so it stays closed.
     reason = sidecar.get('reason') if sidecar.get('reason') in WORKFLOW_PROPOSAL_REASON_TEXT else 'proposal_unavailable'
+    finding = proposal_limit_finding(sidecar)
     return {
         'status': PROPOSAL_OUTCOME_UNAVAILABLE, 'reason': reason,
-        'reason_text': WORKFLOW_PROPOSAL_REASON_TEXT[reason],
+        'reason_text': WORKFLOW_PROPOSAL_REASON_TEXT[reason] if finding is None else workflow_finding_text(finding),
+        **({'finding': finding} if finding is not None else {}),
         # The card lists each task's needs only for a proposal made for its step's blueprint.
         'missing_actions': _missing_actions(sidecar) if blueprint_ok else [],
     }
@@ -1262,12 +1296,13 @@ def _bound_to(value, step_ids):
     return isinstance(binding, dict) and binding.get('step_id') in step_ids
 
 
-def drop_workflow_proposals(plan, deliverable_availability, *, reason='workflow_draft_invalid'):
+def drop_workflow_proposals(plan, deliverable_availability, *, reason='workflow_draft_invalid', finding=None):
     """Return copies of a raw plan and its deliverable availability without the workflow proposal.
 
     Used when a proposal could not be repaired, or could not be checked at all: the rest of the
     plan still runs, and each explicit workflow deliverable is reported as not delivered with
-    ``reason`` (``workflow_draft_invalid`` or ``workflow_context_unavailable``). Every dependency,
+    ``reason`` (``workflow_draft_invalid``, ``workflow_context_unavailable``, or
+    ``workflow_quota_reached`` with its typed ``finding``). Every dependency,
     input binding, delivers entry and final response naming the proposal is removed, so nothing
     can read the dropped step.
     """
@@ -1314,7 +1349,9 @@ def drop_workflow_proposals(plan, deliverable_availability, *, reason='workflow_
             remaining.append(entry)
         plan['deliverables'] = remaining
     if 'workflow' in availability:
-        availability['workflow'] = {'status': 'unavailable', 'reason': reason}
+        availability['workflow'] = (
+            {'status': 'unavailable', 'reason': reason} if finding is None else workflow_limit_entry(finding)
+        )
     return plan, availability
 
 
@@ -1329,6 +1366,7 @@ __all__ = [
     'adapter_workflow_propose',
     'build_workflow_proposal',
     'drop_workflow_proposals',
+    'proposal_limit_finding',
     'prepare_workflow_proposal_arguments',
     'rebuild_workflow_proposal',
     'stored_workflow_trigger',

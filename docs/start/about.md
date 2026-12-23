@@ -1,48 +1,25 @@
 ---
 layout: showcase-page
-title: "About Simple Chat"
+title: "About SimpleChat"
 section: "Start"
 permalink: /start/about/
-menubar: docs_menu
-accent: teal
-eyebrow: "Platform Overview"
-description: "Simple Chat combines Azure-hosted chat, grounded retrieval, workspace management, and optional agent orchestration into one application surface."
-version: "0.261.398"
-hero_icons:
-  - bi-chat-square-text
-  - bi-database
-  - bi-diagram-3
-hero_pills:
-  - Azure-native by design
-  - Workspace-first document grounding
-  - Optional agents and automation
-hero_links:
-  - label: Start with setup
-    url: /start/deployment-options/
-    style: primary
-  - label: Explore features
-    url: /features/
-    style: secondary
+description: "SimpleChat combines Azure-hosted chat, grounded retrieval, workspace management, and optional agent orchestration into one application surface."
 redirect_from:
   - /about/
 ---
 
-Simple Chat is an open-source Flask application for teams that want to work with
+SimpleChat is an open-source Flask application for teams that want to work with
 AI models and their own knowledge in one web experience. It brings conversations,
 workspace documents, administrative settings, and optional tools together, while
 leaving service connections and rollout decisions with the deployment's owners.
 
-## What Simple Chat brings together
+## What SimpleChat brings together
 
 The product story is more than a chat box: teams can connect their knowledge,
 reuse useful instructions, and decide which AI capabilities people may use.
-The full presentation slide below introduces that combination.
 
-{% include media.html id="slide-product-overview" %}
-
-The illustrations describe capability snapshot **0.261.398**. Their enterprise
-and Azure context is not a certification or a promise that every optional
-connection stays inside one tenant.
+SimpleChat runs in your own Azure subscription. Some optional connections reach
+services outside your tenant, and your admins decide which ones to turn on.
 
 ## Grounded Chat
 

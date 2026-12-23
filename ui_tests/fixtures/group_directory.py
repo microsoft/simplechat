@@ -90,6 +90,7 @@ class GroupDirectoryFixture(GroupWorkspaceFixture):
         super().__init__(page)
         self.active_group = None
         self.can_create = True
+        self.can_create_legal_workspace = False
         self.can_request_to_join = True
         # Production forwards every enable_* setting into the bootstrap, so the flag rides there too.
         # It gates NOTHING on its own: Create follows the directory hint's can_create, and the flag
@@ -189,12 +190,14 @@ class GroupDirectoryFixture(GroupWorkspaceFixture):
         }
         if membership == "member" and record["user_role"]:
             row["userRole"] = record["user_role"]
+            row["workspace_type"] = record.get("workspace_type", "standard")
         return row
 
     def _hints(self):
         return {
             "schema_version": 1,
             "can_create": bool(self.can_create),
+            "can_create_legal_workspace": bool(self.can_create and self.can_create_legal_workspace),
             "can_request_to_join": bool(self.can_request_to_join),
         }
 
@@ -306,8 +309,8 @@ class GroupDirectoryFixture(GroupWorkspaceFixture):
         if not isinstance(body, dict):
             self._invalid_request(route, "A JSON object is required for this request.")
             return None
-        if any(key not in ("name", "description") for key in body):
-            self._invalid_request(route, "Only a name and a description can be set when creating a group.")
+        if any(key not in ("name", "description", "workspace_type") for key in body):
+            self._invalid_request(route, "Only a name, a description and a workspace type can be set when creating a group.")
             return None
         name = body.get("name")
         if name is None or (isinstance(name, str) and not name.strip()):
@@ -331,7 +334,11 @@ class GroupDirectoryFixture(GroupWorkspaceFixture):
         if len(description) > DESCRIPTION_MAX_LENGTH:
             self._invalid_request(route, f"Group descriptions can be at most {DESCRIPTION_MAX_LENGTH} characters.")
             return None
-        return name, description
+        workspace_type = body.get("workspace_type", "standard")
+        if workspace_type not in ("standard", "legal"):
+            self._invalid_request(route, "The workspace type must be standard or legal.")
+            return None
+        return name, description, workspace_type
 
     def _directory_create(self, route, entry):
         if entry.query:
@@ -353,14 +360,24 @@ class GroupDirectoryFixture(GroupWorkspaceFixture):
             self.next_create_error = None
             self._json(route, {"error": message, "error_code": code}, status)
             return
-        name, description = fields
+        name, description, workspace_type = fields
+        if workspace_type == "legal" and not self.can_create_legal_workspace:
+            self._json(route, {"error": "Legal workspaces are not turned on.",
+                               "error_code": "legal_workspaces_disabled"}, 403)
+            return
         self.created_group_counter += 1
         identifier = f"dir-created-{self.created_group_counter}"
         record = directory_record(identifier, name, membership="member", user_role="Owner",
                                   description=description, member_count=1)
+        record["workspace_type"] = workspace_type
         self.directory_groups[identifier] = record
         # Register the created group so the 201's navigate-by-id lands on a real context load.
-        self.groups[identifier] = group_context(identifier, name, viewer=self.viewer_id)
+        context = group_context(identifier, name, viewer=self.viewer_id)
+        context["workspace"].update(
+            workspace_type=workspace_type,
+            legal_since="2026-12-22T18:00:00+00:00" if workspace_type == "legal" else None,
+        )
+        self.groups[identifier] = context
         self._json(route, {"group": self._project(record)}, 201)
 
     def _join_request(self, route, entry):
