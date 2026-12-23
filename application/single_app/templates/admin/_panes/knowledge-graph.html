@@ -231,6 +231,13 @@
                             <div class="form-text" id="knowledge-graph-model-suggestion" aria-live="polite"></div>
                         </div>
                         <div class="mb-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" role="switch" id="knowledge_graph_theme_summaries" name="knowledge_graph_theme_summaries" {% if settings.knowledge_graph_theme_summaries|default(true) %}checked{% endif %}>
+                                <label class="form-check-label ms-2" for="knowledge_graph_theme_summaries">Write Theme Summaries</label>
+                            </div>
+                            <div class="form-text">When someone asks a broad question, the extraction model writes a short summary of each theme the answer needs, up to six at a time. A summary is kept until its theme changes. With this off, themes are still found, and no new summary is written.</div>
+                        </div>
+                        <div class="mb-3">
                             <label for="knowledge_graph_retained_versions" class="form-label">Published Versions to Keep</label>
                             <input type="number" class="form-control" id="knowledge_graph_retained_versions" name="knowledge_graph_retained_versions" min="1" max="10" step="1" value="{{ settings.knowledge_graph_retained_versions|default(2) }}">
                             <div class="form-text">How many published versions of its graph each workspace keeps, including the current one.</div>

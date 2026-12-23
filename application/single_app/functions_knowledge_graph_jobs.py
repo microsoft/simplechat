@@ -133,6 +133,7 @@ from functions_knowledge_graph_store import (
     has_unfinished_source_jobs,
     index_graph_entities,
     is_document_source,
+    list_clusters,
     list_due_graph_jobs,
     list_entity_index_nodes,
     list_entity_nodes,
@@ -155,6 +156,7 @@ from functions_knowledge_graph_tabular_jobs import (
     is_tabular_without_file,
     read_tabular_document,
 )
+from functions_knowledge_graph_theme_summaries import prepare_theme_summaries
 from functions_knowledge_graph_themes import LEVEL_THEME, detect_themes
 from functions_settings import get_settings
 from functions_simplechat_operations import (
@@ -946,6 +948,7 @@ def _run_build_version(job, scope, settings, lease):
 
         nodes, edges, entity_keys = draft.build()
         clusters = detect_themes(nodes, edges, list_node_clusters(published_key))
+        carried = prepare_theme_summaries(clusters, nodes, edges, list_clusters(published_key), settings)
         lease.keep()
         elements = [*nodes, *edges, *clusters]
         for start in range(0, len(elements), WRITE_BATCH):
@@ -964,6 +967,7 @@ def _run_build_version(job, scope, settings, lease):
             "node_count": len(nodes), "edge_count": len(edges), "entity_index_ready": indexed,
             "merge_pending_count": len(draft.merge_pending),
             "theme_count": sum(cluster["level"] == LEVEL_THEME for cluster in clusters),
+            "carried_summary_count": carried,
         }
         record_version_details(
             graph_key, snapshot_path=snapshot_path,

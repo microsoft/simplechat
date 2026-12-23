@@ -216,7 +216,7 @@ permissions cannot be supplied as bindings.
 | Capability | Retained outputs |
 | --- | --- |
 | `document_search` | `evidence: evidence-set-v1`, `sources: source-set-v1`, and `prepared: structured-v1`; these describe returned excerpts, not complete source coverage. |
-| `graph_query` | The same three outputs, with the entities, relationships, paths and findings under `prepared.graph`. Offered only while the knowledge graph is on and a workspace of the person has a published graph. See `KNOWLEDGE_GRAPH.md`. |
+| `graph_query` | The same three outputs, with the entities, relationships, paths, themes and findings under `prepared.graph`. Offered only while the knowledge graph is on and a workspace of the person has a published graph. See `KNOWLEDGE_GRAPH.md`. |
 | `document_analyze` | Narrative `findings: records-v1` and `coverage: structured-v1`; public `records` and a Markdown `report` are optional outputs only when genuinely produced. |
 | `document_compare` | Narrative `comparison: comparison-v1` and `coverage: structured-v1`; a Markdown `report` is optional when available. |
 | `tabular_analyze` | Server-bound native query/transform returns `records` and `coverage`; analysis-only returns `analysis` and `coverage`; combined transformation/analysis returns all three. |

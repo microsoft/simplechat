@@ -850,12 +850,16 @@ CAPABILITY_REGISTRY = (
         ),
         'when_to_use': (
             'The answer depends on how things in the workspace relate, not on one passage: how two '
-            'entities are connected (path), everything linked to one entity (neighborhood), or which '
-            'entities or relationships exist across the whole workspace, such as for a qualitative or '
-            'thematic question (list_entities, list_relationships). find_entities looks up names. '
+            'entities are connected (path), everything linked to one entity (neighborhood), which '
+            'entities or relationships exist across the whole workspace (list_entities, '
+            'list_relationships), or what the workspace as a whole is about: its main subjects, '
+            'concerns or patterns across many documents (themes). themes returns groups of related '
+            'entities, each with a written summary where there is one; leave out query for the whole '
+            'workspace, give it for the themes of a subject, and give theme to read one more closely. '
+            'find_entities looks up names. '
             'document_search already adds graph evidence to its passages, so use it, not this, to find '
             'passages about a topic; use both when the answer needs both. Bind prepared to compose: '
-            'its graph member holds entities, relationships, paths and typed findings, and its '
+            'its graph member holds entities, relationships, paths, themes and typed findings, and its '
             'excerpts are the evidence to cite. A finding says what was not answered: an entity that '
             'was not found, a similar entity used instead, two entities connected only by a shared '
             'document or tag, no path within the searched steps, or a '
@@ -883,11 +887,14 @@ CAPABILITY_REGISTRY = (
             'properties': {
                 'operation': {
                     'type': 'string',
-                    'enum': ['find_entities', 'neighborhood', 'path', 'list_entities', 'list_relationships'],
+                    'enum': ['find_entities', 'neighborhood', 'path', 'list_entities', 'list_relationships', 'themes'],
                 },
                 'query': {
                     'type': 'string', 'minLength': 1, 'maxLength': 500,
-                    'description': 'A name to look up (find_entities), or text a listed name contains (list_entities).',
+                    'description': (
+                        'A name to look up (find_entities), text a listed name contains (list_entities), '
+                        'or a subject (themes).'
+                    ),
                 },
                 'entity': {
                     'type': 'string', 'minLength': 1, 'maxLength': 500,
@@ -907,17 +914,24 @@ CAPABILITY_REGISTRY = (
                     'type': 'string', 'minLength': 1, 'maxLength': 200,
                     'description': 'neighborhood, list_relationships: only this exact type.',
                 },
+                'theme': {
+                    'type': 'string', 'minLength': 1, 'maxLength': 200,
+                    'description': 'themes: the id of one theme, to read it with its sub-themes.',
+                },
                 'depth': {
                     'type': 'integer', 'minimum': 1, 'maximum': 3,
                     'description': 'neighborhood: how many relationships away to read; 1 when omitted.',
                 },
                 'limit': {
                     'type': 'integer', 'minimum': 1, 'maximum': 50,
-                    'description': 'Most elements to return; 25 when omitted. A path is never cut.',
+                    'description': (
+                        'Most elements to return; 25 when omitted. A path is never cut. For themes, 6 when '
+                        'omitted and at most 20.'
+                    ),
                 },
                 'page': {
                     'type': 'integer', 'minimum': 1, 'maximum': 10000,
-                    'description': 'list_entities, list_relationships: the page to read, from 1.',
+                    'description': 'list_entities, list_relationships, themes: the page to read, from 1.',
                 },
                 'doc_scope': {'type': 'string', 'enum': ['all', 'personal', 'group', 'public'], 'default': 'all'},
             },

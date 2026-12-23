@@ -592,6 +592,11 @@ workspace also returns the passages the graph points at, in chat, agents and wor
 people can ask how two things are connected. Only passages from documents a person can read
 are used.
 
+The graph also groups related entities into themes. A broad question, such as "What are the
+main concerns across these documents?", can be answered from them. The first time a theme is
+needed, the extraction model writes a short summary of it, which uses tokens. Later questions
+reuse it. Summaries are written from documents only.
+
 Three choices have to agree before a workspace has a graph:
 
 1. **Enable the knowledge graph** is on.
@@ -634,6 +639,7 @@ measured yet, so there is no suggestion in this version.
 | Search index | Shows whether the search index is ready, and adds graphs to it on request. | N/A (runtime control) | `simplechat-graph-index` |
 | Extraction Model | The model that reads documents to build the graph. | Empty | `knowledge_graph_extraction_model`, `knowledge_graph_extraction_model_selection` |
 | Published versions to keep | How many published versions of its graph each workspace keeps, including the current one, from 1 to 10. | 2 | `knowledge_graph_retained_versions` |
+| Write theme summaries | Lets a broad question have the extraction model write short summaries of the workspace's themes, up to six for each question. Each is kept until its theme changes. Off keeps the themes and writes no new summary. | On | `knowledge_graph_theme_summaries` |
 | Spreadsheets: names per column | The most different names a spreadsheet column may hold to enter the graph, from 1 to 20,000. | 2000 | `knowledge_graph_tabular_max_values_per_column` |
 | Spreadsheets: names per file | The most names one file adds, from 1 to 50,000. Columns with the fewest different names are taken first. | 10000 | `knowledge_graph_tabular_max_entities_per_file` |
 | Spreadsheets: links per relationship | The most different pairs two related columns may hold to add their links, from 1 to 100,000. | 20000 | `knowledge_graph_tabular_max_pairs_per_relationship` |

@@ -43,10 +43,9 @@ from functions_knowledge_graph_settings import (
 )
 from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
+    MAX_PAGE_SIZE,
     build_knowledge_graph_scope_key,
-    count_cluster_members,
     count_elements,
-    get_cluster,
     get_denied_document_ids,
     get_neighborhood,
     get_node,
@@ -56,13 +55,12 @@ from functions_knowledge_graph_store import (
     get_workspace_graph_state,
     get_workspace_graph_summary,
     is_document_source,
-    list_clusters,
     list_version_source_ids,
     list_versions,
-    query_clusters,
     query_edges,
     query_nodes,
 )
+from functions_knowledge_graph_themes import LEVEL_SUB_THEME, ReaderThemes
 from functions_knowledge_graph_viewer import compose_for_viewer, compose_theme_for_viewer
 from functions_public_document_access import require_public_document_read_context
 from functions_public_document_policy import public_document_approval_pending
@@ -264,7 +262,10 @@ def read_graph_status(user_id, scope_type, scope_id):
     graph = _open_graph(user_id, scope_type, scope_id)
     state = get_workspace_graph_state(graph.scope_key)
     # The summary also knows about work that has not reached a build yet, and about a failed one.
-    state.update(get_workspace_graph_summary(graph.scope_key))
+    summary = get_workspace_graph_summary(graph.scope_key)
+    state.update(summary)
+    # Theme summaries are written after the version was measured.
+    state['size_bytes'] = (state.get('size_bytes') or 0) + summary['summary_bytes']
     status.update({field: state.get(field) for field in status if field not in ('enabled', 'build', 'sources')})
     included = get_knowledge_graph_sources_for_scope(scope_type, scope_id)
     held = Counter(source.source_type for source in graph.sources.values())
@@ -372,39 +373,23 @@ def read_graph_edges(user_id, scope_type, scope_id, **filters):
 # --- Themes -----------------------------------------------------------------------------
 
 
-def _viewer_member_counts(graph):
-    """Return ``{cluster id: members}`` for this caller, or None when every stored count holds.
-
-    A theme's members all come from documents, so only a document the caller cannot read
-    changes a count. A conversation they cannot open never does.
-    """
-    if not any(is_document_source(source_id) for source_id in graph.denied_document_ids):
-        return None
-    return count_cluster_members(graph.graph_key, graph.denied_document_ids)
-
-
-def _theme_payloads(graph, clusters, counts, sub_theme_counts=None):
-    """Write themes for the caller: their own members, counts and title."""
+def _theme_payloads(graph, counted):
+    """Write themes, as ``ReaderThemes`` returns them, with the caller's own members and title."""
     top = get_nodes(
-        graph.graph_key, [node_id for cluster in clusters for node_id in cluster.get('top_node_ids') or []],
+        graph.graph_key, [node_id for cluster, *_counts in counted for node_id in cluster.get('top_node_ids') or []],
         denied_document_ids=graph.denied_document_ids,
     )
     payloads = []
-    for cluster in clusters:
+    for cluster, entity_count, sub_theme_count in counted:
         members = [top[node_id] for node_id in cluster.get('top_node_ids') or [] if node_id in top]
-        entity_count = cluster['node_count'] if counts is None else counts.get(cluster['id'], 0)
-        if counts is not None and len(members) < min(THEME_TOP_ENTITIES, entity_count):
+        if len(members) < min(THEME_TOP_ENTITIES, entity_count):
             # Some of the most connected members are hidden from this caller; read their own.
             members = query_nodes(
                 graph.graph_key, cluster_id=cluster['id'], sort='degree', page_size=THEME_TOP_ENTITIES,
                 denied_document_ids=graph.denied_document_ids,
             )['items']
         payloads.append(compose_theme_for_viewer(
-            cluster, entity_count=entity_count,
-            sub_theme_count=(
-                cluster.get('sub_theme_count') or 0 if sub_theme_counts is None
-                else sub_theme_counts.get(cluster['id'], 0)
-            ),
+            cluster, entity_count=entity_count, sub_theme_count=sub_theme_count,
             top_members=[
                 compose_for_viewer(member, graph.readable_ids.__contains__)
                 for member in members[:THEME_TOP_ENTITIES]
@@ -414,57 +399,30 @@ def _theme_payloads(graph, clusters, counts, sub_theme_counts=None):
     return payloads
 
 
-def _visible_clusters(graph, counts):
-    """Every cluster the caller has a member of, the largest first, with their sub-theme counts."""
-    visible = sorted(
-        (cluster for cluster in list_clusters(graph.graph_key) if counts.get(cluster['id'])),
-        key=lambda cluster: (-counts[cluster['id']], cluster['id']),
-    )
-    return visible, Counter(cluster['parent_cluster_id'] for cluster in visible if cluster.get('parent_cluster_id'))
-
-
-def read_graph_themes(user_id, scope_type, scope_id, *, level=0, parent=None, page=1, page_size=50):
-    """Return a page of themes (``level`` 0) or sub-themes (1, of ``parent`` when given), the largest first."""
+def read_graph_themes(user_id, scope_type, scope_id, **filters):
+    """Return a page of themes, the largest first. ``filters`` are those of ``ReaderThemes.page``."""
     graph = open_published_graph(user_id, scope_type, scope_id)
-    counts = _viewer_member_counts(graph)
-    if counts is None:
-        found = query_clusters(graph.graph_key, level=level, parent_cluster_id=parent, page=page, page_size=page_size)
-        return {**found, 'items': _theme_payloads(graph, found['items'], None)}
-    visible, sub_theme_counts = _visible_clusters(graph, counts)
-    wanted = [
-        cluster for cluster in visible
-        if cluster.get('level') == level and (not parent or cluster.get('parent_cluster_id') == parent)
-    ]
-    start = (page - 1) * page_size
-    return {
-        'items': _theme_payloads(graph, wanted[start:start + page_size], counts, sub_theme_counts),
-        'page': page, 'page_size': page_size, 'total': len(wanted),
-    }
+    found = ReaderThemes(graph.graph_key, graph.denied_document_ids).page(**filters)
+    return {**found, 'items': _theme_payloads(graph, found['items'])}
 
 
 def read_graph_theme(user_id, scope_type, scope_id, theme_id):
     """Return one theme with its sub-themes and its most connected members."""
     graph = open_published_graph(user_id, scope_type, scope_id)
-    cluster = get_cluster(graph.graph_key, theme_id)
-    counts = _viewer_member_counts(graph)
-    if cluster is None or (counts is not None and not counts.get(cluster['id'])):
+    themes = ReaderThemes(graph.graph_key, graph.denied_document_ids)
+    theme = themes.get(theme_id)
+    if theme is None:
         raise KnowledgeGraphReadError('This theme is not in the knowledge graph.', 404)
-    if counts is None:
-        sub_theme_counts = None
-        sub_themes = query_clusters(
-            graph.graph_key, level=(cluster.get('level') or 0) + 1, parent_cluster_id=cluster['id'],
-            page_size=MAX_PAGE_SIZE,
-        )['items'] if cluster.get('sub_theme_count') else []
-    else:
-        visible, sub_theme_counts = _visible_clusters(graph, counts)
-        sub_themes = [item for item in visible if item.get('parent_cluster_id') == cluster['id']]
+    sub_themes = themes.page(
+        level=LEVEL_SUB_THEME, parent=theme[0]['id'], page_size=MAX_PAGE_SIZE,
+    )['items'] if theme[2] else []
     members = query_nodes(
-        graph.graph_key, cluster_id=cluster['id'], sort='degree', page_size=THEME_MEMBERS_PAGE,
+        graph.graph_key, cluster_id=theme[0]['id'], sort='degree', page_size=THEME_MEMBERS_PAGE,
         denied_document_ids=graph.denied_document_ids,
     )
     return {
-        'theme': _theme_payloads(graph, [cluster], counts, sub_theme_counts)[0],
-        'sub_themes': _theme_payloads(graph, sub_themes, counts, sub_theme_counts),
+        'theme': _theme_payloads(graph, [theme])[0],
+        'sub_themes': _theme_payloads(graph, sub_themes),
         'nodes': _page_payload(members, NODE_FIELDS, graph.readable_ids),
     }
 

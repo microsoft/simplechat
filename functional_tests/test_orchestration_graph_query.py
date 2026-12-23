@@ -113,7 +113,10 @@ def test_saved_workflow_planning_keeps_the_capability(runtime, monkeypatch):  # 
     ({'operation': 'find_entities'}, False),
     ({'operation': 'list_entities', 'entity_type': 'System', 'page': 2}, True),
     ({'operation': 'list_relationships'}, True),
-    ({'operation': 'themes'}, False),
+    ({'operation': 'themes'}, True),
+    ({'operation': 'themes', 'query': 'supply', 'limit': 3}, True),
+    ({'operation': 'themes', 'theme': ''}, False),
+    ({'operation': 'summaries'}, False),
     ({}, False),
 ])
 def test_arguments_are_checked_when_the_plan_is_made(runtime, arguments, valid):  # noqa: F811

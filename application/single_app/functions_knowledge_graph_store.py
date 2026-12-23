@@ -667,6 +667,14 @@ def get_nodes(graph_key, node_ids, *, denied_document_ids=None):
     return _nodes_by_id(graph_key, node_ids, denied_document_ids)
 
 
+def get_edges(graph_key, edge_ids, *, denied_document_ids=None):
+    """Return ``{edge id: edge}`` for the given ids, leaving out what is not there or is denied."""
+    edge_ids = [edge_id for edge_id in dict.fromkeys(edge_ids) if edge_id]
+    if not graph_key or not edge_ids:
+        return {}
+    return _nodes_by_id(graph_key, edge_ids, denied_document_ids, item_type='edge')
+
+
 # --- Themes -----------------------------------------------------------------------------
 #
 # A theme is a ``cluster`` element. Its members are the nodes that list it in ``cluster_ids``,
@@ -721,6 +729,31 @@ def count_cluster_members(graph_key, denied_document_ids):
     return counts
 
 
+def save_cluster_summary(graph_key, cluster_id, **fields):
+    """Put a written summary on a theme, unless it got one meanwhile. Returns the theme as stored.
+
+    Returns None when the version, or the theme in it, is gone. The bytes this adds are kept
+    on the version, whose size was measured when it was published.
+    """
+    added = 0
+
+    def write(cluster):
+        nonlocal added
+        added = 0
+        if not cluster.get('summary'):
+            before = _stored_bytes(cluster)
+            cluster.update(fields)
+            added = _stored_bytes(cluster) - before
+
+    saved = _update_item(cosmos_graph_elements_container, cluster_id, graph_key, write)
+    if saved is not None and added:
+        _update_item(
+            cosmos_graph_versions_container, graph_key, _parse_graph_key(graph_key)[0],
+            lambda version: version.update(summary_bytes=(version.get('summary_bytes') or 0) + added),
+        )
+    return saved
+
+
 def list_node_clusters(graph_key):
     """Return ``{node id: cluster_ids}`` of a version's entities that are in a theme, for the next build."""
     if not graph_key:
@@ -757,9 +790,9 @@ def _edges_touching(graph_key, node_ids, limit, denied_document_ids, edge_kind, 
     return heaviest[:limit], len(heaviest) > limit
 
 
-def _nodes_by_id(graph_key, node_ids, denied_document_ids, select='*'):
+def _nodes_by_id(graph_key, node_ids, denied_document_ids, select='*', item_type='node'):
     conditions, parameters = _readable_conditions(denied_document_ids)
-    where = ' AND '.join(["c.item_type = 'node'", 'ARRAY_CONTAINS(@ids, c.id)', *conditions])
+    where = ' AND '.join([f"c.item_type = '{item_type}'", 'ARRAY_CONTAINS(@ids, c.id)', *conditions])
     nodes = {}
     for ids in _batches(node_ids, QUERY_ID_BATCH):
         for node in _query(
@@ -968,6 +1001,7 @@ def _summarize_workspace(records, sources_waiting):
         'status': status,
         'published_version': published,
         'published_at': versions.get(published, {}).get('published_at'),
+        'summary_bytes': versions.get(published, {}).get('summary_bytes') or 0,
         'building_version': state.get('building_version') if building else None,
         'build': state.get('build') if building else None,
     }
@@ -977,7 +1011,7 @@ def get_workspace_graph_summary(scope_key):
     """Return ``{status, published_version, published_at, building_version, build}`` of a workspace."""
     return _summarize_workspace(list(_query(
         cosmos_graph_versions_container, _require_scope_key(scope_key),
-        'SELECT c.item_type, c.version, c.published_at, c.published_version, c.building_version, c.build, '
+        'SELECT c.item_type, c.version, c.published_at, c.summary_bytes, c.published_version, c.building_version, c.build, '
         "c.job_type, c.status FROM c WHERE (c.item_type != 'job' OR c.job_type = @build_job)",
         (('@build_job', JOB_BUILD_VERSION),),
     )), has_unfinished_source_jobs(scope_key))
@@ -1009,7 +1043,7 @@ def measure_workspace_graph_storage(scope_key):
         if record['item_type'] != 'version':
             continue
         if record['status'] in (VERSION_PUBLISHED, VERSION_SUPERSEDED):
-            measured['cosmos_bytes'] += record['size_bytes']
+            measured['cosmos_bytes'] += record['size_bytes'] + (record.get('summary_bytes') or 0)
         else:
             measured['cosmos_bytes'] += _measure_graph(record['id'])[0]['size_bytes']
         if record.get('entity_index_ready') is True:

@@ -16,6 +16,10 @@ is answered only in a conversation nobody else reads (``private_conversation_id`
 question that is not limited to chosen documents or tags. Everywhere else it is left out, with
 descriptions that may have been written from it. A group's conversations are also checked for the
 caller, and each element is written from the sources this answer may use.
+
+The operation ``themes`` answers broad questions from the workspace's themes. It writes the
+summaries that are missing, a few per question. A summary is about whole documents of the whole
+workspace, so a question limited to chosen documents or tags gets the themes without it.
 """
 
 import logging
@@ -37,12 +41,21 @@ from functions_knowledge_graph_store import (
     get_neighborhood,
     get_node,
     is_document_source,
+    get_nodes,
     list_version_source_ids,
     query_edges,
     query_nodes,
     search_graph_entities,
 )
-from functions_knowledge_graph_viewer import compose_for_viewer, separate_source_ids
+from functions_knowledge_graph_theme_summaries import (
+    MAX_SUMMARIES_PER_QUESTION,
+    STATUS_READY,
+    STATUS_WITHHELD,
+    STATUS_WRITTEN,
+    write_missing_summaries,
+)
+from functions_knowledge_graph_themes import LEVEL_SUB_THEME, LEVEL_THEME, ReaderThemes
+from functions_knowledge_graph_viewer import compose_for_viewer, compose_theme_for_viewer, separate_source_ids
 from functions_search import open_workspace_chunk_reader
 from functions_settings import get_settings
 
@@ -52,15 +65,24 @@ OPERATION_NEIGHBORHOOD = 'neighborhood'
 OPERATION_PATH = 'path'
 OPERATION_LIST_ENTITIES = 'list_entities'
 OPERATION_LIST_RELATIONSHIPS = 'list_relationships'
+OPERATION_THEMES = 'themes'
 REQUIRED_ARGUMENTS = {
     OPERATION_FIND_ENTITIES: ('query',),
     OPERATION_NEIGHBORHOOD: ('entity',),
     OPERATION_PATH: ('from_entity', 'to_entity'),
     OPERATION_LIST_ENTITIES: (),
     OPERATION_LIST_RELATIONSHIPS: (),
+    OPERATION_THEMES: (),
 }
 
 DEFAULT_LIMIT = 25
+DEFAULT_THEMES = 6
+MAX_THEMES = 20
+# Members read for each theme, and for one that was asked for by its id.
+THEME_ENTITIES = 5
+ONE_THEME_ENTITIES = 25
+# Entities a question is matched to when it asks for the themes of a subject.
+THEME_MATCHED_ENTITIES = 25
 MAX_LIMIT = 50
 MAX_DEPTH = 3
 # The most nodes walked around one entity, the store's own maximum. An answer that reaches it
@@ -88,6 +110,12 @@ FINDING_DOCUMENT_LINKS_ONLY = 'connected_only_through_documents'
 FINDING_INDEX_MISSING = 'similar_names_unavailable'
 FINDING_CHECK_INCOMPLETE = 'access_check_incomplete'
 FINDING_EVIDENCE_LIMITED = 'evidence_limited'
+FINDING_NO_THEMES = 'no_themes'
+FINDING_NO_MATCHING_THEME = 'no_matching_theme'
+FINDING_THEME_NOT_FOUND = 'theme_not_found'
+FINDING_SUMMARIES_LIMITED = 'theme_summaries_limited'
+FINDING_SUMMARY_UNAVAILABLE = 'theme_summary_unavailable'
+FINDING_SUMMARY_NEEDS_WORKSPACE = 'theme_summary_needs_whole_workspace'
 
 
 class GraphQueryArgumentError(ValueError):
@@ -115,6 +143,8 @@ class _ScopeQuery:
         self.denied = denied_document_ids
         # The conversations, memories and the like this answer may use, by source id.
         self.sources = sources
+        # What ``themes`` found: ``(cluster, entity count, sub-theme count, member ids)``.
+        self.themes_found = []
         self._read_chunks = read_chunks
         self._rows = {}
         self._reported_incomplete = False
@@ -342,6 +372,58 @@ class _ScopeQuery:
         return nodes, edges, [], page * limit < found['total']
 
 
+    def themes(self, arguments, limit, page):
+        limit = _bounded(arguments.get('limit'), DEFAULT_THEMES, MAX_THEMES)
+        themes, members_each, more = ReaderThemes(self.graph_key, self.denied), THEME_ENTITIES, False
+        if arguments.get('theme'):
+            theme = themes.get(arguments['theme'])
+            if theme is None:
+                self.finding(FINDING_THEME_NOT_FOUND, value=arguments['theme'])
+                return [], [], [], False
+            parts = themes.page(
+                level=LEVEL_SUB_THEME, parent=theme[0]['id'], page=page, page_size=limit,
+            ) if theme[2] else {'items': [], 'total': 0}
+            found, more = [theme, *parts['items']], page * limit < parts['total']
+        elif arguments.get('query'):
+            found, more = self._matching_themes(themes, arguments, limit)
+        else:
+            listed = themes.page(level=LEVEL_THEME, page=page, page_size=limit)
+            found, more = listed['items'], page * limit < listed['total']
+            if not listed['total']:
+                self.finding(FINDING_NO_THEMES)
+        nodes = {}
+        for position, (cluster, entity_count, sub_theme_count) in enumerate(found):
+            asked = bool(arguments.get('theme')) and position == 0
+            members = self._theme_members(cluster, ONE_THEME_ENTITIES if asked else members_each, entity_count)
+            nodes.update((node['id'], node) for node in members)
+            self.themes_found.append((cluster, entity_count, sub_theme_count, [node['id'] for node in members]))
+        return list(nodes.values()), [], [], more
+
+    def _matching_themes(self, themes, arguments, limit):
+        """The themes that hold the entities a subject matches, those with the most matches first."""
+        matches = {}
+        candidates, _matched_by = self.candidates(arguments['query'], THEME_MATCHED_ENTITIES)
+        for node in candidates:
+            for cluster_id in (node.get('cluster_ids') or [])[:1]:
+                matches[cluster_id] = matches.get(cluster_id, 0) + 1
+        ranked = sorted(matches, key=lambda cluster_id: (-matches[cluster_id], cluster_id))
+        found = [theme for theme in map(themes.get, ranked[:limit]) if theme is not None]
+        if not found:
+            self.finding(FINDING_NO_MATCHING_THEME, value=arguments['query'])
+        return found, len(ranked) > limit
+
+    def _theme_members(self, cluster, count, entity_count):
+        """The most connected members this caller may have."""
+        top = get_nodes(
+            self.graph_key, (cluster.get('top_node_ids') or [])[:count], denied_document_ids=self.denied,
+        )
+        if len(top) >= min(count, entity_count):
+            return [top[node_id] for node_id in cluster['top_node_ids'] if node_id in top]
+        return query_nodes(
+            self.graph_key, cluster_id=cluster['id'], sort='degree', page_size=count, denied_document_ids=self.denied,
+        )['items']
+
+
 def _reached(edges, start, depth):
     """The ids within ``depth`` steps of ``start``, nearest first, then in the order of ``edges``."""
     reached = {start: None}
@@ -428,6 +510,61 @@ def _relationship(query, edge, names, rows):
     }
 
 
+def _themes(query, rows_by_node, *, may_use, user_id, settings, budget):
+    """The themes a query found, with their summaries. Returns ``(themes, summaries tried)``.
+
+    A theme shows only with a member whose passage was read for this caller. ``may_use`` is None
+    when the question is limited to a part of the workspace.
+    """
+    found = [
+        (*theme, [rows_by_node[node_id] for node_id in member_ids if node_id in rows_by_node])
+        for *theme, member_ids in query.themes_found
+    ]
+    found = [theme for theme in found if theme[-1]]
+    clusters = [cluster for cluster, *_rest in found]
+    if may_use is None:
+        results, left_out, failed = {cluster['id']: (cluster, STATUS_WITHHELD) for cluster in clusters}, 0, []
+        if found:
+            query.finding(FINDING_SUMMARY_NEEDS_WORKSPACE)
+    else:
+        results, left_out, failed = write_missing_summaries(
+            query.graph_key, clusters, scope_type=query.scope['scope_type'], scope_id=query.scope['scope_id'],
+            version=query.version, user_id=user_id, settings=settings, denied_source_ids=query.denied,
+            may_use=may_use, limit=budget,
+        )
+    if left_out:
+        query.finding(FINDING_SUMMARIES_LIMITED, themes_without_summary=left_out)
+    if failed:
+        query.finding(FINDING_SUMMARY_UNAVAILABLE, themes_without_summary=len(failed), codes=sorted(set(failed)))
+    themes = []
+    for cluster, entity_count, sub_theme_count, members in found:
+        cluster, status = results[cluster['id']]
+        if status not in (STATUS_READY, STATUS_WRITTEN):
+            cluster = {**cluster, 'summary': None}
+        shown = compose_theme_for_viewer(
+            cluster, entity_count=entity_count, sub_theme_count=sub_theme_count,
+            top_members=[query.written(node) for node, _rows in members], denied_source_ids=query.denied,
+        )
+        if may_use is None:
+            # Counted over the whole workspace, which this question does not cover.
+            shown.update(entity_count=None, sub_theme_count=None)
+        themes.append({
+            **shown, **query.scope, 'summary_status': status,
+            'documents': _documents([row for _node, rows in members for row in rows]),
+        })
+    return themes, len(failed) + sum(status == STATUS_WRITTEN for _cluster, status in results.values())
+
+
+def _document_check(scope_type, scope_id, accepts_row):
+    """Whether an answer may use a text written from these documents, by the caller's own row test."""
+    def may_use(source_ids):
+        return accepts_row is None or all(
+            accepts_row({'document_id': source_id, 'scope': scope_type, 'scope_id': scope_id})
+            for source_id in source_ids
+        )
+    return may_use
+
+
 def _choose_evidence(described):
     """The fewest chunks that cover the elements in order, and each element's chunk ids."""
     chosen = {}
@@ -479,15 +616,18 @@ def run_graph_query(
     page = _bounded(arguments.get('page'), 1, 10_000)
     settings = get_settings()
     findings, scopes, described, paths, has_more = [], [], [], [], False
+    themes, summaries_left = [], MAX_SUMMARIES_PER_QUESTION
     # Two searches can cover one workspace with different restrictions, such as one chosen
     # document and a whole workspace. Its graph is asked once, with what either may read.
-    readers, whole_workspaces = {}, set()
+    readers, whole_workspaces, whole_documents = {}, set(), set()
     for scope_arguments in search_scopes:
         workspaces, read_chunks = open_workspace_chunk_reader(user_id, **scope_arguments)
         for workspace in workspaces:
             readers.setdefault(workspace, []).append(read_chunks)
-            if accepts_row is None and _is_unrestricted(scope_arguments):
-                whole_workspaces.add(workspace)
+            if _is_unrestricted(scope_arguments):
+                whole_documents.add(workspace)
+                if accepts_row is None:
+                    whole_workspaces.add(workspace)
     for (scope_type, scope_id), scope_readers in readers.items():
         scope = {'scope_type': scope_type, 'scope_id': scope_id}
         graph_key = None
@@ -509,6 +649,15 @@ def run_graph_query(
             )
             nodes, edges, routes, more = getattr(query, operation)(arguments, limit, page)
             nodes, edges = query.visible(nodes), query.visible(edges)
+            if operation == OPERATION_THEMES:
+                found, tried = _themes(
+                    query, {node['id']: (node, rows) for node, rows in nodes}, user_id=user_id, settings=settings,
+                    budget=summaries_left,
+                    may_use=_document_check(scope_type, scope_id, accepts_row)
+                    if (scope_type, scope_id) in whole_documents else None,
+                )
+                themes.extend(found)
+                summaries_left -= tried
         except Exception as error:
             findings.append({'type': FINDING_UNAVAILABLE, **scope, 'error_type': type(error).__name__})
             log_event(
@@ -548,11 +697,14 @@ def run_graph_query(
         'relationships': [item for kind, item, _rows in described if kind == 'relationship'],
         'paths': paths, 'page': page, 'has_more': has_more, 'findings': findings, 'evidence': evidence,
     }
+    if operation == OPERATION_THEMES:
+        result['themes'] = themes
     log_event(
         '[KNOWLEDGE_GRAPH] Graph query answered.',
         extra={
             'operation': operation, 'scope_count': len(scopes), 'entity_count': len(result['entities']),
             'relationship_count': len(result['relationships']), 'path_count': len(paths),
+            'theme_count': len(themes),
             'evidence_count': len(evidence), 'finding_types': sorted({item['type'] for item in findings}),
             'duration_ms': round((time.monotonic() - started_at) * 1000),
         },

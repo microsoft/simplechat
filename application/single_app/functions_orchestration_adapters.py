@@ -865,7 +865,10 @@ def run_graph_query_step(step, context, *, settings, user_id, emit, cancel_reque
     return build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=(
-            f"Found {len(graph['entities'])} entities, {len(graph['relationships'])} relationships and "
+            f"Found {len(graph['themes'])} theme(s), with {len(results)} excerpt(s) from "
+            f"{len(document_ids)} document(s)."
+            if graph.get('themes')
+            else f"Found {len(graph['entities'])} entities, {len(graph['relationships'])} relationships and "
             f"{len(graph['paths'])} paths, with {len(results)} excerpt(s) from {len(document_ids)} document(s)."
             if graph['entities'] or graph['relationships']
             else 'The knowledge graph held nothing for this question.'

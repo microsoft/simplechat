@@ -353,6 +353,7 @@ def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoi
             "enable_knowledge_graph_public",
             "knowledge_graph_require_workspace_assignment",
             "knowledge_graph_require_user_assignment",
+            "knowledge_graph_theme_summaries",
             *KNOWLEDGE_GRAPH_SOURCE_SETTINGS,
         )
     }
