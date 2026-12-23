@@ -2109,7 +2109,7 @@ def get_settings(use_cosmos=False, include_source=False):
         # Versions a saved chart, diagram or image keeps, its original and current one always among them.
         'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
         # The kinds of saved item that workspace search can find.
-        'artifact_search_types': list(ARTIFACT_SEARCH_TYPES),
+        'artifact_search_types': [*ARTIFACT_SEARCH_TYPES],
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
         # Planner model binding. Unset falls back to the deployment's default chat model,
