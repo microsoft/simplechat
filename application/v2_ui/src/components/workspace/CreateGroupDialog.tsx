@@ -11,7 +11,8 @@ import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
-import { codePointLength } from '../../lib/groupDirectory';
+import { codePointLength, type WorkspaceType } from '../../lib/groupDirectory';
+import { LEGAL_WORKSPACE_CREATE_HINT } from './LegalWorkspace';
 
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 500;
@@ -40,17 +41,28 @@ function validate(name: string, description: string): string | null {
     return null;
 }
 
+const WORKSPACE_TYPE_CHOICES: { id: WorkspaceType; label: string; hint: string }[] = [
+    { id: 'standard', label: 'Standard', hint: 'A shared workspace for a team or a project.' },
+    { id: 'legal', label: 'Legal', hint: LEGAL_WORKSPACE_CREATE_HINT },
+];
+
 export function CreateGroupDialog({
-    submitting, serverError, onSubmit, onClose,
+    submitting, serverError, canCreateLegalWorkspace, onSubmit, onClose,
 }: {
     submitting: boolean;
     serverError: string;
-    onSubmit: (name: string, description: string) => void;
+    /** The directory's hint. Without it the type isn't offered and the group is a standard one. */
+    canCreateLegalWorkspace: boolean;
+    onSubmit: (name: string, description: string, workspaceType: WorkspaceType) => void;
     onClose: () => void;
 }) {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
+    const [workspaceType, setWorkspaceType] = useState<WorkspaceType>('standard');
     const [clientError, setClientError] = useState('');
+    // A legal choice survives a hint that turns off mid-draft: the server refuses it and says why,
+    // rather than the form quietly creating a standard group instead.
+    const legal = workspaceType === 'legal';
 
     const submit = () => {
         const problem = validate(name, description);
@@ -59,7 +71,7 @@ export function CreateGroupDialog({
             return;
         }
         setClientError('');
-        onSubmit(name.trim(), description.trim());
+        onSubmit(name.trim(), description.trim(), workspaceType);
     };
 
     const error = clientError || serverError;
@@ -70,7 +82,7 @@ export function CreateGroupDialog({
                 <>
                     <GlassButton size="sm" disabled={submitting} onClick={onClose}>Cancel</GlassButton>
                     <GlassButton size="sm" variant="primary" disabled={submitting} onClick={submit}>
-                        {submitting ? <Loader2 size={14} className="animate-spin" /> : null}Create group
+                        {submitting ? <Loader2 size={14} className="animate-spin" /> : null}{legal ? 'Create legal workspace' : 'Create group'}
                     </GlassButton>
                 </>
             )}>
@@ -87,6 +99,22 @@ export function CreateGroupDialog({
                         aria-label="Group description"
                         onChange={(event) => { setDescription(event.target.value); setClientError(''); }} />
                 </label>
+                {canCreateLegalWorkspace || legal ? (
+                    <fieldset className="space-y-2" disabled={submitting}>
+                        <legend className="text-xs text-text-2">Workspace type</legend>
+                        {WORKSPACE_TYPE_CHOICES.map((choice) => (
+                            <label key={choice.id}
+                                className="flex cursor-pointer items-start gap-2 rounded-xl border border-edge bg-surface-1 px-3 py-2 has-[:checked]:border-accent">
+                                <input type="radio" name="workspace-type" value={choice.id} className="mt-1 accent-accent"
+                                    checked={workspaceType === choice.id} onChange={() => setWorkspaceType(choice.id)} />
+                                <span className="min-w-0">
+                                    <span className="block text-sm text-text-1">{choice.label}</span>
+                                    <span className="block text-xs leading-relaxed text-text-3">{choice.hint}</span>
+                                </span>
+                            </label>
+                        ))}
+                    </fieldset>
+                ) : null}
                 {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
             </form>
         </Modal>

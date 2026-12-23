@@ -1,0 +1,79 @@
+# Administer: what an admin turns on, configures, and reviews.
+groups:
+  - title: Start here
+    summary: The first settings to make, and how to turn on a capability safely.
+    links:
+      - title: Admin settings overview
+        url: /admin/
+      - title: Configure SimpleChat for the first time
+        url: /guides/admin-first-configuration/
+      - title: Enable a capability safely
+        url: /guides/admin-enable-a-capability/
+      - title: Configure AI connections
+        url: /guides/configure-ai-connections/
+      - title: Choose models for orchestration
+        url: /guides/model-catalog-routing/
+
+  - title: Admin settings
+    summary: One page for each group of settings in Admin Settings.
+    links:
+      - title: Appearance
+        url: /admin/appearance/
+      - title: Chat
+        url: /admin/chat/
+      - title: AI models
+        url: /admin/ai-models/
+      - title: Model catalog
+        url: /admin/model-catalog/
+      - title: Agents and actions
+        url: /admin/agents-actions/
+      - title: Orchestration
+        url: /admin/orchestration/
+      - title: Workflow
+        url: /admin/workflow/
+      - title: Workspaces
+        url: /admin/workspaces/
+      - title: Knowledge
+        url: /admin/knowledge/
+      - title: Security
+        url: /admin/security/
+      - title: Governance
+        url: /admin/governance/
+      - title: Data lifecycle
+        url: /admin/data-lifecycle/
+      - title: Backup and recovery
+        url: /admin/backup-recovery/
+      - title: Scale
+        url: /admin/scale/
+      - title: Operations
+        url: /admin/operations/
+      - title: Help
+        url: /admin/help/
+
+  - title: Branding and pages
+    summary: Make SimpleChat your organization's own.
+    links:
+      - title: Branding, home page, and support
+        url: /guides/configure-branding-and-support-settings/
+      - title: Create custom pages
+        url: /guides/create-custom-pages/
+      - title: Microsoft Teams app
+        url: /guides/microsoft-teams-app/
+
+  - title: Review and govern
+    summary: What admins check after people start using it.
+    links:
+      - title: Use the Review center
+        url: /guides/admin-review-center/
+      - title: Review user feedback
+        url: /guides/admin-review-feedback/
+      - title: Review safety violations
+        url: /guides/admin-review-safety-violations/
+      - title: Screen and review workspace documents
+        url: /guides/review-screened-documents/
+      - title: Use the Control Center
+        url: /guides/v2-control-center/
+      - title: Operate SimpleChat day to day
+        url: /guides/admin-operate-simplechat/
+      - title: Export diagnostic logs for support
+        url: /guides/export-support-logs/

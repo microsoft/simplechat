@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Agents & Actions settings"
+title: "Agents and actions settings"
 description: "Agents & Actions controls the Semantic Kernel runtime, agent marketplace presentation, document actions, built-in actions, workspace permissions, orchestration, and inbound MCP."
 section: "Administration"
 audience: admin
@@ -10,20 +10,11 @@ redirect_from:
   - /admin/agents/
 ---
 
-
-# Agents & Actions settings
-
-## What this group controls
-
-Agents & Actions controls the Semantic Kernel runtime, agent marketplace presentation, document actions, built-in actions, workspace permissions, orchestration, and inbound MCP.
-
 ## Why it matters
 
 Agents and actions can call tools, inspect documents, and automate work. Expose only the actions and agent sources that fit your governance model, then verify permissions before users depend on them.
 
 {% include media.html src="admin-settings/agents-actions.png" alt="Screenshot of the Agents & Actions group in Admin Settings." title="Agents & Actions settings" %}
-
-{% include media.html type="video" title="Agents & Actions settings walkthrough" poster="video-posters/admin-agents-actions.png" capture="Recording planned. Walk through each tab in the Agents & Actions group and explain when to change each setting." %}
 
 ## Before you change anything
 

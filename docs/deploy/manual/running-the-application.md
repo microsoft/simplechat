@@ -2,15 +2,13 @@
 
 layout: page
 
-title: "Running the Application"
+title: "Running the application"
 
 description: "Manual setup reference for running the application."
 
 section: "Deploy & Operate"
 
 permalink: /deploy/manual/running-the-application/
-
-menubar: docs_menu
 
 ---
 
@@ -20,7 +18,6 @@ menubar: docs_menu
 
 
 
-## Running the Application
 
 
 

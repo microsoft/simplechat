@@ -1,0 +1,19 @@
+# Community: community calls, videos, help, and contributing.
+groups:
+  - title: Community
+    links:
+      - title: Overview
+        url: /community/
+      - title: Community calls
+        url: /community/calls/
+      - title: Videos
+        url: /community/videos/
+
+  - title: Contribute
+    links:
+      - title: Contributing
+        url: /contributing/
+      - title: Running the tests
+        url: /contributing/testing/
+      - title: Dependency pinning
+        url: /contributing/dependency-pinning/

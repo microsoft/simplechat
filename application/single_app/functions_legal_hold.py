@@ -17,7 +17,9 @@ index can be turned off while a hold is active. When it is on and the check can'
 delete is refused: a delete can be tried again, and destroyed evidence can't be brought back.
 
 One person can place a hold. Releasing one takes a request and a different person's approval
-(``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``.
+(``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``. The hold
+of a legal workspace can't be released while the workspace is legal, whether or not new legal
+workspaces are turned on.
 
 One held item can also be deleted while the hold stays, with the same two people
 (``functions_held_item_delete``). ``approved_item_delete`` is the only way past these checks.
@@ -36,6 +38,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event
+from functions_legal_workspace_policy import is_legal_workspace
 from functions_settings import get_settings
 from functions_workspace_conversation_usage import USAGE_INDEX_ENABLED_SETTING, usage_scope_key
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
@@ -317,11 +320,26 @@ def validate_release_reason(reason):
     return reason
 
 
+def hold_can_be_released(group):
+    """Whether this group has a hold that two people may release."""
+    return active_hold(group) is not None and not is_legal_workspace(group)
+
+
+def assert_hold_releasable(group):
+    """Refuse to release a legal workspace's hold, or one that is not there. Return the hold."""
+    hold = active_hold(group)
+    if not hold:
+        raise LegalHoldConflictError('This group is not on legal hold.')
+    if not hold_can_be_released(group):
+        raise LegalHoldConflictError('This is a legal workspace, so its legal hold can\'t be released.')
+    return hold
+
+
 def release_legal_hold(approval):
     """Release the hold an approved request names, and return it as it is kept in ``hold_history``.
 
     The request is for the hold that was active when it was made. If that hold was released and
-    another one placed since, nothing changes.
+    another one placed since, nothing changes. Nor does it if the group is a legal workspace by now.
     """
     from functions_group import update_group_document_with_etag_guard
     requester_id, approver_id = _text(approval.get('requester_id')), _text(approval.get('approved_by_id'))
@@ -334,6 +352,7 @@ def release_legal_hold(approval):
         hold = active_hold(group)
         if not hold or not placed_at or hold.get('placed_at') != placed_at:
             raise LegalHoldConflictError('This hold was already released or replaced, so nothing was changed.')
+        assert_hold_releasable(group)
         released.clear()
         released.update({
             **hold, 'active': False,

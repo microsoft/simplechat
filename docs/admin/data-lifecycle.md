@@ -1,14 +1,11 @@
 ---
 layout: page
-title: "Data Lifecycle settings"
+title: "Data lifecycle settings"
 description: "Data Lifecycle decides how long conversations and documents are kept, which labels a document can carry, and whether a deleted conversation can still be reviewed."
 section: "Administration"
 audience: admin
 admin_tab: data-lifecycle
 ---
-
-
-# Data Lifecycle settings
 
 ## What this group controls
 
@@ -28,8 +25,6 @@ reviewed afterwards. Together they are your organisation's records position, so 
 with whoever owns that policy before switching anything on.
 
 {% include media.html src="admin/data-lifecycle-overview.png" alt="Screenshot placeholder for the Data Lifecycle group in Admin Settings." title="Data Lifecycle settings" capture="Capture the Data Lifecycle group in Admin Settings showing its tabs." %}
-
-{% include media.html type="video" title="Data Lifecycle settings walkthrough" poster="video-posters/admin-data-lifecycle.png" capture="Recording planned. Walk through each tab in the Data Lifecycle group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -137,8 +132,6 @@ The defaults offer the same periods in both interfaces: no automatic deletion, 1
 
 ### Document Classification {#document-classification-section}
 
-{% include media.html id="slide-document-classification" %}
-
 Classification lets people label each document with one of a fixed list of categories. The
 label shows as a coloured badge on the document, and on the conversations that cite it, so a
 reader sees how sensitive the source is before relying on an answer. Documents can be filtered
@@ -225,6 +218,19 @@ and another Owner or Admin of the group, or a platform admin, approves it on the
 One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
 Placing a hold and making these requests are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
+**Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
+legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
+hold first. The hold of a legal workspace can't be released, even by two people, so for now nobody
+can delete the workspace, its documents, prompts or agent memory, or the conversations that used
+its documents. That includes administrators and retention. Turning legal workspaces off stops new
+ones; existing ones stay legal and on hold.
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
+| Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
+| Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
+
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
 approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
@@ -245,6 +251,17 @@ list of a document's versions from the documents list. Anyone who can see a docu
 added each version. Turn it on before the files you need hashes for are added: earlier versions
 show **Not recorded**. See
 [Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
+
+**Archive packages of group workspaces** (`enable_workspace_archive`, off by default) lets a
+Control Center administrator copy a group's documents with every version, its prompts, its agent
+memory and the conversations that used its documents into one package, with a hash of every file.
+Before you turn it on:
+
+- Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.
+- Turn on conversation recording and let **Past conversations** finish. An archive can't start before that.
+
+Starting a package is through the API in this version; see
+[Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).
 
 For how the list is kept, see
 [Workspace Conversation Usage Index](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_CONVERSATION_USAGE_INDEX.md).

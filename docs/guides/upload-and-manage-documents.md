@@ -1,33 +1,15 @@
 ---
 layout: showcase-page
-title: "Uploading and Managing Documents"
+title: "Upload and manage documents"
 permalink: /guides/upload-and-manage-documents/
-menubar: docs_menu
-accent: orange
-eyebrow: "Tutorial 3"
 description: "Learn how to put the right files into the right workspace, recognize processing states, and keep retrieval clean as content grows."
-hero_icons:
-  - bi-file-earmark-arrow-up
-  - bi-folder2-open
-  - bi-search
-hero_pills:
-  - Workspace-aware uploads
-  - Processing and status basics
-  - Retrieval quality starts here
-hero_links:
-  - label: Tutorial index
-    url: /guides/
-    style: primary
-  - label: Feature overview
-    url: /features/
-    style: secondary
 show_nav: true
 nav_links:
   prev:
-    title: Create Your First Agent
+    title: "Create your first agent"
     url: /guides/create-your-first-agent/
   next:
-    title: Document Classification Tutorial
+    title: "Classify documents"
     url: /guides/classify-documents/
 section: "Guides"
 redirect_from:
@@ -56,9 +38,7 @@ Retrieval quality starts with disciplined uploads. This tutorial explains where 
 
 ## Understanding Workspaces
 
-Simple Chat organizes documents into different workspace types:
-
-{% include media.html id="slide-workspace-scopes" %}
+SimpleChat organizes documents into different workspace types:
 
 Choose the audience before uploading. A workspace's permissions determine who
 can use its knowledge; selecting a classification or a chat filter does not
@@ -68,8 +48,6 @@ grant or remove that access.
 - **Private by default**: Your document collection is separate from other users' collections; deliberate sharing is a separate action
 - **Perfect for**: Personal notes, drafts, confidential documents
 - **Access**: Available through permitted chat features while personal workspaces are enabled
-
-{% include media.html id="slide-personal-workspace" %}
 
 Personal workspace knowledge is separate from the answers or files you
 deliberately share in a conversation. Check the destination and participants
@@ -337,11 +315,9 @@ version came from a workflow. The classic workspace doesn't show origins yet.
 
 ## Step 6: Using Documents in Chat
 
-{% include media.html id="slide-feed-anything-get-knowledge" %}
-
-The ingestion paths in this presentation illustration depend on the enabled
-extraction services. An uploaded file must finish the applicable processing
-and screening before it can supply usable evidence.
+Which files SimpleChat can read depends on the extraction services your admins
+turned on. An uploaded file has to finish processing, and screening where it
+applies, before chat can use it.
 
 ### Select Workspace in Chat
 1. **Go to Chat** interface
@@ -349,7 +325,7 @@ and screening before it can supply usable evidence.
 3. **Verify document availability** in workspace selector
 
 ### Document Context in Conversations
-- Simple Chat automatically searches relevant documents
+- SimpleChat automatically searches relevant documents
 - Citations show which documents provided information
 - You can ask about specific documents by name
 

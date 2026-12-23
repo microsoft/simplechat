@@ -17,8 +17,6 @@ use them.
 Direct chat uses the person asking. A workflow instead uses its explicitly
 authorized Run as account for both manual and scheduled execution.
 
-{% include media.html id="slide-microsoft-365-and-teams" %}
-
 The [Teams app]({{ '/guides/microsoft-teams-app/' | relative_url }}) is a
 configured personal tab into SimpleChat, not a channel bot. Opening it does
 not connect every Microsoft 365 source or approve sharing and outgoing actions.

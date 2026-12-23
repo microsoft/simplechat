@@ -88,6 +88,15 @@ APP_ROLE_REQUIREMENTS = [
         "depends_on": "enable_group_workspaces",
     },
     {
+        "key": "require_member_of_create_legal_workspace",
+        "role": "CreateLegalWorkspaces",
+        "label": "Creating legal workspaces",
+        "section_id": "conversation-archiving-section",
+        "grants": "Creating legal workspaces. It adds to the rules for creating any group workspace.",
+        "when_off": "Anyone who can create a group workspace can create a legal one.",
+        "depends_on": "enable_legal_workspaces",
+    },
+    {
         "key": "require_member_of_create_public_workspace",
         "role": "CreatePublicWorkspaces",
         "label": "Creating public workspaces",

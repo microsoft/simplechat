@@ -5,7 +5,8 @@
 - ``/api/v2/control-center/groups/<group_id>/legal-hold`` is for Control Center administrators.
 
 One person can place a hold. ``.../legal-hold/release-request`` only asks: a different person
-approves it through the approvals API, which releases the hold.
+approves it through the approvals API, which releases the hold. A legal workspace's hold can't be
+released, so asking is refused and ``release_possible`` is false.
 
 ``.../legal-hold/item-delete-request`` asks to delete one held item the same way. The hold stays.
 """
@@ -25,7 +26,8 @@ from functions_authentication import (
 from functions_group import assert_group_role, find_group_by_id
 from functions_held_item_delete import describe_held_item
 from functions_legal_hold import (
-    LegalHoldConflictError, LegalHoldRefusal, active_hold, legal_hold_enabled, place_legal_hold, validate_release_reason,
+    LegalHoldConflictError, LegalHoldRefusal, active_hold, assert_hold_releasable, hold_can_be_released,
+    legal_hold_enabled, place_legal_hold, validate_release_reason,
 )
 from functions_settings import get_settings
 from functions_workspace_conversation_usage_backfill import get_usage_backfill_status
@@ -48,10 +50,12 @@ def _pending_release(group_id, hold):
     }
 
 
-def _hold_payload(group_id, hold):
+def _hold_payload(group_id, group):
+    hold = active_hold(group)
     # Until past conversations have been read once, the index does not know all of them.
     return {
         'hold': hold,
+        'release_possible': hold_can_be_released(group),
         'release_request': _pending_release(group_id, hold),
         'past_conversations_read': bool(get_usage_backfill_status().get('full_completed_at')),
     }
@@ -63,9 +67,7 @@ def _ask_to_release(group_id, *, user_id, email, name):
     group = find_group_by_id(group_id)
     if not group:
         raise PublicLookupError('Group not found.')
-    hold = active_hold(group)
-    if not hold:
-        raise LegalHoldConflictError('This group is not on legal hold.')
+    hold = assert_hold_releasable(group)
     if _pending_release(group_id, hold):
         raise LegalHoldConflictError('Someone already asked to release this hold.')
     create_approval_request(
@@ -73,7 +75,7 @@ def _ask_to_release(group_id, *, user_id, email, name):
         requester_email=email, requester_name=name or email, reason=reason,
         metadata={'hold_placed_at': hold['placed_at'], 'case_number': hold.get('case_number', '')},
     )
-    return jsonify(_hold_payload(group_id, hold)), 201
+    return jsonify(_hold_payload(group_id, group)), 201
 
 
 def _ask_to_delete_item(group_id, *, user_id, email, name):
@@ -111,10 +113,11 @@ def _legal_hold_response(group_id, *, from_control_center, ask=None):
             group = find_group_by_id(group_id)
             if not group:
                 return jsonify({'error': 'Group not found.'}), 404
-            return jsonify(_hold_payload(group_id, active_hold(group)))
+            return jsonify(_hold_payload(group_id, group))
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
             return jsonify({'error': 'Enter a reason for the hold.'}), 400
+        group = find_group_by_id(group_id) or {}
         hold = place_legal_hold(
             group_id, user_id=user_id, user_email=email, user_name=user.get('name', ''),
             reason=body.get('reason'), case_number=body.get('case_number'),
@@ -123,7 +126,7 @@ def _legal_hold_response(group_id, *, from_control_center, ask=None):
             group_id=group_id, user_id=user_id, user_email=email, reason=hold['reason'],
             case_number=hold['case_number'], from_control_center=from_control_center,
         )
-        return jsonify(_hold_payload(group_id, hold)), 201
+        return jsonify(_hold_payload(group_id, {**group, 'lifecycle': {'hold': hold}})), 201
     except LegalHoldRefusal as error:
         return jsonify({'error': str(error), 'code': error.code}), error.status_code
     except (PublicValueError, LegalHoldConflictError, PublicPermissionError, PublicLookupError) as error:

@@ -65,6 +65,7 @@ One person asks, and a different person approves.
 - A request is for the hold that was active when it was made. If that hold was released and another placed, approving the request changes nothing and the request is marked failed.
 - A request expires after three days. The record is kept.
 - A group can have one open request at a time.
+- The hold of a [legal workspace](LEGAL_WORKSPACES.md) can't be released. Asking is refused with a 409, and approving an earlier request changes nothing.
 
 A released hold moves to `lifecycle.hold_history` with the reason, who asked, who approved and when. It also writes a `legal_hold_released` activity record. Nothing is deleted when a hold ends: retention and people can delete the material from then on.
 
@@ -90,7 +91,7 @@ An item that should not be in the group, such as a file uploaded by mistake, can
 | `POST /api/v2/control-center/groups/<group_id>/legal-hold/item-delete-request` | Control Center administrators |
 | `POST /api/approvals/<id>/approve` or `/deny` | The people who can decide the request |
 
-`POST` takes `reason` (required) and `case_number`. The response has the `hold`, the open `release_request` if there is one, and `past_conversations_read`, which is false until past conversations have been read once.
+`POST` takes `reason` (required) and `case_number`. The response has the `hold`, `release_possible`, the open `release_request` if there is one, and `past_conversations_read`, which is false until past conversations have been read once.
 
 An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` and `reason`. It answers with the `delete_request`.
 
@@ -128,7 +129,7 @@ An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` 
 
 - A document in a personal workspace, a public workspace or another group is not held because a held conversation used it. It is held only when it is shared with the held group or was uploaded in the conversation.
 - Editing a document's details, a prompt or an agent memory is not blocked, and neither is ending a share.
-- A held conversation, or a document another group owns, can't be deleted one at a time. Release the hold first.
+- A held conversation, or a document another group owns, can't be deleted one at a time. Release the hold first. In a legal workspace, that isn't possible.
 - Asking to delete one item is through the API in this version.
 - Placing a hold and asking for its release are through the API.
 - Changing or hiding a message is not blocked.

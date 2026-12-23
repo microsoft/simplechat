@@ -11,16 +11,9 @@ version: "0.261.428"
 
 Group workspaces are shared spaces for team documents and reusable AI assets. This guide helps you find or create a group, select it, and use the available workspace tabs.
 
-{% include media.html id="slide-group-workspaces" %}
-
 Choose membership and management roles before adding shared knowledge.
 Being able to use a group's documents is different from managing its
 members, files, agents, or workflows; the steps below retain those distinctions.
-
-{% include media.html type="video"
-                      title="Manage group workspaces walkthrough"
-                      poster="video-posters/guide-manage-group-workspaces.png"
-                      capture="Recording planned. Show manage group workspaces end to end and explain why this task helps a user." %}
 
 ## Why you would use this
 
@@ -89,6 +82,20 @@ link or the back button returns to the same list.
 
 The directory shows each group's name, description, member count and owner's
 name, and your role or request. It never shows the owner's email.
+
+#### Create a legal workspace
+
+From version **1.0.402**, **Create group** also asks for a **Workspace type** when
+your organization uses legal workspaces and lets you create them. Choose
+**Legal** for an investigation or a case.
+
+- The workspace is on legal hold from the start, and the hold can't be released.
+- For now, nobody can delete the workspace, its documents, prompts or agent
+  memory, or the conversations that use its documents. Check what you upload.
+- The type can't be changed after the workspace is created.
+- Its page shows a **Legal workspace** badge and a notice to every member. The
+  directory shows the badge only to members.
+- Who can read a conversation is the same as in any other group.
 
 ### Browse group documents
 

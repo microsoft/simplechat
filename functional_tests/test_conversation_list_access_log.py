@@ -2,7 +2,7 @@
 # test_conversation_list_access_log.py
 """
 Functional test for the activity records of conversation list views and exports.
-Version: 1.0.357
+Version: 1.0.402
 Implemented in: 1.0.356
 
 This test ensures that reading or exporting the list of conversations that used a workspace writes
@@ -53,6 +53,8 @@ def world(monkeypatch):
     state.log = importlib.import_module("functions_activity_logging").log_conversation_list_access
     state.log_hold = sys.modules["functions_activity_logging"].log_legal_hold_placed
     state.log_release = sys.modules["functions_activity_logging"].log_legal_hold_released
+    state.log_legal = sys.modules["functions_activity_logging"].log_legal_workspace_created
+    state.log_archive = sys.modules["functions_activity_logging"].log_workspace_archive_event
     yield state
     sys.modules.pop("functions_activity_logging", None)
 
@@ -88,6 +90,24 @@ def test_control_center_shows_who_read_what(world):
     assert facts["Read by"] == "adam@example.test" and facts["Filter: Search"] == "bank"
 
 
+def test_an_archive_package_is_recorded_and_shown(world):
+    named = {"group_id": "g1", "archive_id": "a1", "user_id": "ada", "user_email": "ada@example.test", "reason": "Closed"}
+    world.log_archive("requested", **named, case_number="24-1")
+    world.log_archive("sealed", **named, details={"completeness": "gaps", "gap_count": 2, "manifest_sha256": "f" * 64})
+    record = world.container.items[0]
+    assert (record["activity_type"], record["user_id"]) == ("workspace_archive_requested", "ada")
+    assert record["workspace_context"] == {"scope_type": "group", "group_id": "g1"} and record["id"] and record["timestamp"]
+    requested, sealed = (display.describe_activity(item) for item in world.container.items)
+    assert (requested["label"], requested["category"], requested["detail"]) == ("Archive package requested", "groups", "24-1")
+    facts = {fact["label"]: fact["value"] for fact in sealed["facts"]}
+    assert sealed["label"] == "Archive package sealed" and facts["Requested by"] == "ada@example.test"
+    assert (str(facts["Gaps"]), facts["Manifest SHA-256"]) == ("2", "f" * 64)
+    # The step itself has happened, so a record that can't be saved is logged and does not undo it.
+    world.container.error = RuntimeError("AccountKey=secret")
+    world.log_archive("sealed", **named)
+    assert world.logs and "secret" not in str(world.logs)
+
+
 def test_a_released_hold_is_recorded_and_shown(world):
     person = {"user_id": "abe", "email": "abe@example.test"}
     world.log_release("g1", {"case_number": "24-1", "release_reason": "Closed", "release_request_id": "a1",
@@ -110,6 +130,18 @@ def test_a_legal_hold_is_recorded_and_shown(world):
     # The hold is already in place and names who placed it, so a failed record does not undo it.
     world.container.error = RuntimeError("AccountKey=secret")
     world.log_hold("g1", "olga", "olga@example.test", "Audit")
+    assert world.logs and "secret" not in repr(world.logs)
+
+
+def test_a_created_legal_workspace_is_recorded_and_shown(world):
+    world.log_legal("g1", "Case 12", "olga", "olga@example.test")
+    record = world.container.items[0]
+    assert (record["activity_type"], record["user_id"]) == ("legal_workspace_created", "olga")
+    assert record["workspace_context"] == {"scope_type": "group", "group_id": "g1", "group_name": "Case 12"}
+    assert display.describe_activity(record)["label"] == "Legal workspace created"
+    # The workspace already exists and names its creator, so a failed record does not undo it.
+    world.container.error = RuntimeError("AccountKey=secret")
+    world.log_legal("g1", "Case 12", "olga", "olga@example.test")
     assert world.logs and "secret" not in repr(world.logs)
 
 
