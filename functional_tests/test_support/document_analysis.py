@@ -102,6 +102,7 @@ def document_analysis_runtime(documents):
         'functions_group': _module(
             'functions_group', get_user_groups=lambda user_id: [{'id': key} for key in group_ids],
             assert_group_role=assert_group_role,
+            groups_with_accepted_agreement=lambda groups, user_id, moment: groups,
         ),
         'functions_public_workspaces': _module(
             'functions_public_workspaces',

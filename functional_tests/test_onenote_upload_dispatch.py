@@ -91,6 +91,7 @@ class OneNoteUploadDispatchTests(unittest.TestCase):
             "begin_chunk_tracking": begin_chunk_tracking, "end_chunk_tracking": end_chunk_tracking,
             "_indexed_chunk_count_for_document": lambda document: 3,
             "TEMPLATE_EXTENSIONS": (),
+            "system_work": lambda: lambda function: function,
             "document_is_available": lambda document: True,
         })
         # The public upload dispatcher lives in functions_document_intake (import layering part C).

@@ -161,6 +161,7 @@ def load_service():
         "functions_group": _module(
             "functions_group", assert_group_role=Mock(return_value="User"),
             get_user_groups=Mock(return_value=[{"id": "group-1"}, {"id": "group-2"}]),
+            groups_with_accepted_agreement=lambda groups, user_id, moment: groups,
         ),
         "functions_model_endpoint_runtime": _module(
             "functions_model_endpoint_runtime",
