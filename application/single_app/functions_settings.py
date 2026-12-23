@@ -1958,6 +1958,11 @@ def get_settings(use_cosmos=False, include_source=False):
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
+
+        # Imagery layers on maps (functions_map_layers.py)
+        'enable_map_raster_layers': False,
+        'map_layer_tile_limit_per_user': 600,
+        'map_layer_tile_limit_window_seconds': 300,
         # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
         'enable_geospatial_action': True,
         'geospatial_max_vertices': 20000,

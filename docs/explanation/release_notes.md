@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.417)**
+
+#### New Features
+
+*   **SimpleChat Can Serve Imagery Tiles for Maps**
+    *   SimpleChat can now fetch the pictures for a map's imagery layers, from Microsoft's public Planetary Computer catalog or your own GeoCatalog. People's browsers never contact a catalog.
+    *   This is more groundwork. Agents can't add layers yet and maps don't draw them; both come in later versions.
+    *   A new section in Admin Settings, **Actions**, **Imagery Layers on Maps**, turns it on and limits how many tiles one person can load. It is off by default.
+    *   (Ref: `functions_map_layers.py`, `route_backend_map_layers.py`, `functions_planetary_computer.py`, `test_map_layer_tiles.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
 ### **(v1.0.408)**
 
 #### New Features
