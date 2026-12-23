@@ -2,12 +2,16 @@
 // Version: 1.0.357
 // Implemented in: 1.0.357
 // Reading a group's conversation with approval: where it is offered, which conversations a grant
-// opens and until when, how sources that can't be named are counted, and what the notices say.
+// opens and until when, how long is left, how sources that can't be named and content that isn't
+// shown are counted, and what the notices say.
 
 import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
 
-const { describeWithheld, listOffersReading, maskedPlaces, readableUntil, summarizeCitations } = await import(
+const {
+    accessTimeLeft, accessTimeUsed, describeWithheld, listOffersReading, listWithheld, maskedPlaces, personName,
+    readableUntil, shortDate, summarizeCitations,
+} = await import(
     '../application/v2_ui/src/lib/conversationAccess.ts');
 const { chatConversationNotice, workspaceConversationNotice } = await import(
     '../application/v2_ui/src/lib/conversationUsage.ts');
@@ -60,12 +64,41 @@ assert.deepEqual([summary.otherWorkspaceDocuments, summary.m365Items], [2, 1]);
 assert.equal(summarizeCitations(undefined).citations.length, 0);
 
 // What a reader is told in place of content they don't get.
-assert.match(describeWithheld({ role: 'file', file_name: 'diary.txt' }), /diary\.txt\. Its content is not shown/);
-assert.match(describeWithheld({ role: 'image', uploaded: true, file_name: 'home.png' }), /home\.png\. It is not shown/);
-assert.match(describeWithheld({ role: 'image', uploaded: false }), /generated here/);
-assert.match(describeWithheld({ role: 'user', masked: 'all' }), /This message is masked/);
-assert.match(describeWithheld({ role: 'assistant', masked: 'part' }), /Part of this message/);
+assert.equal(describeWithheld({ role: 'file', file_name: 'diary.txt' }), 'diary.txt \u00b7 content not shown');
+assert.equal(describeWithheld({ role: 'file' }), 'Unnamed file \u00b7 content not shown');
+assert.equal(describeWithheld({ role: 'image', uploaded: true, file_name: 'home.png' }), 'home.png \u00b7 image not shown');
+assert.equal(describeWithheld({ role: 'image', uploaded: false }), 'Generated image \u00b7 not shown');
+assert.equal(describeWithheld({ role: 'user', masked: 'all' }), 'Whole message masked');
+assert.equal(describeWithheld({ role: 'assistant', masked: 'part' }), null);
 assert.equal(describeWithheld({ role: 'user', content: 'Hi' }), null);
+const opened = { messages: [], content_scope: 'whole', hidden_turn_count: 0, truncated: false };
+assert.deepEqual(listWithheld(opened), []);
+assert.deepEqual(listWithheld({
+    content_scope: 'workspace_turns', hidden_turn_count: 1, truncated: true,
+    messages: [{ role: 'user', masked: 'all' }, { role: 'assistant', masked: 'part' }, { role: 'file' }, { role: 'image' }],
+}), [
+    'Masked text in 2 messages', 'Content of 1 attached file', '1 image',
+    "1 turn that did not use this group's documents", 'The rest of this very long conversation',
+]);
+
+// The time left is never overstated, and the last day stands out.
+const hour = 3_600_000;
+const left = (ms) => accessTimeLeft(now + ms, now);
+assert.deepEqual(left(17.9 * 24 * hour), { text: '17 days left', soon: false });
+assert.deepEqual(left(24 * hour), { text: '1 day left', soon: false });
+assert.deepEqual(left(23.9 * hour), { text: '23 hours left', soon: true });
+assert.deepEqual(left(hour), { text: '1 hour left', soon: true });
+assert.deepEqual(left(hour - 1), { text: 'Less than an hour left', soon: true });
+assert.deepEqual(left(0), { text: 'Ended', soon: true });
+assert.equal(accessTimeLeft(NaN, now).text, 'Ended');
+assert.equal(accessTimeUsed('2026-12-21T12:00:00Z', now + 72 * hour, now), 25);
+assert.equal(accessTimeUsed('2026-12-23T12:00:00Z', now + 72 * hour, now), 0);
+assert.equal(accessTimeUsed(null, now + hour, now), null);
+assert.match(shortDate('2024-05-01T12:00:00Z', now), /2024/);
+assert.doesNotMatch(shortDate('2026-05-01T12:00:00Z', now), /2026/);
+assert.equal(shortDate('never', now), '');
+assert.equal(personName({ user_id: 'u1', display_name: '', email: 'a@example.test' }), 'a@example.test');
+assert.equal(personName({ user_id: '', display_name: '', email: '' }), 'Unknown person');
 
 // A masked passage is found where the server marked it, and only in a message it masked.
 const marked = 'Call \u27E6masked\u27E7 or \u27E6masked\u27E7';

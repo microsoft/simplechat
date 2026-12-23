@@ -42,7 +42,7 @@ Grants are kept in the `conversation_access_grants` container, partitioned by wo
 | Content | Shown |
 | --- | --- |
 | Messages | The text, who wrote it and when |
-| Masked text | Not shown. A **masked** label stands where the text was, and the message says text is hidden |
+| Masked text | Not shown. A **masked** label stands where the text was, and a message that is hidden in full keeps its place |
 | Attached files and images | The name of an upload. Never the content |
 | Citations to the group's documents | Title, file name and place in the file |
 | Citations to documents from other workspaces | "A document from another workspace", in the citation list and in the answer's citation markers |
@@ -57,12 +57,15 @@ A conversation longer than 5,000 messages is cut, and the response says so.
 
 ### The screen
 
-In a group's **Conversations** list, **Read** appears on each conversation the person has access to, with the date the access ends. It opens the conversation in a dialog. Control Center and personal and public workspaces never offer it.
+In a group's **Conversations** list, **Read** appears on each conversation the person has access to, with the date the access ends. It opens the conversation in the page, in place of the list. Control Center and personal and public workspaces never offer it.
 
-- The dialog keeps its own copy of the conversation and does not use the chat page's state, so nothing that acts on an open chat can act on it.
+- Messages are laid out like the chat. The title and the time left stay in view while they scroll, and the time left changes color on the last day.
+- **Your access** beside the messages shows when the access ends, whose conversation it is, the reason, the case number, who approved it, and how much is not shown. On a narrow page or a phone it is above the messages, and **Show details** opens the rest.
+- **Back to conversations** and the browser's Back button return to the list as it was. The list is not read again.
+- The screen keeps its own copy of the conversation and does not use the chat page's state, so nothing that acts on an open chat can act on it.
 - Charts and diagrams have no Edit or download. Image proposals can't be approved. Checklists can't be ticked.
 - Images in an answer are named and clips stay links. Neither is loaded, so opening a conversation sends nothing to other sites.
-- Citations in the text don't open. The list of sources under an answer links to the group's documents.
+- Citations in the text don't open. The sources under an answer link to the group's documents.
 - Opening a conversation reads it once, so it is recorded once. When the access ends, the conversation is removed from the screen.
 
 While the setting is on, the notice on the group's page and in chat says that an owner or admin can read a conversation only if a different person approves, and for a limited time.
@@ -110,7 +113,7 @@ Turning the first setting off stops all reading at once. Grants keep running and
 - `functional_tests/test_conversation_access_check.py`: each condition, ending, revoking and creating a grant
 - `functional_tests/test_conversation_access_view.py`: what is shown and what is not
 - `functional_tests/test_conversation_access_routes.py`: recording, refusals, and that nothing else uses a grant
-- `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered and what the notices say
+- `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered, how long is left and what the notices say
 - `ui_tests/test_v2_conversation_access_viewer.py`: the screen, including that it edits, downloads and loads nothing
 
 ### Limitations

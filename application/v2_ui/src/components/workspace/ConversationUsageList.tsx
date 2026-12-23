@@ -5,9 +5,9 @@
 // Filters apply when they are submitted, not on each keystroke: the server writes every read of
 // this list to the activity log, so one search should be one record.
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { BookOpen, Download, MessagesSquare } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { fetchReaderGrants, listOffersReading, readableUntil, type ConversationAccessGrant } from '../../lib/conversationAccess';
 import { saveBlob } from '../../lib/endpoints';
 import {
@@ -29,6 +29,19 @@ const DOCUMENTS_SHOWN = 5;
 function when(value: string | null): string {
     const date = value ? new Date(value) : null;
     return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Not recorded';
+}
+
+/** The conversation open in place of the list, kept in the browser's history so Back returns to the list. */
+interface OpenConversation {
+    groupId: string;
+    conversationId: string;
+    title: string;
+}
+
+function openConversation(state: unknown, groupId: string): OpenConversation | null {
+    const open = (state as { readConversation?: Partial<OpenConversation> } | null)?.readConversation;
+    return open?.groupId === groupId && typeof open.conversationId === 'string'
+        ? { groupId, conversationId: open.conversationId, title: open.title || 'Untitled conversation' } : null;
 }
 
 function UsageRow({ row, source, readUntil, onRead }: {
@@ -92,7 +105,7 @@ function UsageRow({ row, source, readUntil, onRead }: {
             </div>
             {readUntil ? (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-text-3">
-                    <GlassButton size="sm" variant="subtle" aria-haspopup="dialog"
+                    <GlassButton size="sm" variant="subtle" data-read-conversation={row.conversation_id}
                         aria-label={`Read ${row.conversation_title || 'Untitled conversation'}`} onClick={() => onRead(row)}>
                         <BookOpen size={14} aria-hidden="true" />Read
                     </GlassButton>
@@ -118,9 +131,17 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
     const [grants, setGrants] = useState<ConversationAccessGrant[]>([]);
     const [grantsError, setGrantsError] = useState('');
     const [grantsAttempt, setGrantsAttempt] = useState(0);
-    const [reading, setReading] = useState<ConversationUsageRow | null>(null);
     const offersReading = useBootstrapStore((state) => (
         listOffersReading(state.data?.features, { scopeType, scopeId, controlCenter })));
+    const location = useLocation();
+    const navigate = useNavigate();
+    const reading = offersReading ? openConversation(location.state, scopeId) : null;
+    const readingId = reading?.conversationId;
+    const list = useRef<HTMLDivElement>(null);
+    const lastRead = useRef<string | undefined>(undefined);
+    const read = (row: ConversationUsageRow) => navigate(`${location.pathname}${location.search}`, {
+        state: { readConversation: { groupId: scopeId, conversationId: row.conversation_id, title: row.conversation_title } },
+    });
     const refreshGrants = useCallback(() => setGrantsAttempt((current) => current + 1), []);
 
     useEffect(() => {
@@ -155,6 +176,16 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
         return () => controller.abort();
     }, [offersReading, scopeId, grantsAttempt]);
 
+    // Back in the list, the reader is where they left it.
+    useEffect(() => {
+        if (!readingId && lastRead.current) {
+            const button = [...(list.current?.querySelectorAll<HTMLElement>('[data-read-conversation]') ?? [])]
+                .find((entry) => entry.dataset.readConversation === lastRead.current);
+            (button ?? list.current)?.focus();
+        }
+        lastRead.current = readingId;
+    }, [readingId]);
+
     const source: ConversationUsageSource = { scopeType, scopeId, controlCenter };
     const filtered = Object.values(query.filters).some(Boolean);
     const pages = result ? Math.max(1, Math.ceil(result.total / result.page_size)) : 1;
@@ -182,7 +213,15 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
     };
 
     return (
-        <div className="space-y-3" data-testid="conversation-usage-list">
+        <>
+        {reading ? (
+            <GrantedConversationViewer
+                key={reading.conversationId} groupId={scopeId} conversationId={reading.conversationId} title={reading.title}
+                grants={grants} onClose={() => navigate(-1)} onRefused={refreshGrants}
+            />
+        ) : null}
+        {/* Kept while a conversation is open: reading the list again would be another record. */}
+        <div ref={list} tabIndex={-1} hidden={Boolean(reading)} className="space-y-3 outline-none" data-testid="conversation-usage-list">
             <form onSubmit={apply} className="flex flex-wrap items-end gap-2" aria-label="Filter conversations">
                 <label className="grid min-w-40 flex-1 gap-1 text-xs text-text-3">Title contains
                     <input className={FIELD} value={draft.search} maxLength={200}
@@ -235,7 +274,7 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                     <ul className="space-y-2">
                         {result.conversations.map((row) => (
                             <li key={row.conversation_id}>
-                                <UsageRow row={row} source={source} onRead={setReading} readUntil={readableUntil(grants, row)} />
+                                <UsageRow row={row} source={source} onRead={read} readUntil={readableUntil(grants, row)} />
                             </li>
                         ))}
                     </ul>
@@ -250,13 +289,7 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                     ) : null}
                 </>
             )}
-            {reading ? (
-                <GrantedConversationViewer
-                    groupId={scopeId} conversationId={reading.conversation_id}
-                    title={reading.conversation_title || 'Untitled conversation'}
-                    onClose={() => setReading(null)} onRefused={refreshGrants}
-                />
-            ) : null}
         </div>
+        </>
     );
 }

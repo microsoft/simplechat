@@ -9,9 +9,15 @@ import { conversationReadingEnabled, type ConversationUsageRow, type Conversatio
 
 type Features = Record<string, unknown> | null | undefined;
 
+export interface AccessPerson { user_id: string; display_name: string; email: string }
+
 export interface ConversationAccessGrant {
     id: string;
     coverage: { mode: string; conversation_ids: string[]; as_of: string | null };
+    approved_by: AccessPerson;
+    justification: string;
+    case_number: string;
+    granted_at: string | null;
     expires_at: string | null;
 }
 
@@ -89,6 +95,42 @@ export function readableUntil(
     return ends.length ? Math.max(...ends) : null;
 }
 
+export function personName(person: AccessPerson): string {
+    return person.display_name || person.email || person.user_id || 'Unknown person';
+}
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+function counted(value: number, one: string, many: string): string {
+    return `${value.toLocaleString()} ${value === 1 ? one : many}`;
+}
+
+/** How long access still lasts, never more than is really left. The last day is marked as soon. */
+export function accessTimeLeft(end: number, now: number = Date.now()): { text: string; soon: boolean } {
+    const left = end - now;
+    if (!(left > 0)) return { text: 'Ended', soon: true };
+    if (left < HOUR_MS) return { text: 'Less than an hour left', soon: true };
+    if (left < DAY_MS) return { text: `${counted(Math.floor(left / HOUR_MS), 'hour', 'hours')} left`, soon: true };
+    return { text: `${counted(Math.floor(left / DAY_MS), 'day', 'days')} left`, soon: false };
+}
+
+/** How much of the access has gone by, from 0 to 100, or null when its start isn't known. */
+export function accessTimeUsed(start: string | null | undefined, end: number, now: number = Date.now()): number | null {
+    const from = Date.parse(start ?? '');
+    return end > from ? Math.min(100, Math.max(0, ((now - from) / (end - from)) * 100)) : null;
+}
+
+/** A date and time short enough for a message, with the year only when it isn't this year. */
+export function shortDate(value: string | number | null | undefined, now: number = Date.now()): string {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(undefined, {
+        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+        ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' as const }),
+    });
+}
+
 export interface CitationSummary {
     citations: Exclude<GrantedCitation, { in_workspace: false } | { type: 'm365' }>[];
     otherWorkspaceDocuments: number;
@@ -119,14 +161,29 @@ export function maskedPlaces(message: GrantedMessage): { start: number; end: num
     return places;
 }
 
-/** What stands in for something in the conversation that a reader is not shown. */
+/** What stands in the place of something in the conversation that a reader is not shown. */
 export function describeWithheld(message: GrantedMessage): string | null {
-    if (message.role === 'file') return `Attached file: ${message.file_name || 'unnamed'}. Its content is not shown.`;
+    if (message.role === 'file') return `${message.file_name || 'Unnamed file'} \u00b7 content not shown`;
     if (message.role === 'image') {
         return message.uploaded
-            ? `Attached image: ${message.file_name || 'unnamed'}. It is not shown.`
-            : 'An image was generated here. It is not shown.';
+            ? `${message.file_name || 'Unnamed image'} \u00b7 image not shown`
+            : 'Generated image \u00b7 not shown';
     }
-    if (message.masked === 'all') return 'This message is masked. The hidden text is not available to you.';
-    return message.masked === 'part' ? 'Part of this message is masked. The hidden text is not available to you.' : null;
+    return message.masked === 'all' ? 'Whole message masked' : null;
+}
+
+/** Everything a reader is not shown, counted for the panel beside the conversation. */
+export function listWithheld(value: GrantedConversation): string[] {
+    const total = (match: (message: GrantedMessage) => boolean) => value.messages.filter(match).length;
+    const masked = total((message) => Boolean(message.masked));
+    const files = total((message) => message.role === 'file');
+    const images = total((message) => message.role === 'image');
+    return [
+        masked ? `Masked text in ${counted(masked, 'message', 'messages')}` : '',
+        files ? `Content of ${counted(files, 'attached file', 'attached files')}` : '',
+        images ? counted(images, 'image', 'images') : '',
+        value.content_scope === 'workspace_turns' && value.hidden_turn_count
+            ? `${counted(value.hidden_turn_count, 'turn that did', 'turns that did')} not use this group's documents` : '',
+        value.truncated ? 'The rest of this very long conversation' : '',
+    ].filter(Boolean);
 }
