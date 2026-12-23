@@ -50,7 +50,6 @@ from functions_orchestration_memory import conversation_is_private
 from functions_orchestration_registry import (
     WORKFLOW_PROPOSAL_MAX_TASKS as WORKFLOW_BLUEPRINT_MAX_TASKS,
     WORKFLOW_TASK_ACTION_KINDS as WORKFLOW_ACTION_KINDS,
-    WORKFLOW_WEB_TASK_KINDS,
     WORKSPACE_SCOPE_SETTINGS,
     workflow_task_web_kinds,
 )
