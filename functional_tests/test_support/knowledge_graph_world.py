@@ -2,7 +2,7 @@
 """
 In-memory installation for the knowledge graph job tests.
 
-Version: 1.0.398
+Version: 1.0.415
 Implemented in: 1.0.362
 
 Cosmos, AI Search and Blob are in memory and the model is scripted; the store, queue, extraction,
@@ -254,6 +254,8 @@ class Model:
     def __init__(self):
         self.calls, self.same, self.failures = [], set(), {}
         self.before_reply = None
+        # Answers a spreadsheet's table: ``classify(content)`` returns the reply.
+        self.classify = None
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def count(self, name):
@@ -270,7 +272,7 @@ class Model:
                 raise ConnectionError("Private test model failure")
         reply = {
             "knowledge_graph_ontology": self._ontology, "knowledge_graph_extraction": self._extract,
-            "knowledge_graph_merges": self._merge,
+            "knowledge_graph_merges": self._merge, "knowledge_graph_table_columns": self.classify,
         }[name](content)
         return SimpleNamespace(
             usage=SimpleNamespace(prompt_tokens=100, completion_tokens=10),
@@ -391,7 +393,7 @@ class World:
             raise extraction.KnowledgeGraphExtractionError(extraction.CODE_MODEL_UNAVAILABLE)
         return self.model, selection["model_id"]
 
-    def _text_units(self, document_id, *, scope_type, scope_id, user_id):
+    def _text_units(self, document_id, *, scope_type, scope_id, user_id, file_name=None):
         return [
             {"chunk_id": f"{document_id}_{number}", "page_number": number, "text": text}
             for number, text in enumerate(self.chunks.get(document_id, []), start=1)

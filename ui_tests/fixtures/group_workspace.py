@@ -1451,7 +1451,7 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
         ]
         self.group_stats[group_id] = {
             "totalDocuments": 4, "storageUsed": 2048, "totalTokens": 128, "totalMembers": 3,
-            "storage": {"ai_search_size": 512, "storage_account_size": 2048},
+            "storage": {"ai_search_size": 512, "storage_account_size": 2048, "knowledge_graph_size": 1536},
         }
         self.group_file_count[group_id] = 4
 
@@ -2419,7 +2419,7 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             "storageUsed": figures.get("storageUsed", 0),
             "totalTokens": figures.get("totalTokens", 0),
             "totalMembers": figures.get("totalMembers", 0),
-            "storage": copy.deepcopy(figures.get("storage", {"ai_search_size": 0, "storage_account_size": 0})),
+            "storage": copy.deepcopy(figures.get("storage", {"ai_search_size": 0, "storage_account_size": 0, "knowledge_graph_size": 0})),
             "documentActivity": {"labels": list(labels), "uploads": list(zeros), "deletes": list(zeros)},
             "tokenUsage": {"labels": list(labels), "data": list(zeros)},
             "dateRange": [day.isoformat() for day in series],

@@ -1356,6 +1356,7 @@ async function exportGroupStats() {
       appendCsvRow(rows, ["Metric", "Bytes", "Formatted"]);
       appendCsvRow(rows, ["AI Search", stats.storage?.ai_search_size || 0, formatBytes(stats.storage?.ai_search_size || 0)]);
       appendCsvRow(rows, ["Blob Storage", stats.storage?.storage_account_size || 0, formatBytes(stats.storage?.storage_account_size || 0)]);
+      appendCsvRow(rows, ["Knowledge Graph", stats.storage?.knowledge_graph_size || 0, formatBytes(stats.storage?.knowledge_graph_size || 0)]);
       appendCsvSectionBreak(rows);
     }
 
@@ -1437,20 +1438,25 @@ function createStorageChart(storageData) {
 
   const aiSearchMB = Math.round(storageData.ai_search_size / (1024 * 1024));
   const blobStorageMB = Math.round(storageData.storage_account_size / (1024 * 1024));
+  // Two decimals, because a graph is often smaller than a megabyte.
+  const knowledgeGraphMB = Math.round((storageData.knowledge_graph_size || 0) / (1024 * 1024) * 100) / 100;
+  const hasKnowledgeGraph = knowledgeGraphMB > 0;
 
   storageChart = new Chart(ctx, {
     type: 'doughnut',
     data: {
-      labels: ['AI Search', 'Blob Storage'],
+      labels: ['AI Search', 'Blob Storage', ...(hasKnowledgeGraph ? ['Knowledge Graph'] : [])],
       datasets: [{
-        data: [aiSearchMB, blobStorageMB],
+        data: [aiSearchMB, blobStorageMB, ...(hasKnowledgeGraph ? [knowledgeGraphMB] : [])],
         backgroundColor: [
           'rgba(13, 110, 253, 0.8)',
-          'rgba(13, 202, 240, 0.8)'
+          'rgba(13, 202, 240, 0.8)',
+          'rgba(111, 66, 193, 0.8)'
         ],
         borderColor: [
           'rgba(13, 110, 253, 1)',
-          'rgba(13, 202, 240, 1)'
+          'rgba(13, 202, 240, 1)',
+          'rgba(111, 66, 193, 1)'
         ],
         borderWidth: 1
       }]

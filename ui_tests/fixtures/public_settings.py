@@ -411,7 +411,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
         ]
         self.public_stats[workspace_id] = {
             "totalDocuments": 3, "storageUsed": 4096, "totalTokens": 256, "totalMembers": 3,
-            "storage": {"ai_search_size": 1024, "storage_account_size": 4096},
+            "storage": {"ai_search_size": 1024, "storage_account_size": 4096, "knowledge_graph_size": 1536},
         }
         self.public_file_count[workspace_id] = 3
 
@@ -882,7 +882,7 @@ class PublicSettingsFixture(PublicWorkspaceFixture):
             "storageUsed": figures.get("storageUsed", 0),
             "totalTokens": figures.get("totalTokens", 0),
             "totalMembers": figures.get("totalMembers", 0),
-            "storage": copy.deepcopy(figures.get("storage", {"ai_search_size": 0, "storage_account_size": 0})),
+            "storage": copy.deepcopy(figures.get("storage", {"ai_search_size": 0, "storage_account_size": 0, "knowledge_graph_size": 0})),
             "documentActivity": {"labels": list(labels), "uploads": list(zeros), "deletes": list(zeros)},
             "tokenUsage": {"labels": list(labels), "data": list(zeros)},
             "dateRange": [day.isoformat() for day in series],

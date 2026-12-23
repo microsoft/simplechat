@@ -214,7 +214,7 @@ export function WorkspaceStatisticsSection({
                     </ChartCard>
                     <ChartCard title="Storage">
                         <StatsChart buildConfig={storageBreakdownConfig(stats)} signature={`storage:${signature}`}
-                            ariaLabel="Storage split between AI Search and blob storage" className="h-56" />
+                            ariaLabel={`Storage split between AI Search${stats.storage.knowledge_graph_size > 0 ? ', blob storage and the knowledge graph' : ' and blob storage'}`} className="h-56" />
                     </ChartCard>
                 </>
             ) : null}

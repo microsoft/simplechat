@@ -18,6 +18,7 @@ import {
     useUrlQueryParams,
     type DataColumn,
 } from './ControlCenterPrimitives';
+import { KnowledgeGraphOverview, storageFigure, type KnowledgeGraphOverviewData } from './KnowledgeGraphOverview';
 import { EmptyState, GlassButton, GlassPanel } from '../ui/primitives';
 import { toast } from '../../stores/toastStore';
 import { useReloadOnDataRefresh } from './refreshContext';
@@ -37,6 +38,7 @@ interface UserRow {
     total_logins: number | null;
     conversations: number | null;
     documents: number | null;
+    knowledge_graph_size: number | null;
     tokens: number | null;
     metrics_calculated_at: string | null;
 }
@@ -90,9 +92,13 @@ interface UserDetail {
         total_logins: number | null;
         conversations: number | null;
         documents: number | null;
+        ai_search_size: number | null;
+        storage_account_size: number | null;
+        knowledge_graph_size: number | null;
         tokens: number | null;
         metrics_calculated_at: string | null;
     };
+    knowledge_graph: KnowledgeGraphOverviewData;
     activity: ActivityItem[];
     memberships: {
         groups: Membership[];
@@ -295,6 +301,7 @@ export function UsersSection() {
         { id: 'last_login', label: 'Last login', sortable: true, render: (row) => displayDate(row.last_login) },
         { id: 'conversations', label: 'Conversations', sortable: true, render: (row) => displayMetric(row.conversations) },
         { id: 'documents', label: 'Documents', sortable: true, render: (row) => displayMetric(row.documents) },
+        { id: 'knowledge_graph_size', label: 'Graph storage', render: (row) => storageFigure(row.knowledge_graph_size) },
         { id: 'tokens', label: 'Tokens', sortable: true, render: (row) => displayMetric(row.tokens) },
     ], [openUser]);
 
@@ -544,7 +551,10 @@ export function UsersSection() {
                                             <KpiCard label="Conversations" value={displayMetric(detail.usage.conversations)} />
                                             <KpiCard label="Documents" value={displayMetric(detail.usage.documents)} />
                                             <KpiCard label="Tokens" value={displayMetric(detail.usage.tokens)} />
+                                            <KpiCard label="AI Search storage" value={<span className="text-base">{storageFigure(detail.usage.ai_search_size)}</span>} />
+                                            <KpiCard label="Blob storage" value={<span className="text-base">{storageFigure(detail.usage.storage_account_size)}</span>} />
                                         </div>
+                                        <KnowledgeGraphOverview graph={detail.knowledge_graph} />
                                         <p className="text-xs text-text-3">
                                             Metrics refreshed: {displayDate(detail.usage.metrics_calculated_at)}
                                         </p>

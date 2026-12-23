@@ -182,7 +182,8 @@ export function StatsTab() {
 
     const aiSearchSize = data?.storage?.ai_search_size ?? 0;
     const blobStorageSize = data?.storage?.storage_account_size ?? 0;
-    const hasStorage = aiSearchSize > 0 || blobStorageSize > 0;
+    const graphSize = data?.storage?.knowledge_graph_size ?? 0;
+    const hasStorage = aiSearchSize > 0 || blobStorageSize > 0 || graphSize > 0;
 
     // Charts rebuild on this rather than on array identity, which changes every render.
     const signature = useMemo(
@@ -470,25 +471,26 @@ export function StatsTab() {
                             Icon={HardDrive}
                             actions={
                                 <span className="text-sm font-medium text-text-2">
-                                    {formatBytes(aiSearchSize + blobStorageSize)}
+                                    {formatBytes(aiSearchSize + blobStorageSize + graphSize)}
                                 </span>
                             }
                         >
                             {hasStorage ? (
                                 <div>
                                     <StatsChart
-                                        signature={`storage:${aiSearchSize}:${blobStorageSize}`}
-                                        ariaLabel={`Storage used: ${formatBytes(aiSearchSize)} in AI Search and ${formatBytes(blobStorageSize)} in blob storage`}
+                                        signature={`storage:${aiSearchSize}:${blobStorageSize}:${graphSize}`}
+                                        ariaLabel={`Storage used: ${formatBytes(aiSearchSize)} in AI Search and ${formatBytes(blobStorageSize)} in blob storage${graphSize > 0 ? `, and ${formatBytes(graphSize)} for the knowledge graph` : ''}`}
                                         buildConfig={(theme) => ({
                                             type: 'doughnut',
                                             data: {
-                                                labels: ['AI Search', 'Blob storage'],
+                                                labels: ['AI Search', 'Blob storage', ...(graphSize > 0 ? ['Knowledge graph'] : [])],
                                                 datasets: [
                                                     {
-                                                        data: [aiSearchSize, blobStorageSize],
+                                                        data: [aiSearchSize, blobStorageSize, ...(graphSize > 0 ? [graphSize] : [])],
                                                         backgroundColor: [
                                                             SERIES_COLORS.aiSearch,
                                                             SERIES_COLORS.blobStorage,
+                                                            SERIES_COLORS.knowledgeGraph,
                                                         ],
                                                         borderColor: theme.surface,
                                                         borderWidth: 2,

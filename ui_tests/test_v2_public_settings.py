@@ -996,7 +996,8 @@ def test_statistics_windows_and_the_classic_csv_export(public_settings_ui):
     rows = raw.decode("utf-8").split("\n")
     assert rows[0] == "Public Workspace Stats Export"
     for expected in ("SUMMARY METRICS", "Total Documents,3", "Storage Used (bytes),4096", "Total Tokens,256",
-                     "Total Members,3", "STORAGE USAGE", "AI Search,1024,1 KB", "Blob Storage,4096,4 KB"):
+                     "Total Members,3", "STORAGE USAGE", "AI Search,1024,1 KB", "Blob Storage,4096,4 KB",
+                     "Knowledge Graph,1536,1.5 KB"):
         assert expected in rows, expected
     assert not any("Storage Limit" in row for row in rows)
 

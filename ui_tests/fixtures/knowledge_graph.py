@@ -1,7 +1,7 @@
 # knowledge_graph.py
 """
 Closed HTTP fixtures for the V2 knowledge graph section.
-Version: 1.0.398
+Version: 1.0.415
 Implemented in: 1.0.357
 
 `KnowledgeGraphRoutes` answers the read API of docs/explanation/features/KNOWLEDGE_GRAPH.md over a
@@ -21,7 +21,8 @@ from ui_tests.fixtures.workspace_authoring import OWNER_ID, SPA_INDEX, Workspace
 
 DISABLED_STATUS = {
     "enabled": False, "published_version": None, "building_version": None, "node_count": 0,
-    "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None, "sources": [],
+    "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None, "sources": [], "status": None,
+    "published_at": None,
 }
 ALLOWED_QUERY = {
     "status": set(), "schema": set(), "versions": set(), "node": set(),

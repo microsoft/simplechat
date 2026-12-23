@@ -412,6 +412,7 @@ def build_group_stats(group, window, date_series, rows):
         "storage": {
             "ai_search_size": _stored_figure(document_metrics, "ai_search_size"),
             "storage_account_size": storage_account_size,
+            "knowledge_graph_size": _stored_figure(document_metrics, "knowledge_graph_size"),
         },
         "documentActivity": {"labels": labels, "uploads": uploads, "deletes": deletes},
         "tokenUsage": {"labels": list(labels), "data": tokens},

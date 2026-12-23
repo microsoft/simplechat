@@ -6,6 +6,10 @@ from datetime import datetime, timedelta, timezone
 import config
 from functions_debug import debug_print
 from functions_group import update_group_document_with_etag_guard
+from functions_knowledge_graph_storage import (
+    apply_cached_knowledge_graph_metrics,
+    refresh_knowledge_graph_metrics,
+)
 
 
 def enhance_user_with_activity(user, force_refresh=False):
@@ -49,7 +53,8 @@ def enhance_user_with_activity(user, force_refresh=False):
                     # enhanced_citation_enabled is NOT stored in user data - frontend gets it from app settings
                     'total_documents': 0,
                     'ai_search_size': 0,  # pages × 80KB  
-                    'storage_account_size': 0  # Actual file sizes from storage
+                    'storage_account_size': 0,  # Actual file sizes from storage
+                    'knowledge_graph_size': 0  # Everything the workspace's knowledge graph stores
                 },
                 'token_metrics': {'total_tokens': 0}
             },
@@ -108,6 +113,7 @@ def enhance_user_with_activity(user, force_refresh=False):
                         cached_doc_metrics['personal_workspace_enabled'] = user.get('settings', {}).get('enable_personal_workspace', False)
                         # Do NOT include enhanced_citation_enabled in user data - frontend gets it from app settings
                         enhanced['activity']['document_metrics'] = cached_doc_metrics
+                    apply_cached_knowledge_graph_metrics(enhanced['activity'], cached_metrics)
                     if 'token_metrics' in cached_metrics:
                         enhanced['activity']['token_metrics'] = cached_metrics['token_metrics']
                     return enhanced
@@ -405,6 +411,10 @@ def enhance_user_with_activity(user, force_refresh=False):
         except Exception as e:
             debug_print(f"Could not get document metrics for user {user.get('id')}: {e}")
 
+        refresh_knowledge_graph_metrics(
+            enhanced['activity'], 'personal', user_id, user.get('settings', {}).get('metrics'), app_settings,
+        )
+
         try:
             token_total_query = """
                 SELECT VALUE SUM(c.usage.total_tokens) FROM c
@@ -438,9 +448,11 @@ def enhance_user_with_activity(user, force_refresh=False):
                     'document_metrics': {
                         'total_documents': enhanced['activity']['document_metrics']['total_documents'],
                         'ai_search_size': enhanced['activity']['document_metrics']['ai_search_size'],
-                        'storage_account_size': enhanced['activity']['document_metrics']['storage_account_size']
+                        'storage_account_size': enhanced['activity']['document_metrics']['storage_account_size'],
+                        'knowledge_graph_size': enhanced['activity']['document_metrics']['knowledge_graph_size']
                         # Note: personal_workspace_enabled and enhanced_citation_enabled are not cached as they're settings-based
-                    }
+                    },
+                    'knowledge_graph': enhanced['activity']['knowledge_graph']
                 }
                 
                 # Update user settings with cached metrics
@@ -514,7 +526,8 @@ def enhance_group_with_activity(group, force_refresh=False):
                 'document_metrics': {
                     'total_documents': 0,
                     'ai_search_size': 0,  # pages × 80KB  
-                    'storage_account_size': 0  # Actual file sizes from storage
+                    'storage_account_size': 0,  # Actual file sizes from storage
+                    'knowledge_graph_size': 0  # Everything the workspace's knowledge graph stores
                 },
                 'token_metrics': {
                     'total_tokens': 0
@@ -542,11 +555,12 @@ def enhance_group_with_activity(group, force_refresh=False):
                         debug_print(f"👥 [GROUP DEBUG] Using cached metrics for group {group_id} (cached at {cache_time})")
                         if 'document_metrics' in cached_metrics:
                             doc_metrics = cached_metrics['document_metrics']
-                            enhanced['activity']['document_metrics'] = doc_metrics
+                            enhanced['activity']['document_metrics'] = dict(doc_metrics)
                             # Update flat fields
                             enhanced['document_count'] = doc_metrics.get('total_documents', 0)
                             enhanced['storage_size'] = doc_metrics.get('storage_account_size', 0)
                             # Cached document metrics applied successfully
+                        apply_cached_knowledge_graph_metrics(enhanced['activity'], cached_metrics)
                         
                         debug_print(f"👥 [GROUP DEBUG] Returning cached data for {group_id}: {enhanced['activity']['document_metrics']}")
                         return enhanced
@@ -781,6 +795,10 @@ def enhance_group_with_activity(group, force_refresh=False):
                     enhanced['activity']['document_metrics']['storage_account_size'] = 0
                     enhanced['storage_size'] = 0
                 
+        refresh_knowledge_graph_metrics(
+            enhanced['activity'], 'group', group_id, group.get('metrics'), app_settings,
+        )
+
         # Cache the computed metrics in the group document. The figures are computed
         # above, so the guarded write only sets them on the copy it reads: membership and
         # every other field come from that copy, even when the caller listed the group
@@ -790,6 +808,7 @@ def enhance_group_with_activity(group, force_refresh=False):
             try:
                 metrics_cache = {
                     'document_metrics': enhanced['activity']['document_metrics'],
+                    'knowledge_graph': enhanced['activity']['knowledge_graph'],
                     'calculated_at': datetime.now(timezone.utc).isoformat()
                 }
                 

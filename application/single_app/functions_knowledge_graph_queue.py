@@ -16,10 +16,15 @@ from datetime import datetime, timezone
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 
 from config import (
+    AUDIO_EXTENSIONS,
     BASE_ALLOWED_EXTENSIONS,
     DOCUMENT_EXTENSIONS,
     EMAIL_EXTENSIONS,
+    IMAGE_EXTENSIONS,
     ONENOTE_EXTENSIONS,
+    SCHEMA_EXTENSIONS,
+    TABULAR_EXTENSIONS,
+    VIDEO_EXTENSIONS,
     VISIO_EXTENSIONS,
     cosmos_group_documents_container,
     cosmos_public_documents_container,
@@ -27,6 +32,7 @@ from config import (
 )
 from functions_appinsights import log_event
 from functions_knowledge_graph_settings import is_knowledge_graph_enabled_for_scope
+from functions_knowledge_graph_sources import REASON_TYPE_NOT_HELD
 from functions_knowledge_graph_store import (
     JOB_BACKFILL_SCOPE,
     JOB_BUILD_VERSION,
@@ -52,10 +58,10 @@ GRAPH_STATUS_EXTRACTED = "extracted"
 GRAPH_STATUS_IN_GRAPH = "in_graph"
 GRAPH_STATUS_FAILED = "failed"
 
-# Text documents. Tabular files (#2244) and images, audio, video and schemas (#2243) are not
-# built yet, and a file type nobody has added here is left out rather than guessed at.
+# A file type nobody has added here is left out rather than guessed at.
 GRAPH_DOCUMENT_EXTENSIONS = frozenset(
     BASE_ALLOWED_EXTENSIONS | DOCUMENT_EXTENSIONS | EMAIL_EXTENSIONS | ONENOTE_EXTENSIONS | VISIO_EXTENSIONS
+    | IMAGE_EXTENSIONS | AUDIO_EXTENSIONS | VIDEO_EXTENSIONS | SCHEMA_EXTENSIONS | TABULAR_EXTENSIONS
 )
 
 # Document fields that become part of the graph without a model call.
@@ -78,9 +84,18 @@ def get_document_container(scope_type):
     return _DOCUMENT_CONTAINERS[scope_type]
 
 
+def _extension(file_name):
+    return os.path.splitext(str(file_name or ""))[1].lower().lstrip(".")
+
+
 def is_graph_document_type(file_name):
     """Whether the graph can hold this file's content today."""
-    return os.path.splitext(str(file_name or ""))[1].lower().lstrip(".") in GRAPH_DOCUMENT_EXTENSIONS
+    return _extension(file_name) in GRAPH_DOCUMENT_EXTENSIONS
+
+
+def is_graph_tabular_type(file_name):
+    """Whether the file is read as tables (``functions_knowledge_graph_tabular_jobs``), not as text."""
+    return _extension(file_name) in TABULAR_EXTENSIONS
 
 
 def get_document_scope(document):
@@ -94,14 +109,16 @@ def get_document_scope(document):
     return None, None
 
 
-def set_document_graph_status(scope_type, document_id, status, *, error=None, **fields):
+def set_document_graph_status(scope_type, document_id, status, *, error=None, reason=None, **fields):
     """Write a document's ``graph_*`` fields and nothing else. Returns False when it is gone.
+
+    ``reason`` says why a file is not included; like ``error``, any other status clears it.
 
     A patch, not ``update_document``: that moves ``last_updated``, which retention counts from,
     and rewrites the whole record.
     """
     values = {
-        "graph_status": status, "graph_error": error,
+        "graph_status": status, "graph_error": error, "graph_reason": reason,
         "graph_updated_at": datetime.now(timezone.utc).isoformat(), **fields,
     }
     try:
@@ -112,6 +129,13 @@ def set_document_graph_status(scope_type, document_id, status, *, error=None, **
     except CosmosResourceNotFoundError:
         return False
     return True
+
+
+def mark_document_not_held(scope_type, document_id, reason=REASON_TYPE_NOT_HELD):
+    """``graph_version`` goes too: the next build would otherwise write the status again, without the reason."""
+    set_document_graph_status(
+        scope_type, document_id, GRAPH_STATUS_NOT_INCLUDED, reason=reason, graph_version=None,
+    )
 
 
 def _never_fails(function):
@@ -159,7 +183,7 @@ def notify_document_ready(document_id, user_id, *, file_name, group_id=None, pub
     if is_graph_document_type(file_name):
         queue_document_extraction(scope_type, scope_id, document_id, requested_by=user_id)
         return
-    set_document_graph_status(scope_type, document_id, GRAPH_STATUS_NOT_INCLUDED)
+    mark_document_not_held(scope_type, document_id)
     # A new revision may have replaced one that is in the graph.
     queue_graph_build(build_knowledge_graph_scope_key(scope_type, scope_id), requested_by=user_id)
 
@@ -275,8 +299,9 @@ __all__ = [
     "BUILD_DELAY_SECONDS", "GRAPH_DOCUMENT_EXTENSIONS", "GRAPH_METADATA_FIELDS",
     "GRAPH_STATUS_EXTRACTED", "GRAPH_STATUS_EXTRACTING", "GRAPH_STATUS_FAILED", "GRAPH_STATUS_IN_GRAPH",
     "GRAPH_STATUS_NOT_INCLUDED", "GRAPH_STATUS_QUEUED",
-    "get_document_container", "get_document_scope", "is_graph_document_type", "notify_conversation_deleted",
-    "notify_conversation_text_removed", "notify_document_deleted",
-    "notify_document_metadata_changed", "notify_document_ready", "notify_memory_deleted",
-    "notify_scope_enabled", "notify_sources_changed", "queue_document_extraction", "queue_graph_build", "queue_source_scan", "set_document_graph_status",
+    "get_document_container", "get_document_scope", "is_graph_document_type", "is_graph_tabular_type",
+    "mark_document_not_held", "notify_conversation_deleted", "notify_conversation_text_removed",
+    "notify_document_deleted", "notify_document_metadata_changed", "notify_document_ready",
+    "notify_memory_deleted", "notify_scope_enabled", "notify_sources_changed", "queue_document_extraction",
+    "queue_graph_build", "queue_source_scan", "set_document_graph_status",
 ]

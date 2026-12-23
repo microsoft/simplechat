@@ -3,7 +3,7 @@
 // version everyone is reading. The same section serves personal, group and public workspaces; only
 // the scope and what the caller may see differ.
 
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { Network } from 'lucide-react';
@@ -29,7 +29,6 @@ const TABS = [
 ] as const;
 type TabId = typeof TABS[number]['id'];
 
-const BUILD_REFRESH_MS = 30_000;
 const NO_TYPES: string[] = [];
 
 export interface KnowledgeGraphSectionProps {
@@ -93,7 +92,9 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
                     <EmptyState icon={<Network size={28} />} title="Nothing published yet"
                         description={status.building_version !== null
                             ? 'The first version is being built. It appears here as soon as it is ready.'
-                            : "The graph appears here once this workspace's files have been read."} />
+                            : status.status === 'failed'
+                                ? "The last build failed, so there is no graph yet. A new one starts when a file changes."
+                                : "The graph appears here once this workspace's files have been read."} />
                 ) : tab === 'graph' ? (
                     <GraphViewTab client={client} explorer={explorer} schemaTypes={entityTypes} documentHref={documentHref} />
                 ) : (
@@ -113,12 +114,6 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
 export function KnowledgeGraphSection({ scopeType, scopeId, canSeeVersions, documentHref }: KnowledgeGraphSectionProps) {
     const client = useMemo(() => resolveKnowledgeGraphClient({ type: scopeType, id: scopeId }), [scopeType, scopeId]);
     const { data: status, loading, error, retry } = useKnowledgeGraphStatus(client);
-    const building = status?.building_version != null;
-    useEffect(() => {
-        if (!building) return;
-        const timer = window.setInterval(() => { if (document.visibilityState === 'visible') retry(); }, BUILD_REFRESH_MS);
-        return () => window.clearInterval(timer);
-    }, [building, retry]);
     return (
         <div data-testid="knowledge-graph-section" className="flex min-h-0 flex-1 flex-col gap-3">
             <SectionIntro title="Knowledge graph"

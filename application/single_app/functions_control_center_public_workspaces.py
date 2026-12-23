@@ -105,6 +105,7 @@ def workspace_row(workspace):
         "status": status if status in WORKSPACE_STATUSES else "inactive",
         "members": len(members),
         "documents": (metrics.get("document_metrics") or {}).get("total_documents"),
+        "knowledge_graph_size": (metrics.get("document_metrics") or {}).get("knowledge_graph_size"),
         "tokens": (metrics.get("token_metrics") or {}).get("total_tokens"),
         "created_at": workspace.get("createdDate"),
         "last_activity": metrics.get("last_activity"),

@@ -138,7 +138,7 @@ export interface GroupStatsPayload {
     storageUsed: number;
     totalTokens: number;
     totalMembers: number;
-    storage: { ai_search_size: number; storage_account_size: number };
+    storage: { ai_search_size: number; storage_account_size: number; knowledge_graph_size: number };
     documentActivity: { labels: string[]; uploads: number[]; deletes: number[] };
     tokenUsage: { labels: string[]; data: number[] };
     dateRange: string[];
@@ -338,7 +338,7 @@ function normalizeStats(value: unknown, malformed: string): GroupStatsPayload {
         typeof stats.totalDocuments !== 'number' || typeof stats.storageUsed !== 'number'
         || typeof stats.totalTokens !== 'number' || typeof stats.totalMembers !== 'number'
         || !isRecord(storage) || typeof storage.ai_search_size !== 'number'
-        || typeof storage.storage_account_size !== 'number'
+        || typeof storage.storage_account_size !== 'number' || typeof storage.knowledge_graph_size !== 'number'
         || !isRecord(documentActivity) || !stringArray(documentActivity.labels)
         || !numberArray(documentActivity.uploads) || !numberArray(documentActivity.deletes)
         || !isRecord(tokenUsage) || !stringArray(tokenUsage.labels) || !numberArray(tokenUsage.data)

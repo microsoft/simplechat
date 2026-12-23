@@ -67,8 +67,8 @@ def test_trend_fields_match_the_route():
     assert "data?.documents?.uploads" in tab, "The tab must read documents.uploads"
     assert "data?.documents?.deletes" in tab, "The tab must read documents.deletes"
 
-    # Storage is a two-key object, and the keys are snake_case unlike the rest of the payload.
-    for key in ("ai_search_size", "storage_account_size"):
+    # Storage is a three-key object, and the keys are snake_case unlike the rest of the payload.
+    for key in ("ai_search_size", "storage_account_size", "knowledge_graph_size"):
         assert f'"{key}"' in profile, f"The storage payload no longer returns {key}"
         assert key in stats_lib, f"The stats client no longer reads {key}"
 
@@ -170,6 +170,7 @@ def test_lifetime_totals_read_the_cached_metrics_block():
         "total_documents",
         "ai_search_size",
         "storage_account_size",
+        "knowledge_graph_size",
     ):
         assert f"'{field}'" in producer, f"The cached metrics block no longer has {field}"
         assert field in stats_lib, f"The stats client no longer reads {field}"

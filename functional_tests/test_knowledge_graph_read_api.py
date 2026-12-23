@@ -197,10 +197,11 @@ def test_every_route_returns_the_contract_shape(world):
     publish(world)
     status = world.get("group/g-1/status")
     updated_at, size_bytes = status.pop("updated_at"), status.pop("size_bytes")
-    assert updated_at and size_bytes > 0
+    published_at = status.pop("published_at")
+    assert updated_at and published_at and size_bytes > 0
     assert status == {
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
-        "build": None,
+        "build": None, "status": "ready",
         "sources": [
             {"source_type": name, "included": True, "count": 0} for name in ("conversation", "generated_file", "prompt", "agent")
         ],
@@ -394,7 +395,7 @@ def test_a_graph_that_is_turned_off_answers_only_status(world, switch_off):
         world.settings["knowledge_graph_require_workspace_assignment"] = True
     assert world.get("group/g-1/status") == {
         "enabled": False, "published_version": None, "building_version": None, "node_count": 0, "edge_count": 0,
-        "size_bytes": 0, "updated_at": None, "build": None, "sources": [],
+        "size_bytes": 0, "updated_at": None, "build": None, "sources": [], "status": None, "published_at": None,
     }
     for path in ("schema", "nodes", "nodes/ada", "nodes/ada/neighborhood", "edges", "versions"):
         world.get(f"group/g-1/{path}", status=403)
@@ -452,12 +453,21 @@ def test_reads_stay_on_the_published_version_while_the_next_one_builds(world):
         "revision": 0, "entity_types": [], "relationship_types": [], "origin": None,
     }
     publish(world)
+    store.queue_graph_job("group:g-1", store.JOB_EXTRACT_SOURCE, source_id="doc-1", source_type="document")
+    assert world.get("group/g-1/status")["status"] == "queued"
+    store.delete_graph_job("group:g-1", store.JOB_EXTRACT_SOURCE, "doc-1")
+    # A build runs in its job, and a number left behind without one is not a build.
+    store.create_version("group:g-1")
+    assert world.get("group/g-1/status")["building_version"] is None
+    store.delete_version("group:g-1:v2")
+    store.queue_graph_job("group:g-1", store.JOB_BUILD_VERSION)
     build = store.create_version("group:g-1")
     store.write_graph_elements(build["id"], [node("new")])
     progress = {"total_documents": 4, "completed_documents": 1, "failed_documents": 0}
     store._update_workspace_state("group:g-1", lambda state: state.update(build={**progress, "note": "internal"}))
     status = world.get("group/g-1/status", user=MEMBER)
     assert (status["published_version"], status["building_version"], status["build"]) == (1, 2, progress)
+    assert status["status"] == "building"
     assert "new" not in [item["id"] for item in world.get("group/g-1/nodes")["items"]]
     store.publish_version("group:g-1", 2)
     status = world.get("group/g-1/status")

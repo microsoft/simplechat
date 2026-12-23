@@ -699,7 +699,7 @@ class KnowledgeGraphMeasureService:
         scope = report["scope"]
         return self.load_units(
             document["id"], scope_type=scope["scope_type"], scope_id=scope["scope_id"],
-            user_id=report["started_by"],
+            user_id=report["started_by"], file_name=document.get("file_name"),
         )
 
     def _identity(self, report):
