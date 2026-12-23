@@ -54,10 +54,12 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from requests.exceptions import ConnectionError as RequestsConnectionError, Timeout as RequestsTimeout
 from werkzeug.exceptions import HTTPException
 
+from functions_workspace_artifacts import is_artifact_document
 from content_screening import contracts as screening_contracts
 from content_screening.contracts import (
     SCREENING_FIELD,
     DocumentHeldError,
+    DocumentNotAFileError,
     ScreeningConflictError,
     ScreeningError,
     ScreeningValidationError,
@@ -113,6 +115,8 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     # recomputed from the stored origin, plus an access-checked origin_summary that only
     # a single-document detail read attaches after projection.
     "origin", "origin_kind", "origin_summary",
+    # Bookkeeping for a map's copy and summary. It names scopes and people a reader may not know.
+    "artifact_copy", "artifact_synced", "artifact_refresh_after",
 })
 # A pending generated artifact stays held, but the group review surface still
 # needs to say who requested it. Both allow-lists must name the same fields.
@@ -1259,6 +1263,8 @@ def reject_screening_fields(payload):
 
 
 def _active_blob_reference(document):
+    if is_artifact_document(document):
+        raise DocumentNotAFileError()
     if _screened(document):
         marker = document.get(SCREENING_FIELD) or {}
         active_blob = marker.get("active_blob")

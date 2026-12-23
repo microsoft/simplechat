@@ -700,7 +700,7 @@ function buildFolderDocumentsTable(docs) {
                             <i class="bi bi-pencil-fill me-2"></i>Edit Metadata
                         </a></li>`;
 
-            if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
+            if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
                 actionsDropdown += `
                         <li><a class="dropdown-item" href="#" onclick="window.onExtractMetadata('${docId}', event); return false;">
                             <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -755,9 +755,9 @@ function buildFolderDocumentsTable(docs) {
         html += `
             <tr>
                 <td class="align-middle">${firstColHtml}</td>
-                <td class="align-middle" title="${escapeHtml(doc.file_name || '')}">${getDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || '')}</td>
+                <td class="align-middle" title="${escapeHtml(doc.file_name || '')}">${getDocumentSyncBadgeHtml(doc, true)}${window.WorkspaceArtifacts?.iconHtml(doc) || ''}${escapeHtml(doc.file_name || '')}</td>
                 <td class="align-middle" title="${escapeHtml(doc.title || '')}">${escapeHtml(doc.title || 'N/A')}</td>
-                <td class="align-middle">${chatButton}${actionsDropdown}</td>
+                <td class="align-middle">${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, "personal") || '' : ''}${chatButton}${actionsDropdown}</td>
             </tr>`;
     });
 

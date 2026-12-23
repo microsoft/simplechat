@@ -12,6 +12,7 @@ from urllib.parse import quote
 import uuid
 
 from config import cosmos_group_documents_container, cosmos_groups_container
+from functions_workspace_artifacts import ArtifactOperationError, apply_system_tags, is_system_tag
 from content_screening.access import assert_document_available
 from content_screening.contracts import SCREENING_FIELD, ScreeningError
 from content_screening.document_scans import prepare_document_upload
@@ -149,6 +150,8 @@ def group_operation_error(error, operation, *, document_id=None, group_id=None):
         payload, status = dict(error.payload), error.code
     elif isinstance(error, GroupDocumentReadError):
         payload, status = {"error": error.description}, error.code
+    elif isinstance(error, ArtifactOperationError):
+        payload, status = {"error": error.public_message, "error_code": error.code}, error.status_code
     elif isinstance(error, ScreeningError):
         payload, status = {"error": error.code, "message": error.public_message}, error.status_code
     elif isinstance(error, PermissionError):
@@ -330,6 +333,7 @@ def tag_group_documents(user_id, group_id, payload):
                 updated_tags = [tag for tag in current_tags if normalize_tag(tag) not in tags]
             else:
                 updated_tags = tags
+            updated_tags = apply_system_tags(document, updated_tags)
             receipt = update_group_document_metadata(
                 user_id, group_id, document_id, {"tags": updated_tags}, operation="tag_documents",
                 ensure_definitions=False,
@@ -382,15 +386,22 @@ def change_group_document_tag(user_id, group_id, tag_name, payload=None, *, dele
     group, _role, _settings = require_group_document_management_context(user_id, group_id, "manage_tags")
     definitions = group.get("tag_definitions") or {}
     old_keys = _definition_keys(definitions, old_name)
+    system_documents_kept = 0
     documents = _current_owned_documents(group_id)
     targets = [
         document for document in documents if old_name in [normalize_tag(tag) for tag in document.get("tags") or []]
     ]
-    if not old_keys and not targets:
+    if delete or new_name != old_name:
+        # A tag the server put on a map stays there; the rename or delete covers people's own tags.
+        system_documents_kept = sum(is_system_tag(document, old_name) for document in targets)
+        targets = [document for document in targets if not is_system_tag(document, old_name)]
+    if not old_keys and not targets and not system_documents_kept:
         raise GroupDocumentOperationError("Tag not found.", 404)
     old_definition = deepcopy(definitions[old_keys[0]]) if old_keys and isinstance(definitions[old_keys[0]], dict) else _new_tag_definition(old_name)
     old_definition["color"] = get_safe_tag_color(old_definition.get("color"), old_name)
     result = {"message": "Group tag updated.", "documents_updated": 0, "success": [], "errors": [], "vocabulary_retained": False}
+    if system_documents_kept:
+        result["system_documents_kept"] = system_documents_kept
     if not delete and new_name == old_name:
         definition = dict(old_definition)
         if "color" in payload:

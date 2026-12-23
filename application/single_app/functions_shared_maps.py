@@ -18,7 +18,7 @@ import logging
 import re
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Optional, Tuple
 from urllib.parse import quote
 
@@ -35,11 +35,23 @@ from functions_collaboration import (
 )
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
+from map_layer_contract import LAYER_ID_PATTERN, LayerContractError, normalize_layer, normalize_layer_changes
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 
 
 SHARED_MAP_CHANGE_RENDER_TYPE = "shared_map_change"
 SHARED_MAP_TILE_ROUTE_PREFIX = "/api/shared-maps/tiles"
+
+# How a person reached a map. The map server refuses every write that comes through a share or a job.
+VIA_CONVERSATION = "conversation"
+VIA_DOCUMENT = "document"
+VIA_SHARE = "share"
+VIA_SYSTEM = "system"
+# The first map server that knows ``via``, archives a map and can list every map. An older one refuses
+# an actor field it doesn't know, so anything but the conversation path is held back from it.
+ARTIFACT_SERVER_VERSION = (0, 3, 0)
+SERVER_VERSION_CACHE_SECONDS = 300
+SERVER_VERSION_RETRY_SECONDS = 30
 
 ACTOR_HEADER = "X-Map-Actor"
 # The roles that can add content to a group workspace can also add to the group's maps.
@@ -104,6 +116,9 @@ class MapActor:
     message_id: str = ""
     run_id: str = ""
     agent_name: str = ""
+    via: str = VIA_CONVERSATION
+    # The conversation the actor was resolved from, so callers don't read it again. Never sent.
+    conversation: Optional[Dict[str, Any]] = field(default=None, repr=False, compare=False)
 
     def header_payload(self, *, write: bool) -> Dict[str, Any]:
         payload: Dict[str, Any] = {
@@ -117,6 +132,8 @@ class MapActor:
             value = getattr(self, name)
             if value:
                 payload[name] = value
+        if self.via != VIA_CONVERSATION:
+            payload["via"] = self.via
         if self.agent_name:
             payload["agent"] = {"name": self.agent_name[:DISPLAY_NAME_MAX_LENGTH]}
         return payload
@@ -178,8 +195,14 @@ def resolve_map_actor(
         if not role:
             raise SharedMapError(404, "conversation_not_found", "Conversation not found.")
         scope, can_write = f"group:{group_id}", role in GROUP_WRITE_ROLES
-    else:
+    elif access.get("is_owner", True):
         scope, can_write = f"user:{user_id}", True
+    else:
+        # A shared personal conversation shows its owner's maps. The other people in it read them.
+        owner_user_id = str(access.get("owner_user_id") or "").strip()
+        if not owner_user_id:
+            raise SharedMapError(404, "conversation_not_found", "Conversation not found.")
+        scope, can_write = f"user:{owner_user_id}", False
 
     return MapActor(
         user_id=user_id,
@@ -190,6 +213,7 @@ def resolve_map_actor(
         message_id=str(message_id or "").strip(),
         run_id=str(run_id or "").strip(),
         agent_name=str(agent_name or "").strip(),
+        conversation=conversation,
     )
 
 
@@ -216,6 +240,32 @@ class _TokenSource:
 _DEFAULT_TOKENS = _TokenSource()
 
 
+class _ServerVersions:
+    """The version each map server last reported, kept briefly so an upgrade is noticed without a restart."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._versions: Dict[str, Tuple[Tuple[int, ...], float]] = {}
+
+    def get(self, base_url: str) -> Optional[Tuple[int, ...]]:
+        with self._lock:
+            known = self._versions.get(base_url)
+        return known[0] if known and known[1] > time.time() else None
+
+    def put(self, base_url: str, version: Tuple[int, ...]) -> None:
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= ARTIFACT_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        with self._lock:
+            self._versions[base_url] = (version, time.time() + keep)
+
+
+_SERVER_VERSIONS = _ServerVersions()
+
+
+def parse_server_version(value: Any) -> Tuple[int, ...]:
+    match = re.match(r"^(\d{1,6})\.(\d{1,6})\.(\d{1,6})", str(value or ""))
+    return tuple(int(part) for part in match.groups()) if match else (0, 0, 0)
+
+
 class MapServerClient:
     """Calls the shared map server for one actor. Every failure becomes a SharedMapError."""
 
@@ -225,13 +275,33 @@ class MapServerClient:
         *,
         token_source: Optional[_TokenSource] = None,
         session: Optional[Any] = None,
+        versions: Optional[_ServerVersions] = None,
     ):
+        self._versions = versions or _SERVER_VERSIONS
         self._base_url = config["url"]
         self._audience = config["audience"]
         self._tokens = token_source or _DEFAULT_TOKENS
         self._session = session or requests
 
+    def server_version(self) -> Tuple[int, ...]:
+        version = self._versions.get(self._base_url)
+        if version is None:
+            version = parse_server_version((self.request("GET", "/healthz", None) or {}).get("version"))
+            self._versions.put(self._base_url, version)
+        return version
+
+    def require_artifact_support(self) -> None:
+        """Refuse a call that an older map server would misread."""
+        if self.server_version() < ARTIFACT_SERVER_VERSION:
+            raise SharedMapError(
+                503,
+                "map_server_outdated",
+                "Maps can't be opened from Documents until an admin updates the shared map server.",
+            )
+
     def _headers(self, actor: Optional[MapActor], *, write: bool) -> Dict[str, str]:
+        if actor is not None and actor.via != VIA_CONVERSATION:
+            self.require_artifact_support()
         try:
             token = self._tokens.token(self._audience)
         except Exception as exc:
@@ -262,6 +332,9 @@ class MapServerClient:
 
     def _feature(self, feature_id: str) -> str:
         return self._segment(feature_id, FEATURE_ID_PATTERN, "invalid_feature_id", "Feature IDs look like F-0001.")
+
+    def _layer(self, layer_id: str) -> str:
+        return self._segment(layer_id, LAYER_ID_PATTERN, "invalid_layer_id", "Layer IDs look like L-0001.")
 
     @staticmethod
     def _error_from(response: Any) -> SharedMapError:
@@ -334,6 +407,27 @@ class MapServerClient:
     def get_map(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
         return self.request("GET", f"/v1/maps/{self._map(map_id)}", actor)
 
+    def list_all_maps(self, actor: MapActor, *, cursor: str = "", limit: int = 100) -> Dict[str, Any]:
+        """Maps of every scope, a page at a time. Only for a background job's actor."""
+        self.require_artifact_support()
+        return self.request("GET", "/v1/maps:all", actor, params={"cursor": cursor, "limit": limit})
+
+    def update_map(self, actor: MapActor, map_id: str, body: Dict[str, Any]) -> Dict[str, Any]:
+        return self.request("PATCH", f"/v1/maps/{self._map(map_id)}", actor, write=True, body=body)
+
+    def archive_map(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
+        """Stop a map for good. It stays readable, and archiving it again changes nothing."""
+        self.require_artifact_support()
+        return self.request("POST", f"/v1/maps/{self._map(map_id)}:archive", actor, write=True)
+
+    def list_features(
+        self, actor: MapActor, map_id: str, *, cursor: str = "", limit: int = 200, status: str = "active",
+    ) -> Dict[str, Any]:
+        return self.request(
+            "GET", f"/v1/maps/{self._map(map_id)}/features", actor,
+            params={"cursor": cursor, "limit": limit, "status": status},
+        )
+
     def link_conversation(self, actor: MapActor, map_id: str, conversation_id: str) -> Dict[str, Any]:
         return self.request(
             "POST", f"/v1/maps/{self._map(map_id)}/links", actor, write=True,
@@ -356,6 +450,34 @@ class MapServerClient:
         return self.request(
             "POST", f"/v1/maps/{self._map(map_id)}/features/{self._feature(feature_id)}:retract", actor,
             write=True, body=body,
+        )
+
+    # Imagery layers need map server 0.4.0. The layer is checked here as well, so one that breaks the contract is
+    # never sent.
+
+    def add_layer(self, actor: MapActor, map_id: str, layer: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            body = {"layer": normalize_layer(layer)}
+        except LayerContractError as exc:
+            raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+        return self.request("POST", f"/v1/maps/{self._map(map_id)}/layers", actor, write=True, body=body)
+
+    def list_layers(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
+        return self.request("GET", f"/v1/maps/{self._map(map_id)}/layers", actor)
+
+    def update_layer(self, actor: MapActor, map_id: str, layer_id: str, changes: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            body = {"changes": normalize_layer_changes(changes)}
+        except LayerContractError as exc:
+            raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+        return self.request(
+            "PATCH", f"/v1/maps/{self._map(map_id)}/layers/{self._layer(layer_id)}", actor, write=True, body=body,
+        )
+
+    def remove_layer(self, actor: MapActor, map_id: str, layer_id: str, reason: str) -> Dict[str, Any]:
+        return self.request(
+            "POST", f"/v1/maps/{self._map(map_id)}/layers/{self._layer(layer_id)}:remove", actor,
+            write=True, body={"reason": reason},
         )
 
     def list_changes(self, actor: MapActor, map_id: str, *, since_version: int = 0, limit: int = 100) -> Dict[str, Any]:

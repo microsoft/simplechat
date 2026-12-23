@@ -28,6 +28,7 @@ APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 from functions_native_document_inspection import has_retained_native_source, inspect_native_document  # noqa: E402
 from functions_native_audit import build_native_audit  # noqa: E402
 from native_document_evidence import (  # noqa: E402
@@ -58,6 +59,7 @@ def _load_payload_namespace(document, scope="personal", chunks=None):
         return chunks or []
 
     namespace = {
+        **workspace_artifact_names(),
         "PROVENANCE_FIELD": "provenance",
         "resolve_document_context": resolve_document_context,
         "assert_document_available": lambda doc, **kwargs: doc,

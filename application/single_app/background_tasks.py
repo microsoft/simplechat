@@ -42,6 +42,12 @@ from functions_data_management import check_due_data_management_jobs_once
 from functions_documents import process_due_document_search_metadata_syncs
 from functions_file_sync import check_due_file_sync_sources_once
 from functions_logging_timers import LOGGING_TIMERS, is_logging_turnoff_due
+from functions_map_artifact_jobs import (
+    map_server_supports_artifacts,
+    reconcile_map_records,
+    refresh_due_map_records,
+    run_due_map_copies,
+)
 from functions_keyvault_reminders import (
     KEY_VAULT_SECRET_REMINDER_LOCK_NAME,
     check_due_key_vault_secret_reminders_once,
@@ -83,6 +89,10 @@ from functions_workflow_runner import _get_workflow_runner_app, create_workflow_
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
 from functions_workflow_runtime import queue_durable_workflow_run
 from functions_workflow_runtime_worker import check_durable_workflows_once, resume_m365_durable_workflow_run
+
+
+MAP_ARTIFACT_LOOP_SECONDS = 30
+MAP_ARTIFACT_RECONCILE_SECONDS = 24 * 60 * 60
 
 
 def _get_lock_holder_id():
@@ -1024,6 +1034,52 @@ def run_document_search_metadata_sync_loop():
         time.sleep(60)
 
 
+def _run_with_task_lock(task_name, lease_seconds, operation, *, keep_lock=False):
+    """Run one job if no other worker holds its lease. ``keep_lock`` leaves the lease to expire, so it is also the interval."""
+    lock_document = acquire_distributed_task_lock(task_name, lease_seconds=lease_seconds)
+    if not lock_document:
+        return None
+    finished = False
+    try:
+        result = operation()
+        finished = True
+        return result
+    finally:
+        if not (finished and keep_lock):
+            release_distributed_task_lock(lock_document)
+
+
+def check_map_artifacts_once():
+    """Copy, summarize and list shared maps for Documents. Does nothing until the map server supports it."""
+    if not map_server_supports_artifacts():
+        return None
+    results = {
+        'copies': _run_with_task_lock('map_artifact_copies', 1800, run_due_map_copies),
+        'summaries': _run_with_task_lock('map_artifact_summaries', 900, refresh_due_map_records),
+        'reconciled': _run_with_task_lock(
+            'map_artifact_reconcile', MAP_ARTIFACT_RECONCILE_SECONDS, reconcile_map_records, keep_lock=True,
+        ),
+    }
+    if results['copies'] or (results['summaries'] or {}).get('due') or results['reconciled']:
+        log_event('[MAP_ARTIFACTS] Shared map records were updated.', extra=results, level=logging.INFO)
+    return results
+
+
+def run_map_artifact_loop():
+    """Keep shared maps in Documents current: their copies, search summaries and missing records."""
+    while True:
+        try:
+            check_map_artifacts_once()
+        except Exception as exc:
+            log_event(
+                '[MAP_ARTIFACTS] Updating shared map records failed.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        time.sleep(MAP_ARTIFACT_LOOP_SECONDS)
+
+
 def run_content_screening_release_cleanup_loop(app=None, *, sleep=time.sleep):
     """Run the one-time release cleanup until the settings record it, then stop.
 
@@ -1158,6 +1214,7 @@ def start_background_task_threads(app=None):
         ('Data Management scheduler background task started.', lambda: run_data_management_scheduler_loop(app=app)),
         ('Support export scheduler background task started.', lambda: run_support_export_scheduler_loop(app=app)),
         ('Document search metadata sync background task started.', run_document_search_metadata_sync_loop),
+        ('Shared map records background task started.', run_map_artifact_loop),
         ('Content screening scheduler background task started.', lambda: run_content_screening_scheduler_loop(app=app)),
         ('App maintenance background task started.', run_app_maintenance_loop),
         ('Key Vault secret reminder background task started.', run_key_vault_secret_reminder_loop),

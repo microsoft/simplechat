@@ -11,8 +11,10 @@
 
 import {
     Check,
+    Copy,
     Download,
     FileStack,
+    Map as MapIcon,
     MessageSquare,
     PanelRightClose,
     Pencil,
@@ -34,6 +36,7 @@ import {
     isDocumentOriginKind, originFallbackLabel, originSummaryText, uploadOriginText, usageEntryDetail,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
+import { canDuplicateMap, canViewMap, isArtifactDocument, isLockedTag, isMapDocument } from '../../lib/mapArtifacts';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import {
     commonTags,
@@ -151,6 +154,8 @@ export interface DocumentPaneActions {
     onSelectTag: (tag: string) => void;
     onRemoveTag: (documents: WorkspaceDocument[], tag: string) => void;
     onReview?: (document: WorkspaceDocument) => void;
+    onViewMap: (document: WorkspaceDocument) => void;
+    onDuplicate: (document: WorkspaceDocument) => void;
 }
 
 function ActionButtons({
@@ -158,13 +163,20 @@ function ActionButtons({
     availability,
     actions,
     selectionReason,
+    scope,
+    disabled,
 }: {
     documents: WorkspaceDocument[];
     availability: DocumentActionAvailability;
     actions: DocumentPaneActions;
+    scope: DocumentReadAdapter['scope'];
+    disabled: boolean;
     selectionReason: (document: WorkspaceDocument) => string | null;
 }) {
     const single = documents.length === 1 ? documents[0] : null;
+    // A map has no file, so the controls that need one aren't shown for it at all.
+    const onlyArtifacts = documents.every(isArtifactDocument);
+    const viewable = single && canViewMap(single);
     const review = single && actions.onReview && availability.canReview?.(single) ? (
         <GlassButton variant="subtle" size="sm" onClick={() => actions.onReview?.(single)}>
             <Share2 size={14} />Sharing and review
@@ -201,12 +213,18 @@ function ActionButtons({
         {blockedReason ? <p className="px-3 py-2.5 text-xs text-text-3">{blockedReason}</p> : null}
         <div className="flex flex-wrap gap-1.5 px-3 py-2.5">
             {review}
-            <GlassButton variant="primary" size="sm" disabled={!availability.chat || Boolean(blockedReason)} onClick={() => actions.onChat(documents)}>
+            {viewable ? (
+                <GlassButton variant="primary" size="sm" disabled={disabled} onClick={() => actions.onViewMap(single)}>
+                    <MapIcon size={14} />
+                    View
+                </GlassButton>
+            ) : null}
+            <GlassButton variant={viewable ? 'subtle' : 'primary'} size="sm" disabled={!availability.chat || Boolean(blockedReason)} onClick={() => actions.onChat(documents)}>
                 <MessageSquare size={14} />
                 Chat
             </GlassButton>
 
-            {availability.downloads ? (
+            {availability.downloads && !onlyArtifacts ? (
                 <GlassButton variant="subtle" size="sm" disabled={!availability.allows('download', documents)} onClick={() => actions.onDownload(documents)}>
                     <Download size={14} />
                     Download
@@ -230,7 +248,7 @@ function ActionButtons({
                 </GlassButton>
             ) : null}
 
-            {availability.extractMetadata ? (
+            {availability.extractMetadata && !onlyArtifacts ? (
                 <GlassButton
                     variant="subtle"
                     size="sm"
@@ -240,6 +258,14 @@ function ActionButtons({
                 >
                     <Sparkles size={14} />
                     Extract
+                </GlassButton>
+            ) : null}
+
+            {single && canDuplicateMap(scope, single) ? (
+                <GlassButton variant="subtle" size="sm" disabled={disabled} onClick={() => actions.onDuplicate(single)}
+                    title="Copy this map into your own documents, or this group's, to change it">
+                    <Copy size={14} />
+                    Duplicate
                 </GlassButton>
             ) : null}
 
@@ -559,6 +585,27 @@ function DocumentUsage({
     );
 }
 
+/** What a duplicated map was copied from, by name when this reader can open it. */
+function DocumentDerivedFrom({ sourceId, reader, enabled }: { sourceId: string; reader: DocumentReadAdapter; enabled: boolean }) {
+    const [title, setTitle] = useState('');
+    useEffect(() => {
+        setTitle('');
+        if (!enabled) return;
+        const controller = new AbortController();
+        void reader.detail(sourceId, controller.signal).then((source) => {
+            if (!controller.signal.aborted) setTitle(documentDisplayName(source).primary);
+        }).catch(() => {
+            // Deleted, or not shared with this reader: the copy still says it is one.
+        });
+        return () => controller.abort();
+    }, [sourceId, reader, enabled]);
+    return (
+        <ProvenancePart title="Duplicated from">
+            <p className="text-xs break-words text-text-2">{title || 'Another map'}</p>
+        </ProvenancePart>
+    );
+}
+
 export function DocumentDetailsPane({
     documents,
     availability,
@@ -658,6 +705,7 @@ export function DocumentDetailsPane({
                                         key={tag}
                                         name={tag}
                                         color={tagColors[tag]}
+                                        locked={isLockedTag(documents, tag)}
                                         onRemove={availability.allows('tag_documents', documents) ? () => actions.onRemoveTag(documents, tag) : undefined}
                                     />
                                 ))}
@@ -669,7 +717,7 @@ export function DocumentDetailsPane({
                         )}
                     </Section>
 
-                    {availability.reprocess ? <ReextractSection
+                    {availability.reprocess && !documents.every(isArtifactDocument) ? <ReextractSection
                         documents={documents}
                         enhancedEnabled={availability.enhancedExtraction}
                         onReextract={actions.onReextract}
@@ -684,6 +732,8 @@ export function DocumentDetailsPane({
                         availability={availability}
                         actions={actions}
                         selectionReason={selectionReason}
+                        scope={reader.scope}
+                        disabled={interactionDisabled || loading}
                     />
                 </div>
             </aside>
@@ -691,6 +741,8 @@ export function DocumentDetailsPane({
     }
 
     const document = documents[0];
+    const isMap = isMapDocument(document);
+    const derivedFrom = String(document.derived_from?.document_id ?? '');
     const available = !documentSelectionReason(document, reader.scope);
     const { primary, secondary } = documentDisplayName(document);
     const tags = normalizeTags(document.tags);
@@ -761,6 +813,7 @@ export function DocumentDetailsPane({
                                     key={tag}
                                     name={tag}
                                     color={tagColors[tag]}
+                                    locked={isLockedTag([document], tag)}
                                     onClick={() => actions.onSelectTag(tag)}
                                     onRemove={available && availability.allows('tag_documents', [document]) ? () => actions.onRemoveTag([document], tag) : undefined}
                                 />
@@ -771,7 +824,7 @@ export function DocumentDetailsPane({
                     )}
                 </Section>
 
-                <Section title="File">
+                <Section title={isMap ? 'Map' : 'File'}>
                     <dl>
                         {availability.classification && classification ? (
                             <Field label="Classification">
@@ -781,11 +834,15 @@ export function DocumentDetailsPane({
                                 />
                             </Field>
                         ) : null}
-                        <Field label="Size">{formatFileSize(document.file_size)}</Field>
-                        <Field label="Pages">{document.number_of_pages ?? '—'}</Field>
-                        <Field label="Version">{document.version ?? '—'}</Field>
-                        <Field label="Chunks">{document.num_chunks ?? '—'}</Field>
-                        <Field label="Uploaded">
+                        {isMap ? (
+                            <Field label="Kind">Live map. It changes as the assistant adds to it.</Field>
+                        ) : <>
+                            <Field label="Size">{formatFileSize(document.file_size)}</Field>
+                            <Field label="Pages">{document.number_of_pages ?? '—'}</Field>
+                            <Field label="Version">{document.version ?? '—'}</Field>
+                            <Field label="Chunks">{document.num_chunks ?? '—'}</Field>
+                        </>}
+                        <Field label={isMap ? 'Added' : 'Uploaded'}>
                             {formatAbsoluteDate(documentDate(document))}
                         </Field>
                         {currentExtraction ? (
@@ -817,7 +874,7 @@ export function DocumentDetailsPane({
                 ) : null}
 
                 {abstract ? (
-                    <Section title="Abstract">
+                    <Section title={isMap ? 'What it shows' : 'Abstract'}>
                         <p className="text-xs leading-relaxed text-text-2">{abstract}</p>
                     </Section>
                 ) : null}
@@ -833,6 +890,8 @@ export function DocumentDetailsPane({
                 <Section title="Provenance">
                     <DocumentOrigin key={`origin:${documentId(document)}`} document={document} reader={reader}
                         enabled={!interactionDisabled} />
+                    {derivedFrom ? <DocumentDerivedFrom key={`derived:${documentId(document)}`} sourceId={derivedFrom}
+                        reader={reader} enabled={!interactionDisabled} /> : null}
                     <DocumentUsage key={`usage:${documentId(document)}`} document={document} reader={reader}
                         enabled={!interactionDisabled} />
                     {isScreeningAvailable(document) ? (
@@ -849,9 +908,9 @@ export function DocumentDetailsPane({
                     ) : null}
                 </Section>
 
-                <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />
+                {isMap ? null : <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />}
 
-                {availability.reprocess ? <ReextractSection
+                {availability.reprocess && !isMap ? <ReextractSection
                     documents={[document]}
                     enhancedEnabled={availability.enhancedExtraction}
                     onReextract={actions.onReextract}
@@ -866,6 +925,8 @@ export function DocumentDetailsPane({
                     availability={availability}
                     actions={actions}
                     selectionReason={selectionReason}
+                    scope={reader.scope}
+                    disabled={interactionDisabled || loading}
                 />
             </div>
         </aside>

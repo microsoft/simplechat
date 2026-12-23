@@ -2,7 +2,7 @@
 # test_shared_map_server_integration.py
 """
 Functional test for SimpleChat's shared map source on the Azure Maps action.
-Version: 1.0.346
+Version: 1.0.368
 Implemented in: 1.0.75
 
 This test ensures that the Azure Maps action's shared map source works end to end against the real
@@ -14,16 +14,12 @@ browser-facing routes' security decorators, and that the V2 change cards and liv
 write action output as text, with their reading logic run in Node.
 """
 
-import contextlib
-import importlib.util
 import json
 import re
 import shutil
 import subprocess
 import sys
-import types
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -34,174 +30,16 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support import map_server_harness as harness  # noqa: E402
+from test_support.shared_map_harness import (  # noqa: E402
+    GROUP_CONVERSATION, MAP_SERVER_URL, PERSONAL_CONVERSATION, STATE, ClientSession, map_action, points, reset_state,
+    shared_map_modules,
+)
 
 IMPLEMENTED_IN = "1.0.75"
-MAP_SERVER_URL = "http://localhost"
-PERSONAL_CONVERSATION = "conv-personal"
-GROUP_CONVERSATION = "conv-group"
-
-# What the stubbed SimpleChat modules answer. Each test sets what it needs.
-STATE = {}
-
-
-def _reset_state():
-    STATE.clear()
-    STATE.update(
-        settings={
-            "enable_shared_map_server": True,
-            "shared_map_server_url": MAP_SERVER_URL,
-            "shared_map_server_audience": harness.AUDIENCE,
-        },
-        conversations={
-            PERSONAL_CONVERSATION: {"id": PERSONAL_CONVERSATION, "user_id": "user-1", "access": {}},
-            GROUP_CONVERSATION: {
-                "id": GROUP_CONVERSATION,
-                "members": ["user-1", "user-2", "user-3"],
-                "access": {"group_id": "team-1"},
-            },
-        },
-        roles={("team-1", "user-1"): "DocumentManager", ("team-1", "user-2"): "User"},
-        identity=("user-1", PERSONAL_CONVERSATION),
-    )
-
-
-class _Conversations:
-    def read_item(self, item, partition_key):
-        conversation = STATE["conversations"].get(item)
-        if conversation is None:
-            raise _cosmos_not_found()
-        from azure.cosmos._cosmos_responses import CosmosDict
-
-        # The installed SDK's own response type, as the real container returns it.
-        return CosmosDict(dict(conversation), response_headers={})
-
-
-def _cosmos_not_found():
-    from azure.cosmos.exceptions import CosmosResourceNotFoundError
-
-    return CosmosResourceNotFoundError(message="Not found")
-
-
-def _participation(user_id, conversation):
-    if conversation.get("user_id") == user_id or user_id in conversation.get("members", []):
-        return dict(conversation.get("access") or {})
-    raise PermissionError("not a participant")
-
-
-def _passthrough_decorator(*args, **kwargs):
-    def decorate(function):
-        return function
-
-    return decorate
-
-
-def _stub(name, **attributes):
-    module = types.ModuleType(name)
-    for key, value in attributes.items():
-        setattr(module, key, value)
-    return module
-
-
-@contextlib.contextmanager
-def _shared_map_modules():
-    """The real shared map modules, with SimpleChat's heavier dependencies stubbed, restored afterwards."""
-    stubs = {
-        "config": _stub("config", cosmos_conversations_container=_Conversations(), SECRET_KEY="functional-test-secret"),
-        "functions_appinsights": _stub("functions_appinsights", log_event=lambda *args, **kwargs: None),
-        "functions_collaboration": _stub(
-            "functions_collaboration",
-            build_conversation_participation_context=_participation,
-            get_collaboration_conversation_for_source=lambda conversation: None,
-            is_group_collaboration_conversation=lambda shared: False,
-        ),
-        "functions_group": _stub(
-            "functions_group",
-            find_group_by_id=lambda group_id: {"id": group_id},
-            get_user_role_in_group=lambda group, user_id: STATE["roles"].get((group["id"], user_id)),
-        ),
-        "functions_settings": _stub("functions_settings", get_settings=lambda: STATE["settings"]),
-        "functions_authentication": _stub(
-            "functions_authentication", get_current_user_id=lambda: None, get_current_user_info=lambda: {},
-        ),
-        "agent_execution_context": _stub(
-            "agent_execution_context",
-            current_agent_execution=lambda: SimpleNamespace(
-                identity=SimpleNamespace(user_id=STATE["identity"][0], conversation_id=STATE["identity"][1]),
-            ),
-        ),
-        "semantic_kernel": _stub("semantic_kernel"),
-        "semantic_kernel.functions": _stub("semantic_kernel.functions", kernel_function=_passthrough_decorator),
-        "semantic_kernel_plugins": _stub("semantic_kernel_plugins", __path__=[]),
-        "semantic_kernel_plugins.plugin_invocation_logger": _stub(
-            "semantic_kernel_plugins.plugin_invocation_logger", plugin_function_logger=_passthrough_decorator,
-        ),
-    }
-    loaded = ("shared_map_settings", "functions_shared_maps", "functions_shared_map_action")
-    saved = {name: sys.modules.get(name) for name in (*stubs, *loaded)}
-    try:
-        sys.modules.update(stubs)
-        modules = {}
-        for name in loaded:
-            spec = importlib.util.spec_from_file_location(name, APP_DIR / f"{name}.py")
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[name] = module
-            spec.loader.exec_module(module)
-            modules[name] = module
-        yield SimpleNamespace(**modules)
-    finally:
-        for name, module in saved.items():
-            if module is None:
-                sys.modules.pop(name, None)
-            else:
-                sys.modules[name] = module
-
-
-class _StaticTokens:
-    def token(self, audience):
-        return harness.make_token(audience=audience)
-
-
-class _TestClientSession:
-    """`requests`-style calls answered by the map server app in memory. Counts requests and feature batches."""
-
-    def __init__(self, client):
-        self._client = client
-        self.batches = 0
-        self.requests = 0
-
-    def request(self, method, url, *, headers=None, json=None, params=None, timeout=None, allow_redirects=False, stream=False):
-        self.requests += 1
-        if url.endswith("/features:batch"):
-            self.batches += 1
-        return self._client.request(method, url, headers=headers, json=json, params=params)
-
-
-def _action(modules, session):
-    class Action(modules.functions_shared_map_action.SharedMapActionFunctions):
-        manifest = {"name": "case_map", "display_name": "Case map"}
-
-    Action._shared_map_client_factory = staticmethod(
-        lambda config: modules.functions_shared_maps.MapServerClient(config, token_source=_StaticTokens(), session=session)
-    )
-    return Action()
-
-
-def _points(count, *, prefix="Stop"):
-    return [
-        {
-            "label": f"{prefix} {index}",
-            "longitude": -84.4 + index * 0.001,
-            "latitude": 33.7 + index * 0.001,
-            "category": "Vehicle" if index % 2 else "Lodging",
-            "source": {"system": "records", "record_id": f"{prefix.lower()}-{index}"},
-        }
-        for index in range(count)
-    ]
-
 
 def test_admin_settings_accept_only_safe_map_server_addresses():
     print("Testing shared map server settings validation...")
-    with _shared_map_modules() as modules:
+    with shared_map_modules() as modules:
         settings = modules.shared_map_settings
         assert settings.normalize_map_server_url("https://maps.example.com/") == "https://maps.example.com"
         assert settings.normalize_map_server_url("http://localhost:8080") == "http://localhost:8080"
@@ -212,7 +50,7 @@ def test_admin_settings_accept_only_safe_map_server_addresses():
         with pytest.raises(ValueError):
             settings.normalize_map_server_audience("api://map server")
 
-        _reset_state()
+        reset_state()
         shared = modules.functions_shared_maps
         assert shared.get_shared_map_server_config() == {"url": MAP_SERVER_URL, "audience": harness.AUDIENCE}
         assert shared.get_shared_map_server_config({**STATE["settings"], "enable_shared_map_server": False}) is None
@@ -225,8 +63,8 @@ def test_admin_settings_accept_only_safe_map_server_addresses():
 
 def test_map_scope_follows_the_conversation():
     print("Testing who a map call acts for...")
-    _reset_state()
-    with _shared_map_modules() as modules:
+    reset_state()
+    with shared_map_modules() as modules:
         resolve = modules.functions_shared_maps.resolve_map_actor
         SharedMapError = modules.functions_shared_maps.SharedMapError
 
@@ -250,11 +88,11 @@ def test_map_scope_follows_the_conversation():
 
 def test_action_builds_a_shared_map_against_the_map_server():
     print("Testing the shared map functions against the map server...")
-    _reset_state()
+    reset_state()
     # The app sets up its token validator and store on startup, which TestClient runs as a context manager.
-    with harness.make_client() as test_client, _shared_map_modules() as modules:
-        session = _TestClientSession(test_client)
-        action = _action(modules, session)
+    with harness.make_client() as test_client, shared_map_modules() as modules:
+        session = ClientSession(test_client)
+        action = map_action(modules, session)
         render_type = modules.functions_shared_maps.SHARED_MAP_CHANGE_RENDER_TYPE
 
         opened = action.open_map(title="Case 42", first_phase_name="Initial")
@@ -270,19 +108,19 @@ def test_action_builds_a_shared_map_against_the_map_server():
         reopened = action.open_map(title="Another")
         assert (reopened["map_id"], reopened["created"], "render_type" in reopened) == (map_id, False, False), reopened
 
-        added = action.add_to_map(features_json=json.dumps(_points(90)))
+        added = action.add_to_map(features_json=json.dumps(points(90)))
         assert added["success"] is True, added
         assert session.batches == 3, "90 features go in parts of 40"
         assert (added["shared_map"]["added"], len(added["shared_map"]["labels"])) == (90, 5)
         assert added["shared_map"]["phase"]["id"] == "P1"
         version_after_add = added["shared_map"]["version"]
 
-        repeated = action.add_to_map(features_json=json.dumps(_points(3)))
+        repeated = action.add_to_map(features_json=json.dumps(points(3)))
         assert (repeated["shared_map"]["added"], repeated["shared_map"]["skipped"]) == (0, 3), repeated
 
         phase = action.start_phase(name="Follow-up", description="What the second pass found")
         assert phase["shared_map"]["phase"]["id"] == "P2", phase
-        follow_up = action.add_to_map(locations_json=json.dumps(_points(2, prefix="Hotel")[:1]))
+        follow_up = action.add_to_map(locations_json=json.dumps(points(2, prefix="Hotel")[:1]))
         assert follow_up["shared_map"]["phase"]["id"] == "P2"
 
         summary = action.get_map_summary()
@@ -312,6 +150,28 @@ def test_action_builds_a_shared_map_against_the_map_server():
         with pytest.raises(errors):
             client.tile("../../v1/maps", 0, 0, 0)
         assert session.requests == requests_before
+        for call in (
+            lambda: client.update_layer(actor, map_id, "../changes", {"opacity": 0.5}),
+            lambda: client.remove_layer(actor, map_id, "F-0001", "x"),
+            lambda: client.add_layer(actor, map_id, {"title": "x", "url": "https://evil.example/{z}/{x}/{y}"}),
+            lambda: client.update_layer(actor, map_id, "L-0001", {"source": {}}),
+        ):
+            with pytest.raises(errors) as refused:
+                call()
+            assert refused.value.code in ("invalid_layer_id", "invalid_layer")
+        assert session.requests == requests_before
+
+        # A layer goes to the map server and comes back in the snapshot in the contract's form.
+        cases = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
+        layer = cases["accepted"][0]["layer"]
+        layer_id = client.add_layer(actor, map_id, layer)["layer"]["id"]
+        client.update_layer(actor, map_id, layer_id, {"opacity": 0.5})
+        assert [(item["id"], item["opacity"]) for item in client.list_layers(actor, map_id)["items"]] == [(layer_id, 0.5)]
+        shown_layer = client.snapshot(actor, map_id)["layers"][0]
+        assert {name: shown_layer[name] for name in layer} == {**layer, "opacity": 0.5}
+        client.remove_layer(actor, map_id, layer_id, "Cloudy")
+        assert client.snapshot(actor, map_id)["layers"] == []
+
         retracted = action.retract_map_feature(feature_id="../../admin", reason="x")
         assert (retracted["success"], retracted["error_type"]) == (False, "invalid_feature_id"), retracted
     print("Shared map functions passed!")
@@ -319,17 +179,17 @@ def test_action_builds_a_shared_map_against_the_map_server():
 
 def test_group_members_without_a_writing_role_only_read():
     print("Testing read-only group members...")
-    _reset_state()
-    with harness.make_client() as test_client, _shared_map_modules() as modules:
-        session = _TestClientSession(test_client)
+    reset_state()
+    with harness.make_client() as test_client, shared_map_modules() as modules:
+        session = ClientSession(test_client)
         STATE["identity"] = ("user-1", GROUP_CONVERSATION)
-        manager = _action(modules, session)
+        manager = map_action(modules, session)
         created = manager.open_map(title="Team map")
         assert created["success"] is True, created
 
         STATE["identity"] = ("user-2", GROUP_CONVERSATION)
-        member = _action(modules, session)
-        refused = member.add_to_map(features_json=json.dumps(_points(1)))
+        member = map_action(modules, session)
+        refused = member.add_to_map(features_json=json.dumps(points(1)))
         assert (refused["success"], refused["error_type"]) == (False, "read_only"), refused
         assert member.get_map_summary()["success"] is True
     print("Read-only group members passed!")
@@ -343,7 +203,7 @@ def test_routes_are_secured_and_registered():
     for block in re.finditer(r"@bp\.route\([^)]*\)\n((?:\s*@[^\n]+\n){3})", source):
         decorators = [line.strip() for line in block.group(1).strip().splitlines()]
         assert decorators == ["@swagger_route(security=get_auth_security())", "@login_required", "@user_required"], decorators
-    assert 'methods=["GET"]' in source and "POST" not in source, "the browser only reads shared maps"
+    assert 'methods=["GET"]' in source and "POST" not in source, "nothing in the shared map routes writes to a map"
     # The routes check IDs with the same patterns the map server client enforces on every URL it builds.
     for pattern in ("MAP_ID_PATTERN.fullmatch", "TILESET_PATTERN.fullmatch", "PHASES_PATTERN"):
         assert pattern in source, pattern
