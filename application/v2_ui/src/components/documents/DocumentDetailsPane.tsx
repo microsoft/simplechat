@@ -34,7 +34,6 @@ import {
     isDocumentOriginKind, originFallbackLabel, originSummaryText,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
-import { documentGraphStatusView } from '../../lib/knowledgeGraph';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import {
     commonTags,
@@ -58,6 +57,7 @@ import {
     DocumentIcon,
     DocumentStatusBadge,
     GraphStatusBadge,
+    useDocumentGraphStatus,
     TagChip,
 } from './documentPresentation';
 
@@ -585,7 +585,7 @@ export function DocumentDetailsPane({
     const document = documents[0];
     const available = !documentSelectionReason(document, reader.scope);
     const { primary, secondary } = documentDisplayName(document);
-    const graphStatus = documentGraphStatusView(document);
+    const graphStatus = useDocumentGraphStatus(document);
     const tags = normalizeTags(document.tags);
     const authors = available ? normalizeStringList(document.authors) : [];
     const keywords = available ? normalizeStringList(document.keywords) : [];

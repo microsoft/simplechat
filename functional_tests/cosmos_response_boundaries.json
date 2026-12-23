@@ -26,7 +26,7 @@
     "functional_tests/test_analyze_live_write_fences.py::test_user_turn_retry_association_is_conditional_and_actor_bound::point-seam-1": "65a265d658851ff14f6a4ec48ee5afb4e343c4c233304c782e8de396107c2234",
     "functional_tests/test_app_settings_embedding_write_guard.py::test_guard_covers_cas_and_shared_publication::point-seam-1": "35efd968dac1374a92b820c977f571811555f724a6daf8fc36f928be6302a8db",
     "functional_tests/test_content_screening_settings_api.py::ScreeningApiTests.setUp::point-seam-1": "dcd8f30e4c17496b859765de2df243c0b6c1c2eba66e5b5d20c424ed5b19bd36",
-    "functional_tests/test_control_center_group_writers.py::after_first_read::point-seam-1": "bbd4db92437dfe64b7d4554ee5e171dbe69271036427b44d1af6ca0032b29d4b",
+    "functional_tests/test_control_center_group_writers.py::after_first_read::point-seam-1": "90450f4b3edf3e4cd373090ff7258cb79119043bf05da6071a002f806cf8c85b",
     "functional_tests/test_document_analysis_work_recovery.py::test_lost_unit_completion_acknowledgement_resumes_the_committed_payload::point-seam-1": "95200f2a066f0aeb1dc0031f5adbb989e719e01fab3eaf538d69e89ede188327",
     "functional_tests/test_document_transform_sources.py::artifact_source::point-seam-1": "9eb201527904bec8d41f9919e8c3dc48c180942ef522059ebf6cb9d4160f1535",
     "functional_tests/test_document_transform_sources.py::artifact_source::point-seam-2": "17ffd862548b8baea1bd873987a11c3a7aa343a1a40b6a902fa86d27a511202c",
@@ -1335,7 +1335,7 @@
           "read_item"
         ],
         "kind": "seam",
-        "imports_sha256": "5ecf5d3efad2757da523c7f85ed5abc2be415e0fbdf240e56effff856a83eec7"
+        "imports_sha256": "f726a1067260d20093a41b243d63948b57fc2a2cd68e4f656989fb473b4e7ca7"
       },
       "classification": "explicit-compatibility",
       "contract": "Existing test-local point override/fault seam, not the normal shared Cosmos response default. Its containing test supplies the scenario and restores the override.",
@@ -6882,7 +6882,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "729f134ef8f677932a9806e061fcebdaeb726749bebc785ff85d9498fa32142b"
+        "imports_sha256": "de2b7229a47253db45b53ad7198bf8addfdcde32057b51933d96d2b9f22113f4"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -6898,7 +6898,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "b0be7393816a11d5bcaf8c60aa9bc0f8635618fcc8098c158bf8e21099442044"
+        "imports_sha256": "bc9b55ab34d595d42d5160526d9ffc0ada57e1d2c0d6d5e177170cf842002a4c"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -6914,7 +6914,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "b0be7393816a11d5bcaf8c60aa9bc0f8635618fcc8098c158bf8e21099442044"
+        "imports_sha256": "bc9b55ab34d595d42d5160526d9ffc0ada57e1d2c0d6d5e177170cf842002a4c"
       },
       "classification": "legacy-inline",
       "contract": "Unchanged inline Cosmos-shaped test container outside the migrated shared defaults. Its test-specific response behavior is an explicit staged-migration baseline, not blanket runtime SDK proof.",
@@ -8081,9 +8081,9 @@
     "functional_tests/test_v2_collaboration_visual_style_fix.py::_get_conversation_kind._PersonalContainer": "42a95d8d775aa56caef2af45d3dd5718c8173f0c40ee3a3f0039fe61f9f575d7",
     "functional_tests/test_v2_control_center_action.py::ReadOnlyContainer": "b3fc8c0e3b6613e42dda8ce6982e4bc3b657d9f9cb3e38548ce01276c0440efd",
     "functional_tests/test_v2_control_center_dashboard.py::GuardedContainer": "efd5bc89fad705f49de835b2fd734a1b293e5fb8c6fa7e06b34d00022938b7b2",
-    "functional_tests/test_v2_control_center_groups.py::InventoryGroups": "0122043eeed2aaaf30d0ceeaa49b20f5cbcfc675bea809a3ec3a4ef44ab9bf02",
-    "functional_tests/test_v2_control_center_public_workspaces.py::Activity": "53834ae0f934316d5a2cb15170ab10a566f0dbbf40ee32754663ea706058431f",
-    "functional_tests/test_v2_control_center_public_workspaces.py::WorkspaceQueries": "702976567ccf5633b3e28f5f13684ab4a8e9303b8e7fc7f92375b7d24421c568",
+    "functional_tests/test_v2_control_center_groups.py::InventoryGroups": "c77fa8f720cf628fe1c593030e03dfa290283b9392da7aa6db5180410f95f41a",
+    "functional_tests/test_v2_control_center_public_workspaces.py::Activity": "de6ce660b888a002886b133e882f27a0a9eb8aecbf1cd23e5ebed5a13962e294",
+    "functional_tests/test_v2_control_center_public_workspaces.py::WorkspaceQueries": "1667a10616d3d2eb36b2810af2cb37c3577627a84b773d88b662af22628f337e",
     "functional_tests/test_workflow_alert_acknowledgment.py::FakeContainer": "b5c41c4277956dceb248fd8acbf23cfda0f6a5973321f7d356bc7d05b4bb5b6b",
     "functional_tests/test_workflow_assist_dry_run_parity.py::test_a_store_outage_is_a_503_never_a_missing_workflow.Failing": "67078b330bc416001af83f5593c239854804ee654689ec60afa4e03b903ebc02",
     "functional_tests/test_workflow_assist_limits_runtime.py::LimitContainer": "4d3ac9d01d9ab958b435a2a048abbbdfe85bf99c8406996b34090eb480a8078e",
@@ -12825,7 +12825,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "eb5639bf4ed1cd12d049f6ef89393d4fa3e2ec8d4c72313bbfa717e2816b6859"
+        "module_sha256": "1c5504bf04d9cb5f7b0236fdaebdba8f939b402b76e13e635a5b8f89c43b28be"
       },
       "classification": "sdk-compatible",
       "contract": "load_group_inventory: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -12836,7 +12836,7 @@
     },
     "application/single_app/functions_control_center_metrics.py::enhance_group_with_activity": {
       "boundary": {
-        "sha256": "37b711cf15c05cf5c2f569182cfbc58c23d2c372e70c5d72bde5ef417c7489b6",
+        "sha256": "aed07c7cc9e413c5cba811e97268abaff95fd94be819050351ddb96181e4c14c",
         "points": [],
         "queries": [
           {
@@ -12871,20 +12871,21 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0877ff3fb37bec21ba12b214db747fc4c05ee920a35982e98f62e119815a7ad5"
+        "module_sha256": "3b3009bd2e253cf043765c02135da31da0822bd2e77b854ff093f1d785052f31"
       },
       "classification": "sdk-compatible",
-      "contract": "enhance_group_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Moved from route_backend_control_center.py at 1.0.256; its containers are now read as config.<name>, with the same reads, queries and writes.",
+      "contract": "enhance_group_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Moved from route_backend_control_center.py at 1.0.256; its containers are now read as config.<name>, with the same reads, queries and writes. Re-review at 1.0.409: the owner gained the knowledge graph storage figure, computed or read from the cache by functions_knowledge_graph_storage; its own Cosmos reads, queries and guarded write are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
-        "functional_tests/test_v2_control_center_activity_logs_routes.py"
+        "functional_tests/test_v2_control_center_activity_logs_routes.py",
+        "functional_tests/test_knowledge_graph_control_center_storage.py::test_group_refresh_caches_the_figure_and_the_cache_serves_it"
       ]
     },
     "application/single_app/functions_control_center_metrics.py::enhance_user_with_activity": {
       "boundary": {
-        "sha256": "b77e878b444b162051c946141afce4ae133001cb95667f071aaeaf0e64492bae",
+        "sha256": "2874f043c96dcc6932e3b33949be70f8dd28cc303326cb4e64a98b513368eb03",
         "points": [],
         "queries": [
           {
@@ -12944,15 +12945,16 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0877ff3fb37bec21ba12b214db747fc4c05ee920a35982e98f62e119815a7ad5"
+        "module_sha256": "3b3009bd2e253cf043765c02135da31da0822bd2e77b854ff093f1d785052f31"
       },
       "classification": "sdk-compatible",
-      "contract": "enhance_user_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Moved from route_backend_control_center.py at 1.0.256; its containers are now read as config.<name>, with the same reads, queries and writes.",
+      "contract": "enhance_user_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Moved from route_backend_control_center.py at 1.0.256; its containers are now read as config.<name>, with the same reads, queries and writes. Re-review at 1.0.409: the owner gained the knowledge graph storage figure, computed or read from the cache by functions_knowledge_graph_storage; its own Cosmos reads, queries and guarded write are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
         "functional_tests/test_runtime_usage_reporting_owner.py",
-        "functional_tests/test_v2_control_center_activity_logs_routes.py"
+        "functional_tests/test_v2_control_center_activity_logs_routes.py",
+        "functional_tests/test_knowledge_graph_control_center_storage.py::test_user_refresh_caches_the_figure"
       ]
     },
     "application/single_app/functions_control_center_public_workspaces.py::query_workspaces": {
@@ -12972,7 +12974,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "78a6ac31d53792c94dcce6108a0a38d7ff6fd4b0f330828c7a84e2f0be40ba20"
+        "module_sha256": "78133a794cbff3c53213b82f384626266ddb91a6262578ff94bebca4e0c1af86"
       },
       "classification": "sdk-compatible",
       "contract": "query_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -12993,7 +12995,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "78a6ac31d53792c94dcce6108a0a38d7ff6fd4b0f330828c7a84e2f0be40ba20"
+        "module_sha256": "78133a794cbff3c53213b82f384626266ddb91a6262578ff94bebca4e0c1af86"
       },
       "classification": "sdk-compatible",
       "contract": "query_workspaces.count: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -13014,7 +13016,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "78a6ac31d53792c94dcce6108a0a38d7ff6fd4b0f330828c7a84e2f0be40ba20"
+        "module_sha256": "78133a794cbff3c53213b82f384626266ddb91a6262578ff94bebca4e0c1af86"
       },
       "classification": "sdk-compatible",
       "contract": "select_workspace_ids: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -18501,7 +18503,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "17771f87e419b3db9bd88ac22db9217fe38c251fa83c384cd0dee8f445d963c2"
+        "module_sha256": "3303ede72a2fe16e6b29db5c5a8d950ee061c8feec3b31c41bd87c90cb37c908"
       },
       "classification": "sdk-compatible",
       "contract": "read_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -18522,7 +18524,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "17771f87e419b3db9bd88ac22db9217fe38c251fa83c384cd0dee8f445d963c2"
+        "module_sha256": "3303ede72a2fe16e6b29db5c5a8d950ee061c8feec3b31c41bd87c90cb37c908"
       },
       "classification": "sdk-compatible",
       "contract": "read_group_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -19067,7 +19069,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "89b513dfbb6afce34cc983432ca4a55e2b568d88575b301b55f048c4b344697d"
+        "module_sha256": "26797e3dd501fc1ed8f589ac337abc525c6c3469acf8bcc32b73592085c7fb60"
       },
       "classification": "sdk-compatible",
       "contract": "One parameterized query over a workspace's document records that selects only the fields deciding access, plus the file name and title. The rows are plain dictionaries that are read with .get, never changed or written back; only the id, file name and title are copied out. Any SDK error propagates, so a failed read is never an empty list of readable documents.",
@@ -19089,7 +19091,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "sdk-compatible",
       "contract": "Queries are parameterized and pinned to one partition key. Rows are plain dictionaries; every caller that returns an item passes it through _clean, which copies it and drops the Cosmos system fields, and scalar projections return ids or a count.",
@@ -19111,7 +19113,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "normalized-strict",
       "contract": "The point response is normalized with normalize_cosmos_document and keeps _etag for the conditional write in _update_item. A missing item becomes None; every other SDK error propagates.",
@@ -19138,7 +19140,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "response-unused",
       "contract": "Batches of at most 100 operations and the item byte limit in one partition. The SDK raises CosmosBatchOperationError when a batch is refused, so the returned operation list is not read.",
@@ -19165,7 +19167,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "normalized-strict",
       "contract": "The current item is read with its _etag and replaced only if unchanged; a missing item is created. A 409 or 412 rereads and applies the change again. The returned document is normalized by _clean before it leaves the module.",
@@ -19187,7 +19189,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "sdk-compatible",
       "contract": "One parameterized cross-partition COUNT whose single value is taken from the iterator, or 0 when it is empty. Only shown to administrators as progress.",
@@ -19208,7 +19210,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "sdk-compatible",
       "contract": "The created item passes through _clean, which copies it and drops the Cosmos system fields. When the id exists, the stored ontology is read and returned.",
@@ -19229,7 +19231,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "normalized-strict",
       "contract": "The create reserves the version number: a 409 moves on to the next number. The returned document is normalized by _clean, and the workspace state is written afterwards through _update_item. Reviewed at 1.0.352: the new record also starts with an empty document_ids list; nothing else about the write changed.",
@@ -19251,7 +19253,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "sdk-compatible",
       "contract": "The one query across workspaces. It is parameterized and limited; each row passes through _clean and is only a hint, because claim_graph_job reads and conditionally writes the job again.",
@@ -19278,13 +19280,35 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4fb992221cbaf516a35172cc400ac3bae964334fcd412d6af12f6e1bf83ef406"
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
       },
       "classification": "sdk-compatible",
       "contract": "Two fixed cross-partition queries that select named fields, each consumed once. A version is returned only when its workspace's state names it as published, so a stale published mark is left out. The rows are a hint for queueing: the index job reads the version again.",
       "tests": [
         "functional_tests/test_knowledge_graph_entity_index.py::test_only_the_version_readers_use_counts",
         "functional_tests/test_knowledge_graph_entity_index.py::test_only_graphs_in_use_are_counted_and_queued"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
+    "application/single_app/functions_knowledge_graph_store.py::measure_workspace_graph_storage": {
+      "boundary": {
+        "sha256": "0e2d180fa5c0428626350203ede01152ed3228b936fd160ed2b96f03edb23b75",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "cosmos_graph_extractions_container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "c058cae4ca58297e2856e542ae56f45d170c2612c1f7af2bc4a2820e68f968f8"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Reads one graph_versions partition through _query and copies each row with _clean before it is measured, so Cosmos system fields are not counted. Its own query sums size_bytes over a workspace's extractions across partitions and returns one number, or nothing, which counts as 0.",
+      "tests": [
+        "functional_tests/test_knowledge_graph_control_center_storage.py::test_every_stored_part_of_one_workspace_is_counted",
+        "functional_tests/test_knowledge_graph_control_center_storage.py::test_a_workspace_without_a_graph_costs_one_query"
       ],
       "evidence_scope": "owner-runtime"
     },
@@ -24780,7 +24804,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0acb8da162c6bb235ed058b3119f9b34d6e62b83cde230de1005d8ca9666caf6"
+        "module_sha256": "f518885c8e2f78895810a02bc59a54de5a804cb0a02358fc4f2b22db0876cb40"
       },
       "classification": "sdk-compatible",
       "contract": "read_public_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -24801,7 +24825,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0acb8da162c6bb235ed058b3119f9b34d6e62b83cde230de1005d8ca9666caf6"
+        "module_sha256": "f518885c8e2f78895810a02bc59a54de5a804cb0a02358fc4f2b22db0876cb40"
       },
       "classification": "sdk-compatible",
       "contract": "read_public_stats_rows: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair.",
@@ -31274,7 +31298,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "_control_center_count_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31297,7 +31321,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "_control_center_iter_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31325,7 +31349,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "_control_center_query_user_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31338,7 +31362,7 @@
     },
     "application/single_app/route_backend_control_center.py::enhance_public_workspace_with_activity": {
       "boundary": {
-        "sha256": "4664db35c0bcebad3d8aa624c0572cf01cd83f1b80e1e15396024207a1438f1b",
+        "sha256": "49d68d6d278e940b98d536a73fb69e3d3f1592b7bdd979f64bbccdba4f829273",
         "points": [],
         "queries": [
           {
@@ -31363,10 +31387,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
-      "contract": "enhance_public_workspace_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: the last-upload query was removed because its results were never read (last-day upload tracking had already been dropped). The four remaining document queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
+      "contract": "enhance_public_workspace_with_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: the last-upload query was removed because its results were never read (last-day upload tracking had already been dropped). The four remaining document queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.409: the owner gained the knowledge graph storage figure, computed or read from the cache by functions_knowledge_graph_storage; its own Cosmos reads, queries and guarded write are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -31386,7 +31410,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_activity_log_user_details: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31439,7 +31463,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_activity_trends_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31462,7 +31486,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_distinct_token_filter_values: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31485,7 +31509,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_group_name_map: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31513,7 +31537,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_group_token_totals: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31536,7 +31560,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_public_workspace_name_map: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31594,7 +31618,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_raw_activity_trends_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31617,7 +31641,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "get_raw_activity_trends_data.get_user_info: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31651,7 +31675,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_delete_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31691,7 +31715,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_delete_group: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31715,7 +31739,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_delete_public_workspace: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31740,7 +31764,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_delete_public_workspace_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31770,7 +31794,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_delete_user_documents: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31789,7 +31813,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_take_ownership: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31813,7 +31837,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center._execute_take_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31836,7 +31860,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center._execute_take_workspace_ownership._resolve_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31859,7 +31883,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "response-unused",
       "contract": "register_route_backend_control_center._execute_transfer_ownership: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31883,7 +31907,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center._execute_transfer_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31906,7 +31930,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center._execute_transfer_workspace_ownership._resolve_user: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31929,7 +31953,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center._update_group_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31957,7 +31981,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_add_group_member: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -31985,7 +32009,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_add_workspace_member: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32013,7 +32037,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_add_workspace_member_single: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32041,7 +32065,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_get_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32064,7 +32088,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_take_group_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32087,7 +32111,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_take_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32110,7 +32134,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_admin_transfer_group_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32139,7 +32163,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_bulk_public_workspace_action: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32162,7 +32186,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_control_center_public_workspaces: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32185,7 +32209,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_delete_group_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32208,7 +32232,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_delete_group_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32231,7 +32255,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_delete_public_workspace_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32254,7 +32278,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_delete_public_workspace_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32277,7 +32301,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_delete_user_documents_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32300,7 +32324,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_export_activity_logs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32328,7 +32352,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_activity_logs: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32361,7 +32385,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_all_groups: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32394,7 +32418,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_all_users: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32417,7 +32441,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_group_details_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32440,7 +32464,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_group_members_admin: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32463,7 +32487,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_public_workspace_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32486,7 +32510,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_public_workspace_details: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32519,7 +32543,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_public_workspace_members: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32552,7 +32576,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_get_token_filter_options: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: this owner's response gained the constant list of token sources. Its Cosmos queries and the way their plain rows are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32580,7 +32604,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_refresh_control_center_data: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32608,7 +32632,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_update_public_workspace_ownership: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32631,7 +32655,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_update_public_workspace_status: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32654,7 +32678,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_v2_control_center_dashboard_chat_readiness: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -32667,7 +32691,7 @@
     },
     "application/single_app/route_backend_control_center.py::register_route_backend_control_center.api_v2_control_center_group_detail": {
       "boundary": {
-        "sha256": "83e235ea1e198629c89936db011966c2a83ab8ecd75c2f64142d3d95a1682bec",
+        "sha256": "8f7bf7d5a96288914f6ed88ef3837f6cf7a60d67d237a2447d288aae2b2084d4",
         "points": [
           {
             "method": "read_item",
@@ -32683,10 +32707,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_group_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_group_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.409: the answer gained a knowledge_graph block from functions_knowledge_graph_storage, built from the record's metrics; the route's own reads and queries are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -32696,7 +32720,7 @@
     },
     "application/single_app/route_backend_control_center.py::register_route_backend_control_center.api_v2_control_center_public_workspace_detail": {
       "boundary": {
-        "sha256": "23bce2a2e6b0b5e978288e25ecb684b7e2a4f019780a955052da381795c84263",
+        "sha256": "ee4b89e919643a5842f3157f8fd8b13e3bea775464f71a3552679733c6545624",
         "points": [
           {
             "method": "read_item",
@@ -32722,10 +32746,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_public_workspace_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_public_workspace_detail: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.409: the answer gained a knowledge_graph block from functions_knowledge_graph_storage, built from the record's metrics; the route's own reads and queries are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -32735,7 +32759,7 @@
     },
     "application/single_app/route_backend_control_center.py::register_route_backend_control_center.api_v2_control_center_user_detail": {
       "boundary": {
-        "sha256": "11dff4696a7335b87709786771eaa6333d22b0d7ecd498dd3415a9763108e41a",
+        "sha256": "cd1e13e06e249659e90b542ddb76fbb7a2b659a3db37c3929cc8e8bb3ba084d0",
         "points": [],
         "queries": [
           {
@@ -32765,10 +32789,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_control_center.api_v2_control_center_user_detail: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
+      "contract": "register_route_backend_control_center.api_v2_control_center_user_detail: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.409: the answer gained a knowledge_graph block from functions_knowledge_graph_storage, built from the record's metrics; the route's own reads and queries are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain",
@@ -32788,7 +32812,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f733904c68cd73779a103f325ca924c77b0f0e941b79fb1b6b031357d0deec85"
+        "module_sha256": "fddfc3ecea06c4795a284054e97bfd110c8d21ffdd289db7fd3d17cfe625025f"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_control_center.api_v2_control_center_users_bulk_action: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Renewed module review: query results remain plain rows and point consumers use mapping operations; no strict boundary changed. Representative actual-owner SDK point/read and route/query regressions supplement the per-consumer review, not exhaustive branch coverage. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 0.261.489: the module change is the token filter options route returning the list of token sources, a constant; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint.",
@@ -34136,7 +34160,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "3f06a575e8399486d39a16c373ef20c10fb3c7ef21bdbbd4f046fc1c01303348"
+        "module_sha256": "236b8e91e8ce24ec3fbd3e9bbea9f1310c8c94b9040c6fac0194cdeb0645067b"
       },
       "classification": "sdk-compatible",
       "contract": "register_route_backend_groups.api_group_activity: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
@@ -34147,7 +34171,7 @@
     },
     "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_stats": {
       "boundary": {
-        "sha256": "588d93b9aa39400ff4bf53efc405ce70c31808339678e98f5dd04f1e2e6e2ccf",
+        "sha256": "bd14924fde16b79dfeb4847b3c40dcb723dd114e8e3852f375f11b3c9304becd",
         "points": [],
         "queries": [
           {
@@ -34172,13 +34196,13 @@
           }
         ],
         "batches": [],
-        "module_sha256": "3f06a575e8399486d39a16c373ef20c10fb3c7ef21bdbbd4f046fc1c01303348"
+        "module_sha256": "236b8e91e8ce24ec3fbd3e9bbea9f1310c8c94b9040c6fac0194cdeb0645067b"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_backend_groups.api_group_stats: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_backend_groups.api_group_stats: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.105: the module change only replaced exception text with fixed messages in other handlers; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.409: the answer gained knowledge_graph_size, one more number read from the cached metrics of the same group record. The route now has runtime evidence: the test runs it beside the native statistics.",
+      "evidence_scope": "owner-runtime",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+        "functional_tests/test_group_insights_apis.py::test_the_statistics_are_the_classic_figures_without_the_storage_limit"
       ]
     },
     "application/single_app/route_backend_m365.py::_workflow_binding_summary": {
@@ -34906,7 +34930,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0d16cc76b8f07e340a3b4aab2e70cc6f98c8ca6b43e4349fdda46a15c87923ae"
+        "module_sha256": "521b72cf486d2e882e47fbae65a7e37f7538491badecb899ac826b5af3e06af5"
       },
       "classification": "sdk-compatible",
       "contract": "The file-count route reads an SDK-compatible workspace mapping and consumes the scalar COUNT query result without document normalization. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
@@ -34927,7 +34951,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0d16cc76b8f07e340a3b4aab2e70cc6f98c8ca6b43e4349fdda46a15c87923ae"
+        "module_sha256": "521b72cf486d2e882e47fbae65a7e37f7538491badecb899ac826b5af3e06af5"
       },
       "classification": "sdk-compatible",
       "contract": "The activity route checks owner/admin fields on an SDK-compatible workspace mapping and serializes plain activity query rows. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
@@ -34938,7 +34962,7 @@
     },
     "application/single_app/route_backend_public_workspaces.py::register_route_backend_public_workspaces.api_public_workspace_stats": {
       "boundary": {
-        "sha256": "60a0e26eefba1d00fd55c091dd4b375a59f78cd7f5ef64e7dbef00d2c2403dcc",
+        "sha256": "2e3c75e8600c4c5ab9f33d83b655e7984294d985263b4260ea9d786cce028885",
         "points": [],
         "queries": [
           {
@@ -34963,10 +34987,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0d16cc76b8f07e340a3b4aab2e70cc6f98c8ca6b43e4349fdda46a15c87923ae"
+        "module_sha256": "521b72cf486d2e882e47fbae65a7e37f7538491badecb899ac826b5af3e06af5"
       },
       "classification": "sdk-compatible",
-      "contract": "Workspace statistics consume nested plain metrics from an SDK-compatible workspace mapping and aggregate plain timestamp/usage query projections into JSON-safe chart data. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
+      "contract": "Workspace statistics consume nested plain metrics from an SDK-compatible workspace mapping and aggregate plain timestamp/usage query projections into JSON-safe chart data. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.409: the answer gained knowledge_graph_size, one more number read from the cached metrics of the same workspace record.",
       "tests": [
         "functional_tests/test_graph_route_cosmos_response_contracts.py::test_public_stats_consume_sdk_workspace_and_plain_activity_projections"
       ],
@@ -34984,7 +35008,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0d16cc76b8f07e340a3b4aab2e70cc6f98c8ca6b43e4349fdda46a15c87923ae"
+        "module_sha256": "521b72cf486d2e882e47fbae65a7e37f7538491badecb899ac826b5af3e06af5"
       },
       "classification": "sdk-compatible",
       "contract": "Public workspace discovery projects id/name/description from plain SDK query rows; the Graph helper edits do not change this query consumer. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint.",
@@ -35724,7 +35748,7 @@
     },
     "application/single_app/route_frontend_profile.py::register_route_frontend_profile.get_user_activity_trends": {
       "boundary": {
-        "sha256": "a17ce8a02c0093e8e4661101d61925940228be61197fb8a68d05adbe01c4bcac",
+        "sha256": "4aaae35d8dd4a0a0568a0b179f61e5cc0bd3d98b5b2ffb3f8aa5a7e406dc6d09",
         "points": [],
         "queries": [
           {
@@ -35759,13 +35783,13 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5d84c046bd05008ee4c1f7ba99a6ff2b0c637d2fc2e0bff1f30850e8d4259745"
+        "module_sha256": "3e39b4d1381bac47c271c18d08c379e55690e795ce6e0adeca65bace3128e490"
       },
       "classification": "sdk-compatible",
-      "contract": "register_route_frontend_profile.get_user_activity_trends: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint.",
-      "evidence_scope": "sdk-api-and-source-review",
+      "contract": "register_route_frontend_profile.get_user_activity_trends: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.217: the boundary's own AST is unchanged; the module gained an explicit __all__ export list, which changed only the module fingerprint. Re-review at 1.0.409: the answer gained knowledge_graph_size, one more number read from the cached metrics of the same settings record. The route now has runtime evidence: the test runs it over plain activity rows.",
+      "evidence_scope": "owner-runtime",
       "tests": [
-        "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+        "functional_tests/test_stats_custom_window_cap.py::test_the_profile_route_reads_plain_rows_and_the_cached_storage_figures"
       ]
     },
     "application/single_app/route_frontend_workspace.py::register_route_frontend_workspace.workspace": {
@@ -36356,10 +36380,10 @@
     "application/single_app/functions_chat_content_review.py::recheck_chat_message": "0b879ecd2cf66b9a9e9538c0bddc27cd8c96193cc65772ec9f99cac0bd9a228e",
     "application/single_app/functions_chat_message_metadata.py::patch_message_metadata": "1ac4f68a384e77afa49a655e76e61b33779a8f68a46712c440ade40c0e544e04",
     "application/single_app/functions_control_center.py::execute_control_center_refresh": "ebaa3c1541d810b351529df7875be7397551716139e406d0e42a58b2f770ded6",
-    "application/single_app/functions_control_center_groups.py::load_group_inventory": "75ad863834ec9b6999fc2055c11cc313f00cd7eb7d43b113af4489f826af1e33",
-    "application/single_app/functions_control_center_public_workspaces.py::query_workspaces": "9392a9230ca0ce14a84ea87f6dccaea870fe49b39061db3be748eee4a150a9b0",
-    "application/single_app/functions_control_center_public_workspaces.py::query_workspaces.count": "bb2fa31a60018eeb97e3ccce9ad2285fa760cb9b063b579e5d13c09607d090e2",
-    "application/single_app/functions_control_center_public_workspaces.py::select_workspace_ids": "9f7469a1174dfd287e4fc67dd698b05874cbdad90564d61075e1c6e47a364a4c",
+    "application/single_app/functions_control_center_groups.py::load_group_inventory": "74a4bd7c7802974915cb281f513e2fa3133338455b4e8a76fda926921f4aee88",
+    "application/single_app/functions_control_center_public_workspaces.py::query_workspaces": "44c16d545c0f05b009d29ce8bc7757bab5f9579ff562840bd74f116b45e71bb4",
+    "application/single_app/functions_control_center_public_workspaces.py::query_workspaces.count": "da9bd73e2adb242235202e224c072c620690d4eefd3488eae6c23e0699d70c34",
+    "application/single_app/functions_control_center_public_workspaces.py::select_workspace_ids": "a95da2ebb519c4e1869a18f202136ee6a8130a904ebfa74fdbdf48fb950db265",
     "application/single_app/functions_conversation_metadata.py::_get_conversation_item_with_source": "ba4065647315e108baa1a01ea8781917ba9d483b79318fb6a824855b3090eeb7",
     "application/single_app/functions_conversation_metadata.py::get_user_info_by_id": "64e9490cf9c8aa64fb9e7ab0e7b6ccd5ef75f438edcc383bb85bfbff964f3d2f",
     "application/single_app/functions_conversation_unread.py::mark_conversation_unread_guarded": "54460724dbc0d56d2b77baf55db436d2443cdec8b7e4a19268ed7000f244ce06",
@@ -36453,8 +36477,8 @@
     "application/single_app/functions_group_document_projection_fence.py::_read_source": "ae4bd0b61fc18306196ce6c14c78f0f0b298b0c045fe6f0191f92bb170c56077",
     "application/single_app/functions_group_document_projection_fence.py::_replace_source": "d9023802bd07aa0edd1b55deac280eb5b4de4fc6ed47c3c5debd839ca2089be2",
     "application/single_app/functions_group_document_publication.py::decide_group_document_publication": "0a175bfb69a056d3e8d6d06a2d534f0cb2858ac86ca7a103e511540875104b55",
-    "application/single_app/functions_group_insights.py::read_group_activity": "05ae4171d2be71290d2986837627a588da62307e977e2e3884c59475ac72a2ce",
-    "application/single_app/functions_group_insights.py::read_group_stats_rows": "26971ceb4e786e4d01ddc04bbf2227b317cd707036ba97e6aff1a88b3fc9652a",
+    "application/single_app/functions_group_insights.py::read_group_activity": "1ff2a13e0dbab99490c359b139f7d5e8a74fa70f542f0aa406408b5d51a5de01",
+    "application/single_app/functions_group_insights.py::read_group_stats_rows": "5fc46bdae180c9e3af0e408461b411db35904d4892f4b54547919c6eb0ad9eac",
     "application/single_app/functions_image_messages.py::get_complete_image_content": "9a2e8a4368b5a6277111d63a9b71467c2d12eb510a077472689f3d58c43b9208",
     "application/single_app/functions_keyvault_reminders.py::list_key_vault_secret_reminders": "428216f6ea1a157e12e943fe49d7b8bc4bb3e10e72dd3adcf914dd04aa26affd",
     "application/single_app/functions_keyvault_reminders.py::mark_key_vault_secret_reminder_disabled": "f68553d9bd9e41f600ac17f2ae0bc3f51aa8b69361a02ecdede50ec7b3b136a3",
@@ -36488,8 +36512,8 @@
     "application/single_app/functions_public_document_management.py::_current_owned_documents": "6df1797be86be94a9352e7e002d8258d7cd70042c550560227acdb9167a02c3a",
     "application/single_app/functions_public_document_management.py::_patch_tag_definitions": "9985a97915b54e5e4a849121036079d16f5087eaec8eb2fea188c25c0d149c4a",
     "application/single_app/functions_public_document_publication.py::decide_public_document_publication": "696ce695b6a376b6c357a06faa00345fab8358fb6088d9520f512af3350116f6",
-    "application/single_app/functions_public_insights.py::read_public_activity": "3af20659c8da2a99e2432823c2bb59b694559c569ba84389336308ff1eaf9250",
-    "application/single_app/functions_public_insights.py::read_public_stats_rows": "b77aad80dbb748ac3e080de5b3df9e8047498449275340b3de1f287b3e33b217",
+    "application/single_app/functions_public_insights.py::read_public_activity": "47ee5cf18ab0995ea8437aecb1b4b72b8ebbda56a4be43462cc06c3e67af1281",
+    "application/single_app/functions_public_insights.py::read_public_stats_rows": "7518a15d92e8f919b91405f6a9d5272ec7fd08f41f7f34fe039e79d41da40b40",
     "application/single_app/functions_retention_policy.py::_delete_standard_conversation_for_retention": "7870493ee0702a51c860061d50c210f55ef3c664361763b8635b37f4b82b96a0",
     "application/single_app/functions_retention_policy.py::_get_existing_public_workspace_ids": "6328532decb8082a3de61d66bc9fe6a6e5a1ddc9e8066a94a17a500bb428970f",
     "application/single_app/functions_retention_policy.py::delete_aged_conversations": "f4aed2a9462d7add1f551987bfb583db5a9b00682295536c65571b81d4fec9af",
@@ -36538,8 +36562,7 @@
     "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_delete_group_tag": "f4da678c574343b98b5569af6eb3db19a41335331f0af2bae4b3a6b38699059a",
     "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_get_group_documents": "5a09f0f0a2d4799caffceb27f8105db9a3b336eca5842e79665308fbc54cc0e7",
     "application/single_app/route_backend_group_documents.py::register_route_backend_group_documents.api_update_group_tag": "a158b05e78cc01cef3306ee03892acd47d52eb77aea94beaa15e0133d18acb55",
-    "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_activity": "c609c6953e28a5b265671314cec9d0039a930f641004ae9363479bc3ed47afeb",
-    "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_stats": "8f5397174886fc074aa2faf697561b5adc43e163ee23b571369fa040d26608ac",
+    "application/single_app/route_backend_groups.py::register_route_backend_groups.api_group_activity": "c74d9a27255ac8214a61a61ddc119acb8bd57c62d1c88962159a1d9b92612013",
     "application/single_app/route_backend_safety.py::_count_other_user_violations": "94c46035a5817ba7bafc53865c8e5859728032688dd975b82e1035750192e06a",
     "application/single_app/route_backend_safety.py::_delete_safety_log": "84fe0cfe4ab33f89cfa2483f4258bccf4b15152d1dd373261e331bc196001f65",
     "application/single_app/route_backend_safety.py::register_route_backend_safety.apply_safety_review_update": "566025a1cc781189a456574186de74647ddffe80dcb68db826e0403aea606c6d",
@@ -36554,7 +36577,6 @@
     "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.get_message_metadata": "ba6205e4b1bb53409a11e250b6f59e0fa073ba9c5f2bb59bcf95cda0b107451a",
     "application/single_app/route_frontend_conversations.py::register_route_frontend_conversations.view_conversation": "c520b767c09c5315a0d5653a7752903c70ef50814a1e1dc0979fa8b3dff72774",
     "application/single_app/route_frontend_group_workspaces.py::register_route_frontend_group_workspaces.group_workspaces": "43d82d5d820225638ecd7f61ee44e5a1500db15b8d3e39aa64cbb6ca14413d76",
-    "application/single_app/route_frontend_profile.py::register_route_frontend_profile.get_user_activity_trends": "018b620ff179b2b662dc0bca32872a537489d86259a47be1495d3cc0c389ac13",
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore._persist": "2595233ff488438e5993813cab477550fb7dbb20b23332379108dd4502f91978",
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore.get_fact_item": "3e695e13b5a7cb967175bf4b6a144b7edb0f62692b2dca8be158e643c22e4f92",
     "application/single_app/semantic_kernel_fact_memory_store.py::FactMemoryStore.get_facts": "5ef151b85e7e27c2a15e059dbae1ee2ae2ee2a85fb15cfde070b48e3c9d4584d",

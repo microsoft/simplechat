@@ -38,6 +38,7 @@ import pytest
 
 from test_support.control_center_group_harness import control_center_group_environment
 from test_support.group_directory_harness import person
+from test_support.knowledge_graph_metrics_stub import GRAPH_SIZE
 
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -152,6 +153,7 @@ def test_a_forced_refresh_caches_the_metrics_on_the_current_copy(env):
     after = env.stored_group(GROUP)
     assert after["metrics"]["document_metrics"] == {
         "total_documents": 2, "ai_search_size": 8 * 22 * 1024, "storage_account_size": 0,
+        "knowledge_graph_size": GRAPH_SIZE,
     }
     assert after["metrics"]["calculated_at"]
     assert [entry["userId"] for entry in after["pendingUsers"]] == ["applicant-1"]

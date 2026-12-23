@@ -20,7 +20,7 @@ from ui_tests.fixtures.workspace_authoring import OWNER_ID, SPA_INDEX, Workspace
 
 DISABLED_STATUS = {
     "enabled": False, "published_version": None, "building_version": None, "node_count": 0,
-    "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None,
+    "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None, "status": None, "published_at": None,
 }
 ALLOWED_QUERY = {
     "status": set(), "schema": set(), "versions": set(), "node": set(),

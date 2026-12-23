@@ -19,6 +19,7 @@ from playwright.sync_api import Page, Route, expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
+from fixtures.control_center_graph import GRAPH_SIZE, expect_graph_overview, graph_overview
 from v2_notification_stubs import is_notification_count, notification_count_payload
 
 
@@ -40,6 +41,7 @@ def user_row():
         "total_logins": 4,
         "conversations": 9,
         "documents": 2,
+        "knowledge_graph_size": GRAPH_SIZE,
         "tokens": 120,
         "metrics_calculated_at": "2026-10-07T00:00:00Z",
     }
@@ -54,9 +56,13 @@ def user_detail():
             "total_logins": 4,
             "conversations": 9,
             "documents": 2,
+            "ai_search_size": 1024,
+            "storage_account_size": 2048,
+            "knowledge_graph_size": GRAPH_SIZE,
             "tokens": 120,
             "metrics_calculated_at": row["metrics_calculated_at"],
         },
+        "knowledge_graph": graph_overview(),
         "activity": [{
             "id": "activity-1",
             "activity_type": "user_login",
@@ -210,6 +216,7 @@ def test_user_detail_activity_reconciled_update_and_approval(users_ui):
 
     page.get_by_role("button", name="Open details for Ada Admin").click()
     expect(page.get_by_role("dialog", name="Ada Admin")).to_be_visible()
+    expect_graph_overview(page)
     page.get_by_role("tab", name="Activity").click()
     expect(page.get_by_text("user login", exact=True)).to_be_visible()
     expect(page.get_by_role("link", name="View all in Activity Logs")).to_have_attribute(

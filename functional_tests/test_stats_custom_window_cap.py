@@ -33,6 +33,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
+from collections import defaultdict
 
 from test_support.agent_delegation import APP_ROOT, module_stub
 from test_support.app_source import definitions as source_definitions
@@ -63,6 +64,7 @@ STATS_WINDOWS_DEFINITIONS = {
     "StatsDateRangeError",
     "_get_request_value", "_parse_date_value", "_normalize_days", "_format_display_date",
     "resolve_stats_time_window", "resolve_bounded_stats_time_window",
+    "timestamp_to_stats_date_key", "build_stats_date_series", "stats_window_response_payload",
 }
 
 
@@ -215,14 +217,15 @@ def _build_profile_route():
     return namespace
 
 
-def _call_profile(args):
+def _call_profile(args, container=None, **names):
     # The route imports ``cosmos_activity_logs_container`` from ``config`` before it
     # resolves the window; on the 400 path it never touches the container, so a stub
     # module carries the import without importing the real config.
     previous = sys.modules.get("config")
-    sys.modules["config"] = module_stub("config", cosmos_activity_logs_container=object())
+    sys.modules["config"] = module_stub("config", cosmos_activity_logs_container=container or object())
     try:
         namespace = _build_profile_route()
+        namespace.update(names)
         namespace["request"] = _Request(args)
         return namespace["get_user_activity_trends"]()
     finally:
@@ -240,6 +243,26 @@ def _call_profile(args):
 def test_the_profile_route_refuses_out_of_bounds_windows(query, message):
     payload, code = _call_profile(query)
     assert code == 400 and payload == {"error": message}
+
+
+def test_the_profile_route_reads_plain_rows_and_the_cached_storage_figures():
+    """Every storage figure comes from the cached metrics, graph storage as one of its own."""
+    queries = []
+
+    class ActivityLogs:
+        def query_items(self, query, **kwargs):
+            queries.append(query)
+            return iter([{"timestamp": "2026-01-01T12:00:00Z", "usage": {"total_tokens": 25}}])
+
+    sizes = {"ai_search_size": 1, "storage_account_size": 2, "knowledge_graph_size": 3}
+    payload, code = _call_profile(
+        {"start_date": "2026-01-01", "end_date": "2026-01-02"}, ActivityLogs(),
+        logging=logging, defaultdict=defaultdict, debug_print=lambda *args, **kwargs: None, log_event=lambda *args, **kwargs: None,
+        get_user_settings=lambda user_id: {"settings": {"metrics": {"document_metrics": {"total_documents": 9, **sizes}}}},
+    )
+    assert code == 200 and queries
+    assert payload["storage"] == sizes
+    assert payload["tokens"] == [{"date": "2026-01-01", "tokens": 25}, {"date": "2026-01-02", "tokens": 0}]
 
 
 def test_the_profile_route_uses_only_the_bounded_window():

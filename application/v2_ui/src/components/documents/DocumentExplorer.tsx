@@ -73,6 +73,8 @@ import {
     removeSavedView,
     upsertSavedView,
 } from '../../lib/documentSavedViews';
+import { isDocumentGraphStatusMoving } from '../../lib/knowledgeGraph';
+import { resolveKnowledgeGraphClient } from '../../lib/knowledgeGraphSource';
 import { workspaceAgreementScope } from '../../lib/userAgreement';
 import { useUserAgreementGate } from '../../lib/useUserAgreementGate';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
@@ -83,6 +85,7 @@ import { EmptyState, GlassButton, Skeleton } from '../ui/primitives';
 import { Modal } from '../ui/Modal';
 import { UserAgreementDialog } from '../ui/UserAgreementDialog';
 import { errorMessage } from '../workspace/useSectionResource';
+import { useKnowledgeGraphStatus } from '../knowledgeGraph/useKnowledgeGraph';
 import { ExplorerRail } from './ExplorerRail';
 import {
     ExplorerCommandBar,
@@ -92,6 +95,7 @@ import {
 } from './ExplorerCommandBar';
 import { DEFAULT_DOCUMENT_COLUMNS, DocumentTable } from './DocumentTable';
 import { DocumentTiles } from './DocumentTiles';
+import { KnowledgeGraphOffContext } from './documentPresentation';
 import { DocumentDetailsPane } from './DocumentDetailsPane';
 import { DocumentCollaborationDialog } from './DocumentCollaborationDialog';
 import { LegacyUpgradeBanner } from './LegacyUpgradeBanner';
@@ -106,6 +110,8 @@ import {
 
 /** How often an in-flight document is re-checked. Matches the classic interface. */
 const PROGRESS_POLL_MS = 5000;
+/** A graph takes minutes to read a file and build, so its badges are read again less often. */
+const GRAPH_POLL_MS = 30_000;
 
 /**
  * How many documents each bulk request covers.
@@ -210,6 +216,8 @@ function ScopedDocumentExplorer({
     const saveUserSettings = useUserSettingsStore((state) => state.update);
     const isGroup = reader.scope.kind === 'group';
     const isPersonal = reader.scope.kind === 'personal';
+    const viewerId = useBootstrapStore((state) => state.data?.user.id);
+    const graphScopeId = reader.scope.kind === 'personal' ? viewerId : reader.scope.id;
     const scopeLabel = reader.scope.kind === 'personal' ? 'My workspace' : reader.scope.name;
 
     const storedPrefs = userSettings.v2DocumentsPrefs;
@@ -655,21 +663,32 @@ function ScopedDocumentExplorer({
     /* Progress polling                                                        */
     /* ---------------------------------------------------------------------- */
 
+    // Asked only where a file carries a graph status, so a workspace without a graph costs nothing.
+    const anyGraphStatus = operationDocuments.some((item) => item.graph_status);
+    const graphClient = useMemo(() => (anyGraphStatus && graphScopeId
+        ? resolveKnowledgeGraphClient({ type: reader.scope.kind, id: graphScopeId }) : null),
+    [anyGraphStatus, graphScopeId, reader.scope.kind]);
+    const graphOff = useKnowledgeGraphStatus(graphClient).data?.enabled === false;
+
+    // Files that just finished processing. The graph is told about a file right after that, so each
+    // is read once more to pick up its graph status.
+    const [settlingIds, setSettlingIds] = useState<string[]>([]);
     const processingIds = useMemo(
-        () =>
-            operationDocuments
+        () => [...new Set([
+            ...operationDocuments
                 .filter((item) => documentStatus(item).state === 'processing' || isScreeningBusy(item)
                     || item.metadata_extraction_status === 'running')
                 .map(documentId)
                 .filter(Boolean),
-        [documents, inspectedDocument],
+            ...settlingIds,
+        ])],
+        [documents, inspectedDocument, settlingIds],
     );
+    // Compared by content, so that a file still processing does not restart the slower timer.
+    const graphKey = JSON.stringify([...new Set(operationDocuments.filter((item) => isDocumentGraphStatusMoving(item))
+        .map(documentId).filter(Boolean))]);
 
-    useEffect(() => {
-        if (processingIds.length === 0 || interactionDisabled) {
-            return;
-        }
-
+    const pollDocuments = useCallback((ids: string[], intervalMs: number) => {
         const controller = new AbortController();
         let polling = false;
         const timer = window.setInterval(async () => {
@@ -680,7 +699,7 @@ function ScopedDocumentExplorer({
             // re-fetched the page would fight the user's scroll position and selection every
             // few seconds for as long as anything was indexing.
             const updates = await Promise.allSettled(
-                processingIds.map((id) => readCurrentDocument(id, controller.signal)),
+                ids.map((id) => readCurrentDocument(id, controller.signal)),
             );
             polling = false;
             if (controller.signal.aborted || !mounted.current || revision !== listRevision.current) return;
@@ -700,6 +719,14 @@ function ScopedDocumentExplorer({
                 return;
             }
 
+            setSettlingIds((current) => {
+                const next = [
+                    ...current.filter((id) => !ids.includes(id)),
+                    ...[...byId].filter(([id, item]) => !current.includes(id) && !item.graph_status
+                        && documentStatus(item).state === 'ready').map(([id]) => id),
+                ];
+                return next.length || current.length ? next : current;
+            });
             setDocuments((current) =>
                 current.map((item) => byId.get(documentId(item)) ?? item),
             );
@@ -711,13 +738,20 @@ function ScopedDocumentExplorer({
             if (finished) {
                 void loadSidebar();
             }
-        }, PROGRESS_POLL_MS);
+        }, intervalMs);
 
         return () => {
             controller.abort();
             window.clearInterval(timer);
         };
-    }, [processingIds, loadSidebar, readCurrentDocument, interactionDisabled, query]);
+    }, [loadSidebar, readCurrentDocument, query]);
+
+    useEffect(() => (processingIds.length === 0 || interactionDisabled
+        ? undefined : pollDocuments(processingIds, PROGRESS_POLL_MS)), [processingIds, pollDocuments, interactionDisabled]);
+    useEffect(() => {
+        const ids = JSON.parse(graphKey) as string[];
+        return ids.length === 0 || interactionDisabled || graphOff ? undefined : pollDocuments(ids, GRAPH_POLL_MS);
+    }, [graphKey, pollDocuments, interactionDisabled, graphOff]);
 
     /* ---------------------------------------------------------------------- */
     /* Preferences                                                             */
@@ -1552,6 +1586,7 @@ function ScopedDocumentExplorer({
     />;
 
     return (
+        <KnowledgeGraphOffContext.Provider value={graphOff}>
         <fieldset ref={containerRef} disabled={interactionDisabled || chatPending || busy} aria-label="Documents explorer"
             aria-busy={loading}
             className="flex h-full min-h-0 min-w-0 flex-col gap-2">
@@ -1801,5 +1836,6 @@ function ScopedDocumentExplorer({
                 />
             ) : null}
         </fieldset>
+        </KnowledgeGraphOffContext.Provider>
     );
 }

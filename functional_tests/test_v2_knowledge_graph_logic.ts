@@ -11,7 +11,7 @@ import {
     DOCUMENT_GRAPH_STATUSES, KNOWLEDGE_GRAPH_NODE_KINDS, createKnowledgeGraphClient, documentGraphStatusView,
     readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNode, readKnowledgeGraphNodeDetail,
     readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
-    type KnowledgeGraphNeighborhood, type KnowledgeGraphNode,
+    isDocumentGraphStatusMoving, isKnowledgeGraphWorking, type KnowledgeGraphNeighborhood, type KnowledgeGraphNode,
 } from '../application/v2_ui/src/lib/knowledgeGraph';
 import {
     buildKnowledgeGraphFixture, createKnowledgeGraphFixtureClient, disabledKnowledgeGraphStatus,
@@ -135,6 +135,16 @@ check('a neighborhood must hold its center and both ends of every edge', () => {
     assert.throws(() => readKnowledgeGraphNeighborhood({ ...valid, truncated: undefined }, 'a'));
 });
 
+check('a file is read again only while its graph status should still change', () => {
+    const now = Date.parse('2026-12-23T12:00:00Z');
+    const moving = (graph_status: 'queued' | 'extracting' | 'extracted' | 'in_graph' | 'failed' | 'not_included', at = '2026-12-23T11:00:00Z') =>
+        isDocumentGraphStatusMoving({ graph_status, graph_updated_at: at }, now);
+    assert.deepEqual((['queued', 'extracting', 'extracted', 'in_graph', 'failed', 'not_included'] as const).map((status) => moving(status)),
+        [true, true, true, false, false, false]);
+    assert.equal(moving('extracted', '2026-12-23T09:00:00Z'), false);
+    assert.equal(isDocumentGraphStatusMoving({}, now), false);
+});
+
 // --- The fixtures follow the contract ---
 
 check('a fixture of a few hundred nodes passes every validator', async () => {
@@ -144,6 +154,7 @@ check('a fixture of a few hundred nodes passes every validator', async () => {
     const status = await client.status();
     assert.equal(status.node_count, 320);
     assert.equal(status.building_version, 4);
+    assert.equal(isKnowledgeGraphWorking(status), true);
     assert.equal((await client.schema()).entity_types.length, 6);
     assert.equal((await client.versions()).length, 4);
     const all = await client.nodes({ pageSize: 320 });

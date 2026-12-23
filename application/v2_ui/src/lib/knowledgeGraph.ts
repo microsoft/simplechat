@@ -28,6 +28,10 @@ export type KnowledgeGraphNodeKind = typeof KNOWLEDGE_GRAPH_NODE_KINDS[number];
 export const KNOWLEDGE_GRAPH_VERSION_STATUSES = ['building', 'published', 'superseded', 'failed'] as const;
 export type KnowledgeGraphVersionStatus = typeof KNOWLEDGE_GRAPH_VERSION_STATUSES[number];
 
+/** What a workspace's graph is doing. `queued` covers files still to be read, before a build starts. */
+export const KNOWLEDGE_GRAPH_STATES = ['building', 'queued', 'failed', 'ready', 'not_built'] as const;
+export type KnowledgeGraphState = typeof KNOWLEDGE_GRAPH_STATES[number];
+
 /** The server caps these; asking for more would only be cut back. */
 export const KNOWLEDGE_GRAPH_MAX_PAGE_SIZE = 200;
 export const KNOWLEDGE_GRAPH_MAX_NEIGHBORHOOD = 500;
@@ -89,6 +93,15 @@ export interface KnowledgeGraphStatus {
     size_bytes: number;
     updated_at: string | null;
     build: KnowledgeGraphBuild | null;
+    /** Null while the graph is turned off. */
+    status: KnowledgeGraphState | null;
+    /** When the version in use was published. `updated_at` also moves when a build starts or fails. */
+    published_at: string | null;
+}
+
+/** Whether the graph is about to change without anyone doing anything. */
+export function isKnowledgeGraphWorking(status: KnowledgeGraphStatus | null): boolean {
+    return status?.status === 'building' || status?.status === 'queued';
 }
 
 export interface KnowledgeGraphType {
@@ -292,7 +305,8 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
     if (!isRecord(value) || typeof value.enabled !== 'boolean'
         || !(value.published_version === null || isVersionNumber(value.published_version))
         || !(value.building_version === null || isVersionNumber(value.building_version))
-        || !isCount(value.node_count) || !isCount(value.edge_count) || !isCount(value.size_bytes)) {
+        || !isCount(value.node_count) || !isCount(value.edge_count) || !isCount(value.size_bytes)
+        || !(value.status === null || KNOWLEDGE_GRAPH_STATES.includes(value.status as KnowledgeGraphState))) {
         throw invalid('status');
     }
     return {
@@ -304,6 +318,8 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
         size_bytes: value.size_bytes,
         updated_at: readTimestamp(value.updated_at, 'status'),
         build: readBuild(value.build),
+        status: value.status as KnowledgeGraphState | null,
+        published_at: readTimestamp(value.published_at, 'status'),
     };
 }
 
@@ -511,6 +527,18 @@ const DOCUMENT_GRAPH_STATUS_VIEWS: Record<DocumentGraphStatus, DocumentGraphStat
         detail: "Its entities and relationships couldn't be extracted.",
     },
 };
+
+/** Past this, a file that has not moved on is stuck or waits for a change, and is not read again. */
+const DOCUMENT_GRAPH_WAIT_MS = 2 * 60 * 60 * 1000;
+
+/** Whether a file's graph status should soon change without anyone doing anything. */
+export function isDocumentGraphStatusMoving(
+    document: { graph_status?: DocumentGraphStatus | null; graph_updated_at?: string | null }, now = Date.now(),
+): boolean {
+    if (!document.graph_status || !['queued', 'extracting', 'extracted'].includes(document.graph_status)) return false;
+    const since = Date.parse(document.graph_updated_at ?? '');
+    return Number.isFinite(since) && now - since < DOCUMENT_GRAPH_WAIT_MS;
+}
 
 export const DOCUMENT_GRAPH_STATUSES = Object.keys(DOCUMENT_GRAPH_STATUS_VIEWS) as DocumentGraphStatus[];
 

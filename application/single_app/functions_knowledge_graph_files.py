@@ -57,6 +57,15 @@ class KnowledgeGraphFiles:
             if match and int(match[1]) not in kept_versions:
                 container.delete_blob(name)
 
+    def measure_bytes(self, scope_key):
+        """Size of everything stored for a workspace: its snapshots and its embeddings."""
+        try:
+            return sum(blob.size for blob in self._service.get_container_client(CONTAINER_NAME).list_blobs(
+                name_starts_with=self._prefix(scope_key),
+            ))
+        except ResourceNotFoundError:
+            return 0  # The container is created with the first file.
+
     def save_embeddings(self, scope_key, profile_id, text_hashes, vectors):
         data = io.BytesIO()
         numpy.savez(data, profile_id=numpy.array(profile_id), text_hashes=numpy.array(text_hashes), vectors=vectors)

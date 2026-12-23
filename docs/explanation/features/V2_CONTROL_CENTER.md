@@ -19,6 +19,10 @@ The Control Center is a distinct React route (`/control-center` and `/control-ce
 
 `get_control_center_capabilities()` in `functions_authentication.py` is the shared permission decision for both `control_center_required()` and the `/api/v2/bootstrap` response. When the ControlCenterAdmin role requirement is enabled, that role grants all capabilities; otherwise the regular Admin role grants them. The optional ControlCenterDashboardReader role grants dashboard viewing only when its setting is enabled. The bootstrap payload exposes `can_view_dashboard`, `can_manage_users`, `can_manage_groups`, `can_manage_workspaces`, `can_view_activity_logs`, and `can_run_maintenance`. Since Data health was removed in 0.261.292, no V2 section uses `can_run_maintenance`; it remains part of the shared capability contract.
 
+### Knowledge graph
+
+Since 1.0.409 the users, groups and public workspaces lists and their CSV exports show graph storage as a value of its own, and the details of each show whether the graph is on, its published version and when it was published, its build status, and what it stores. See **Control Center** in [Knowledge Graph](KNOWLEDGE_GRAPH.md) for what is counted.
+
 ### Refresh data strip
 
 Since 0.261.448 every section sits under a **Refresh data** strip, drawn only for `can_manage_users` because the two routes behind it are `control_center_required('admin')`. It reads `GET /api/admin/control-center/refresh-status` to show when the stored user and group metrics were last refreshed and when the daily refresh runs next, and **Refresh data** posts `POST /api/admin/control-center/refresh`, reports how many users and groups were updated (a run that skipped any is a warning), re-reads the status and reloads the section on screen (the Dashboard asks the server to bypass its 90-second cache with `force_refresh=1`). The route covers users and groups only; public workspace figures are read from stored records. The unreachable `SectionPlaceholder` branch of `ControlCenterPage.tsx`, with its link to the classic Control Center, was removed in the same change. See [V2 Control Center Refresh](V2_CONTROL_CENTER_REFRESH.md).

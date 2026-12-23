@@ -10,6 +10,7 @@ import { GlassButton } from '../ui/primitives';
 import { AddMemberDialog } from '../membership/AddMemberDialog';
 import { ImportMembersDialog, type ImportRowOutcome } from '../membership/ImportMembersDialog';
 import { ApprovalSubmittedNotice, DetailDrawer, KpiCard, ReasonConfirmDialog, StatusBadge } from './ControlCenterPrimitives';
+import { KnowledgeGraphOverview, storageFigure, type KnowledgeGraphOverviewData } from './KnowledgeGraphOverview';
 import { EntityActivity, EntityDetailTabs, entityDate, type EntityActivityItem } from './EntityDetailSections';
 
 export interface GroupRow {
@@ -20,6 +21,7 @@ export interface GroupRow {
     status: string;
     members: number;
     documents: number | null;
+    knowledge_graph_size: number | null;
     tokens: number | null;
     created_at: string | null;
     last_activity: string | null;
@@ -44,6 +46,7 @@ interface GroupDetail {
         document_retention_days: string | number;
     };
     permissions: { can_edit_members: boolean; current_role: string | null; current_user_id?: string };
+    knowledge_graph: KnowledgeGraphOverviewData;
     documents_summary: {
         count: number;
         cached_metrics: Record<string, number>;
@@ -240,6 +243,7 @@ export function GroupDetailDrawer({ id, onClose, onChanged, entity = 'group' }: 
                             <KpiCard label="Documents" value={detail.documents_summary.count.toLocaleString()} />
                             <KpiCard label="All-time tokens" value={detail.tokens.toLocaleString()} />
                         </div>
+                        <KnowledgeGraphOverview graph={detail.knowledge_graph} />
                         <p className="text-xs text-text-3">Totals calculated: {entityDate(detail.metrics_calculated_at)}</p>
                         <GlassButton variant="danger" disabled={busy} onClick={() => setAction({ kind: 'delete-group' })}>Request {noun} deletion</GlassButton>
                     </> : null}
@@ -321,7 +325,7 @@ export function GroupDetailDrawer({ id, onClose, onChanged, entity = 'group' }: 
                         <p className="text-sm text-text-2">{detail.documents_summary.count.toLocaleString()} document metadata records in this {noun}.</p>
                         <dl className="space-y-2 text-sm text-text-2">
                             {Object.entries(detail.documents_summary.cached_metrics).map(([key, value]) => <div key={key}>
-                                <dt className="text-xs text-text-3">{key.replaceAll('_', ' ')}</dt><dd>{Number(value).toLocaleString()}</dd>
+                                <dt className="text-xs text-text-3">{key.replaceAll('_', ' ')}</dt><dd>{key.endsWith('_size') ? storageFigure(value) : Number(value).toLocaleString()}</dd>
                             </div>)}
                         </dl>
                         <p className="text-xs text-text-3">Storage estimates refreshed: {entityDate(detail.documents_summary.metrics_calculated_at)}. These estimates can be older than the document count.</p>

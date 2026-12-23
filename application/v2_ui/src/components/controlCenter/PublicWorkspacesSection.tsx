@@ -7,6 +7,7 @@ import { api } from '../../lib/apiClient';
 import { toast } from '../../stores/toastStore';
 import { GlassButton } from '../ui/primitives';
 import { DataTable, ExportButton, FilterBar, ReasonConfirmDialog, StatusBadge, useCrossPageSelection, useUrlQueryParams, type DataColumn } from './ControlCenterPrimitives';
+import { storageFigure } from './KnowledgeGraphOverview';
 import { GROUP_INPUT, GroupDetailDrawer, type GroupRow } from './GroupDetailDrawer';
 import { entityDate } from './EntityDetailSections';
 import { useReloadOnDataRefresh } from './refreshContext';
@@ -74,6 +75,7 @@ export function PublicWorkspacesSection() {
             : 'No owner recorded' },
         { id: 'members', label: 'Managers', render: (row) => row.members.toLocaleString() },
         { id: 'documents', label: 'Recorded documents', sortable: true, render: (row) => row.documents?.toLocaleString() ?? 'Not recorded' },
+        { id: 'knowledge_graph_size', label: 'Graph storage', render: (row) => storageFigure(row.knowledge_graph_size) },
         { id: 'tokens', label: 'Recorded tokens', sortable: true, render: (row) => row.tokens?.toLocaleString() ?? 'Not recorded' },
         { id: 'last_activity', label: 'Recorded last activity', sortable: true, render: (row) => entityDate(row.last_activity) },
         { id: 'created_at', label: 'Created', sortable: true, render: (row) => entityDate(row.created_at) },

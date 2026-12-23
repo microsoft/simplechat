@@ -1,7 +1,7 @@
 # test_v2_document_graph_badge.py
 """
 Browser coverage for the knowledge graph badge on V2 documents.
-Version: 1.0.357
+Version: 1.0.409
 Implemented in: 1.0.357
 
 Checks each graph_status the contract defines in the documents table, the tiles and the details pane
@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import expect
 
-from ui_tests.fixtures.group_documents import connect_options, group_documents_ui  # noqa: F401
+from ui_tests.fixtures.group_documents import GroupDocumentsFixture, connect_options  # noqa: F401
+from ui_tests.fixtures.knowledge_graph import DISABLED_STATUS
 
 
 pytestmark = pytest.mark.ui
@@ -34,6 +35,23 @@ STATES = [
 ]
 
 
+class GraphDocumentsFixture(GroupDocumentsFixture):
+    """The page asks whether the graph is on only when a document it lists has a graph status."""
+
+    def _dispatch(self, route, entry):
+        if entry.method == "GET" and entry.path == "/api/knowledge-graph/group/group-a/status":
+            self._json(route, {**DISABLED_STATUS, "enabled": True})
+            return
+        super()._dispatch(route, entry)
+
+
+@pytest.fixture
+def graph_documents_ui(page):
+    fixture = GraphDocumentsFixture(page)
+    yield fixture
+    fixture.assert_clean()
+
+
 def set_status(ui, fields):
     record = next(item for item in ui.documents["group-a"] if item["id"] == "same-document")
     record.update(copy.deepcopy(fields))
@@ -50,8 +68,8 @@ def details_button(ui):
 
 @pytest.mark.parametrize("fields,label,detail", STATES, ids=[state[0]["graph_status"] for state in STATES])
 @pytest.mark.parametrize("width", [1440, 390])
-def test_badge_shows_in_the_table_the_tiles_and_the_details(group_documents_ui, fields, label, detail, width):  # noqa: F811
-    ui = group_documents_ui
+def test_badge_shows_in_the_table_the_tiles_and_the_details(graph_documents_ui, fields, label, detail, width):
+    ui = graph_documents_ui
     set_status(ui, fields)
     open_documents(ui, width=width, height=900)
     badge = ui.page.locator(f"[data-graph-status='{fields['graph_status']}']")
@@ -71,8 +89,8 @@ def test_badge_shows_in_the_table_the_tiles_and_the_details(group_documents_ui, 
     ui.page.screenshot(path=str(SCREENSHOTS / f"badge-{fields['graph_status']}-{width}.png"))
 
 
-def test_a_document_without_a_status_has_no_badge(group_documents_ui):  # noqa: F811
-    ui = group_documents_ui
+def test_a_document_without_a_status_has_no_badge(graph_documents_ui):
+    ui = graph_documents_ui
     open_documents(ui)
     details_button(ui).click()
     expect(ui.page.get_by_role("complementary").filter(has_text="Research brief").first).to_be_visible()

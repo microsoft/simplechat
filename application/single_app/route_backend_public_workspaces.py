@@ -1344,7 +1344,8 @@ def register_route_backend_public_workspaces(bp):
             "totalMembers": total_members,
             "storage": {
                 "ai_search_size": ai_search_size,
-                "storage_account_size": storage_account_size
+                "storage_account_size": storage_account_size,
+                "knowledge_graph_size": document_metrics.get("knowledge_graph_size", 0)
             },
             "documentActivity": {
                 "labels": doc_activity_labels,

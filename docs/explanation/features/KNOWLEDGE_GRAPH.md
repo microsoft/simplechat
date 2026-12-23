@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.396 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, the read API, retrieval and the V2 interface)
+Version: 1.0.409 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -72,6 +72,7 @@ relationships: [{source_local_id, target_local_id, type, description, weight, so
 tables: []                            # filled for a spreadsheet, see Tabular sources; [] when read from an older item
 token_usage: {prompt_tokens, completion_tokens}
 created_at
+size_bytes                            # UTF-8 size of the rest of the item, for Control Center
 ```
 
 **`graph_elements`**, partition key `/graph_key`. One version of one workspace's merged graph. `item_type` is `node`, `edge` or `cluster`.
@@ -153,6 +154,7 @@ One index, `simplechat-graph-index`: `id`, `node_id`, `scope_key`, `graph_versio
 ```
 build_knowledge_graph_scope_key(scope_type, scope_id)
 get_workspace_graph_state(scope_key)
+get_workspace_graph_summary(scope_key)        # {status, published_version, published_at, building_version, build}
 get_published_graph_key(scope_key)            # None when nothing is published
 save_extraction_parts(source_type, source_id, source_revision, scope_key, parts)
 get_extraction(source_id, source_revision)
@@ -171,6 +173,7 @@ create_version(scope_key) / delete_version(graph_key)
 publish_version(scope_key, version, *, excluded_document_ids=None)
 list_versions(scope_key)
 measure_graph_size_bytes(scope_key)           # stored elements of the published version
+measure_workspace_graph_storage(scope_key)    # everything Cosmos DB holds for the workspace's graph
 index_graph_entities(graph_key, documents)    # [{node_id, name, entity_type, description, embedding}]
 search_graph_entities(graph_key, *, search_text=None, vector=None, top=20)
 delete_graph_index_entries(graph_key, node_ids=None)         # delete_version calls it without node_ids
@@ -207,7 +210,7 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 
 | Route | Returns |
 |---|---|
-| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build}` |
+| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, status, published_at}` |
 | `GET /schema` | `{revision, entity_types, relationship_types, origin}` |
 | `GET /nodes?query=&entity_type=&node_kind=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
 | `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}]}` |
@@ -226,6 +229,8 @@ Rules for every route:
 Details the user interface relies on:
 
 - **`/status` always answers a caller who may read the workspace.** When the graph is not turned on for the workspace it returns 200 with `enabled: false`, zero counts and `null` for the versions, `updated_at` and `build`. It is not a 403 or a 404.
+- **`status`** is what the graph is doing: `building`, `queued` (documents still to be read, or a build waiting to start), `failed` (the last build failed for good), `ready` or `not_built`. It is `null` while the graph is off. The jobs decide it, so a build whose worker stopped for good is `failed`, and `building_version` and `build` are then `null`.
+- **`published_at`** is when the version in use was published. `updated_at` also changes when a build starts or fails.
 - **`build`** is `null` when nothing is building. Otherwise it is `{total_documents, completed_documents, failed_documents}` for `building_version`, so every member can see progress, not only managers.
 - **`sort`** on `/nodes` is `name` (default) or `degree` (highest first). The graph view opens on the most connected node.
 - **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
@@ -674,7 +679,47 @@ The details panel gives the selected node's description, type, other names, sour
 | `components/knowledgeGraph/` | Tabs, details panel, drawing and hooks |
 | `pages/workspace/KnowledgeGraphSection.tsx` | The section |
 
-**Overview and documents.** The Knowledge graph card on a workspace overview says **On**, **On, updating**, **On, building**, **Not turned on** or **Status unavailable**, from `/status`. A document that carries `graph_status` shows a badge beside its processing status in the table, the tiles and the details pane. A document without one shows nothing.
+**Overview and documents.** The Knowledge graph card on a workspace overview says **On**, **On, updating**, **On, building**, **On, update failed**, **On, build failed**, **On, nothing published**, **Not turned on** or **Status unavailable**, from `/status`. While documents wait or a version is being built, it is read again every 30 seconds. A document that carries `graph_status` shows a badge beside its processing status in the table, the tiles and the details pane. A document without one shows nothing, and where the graph is turned off no document shows one. A badge that says queued, being read or read is refreshed every 30 seconds, for up to two hours after its last change.
+
+### Control Center
+
+Graph storage is a value of its own, `knowledge_graph_size`, next to the AI Search and storage account sizes. `functions_knowledge_graph_storage.py` measures it.
+
+**Where it is kept.** In `metrics.document_metrics` of a group or public workspace record, and in `settings.metrics.document_metrics` of a user's. The refresh that computes the other storage figures writes it: **Refresh** in Control Center and the scheduled refresh. As for the other figures, those two cover users and groups; a public workspace is refreshed from the public workspace list. `metrics.knowledge_graph` holds the parts and the graph's state at that time. When the graph cannot be measured, the last figures are kept.
+
+**What is counted.**
+
+| Part | Counted as |
+|---|---|
+| Published and retained versions in `graph_elements` | The size recorded when each was published |
+| A version that is being built | Its stored elements, read at the refresh |
+| Cached extractions in `graph_extractions` | The sum of their `size_bytes`, which covers entities, relationships and a spreadsheet's `tables` |
+| Versions, jobs, ontology and state in `graph_versions` | As stored |
+| Files in the `knowledge-graph` Blob container | Snapshots and stored entity embeddings, as Blob Storage reports them |
+| Share of `simplechat-graph-index` | **An estimate**: for each entity of an indexed version, its vector (dimensions x 4 bytes) and 1 KB of text and keys |
+
+**What is not counted.**
+
+- Cosmos DB's own index, system fields and replicas, and the overhead of Azure AI Search. Azure bills more than this figure for that reason.
+- Extractions saved before 1.0.409, which carry no `size_bytes`. They are counted once their document is read again.
+- Files of measurement runs, in `knowledge-graph-measure`.
+- Activity log records and token usage, and cached searches.
+
+A graph that is turned off still counts, because it stays stored. `size_bytes` in `/status` is smaller: it is the published version alone.
+
+**Where it is shown.**
+
+| Place | Shows |
+|---|---|
+| V2 users, groups and public workspaces lists | A **Graph storage** column |
+| V2 details of a user, group or public workspace | On or off, published version and when, build status, graph storage and its three parts. The state is read live, the sizes come from the last refresh |
+| Classic lists | Graph storage and state in the document metrics column, for a workspace that has the graph on or stores something for one |
+| Group, public workspace and profile statistics, classic and V2 | A slice of the storage chart, when it is not zero |
+| CSV exports of the lists and the statistics | A column or row, always |
+
+**Who sees a group's total.** Control Center administrators, and the owner and admins of the group in its statistics. It covers the whole graph, including what was read from content they may not be able to open, such as conversations. It is shown as a byte count like the other storage figures, with no names or counts from the graph.
+
+The activity trends export lists documents one by one and has no graph size, because a graph is not stored per document.
 
 ### Graph library: Cytoscape.js
 
@@ -784,6 +829,8 @@ localStorage.setItem('simplechat-dev-knowledge-graph', '320')
 Every workspace then shows the section over that many made-up nodes. Use a larger number, such as `5000`, to try a large graph, and remove the item to go back to the read API. A production build contains neither the switch nor the data.
 
 ## Testing and validation
+
+`test_knowledge_graph_control_center_storage.py` covers what is counted, the caching for each kind of record, a failed read, and the status in every state. `ui_tests/test_v2_knowledge_graph_document_badges.py` covers the file badges that move on by themselves and are hidden where the graph is off.
 
 Jobs, build and publish:
 

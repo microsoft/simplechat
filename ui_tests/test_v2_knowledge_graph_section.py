@@ -303,7 +303,7 @@ def test_workspace_without_a_graph_says_so(make_ui):
 def test_first_build_shows_progress_before_anything_is_published(make_ui):
     ui = make_ui("group")
     ui.graph["status"] = {
-        **DISABLED_STATUS, "enabled": True, "building_version": 1,
+        **DISABLED_STATUS, "enabled": True, "status": "building", "building_version": 1,
         "build": {"total_documents": 10, "completed_documents": 4, "failed_documents": 1},
     }
     open_graph(ui)
@@ -328,11 +328,16 @@ def test_a_failed_read_says_so_and_can_be_retried(make_ui, resource, retry):
 @pytest.mark.parametrize("scope", list(SCOPES))
 @pytest.mark.parametrize("state,label", [
     ("on", "On"), ("building", "On, updating"), ("off", "Not turned on"), ("failed", "Status unavailable"),
+    ("queued", "On, building"), ("build_failed", "On, build failed"), ("not_built", "On, nothing published"),
 ])
 def test_overview_shows_whether_the_graph_is_on(make_ui, scope, state, label):
     ui = make_ui(scope, building=state == "building")
     if state == "off":
         ui.graph["status"] = dict(DISABLED_STATUS)
+    if state in ("queued", "build_failed", "not_built"):
+        ui.graph["status"] = {
+            **DISABLED_STATUS, "enabled": True, "status": "failed" if state == "build_failed" else state,
+        }
     if state == "failed":
         ui.fail_graph_once("status")
     ui.open(ui.path)
