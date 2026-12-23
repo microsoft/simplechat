@@ -137,6 +137,7 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
+from functions_legal_hold import assert_document_deletable
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
     assert_group_document_source_writable,
@@ -6143,6 +6144,7 @@ def delete_document(
             assert_group_document_source_writable(document_item)
         elif document_item.get("user_id") != user_id:
             raise PermissionError("Document access denied.")
+        assert_document_deletable(document_item)
         if strict and (not expected_etag or document_item.get("_etag") != expected_etag):
             raise ScreeningConflictError()
         if (
@@ -6297,6 +6299,9 @@ def delete_document_revision(
             fresh = cosmos_container.read_item(item=member["id"], partition_key=member["id"])
             if not member.get("_etag") or fresh.get("_etag") != member["_etag"]:
                 raise ScreeningConflictError()
+    # Before any version changes. An older version can be shared or linked when the newest is not.
+    for member in family_documents if delete_mode == "all_versions" else [target_document]:
+        assert_document_deletable(member)
     current_document = _choose_current_document(family_documents)
     target_is_current = current_document and current_document.get('id') == document_id
 

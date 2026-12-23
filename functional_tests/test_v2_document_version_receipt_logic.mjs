@@ -1,6 +1,6 @@
 // test_v2_document_version_receipt_logic.mjs
-// Version: 1.0.358
-// Implemented in: 1.0.358
+// Version: 1.0.384
+// Implemented in: 1.0.384
 // Reads document version receipts as the documents list does: nothing missing is filled in.
 
 import assert from 'node:assert/strict';

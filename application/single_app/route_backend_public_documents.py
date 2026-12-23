@@ -46,6 +46,7 @@ from functions_debug import *
 from swagger_wrapper import swagger_route, get_auth_security
 from public_chat_scope_state import PublicChatScopeError
 from functions_document_readiness import documents_ready_required
+from functions_legal_hold import LegalHoldRefusal
 from functions_route_errors import log_route_exception
 from public_errors import public_error_message
 
@@ -918,6 +919,8 @@ def register_route_backend_public_documents(bp):
             invalidate_public_workspace_search_cache(active_ws)
             
             return jsonify({'message':'Deleted', **delete_result}), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_route_exception('api_delete_public_document', e)
             return jsonify({'error':'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
@@ -1107,6 +1110,8 @@ def register_route_backend_public_documents(bp):
                 )
 
             return jsonify({'message': 'Generated artifact request denied and removed from the public workspace.'}), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except PermissionError as exc:
             return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_deny_public_generated_artifact')}), 403
         except LookupError as exc:
@@ -1166,6 +1171,8 @@ def register_route_backend_public_documents(bp):
             invalidate_public_workspace_search_cache(active_ws)
 
             return jsonify({'message': 'Generated artifact request canceled.'}), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except PermissionError as exc:
             return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_cancel_public_generated_artifact')}), 403
         except LookupError as exc:

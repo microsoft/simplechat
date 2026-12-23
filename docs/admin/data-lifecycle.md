@@ -216,11 +216,26 @@ recorded in the activity log. While a list is on, people see a notice on the wor
 in chat that says who can list their conversations.
 
 **Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
-administrator, put a group on hold. Conversations that used the group's documents then can't be
-deleted, by people or by retention, whatever the retention periods say. It needs conversation
+administrator, put a group on hold. The group, its documents, prompts and agent memory, and the
+conversations that used its documents then can't be deleted by people, by retention or by file
+sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
-finish before relying on a hold for older conversations. Placing a hold is through the API in this
-version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
+and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
+Placing a hold and asking to end it are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+
+**Approved access to group conversations** is for reading a conversation, not only listing it. A
+group's Owner or Admin can read one that used the group's documents after a different person
+approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
+recorded in Activity Logs. Asking for access is not available in this version, so turning this on
+has no effect yet. See
+[Conversation Content Access](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/CONVERSATION_CONTENT_ACCESS.md).
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Approved access to group conversations | Lets approved Owners and Admins read conversations that used the group's documents. Turning it off stops all reading at once. | Off | `enable_workspace_conversation_access_requests`; needs the group list; capability toggle |
+| Longest access (days) | The most days one approval can last. Lowering it also shortens access already given. | 30 | `conversation_access_max_days`; 1 to 365 |
+| What approved readers see | The whole conversation, or only turns that used the group's documents. Documents from other workspaces are never named. | The whole conversation | `conversation_access_content_scope` |
 
 **Hash each document version and show every version** (`enable_document_version_hashes`, off by
 default) records the SHA-256 hash of each file as it arrives in a personal, group or public

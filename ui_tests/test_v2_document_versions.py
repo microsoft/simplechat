@@ -1,8 +1,8 @@
 # test_v2_document_versions.py
 """
 Browser test for the version list in the V2 documents list.
-Version: 1.0.358
-Implemented in: 1.0.358
+Version: 1.0.384
+Implemented in: 1.0.384
 
 This test ensures that, with document version hashes on, a document's row opens every version
 with its hash, person, way in and size; that a version without a receipt says so; that a held

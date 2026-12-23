@@ -4,7 +4,7 @@
 
 Each new version of a workspace document keeps a receipt: the SHA-256 hash of the file as it arrived, its size, who brought it in, when, and how. The documents list shows every version of a document, not only the current one. It works in personal, group and public workspaces.
 
-**Version implemented: 1.0.358**
+**Version implemented: 1.0.384**
 
 **Dependencies:** Azure Cosmos DB, the React interface.
 

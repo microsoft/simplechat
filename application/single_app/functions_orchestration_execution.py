@@ -2057,6 +2057,74 @@ class HarnessExecution:
                     code=COMPLETED_RESULTS_LISTED, outcome=state, count=count,
                 )
 
+    def _follow_through(self, prepared, current):
+        """Follow-up questions and memory changes for an answer, made once per run.
+
+        The same pass as normal chat (functions_turn_follow_through), given the work the plan
+        did as well. It runs when the answer's text is first published, which is before the
+        files of a run that still waits on them. The run's record is marked before the pass and
+        keeps its result, so a later close of the same run asks no model and saves no requested
+        memory change twice; publishing carries forward what the person decided since.
+
+        A run a workflow started has no person's message: its request is the saved task with
+        earlier tasks' output, so nothing in it may be read as somebody asking to remember.
+        """
+        if self.record.get("workflow_execution") or self.record.get("workflow_replay"):
+            return None
+        if "follow_through" in current:
+            return deepcopy(current["follow_through"])
+        memory = getattr(self.context, "memory_context", None) if self.context is not None else None
+        if self.answer_model is None or not isinstance(memory, dict) or not prepared:
+            return None
+        # Imported here, like the run step's modules: only a delivered answer needs them.
+        from functions_settings import get_user_settings
+        from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through
+
+        scope = memory.get("scope") if memory.get("status") not in {"disabled", "unavailable"} else None
+        user_id = self.record["user_id"]
+        try:
+            user_settings = (get_user_settings(user_id) or {}).get("settings") or {}
+        except Exception:
+            user_settings = {}
+        options = resolve_follow_through_options(
+            self.settings, user_settings,
+            private_conversation=(memory.get("audience") or {}).get("kind") == "personal",
+            memory_scope_available=isinstance(scope, dict) and bool(scope.get("id")),
+        )
+        if not options.any:
+            return None
+        self.lease.update({"follow_through": None})
+        plan = self.record.get("plan") or {}
+        statuses = {
+            step.get("step_id"): step.get("status")
+            for step in current.get("execution_steps") or [] if isinstance(step, dict)
+        }
+        work = [f"Plan: {(plan.get('intent') or {}).get('summary') or ''}"]
+        work.extend(
+            f"- {step.get('title') or step.get('capability_id')}: {statuses.get(step.get('step_id')) or 'not run'}"
+            for step in plan.get("steps") or [] if isinstance(step, dict) and step.get("enabled", True)
+        )
+        snapshot = getattr(self.context, "conversation_context", None)
+        history = snapshot.get("messages") if isinstance(snapshot, dict) else snapshot
+        metadata, thoughts, usage = run_turn_follow_through(
+            self.answer_model.create_completion, self.answer_model.deployment,
+            options=options, user_message=self.record.get("user_message") or "", answer=prepared,
+            conversation_id=self.record["conversation_id"],
+            scope_type=(scope or {}).get("type"), scope_id=(scope or {}).get("id"),
+            recent_user_messages=[
+                message.get("content") for message in history or []
+                if isinstance(message, dict) and message.get("role") == "user"
+                and isinstance(message.get("content"), str)
+            ],
+            work_summary="\n".join(work),
+            log_context={"execution_path": "orchestration", "run_id": self.record["id"]},
+        )
+        for thought in thoughts:
+            self._send(build_planning_thought(thought["content"]))
+        # Counted with the run's other calls outside its steps, under the answer model.
+        self.prompt_token_usage = _usage(self.prompt_token_usage, usage)
+        return metadata
+
     def _finalize(self, result, error, *, refreshes=0):
         # Recovery is an application-owned store dependency, not an import-time dependency.
         from functions_orchestration_recovery import public_execution_fields
@@ -2426,6 +2494,14 @@ class HarnessExecution:
         if output_check.blocked:
             answer, citations, m365_records, external_citations = output_check.notice, [], [], []
             completed_results = []
+        # An attempt the server follows is not the turn's answer yet, so the attempt that answers
+        # makes these. Before the usage below, which counts the pass.
+        follow_through = (
+            self._follow_through(prepared, current)
+            if error is None and prepared and status != "cancelled" and not output_check.blocked
+            and disposition != TURN_SERVER_CONTINUES
+            else None
+        )
         # Every Microsoft 365 item the steps read, marked with whether the published answer cites it.
         m365_citations = finalize_m365_citations(m365_records, answer, data_user_id=self.record["user_id"])
         if self._delivery_only:
@@ -2454,6 +2530,8 @@ class HarnessExecution:
             "reasoning_adjustments": reasoning["reasoning_adjustments"],
             "assistant_message_created_at": timestamp,
             "message_saved": False, "finalization_status": "pending",
+            # Kept with the run, so publishing this answer again never makes them again.
+            **({"follow_through": deepcopy(follow_through)} if follow_through else {}),
             # Who acts next after a failed attempt; the reply's closing is written from it.
             **({"turn_disposition": disposition} if disposition else {}),
             # A later close of the same run replaces what an earlier one listed.
@@ -2513,6 +2591,8 @@ class HarnessExecution:
                 **({"turn_disposition": disposition} if disposition else {}),
             },
             "token_usage": combined_usage, **reasoning,
+            # Follow-up questions and memory changes (functions_turn_follow_through).
+            **({"follow_through": follow_through} if follow_through else {}),
             **({"evidence_status": evidence_status} if evidence_status and prepared and not output_check.blocked else {}),
             # The lineage the answer's stored workflow results need, so every later read masks it.
             **(

@@ -38,6 +38,7 @@ from functions_group_document_projection_fence import (
     assert_no_group_document_projection_writer,
     group_collaboration_projection_context,
 )
+from functions_legal_hold import LegalHoldRefusal
 from functions_notifications import create_notification, delete_notifications_by_metadata
 from functions_settings import get_settings
 from utils_cache import invalidate_group_search_cache
@@ -61,6 +62,8 @@ def collaboration_error_response(error, *, group_id=None, document_id=None):
         code, message, status = "collaboration_unavailable", error.description, error.code
     elif isinstance(error, GroupDocumentProjectionConflict):
         code, message, status = "projection_busy", "A document projection must finish or be reconciled before changing access.", 409
+    elif isinstance(error, LegalHoldRefusal):
+        code, message, status = error.code, str(error), error.status_code
     elif getattr(error, "status_code", None) in {409, 412}:
         code, message, status = "state_conflict", "The document state changed. Refresh before retrying.", 409
     elif getattr(error, "status_code", None) == 404 or isinstance(error, LookupError):

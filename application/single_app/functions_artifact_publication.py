@@ -47,6 +47,7 @@ from functions_public_workspaces import (
     find_public_workspace_by_id,
     get_user_role_in_public_workspace,
 )
+from functions_legal_hold import assert_document_deletable
 from functions_saved_analysis import authorize_analysis_artifact
 from functions_simplechat_operations import (
     _write_temp_generated_file,
@@ -947,6 +948,9 @@ def decide_artifact_publication(
 ):
     """Use the destination's existing review role, while retaining a durable receipt outcome."""
     require_generated_file_publication_allowed()
+    if choice != "approved":
+        # Rejecting or canceling deletes the pending file, after the decision is recorded.
+        assert_document_deletable(document)
     try:
         return _decide_artifact_publication(
             user_id, document, choice, operation_guard=operation_guard,

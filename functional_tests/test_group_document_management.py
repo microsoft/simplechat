@@ -310,6 +310,7 @@ def management(environment):
         "screening_active": importlib.import_module("content_screening.contracts").screening_active,
         "ALLOWED_EXTENSIONS": {"pdf", "png", "txt", "csv", "docx"},
         "prepare_document_deletion": prepare_delete,
+        "assert_document_deletable": lambda _document: None,
         "assert_group_document_source_writable": importlib.import_module(
             "functions_group_document_projection_fence"
         ).assert_group_document_source_writable,
@@ -928,6 +929,23 @@ def test_duplicate_and_overlapping_family_deletes_report_requested_ids(managemen
     assert body["deleted_count"] == 2 and body["error_count"] == 0
     assert "document-a" not in env.source.records and "older" not in env.source.records
     assert len(env.deleted_chunks) == 2
+
+
+def test_a_document_on_legal_hold_is_kept_and_the_answer_says_so(management):
+    env = management
+    legal_hold = importlib.import_module("functions_legal_hold")
+
+    def keep(item):
+        if item["id"] == "document-a":
+            raise legal_hold.ItemHeldError()
+
+    env.document_helpers["assert_document_deletable"] = keep
+    single = env.client.delete(f"{ROOT}/document-a?delete_mode=all_versions")
+    several = env.client.post(f"{ROOT}/bulk-delete", json={"document_ids": ["document-a"], "delete_mode": "all_versions"})
+    assert single.status_code == 409 and single.get_json()["error"] == "item_retained"
+    assert "keeping this" in single.get_json()["message"]
+    assert several.status_code == 207 and several.get_json()["errors"][0]["error"] == "item_retained"
+    assert "document-a" in env.source.records and env.source.writes == [] and env.deleted_chunks == []
 
 
 def test_delete_requires_explicit_intent_and_keeps_confirmation_details(management):

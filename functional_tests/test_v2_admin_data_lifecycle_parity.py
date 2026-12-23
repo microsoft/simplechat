@@ -207,7 +207,8 @@ def test_selects_offer_the_classic_values():
     fields = declared_fields()
     compared = 0
     for key, field in fields.items():
-        if field.get("type") != "select":
+        # A setting only the new interface has is recorded, with its reason, in V2_ONLY_FIELDS.
+        if field.get("type") != "select" or key in fields_module.V2_ONLY_FIELDS:
             continue
         schema_values = [option["value"] for option in field["options"]]
         assert schema_values == v1_options.get(key), (

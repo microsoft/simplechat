@@ -52,6 +52,7 @@ def world(monkeypatch):
     monkeypatch.delitem(sys.modules, "functions_activity_logging", raising=False)
     state.log = importlib.import_module("functions_activity_logging").log_conversation_list_access
     state.log_hold = sys.modules["functions_activity_logging"].log_legal_hold_placed
+    state.log_release = sys.modules["functions_activity_logging"].log_legal_hold_released
     yield state
     sys.modules.pop("functions_activity_logging", None)
 
@@ -85,6 +86,17 @@ def test_control_center_shows_who_read_what(world):
     )
     facts = {fact["label"]: fact["value"] for fact in shown["facts"]}
     assert facts["Read by"] == "adam@example.test" and facts["Filter: Search"] == "bank"
+
+
+def test_a_released_hold_is_recorded_and_shown(world):
+    person = {"user_id": "abe", "email": "abe@example.test"}
+    world.log_release("g1", {"case_number": "24-1", "release_reason": "Closed", "release_request_id": "a1",
+                             "release_approved_by": person, "release_requested_by": {**person, "email": "olga@example.test"}})
+    shown = display.describe_activity(world.container.items[0])
+    facts = {fact["label"]: fact["value"] for fact in shown["facts"]}
+    assert (shown["label"], shown["detail"]) == ("Legal hold released", "24-1")
+    assert (facts["Requested by"], facts["Approved by"], facts["Reason"]) == ("olga@example.test", "abe@example.test", "Closed")
+    assert "Placed from" not in facts
 
 
 def test_a_legal_hold_is_recorded_and_shown(world):

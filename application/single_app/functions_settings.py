@@ -2312,6 +2312,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_chat_file_uploads': True,
         'enable_conversation_contents_drawer': True,
         'enable_context_usage_display': True,
+        # Follow-up questions and memory suggestions under each answer
+        # (functions_turn_follow_through). Memory suggestions also need Fact Memory.
+        'enable_suggested_follow_ups': True,
+        'enable_memory_suggestions': True,
         'enable_chat_links': True,
         'require_member_of_chat_file_upload_user': False,
         'enforce_workspace_scope_lock': True,
@@ -2454,6 +2458,12 @@ def get_settings(use_cosmos=False, include_source=False):
 
         # Legal hold on group workspaces. Needs the index above to know what is held.
         'enable_legal_hold': False,
+
+        # Reading a conversation that used a group's documents, after a second person approved it.
+        # Needs the group conversation list above, which is where conversations are found.
+        'enable_workspace_conversation_access_requests': False,
+        'conversation_access_max_days': 30,
+        'conversation_access_content_scope': 'whole',
 
         # A SHA-256 hash, the person, the time and the way in, recorded on each new document
         # version, and every version shown in the documents list.

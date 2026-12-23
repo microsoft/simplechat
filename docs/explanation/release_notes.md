@@ -2,6 +2,72 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.384)**
+
+#### New Features
+
+*   **See Every Version of a Document, With Its Hash**
+    *   Select the arrow beside a document to see all its versions. Each one shows the SHA-256 hash of the file as it arrived, its size, who added it, when, and how: upload, file sync, chat, generated file or workflow.
+    *   It works in personal, group and public workspaces. Anyone who can see a document can see who added each version, including in public workspaces.
+    *   Versions added while the setting is off show **Not recorded** and are not hashed later. A version that is held or waiting for approval hides its hash.
+    *   Older versions can't be opened or downloaded from the list.
+    *   Administrators turn it on with **Hash each document version and show every version** under Data Lifecycle. It is off by default.
+    *   (Ref: `functions_document_version_receipt.py`, `functions_documents.py`, `DocumentVersionList.tsx`, `DOCUMENT_VERSION_HASHES.md`)
+
+### **(v1.0.375)**
+
+#### New Features
+
+*   **Approved, Read-Only Access to a Group's Conversations**
+    *   The groundwork for letting a group's Owner or Admin read a conversation that used the group's documents, after a different person approves. Asking for access is not available in this version, so nobody can be given it yet.
+    *   Access is read-only, ends by itself and can be revoked. It can't be used to change, export or join a conversation, and every conversation opened is recorded in Activity Logs.
+    *   Masked text stays masked, attached files and images are shown by name only, and documents from other workspaces are not named.
+    *   Administrators can turn it off, set the longest time access can last, and limit it to turns that used the group's documents. It is off by default and covers group workspaces only.
+    *   (Ref: `functions_conversation_access.py`, `functions_conversation_access_view.py`, `route_backend_conversation_access.py`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+### **(v1.0.371)**
+
+#### Bug Fixes
+
+*   **Agents Answer Questions About a Whole Table**
+    *   Asking an agent to analyze a small table could return only a line saying a background job had started, in place of the answer the agent had written. A table of up to 500 rows is now read and answered in the reply. The existing inline row and batch limits decide.
+    *   When a larger table or a requested file does start a background job, its status follows the reply instead of replacing it. With several jobs, each one names its file.
+    *   A follow-up question no longer treats a table left to a background job as already read, which could make the agent ask for a document the conversation already had.
+    *   (Ref: `functions_tabular_generated_outputs.py`, `functions_mixed_source_orchestration.py`, `route_backend_chats.py`, `test_agent_table_answer_kept.py`, `AGENT_TABLE_ANSWER_KEPT_FIX.md`)
+### **(v1.0.368)**
+
+#### Bug Fixes
+
+*   **Approved Group Deletions Remove Everything They Report**
+    *   An approved **Delete all documents** for a group left the documents' search index entries behind and reported 0 documents deleted. The entries are now removed and the count is right.
+    *   An approved **Delete group** left the group's legacy conversations and messages behind while reporting the group as completely deleted. They are now deleted.
+    *   When something cannot be deleted, the approval is marked failed, and its result and the activity record say how much remains. Items under a legal hold are kept, and counted separately.
+    *   Data left behind by earlier versions is not cleaned up by this update.
+    *   (Ref: `route_backend_control_center.py`, `_execute_delete_documents`, `_execute_delete_group`, `test_control_center_group_delete_cleanup.py`, `CONTROL_CENTER_GROUP_DELETE_CLEANUP_FIX.md`)
+
+### **(v1.0.366)**
+
+#### New Features
+
+*   **Release a Legal Hold With Two People**
+    *   A group's Owner or Admin, or a Control Center administrator, can ask to release a legal hold. A different Owner or Admin of the group, or a platform admin, approves it. The person who asked can never approve.
+    *   A request releases only the hold it was made for, expires after three days and stays on record.
+    *   The group keeps each released hold with the reason and both people.
+    *   Asking is through the API in this version, and requests are decided on the Approvals page.
+    *   (Ref: `functions_approvals.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `LEGAL_HOLD.md`)
+
+### **(v1.0.361)**
+
+#### New Features
+
+*   **Legal Hold Keeps a Group's Documents, Prompts and Memory**
+    *   While a group is on legal hold, its documents and all their versions, its prompts, its agent memory and the group itself can't be deleted. This covers people, retention, file sync and deletions that were approved before the hold was placed.
+    *   Documents another group shares with the held group are kept too, and so are files uploaded in a held conversation.
+    *   A generated file waiting for approval can't be rejected or canceled during a hold, because that would delete it. It can still be approved.
+    *   When a file is gone from its sync source, the document is kept and the sync run carries on.
+    *   A hold still can't be released in this version. Everything is off by default.
+    *   (Ref: `functions_legal_hold.py`, `functions_documents.py`, `functions_file_sync.py`, `functions_retention_policy.py`, `route_backend_control_center.py`, `LEGAL_HOLD.md`)
+
 ### **(v1.0.357)**
 
 #### New Features
@@ -38,6 +104,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Admins can see progress and ask for all history to be read again through the API.
     *   (Ref: `functions_workspace_conversation_usage_backfill.py`, `background_tasks.py`, `route_backend_workspace_conversation_usage.py`)
 
+### **(v1.0.344)**
+
+#### New Features
+
+*   **Suggested Follow-up Questions and Memory Suggestions**
+    *   After each answer in a private conversation, up to four suggested next questions appear under the latest answer, in V2 and classic. Selecting one sends it at once. Questions drawn from saved memories carry a bookmark, and orchestrated answers also use the plan and the steps that ran.
+    *   The same after-answer step handles memory, in chat and in orchestration. Asking to remember, change or forget something saves the change at once and shows it under the answer with **Undo**. Details the assistant notices without being asked are offered with **Save**, **Edit** and **Not now**, and are saved only on **Save**. The step sees the saved memories, so a repeat or a contradiction updates the existing entry instead of adding another.
+    *   Orchestrated answers now save memories, once per run, and a turn writes memory changes to the scope it read from. Workflow runs and plan replays get neither, because nobody typed their request. Shared conversations get neither suggestions nor memory changes.
+    *   Admins control both features under Chat Experience (`enable_suggested_follow_ups`, `enable_memory_suggestions`), and users can turn either off for themselves, in their preferences or straight from the chat with **Turn off suggestions** and **Don't suggest memories**. Turning one off also hides suggestions left under earlier answers. The step adds one model call per answered turn, counted in the turn's token usage.
+    *   The fixed phrase list that triggered memory saves and the classic follow-up text parsing with its countdown are removed.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `chat-messages.js`, `test_turn_follow_through.py`, `SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md`)
 ### **(v1.0.339)**
 
 #### New Features

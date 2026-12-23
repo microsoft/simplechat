@@ -98,6 +98,13 @@ class InventoryActivity:
         raise AssertionError(f"Unexpected activity query: {query}")
 
 
+class LegalHoldRefusal(Exception):
+    """Stands in for functions_legal_hold.LegalHoldRefusal."""
+
+    status_code = 409
+    code = "item_retained"
+
+
 @contextmanager
 def group_routes():
     with control_center_group_environment() as env:
@@ -121,7 +128,8 @@ def group_routes():
             "cosmos_groups_container": groups, "cosmos_group_documents_container": documents,
             "cosmos_activity_logs_container": activity, "get_settings": env.get_settings,
             "get_user_role_in_group": env.modules.group.get_user_role_in_group,
-            "create_approval_request": create_approval_request,
+            "create_approval_request": create_approval_request, "LegalHoldRefusal": LegalHoldRefusal,
+            "assert_group_deletable": lambda _group_id: None, "assert_group_data_deletable": lambda _group_id: None,
             "CONTROL_CENTER_MANAGEMENT_DEFAULT_PER_PAGE": 25, "CONTROL_CENTER_MANAGEMENT_MAX_PER_PAGE": 250,
         })
         source = APP / "route_backend_control_center.py"
@@ -407,6 +415,19 @@ def test_destructive_and_ownership_actions_create_approvals_not_mutations(routes
     assert len(approvals) == 4
     assert not env.write_calls()
     assert env.stored_group("group-1")["owner"]["id"] == "owner-1"
+
+
+def test_nobody_is_asked_to_approve_deleting_a_held_group(routes):
+    env, client, ns, _, approvals, _ = routes
+
+    def held(_group_id):
+        raise LegalHoldRefusal("Kept.")
+
+    ns.update(assert_group_deletable=held, assert_group_data_deletable=held)
+    for method, suffix in (("DELETE", ""), ("POST", "/delete-documents")):
+        response = client.open(f"/api/admin/control-center/groups/group-1{suffix}", method=method, json={"reason": "Cleanup"})
+        assert response.status_code == 409 and response.get_json() == {"error": "Kept.", "code": "item_retained"}
+    assert approvals == [] and not env.write_calls()
 
 
 def test_routes_have_explicit_admin_and_swagger_decorators():

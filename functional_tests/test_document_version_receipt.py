@@ -2,8 +2,8 @@
 # test_document_version_receipt.py
 """
 Functional test for document version receipts: hash, person, time and way in.
-Version: 1.0.358
-Implemented in: 1.0.358
+Version: 1.0.384
+Implemented in: 1.0.384
 
 This test ensures that every new document version in a personal, group or public workspace
 stores the SHA-256 of the exact bytes received, who brought it in, when and how; that nothing is
@@ -23,6 +23,7 @@ from pathlib import Path
 import subprocess
 import sys
 
+from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 import pytest
 
@@ -58,7 +59,7 @@ def load_functions(file_name, names, namespace):
 
 
 class Store:
-    """A scope-filtered stand-in for one Cosmos documents container."""
+    """A scope-filtered stand-in for one Cosmos container: point reads are the SDK's CosmosDict, query rows are plain."""
 
     def __init__(self):
         self.records = {}
@@ -73,7 +74,7 @@ class Store:
     def read_item(self, item, partition_key):
         if item not in self.records:
             raise CosmosResourceNotFoundError(message="missing")
-        return deepcopy(self.records[item])
+        return CosmosDict(deepcopy(self.records[item]), response_headers={})
 
 
 class Workspace:

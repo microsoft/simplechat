@@ -48,7 +48,12 @@ ACTIVITY_TYPES = {
     "conversation_archival": ("Conversation archived", "chat"),
     "conversation_list_viewed": ("Conversation list viewed", "chat"),
     "conversation_list_exported": ("Conversation list exported", "chat"),
+    "conversation_content_viewed": ("Conversation read with approved access", "chat"),
+    "conversation_access_granted": ("Conversation access approved", "chat"),
+    "conversation_access_revoked": ("Conversation access revoked", "chat"),
+    "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
+    "legal_hold_released": ("Legal hold released", "groups"),
     "document_creation": ("Document created", "documents"),
     "document_deletion": ("Document deleted", "documents"),
     "document_metadata_update": ("Document metadata updated", "documents"),
@@ -496,10 +501,33 @@ def _describe_conversation_list(record, facts):
 def _describe_legal_hold(record, facts):
     hold = record.get("legal_hold") if isinstance(record.get("legal_hold"), dict) else {}
     case_number = _text(hold.get("case_number"))
-    facts.add("Placed by", _value(record, "actor", "email"))
+    released = record.get("activity_type") == "legal_hold_released"
+    if released:
+        facts.add("Requested by", hold.get("requested_by"))
+    facts.add("Approved by" if released else "Placed by", _value(record, "actor", "email"))
     facts.add("Case number", case_number)
     facts.add("Reason", hold.get("reason"))
-    facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
+    if not released:
+        facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
+    return "", case_number
+
+
+def _describe_conversation_access(record, facts):
+    access = record.get("conversation_access") if isinstance(record.get("conversation_access"), dict) else {}
+    viewed = record.get("activity_type") == "conversation_content_viewed"
+    case_number = _text(access.get("case_number"))
+    facts.add("Read by" if viewed else "Done by", _value(record, "actor", "email"))
+    facts.add("Reader", _value(record, "conversation_access", "grantee", "email"))
+    facts.add("Approved by", _value(record, "conversation_access", "approved_by", "email"))
+    facts.add("Conversation ID", access.get("conversation_id"))
+    facts.add("Conversation owner ID", access.get("conversation_owner_id"))
+    facts.add("Messages shown", access.get("message_count"))
+    facts.add("Conversations covered", access.get("conversation_count"))
+    facts.add("Ends", access.get("expires_at"))
+    facts.add("Case number", case_number)
+    facts.add("Reason", access.get("reason"))
+    facts.add("Grant ID", access.get("grant_id"))
+    facts.add("Approval ID", access.get("approval_id"))
     return "", case_number
 
 
@@ -566,7 +594,12 @@ def describe_activity(record):
         summary, detail = _describe_data_management(record, facts)
     elif activity_type in ("conversation_list_viewed", "conversation_list_exported"):
         summary, detail = _describe_conversation_list(record, facts)
-    elif activity_type == "legal_hold_placed":
+    elif activity_type in (
+        "conversation_content_viewed", "conversation_access_granted", "conversation_access_revoked",
+        "conversation_access_ended",
+    ):
+        summary, detail = _describe_conversation_access(record, facts)
+    elif activity_type in ("legal_hold_placed", "legal_hold_released"):
         summary, detail = _describe_legal_hold(record, facts)
     elif activity_type == "governance":
         summary, detail = _describe_governance(record, facts)
