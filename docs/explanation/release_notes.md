@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.423)**
+
+#### New Features
+
+*   **A Legal Workspace Can Keep Its Own Copy Of Its Conversations**
+    *   A new admin setting, **Keep case conversations with the legal workspace**, gives each legal workspace a copy of the conversations that use its documents, from the first turn that used the workspace. It is off by default and needs legal workspaces.
+    *   Members see a **Case record** line above the message box while a workspace keeps the conversation. It can't be dismissed.
+    *   Nobody can read or delete more than before, and no page shows the copies. A masked message stays masked in the conversation, and its mask is kept with the copy.
+    *   Existing legal workspaces get their copies in the background after the setting is turned on. A copy that fails doesn't affect the answer and is tried again. Turning the setting off stops new copies and keeps the ones that exist.
+    *   The copies are in a new Azure Cosmos DB container, `case_conversation_records`, which the Bicep and Terraform deployments create. They add writes for each turn in a legal workspace.
+    *   (Ref: `functions_case_records.py`, `functions_case_record_policy.py`, `functions_workspace_conversation_usage.py`, `CaseRecordNotice.tsx`, `LEGAL_CASE_RECORDS.md`)
+
 ### **(v1.0.422)**
 
 #### New Features

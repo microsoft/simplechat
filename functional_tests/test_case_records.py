@@ -2,8 +2,8 @@
 # test_case_records.py
 """
 Functional test for the case record of a legal workspace.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.423
+Implemented in: 1.0.423
 
 This test ensures that only a legal workspace keeps a copy of the conversations that use it; that the
 copy starts at the turn that first used the case and never before the group became legal; that it

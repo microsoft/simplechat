@@ -36,7 +36,7 @@ A document shared into another workspace is recorded for both: the workspace tha
 
 Container `workspace_conversation_usage`, partition key `/scope_key` (for example `group:<group id>`), one item per workspace and conversation. Writes use an ETag guard, because parallel runs can record for one conversation at once. An item lists the 500 most recently used documents and counts all of them. The container is part of Data Management backups.
 
-`first_used_at` is when the first document was retrieved, inside the turn (from 1.0.402; before that, when the turn ended).
+`first_used_at` is when the first document was retrieved, inside the turn (from 1.0.423; before that, when the turn ended).
 
 An item outlives its conversation. Deleting a conversation sets `conversation_state` to `archived`, `deleted` or `retention_deleted`.
 

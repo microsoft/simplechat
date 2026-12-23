@@ -1,6 +1,6 @@
 // test_v2_case_record_notice_logic.mjs
-// Version: 1.0.402
-// Implemented in: 1.0.402
+// Version: 1.0.423
+// Implemented in: 1.0.423
 // The line in chat that says a legal workspace keeps the conversation: which workspaces it names, for
 // the sources of the next message and for what the conversation has used already.
 

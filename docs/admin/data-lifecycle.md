@@ -216,6 +216,7 @@ recording, and neither can be turned off while a group is on hold. Let **Past co
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
 and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
 One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
+What an answer already quoted from it stays in the conversation.
 In the group, its Owner and Admins use the **Legal hold** section, which also lists the history; in Control Center, use the
 group's **Legal hold** tab. To ask for one item, open the document or prompt, marked **Kept: legal hold**, and choose **Ask to delete**. An agent memory is requested through the API; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 

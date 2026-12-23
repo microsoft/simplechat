@@ -6,7 +6,7 @@ A legal workspace can keep its own copy of the conversations that use its docume
 
 The copy changes neither who can read a conversation nor who can delete it. No route shows a case record to anyone.
 
-**Version implemented: 1.0.402**
+**Version implemented: 1.0.423**
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -41,6 +41,10 @@ Container `case_conversation_records`, partition key `/record_key`. It is part o
 | `conversation:<conversation id>` | `cases`, which names the records the conversation is in |
 
 Each message item has the hash and time of the first copy and of the latest one, how often it was copied, and `other_scopes`: the other groups and personal workspaces the conversation had used when the message was first copied.
+
+### When a held item is deleted
+
+Two people can agree to delete one held document, prompt or agent memory (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). That deletes the item and changes no conversation, so it changes no case record either. What an answer quoted from the item stays in both, and so does a citation that names it. The record never holds the document's own file.
 
 ### Keeping it current
 
