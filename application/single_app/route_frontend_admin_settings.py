@@ -59,6 +59,7 @@ from functions_chat_content_checks import chat_content_form_updates
 from functions_rate_limit import normalize_rate_limit_message
 from functions_review_assist import normalize_admin_review_guidance
 from functions_azure_maps_lookup_limits import LOOKUP_LIMIT_DEFAULTS, normalize_lookup_limit
+from functions_map_layers import TILE_LIMIT_DEFAULTS, normalize_tile_limit
 from planetary_computer_settings import normalize_scene_limit
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from functions_mcp_server_config import (
@@ -2678,6 +2679,11 @@ def register_route_frontend_admin_settings(bp):
                 'governance_global_actions_usage': form_data.get('governance_global_actions_usage') == 'on' and form_data.get('enable_semantic_kernel') == 'on',
                 'enable_planetary_computer_action': form_data.get('enable_planetary_computer_action') == 'on',
                 'planetary_computer_max_scenes_per_search': planetary_computer_max_scenes,
+                'enable_map_raster_layers': form_data.get('enable_map_raster_layers') == 'on',
+                **{
+                    key: normalize_tile_limit(key, form_data.get(key))
+                    for key in TILE_LIMIT_DEFAULTS
+                },
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
                 'shared_map_server_url': shared_map_server_url,
                 'shared_map_server_audience': shared_map_server_audience,

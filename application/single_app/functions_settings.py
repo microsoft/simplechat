@@ -1948,6 +1948,11 @@ def get_settings(use_cosmos=False, include_source=False):
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
+
+        # Imagery layers on maps (functions_map_layers.py)
+        'enable_map_raster_layers': False,
+        'map_layer_tile_limit_per_user': 600,
+        'map_layer_tile_limit_window_seconds': 300,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,
