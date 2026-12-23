@@ -203,7 +203,8 @@ To give points photos and facts, have the agent pass them in `locations_json`, f
   description, as before.
 - A photo must be served over `https`. A host that refuses requests without a referrer, or that
   needs the user's own sign-in, will not show its photos.
-- A map is drawn only in the chat. Exported conversations do not include a map image.
+- A map is drawn only in the chat. Exported conversations do not include a map image. From 1.0.388, **Download GeoJSON** on
+  the card saves what the map shows.
 - A tile token issued when the conversation was opened lasts 240 minutes; reopen the conversation
   to reissue it.
 - Maps stored before 0.261.224 have a redacted tile token that cannot be reissued, so they show

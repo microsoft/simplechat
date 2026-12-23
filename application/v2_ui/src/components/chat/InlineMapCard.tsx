@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Route, Square } from 'lucide-react';
+import { Download, MapPin, Route, Square } from 'lucide-react';
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { fetchAgentCitation } from '../../lib/endpoints';
 import { resolveImageSource } from '../../lib/images';
@@ -24,6 +24,7 @@ import {
     type MapField,
     type MapImage,
 } from '../../lib/inlineMaps';
+import { inlineMapFileName, inlineMapGeoJson, saveMapFile } from '../../lib/mapDownload';
 import { createPopup, openedImage, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { loadOpenLayers } from '../../lib/vendorAssets';
 import type { OlFeature, OpenLayersStatic } from '../../lib/vendor';
@@ -320,6 +321,15 @@ export function InlineMapCard({ map }: { map: InlineMap }) {
                         <span>{map.attribution}</span>
                     </>
                 )}
+                <button
+                    type="button"
+                    onClick={() => saveMapFile(
+                        new Blob([inlineMapGeoJson(map)], { type: 'application/geo+json' }), inlineMapFileName(map),
+                    )}
+                    className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                >
+                    <Download size={11} aria-hidden="true" /> Download GeoJSON
+                </button>
                 <span className="ml-auto">{ZOOM_HINT}</span>
             </div>
             {opened && openedSource &&

@@ -58,6 +58,18 @@
       <div class="small text-muted text-truncate" id="shared-map-subtitle">Loading&hellip;</div>
     </div>
     <span class="badge text-bg-secondary" id="shared-map-live" role="status">Connecting</span>
+    <div class="dropdown">
+      <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" id="shared-map-download"
+              data-bs-toggle="dropdown" aria-expanded="false" disabled>
+        <i class="bi bi-download me-1" aria-hidden="true"></i>Download
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="shared-map-download">
+        <li><button type="button" class="dropdown-item" data-map-export="geojson">GeoJSON <span class="text-muted small">for GIS tools</span></button></li>
+        <li><button type="button" class="dropdown-item" data-map-export="kml">KML <span class="text-muted small">for Google Earth</span></button></li>
+        <li><hr class="dropdown-divider"></li>
+        <li><span class="dropdown-item-text small text-muted">The version and phases on screen. Imagery and photos are not included.</span></li>
+      </ul>
+    </div>
     {% if document_id %}
     <a class="btn btn-sm btn-outline-secondary" href="{{ '/workspace' if workspace == 'personal' else '/group_workspaces' }}">
       <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>Back to documents

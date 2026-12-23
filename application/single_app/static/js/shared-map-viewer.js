@@ -342,6 +342,51 @@ function drawFeatures() {
 /* The side panel                                                           */
 /* ------------------------------------------------------------------------ */
 
+function shownPhases() {
+    return (state.snapshot?.phases || []).map((phase) => phase.id).filter((phaseId) => !state.hiddenPhases.has(phaseId));
+}
+
+function renderDownload() {
+    element("shared-map-download").disabled = shownPhases().length === 0;
+}
+
+/** Download the version and phases on screen. The server checks access again and writes the file. */
+async function downloadMap(format) {
+    if (state.downloading) {
+        return;
+    }
+    const phases = shownPhases();
+    const query = accessQuery();
+    query.set("format", format);
+    query.set("as_of_version", String(state.snapshot.asOfVersion));
+    if (phases.length !== state.snapshot.phases.length) {
+        query.set("phases", phases.join(","));
+    }
+    // The button stays on: Bootstrap does not close the menu of one that is turned off.
+    state.downloading = true;
+    try {
+        const response = await fetch(`/api/shared-maps/${encodeURIComponent(mapId)}/export?${query}`, { credentials: "same-origin" });
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            showAlert(safeText(body?.error, "The map could not be downloaded."));
+            return;
+        }
+        const named = /filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"/.exec(response.headers.get("Content-Disposition") || "");
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${named ? named[1] : "map"}.${format}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    } catch {
+        showAlert("The map could not be downloaded.");
+    } finally {
+        state.downloading = false;
+    }
+}
+
 function renderPhases() {
     const container = element("shared-map-phases");
     const rows = state.snapshot.phases.map((phase) => {
@@ -360,6 +405,7 @@ function renderPhases() {
             }
             drawFeatures();
             renderLegendAndList();
+            renderDownload();
         });
         const label = document.createElement("label");
         label.className = "form-check-label small d-flex align-items-center gap-1 flex-grow-1 text-truncate";
@@ -468,6 +514,7 @@ async function loadSnapshot({ highlightSince = null } = {}) {
         }
         renderHeader();
         renderPhases();
+    renderDownload();
         renderLegendAndList();
         drawFeatures();
         if (state.highlighted.size > 0) {
@@ -530,6 +577,9 @@ function start() {
         timelineTimer = window.setTimeout(() => showVersion(version), TIMELINE_DELAY_MILLISECONDS);
     });
     element("shared-map-back-to-live").addEventListener("click", () => showVersion(null));
+    root.querySelectorAll("[data-map-export]").forEach((item) => {
+        item.addEventListener("click", () => downloadMap(item.dataset.mapExport));
+    });
     loadSnapshot().then(followLive);
 }
 

@@ -5,13 +5,13 @@
 A built-in action type that computes distances, areas, buffers and overlaps in code, so an answer never states a number the
 model worked out from coordinates.
 
-- **Implemented in version:** 1.0.386
+- **Implemented in version:** 1.0.386; map export in 1.0.388
 - **Issue:** microsoft/simplechat#2273, part of microsoft/simplechat#2264
 - **Dependencies:** `shapely` 2.2.0 (new) and `pyproj` 3.8.0 (from vector file support). No GDAL.
 - **On by default:** `enable_geospatial_action`. It makes no outbound call.
 
 This version holds the action type and its five calculations on shapes given in a call. Three parts of #2273 follow in their
-own changes: reading the features of an uploaded file, data layers on a map, and GeoJSON and KML export of a shared map. The
+own changes: reading the features of an uploaded file, data layers on a map, and a function that lets an agent save an export. The
 file functions will need **Enhanced Citations**, because that is the only setting under which the original of an upload is
 kept.
 
@@ -77,6 +77,45 @@ On a developer workstation, a buffer of a 20,000-vertex polygon took 0.5 seconds
 - A coordinate system is named by its EPSG or ESRI code. A PROJ or WKT definition is refused, because one can name a file.
 - Coordinates are left out of the logs, for each call and for an unexpected failure.
 
+## Map export
+
+A shared map downloads as GeoJSON or KML from its panel in V2 and its page in the classic chat. An inline map downloads as
+GeoJSON.
+
+```mermaid
+flowchart LR
+    Menu["Download menu<br/>version and phases on screen"] --> Route["GET /api/shared-maps/&lt;map_id&gt;/export"]
+    Route --> Access["Access through the conversation<br/>or the document"]
+    Access --> Server["Map server<br/>GET /v1/maps/{id}/export"]
+    Server --> AsOf["Features as they were<br/>at that version"]
+    AsOf --> G["GeoJSON, RFC 7946"]
+    AsOf --> K["KML 2.2"]
+    Inline["Inline map in a message"] --> Browser["GeoJSON written<br/>in the browser"]
+```
+
+| Part of the map | In the file? |
+| --- | --- |
+| Places, routes and areas, with label, category, description, time observed, phase, status, source and labelled fields | Yes |
+| Colours | KML only |
+| Imagery layers, basemap | No. The file names the layers it leaves out. |
+| Marker photos | No. The file says how many it leaves out. |
+| Retracted features | Only with `include_retracted=true` on the route. The menus do not offer it. |
+| Who added or changed a feature, and the change log | No |
+
+- A labelled field whose name is also one of the file's own, such as `category`, is written as `field: category`.
+- GeoJSON carries a `simplechat` member with the map's title, version, export time and what was left out. Other tools ignore it.
+- KML has a folder for each phase. It holds no link that a tool would open by itself, and its balloons show an agent's text
+  as text.
+- Someone whose access to a map ended downloads the last version they could see, under the title it had then.
+- A map with more than 2,000,000 positions is refused, with advice to export fewer phases.
+- Export needs map server 0.7.0. With an older one, the menu says that an admin must update it.
+
+| File | Role |
+| --- | --- |
+| `mapserver/export.py`, `mapserver/engine.py` | Write the file from the stored features |
+| `functions_shared_maps.py`, `route_backend_shared_maps.py` | The client and the download route |
+| `MapDownloadMenu.tsx`, `mapDownload.ts`, `shared-map-viewer.js`, `chat-inline-maps.js` | The menus and the inline download |
+
 ## Usage
 
 See the [action reference]({{ '/reference/actions/geospatial/' | relative_url }}).
@@ -90,9 +129,13 @@ never has to copy a buffer's coordinates from one call into the next.
   Antarctica round the pole and an eighth of the ellipsoid, buffers at six places and three sizes, overlaps, repair, limits
 - `functional_tests/test_geospatial_plugin.py`: the functions, logging, registration and the switch
 - `ui_tests/test_workspace_geospatial_action_modal.py`: the classic wizard
+- `functional_tests/test_shared_map_export.py`: both formats, earlier versions, hostile text, access and refusals
+- `functional_tests/test_v2_map_download_logic.mjs`: an inline map gives the same file in both chats
+- `ui_tests/test_shared_map_download.py`: both menus in a browser
 
 ### Known limitations
 
+- The map server keeps a polygon's outer ring only, so an exported area has no holes.
 - A ring is taken as its smaller side, so a shape larger than half the Earth is measured wrongly.
 - Datum changes use the best transformation that needs no grid file. Its accuracy is stated when PROJ states one.
 - A `GeometryCollection` is refused. Each geometry is sent on its own.

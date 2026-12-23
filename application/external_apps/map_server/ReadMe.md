@@ -37,7 +37,8 @@ access for tiles and lookups. The identity needs only **Azure Maps Data Reader**
 
 Run the deploy script again, and upgrade the map server before SimpleChat. Version 0.3.0 adds what SimpleChat 1.0.367
 needs to open maps from Documents. With an older map server, maps still work in conversations, and opening one from
-Documents says that the map server needs an update.
+Documents says that the map server needs an update. Version 0.7.0 adds the export that SimpleChat 1.0.388 downloads maps
+with.
 
 ## Turn it on in SimpleChat
 
@@ -63,6 +64,7 @@ accepted only with the in-memory store.
 
 - `functional_tests/test_map_server_api.py` and `functional_tests/test_map_server_storage_tiles_events.py` cover the
   server itself, and `functional_tests/test_map_server_layers.py` its imagery layers and basemaps.
+- `functional_tests/test_shared_map_export.py` covers GeoJSON and KML export, through the server and SimpleChat's route.
 - `functional_tests/test_map_layer_contract.py` checks what a layer may hold. `mapserver/map_layer_contract.py` is also in
   `application/single_app`: change both together.
 - `functional_tests/test_shared_map_server_integration.py` runs the Azure Maps action against the server.
