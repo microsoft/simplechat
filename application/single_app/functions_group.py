@@ -432,7 +432,7 @@ def require_group_run_agreement(group_id, user_id, moment):
     """Require the agreement of whoever a run works as. ``None`` means no person: the current Owner counts."""
     group_doc = find_group_by_id(group_id)
     if not group_doc:
-        raise LookupError("Group not found")
+        raise PublicLookupError("Group not found")
     if user_id is None:
         require_workspace_run_agreement(group_doc, moment)
         return

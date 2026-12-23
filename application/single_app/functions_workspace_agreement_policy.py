@@ -15,7 +15,7 @@ recognise one without loading the stores.
 import hashlib
 
 from functions_legal_workspace_policy import is_legal_workspace
-from public_errors import PublicPermissionError
+from public_error_types import PublicPermissionError
 
 WORKSPACE_AGREEMENT_FIELD = "workspace_agreement"
 WORKSPACE_AGREEMENTS_ENABLED_SETTING = "enable_group_workspace_agreements"

@@ -7,32 +7,14 @@ or carry internal detail, so the route returns its own fixed sentence and the de
 application log. ``public_error_message`` makes that choice in one place.
 
 The classes subclass the built-in types, so every ``except ValueError`` (and the others) still
-catches them.
+catches them. They are defined in ``public_error_types``, which loads nothing else, for a module that
+must load without the logging code.
 """
 
 import logging
 
 from functions_appinsights import log_event
-
-
-class PublicError(Exception):
-    """An error whose message may be shown to the person as it is."""
-
-    def __init__(self, message):
-        super().__init__(message)
-        self.public_message = str(message)
-
-
-class PublicValueError(PublicError, ValueError):
-    """A request the person can correct, stated for them."""
-
-
-class PublicLookupError(PublicError, LookupError):
-    """Something the person asked for that does not exist, stated for them."""
-
-
-class PublicPermissionError(PublicError, PermissionError):
-    """An action the person may not take, stated for them."""
+from public_error_types import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
 
 def public_error_message(error, fallback, *, context=None):

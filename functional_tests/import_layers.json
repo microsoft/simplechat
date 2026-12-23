@@ -759,6 +759,7 @@
     "plugin_validation_endpoint": "services",
     "public_chat_scope": "services",
     "public_chat_scope_state": "base",
+    "public_error_types": "base",
     "public_errors": "base",
     "public_source_access": "base",
     "public_source_policy": "base",

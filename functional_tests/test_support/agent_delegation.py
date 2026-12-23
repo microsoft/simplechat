@@ -172,7 +172,7 @@ class DelegationServices:
             ]
         return query_items
 
-    def check_group_role(self, user_id, group_id, *, allowed_roles):
+    def check_group_role(self, user_id, group_id, *, allowed_roles, agreement=None):
         role = self.roles.get((user_id, group_id))
         if role not in allowed_roles:
             raise PermissionError("private membership diagnostic")

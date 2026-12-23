@@ -199,6 +199,7 @@ def test_mixed_chat_admission_retains_selected_public_and_group_scopes(world):
         "get_public_source_workspace_ids": world.public.get_public_source_workspace_ids,
         "find_group_by_id": lambda group_id: {"id": group_id},
         "get_user_role_in_group": lambda group, user_id: "User",
+        "agreed_request_groups": lambda data, group_ids, user_id: group_ids,
     }
     execute_functions(CHAT_SOURCES, {
         "_normalize_requested_scope_ids", "_get_authorized_chat_scope_context",
