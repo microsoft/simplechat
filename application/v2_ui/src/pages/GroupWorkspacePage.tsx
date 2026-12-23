@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Compass, LayoutGrid, Loader2, Lock, Users } from 'lucide-react';
+import { Archive, Compass, LayoutGrid, Loader2, Lock, Users } from 'lucide-react';
 import { AgentDelegationManager } from '../components/agents/AgentDelegationManager';
 import { PageHeader } from '../components/layout/PageHeader';
 import { EmptyState, GlassButton, Skeleton } from '../components/ui/primitives';
@@ -19,6 +19,7 @@ import {
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
+import { archivedGroupText } from '../lib/workspaceArchive';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -31,6 +32,7 @@ import { GroupIdentitiesSection } from './workspace/GroupIdentitiesSection';
 import { GroupEndpointsSection } from './workspace/GroupEndpointsSection';
 import { GroupFileSourcesSection } from './workspace/GroupFileSourcesSection';
 import { GroupMembersSection } from './workspace/GroupMembersSection';
+import { ARCHIVE_ROLES } from '../lib/workspaceArchive';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
@@ -391,12 +393,23 @@ export function GroupWorkspacePage() {
                             <p className="text-xs text-text-3">Role: {groupRoleLabel(context.role)}</p>
                         </div>
                         {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBadge /> : null}
-                        <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>
+                        {/* The line below says what being locked means for an archived group. */}
+                        {context.archived_at && context.status === 'locked' ? null
+                            : <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>}
                     </div>
                 ) : null}
                 {dirty ? <p role="status" className="text-xs text-warn">Save or cancel your group changes before switching groups.</p> : null}
                 {state.refreshing ? <p role="status" className="text-xs text-text-3">Refreshing workspace access...</p> : null}
             </div>
+            {ready && context.archived_at ? (
+                <div role="note" data-testid="group-archived-line" className="flex shrink-0 items-start gap-3 border-b border-edge bg-surface-2 px-4 py-2.5">
+                    <Archive size={16} className="mt-0.5 shrink-0 text-text-2" aria-hidden="true" />
+                    <p className="min-w-0 flex-1 text-sm text-text-1">
+                        <span className="font-semibold">Archived on {new Date(context.archived_at).toLocaleDateString(undefined, { dateStyle: 'long' })}.</span>{' '}
+                        {archivedGroupText(context.document_permissions)}
+                    </p>
+                </div>
+            ) : null}
         </>
     );
 
@@ -532,6 +545,7 @@ export function GroupWorkspacePage() {
                                     <GroupFileSourcesSection adapter={groupFileSourceAdapter} />
                                 ) : section === 'settings' && !resourceId && groupSettingsAdapter ? (
                                     <GroupSettingsSection adapter={groupSettingsAdapter} management={context.settings_management}
+                                        archiveGroupId={ARCHIVE_ROLES.includes(context.role) ? context.scope.id : null}
                                         interactionDisabled={accessUnconfirmed}
                                         onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty}
                                         onAccessChanged={revalidate} onSaved={refreshContextNow}

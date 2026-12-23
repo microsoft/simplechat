@@ -12,7 +12,7 @@ from config import cosmos_agent_facts_container
 from functions_content import generate_embedding
 from functions_appinsights import log_event
 from functions_embedding_compatibility import persist_fact_with_embedding
-from functions_legal_hold import assert_group_data_deletable
+from functions_legal_hold import assert_group_data_deletable, assert_group_editable
 
 
 MEMORY_TYPE_FACT = 'fact'
@@ -100,6 +100,8 @@ class FactMemoryStore:
             return None
 
     def set_fact(self, scope_type, scope_id, value, conversation_id=None, agent_id=None, memory_type=MEMORY_TYPE_FACT):
+        # The scope is a user or a group. Only a group can be archived.
+        assert_group_editable(scope_id)
         now = datetime.now(timezone.utc).isoformat()
         doc_id = str(uuid.uuid4())
         normalized_memory_type = self.normalize_memory_type(memory_type)
@@ -169,6 +171,7 @@ class FactMemoryStore:
         item = self.get_fact_item(scope_id, fact_id)
         if item is None:
             return None
+        assert_group_editable(scope_id)
 
         value_changed = value is not UNSET and item.get('value') != value
         memory_type_changed = memory_type is not UNSET and self.normalize_memory_type(memory_type) != item.get('memory_type')
@@ -201,6 +204,7 @@ class FactMemoryStore:
     def delete_fact(self, scope_id, fact_id):
         # The scope is a user or a group. Only a group can be on hold.
         assert_group_data_deletable(scope_id)
+        assert_group_editable(scope_id)
         partition_key = self.get_partition_key(scope_id)
         try:
             self.container.delete_item(item=fact_id, partition_key=partition_key)

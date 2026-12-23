@@ -75,6 +75,8 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
     };
     role: GroupWorkspaceRole;
     status: GroupWorkspaceStatus;
+    /** When the group was archived. Members see this date and nothing else about the archive. */
+    archived_at?: string | null;
     can_manage_workspace: boolean;
     /**
      * The content sections, plus the group-only `manage` sections (M7B `members`). A manage

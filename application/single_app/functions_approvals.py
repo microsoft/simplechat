@@ -50,6 +50,7 @@ from functions_safety_remediation import (
 # here that is missing, or when a name here has no user. Modules import what this
 # module imports (logging, os, log_event, config names) themselves.
 __all__ = [
+    "TYPE_ARCHIVE_WORKSPACE",
     "TYPE_BLOCK_USER",
     "TYPE_DELETE_DOCUMENTS",
     "TYPE_DELETE_GROUP",
@@ -88,11 +89,12 @@ TYPE_SUSPEND_USER = "suspend_user"
 TYPE_BLOCK_USER = "block_user"
 TYPE_CONTENT_SCREENING_REVIEW = "content_screening_review"
 TYPE_RELEASE_LEGAL_HOLD = "release_legal_hold"
+TYPE_ARCHIVE_WORKSPACE = "archive_workspace"
 
 # The group's current Owner and Admins decide these, with a platform admin as fallback. Who that is
 # is read from the group when someone looks or decides, not from the request. A decision is saved
 # only if nobody decided first, and the request is kept after it expires.
-GROUP_ADMIN_APPROVAL_TYPES = frozenset({TYPE_RELEASE_LEGAL_HOLD})
+GROUP_ADMIN_APPROVAL_TYPES = frozenset({TYPE_RELEASE_LEGAL_HOLD, TYPE_ARCHIVE_WORKSPACE})
 GROUP_ADMIN_APPROVER_ROLES = ('Owner', 'Admin')
 
 USER_TARGETED_APPROVAL_TYPES = {
@@ -1627,5 +1629,6 @@ def _format_request_type(request_type: str) -> str:
         TYPE_BLOCK_USER: "Block User",
         TYPE_CONTENT_SCREENING_REVIEW: "Content Screening Review",
         TYPE_RELEASE_LEGAL_HOLD: "Release Legal Hold",
+        TYPE_ARCHIVE_WORKSPACE: "Archive Group",
     }
     return type_labels.get(request_type, request_type)

@@ -120,6 +120,8 @@ def register_route_backend_group_prompts(bp):
                 **options
             )
             return jsonify(result), 201
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             current_app.logger.error(f"Error creating group prompt: {e}")
             return jsonify({"error":"An unexpected error occurred"}), 500
@@ -176,6 +178,8 @@ def register_route_backend_group_prompts(bp):
             if not result:
                 return jsonify({"error":"Prompt not found or access denied"}), 404
             return jsonify(result), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_event("Unexpected error updating group prompt", extra={"prompt_id": prompt_id, "error": str(e)}, level=logging.ERROR)
             return jsonify({"error":"An unexpected error occurred"}), 500

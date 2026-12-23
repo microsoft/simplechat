@@ -223,6 +223,10 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-x-circle',
         'color': 'danger'
     },
+    'workspace_archive_update': {
+        'icon': 'bi-archive',
+        'color': 'info'
+    },
     'safety_violation_warning': {
         'icon': 'bi-shield-exclamation',
         'color': 'warning'

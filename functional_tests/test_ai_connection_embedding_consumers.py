@@ -99,6 +99,7 @@ class EmbeddingConsumerTests(unittest.TestCase):
             "cosmos_agent_facts_container": container, "exceptions": types.SimpleNamespace(),
             "generate_embedding": Mock(return_value=(self.vector, None)), "log_event": Mock(),
             "persist_fact_with_embedding": persist,
+            "assert_group_editable": lambda _scope_id: None,
             "MEMORY_TYPE_FACT": "fact", "MEMORY_TYPE_INSTRUCTION": "instruction",
             "MEMORY_TYPE_LEGACY_DESCRIBER": "describer",
             "VALID_MEMORY_TYPES": {"fact", "instruction", "describer"}, "UNSET": object(),
