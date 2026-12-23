@@ -19,6 +19,9 @@ request (a shared conversation, or a missing WorkflowUser role), the planner's s
 prompt stays byte-identical and its context differs only in the documented keys that
 tell it the ``workflow`` deliverable is unavailable and why.
 
+Recaptured in 1.0.435 (map files an action saves). The only differences are two sentences of the
+planner prompt, on the files an action_invoke step may deliver.
+
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
 prompt tells an agent step that may send to state person_fields, and the person-field instructions
