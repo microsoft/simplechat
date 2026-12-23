@@ -28,7 +28,7 @@ from PIL import Image
 APP = Path(__file__).resolve().parents[2] / "application" / "single_app"
 GROUP = "team-1"
 LOADED = (
-    "public_errors", "functions_artifact_save_mode", "functions_artifact_revision_limit", "functions_workspace_artifacts",
+    "public_errors", "functions_artifact_save_mode", "functions_artifact_revision_limit", "functions_workspace_artifacts", "functions_artifact_search",
     "functions_message_block_revisions", "functions_chart_operations", "functions_export_visual_markup",
     "functions_chart_export", "functions_saved_block_text", "functions_artifact_content", "functions_map_artifacts",
     "functions_message_image_revisions", "functions_image_messages", "functions_image_edit",
@@ -144,8 +144,10 @@ class Container:
         if "@artifact_types" in values:
             return [
                 row for row in rows if row.get("artifact_type") in values["@artifact_types"]
-                and row["artifact_version"] > row["artifact_indexed_version"]
                 and row["artifact_refresh_after"] <= values["@now"]
+                and (row["artifact_version"] > row["artifact_indexed_version"]
+                     or (row["artifact_type"] in values["@searchable_types"])
+                     == (row.get("artifact_search_excluded") is True))
                 and row.get("generated_artifact_promotion_status") in (None, "approved")
             ]
         raise AssertionError(f"Unknown query: {query}")

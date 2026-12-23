@@ -46,7 +46,13 @@ from functions_map_artifact_jobs import (
     map_server_supports_artifacts,
     reconcile_map_records,
     refresh_due_map_records,
+    remove_excluded_map_summaries,
     run_due_map_copies,
+)
+from functions_document_usage_backfill import (
+    STATUS_RUNNING as USAGE_BACKFILL_RUNNING,
+    get_usage_backfill_status,
+    run_usage_backfill_pass,
 )
 from functions_saved_block_jobs import refresh_due_block_records
 from functions_keyvault_reminders import (
@@ -1051,7 +1057,9 @@ def _run_with_task_lock(task_name, lease_seconds, operation, *, keep_lock=False)
 
 
 def check_map_artifacts_once():
-    """Copy, summarize and list shared maps for Documents. Does nothing until the map server supports it."""
+    """Copy, summarize and list shared maps for Documents. Most of it waits until the map server supports it."""
+    # Needs no lease: two workers removing the same chunk do no harm.
+    remove_excluded_map_summaries()
     if not map_server_supports_artifacts():
         return None
     results = {
@@ -1071,6 +1079,16 @@ def check_saved_blocks_once():
     results = _run_with_task_lock('saved_block_summaries', 900, refresh_due_block_records)
     if (results or {}).get('due'):
         log_event('[SAVED_BLOCKS] Search summaries were updated.', extra=results, level=logging.INFO)
+    return results
+
+
+def check_document_usage_backfill_once():
+    """Do one pass of adding older conversations to "Used in", when an administrator started it."""
+    if get_usage_backfill_status()['status'] != USAGE_BACKFILL_RUNNING:
+        return None
+    results = _run_with_task_lock('document_usage_backfill', 600, run_usage_backfill_pass)
+    if results and results['status'] != USAGE_BACKFILL_RUNNING:
+        log_event('[DocumentUsage] Adding older conversations ended.', extra=results, level=logging.INFO)
     return results
 
 
@@ -1094,6 +1112,14 @@ def run_map_artifact_loop():
                 extra={'error_type': type(exc).__name__},
                 level=logging.ERROR,
                 exceptionTraceback=True,
+            )
+        try:
+            check_document_usage_backfill_once()
+        except Exception as exc:
+            log_event(
+                '[DocumentUsage] Adding older conversations was interrupted. It carries on later.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.WARNING,
             )
         time.sleep(MAP_ARTIFACT_LOOP_SECONDS)
 

@@ -1373,6 +1373,34 @@ ADMIN_SETTINGS_FIELDS = {
             "max": ARTIFACT_REVISION_LIMIT_MAX,
             "step": 1,
         },
+        {
+            "key": "artifact_search_types",
+            "type": "checkbox_set",
+            "label": "Saved Items Found by Search",
+            "help": (
+                "Which kinds of saved item workspace search and chat answers can find. A kind you "
+                "clear stays in Documents and in conversations, and people can still select one of "
+                "its items for a question. Existing items follow a change in the background. "
+                "All kinds by default."
+            ),
+            "default": ["map", "chart", "diagram", "image"],
+            "options": [
+                {"value": "map", "label": "Maps"},
+                {"value": "chart", "label": "Charts"},
+                {"value": "diagram", "label": "Diagrams"},
+                {"value": "image", "label": "Generated images"},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "document-usage-backfill",
+            "label": "Older Conversations in Used In",
+            "help": (
+                "A document's Used in list starts with the release that added it. Add the documents "
+                "that older answers cited. This acts immediately, runs in the background and is not "
+                "part of Save."
+            ),
+        },
     ],
     "model-catalog-section": [
         {

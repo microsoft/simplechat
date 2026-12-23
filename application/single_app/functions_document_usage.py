@@ -15,10 +15,8 @@ Rules every item follows:
 * Writing it never fails or delays a chat turn. Writes run on a small background pool, and a
   failure is logged with ids only.
 
-Recording starts when this module ships. A backfill for older conversations would read each
-conversation's ``used_documents`` and call ``record_document_usage`` with ``USE_KIND_CITED`` and
-the conversation's last activity as ``used_at``; selected and attached uses are not recoverable
-that way.
+Recording starts when this module ships. An administrator can add the cited documents of older
+conversations once, through ``functions_document_usage_backfill``.
 """
 
 import logging
@@ -54,6 +52,7 @@ __all__ = [
     "merge_cited_documents_and_record_usage",
     "rebuild_used_documents_and_reconcile_usage",
     "record_document_usage",
+    "record_past_citations",
     "record_selected_sources",
     "selected_source_ids",
 ]
@@ -162,9 +161,11 @@ def _document_refs(documents):
     return refs
 
 
-def _read_item(document_id, conversation_id):
+def _read_item(document_id, conversation_id, **options):
     try:
-        return config.cosmos_document_usage_container.read_item(item=conversation_id, partition_key=document_id)
+        return config.cosmos_document_usage_container.read_item(
+            item=conversation_id, partition_key=document_id, **options,
+        )
     except CosmosResourceNotFoundError:
         return None
 
@@ -199,20 +200,20 @@ def _updated_item(existing, facts, document_id, scope, use_kind, message_id, use
     return updated
 
 
-def _write_use(facts, document_id, scope, use_kind, message_id, used_at):
+def _write_use(facts, document_id, scope, use_kind, message_id, used_at, **options):
     conversation_id = facts["conversation_id"]
     for _ in range(_WRITE_ATTEMPTS):
-        existing = _read_item(document_id, conversation_id)
+        existing = _read_item(document_id, conversation_id, **options)
         updated = _updated_item(existing, facts, document_id, scope, use_kind, message_id, used_at)
         if updated is None:
             return
         try:
             if existing is None:
-                config.cosmos_document_usage_container.create_item(body=updated)
+                config.cosmos_document_usage_container.create_item(body=updated, **options)
             else:
                 config.cosmos_document_usage_container.replace_item(
                     item=conversation_id, body=updated, etag=existing.get("_etag"),
-                    match_condition=MatchConditions.IfNotModified,
+                    match_condition=MatchConditions.IfNotModified, **options,
                 )
             return
         except (CosmosResourceExistsError, CosmosAccessConditionFailedError, CosmosResourceNotFoundError):
@@ -247,6 +248,23 @@ def record_document_usage(conversation, documents, use_kind, *, message_id=None,
     if facts is None or not refs:
         return
     _submit(_write_uses, facts, refs, use_kind, _text(message_id) or None, _utc_text(used_at))
+
+
+def record_past_citations(conversation, documents, *, response_hook=None):
+    """Index the documents an older conversation cited, dated by its last activity.
+
+    Runs now and raises on a failure, unlike the writes of a chat turn. A later use that is already
+    recorded keeps its own time.
+    """
+    facts = _conversation_facts(conversation)
+    if facts is None:
+        return
+    used_at = _utc_text(
+        conversation.get("last_updated") or conversation.get("updated_at") or conversation.get("created_at")
+    )
+    options = {"response_hook": response_hook} if response_hook else {}
+    for document_id, scope in _document_refs(documents).items():
+        _write_use(facts, document_id, scope, USE_KIND_CITED, None, used_at, **options)
 
 
 def merge_cited_documents_and_record_usage(conversation, cited_hybrid_citations, *, message_id=None):

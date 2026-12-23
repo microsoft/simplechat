@@ -28,6 +28,28 @@
                             value="{{ settings.artifact_revision_limit if settings.artifact_revision_limit is not none else 30 }}">
                         <div class="form-text">How many versions a chart, diagram or image saved to a workspace keeps. The first and the current version are always kept. A lower number applies to each item the next time it is changed. Shared maps are not affected.</div>
                     </div>
+                    <fieldset class="mb-2" aria-describedby="artifact_search_types_help">
+                        <legend class="form-label fs-6 mb-1">Saved items found by search</legend>
+                        {% for kind, label in [('map', 'Maps'), ('chart', 'Charts'), ('diagram', 'Diagrams'), ('image', 'Generated images')] %}
+                        <div class="form-check form-check-inline">
+                            <input type="checkbox" class="form-check-input" id="artifact_search_{{ kind }}" name="artifact_search_{{ kind }}"
+                                {% if settings.artifact_search_types is not defined or settings.artifact_search_types is none or kind in settings.artifact_search_types %}checked{% endif %}>
+                            <label class="form-check-label" for="artifact_search_{{ kind }}">{{ label }}</label>
+                        </div>
+                        {% endfor %}
+                        <div class="form-text" id="artifact_search_types_help">Which kinds of saved item workspace search and chat answers can find. A kind you clear stays in Documents and in conversations, and people can still select one of its items for a question. Existing items follow a change in the background.</div>
+                    </fieldset>
+                    <section class="mt-2" id="document-usage-backfill" aria-labelledby="document-usage-backfill-heading" data-ignore-settings-change="true">
+                        <h6 class="mb-1" id="document-usage-backfill-heading">Older conversations in Used in</h6>
+                        <p class="form-text mt-0 mb-2">A document's Used in list starts with the release that added it. Add the documents that older answers cited. This acts immediately, runs in the background and is not part of Save.</p>
+                        <p class="small mb-2" role="status" data-usage-backfill-status></p>
+                        <div class="alert alert-danger py-2 d-none" role="alert" data-usage-backfill-error></div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="btn btn-outline-primary btn-sm d-none" data-usage-backfill-action="start"></button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-usage-backfill-action="stop"></button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-usage-backfill-action="measure"></button>
+                        </div>
+                    </section>
                 </div>
 
                <div class="card mb-3 p-3" id="group-workspaces-section">

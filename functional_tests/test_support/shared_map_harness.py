@@ -27,7 +27,7 @@ MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
-    "map_layer_contract", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
+    "map_layer_contract", "shared_map_settings", "functions_workspace_artifacts", "functions_artifact_search", "functions_shared_maps", "functions_map_artifacts",
     "functions_map_artifact_jobs", "functions_shared_map_action",
 )
 
@@ -89,6 +89,14 @@ _CLAUSES = (
     (re.compile(r"^(c\.[\w.]+) <= (.+)$"), lambda left, right: left is not None and left <= right),
     (re.compile(r"^(c\.[\w.]+) > (.+)$"), lambda left, right: left is not None and left > right),
 )
+
+
+def summary_is_due(record, values):
+    """What ``functions_artifact_search.SUMMARY_DUE_CONDITION`` asks of one record."""
+    return record["artifact_refresh_after"] <= values["@now"] and (
+        record["artifact_version"] > record["artifact_indexed_version"]
+        or (record["artifact_type"] in values["@searchable_types"]) == (record.get("artifact_search_excluded") is True)
+    )
 
 
 class DocumentsContainer:
@@ -157,10 +165,19 @@ class DocumentsContainer:
         return int(text)
 
     def _holds(self, condition, record, values):
+        due = sys.modules["functions_artifact_search"].SUMMARY_DUE_CONDITION
+        if due in condition:
+            if not summary_is_due(record, values):
+                return False
+            condition = condition.replace(f" AND {due}", "")
         for clause in condition.split(" AND "):
             contains = re.match(r"^ARRAY_CONTAINS\((@\w+), c\.id\)$", clause)
             if contains:
                 if record["id"] not in values[contains.group(1)]:
+                    return False
+                continue
+            if clause == sys.modules["functions_artifact_search"].STILL_SEARCHABLE_CONDITION:
+                if record.get("artifact_search_excluded"):
                     return False
                 continue
             for pattern, test in _CLAUSES:

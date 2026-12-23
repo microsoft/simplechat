@@ -62,6 +62,7 @@ import { EnhancedExtractionEngine } from '../components/admin/EnhancedExtraction
 import { EntryListEditor } from '../components/admin/EntryListEditor';
 import { ExternalLinksEditor } from '../components/admin/ExternalLinksEditor';
 import { FileProcessingLogCleanup } from '../components/admin/FileProcessingLogCleanup';
+import { UsageBackfill } from '../components/admin/UsageBackfill';
 import { FileSyncTargetManager } from '../components/admin/FileSyncTargetManager';
 import { FrontDoorRedirectPreview } from '../components/admin/FrontDoorRedirectPreview';
 import { GlobalIdentitiesList } from '../components/admin/GlobalIdentitiesList';
@@ -2137,6 +2138,8 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             draft={draft}
                         />
                     ) : null;
+                case 'document-usage-backfill':
+                    return <UsageBackfill key={key} label={field.label} help={field.help} disabled={saving} />;
                 case 'file-processing-log-cleanup':
                     return (
                         <FileProcessingLogCleanup
