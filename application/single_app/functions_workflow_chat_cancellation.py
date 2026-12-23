@@ -7,7 +7,7 @@ from functions_workflow_policy_errors import WorkflowStatedFailure
 class WorkflowChatExecutionError(WorkflowStatedFailure):
     """A safe workflow failure; never replace required tools with a plain answer.
 
-    ``code`` is the closed code the task's own chat run ended with (from 1.0.376).
+    ``code`` is the closed code the task's own chat run ended with (from 1.0.381).
     """
 
 

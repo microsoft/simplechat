@@ -8477,7 +8477,7 @@ _CANCELED_MESSAGES = {
 def cancel_tabular_generated_output_run(user_id, run_id, *, canceled_by=CANCELED_BY_USER):
     """Cancel a queued, running, retryable, or failed generated-output run.
 
-    ``canceled_by`` says who stopped it, and the run's record keeps it (from 1.0.376).
+    ``canceled_by`` says who stopped it, and the run's record keeps it (from 1.0.381).
     """
     message = _CANCELED_MESSAGES[canceled_by]
     normalized_user_id = str(user_id or '').strip()

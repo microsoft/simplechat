@@ -134,7 +134,7 @@ def _scheduled_wait_claimable(record, authorize):
     """Whether a required step waits on work the scheduler checks back on: a native compute or, 6c, a quick run."""
     if (
         record.get("cancellation_requested_at") or not record.get("execution_binding")
-        # With the time already credited for waiting on the person (from 1.0.376).
+        # With the time already credited for waiting on the person (from 1.0.381).
         or execution_deadline(record) <= _now()
         or any(row.get("status") == "running" for row in record.get("execution_steps") or [])
     ):

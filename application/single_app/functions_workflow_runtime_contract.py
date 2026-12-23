@@ -47,7 +47,7 @@ GATE_ALLOWED_KEYS = frozenset({
     "publication",
     "reason_code",
     "repeat",
-    # What a wait on the run's own work is on, and its end, from 1.0.376 (functions_orchestration_waits).
+    # What a wait on the run's own work is on, and its end, from 1.0.381 (functions_orchestration_waits).
     "wait",
     "error", "error_code", "failure_phase", "effect_certainty", "terminal_failure",
     "correlation_reference", "provider_status", "provider_error_type",

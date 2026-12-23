@@ -85,7 +85,7 @@ def workflow_result_availability(record, *, legacy=False):
 class WorkflowStatedFailure(ValueError):
     """A task failure whose cause is known by a closed code and its application-owned sentence.
 
-    From 1.0.376. The code goes with the failure to the task, the run and the chat. It says
+    From 1.0.381. The code goes with the failure to the task, the run and the chat. It says
     nothing of what the task did before it failed, and nothing against trying the task again.
     """
 

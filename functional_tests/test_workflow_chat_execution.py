@@ -1,7 +1,7 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 1.0.376
+Version: 1.0.381
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
 The web search double opens its invocation with a definition record in: 1.0.23

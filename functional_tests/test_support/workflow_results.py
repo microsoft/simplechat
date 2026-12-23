@@ -129,7 +129,7 @@ def workflow_result_helpers():
         "WorkflowResultTooLargeError": WorkflowResultTooLargeError,
         "WorkflowContextBudgetError": WorkflowContextBudgetError,
         "WorkflowTaskPolicyError": WorkflowTaskPolicyError,
-        # A task's stated failure, an ended wait among them, passes the save handler (from 1.0.376).
+        # A task's stated failure, an ended wait among them, passes the save handler (from 1.0.381).
         "WorkflowStatedFailure": WorkflowStatedFailure,
         "WorkflowWaitEnded": WorkflowWaitEnded,
         "workflow_task_failure": workflow_task_failure,

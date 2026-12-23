@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **1.0.376**.
+Updated in version: **1.0.381**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -116,7 +116,7 @@ wait ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)): `waiting_approval` and th
 Microsoft 365 approval states are `approval`, `waiting_recovery` is
 `recovery_decision` (choices `retry` and `cancel`), `paused` is `paused` and
 `awaiting_sign_in` is `sign_in`. `waiting_output` is `output_review` only when a
-publication awaits its destination's approval (from 1.0.376). The
+publication awaits its destination's approval (from 1.0.381). The
 chat status row reports each as waiting on the person, and the run card offers
 **Review and decide** for a recovery gate. When a run reaches a new gate, its owner
 gets one `waiting_on_you` notification that links to the run; it is removed when
@@ -124,7 +124,7 @@ the gate changes or the run stops waiting.
 
 ### Waiting on the run's own work
 
-From 1.0.376 a `waiting_output` gate carries a `wait`: what the run waits on
+From 1.0.381 a `waiting_output` gate carries a `wait`: what the run waits on
 (a calculation, a file, another run or a publication), when the wait opened and
 when it ends ([fix](../fixes/WORKFLOW_CHAT_RUN_WAIT_FIX.md)). Nobody has to act, so
 it raises no notification, and the chat shows, for example, **Running: waiting on a

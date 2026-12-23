@@ -238,7 +238,7 @@ def carries_person_wait(payload):
 def output_needs_review(gate):
     """Whether a workflow's output gate waits on a person, and not on the run's own work.
 
-    Only a publication that awaits its destination's approval does (from 1.0.376). Before, a run
+    Only a publication that awaits its destination's approval does (from 1.0.381). Before, a run
     waiting on a calculation told its person that an output was waiting for their review.
     """
     publication = gate.get('publication') if isinstance(gate, dict) else None

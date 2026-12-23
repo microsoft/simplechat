@@ -52,7 +52,7 @@ export type WorkflowWaitingReason = typeof WORKFLOW_WAITING_REASONS[number];
 export const WORKFLOW_WAITING_ACTIONS = ['approve', 'reconnect', 'open_run', 'decide'] as const;
 export type WorkflowWaitingAction = typeof WORKFLOW_WAITING_ACTIONS[number];
 
-// What a running run waits for when the work is its own, so nobody has to act (from 1.0.376).
+// What a running run waits for when the work is its own, so nobody has to act (from 1.0.381).
 export const WORKFLOW_WAITING_ON = ['calculation', 'file', 'run', 'publication'] as const;
 export type WorkflowWaitingOn = typeof WORKFLOW_WAITING_ON[number];
 
@@ -133,7 +133,7 @@ export interface WorkflowRunStatusRow extends WorkflowRunRowIdentity {
     completed_at: string | null;
     elapsed_seconds: number | null;
     waiting: WorkflowRunWaiting | null;
-    /** What a running run waits for, when it waits on its own work (from 1.0.376). */
+    /** What a running run waits for, when it waits on its own work (from 1.0.381). */
     waiting_on: WorkflowWaitingOn | null;
     delivery: WorkflowRunDelivery;
     error: string | null;
@@ -336,7 +336,7 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
     if (files === undefined) {
         return null;
     }
-    // A server before 1.0.376 does not say what a running run waits for.
+    // A server before 1.0.381 does not say what a running run waits for.
     const waitingOn = value.waiting_on ?? null;
     if (waitingOn !== null && !oneOf(WORKFLOW_WAITING_ON, waitingOn)) {
         return null;

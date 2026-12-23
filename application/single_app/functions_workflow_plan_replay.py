@@ -703,7 +703,7 @@ def create_plan_replay_workflow(user_id, run_id, body, settings, *, read_run=Non
 
     quota_error = check_orchestration_workflow_quota(user_id, settings)
     if quota_error:
-        raise PlanReplaySaveError('quota_exceeded')
+        raise PlanReplaySaveError('quota_exceeded', quota_error['message'])
     timestamp = _iso(now)
     proposal_id = f"replay-{run_id}-{freeze['plan_sha256'][:12]}"
     workflow_id = orchestration_workflow_id(user_id, proposal_id)

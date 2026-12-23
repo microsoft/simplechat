@@ -881,7 +881,7 @@ _FAILURE_REASONS = {
     'provider_quota_exceeded': 'the token quota is used up',
     'provider_rate_limited': 'the request limit was reached',
 }
-# The run's own codes, which every page knows, and since 1.0.376 every code of the harness's table,
+# The run's own codes, which every page knows, and since 1.0.381 every code of the harness's table,
 # so a run says what it failed of and not only that it stopped.
 RUN_FAILURE_REASON_CODES = frozenset(_FAILURE_REASONS)
 FAILURE_REASON_CODES = RUN_FAILURE_REASON_CODES | frozenset(FAILURE_MESSAGES)

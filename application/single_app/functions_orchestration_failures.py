@@ -47,7 +47,7 @@ FAILURE_CONTRACT_VERSION = 1
 # An answer held because its check says it states a gap in what was gathered (from 0.261.555).
 ANSWER_STATES_GAP_CODE = 'answer_states_gap'
 # What each code says, as the end of a sentence ("Briefing failed: this step timed out"), so the
-# words that keep their capital there are the ones written with it here (from 1.0.376).
+# words that keep their capital there are the ones written with it here (from 1.0.381).
 # ``FAILURE_MESSAGES`` is the same text as a sentence of its own.
 _FAILURE_CLAUSES = {
     'user_cancelled': 'you stopped this run. Already submitted external actions may still finish.',
@@ -61,15 +61,15 @@ _FAILURE_CLAUSES = {
         'this step waited for its file, and nothing was working on that file any more, so the '
         'wait was ended.'
     ),
-    # A workflow's wait on its own work that reached its end (from 1.0.376).
+    # A workflow's wait on its own work that reached its end (from 1.0.381).
     'wait_limit': 'the work this step waited for did not finish in time, so the wait was ended.',
-    # The output a workflow task waited for, when it ended without a result to use (from 1.0.376).
+    # The output a workflow task waited for, when it ended without a result to use (from 1.0.381).
     'background_output_unreadable': (
         'the background output this step waited for could not be read as its final result. Nothing was '
         'used in its place.'
     ),
     'background_output_failed': 'the background output this step waited for failed or was cancelled.',
-    # A workflow task that can only go on with its person, from 1.0.376: a workflow has no page
+    # A workflow task that can only go on with its person, from 1.0.381: a workflow has no page
     # to ask on, so it is told now instead of at the time limit.
     'person_needed_in_workflow': (
         'this step needs your answer or your sign-in to go on, and a workflow cannot ask for them '

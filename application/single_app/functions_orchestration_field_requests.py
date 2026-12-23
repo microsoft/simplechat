@@ -140,7 +140,7 @@ def session_needed_after_forms(record):
 
 
 def run_needs(record):
-    """What this paused run needs from whoever continues it (from 1.0.376).
+    """What this paused run needs from whoever continues it (from 1.0.381).
 
     From the saved facts alone. ``continuation_requires_session`` says a kept result names an
     external source, whose reader needs the caller's roles. A workflow's own principal has

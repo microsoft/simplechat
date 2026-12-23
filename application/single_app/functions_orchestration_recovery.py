@@ -1734,7 +1734,7 @@ def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_cont
             stage='continuation_claim',
         )
     try:
-        # With the time credited for waiting on the person (from 1.0.376): an answer given
+        # With the time credited for waiting on the person (from 1.0.381): an answer given
         # while the run is still within it continues the run.
         deadline = execution_deadline(record)
     except (KeyError, TypeError, ValueError) as exc:

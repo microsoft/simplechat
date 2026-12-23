@@ -422,7 +422,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         state = "waiting_output" if waiting else "paused"
         self.record_execution(state=state, reason_code=(publication or {}).get("reason_code") or "publication_unavailable")
         gate = {
-            # One wait on the same publication is one gate, so its notice is raised once (from 1.0.376).
+            # One wait on the same publication is one gate, so its notice is raised once (from 1.0.381).
             "id": execution_fingerprint([
                 self.execution_id(), unit.get("attempt"), key, state, publication, None if waiting else control["version"],
             ]),

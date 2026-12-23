@@ -185,7 +185,7 @@ class WorkflowChatRuntime:
     start: Callable[[dict], dict]
     advance: Callable[[dict], dict]
     read_message: Callable[[str | None], dict | None]
-    # What to do now about the run as saved, and closing it with a code (from 1.0.376).
+    # What to do now about the run as saved, and closing it with a code (from 1.0.381).
     verdict: Callable[[dict], WaitVerdict]
     stop: Callable[[dict, str], dict]
 

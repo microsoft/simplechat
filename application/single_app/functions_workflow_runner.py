@@ -452,7 +452,7 @@ _RUNTIME_OWNED_RUN_FIELDS = ('status', 'success', 'completed_at', 'runtime', 'ru
 
 
 def _keep_runtime_run_state(workflow, run_record):
-    """The record to save for a durable run: the runner's work, the runtime's state (from 1.0.376).
+    """The record to save for a durable run: the runner's work, the runtime's state (from 1.0.381).
 
     Until then every pass of the runner wrote ``running`` over the wait the runtime had just
     written, so the record went back and forth and the runtime could not see which wait it had
@@ -13171,7 +13171,7 @@ def _execute_workflow_task_sequence(
                         )
                     except WorkflowOutputUnavailable as exc:
                         # Nothing a person decides brings the output back, so the task fails with the
-                        # cause. Before 1.0.376 it paused, and all the person could do was cancel.
+                        # cause. Before 1.0.381 it paused, and all the person could do was cancel.
                         log_event(
                             '[WORKFLOW_RUNNER] A background output gave no result to use',
                             extra={'run_id': run_id, 'task_id': task_id, 'error_code': exc.code, 'detail': str(exc)},
@@ -13314,7 +13314,7 @@ def _execute_workflow_task_sequence(
                 raise RuntimeError(message) from exc
             except WorkflowStatedFailure as exc:
                 # The task failed for a cause it states, so nothing went wrong with saving its
-                # result. The cause goes on to the run and the chat as it is (from 1.0.376).
+                # result. The cause goes on to the run and the chat as it is (from 1.0.381).
                 stated = workflow_task_failure(exc, task_effect='possible')
                 _save_workflow_task_run_item(
                     workflow, run_id, task, 'failed', attempt_count=attempt_count,

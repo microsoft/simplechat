@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_contract.py
 """
 Functional test for the workflow chat delivery contract module.
-Version: 1.0.376
+Version: 1.0.381
 Implemented in: 0.261.227
 
 This test ensures the pure delivery helpers preserve idempotent chat-result message contracts.
@@ -296,7 +296,7 @@ def test_failure_reason_text_pins_all_known_codes_and_unknown_default():
         "provider_rate_limited": "the request limit was reached",
     }
     require(set(expected) == set(delivery.RUN_FAILURE_REASON_CODES), "failure reason code inventory changed")
-    # Every other code is the harness's own, said with its table's sentence (from 1.0.376).
+    # Every other code is the harness's own, said with its table's sentence (from 1.0.381).
     require(
         delivery.failure_reason_text("run_timeout")
         == "the run reached its total time limit before all work could finish", "a harness code states its cause",

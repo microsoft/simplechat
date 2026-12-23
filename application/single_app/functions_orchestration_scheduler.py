@@ -230,7 +230,7 @@ class _Tick:
         self.resources = resources
         self.workflow_owned = workflow_owned
         # What this tick holds for a run it continues: a workflow's worker runs under that
-        # workflow's own principal, the chat scheduler under none (from 1.0.376).
+        # workflow's own principal, the chat scheduler under none (from 1.0.381).
         self.holder = HOLDS_WORKFLOW_PRINCIPAL if workflow_owned else HOLDS_NOTHING
         # The code a workflow ends its own run with, when its wait is over unmet.
         self.stop_code = stop_code
@@ -485,7 +485,7 @@ class _Tick:
             if not self.may_continue(current_run):
                 if self.terminal_condition(current_run) is not None:
                     # Nobody came for it before its time was over: the run itself is closed
-                    # below, and its files with it (from 1.0.376).
+                    # below, and its files with it (from 1.0.381).
                     return False
                 # These files are built from results that are authorized against roles or a
                 # session this tick does not have: an attempt made here could only fail the
@@ -619,7 +619,7 @@ def continue_workflow_orchestration_once(record, *, resources, authorize, stop_c
     The workflow worker supplies its current lease/actor authorization. General
     chat scheduler scans cannot execute these children without that boundary.
     ``stop_code`` closes the child with that code instead of continuing it: a wait of its
-    workflow that ended unmet (from 1.0.376).
+    workflow that ended unmet (from 1.0.381).
     """
     if stop_code is not None and stop_code not in WAIT_END_CODES:
         raise ValueError("The code of an ended wait is required.")

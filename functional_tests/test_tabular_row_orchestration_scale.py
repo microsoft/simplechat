@@ -148,7 +148,7 @@ CANCELLATION_FUNCTIONS = {
     '_can_cancel_run',
     'cancel_tabular_generated_output_run',
 }
-# Who stopped a run, and what its record says of it (from 1.0.376).
+# Who stopped a run, and what its record says of it (from 1.0.381).
 CANCELLATION_CONSTANTS = {'CANCELED_BY_USER', 'CANCELED_BY_RUN_END', '_CANCELED_MESSAGES'}
 SUMMARY_FUNCTIONS = {
     '_build_generated_batch_summary',

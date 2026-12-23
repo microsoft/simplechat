@@ -5,6 +5,12 @@ The settings gates, the caller's role gates and the readiness of the stored plan
 four workflow capabilities. The capability registry calls the four ``*_unavailable_reason`` checks;
 ``functions_orchestration_workflow_context`` builds the planning context they read and keeps every
 name here importable.
+
+From 1.0.377 this module also owns what each workflow operation may do under the per-user limit on
+workflows created from chat (``workflow_operation_findings``). The limit counts created workflows,
+so it refuses ``create`` and nothing else: a change to a saved workflow, a run, a read and a
+hand-off are never refused for it. Every refusal is one typed finding with the numbers it was
+decided on, and ``workflow_finding_text`` is the one sentence people and models read for it.
 """
 
 import logging
@@ -24,7 +30,6 @@ from functions_orchestration_capability_allowlist import (
 
 
 # Closed reasons. They are mapped to application-owned text; none of them carries caller data.
-# Closed reasons. They are mapped to application-owned text; none of them carries caller data.
 WORKFLOW_REASON_DISABLED = 'workflow_proposals_disabled'
 WORKFLOW_RUNS_REASON_DISABLED = 'workflow_runs_disabled'
 WORKFLOW_RESULTS_REASON_DISABLED = 'workflow_results_disabled'
@@ -34,6 +39,114 @@ WORKFLOW_REASON_ROLE_REQUIRED = 'workflow_role_required'
 WORKFLOW_REASON_SHARED_CONVERSATION = 'workflow_shared_conversation'
 WORKFLOW_REASON_QUOTA_REACHED = 'workflow_quota_reached'
 WORKFLOW_REASON_CONTEXT_UNAVAILABLE = 'workflow_context_unavailable'
+
+# What a request can do with a personal workflow (from 1.0.377).
+WORKFLOW_OPERATION_CREATE = 'create'
+WORKFLOW_OPERATION_REVISE = 'revise'
+WORKFLOW_OPERATION_RUN = 'run'
+WORKFLOW_OPERATION_READ = 'read'
+WORKFLOW_OPERATION_HANDOFF = 'handoff'
+WORKFLOW_OPERATIONS = (
+    WORKFLOW_OPERATION_CREATE, WORKFLOW_OPERATION_REVISE, WORKFLOW_OPERATION_RUN, WORKFLOW_OPERATION_READ,
+    WORKFLOW_OPERATION_HANDOFF,
+)
+# The operations the per-user limit applies to. A hand-off has its own daily limit.
+_LIMITED_OPERATIONS = frozenset({WORKFLOW_OPERATION_CREATE})
+WORKFLOW_FINDING_KIND = 'workflow_operation'
+REMEDY_DELETE_WORKFLOW = 'delete_workflow'
+REMEDY_ASK_ADMIN = 'ask_admin'
+# The relation of a proposal that changes a workflow this conversation created (from 1.0.326).
+RELATION_REVISES = 'revises'
+
+
+def _count(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def workflow_operation_findings(operation, facts):
+    """Why ``operation`` is refused under the per-user workflow limit, as typed findings (from 1.0.377).
+
+    ``facts`` holds ``quota_used`` and ``quota_limit``: the workflows chat created for this user and
+    the administrator's limit. Returns ``[]`` when the operation is allowed, else one finding:
+
+        {'kind': 'workflow_operation', 'operation': 'create', 'code': 'workflow_quota_reached',
+         'facts': {'quota_used': 20, 'quota_limit': 20}, 'remedies': ['delete_workflow', 'ask_admin']}
+
+    Without both numbers there is no finding: the count that enforces the limit is read again when a
+    workflow is created, and a failed read raises there.
+    """
+    if operation not in WORKFLOW_OPERATIONS:
+        raise ValueError(f'Unknown workflow operation: {operation!r}')
+    facts = facts if isinstance(facts, dict) else {}
+    used, limit = _count(facts.get('quota_used')), _count(facts.get('quota_limit'))
+    if operation not in _LIMITED_OPERATIONS or used is None or limit is None or used < limit:
+        return []
+    return [{
+        'kind': WORKFLOW_FINDING_KIND,
+        'operation': operation,
+        'code': WORKFLOW_REASON_QUOTA_REACHED,
+        'facts': {'quota_used': used, 'quota_limit': limit},
+        'remedies': [REMEDY_DELETE_WORKFLOW, REMEDY_ASK_ADMIN],
+    }]
+
+
+def stored_workflow_finding(value):
+    """A finding read back from a stored record, rebuilt from its numbers, or None when it is not one."""
+    if not isinstance(value, dict) or value.get('operation') not in WORKFLOW_OPERATIONS:
+        return None
+    findings = workflow_operation_findings(value['operation'], value.get('facts'))
+    return findings[0] if findings and findings[0]['code'] == value.get('code') else None
+
+
+def workflow_finding_text(finding):
+    """The one sentence for a workflow finding: what was reached, by the numbers, and what to do."""
+    facts = finding['facts']
+    return (
+        f"The limit on workflows created from chat is reached: {facts['quota_used']} of "
+        f"{facts['quota_limit']} used. Delete one in Workflows to make room, or ask an administrator to "
+        'raise the limit. Saved workflows can still be changed and run.'
+    )
+
+
+def workflow_create_finding(context):
+    """The finding that refuses a new workflow in this planning context, or None (from 1.0.377)."""
+    limits = context.get('limits') if isinstance(context, dict) else None
+    findings = workflow_operation_findings(WORKFLOW_OPERATION_CREATE, limits)
+    return findings[0] if findings else None
+
+
+def workflow_create_refusal(finding):
+    """What a planner is told when it plans, or asks about, a new workflow the limit refuses.
+
+    The finding, by its numbers, and the reason a deliverable that needs a new workflow carries.
+    """
+    return (
+        f"[{finding['code']}] {workflow_finding_text(finding)} This is for a new workflow, so it cannot be used. "
+        f"The unavailable_reason of a deliverable that needs a new workflow is \"{finding['code']}\"."
+    )
+
+
+def _proposal_records(context):
+    facts = context.get('conversation_proposals') if isinstance(context, dict) else None
+    handles = facts.get('handles') if isinstance(facts, dict) else None
+    return handles if isinstance(handles, dict) else {}
+
+
+def revised_proposal_record(relation, context):
+    """The server-side record of the entry a ``revises`` relation changes, or None when it names none."""
+    if not isinstance(relation, dict) or relation.get('kind') != RELATION_REVISES:
+        return None
+    handle = relation.get('proposal')
+    record = _proposal_records(context).get(handle) if isinstance(handle, str) else None
+    return record if isinstance(record, dict) and record.get('revisable') is True else None
+
+
+def workflow_revision_open(context):
+    """Whether this conversation has a workflow a proposal may change (its entry is ``revisable``)."""
+    return any(
+        isinstance(record, dict) and record.get('revisable') is True
+        for record in _proposal_records(context).values()
+    )
 
 
 def workflow_proposals_configured(settings):
@@ -188,11 +301,15 @@ def workflow_handoff_gate(settings, user_roles):
 
 
 def workflow_planning_ready(context):
-    """Whether a stored planning context can support a proposal in this turn."""
+    """Whether a stored planning context can support a proposal in this turn.
+
+    A context at the per-user limit is ready too (from 1.0.377): it can support a change to a saved
+    workflow. ``workflow_create_finding`` says whether it can support a new one.
+    """
     return (
         isinstance(context, dict)
         and context.get('conversation_private') is True
-        and context.get('quota_reached') is False
+        and isinstance(context.get('quota_reached'), bool)
         and not context.get('context_unavailable')
         and isinstance(context.get('catalog'), dict)
         and isinstance(context.get('handles'), dict)
@@ -205,6 +322,10 @@ def workflow_planning_unavailable_reason(settings, request_context):
     ``request_context`` is the capability request context: its ``user_roles`` gate personal
     workflows, and its ``workflow_planning`` is the context stored with the turn. A context that
     is missing or could not be built fails closed, so a proposal is never offered on a guess.
+
+    The per-user limit is not a reason (from 1.0.377). It refuses creating a workflow, which the
+    plan check decides for the step a plan has, so a request to change a workflow is planned and
+    answered the same way at the limit as below it.
     """
     try:
         request_context = request_context if isinstance(request_context, dict) else {}
@@ -216,8 +337,6 @@ def workflow_planning_unavailable_reason(settings, request_context):
             return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
         if planning.get('conversation_private') is not True:
             return WORKFLOW_REASON_SHARED_CONVERSATION
-        if planning.get('quota_reached') is True:
-            return WORKFLOW_REASON_QUOTA_REACHED
         if not workflow_planning_ready(planning):
             return WORKFLOW_REASON_CONTEXT_UNAVAILABLE
         return None

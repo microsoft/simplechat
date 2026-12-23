@@ -190,7 +190,7 @@ _SCAN_WAITING = (
     "AND c.status IN ('waiting_approval','waiting_recovery')))"
 )
 # Runs with work to do come before runs that wait, so waiting runs never hold one back, however many
-# there are (from 1.0.376). A waiting run without a next look, from before 1.0.376, gets one from
+# there are (from 1.0.381). A waiting run without a next look, from before 1.0.381, gets one from
 # the first pass. The others are taken in the order they are due: a look only moves that time.
 _SCANS = (
     f"{_SCAN}AND (c.status IN ('queued','running','cancelling') "

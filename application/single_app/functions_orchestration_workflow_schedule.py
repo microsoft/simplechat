@@ -32,6 +32,9 @@ trigger is not the one the user chose, and a second schedule question in one tur
 import copy
 import re
 
+from functions_orchestration_workflow_availability import (
+    revised_proposal_record, workflow_create_finding, workflow_create_refusal,
+)
 from functions_workflow_drafts import BLUEPRINT_INTERVAL_UNITS, check_workflow_blueprint
 from functions_workflow_schedules import WORKFLOW_SCHEDULE_DAYS, WORKFLOW_SCHEDULE_FREQUENCIES
 
@@ -113,10 +116,10 @@ QUESTION_CORRECTIONS = {
 class WorkflowScheduleQuestionError(ValueError):
     """A schedule question the planner can correct. ``reason`` is a key of QUESTION_CORRECTIONS."""
 
-    def __init__(self, reason):
+    def __init__(self, reason, guidance=None):
         super().__init__(reason)
         self.reason = reason
-        self.guidance = QUESTION_CORRECTIONS[reason]
+        self.guidance = guidance or QUESTION_CORRECTIONS[reason]
 
 
 class WorkflowScheduleAnswerError(ValueError):
@@ -292,7 +295,12 @@ def workflow_schedule_question(elicitation, *, workflow_planning, answered_quest
         raise WorkflowScheduleQuestionError('workflow_schedule_unavailable')
     if any(isinstance(answer, dict) and answer.get(SCHEDULE_QUESTION_MARKER) for answer in answered_questions or ()):
         raise WorkflowScheduleQuestionError('workflow_schedule_already_asked')
-    known = normalize_known((elicitation.get('clarification_context') or {}).get('known'))
+    context = elicitation.get('clarification_context') or {}
+    finding = workflow_create_finding(workflow_planning)
+    if finding is not None and revised_proposal_record(context.get('relation'), workflow_planning) is None:
+        # The schedule of a workflow that cannot be created is never asked for (from 1.0.377).
+        raise WorkflowScheduleQuestionError(finding['code'], workflow_create_refusal(finding))
+    known = normalize_known(context.get('known'))
     target = TARGET_FILE_SYNC_SCHEDULE if known.get('type') == 'file_sync' else TARGET_TRIGGER
     limits = workflow_planning.get('limits') if isinstance(workflow_planning.get('limits'), dict) else {}
     minimum = int(limits.get('min_interval_seconds') or 0)

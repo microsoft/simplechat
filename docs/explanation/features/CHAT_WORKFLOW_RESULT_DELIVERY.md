@@ -603,7 +603,7 @@ Waiting mapping:
 | `paused` with `deadline_exceeded` | `deadline_exceeded` | `open_run` | Runtime gate id or null |
 | Other `paused` | `paused` | `open_run` | Runtime gate id or null |
 
-From 1.0.376 any other `waiting_output` run is `running`: it waits on its own work, and
+From 1.0.381 any other `waiting_output` run is `running`: it waits on its own work, and
 `waiting_on` says on what (`calculation`, `file`, `run` or `publication`). `waiting_on` is null
 for every other row.
 
