@@ -2,7 +2,7 @@
 # test_conversation_access_view.py
 """
 Functional test for what a person with approved access sees of a conversation.
-Version: 1.0.375
+Version: 1.0.419
 Implemented in: 1.0.375
 
 This test ensures that a reader sees message text and citations and nothing else: files and images

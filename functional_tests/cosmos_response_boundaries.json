@@ -13419,10 +13419,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "eb9ab360cc2735ed0613c0bf4a045a32a7e0d8d515dd264a2d10691503f2fa71"
+        "module_sha256": "2ad902754e797690a776ad37f2c9724b2d0030c2d266adffd1e020692f6689ef"
       },
       "classification": "sdk-compatible",
-      "contract": "The point read is copied to a plain dict and read by key. A missing conversation reads as deleted.",
+      "contract": "The point read is copied to a plain dict and read by key. A missing conversation reads as deleted. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a mask that is not a list hides the whole message).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_view.py::test_a_shared_conversation_names_who_said_what",
@@ -13441,10 +13441,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "eb9ab360cc2735ed0613c0bf4a045a32a7e0d8d515dd264a2d10691503f2fa71"
+        "module_sha256": "2ad902754e797690a776ad37f2c9724b2d0030c2d266adffd1e020692f6689ef"
       },
       "classification": "sdk-compatible",
-      "contract": "One partition is queried, with a limit; the rows are plain JSON message documents.",
+      "contract": "One partition is queried, with a limit; the rows are plain JSON message documents. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a mask that is not a list hides the whole message).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_view.py::test_a_conversation_is_returned_with_its_owner_and_end_date",
@@ -21347,10 +21347,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "_read_existing_notification: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "_read_existing_notification: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21368,10 +21368,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "_read_notification_by_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "_read_notification_by_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21394,10 +21394,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "_read_workflow_alert_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "_read_workflow_alert_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21420,10 +21420,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "_write_notification_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "_write_notification_change: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21446,10 +21446,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "response-unused",
-      "contract": "create_m365_approval_notification: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "create_m365_approval_notification: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21467,10 +21467,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "response-unused",
-      "contract": "create_notification: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.366: only the documented assignment example changed.",
+      "contract": "create_notification: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.366: only the documented assignment example changed. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21494,10 +21494,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "response-unused",
-      "contract": "delete_notification: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "delete_notification: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21515,10 +21515,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "response-unused",
-      "contract": "delete_notifications_by_metadata: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "delete_notifications_by_metadata: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21536,10 +21536,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "get_notifications_by_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "get_notifications_by_metadata: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21557,10 +21557,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "get_recent_chat_response_notifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "get_recent_chat_response_notifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21578,10 +21578,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "get_unread_workflow_priority_notifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "get_unread_workflow_priority_notifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21589,7 +21589,7 @@
     },
     "application/single_app/functions_notifications.py::get_user_notifications": {
       "boundary": {
-        "sha256": "f8e58c5c62f4d2775c18e2c59cc2e112c37b8e16194792122f57b330723c2f53",
+        "sha256": "2e90d27f8d6c5658ca332141538d9589389601bf517472ded75cb88c0fc03ac1",
         "points": [],
         "queries": [
           {
@@ -21614,12 +21614,13 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "sdk-compatible",
-      "contract": "get_user_notifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.366: an assignment may name people; the queries and how rows are used are the same.",
+      "contract": "get_user_notifications: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.366: an assignment may name people; the queries and how rows are used are the same. Re-review at 1.0.419: the queries are the same; rows of the group and public workspace queries with the scope assignment are left out, and only the assignment step returns those.",
       "evidence_scope": "owner-runtime",
       "tests": [
+        "functional_tests/test_notifications_status_and_search_filters.py::test_a_notice_for_named_people_is_not_shown_to_every_member",
         "functional_tests/test_workflow_results_delivery.py"
       ]
     },
@@ -21641,10 +21642,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "response-unused",
-      "contract": "mark_chat_response_notifications_read_for_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "mark_chat_response_notifications_read_for_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
@@ -21668,10 +21669,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "9c16276d24851ae069e06c95dac664626e9fa6423d0c7812e731859f8da89d4c"
+        "module_sha256": "d09e4713acf52f1c121355625b8a26e01dd31f50acdc6fa6da6e439a186c00ba"
       },
       "classification": "response-unused",
-      "contract": "mark_collaboration_message_notifications_read_for_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged.",
+      "contract": "mark_collaboration_message_notifications_read_for_conversation: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-reviewed 1.0.194: the module changed for the typed wait on the person (waiting frames, attempt waits, recovery decisions and their alerts); this owner's body, its storage calls and its response handling are unchanged. Re-review at 1.0.419: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the reader's list leaves out assigned notices from its group and workspace reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workflow_results_delivery.py"
