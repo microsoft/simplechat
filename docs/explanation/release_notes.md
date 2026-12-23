@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.413)**
+
+#### Bug Fixes
+
+*   **Workflows and Background Runs Recover as Chat Does**
+    *   When a step fails in a workflow task that uses chat capabilities, the task now gets the same next attempts as a chat reply. Before, the task failed at once.
+    *   When a task's answer says that something wasn't found, the task can search another way before it answers.
+    *   A chat reply that finished in the background, or after you answered a form or connected an account, is also followed when it fails.
+    *   An answer that was prepared is kept. If the next search needs an approval and nobody is there to give it, or it can't start, you get the answer with what it couldn't find.
+    *   A next attempt that the server can't start within 10 minutes, or that you have moved on from with a new question, no longer starts late. You can retry it from its reply.
+    *   A workflow task whose answer was ready but couldn't be saved to the conversation no longer fails for good. The answer is saved when the workflow continues.
+    *   A workflow's **Retry count** now plans and runs the task again. Before, a retry of a failed chat task read the same failure again.
+    *   With **Retry count** 0, a failed chat task isn't run again when its workflow resumes, for example after an approval of a later task.
+    *   A task that may already have acted, such as sending an email, isn't tried again by itself. The workflow asks you to check first, or ends with the failure if its run can't be resumed.
+    *   A task that needs your answer or sign-in still stops and says so, and isn't retried.
+    *   These tasks can take longer, because they try again before they end.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_attempt_inputs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_attempt_follow_drivers.py`, `test_orchestration_follow_without_a_person.py`, `test_workflow_policy_failures.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.412)**
 
 #### Bug Fixes
