@@ -50,6 +50,7 @@ from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import install_fake_search, run_document_search_syncs
 from test_support.versioning import assert_app_version_at_least
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 
 # Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
 _document_owners = importlib.import_module("test_support.document_owners")
@@ -274,6 +275,7 @@ def management(environment):
     status_helpers = importlib.import_module("functions_document_status")
     excel_inventory = importlib.import_module("functions_excel_inventory")
     namespace.update({
+        **workspace_artifact_names(),
         # Deleting a document with an Excel inventory clears it first, like a screened one.
         "EXCEL_INVENTORY_FIELD": excel_inventory.EXCEL_INVENTORY_FIELD,
         "clear_excel_inventory_cache": excel_inventory.clear_excel_inventory_cache,

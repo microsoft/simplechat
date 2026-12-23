@@ -13,9 +13,9 @@ audience: user
 ## What this action does
 
 Computes distances, areas, buffers and overlaps on the ground, and converts coordinates between systems. The numbers come
-from code, not from the model, and each one names its unit and how it was computed. Available from version **1.0.369**.
+from code, not from the model, and each one names its unit and how it was computed. Available from version **1.0.386**.
 
-From version **1.0.374** it also finds, counts and ranks the features of an uploaded map file: GeoJSON, KML, KMZ, GPX,
+From version **1.0.387** it also finds, counts and ranks the features of an uploaded map file: GeoJSON, KML, KMZ, GPX,
 GeoPackage or a zipped shapefile.
 
 The work is done inside SimpleChat. Nothing is sent to another service.
@@ -83,7 +83,7 @@ flowchart LR
 | --- | --- |
 | In a workspace, uploaded with Enhanced Citations on | Yes |
 | In a workspace, uploaded with Enhanced Citations off | No. Turn it on and upload the file again. |
-| Uploaded before version 1.0.374 | No. Upload the file again. |
+| Uploaded before version 1.0.387 | No. Upload the file again. |
 | Attached only to a chat | No. Upload it to a workspace. |
 
 The agent asks for the file's layers and properties first, then filters on them. A filter can combine:

@@ -2,8 +2,8 @@
 # test_geospatial_feature_store.py
 """
 Functional test for reading the features of an uploaded map file.
-Version: 1.0.374
-Implemented in: 1.0.374
+Version: 1.0.387
+Implemented in: 1.0.387
 
 This test ensures that upload keeps a map file's features in a form that is read a part at a time, that
 features are found, counted and ranked correctly by place and property, that a person reads only a file

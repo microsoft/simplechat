@@ -1739,6 +1739,10 @@ def _build_base_row(document_item, source_scope, scope_type, scope_id, access_ro
         'publication_date': document_item.get('publication_date'),
         'enhanced_citations': _has_persisted_blob_reference(document_item),
         'document_kind': document_item.get('document_kind'),
+        'artifact_type': document_item.get('artifact_type'),
+        'artifact_ref': document_item.get('artifact_ref'),
+        'system_tags': document_item.get('system_tags'),
+        'derived_from': document_item.get('derived_from'),
         'xsd_revision_identity': document_item.get('xsd_revision_identity'),
         'xsd_logical_path': document_item.get('xsd_logical_path'),
         'xsd_schema_status': document_item.get('xsd_schema_status'),
@@ -2172,6 +2176,7 @@ def _query_candidate_projection_rows_for_scope(scope_key, source_scope):
         'c.shared_user_ids, c.shared_group_ids, c.file_name, c.title, c.document_classification, c.tags, c.authors, c.keywords, '
         'c.abstract, c.status, c.metadata_extraction_status, c.percentage_complete, c.number_of_pages, c.publication_date, '
         'c.file_size, c.document_kind, c.xsd_revision_identity, '
+        'c.artifact_type, c.artifact_ref, c.system_tags, c.derived_from, '
         'c.num_chunks, c.indexed_chunk_count_version, c.num_file_chunks, '
         'c.enhanced_citations, c.document_intelligence_extraction_mode, '
         'c.extraction_engine, c.extraction_engine_reason, '
@@ -2435,6 +2440,10 @@ def _projection_row_to_document(row, source_scope):
         'publication_date': row.get('publication_date'),
         'enhanced_citations': row.get('enhanced_citations'),
         'document_kind': row.get('document_kind'),
+        'artifact_type': row.get('artifact_type'),
+        'artifact_ref': row.get('artifact_ref'),
+        'system_tags': row.get('system_tags'),
+        'derived_from': row.get('derived_from'),
         'xsd_revision_identity': row.get('xsd_revision_identity'),
         'xsd_logical_path': row.get('xsd_logical_path'),
         'xsd_schema_status': row.get('xsd_schema_status'),

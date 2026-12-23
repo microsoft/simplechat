@@ -35,7 +35,11 @@ from functions_documents import allowed_file, create_document, update_document
 from functions_generated_file_approvals import assert_generated_file_approval_allows_download
 from functions_generated_artifact_sources import authorize_generated_artifact_source, has_generated_artifact_source
 from functions_group import assert_group_role, check_group_status_allows_operation, find_group_by_id
-from functions_notifications import create_group_notification, create_notification, create_public_workspace_notification
+from functions_group_document_policy import GROUP_DOCUMENT_MANAGER_ROLES
+from functions_notifications import (
+    create_group_notification, create_notification, create_public_workspace_notification,
+    delete_notifications_by_metadata, get_notifications_by_metadata,
+)
 from functions_orchestration_execution_policy import (
     OrchestrationFilePolicyError,
     require_generated_file_publication_allowed,
@@ -59,6 +63,9 @@ from public_errors import PublicLookupError, PublicPermissionError, PublicValueE
 
 RECEIPTS_FIELD = "generated_artifact_workspace_publications"
 MAX_ARTIFACT_PUBLICATION_REQUESTS = 100
+WORKSPACE_SAVE_REQUEST_ID = "manual"
+PUBLICATION_CONVERSATION_FIELD = "publication_conversation_id"
+PUBLICATION_REQUEST_TYPE = "generated_artifact_promotion"
 
 
 def _text(value, label):
@@ -122,6 +129,55 @@ def _authorize_destination(user_id, destination, *, operation="upload"):
             else "This workspace does not currently allow publication cleanup."
         )
     return normalized, str(workspace.get("name") or f"{scope} workspace"), container
+
+
+def is_direct_group_save(receipt):
+    """True for a save by someone who approves the group's documents, which needs no second approval."""
+    return ((receipt or {}).get("decision") or {}).get("self_approved") is True
+
+
+def group_save_is_direct(user_id, group_id):
+    """Whether this person's save needs no approval, because they manage the group's documents."""
+    try:
+        assert_group_role(user_id, group_id, allowed_roles=GROUP_DOCUMENT_MANAGER_ROLES)
+    except PermissionError:
+        return False
+    return True
+
+
+def _own_workspace_saves(user_id, artifact, destination):
+    """This person's saves of this file to one destination, oldest first. Workflow publications have other ids."""
+    receipts = ((artifact.get("metadata") or {}).get(RECEIPTS_FIELD) or {}).values()
+    return sorted(
+        (
+            receipt for receipt in receipts
+            if receipt.get("actor_user_id") == user_id and receipt.get("destination") == destination
+            and str(receipt.get("request_id") or "").split(":", 1)[0] == WORKSPACE_SAVE_REQUEST_ID
+        ),
+        key=lambda receipt: str(receipt.get("created_at") or ""),
+    )
+
+
+def workspace_save_request_id(user_id, artifact, destination):
+    """The id that makes repeated saves one save.
+
+    Pressing Save again returns the save that exists. A new id is given only when the last one is over:
+    the person cancelled it, or its document was deleted from the workspace.
+    """
+    saves = _own_workspace_saves(user_id, artifact, destination)
+    if not saves:
+        return WORKSPACE_SAVE_REQUEST_ID
+    last = saves[-1]
+    choice = (last.get("decision") or {}).get("choice")
+    created = (last.get("stages") or {}).get("create") == "complete"
+    container = {
+        "personal": cosmos_user_documents_container, "group": cosmos_group_documents_container,
+        "public": cosmos_public_documents_container,
+    }[destination["workspace_scope"]]
+    over = choice == "cancelled" or (
+        choice != "rejected" and created and _destination_document(container, last) is None
+    )
+    return f"{WORKSPACE_SAVE_REQUEST_ID}:{len(saves) + 1}" if over else last["request_id"]
 
 
 def _artifact_identity(artifact):
@@ -296,6 +352,59 @@ def _notify_once(artifact, receipt, stage, notification_type, create, *, before=
         _stage(artifact, receipt, stage, complete=True)
 
 
+def _open_conversation_notice(notification_type, conversation_id, scope_args, user_id=None):
+    """A notice about this conversation's waiting files that nobody has read yet."""
+    notices = get_notifications_by_metadata(
+        metadata_filters={
+            **scope_args, PUBLICATION_CONVERSATION_FIELD: conversation_id, "request_type": PUBLICATION_REQUEST_TYPE,
+        },
+        notification_types=[notification_type],
+    )
+    return next(
+        (
+            notice for notice in notices
+            if not notice.get("read_by") and not notice.get("dismissed_by")
+            and (user_id is None or notice.get("user_id") == user_id)
+        ),
+        None,
+    )
+
+
+def clear_settled_publication_notices(document):
+    """Remove a conversation's waiting notices once none of its files are waiting any more."""
+    conversation_id = document.get("generated_artifact_source_conversation_id")
+    field = "group_id" if document.get("group_id") else "public_workspace_id"
+    if not conversation_id or not document.get(field):
+        return
+    container = cosmos_group_documents_container if field == "group_id" else cosmos_public_documents_container
+    try:
+        waiting = list(container.query_items(
+            query=(
+                f"SELECT TOP 1 c.id FROM c WHERE c.{field} = @scope_id AND c.id != @document_id "
+                "AND c.generated_artifact_source_conversation_id = @conversation_id "
+                "AND c.generated_artifact_promotion_status = 'pending_approval'"
+            ),
+            parameters=[
+                {"name": "@scope_id", "value": document[field]},
+                {"name": "@document_id", "value": document["id"]},
+                {"name": "@conversation_id", "value": conversation_id},
+            ],
+            enable_cross_partition_query=True,
+        ))
+        if not waiting:
+            delete_notifications_by_metadata(
+                metadata_filters={
+                    field: document[field], PUBLICATION_CONVERSATION_FIELD: conversation_id,
+                    "request_type": PUBLICATION_REQUEST_TYPE,
+                },
+                notification_types=["approval_request_pending", "approval_request_pending_submitter"],
+            )
+    except Exception as exc:
+        # The decision is already saved, so nothing here may make it look unconfirmed. A notice left
+        # behind only links to a list with nothing waiting.
+        _log_uncertain("conversation_notice_cleanup", exc)
+
+
 def _publication_response(artifact, receipt, container):
     receipt, _ = _receipt_change(artifact, receipt["id"], lambda current: None)
     document = _destination_document(container, receipt)
@@ -303,25 +412,35 @@ def _publication_response(artifact, receipt, container):
         return _completion_response(receipt, document)
     scope = receipt["destination"]["workspace_scope"]
     stages = receipt.get("stages") or {}
+    direct = is_direct_group_save(receipt)
     required = ["create", "prepare", "queue"] if scope == "personal" else [
+        "create", "prepare", "approval_queue",
+    ] if direct else [
         "create", "prepare", "workspace_notification", "submitter_notification",
     ]
     unresolved = [stage for stage in required if stages.get(stage) != "complete"]
     state = "uncertain" if unresolved or not document else ("queued" if scope == "personal" else "pending_approval")
-    if document and document.get("generated_artifact_promotion_status") in {"approved", "approval_failed"}:
+    if direct and state == "pending_approval":
+        state = "approved"
+    elif document and not direct and document.get("generated_artifact_promotion_status") in {"approved", "approval_failed"}:
         state = document["generated_artifact_promotion_status"]
         unresolved = []
+    choice = (receipt.get("decision") or {}).get("choice")
+    if choice in {"rejected", "cancelled"}:
+        state, unresolved = choice, []
     message = {
         "queued": "Generated artifact added to your personal workspace.",
         "pending_approval": "Generated artifact submitted to the destination workspace for approval.",
-        "approved": "This artifact publication has already been approved.",
+        "approved": "Saved to the group workspace." if direct else "This artifact publication has already been approved.",
+        "rejected": "The workspace did not approve this file.",
+        "cancelled": "This request was cancelled.",
         "approval_failed": "The existing approval could not finish processing. No second copy was created.",
         "uncertain": "Publication could not be fully confirmed. Check the existing destination; no second copy was created.",
     }[state]
     return {
         "message": message,
         **receipt["destination"],
-        "approval_required": scope != "personal",
+        "approval_required": scope != "personal" and not direct,
         "document": {
             "id": receipt["document_id"], "file_name": receipt["file_name"],
             "status": document.get("status") if document else "Publication unconfirmed",
@@ -427,21 +546,23 @@ def _completion_response(receipt, document):
 
 def publish_generated_chat_artifact_for_user(
     user_id, *, conversation_id, message_id, destination, request_id, requester_display_name="", file_name="",
-    completion_policy=None, source_receipt=None, execution_check=None,
+    completion_policy=None, source_receipt=None, execution_check=None, workspace_save=False,
 ):
+    """``workspace_save`` is a person's own save, not a workflow's publication step: someone who approves
+    the group's documents saves to it directly, and requests from one conversation share a notice."""
     require_generated_file_publication_allowed()
     with ExitStack() as resources:
         return _publish_generated_chat_artifact_for_user(
             user_id, conversation_id=conversation_id, message_id=message_id, destination=destination,
             request_id=request_id, requester_display_name=requester_display_name, file_name=file_name,
             completion_policy=completion_policy, source_receipt=source_receipt,
-            execution_check=execution_check, resources=resources,
+            execution_check=execution_check, workspace_save=workspace_save, resources=resources,
         )
 
 
 def _publish_generated_chat_artifact_for_user(
     user_id, *, conversation_id, message_id, destination, request_id, requester_display_name="", file_name="",
-    completion_policy=None, source_receipt=None, execution_check=None, resources,
+    completion_policy=None, source_receipt=None, execution_check=None, workspace_save=False, resources,
 ):
     """Copy or request approval once; uncertain external work is never blindly repeated."""
     require_generated_file_publication_allowed()
@@ -451,6 +572,10 @@ def _publish_generated_chat_artifact_for_user(
         user_id, _text(conversation_id, "Conversation id"), _text(message_id, "Artifact message id"),
     )
     destination, workspace_name, container = _authorize_destination(user_id, destination)
+    direct = (
+        workspace_save and destination["workspace_scope"] == "group"
+        and group_save_is_direct(user_id, destination["group_id"])
+    )
     if completion_policy is not None:
         # Kept at this opt-in boundary so ordinary artifact publication needs no workflow compiler.
         from functions_workflow_definitions import normalize_publication_completion_policy
@@ -467,10 +592,16 @@ def _publish_generated_chat_artifact_for_user(
         if _artifact_identity(current) != _artifact_identity(artifact):
             raise PublicValueError("The generated artifact changed before publication.")
         _authorize_destination(user_id, destination)
+        if direct:
+            assert_group_role(user_id, destination["group_id"], allowed_roles=GROUP_DOCUMENT_MANAGER_ROLES)
 
     metadata = artifact.get("metadata") or {}
     bound_source = has_generated_artifact_source(metadata)
-    recheck_effect = completion_policy is not None or bound_source
+    # A group or public save is bound to its receipt from the start, so its decision is recorded there.
+    recheck_effect = (
+        completion_policy is not None or bound_source
+        or workspace_save and destination["workspace_scope"] != "personal"
+    )
     if (
         bound_source and source_receipt is None
         and metadata["generated_artifact_source"]["kind"] == "workflow_saved_output"
@@ -517,15 +648,23 @@ def _publish_generated_chat_artifact_for_user(
         )
         if completion_policy is not None:
             receipt["completion_policy"] = completion_policy
+    if direct:
+        receipt["decision"] = {
+            "choice": "approved", "actor_user_id": user_id, "decided_at": receipt["created_at"], "self_approved": True,
+        }
     if len(metadata.get(RECEIPTS_FIELD) or {}) >= MAX_ARTIFACT_PUBLICATION_REQUESTS and key not in metadata[RECEIPTS_FIELD]:
         raise PublicValueError("This artifact has reached its publication request limit.")
     reauthorize()
     receipt, _new_request = _receipt_change(artifact, key, lambda current: None if current else receipt)
     if receipt.get("completion_policy") != completion_policy or completion_policy is not None and receipt.get("source_receipt") != source_receipt:
         raise PublicValueError("The publication request is already bound to different inputs or a different policy.")
+    # The first request decides: a role that changed since does not turn a waiting request into a saved one.
+    direct = is_direct_group_save(receipt)
     document = _destination_document(container, receipt)
     if completion_policy and (receipt.get("decision") or {}).get("choice") in {"rejected", "cancelled"}:
         return _completion_response(receipt, document)
+    if workspace_save and (receipt.get("decision") or {}).get("choice") in {"rejected", "cancelled"}:
+        return _publication_response(artifact, receipt, container)
     scope_args = {field: value for field, value in destination.items() if field != "workspace_scope"}
     scope = destination["workspace_scope"]
     if document is None:
@@ -552,7 +691,7 @@ def _publish_generated_chat_artifact_for_user(
                 # A published artifact is generated content, so its destination is never screened.
                 create_document(
                     file_name=name, user_id=user_id, document_id=receipt["document_id"], num_file_chunks=0,
-                    status="Queued for processing" if scope == "personal" else "Pending approval",
+                    status="Queued for processing" if scope == "personal" or direct else "Pending approval",
                     source_file_path=source_file_path, allow_deferred_xsd_source=scope != "personal",
                     screening_exemption=generated_screening_exemption(),
                     **scope_args, **origin_fields,
@@ -601,6 +740,12 @@ def _publish_generated_chat_artifact_for_user(
                 generated_artifact_output_format=metadata.get("generated_artifact_output_format") or "",
                 generated_artifact_summary=metadata.get("generated_artifact_summary") or "",
             )
+        if direct:
+            updates.update(
+                generated_artifact_promotion_status="approved",
+                generated_artifact_approved_at=receipt["decision"]["decided_at"],
+                generated_artifact_approved_by_user_id=user_id,
+            )
         try:
             # These are destination documents, not saved-result projections: do not inherit source ACL metadata.
             update_document(document_id=receipt["document_id"], user_id=user_id, **scope_args, **updates)
@@ -612,8 +757,10 @@ def _publish_generated_chat_artifact_for_user(
     if not document or document.get("generated_artifact_publication_receipt_id") != key:
         return _publication_response(artifact, receipt, container)
     _stage(artifact, receipt, "prepare", complete=True)
-    if scope == "personal":
-        if not (receipt.get("stages") or {}).get("queue"):
+    if scope == "personal" or direct:
+        # The queue stage of a direct save has the name an approval's has, because it is the same handoff.
+        queue_stage = "approval_queue" if direct else "queue"
+        if not (receipt.get("stages") or {}).get(queue_stage):
             if artifact_bytes is None:
                 artifact_bytes = _read_publication_artifact_content(
                     artifact, resources, receipt["content_sha256"], check=execution_check,
@@ -621,26 +768,29 @@ def _publish_generated_chat_artifact_for_user(
             if not bound_source and hashlib.sha256(artifact_bytes).hexdigest() != receipt["content_sha256"]:
                 raise PublicValueError("The generated artifact bytes changed.")
         reauthorize()
-        if _stage(artifact, receipt, "queue"):
+        if _stage(artifact, receipt, queue_stage):
             require_generated_file_publication_allowed()
             if recheck_effect:
                 reauthorize()
             try:
                 queue_generated_document_processing(
                     document_id=receipt["document_id"], owner_user_id=user_id,
-                    normalized_file_name=name, file_content_bytes=artifact_bytes,
+                    normalized_file_name=name, file_content_bytes=artifact_bytes, **scope_args,
                 )
-                _stage(artifact, receipt, "queue", complete=True)
-                invalidate_personal_search_cache(user_id)
+                _stage(artifact, receipt, queue_stage, complete=True)
+                if direct:
+                    invalidate_group_search_cache(destination["group_id"])
+                else:
+                    invalidate_personal_search_cache(user_id)
             except OrchestrationFilePolicyError:
                 raise
             except (AzureError, OSError, RuntimeError) as exc:
                 _log_uncertain("queue", exc)
         elif (
             publication_handoff_observed(receipt, document)
-            if completion_policy else document.get("status") not in {None, "", "Queued for processing"}
+            if completion_policy or direct else document.get("status") not in {None, "", "Queued for processing"}
         ):
-            _stage(artifact, receipt, "queue", complete=True)
+            _stage(artifact, receipt, queue_stage, complete=True)
     elif document.get("generated_artifact_promotion_status") == "pending_approval":
         reauthorize()
         target_field = "group_id" if scope == "group" else "public_workspace_id"
@@ -650,11 +800,22 @@ def _publish_generated_chat_artifact_for_user(
             **scope_args, "document_id": receipt["document_id"], "request_type": "generated_artifact_promotion",
             "publication_receipt_id": key, "conversation_id": conversation_id, "message_id": message_id,
         }
+        requester = requester_display_name or "A workspace member"
+        if workspace_save:
+            # Shared by every waiting file of the conversation, so it names no single document.
+            notification_metadata.pop("document_id")
+            notification_metadata[PUBLICATION_CONVERSATION_FIELD] = conversation_id
         notify_workspace = create_group_notification if scope == "group" else create_public_workspace_notification
         def workspace_notice():
+            if workspace_save and _open_conversation_notice("approval_request_pending", conversation_id, scope_args):
+                return True
             kwargs = {
                 "notification_type": "approval_request_pending", "title": "Approval required: generated artifact",
-                "message": f"{requester_display_name or 'A workspace member'} requested approval for {name} in {workspace_name}.",
+                "message": (
+                    f"{requester} asked to save {name} to {workspace_name}. Other files from the same "
+                    "conversation wait in the same list." if workspace_save else
+                    f"{requester} requested approval for {name} in {workspace_name}."
+                ),
                 "link_url": link_url, "link_context": link_context, "metadata": notification_metadata,
             }
             if recheck_effect:
@@ -666,16 +827,23 @@ def _publish_generated_chat_artifact_for_user(
             workspace_notice, before=reauthorize if recheck_effect else None,
         )
         reauthorize()
-        _notify_once(
-            artifact, receipt, "submitter_notification", "approval_request_pending_submitter",
-            lambda: create_notification(
+
+        def submitter_notice():
+            if workspace_save and _open_conversation_notice(
+                "approval_request_pending_submitter", conversation_id, scope_args, user_id=user_id,
+            ):
+                return True
+            return create_notification(
                 user_id=user_id, notification_type="approval_request_pending_submitter",
                 title="Generated artifact submitted for approval",
                 message=f"{name} is waiting for approval in {workspace_name}.",
                 link_url=link_url, link_context=link_context, metadata=notification_metadata,
                 **({"idempotency_key": f"publication:{key}:submitter"} if recheck_effect else {}),
-            ),
-            before=reauthorize if recheck_effect else None,
+            )
+
+        _notify_once(
+            artifact, receipt, "submitter_notification", "approval_request_pending_submitter",
+            submitter_notice, before=reauthorize if recheck_effect else None,
         )
         if scope == "group":
             invalidate_group_search_cache(destination["group_id"])
@@ -945,10 +1113,12 @@ def decide_artifact_publication(
     """Use the destination's existing review role, while retaining a durable receipt outcome."""
     require_generated_file_publication_allowed()
     try:
-        return _decide_artifact_publication(
+        result = _decide_artifact_publication(
             user_id, document, choice, operation_guard=operation_guard,
             delete_destination=delete_destination, decision_link_url=decision_link_url,
         )
+        clear_settled_publication_notices(document)
+        return result
     except OrchestrationFilePolicyError:
         raise
     except PermissionError as exc:

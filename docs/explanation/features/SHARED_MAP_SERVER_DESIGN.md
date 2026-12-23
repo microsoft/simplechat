@@ -7,7 +7,8 @@ doesn't change the version. Each build phase records the version it ships in.
 
 Status: **Phase 1 (map server core) built in 0.261.254**, scoped as a proof
 of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.75**, which also moved the
-map server to `application/external_apps/map_server/` and gave it a deployer. No GitHub issue.
+map server to `application/external_apps/map_server/` and gave it a deployer. **Maps in Documents, sharing and archiving
+built in 1.0.367** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). No GitHub issue for phases 1 to 3.
 
 Dependencies: the Azure Maps action (`semantic_kernel_plugins/azure_maps_openlayers_plugin.py`,
 `functions_azure_maps.py`), the Simple Chat action (`semantic_kernel_plugins/simplechat_plugin.py`,
@@ -50,11 +51,13 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
 6. **Only agents write.** Agents, including workflow runs, create maps, start phases, link conversations, and add,
    update or retract features. People view the map, and the panel has no editing.
-7. **No sharing.** A map stays in its owner's scope. It isn't shared across groups or with other users, and it links
-   only to conversations in its own scope.
-8. **No deletion rules yet.** Retention, archiving and deleting maps are out of scope for now.
+7. **Shared through its document.** Revised in 1.0.367. A map stays in its owner's scope and links only to conversations
+   in that scope. Sharing its entry in Documents lets other people and groups view it, never change it.
+8. **Archived, not deleted.** Revised in 1.0.367. Deleting a map's document archives the map: it takes no more writes and
+   can still be read, so conversations that used it keep showing it. Retention is still out of scope.
 9. **Black background without Azure Maps.** When map tiles aren't available, the map draws its features on a plain
-   black background. No other basemaps are offered.
+   black background. Revised in 1.0.368: a map's basemap is one of a short list the deployment sets, road and imagery
+   by default, or none.
 10. **One Azure Maps action, two map sources.** Revised in 1.0.75: shared maps are not a separate action type. The
     Azure Maps action gets a **Map source** choice. **Azure Maps** keeps today's behaviour (`create_map_visualization`,
     a map in each answer, the action's own key). **SimpleChat shared map server** gives the agent the shared map
@@ -68,6 +71,7 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 | Map | A titled, persistent picture owned by a user or a group. It has phases, features, a change log, a monotonically increasing `version`, a basemap, and links to conversations. |
 | Phase | A named, ordered, colored stage of the work, such as "Initial enrichment" or "Follow-up". One phase is current; writes without a phase go to it. A phase records who started it and when, and can be closed. |
 | Feature | One thing on the map: a point, a path or an area, with a label, category, time observed, source record, optional photo and labelled fields. It records the phase that added it and who added it. |
+| Layer | Imagery between the basemap and the features, from map server `0.4.0`. It names a scene and how to draw it, never an address. See [Map raster layers](MAP_RASTER_LAYERS.md). |
 | Change | One entry in the map's append-only log: what was added, updated or retracted, by whom, in which phase, from which conversation, message or workflow run, and the map version after the change. |
 | Link | A map shown in a conversation. Linking lets the conversation's participants view the map; it doesn't change who can edit it. A map links only to conversations in its own scope. |
 
@@ -140,6 +144,10 @@ structured change card can't be returned reliably.
   group role to allow contributing, the same roles that can add content to the group workspace.
 - **Linked conversation.** Everyone who can open a linked conversation can view the map while the link exists. A
   personal map links only to its owner's conversations, and a group map only to that group's conversations.
+- **Through its document.** Whoever can read the map's entry in Documents can view the map. Its owner, or a group role
+  that can add content, can also change it through an agent. See [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
+- **`via`.** From map server `0.3.0` the actor says how the person reached the map: `conversation` (the default),
+  `document`, `share` or `system`. The server refuses every write from `share` and `system`.
 - **Scope follows the conversation.** A map opened for a group conversation is a group map, and one opened for a
   personal conversation is a personal map.
 - **Workflow runs.** A run acts as the workflow's Run-as user. A run that creates a group conversation opens the map for
@@ -168,6 +176,8 @@ never cross partitions. Items carry a `type` discriminator and a `schema_version
 - `feature`: the current state of one feature (example below).
 - `feature_rev`: an earlier state of an updated feature, valid from one version to another, so the map can be shown as
   of an earlier version.
+- `layer` and `layer_rev`: an imagery layer and its earlier states, kept the way features are. The map also carries
+  `layer_seq`, `layer_count` and `basemap_history`, the basemap at each version it changed.
 - `change`: one log entry, with `version`, action, phase, actor, origin (conversation, message, run), the IDs it
   added, updated or retracted, and up to five labels.
 
@@ -219,7 +229,8 @@ times, so versions never skip or repeat. Linking or unlinking a conversation als
 doesn't add a version, because the map's content doesn't change.
 
 Showing the map **as of version N** means: features with `created_version <= N` that weren't retracted at N, each in
-the state it had at N. A feature updated after N is shown from the `feature_rev` that was current at N.
+the state it had at N. A feature updated after N is shown from the `feature_rev` that was current at N. Layers follow the
+same rule, and the basemap is the one the map had at N.
 
 ### Duplicates
 
@@ -233,7 +244,7 @@ These are checked on the server:
 
 - Up to 40 features per call, configurable up to 49. A Cosmos transactional batch holds 100 operations, and updating a
   feature takes two: its revision and its new state.
-- Up to 10,000 active features, 50 phases and 50 linked conversations per map.
+- Up to 10,000 active features, 8 imagery layers, 50 phases and 50 linked conversations per map.
 - Labels up to 160 characters and descriptions up to 1,000.
 - Up to 12 labelled fields, with 60-character labels and 300-character values.
 - Photos must be https links of up to 2,048 characters, with captions up to 200. This matches the current map action.
@@ -248,6 +259,8 @@ These are checked on the server:
 | `GET /v1/maps?scope=` | List maps for a scope, read from `map_links`. |
 | `GET /v1/maps/{id}` | Map, phases, counts and current version. |
 | `PATCH /v1/maps/{id}` | Title, description or basemap, with `If-Match`. |
+| `POST /v1/maps/{id}:archive` | Stop the map. Later writes answer 409 `map_archived`; reads still work. Safe to repeat. |
+| `GET /v1/maps:all` | Every map's id, owner and version, for a `system` actor only. Paged. |
 | `POST /v1/maps/{id}/links`, `DELETE /v1/maps/{id}/links/{conversation_id}` | Link or unlink a conversation. |
 | `POST /v1/maps/{id}/phases` | Start a phase and make it current. |
 | `PATCH /v1/maps/{id}/phases/{phase_id}` | Rename a phase or change its description or color. A phase closes when the next one starts. |
@@ -255,10 +268,12 @@ These are checked on the server:
 | `PATCH /v1/maps/{id}/features/{feature_id}` | Update a feature, with `If-Match`. |
 | `POST /v1/maps/{id}/features/{feature_id}:retract` | Retract a feature with a reason. |
 | `GET /v1/maps/{id}/features` | Features, filtered by phase, category, `since_version`, `as_of_version` or bounding box. Paged. |
+| `POST /v1/maps/{id}/layers`, `GET /v1/maps/{id}/layers` | Add an imagery layer, or list the ones on the map. |
+| `PATCH /v1/maps/{id}/layers/{layer_id}`, `POST /v1/maps/{id}/layers/{layer_id}:remove` | Change how a layer is shown, or remove it with a reason. |
 | `GET /v1/maps/{id}/snapshot` | A render-ready payload, as of a version and for chosen phases, in the shape today's `map_payload` uses, so existing renderers can draw it. |
 | `GET /v1/maps/{id}/changes` | The change log since a version. Paged. |
 | `GET /v1/maps/{id}/events` | Server-sent events, one per change: version, phase and counts. |
-| `GET /v1/tiles/{tileset}/{z}/{x}/{y}` | Cached Azure Maps tiles. Answers 404 when Azure Maps isn't configured. |
+| `GET /v1/tiles/{tileset}/{z}/{x}/{y}` | Cached Azure Maps tiles, for the basemaps the server offers. Answers 404 for any other, and when Azure Maps isn't configured. |
 
 ## SimpleChat integration
 
@@ -310,7 +325,8 @@ access, and is added to the route policy tests.
 - `GET /api/shared-maps/<map_id>/events?conversation_id=` proxies the event stream and honours `Last-Event-ID`.
 - `GET /api/shared-maps/tiles/<tileset>/<z>/<x>/<y>` proxies tiles.
 
-Each map route works in the scope of the conversation named in the query, so a map ID alone opens nothing.
+Each map route works in the scope of the conversation named in the query, or of the document named by `document_id` and
+`workspace`, so a map ID alone opens nothing.
 
 The routes are read-only. Agents link maps to conversations through the action.
 
@@ -396,10 +412,9 @@ Out of scope for the proof of concept:
 
 - An MCP endpoint (Streamable HTTP at `/mcp`) for clients outside SimpleChat, with tools that mirror the REST API.
 - Editing the map from the panel.
-- Sharing maps across groups or with other users.
-- Retention, archiving and deletion.
+- Retention.
 - Rate limiting per caller and per person.
-- Other basemaps, including for clouds without Azure Maps.
+- Basemaps for clouds without Azure Maps.
 - GeoJSON and KML export, and a static map image for documents.
 - Deployer modules and private networking.
 
@@ -411,6 +426,12 @@ identity, so an action that uses the shared map still needs no key: `POST /v1/ge
 because they store nothing. Each takes a typed request with its own limits and returns Azure Maps' JSON. Without an
 Azure Maps account they answer 404 `lookups_unavailable`. See
 [Azure Maps location services](AZURE_MAPS_LOCATION_SERVICES.md).
+
+### Imagery layers
+
+Built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its
+features. The map server never fetches the imagery. SimpleChat doesn't draw layers or offer them to agents yet. The
+contract, the rules and what's still to come are in [Map raster layers](MAP_RASTER_LAYERS.md).
 
 ## Phase 1 as built
 
@@ -426,6 +447,7 @@ All under `application/external_apps/map_server/` (moved there in 1.0.75):
 | `mapserver/auth.py` | Entra token validation (`TokenValidator`) and the actor context (`Actor`, `X-Map-Actor`). |
 | `mapserver/engine.py` | Map operations, access checks, versioned writes and as-of reads. |
 | `mapserver/validation.py` | Normalizes features, enforces limits, and keeps photos and source links to safe https URLs. |
+| `mapserver/map_layer_contract.py` | What an imagery layer may hold. The same file is in SimpleChat. |
 | `mapserver/store.py`, `mapserver/cosmos_store.py` | The storage interface, an in-memory store and the Cosmos DB store. |
 | `mapserver/tiles.py` | The Azure Maps tile proxy and its cache. |
 | `mapserver/settings.py`, `mapserver/models.py`, `mapserver/errors.py` | Configuration, request bodies and error codes. |
@@ -457,7 +479,8 @@ Tiles need only the token.
 | `MAP_SERVER_COSMOS_DATABASE`, `MAP_SERVER_MAPS_CONTAINER`, `MAP_SERVER_LINKS_CONTAINER` | Default to `mapserver`, `maps` and `map_links`. |
 | `AZURE_CLIENT_ID` | The user-assigned managed identity's client ID. |
 | `AZURE_MAPS_CLIENT_ID` or `AZURE_MAPS_KEY` | Azure Maps with the managed identity, or with a key. Without either, tiles answer 404 and the viewer stays black. |
-| `MAP_SERVER_DEFAULT_BASEMAP` | Defaults to `microsoft.base.road`. |
+| `MAP_SERVER_DEFAULT_BASEMAP`, `MAP_SERVER_ALLOWED_BASEMAPS` | The basemap a new map gets, `microsoft.base.road` by default, and the ones a map can have, `microsoft.base.road,microsoft.imagery` by default. Keep `microsoft.base.road` in the list: Test connection loads it. |
+| `MAP_SERVER_MAX_LAYERS` | Imagery layers per map, 8 by default. |
 | `MAP_SERVER_MAX_FEATURES_PER_CALL`, `MAP_SERVER_MAX_ACTIVE_FEATURES`, `MAP_SERVER_TILE_CACHE_ENTRIES` | Limits: 40, 10,000 and 1,024 by default. |
 | `MAP_SERVER_EVENTS_POLL_SECONDS`, `MAP_SERVER_EVENTS_KEEPALIVE_SECONDS`, `MAP_SERVER_EVENTS_MAX_SECONDS` | Event stream timing: 2, 15 and 600 seconds by default. |
 | `MAP_SERVER_LOCAL_DEV_KEY` | Local runs only. A shared key of at least 32 characters, accepted only with `MAP_SERVER_STORE=memory`. |
@@ -534,7 +557,7 @@ server checks the scope again.
 ## Testing and validation
 
 - **Map server.** `functional_tests/test_map_server_api.py` and `functional_tests/test_map_server_storage_tiles_events.py`
-  cover validation, duplicates, versioning, as-of reconstruction, access checks, the REST contract, the Cosmos batch and
+  (and `test_map_server_layers.py` for imagery layers and basemaps) cover validation, duplicates, versioning, as-of reconstruction, access checks, the REST contract, the Cosmos batch and
   query shapes, tiles and live events. A concurrency test shows that several writers on one map never skip or repeat a
   version.
 - **SimpleChat.** `functional_tests/test_shared_map_server_integration.py` runs the shared map functions against the

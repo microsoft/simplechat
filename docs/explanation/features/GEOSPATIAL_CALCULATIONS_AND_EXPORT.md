@@ -5,7 +5,7 @@
 A built-in action type that computes distances, areas, buffers and overlaps in code, so an answer never states a number the
 model worked out from coordinates.
 
-- **Implemented in version:** 1.0.369; functions that read a map file in 1.0.374
+- **Implemented in version:** 1.0.386; functions that read a map file in 1.0.387
 - **Issue:** microsoft/simplechat#2273, part of microsoft/simplechat#2264
 - **Dependencies:** `shapely` 2.2.0 (new) and `pyproj` 3.8.0 (from vector file support). No GDAL.
 - **On by default:** `enable_geospatial_action`. It makes no outbound call.
@@ -16,7 +16,7 @@ shared map.
 
 **The file functions need Enhanced Citations.** That is the only setting under which SimpleChat keeps the original of an
 upload, so it is the only one under which it keeps the features. With it off, for a file attached only to a chat, and for a
-file uploaded before 1.0.374, they answer that the features were not kept and say what to do. They do not fall back to the
+file uploaded before 1.0.387, they answer that the features were not kept and say what to do. They do not fall back to the
 search index, which leaves out the coordinates of large features.
 
 ## Where a number comes from

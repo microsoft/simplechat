@@ -18,6 +18,7 @@ Updated in: 0.261.272 - Chats grounded in a public workspace follow that workspa
 
 from config import *
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from functions_workspace_artifacts import without_artifacts
 from functions_settings import get_settings, update_settings, cosmos_user_settings_container
 from functions_group import cosmos_groups_container
 from functions_public_workspaces import cosmos_public_workspaces_container
@@ -1155,7 +1156,7 @@ def delete_aged_documents(retention_days, workspace_type='personal', user_id=Non
     # Documents use 'last_updated' field (not 'last_activity_at' like conversations)
     # Use simple date comparison - documents always have last_updated field
     query = f"""
-        SELECT c.id, c.file_name, c.title, c.last_updated, c.user_id
+        SELECT c.id, c.file_name, c.title, c.last_updated, c.user_id, c.document_kind
         FROM c
         WHERE c.{partition_field} = @partition_value
         AND c.last_updated < @cutoff_date
@@ -1169,7 +1170,8 @@ def delete_aged_documents(retention_days, workspace_type='personal', user_id=Non
     debug_print(f"Querying aged documents: workspace_type={workspace_type}, partition_field={partition_field}, partition_value={partition_value}, cutoff_date={cutoff_iso}, retention_days={retention_days}")
     
     try:
-        aged_documents = list(container.query_items(
+        # Maps are kept: deleting one would stop a map that people may still be adding to.
+        aged_documents = without_artifacts(container.query_items(
             query=query,
             parameters=parameters,
             enable_cross_partition_query=True

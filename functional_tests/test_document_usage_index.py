@@ -470,7 +470,10 @@ def test_selections_uploads_and_deletes_reach_the_index():
     recorders = application_calls("record_document_usage")
     own_calls = recorders.pop("functions_document_usage", 0)
     assert own_calls
-    assert recorders == {"route_backend_orchestration": 1, "route_frontend_chats": 1}
+    # functions_map_artifacts records that a conversation showed or edited a map.
+    assert recorders == {"route_backend_orchestration": 1, "route_frontend_chats": 1, "functions_map_artifacts": 1}
+    # A selected map is also shown in the conversation, at every place a selection is recorded.
+    assert application_calls("attach_selected_maps") == {"route_backend_chats": 4}
     assert application_calls("delete_usage_for_document") == {"functions_documents": 1}
     assert application_calls("delete_usage_for_conversation") == {
         "route_backend_conversations": 2, "functions_retention_policy": 1,

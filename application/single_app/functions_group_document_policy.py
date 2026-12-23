@@ -2,6 +2,9 @@
 """Management capability projections; operation routes must reauthorize writes."""
 
 from content_screening.contracts import SCREENING_FIELD
+from functions_workspace_artifacts import (
+    ARTIFACT_DUPLICATE_OPERATION, is_artifact_document, without_file_operations,
+)
 
 
 GROUP_DOCUMENT_MANAGER_ROLES = ("Owner", "Admin", "DocumentManager")
@@ -92,4 +95,10 @@ def group_document_actions(
                 allowed.add("extract_metadata")
             if source_available and reprocess_supported and not marker.get("sanitized"):
                 allowed.add("reprocess")
-    return [operation for operation in operations if operation in allowed]
+    actions = without_file_operations(
+        document, [operation for operation in operations if operation in allowed],
+    )
+    # A copy goes into this group, so it takes the right to change this group's documents.
+    if available and is_artifact_document(document) and "edit_metadata" in operations:
+        actions.append(ARTIFACT_DUPLICATE_OPERATION)
+    return actions

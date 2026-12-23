@@ -4,6 +4,7 @@ import { ApiError, apiUrl, CREDENTIALS_MODE, requestWithStatus, uploadFileWithSt
 import { v2ApiFetch } from './v2SourcePolicy';
 import { isScreeningAvailable } from './contentScreening';
 import { readConversationParam } from './conversationUrl';
+import { isArtifactDocument } from './mapArtifacts';
 import { documentId, generatedArtifactRestriction, normalizeStringList, supportsExtractionModeChange } from './documentExplorer';
 import {
     canUpgradeLegacyDocuments, inspectLegacyUpgrade, legacyUpgradePath, type LegacyUpgradeOutcome,
@@ -25,6 +26,8 @@ export const DOCUMENT_OPERATIONS = [
     'download', 'extract_metadata', 'reprocess',
 ] as const;
 export type DocumentOperation = typeof DOCUMENT_OPERATIONS[number];
+/** Operations that read the source file, which a map doesn't have. */
+const FILE_ONLY_OPERATIONS: ReadonlySet<DocumentOperation> = new Set(['download', 'extract_metadata', 'reprocess']);
 export type SyncedDeleteAction = 'delete_only' | 'ignore_remote';
 
 export interface DocumentDeleteOptions {
@@ -84,6 +87,8 @@ export interface TagMutationOutcome {
     success: Array<{ document_id: string; tags: string[] }>;
     errors: TagOperationError[];
     vocabularyRetained: boolean;
+    /** How many records keep the tag because SimpleChat put it there. */
+    systemDocumentsKept?: number;
     /** Present and true when the server queued a background search index update for re-tagged documents. */
     searchSyncPending?: boolean;
 }
@@ -150,6 +155,7 @@ export function documentOperationAllowed(
     return documents.every((document) => {
         if (operation === 'extract_metadata' && document.metadata_extraction_status === 'running') return false;
         if (!documentId(document) || generatedArtifactRestriction(document)) return false;
+        if (FILE_ONLY_OPERATIONS.has(operation) && isArtifactDocument(document)) return false;
         if (scope.kind === 'personal') return isScreeningAvailable(document);
         if (!Array.isArray(document.document_actions) || !document.document_actions.includes(operation)) return false;
         const owned = scope.kind === 'public'
@@ -349,6 +355,8 @@ function inspectTagMutation(response: unknown, scope: DocumentReadScope, creatin
     return {
         tag, documentsUpdated: typeof response.documents_updated === 'number' ? response.documents_updated : 0,
         success, errors, vocabularyRetained: response.vocabulary_retained === true,
+        ...(typeof response.system_documents_kept === 'number' && response.system_documents_kept > 0
+            ? { systemDocumentsKept: response.system_documents_kept } : {}),
         ...(searchSyncPending(response) ? { searchSyncPending: true } : {}),
     };
 }

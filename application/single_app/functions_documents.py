@@ -220,6 +220,16 @@ from functions_model_endpoint_types import (
 )
 from functions_tabular_csv_query import read_tabular_csv
 from functions_document_origin import ORIGIN_KIND_FIELD
+from functions_workspace_artifacts import (
+    ArtifactOperationError,
+    apply_system_tags,
+    check_artifact_update,
+    delete_artifact_source,
+    document_name_identity,
+    is_artifact_document,
+    rename_artifact_source,
+    without_artifacts,
+)
 from functions_document_locations import (
     ARCHIVED_REVISION_BLOB_PATH_MODE,
     _get_blob_container_name,
@@ -1353,6 +1363,9 @@ def build_documents_zip_download_response(
 
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
         for document_item in documents or []:
+            if is_artifact_document(document_item):
+                # A map has no file to add; the rest of the selection still downloads.
+                continue
             entry = _get_document_download_entry(
                 document_item,
                 user_id=user_id,
@@ -1901,6 +1914,8 @@ def sort_documents(documents, sort_by=DEFAULT_DOCUMENT_SORT_FIELD, sort_order="D
 
 
 def _get_document_family_items_from_document(document_item, user_id, group_id=None, public_workspace_id=None):
+    if is_artifact_document(document_item):
+        return [document_item]
     cosmos_container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
     file_name = document_item.get("file_name")
     xsd_revision_identity = (
@@ -1980,7 +1995,7 @@ def _get_document_family_items_from_document(document_item, user_id, group_id=No
             {"name": "@owner_user_id", "value": owner_user_id},
         ]
 
-    return list(
+    return without_artifacts(
         cosmos_container.query_items(
             query=query,
             parameters=parameters,
@@ -2150,7 +2165,7 @@ def create_document(
                 public_workspace_id=public_workspace_id,
             )
 
-        existing_documents = list(
+        existing_documents = without_artifacts(
             cosmos_container.query_items(
                 query=query,
                 parameters=parameters,
@@ -3635,6 +3650,9 @@ def update_document(**kwargs):
 
 
         existing_document = existing_documents[0]
+        check_artifact_update(existing_document, kwargs)
+        if kwargs.get('tags') is not None:
+            kwargs['tags'] = apply_system_tags(existing_document, kwargs['tags'])
         if strict and (not expected_etag or expected_etag != existing_document.get("_etag")):
             raise ScreeningConflictError()
         capture = current_extraction(document_id)
@@ -3657,6 +3675,12 @@ def update_document(**kwargs):
         original_percentage = existing_document.get('percentage_complete', 0) # Store for comparison
         # update_document only replaces top-level fields, so a shallow copy keeps the stored state.
         original_document = dict(existing_document)
+        new_title = str(kwargs.get('title') or '').strip()
+        if is_artifact_document(existing_document) and 'title' in kwargs:
+            kwargs.pop('title')
+            if new_title and new_title != existing_document.get('title'):
+                # The map keeps the title; a refusal there stops the edit before anything is saved.
+                kwargs.update(rename_artifact_source(existing_document, user_id, new_title))
         reconciles_metadata_warning = False
         if "status" not in kwargs and document_is_available(existing_document):
             resolved_status = resolve_metadata_completion_status(
@@ -6104,6 +6128,10 @@ def delete_document(
             clear_excel_inventory_cache(subject_from_document(document_item))
             document_item = cosmos_container.read_item(item=document_id, partition_key=document_id)
 
+        if is_artifact_document(document_item):
+            # First, so that a map that can't be stopped leaves its record in the list.
+            delete_artifact_source(document_item, user_id)
+
         # Log document deletion transaction before deletion
         try:
             from functions_activity_logging import log_document_deletion_transaction
@@ -6229,6 +6257,8 @@ def delete_document_revision(
         family_documents = _get_document_family_items_from_document(
             target_document, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
         )
+    if is_artifact_document(target_document):
+        delete_mode = "all_versions"
     if strict:
         scope_field = "public_workspace_id" if public_workspace_id is not None else "group_id" if group_id is not None else "user_id"
         scope_id = public_workspace_id if public_workspace_id is not None else group_id if group_id is not None else user_id
@@ -6259,6 +6289,9 @@ def delete_document_revision(
                 if strict:
                     if operation_guard is not None:
                         operation_guard(document_id=family_document["id"])
+                    if is_artifact_document(family_document):
+                        # Before its search text goes. delete_document repeats it, which changes nothing.
+                        delete_artifact_source(family_document, user_id)
                     delete_document_chunks(family_document["id"], group_id=group_id, public_workspace_id=public_workspace_id)
                     delete_document(
                         user_id, family_document["id"], group_id=group_id, public_workspace_id=public_workspace_id,
@@ -6274,6 +6307,9 @@ def delete_document_revision(
                         document_id=family_document['id'], group_id=group_id, public_workspace_id=public_workspace_id,
                     )
             except Exception as error:
+                if isinstance(error, ArtifactOperationError):
+                    # Refused before anything was removed.
+                    raise
                 if strict:
                     raise DocumentRevisionDeleteError(
                         [*deleted_document_ids, *getattr(error, "deleted_document_ids", [])],
@@ -6927,6 +6963,9 @@ def extract_document_metadata(
         _update_document_for_job, operation_guard=operation_guard, safe_errors=safe_errors,
     )
     screening_document = get_document_metadata(document_id, user_id, group_id, public_workspace_id)
+    if is_artifact_document(screening_document):
+        # Its title and description come from the map, never from a reading of the summary.
+        return {}
     if not screening_active():
         screening_document = None
     if screening_document and SCREENING_FIELD in screening_document:
@@ -11840,6 +11879,8 @@ def validate_document_reprocess_source(document_item, user_id=None, group_id=Non
     """Validate that a PDF or image has a stored source blob available for extraction changes."""
     if not document_item:
         return False, "Document not found."
+    if is_artifact_document(document_item):
+        return False, "This item isn't a file, so it has no extraction to change."
 
     if not is_pdf_or_image_file_name(document_item.get('file_name')):
         return False, "Only PDF and image documents can change extraction between Standard and Enhanced."
@@ -13490,7 +13531,7 @@ def upgrade_legacy_documents(user_id, group_id=None, public_workspace_id=None):
         )
     )
 
-    for doc in legacy_docs:
+    for doc in without_artifacts(legacy_docs):
         # Build the patch arguments
         # Always include document_id first
         if is_group:
@@ -13744,7 +13785,7 @@ def get_documents_shared_with_user(user_id):
         # Get latest versions only
         latest_documents = {}
         for doc in filtered_docs:
-            file_name = doc['file_name']
+            file_name = document_name_identity(doc)
             if file_name not in latest_documents or doc['version'] > latest_documents[file_name]['version']:
                 latest_documents[file_name] = doc
 
@@ -13923,7 +13964,7 @@ def get_documents_shared_with_group(group_id):
         # Get latest versions only
         latest_documents = {}
         for doc in documents:
-            file_name = doc['file_name']
+            file_name = document_name_identity(doc)
             if file_name not in latest_documents or doc['version'] > latest_documents[file_name]['version']:
                 latest_documents[file_name] = doc
 

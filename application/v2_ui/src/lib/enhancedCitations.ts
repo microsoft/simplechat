@@ -53,6 +53,10 @@ export interface EnhancedCitationMetadata {
     is_current_version?: boolean;
     /** Per-document opt-out. Only an explicit false disables enhanced rendering. */
     enhanced_citations?: boolean;
+    /** Set when the source is a map rather than a file. */
+    document_kind?: string;
+    artifact_type?: string;
+    artifact_ref?: { kind?: string; map_id?: string };
 }
 
 /**

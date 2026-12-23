@@ -66,6 +66,7 @@ import functions_document_provenance as provenance
 from test_support.versioning import assert_app_version_at_least
 from test_support.public_error_names import add_public_error_names
 from test_support.upload_limits import load_upload_limits
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 import public_errors  # noqa: E402
 
 
@@ -212,6 +213,7 @@ class DocumentStore:
 def documents():
     stores = {scope: DocumentStore() for scope in SCOPES}
     namespace = {
+        **workspace_artifact_names(),
         "datetime": datetime, "timezone": timezone, "logging": logging, "re": re,
         "SCREENING_FIELD": SCREENING_FIELD,
         "cosmos_user_documents_container": stores["personal"],
@@ -323,6 +325,7 @@ class ReachedStorage(Exception):
 @pytest.fixture
 def update_document():
     namespace = load_functions("functions_documents.py", {"update_document"}, {
+        **workspace_artifact_names(),
         "SCREENING_FIELD": SCREENING_FIELD, "ScreeningValidationError": ScreeningValidationError,
         "ORIGIN_FIELD_NAMES": document_origin.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
     })

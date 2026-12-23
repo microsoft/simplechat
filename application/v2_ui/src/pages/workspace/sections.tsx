@@ -74,7 +74,7 @@ export const WORKSPACE_SECTIONS: WorkspaceSectionDefinition[] = [
         label: 'Documents',
         group: 'knowledge',
         icon: FileText,
-        blurb: 'Files you upload, indexed so the assistant can quote them.',
+        blurb: 'Files you upload and maps the assistant makes, indexed so it can quote them.',
         layout: 'full',
         render: (context) => <DocumentsSection syncEnabled={context.isEnabled('sync')}
             linksPath={context.isEnabled('links') ? '/workspace/links' : undefined} />,

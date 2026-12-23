@@ -21,6 +21,7 @@ import {
     Sparkles,
     Tags,
     Type,
+    FolderPlus,
     Workflow,
 } from 'lucide-react';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
@@ -45,6 +46,7 @@ import {
     type OrchestrationStartMode,
 } from '../../lib/orchestrationStartMode';
 import { Toggle, Skeleton } from '../ui/primitives';
+import { ArtifactSaveModeChoice } from './ArtifactSaveModeChoice';
 import { SettingsCard, SettingsGroup } from './SettingsCard';
 import { ColorModeCard } from './ColorModeCard';
 import { CompletionAudioCard, MicrophoneCard, SpokenRepliesCard } from './VoiceAudioCards';
@@ -498,6 +500,20 @@ export function PreferencesTab() {
                 description="Microsoft 365 sign-ins, sharing preferences and workflow authorizations for your own Calendar, Email, OneDrive and SharePoint data."
             >
                 <M365Cards />
+            </SettingsGroup>
+
+            <SettingsGroup
+                id="saved-files"
+                label="Files from conversations"
+                description="What happens to files a conversation makes for you, such as Word, Excel and PowerPoint files."
+            >
+                <SettingsCard
+                    title="Save to workspace"
+                    Icon={FolderPlus}
+                    description="Files from a group conversation go to the group, and wait for approval unless you manage its documents. Other files go to your own workspace."
+                >
+                    <ArtifactSaveModeChoice />
+                </SettingsCard>
             </SettingsGroup>
 
             <SettingsGroup

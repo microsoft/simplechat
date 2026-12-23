@@ -2,8 +2,8 @@
 # test_geospatial_operations.py
 """
 Functional test for the spatial calculations behind the Geospatial action.
-Version: 1.0.369
-Implemented in: 1.0.369
+Version: 1.0.386
+Implemented in: 1.0.386
 
 This test ensures that distances and areas match published geodesic values, that buffers and overlaps
 are right at any latitude, across the 180th meridian and round a pole, that every number names its unit

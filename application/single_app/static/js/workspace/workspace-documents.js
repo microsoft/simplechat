@@ -627,6 +627,7 @@ function createDocumentCard(doc) {
                 <i class="bi bi-check-circle me-1"></i>Approve
             </button>`;
     } else if (isComplete && !hasError && access.hasApprovedAccess) {
+        primaryButtonsHtml += window.WorkspaceArtifacts?.viewButtonHtml(doc, "personal") || '';
         primaryButtonsHtml += `
             <button class="btn btn-sm btn-primary me-1" onclick="window.redirectToChat('${docId}')">
                 <i class="bi bi-chat-dots me-1"></i>Chat
@@ -651,7 +652,7 @@ function createDocumentCard(doc) {
                 <li><a class="dropdown-item" href="#" onclick="window.onEditDocument('${docId}'); return false;">
                     <i class="bi bi-pencil-fill me-2"></i>Edit Metadata
                 </a></li>`;
-            if (personalWorkspaceFileDownloadsEnabled) {
+            if (personalWorkspaceFileDownloadsEnabled && !window.WorkspaceArtifacts?.isArtifact(doc)) {
                 dropdownItems += `
                 <li><a class="dropdown-item" href="#" onclick="window.downloadDocumentFile('${docId}', event); return false;">
                     <i class="bi bi-download me-2"></i>Download file
@@ -659,7 +660,7 @@ function createDocumentCard(doc) {
             }
         }
 
-        if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
+        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
             dropdownItems += `
                 <li><a class="dropdown-item" href="#" onclick="window.onExtractMetadata('${docId}', event); return false;">
                     <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -724,7 +725,7 @@ function createDocumentCard(doc) {
                     <div class="document-item-card__check">
                         <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
                     </div>
-                    <div class="item-card-icon"><i class="bi ${getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+                    <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
                     <div class="document-item-card__title-wrap">
                         <div class="document-item-card__eyebrow">Personal document</div>
                         <h6 class="card-title mb-1" title="${escapeHtml(displayTitle)}">${escapeHtml(truncateDocumentText(displayTitle, 60))}</h6>
@@ -1861,7 +1862,7 @@ function renderDocumentRow(doc) {
         `;
         
         // Add Extract Metadata option if enabled
-        if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
+        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
             actionsDropdown += `
                 <li><a class="dropdown-item" href="#" onclick="window.onExtractMetadata('${docId}', event); return false;">
                     <i class="bi bi-magic me-2"></i>Extract Metadata
@@ -1879,7 +1880,7 @@ function renderDocumentRow(doc) {
                 <i class="bi bi-chat-dots-fill me-2"></i>Chat
             </a></li>
         `;
-        if (personalWorkspaceFileDownloadsEnabled) {
+        if (personalWorkspaceFileDownloadsEnabled && !window.WorkspaceArtifacts?.isArtifact(doc)) {
             actionsDropdown += `
                 <li><a class="dropdown-item" href="#" onclick="window.downloadDocumentFile('${docId}', event); return false;">
                     <i class="bi bi-download me-2"></i>Download file
@@ -1968,11 +1969,11 @@ function renderDocumentRow(doc) {
     // xss-check: ignore reviewed legacy document row shell; document fields are escaped and action fragments are built by local helpers.
     docRow.innerHTML = `
         ${firstColumnHtml}
-        <td class="align-middle document-file-cell" title="${escapeHtml(doc.file_name || "")}">${getDocumentSyncBadgeHtml(doc, true)}${escapeHtml(doc.file_name || "")}</td>
+        <td class="align-middle document-file-cell" title="${escapeHtml(doc.file_name || "")}">${getDocumentSyncBadgeHtml(doc, true)}${window.WorkspaceArtifacts?.iconHtml(doc) || ''}${escapeHtml(doc.file_name || "")}</td>
         <td class="align-middle document-title-cell" title="${escapeHtml(doc.title || "")}">${escapeHtml(doc.title || "N/A")}</td>
         <td class="align-middle document-actions-cell">
             ${approvalButton}
-            ${chatButton}
+            ${chatButton ? window.WorkspaceArtifacts?.viewButtonHtml(doc, "personal") || '' : ''}${chatButton}
             ${actionsDropdown}
         </td>
     `;
@@ -2030,7 +2031,7 @@ function renderDocumentRow(doc) {
             `;
 
         // Check window flag before rendering extract button - CORRECTED CHECK
-        if (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true") {
+        if (!window.WorkspaceArtifacts?.isArtifact(doc) && (window.enable_extract_meta_data === true || window.enable_extract_meta_data === "true")) {
             detailsHtml += `
                 <button class="btn btn-sm btn-warning" onclick="window.onExtractMetadata('${docId}', event)" title="Re-run Metadata Extraction">
                     <i class="bi bi-magic"></i> Extract Metadata

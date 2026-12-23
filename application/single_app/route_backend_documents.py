@@ -1,5 +1,11 @@
 # route_backend_documents.py
 
+from functions_workspace_artifacts import (
+    ArtifactOperationError,
+    apply_system_tags,
+    document_name_identity,
+    is_system_tag,
+)
 from content_screening.access import (
     assert_blob_available,
     assert_document_available,
@@ -1459,6 +1465,8 @@ def register_route_backend_documents(bp):
             return jsonify(response_payload), 200
         except exceptions.CosmosResourceNotFoundError:
             return jsonify({'error': 'Document not found or access denied'}), 404
+        except ArtifactOperationError as refusal:
+            return jsonify({'error': refusal.public_message, 'error_code': refusal.code}), refusal.status_code
         except Exception as e:
             log_event(
                 '[DOCUMENT_METADATA] Failed to update personal document metadata',
@@ -1512,6 +1520,8 @@ def register_route_backend_documents(bp):
                 'message': 'Document deleted successfully',
                 **delete_result,
             }), 200
+        except ArtifactOperationError as refusal:
+            return jsonify({'error': refusal.public_message, 'error_code': refusal.code}), refusal.status_code
         except Exception as e:
             log_route_exception('api_delete_user_document', e)
             return jsonify({'error': 'Error deleting document.'}), 500
@@ -1604,6 +1614,13 @@ def register_route_backend_documents(bp):
                 deleted.append({
                     'document_id': document_id,
                     **(delete_result or {}),
+                })
+            except ArtifactOperationError as refusal:
+                errors.append({
+                    'document_id': document_id,
+                    'error': refusal.code,
+                    'message': refusal.public_message,
+                    'needs_confirmation': False,
                 })
             except Exception as delete_error:
                 log_route_exception('api_bulk_delete_user_documents', delete_error, extra={'document_id': document_id})
@@ -2162,6 +2179,7 @@ def register_route_backend_documents(bp):
                     elif action == 'set_tags':
                         # Replace all tags
                         new_tags = normalized_tags
+                    new_tags = apply_system_tags(doc, new_tags)
                     
                     debug_print(f"[BULK_TAG] New tags for doc {doc_id}: {new_tags}")
                     
@@ -2286,7 +2304,7 @@ def register_route_backend_documents(bp):
                 # Get latest version of each document
                 latest_documents = {}
                 for doc in documents:
-                    file_name = doc['file_name']
+                    file_name = document_name_identity(doc)
                     if file_name not in latest_documents or doc['version'] > latest_documents[file_name]['version']:
                         latest_documents[file_name] = doc
                 
@@ -2294,10 +2312,13 @@ def register_route_backend_documents(bp):
                 debug_print(f"[UPDATE_TAG] Processing {len(all_docs)} unique documents")
                 
                 updated_count = 0
+                kept_count = 0
                 search_syncs = []
                 
                 for doc in all_docs:
-                    if normalized_old_tag in doc.get('tags', []):
+                    if is_system_tag(doc, normalized_old_tag):
+                        kept_count += 1
+                    elif normalized_old_tag in doc.get('tags', []):
                         # Replace old tag with new tag
                         current_tags = doc['tags']
                         new_tags = [normalized_new_tag if t == normalized_old_tag else t for t in current_tags]
@@ -2342,6 +2363,7 @@ def register_route_backend_documents(bp):
                 return jsonify({
                     'message': f'Tag renamed from "{normalized_old_tag}" to "{normalized_new_tag}"',
                     'documents_updated': updated_count,
+                    **({'system_documents_kept': kept_count} if kept_count else {}),
                     'search_sync': summarize_document_search_sync(search_syncs),
                 }), 200
             
@@ -2437,7 +2459,7 @@ def register_route_backend_documents(bp):
             # Get latest version of each document
             latest_documents = {}
             for doc in documents:
-                file_name = doc['file_name']
+                file_name = document_name_identity(doc)
                 if file_name not in latest_documents or doc['version'] > latest_documents[file_name]['version']:
                     latest_documents[file_name] = doc
             
@@ -2445,10 +2467,13 @@ def register_route_backend_documents(bp):
             debug_print(f"[DELETE_TAG] Processing {len(all_docs)} unique documents")
             
             updated_count = 0
+            kept_count = 0
             search_syncs = []
             
             for doc in all_docs:
-                if normalized_tag in doc.get('tags', []):
+                if is_system_tag(doc, normalized_tag):
+                    kept_count += 1
+                elif normalized_tag in doc.get('tags', []):
                     # Remove tag
                     new_tags = [t for t in doc['tags'] if t != normalized_tag]
                     
@@ -2479,6 +2504,7 @@ def register_route_backend_documents(bp):
             
             return jsonify({
                 'message': f'Tag "{normalized_tag}" deleted from {updated_count} document(s)',
+                **({'system_documents_kept': kept_count} if kept_count else {}),
                 'search_sync': summarize_document_search_sync(search_syncs),
             }), 200
             
