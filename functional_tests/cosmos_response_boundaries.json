@@ -11174,10 +11174,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "A plain body is created, or replaced on the ETag of the copy that was read; both responses are unused. After a conflict the item is read again, and an older source never replaces a newer one.",
+      "contract": "A plain body is created, or replaced on the ETag of the copy that was read; both responses are unused. After a conflict the item is read again, and an older source never replaces a newer one. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_mask_reaches_the_copy_and_the_first_version_stays_traceable",
@@ -11196,10 +11196,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "One patch sets the sync state of an existing header from a plain dict; the response is unused. An error is logged and never raised.",
+      "contract": "One patch sets the sync state of an existing header from a plain dict; the response is unused. An error is logged and never raised. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_failed_copy_is_noted_and_tried_again_later"
@@ -11217,10 +11217,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "sdk-compatible",
-      "contract": "Every query of the module: one partition, or across partitions when none is given. Rows are plain JSON, read by key or copied into the record.",
+      "contract": "Every query of the module: one partition, or across partitions when none is given. Rows are plain JSON, read by key or copied into the record. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_the_record_starts_at_the_turn_that_first_used_the_case",
@@ -11239,10 +11239,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "sdk-compatible",
-      "contract": "The point read is copied to a plain dict. A missing item is None and any other error reaches the caller.",
+      "contract": "The point read is copied to a plain dict. A missing item is None and any other error reaches the caller. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_turn_in_no_case_costs_one_read",
@@ -11266,10 +11266,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "sdk-compatible",
-      "contract": "The created or replaced header is copied to a plain dict, which carries the new ETag to the next save. After a conflict the progress of both headers is merged.",
+      "contract": "The created or replaced header is copied to a plain dict, which carries the new ETag to the next save. After a conflict the progress of both headers is merged. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_two_copies_at_once_keep_the_newer_version_and_both_ones_progress"
@@ -11292,10 +11292,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "A plain pointer is created, or replaced on its ETag with one record added; both responses are unused. After a conflict it is read again.",
+      "contract": "A plain pointer is created, or replaced on its ETag with one record added; both responses are unused. After a conflict it is read again. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_conversation_in_two_cases_is_kept_by_both_from_its_first_use_of_each"
@@ -11313,10 +11313,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "The state of the background pass is upserted as a plain item in settings; the response is unused.",
+      "contract": "The state of the background pass is upserted as a plain item in settings; the response is unused. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_pass_that_runs_out_of_time_carries_on",
