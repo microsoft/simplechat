@@ -311,7 +311,7 @@ class LoopInputTests(unittest.TestCase):
         spec.loader.exec_module(loaded)
         return loaded
 
-    def authorize_group(self, user_id, group_id, allowed_roles):
+    def authorize_group(self, user_id, group_id, allowed_roles, agreement=None):
         self.scope_checks.append((user_id, group_id, tuple(allowed_roles)))
         self.assertIn("Owner", allowed_roles)
         self.assertIn("Admin", allowed_roles)
