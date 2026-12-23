@@ -994,6 +994,12 @@ cosmos_document_usage_container = cosmos_database.create_container_if_not_exists
     partition_key=PartitionKey(path="/document_id")
 )
 
+cosmos_workspace_artifact_content_container_name = "workspace_artifact_content"
+cosmos_workspace_artifact_content_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_workspace_artifact_content_container_name,
+    partition_key=PartitionKey(path="/artifact_id")
+)
+
 cosmos_content_screening_container_name = "content_screening"
 # Content Screening is withheld from 1.0: its container is neither created nor
 # opened. The one-time release cleanup reaches an existing one by name.

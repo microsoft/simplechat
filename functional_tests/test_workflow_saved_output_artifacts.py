@@ -153,6 +153,7 @@ def artifact_services(publication, monkeypatch):
         "_normalize_generated_document_file_name": lambda value: value,
         # Upload types are JSON only here; a workflow file checks its registry format's extensions (1.0.210).
         "allowed_file": lambda name, allowed_extensions=None: name.rsplit(".", 1)[-1] in (allowed_extensions or {"json"}),
+        "announce_generated_file_ready": lambda *identity: None,
         "orchestration_artifact_file_extensions": orchestration_artifact_file_extensions,
         "get_settings": lambda: settings,
         "TABULAR_EXTENSIONS": {"csv", "json"}, "log_event": lambda *args, **kwargs: None,
@@ -693,6 +694,7 @@ def test_history_and_message_export_keep_only_authorized_public_file_metadata(sa
         ),
         "authorize_analysis_artifact": lambda *args: pytest.fail("The generic source must use its typed reader."),
         "public_history_messages": lambda messages, user: history_messages(services, messages),
+        "hydrate_saved_blocks": lambda messages, *args: messages,
         "DocumentHeldError": DocumentHeldError,
     })["_load_export_message_for_user"]
     exported = export("owner", "conversation-1", artifact["artifact_message_id"])

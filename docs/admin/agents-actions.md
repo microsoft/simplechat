@@ -340,6 +340,26 @@ than as separate settings.
 
 Values outside the range are clamped on save rather than rejected.
 
+### Geospatial {#geospatial-card}
+
+Since **1.0.386**, agents can compute distances, areas, buffers and overlaps, and
+convert coordinates between systems. The work is done inside SimpleChat and
+nothing is sent to another service.
+
+Since **1.0.387**, they can also find, count and rank the features of a map file
+in a workspace. This needs **Enhanced Citations**, and works for files uploaded
+while it is on. See the
+[action reference]({{ '/reference/actions/geospatial/' | relative_url }}) for what
+agents can do.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Geospatial Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created, and existing actions stay saved but don't run. | On | `enable_geospatial_action` |
+| Most vertices per geometry | The largest shape an agent can pass to one calculation. | 20,000 | `geospatial_max_vertices`; 100–100,000. |
+| Most features per answer | The most features of a map file one call can return. Counts and totals always cover every match. | 500 | `geospatial_max_features_returned`; 1–500. |
+
 ### Planetary Computer {#planetary-computer-card}
 
 Since **1.0.364**, agents can search satellite imagery, elevation, land cover and
@@ -363,7 +383,7 @@ for what agents can do.
 
 ### Imagery Layers on Maps {#map-imagery-card}
 
-Since **1.0.378**, SimpleChat can serve imagery layers, such as a satellite
+Since **1.0.417**, SimpleChat can serve imagery layers, such as a satellite
 scene, to maps. It reads them from the catalogs your Planetary Computer actions
 use. People's browsers never contact a catalog. Anyone who can open a map sees
 its layers while the action that added them is on.

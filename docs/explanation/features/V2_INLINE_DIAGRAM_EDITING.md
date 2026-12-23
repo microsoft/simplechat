@@ -39,6 +39,9 @@ Per-line text alignment is likewise not a Mermaid concept. Bold and italic are a
 labels through Mermaid's markdown strings; richer HTML labels are not, because the renderer runs
 with `htmlLabels: false`.
 
+> Since version **1.0.408** a diagram can be saved to a workspace. Its versions then belong to the saved
+> item, which other conversations can show and edit: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
+
 ### Dependencies
 
 None added. Mermaid and DOMPurify are already vendored under
@@ -179,7 +182,7 @@ whole message, since nothing else about the message changed.
 
 | Limit | Value | Why |
 |---|---|---|
-| Revisions per block | 20 | Bounds the message document. The original is pinned at index 0 and never pruned. |
+| Revisions per block that isn't saved to a workspace | 20 | Bounds the message document. The original is pinned at index 0 and never pruned. |
 | Source length | 20,000 characters | Matches the classic renderer's own guard. |
 | Sub-conversation turns | 20 | Oldest dropped first. |
 | Edited blocks per message | 50 | |

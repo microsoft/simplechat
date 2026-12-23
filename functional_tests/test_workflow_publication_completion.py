@@ -393,6 +393,7 @@ def test_existing_destination_routes_use_the_durable_receipt(publication, monkey
         "assert_group_role": publication.module.assert_group_role,
         "get_document_metadata": metadata,
         "decide_artifact_publication": publication.module.decide_artifact_publication,
+        "is_block_record": lambda record: False,
         "_cleanup_group_generated_artifact_notifications": lambda *args: None,
         "_cleanup_public_generated_artifact_notifications": lambda *args: None,
         "invalidate_group_search_cache": lambda *args: None,

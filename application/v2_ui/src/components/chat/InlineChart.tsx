@@ -24,12 +24,13 @@ import {
     type ChartSpec,
 } from '../../lib/inlineChartSpec';
 import { readThemeColors } from '../../lib/chartRuntime';
-import { useBlockRevisions } from '../../lib/blockRevisions';
+import { useBlockRevisions, type BlockRevisionState } from '../../lib/blockRevisions';
 import { useBlockVisualStyle } from '../../lib/blockVisualStyle';
 import { fileNameStem } from '../../lib/svgRaster';
 import { ChartCanvas, resolveChartBackground } from './ChartCanvas';
 import { ChartEditor } from './ChartEditor';
 import { MarkdownOverlay } from './MarkdownOverlay';
+import { SaveBlockControl } from './SaveBlockControl';
 import { VisualStyleMenu } from './VisualStyleMenu';
 
 /** A file name for the downloaded image, derived from the chart's own title. */
@@ -124,14 +125,63 @@ function ChartToolbar({
  * in a reply that is still streaming has neither, so it draws with the reader's default and its
  * controls say the choice will be kept once the reply finishes.
  */
-export function InlineChart({
+export function InlineChart({ source, messageId, blockIndex }: {
+    source: string;
+    messageId?: string;
+    blockIndex?: number;
+}) {
+    const revisions = useBlockRevisions('simplechart', source, messageId, blockIndex);
+    return <ChartFigure source={source} messageId={messageId} blockIndex={blockIndex} revisions={revisions} />;
+}
+
+/** Edit mode for a chart, wherever its versions are kept. */
+export function ChartBlockEditor({ title, source, messageId, blockIndex, revisions, onClose }: {
+    title: string;
+    source: string;
+    messageId?: string;
+    blockIndex?: number;
+    revisions: BlockRevisionState;
+    onClose: () => void;
+}) {
+    const { style } = useBlockVisualStyle('simplechart', source, messageId, blockIndex);
+    return (
+        <MarkdownOverlay>
+            <ChartEditor
+                title={title}
+                currentSource={revisions.source}
+                revisions={revisions.revisions}
+                currentIndex={revisions.currentIndex}
+                chat={revisions.chat}
+                canPersist={revisions.canPersist}
+                busy={revisions.busy}
+                error={revisions.error}
+                style={style}
+                onClearError={revisions.clearError}
+                onSave={revisions.save}
+                onRestore={revisions.restore}
+                onAsk={revisions.ask}
+                threadKey={revisions.threadKey}
+                conversationId={revisions.conversationId}
+                savedItem={revisions}
+                onClose={onClose}
+            />
+        </MarkdownOverlay>
+    );
+}
+
+/** A chart drawn from its versions. `standalone` is one shown by itself, outside a reply. */
+export function ChartFigure({
     source,
     messageId,
     blockIndex,
+    revisions,
+    standalone = false,
 }: {
     source: string;
     messageId?: string;
     blockIndex?: number;
+    revisions: BlockRevisionState;
+    standalone?: boolean;
 }) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [tableOpen, setTableOpen] = useState(false);
@@ -152,7 +202,6 @@ export function InlineChart({
         blockIndex,
     );
 
-    const revisions = useBlockRevisions('simplechart', source, messageId, blockIndex);
     /** The version to draw, download and edit from: the current revision, or the original. */
     const shownSource = revisions.source;
 
@@ -246,17 +295,24 @@ export function InlineChart({
                     tableId={tableId}
                     hasTable={showTable}
                 >
-                    <VisualStyleMenu
-                        style={style}
-                        onChange={setStyle}
-                        onReset={reset}
-                        targets={targets}
-                        open={menuOpen}
-                        onToggle={() => setMenuOpen((open) => !open)}
-                        canPersist={canPersist}
-                        error={error}
-                        noun="chart"
-                    />
+                    {/* Colours are kept with a reply, so a chart shown by itself uses the reader's default. */}
+                    {!standalone && (
+                        <VisualStyleMenu
+                            style={style}
+                            onChange={setStyle}
+                            onReset={reset}
+                            targets={targets}
+                            open={menuOpen}
+                            onToggle={() => setMenuOpen((open) => !open)}
+                            canPersist={canPersist}
+                            error={error}
+                            noun="chart"
+                        />
+                    )}
+                    {!standalone && (
+                        <SaveBlockControl kind="simplechart" source={source} messageId={messageId}
+                            blockIndex={blockIndex} name={spec.title || 'chart'} revisions={revisions} />
+                    )}
                 </ChartToolbar>
 
                 {table && showTable && (
@@ -305,26 +361,8 @@ export function InlineChart({
             {/* Outside the figure, which clips its overflow and would otherwise be an odd place
                 to nest a dialog, and drawn outside any glass panel the reply sits in. */}
             {editing && (
-                <MarkdownOverlay>
-                    <ChartEditor
-                        title={spec.title || 'Chart'}
-                        currentSource={shownSource}
-                        revisions={revisions.revisions}
-                        currentIndex={revisions.currentIndex}
-                        chat={revisions.chat}
-                        canPersist={revisions.canPersist}
-                        busy={revisions.busy}
-                        error={revisions.error}
-                        style={style}
-                        onClearError={revisions.clearError}
-                        onSave={revisions.save}
-                        onRestore={revisions.restore}
-                        onAsk={revisions.ask}
-                        threadKey={revisions.threadKey}
-                        conversationId={revisions.conversationId}
-                        onClose={() => setEditing(false)}
-                    />
-                </MarkdownOverlay>
+                <ChartBlockEditor title={revisions.saved?.title || spec.title || 'Chart'} source={source} messageId={messageId}
+                    blockIndex={blockIndex} revisions={revisions} onClose={() => setEditing(false)} />
             )}
         </>
     );

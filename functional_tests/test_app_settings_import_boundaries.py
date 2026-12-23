@@ -222,7 +222,7 @@ if "semantic_search" not in health_defaults.get_default_service_health():
     raise AssertionError("Service health defaults changed")
 if limit_policy.validate_workflow_max_loop_items(limit_policy.WORKFLOW_LOOP_ITEMS_DEFAULT) != 500:
     raise AssertionError("Workflow limit validators changed")
-if len(hooks.PLATFORM_HOOK_NAMES) != 16:
+if len(hooks.PLATFORM_HOOK_NAMES) != 17:
     raise AssertionError("Platform hook names changed")
 print("PASS: document actions load without settings")
 '''
