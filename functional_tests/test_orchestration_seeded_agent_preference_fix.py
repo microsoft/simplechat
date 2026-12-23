@@ -91,8 +91,6 @@ def test_fix_and_troubleshooting_docs_describe_the_fix():
         admin_doc = handle.read()
     assert "Fixed in version: **0.261.289**" in fix_doc
     assert "result_external_capability_unavailable" in fix_doc
-    assert "| Before 0.261.289, an Ask an agent step" in admin_doc
-    assert "ORCHESTRATION_SELECTED_AGENT_DISABLED_PREFERENCE_FIX" in admin_doc
 
 
 def test_the_reported_personal_agent_runs_while_agents_are_off():

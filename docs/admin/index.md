@@ -1,17 +1,17 @@
 ---
-layout: page
-title: "Administration"
-description: "Admin settings guide organized by the grouped SimpleChat Admin Settings information architecture."
-section: "Administration"
+layout: hub
+nav_section: administer
+title: "Administer SimpleChat"
+description: "Connect models, set up workspaces and sign-in, and decide what people can do. Each settings page covers one group of Admin Settings."
 audience: admin
 admin_tab: index
 ---
 
-## Administration settings guide
+## How the settings pages are organized
 
-Use these pages when configuring SimpleChat from **Admin Settings**. The application now uses **group → tab → section** navigation, so each page below covers one group and each tab has a stable heading anchor.
+Use these pages when configuring SimpleChat from **Admin Settings**. The application uses **group → tab → section** navigation, so each settings page covers one group and each tab has a stable heading anchor.
 
-## Start here
+## Which settings to configure first
 
 For a first-time deployment, configure **Appearance**, **AI Models**, **Knowledge**, **Workspaces**, **Chat**, **Security**, and **Agents & Actions** first. Then review **Scale**, **Operations**, **Governance**, **Data Lifecycle**, **Backup & Recovery**, **Workflow**, and **Help** as the deployment moves into operations.
 

@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "Design Principles"
+title: "Design principles"
 permalink: /explanation/design_principles/
-menubar: docs_menu
-accent: teal
-eyebrow: "Explanation"
-description: "These principles explain the recurring design choices in Simple Chat across security, extensibility, operability, and user experience."
-hero_icons: ["bi-compass", "bi-shield-lock", "bi-people"]
-hero_pills: ["Security by default", "Enterprise-ready design", "Configuration over reinvention"]
-hero_links: [{ label: "Explanation index", url: "/explanation/", style: "primary" }, { label: "Architecture", url: "/explanation/architecture/", style: "secondary" }]
+description: "These principles explain the recurring design choices in SimpleChat across security, extensibility, operability, and user experience."
 order: 120
 category: Explanation
 ---
@@ -44,7 +38,7 @@ These principles are the shortest explanation for why the product sometimes feel
 </div>
 
 
-Simple Chat is built on a set of core design principles that guide architectural decisions, feature development, and operational practices. Understanding these principles helps explain why certain choices were made and how to extend the system effectively.
+SimpleChat is built on a set of core design principles that guide architectural decisions, feature development, and operational practices. Understanding these principles helps explain why certain choices were made and how to extend the system effectively.
 
 ## Core Philosophy
 
@@ -431,4 +425,4 @@ Every significant architectural decision should document:
 - Expected benefits and trade-offs
 - Success metrics and review criteria
 
-These design principles provide the foundation for making consistent, value-driven decisions throughout Simple Chat's development and evolution. They ensure that the system remains secure, user-friendly, and enterprise-ready while continuing to innovate and improve.
+These design principles provide the foundation for making consistent, value-driven decisions throughout SimpleChat's development and evolution. They ensure that the system remains secure, user-friendly, and enterprise-ready while continuing to innovate and improve.

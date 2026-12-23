@@ -1,0 +1,19 @@
+{%- comment -%}
+diagrams/nested-groups.html: an app role reaches a group's direct members,
+not the members of a group nested inside it. Styled by .dgm-nest.
+{%- endcomment -%}
+<figure class="dgm dgm-nest" aria-labelledby="dgm-nest-caption">
+  <div class="dgm-nest-group">
+    <p class="dgm-nest-title"><i class="bi bi-people" aria-hidden="true"></i> SimpleChat users <span class="dgm-badge">Assigned the <code>User</code> role</span></p>
+    <ul>
+      <li class="dgm-nest-member is-ok"><i class="bi bi-person-check" aria-hidden="true"></i><span><strong>A direct member</strong><small>Gets the User role and can sign in</small></span></li>
+      <li class="dgm-nest-group is-inner">
+        <p class="dgm-nest-title"><i class="bi bi-people" aria-hidden="true"></i> Contractors <span class="dgm-badge is-muted">A group nested inside</span></p>
+        <ul>
+          <li class="dgm-nest-member is-blocked"><i class="bi bi-person-x" aria-hidden="true"></i><span><strong>A member of the nested group</strong><small>Gets no role and sees the Access Denied Message</small></span></li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+  <figcaption id="dgm-nest-caption">An app role assigned to a group reaches its direct members only. Add people to the assigned group directly.</figcaption>
+</figure>
