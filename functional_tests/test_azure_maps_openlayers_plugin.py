@@ -66,6 +66,7 @@ def _install_test_stubs():
     shared_map_action_module = types.ModuleType("functions_shared_map_action")
     shared_map_action_module.SHARED_MAP_FUNCTION_NAMES = ()
     shared_map_action_module.SharedMapActionFunctions = type("SharedMapActionFunctions", (), {})
+    shared_map_action_module.MAP_EXPORT_FORMATS = ("geojson", "kml")
     sys.modules["functions_shared_map_action"] = shared_map_action_module
     # Location lookups have their own test (test_azure_maps_location_services.py). This action turned none on.
     lookup_action_module = types.ModuleType("functions_azure_maps_lookup_action")
