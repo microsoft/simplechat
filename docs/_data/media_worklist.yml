@@ -58,7 +58,7 @@
 - page: /admin/orchestration/
   source: docs/admin/orchestration.md
   file: admin/orchestration-overview.png
-  shows: Capture the Orchestration group in Admin Settings showing the Chat Orchestration tab.
+  shows: Capture Admin Settings > Orchestration > Chat Orchestration in the Modern interface, showing Enable Chat Orchestration and the recovery and answer-check switches.
 - page: /admin/scale/
   source: docs/admin/scale.md
   file: admin-settings/scale.png
@@ -123,6 +123,14 @@
   source: docs/guides/admin-first-configuration.md
   file: guides/admin-first-configuration-workspaces.png
   shows: Capture the Workspaces tab with approved scopes and retention controls visible.
+- page: /guides/admin-help-with-access/
+  source: docs/guides/admin-help-with-access.md
+  file: guides/admin-help-with-access-no-role.png
+  shows: Sign in with a test account that has no SimpleChat app role and capture the home page with the access message and the signed-in account. Use a test account name.
+- page: /guides/admin-help-with-access/
+  source: docs/guides/admin-help-with-access.md
+  file: guides/admin-help-with-access-memberships.png
+  shows: In the Control Center, open Users, open a test user, and select Memberships so two group memberships show. Use invented names.
 - page: /guides/admin-operate-simplechat/
   source: docs/guides/admin-operate-simplechat.md
   file: guides/admin-operate-simplechat-monitor.png
@@ -135,6 +143,14 @@
   source: docs/guides/admin-operate-simplechat.md
   file: guides/admin-operate-simplechat-diagnose.png
   shows: Capture the troubleshooting flow or a monitoring workbook that separates app, data, search, and AI service checks.
+- page: /guides/admin-pilot-a-capability/
+  source: docs/guides/admin-pilot-a-capability.md
+  file: guides/admin-pilot-a-capability-requirement.png
+  shows: In the Modern interface, open Admin Settings, Knowledge, Web & Research, and capture Enable Deep Research for chat and Require DeepResearchUser App Role both on, before saving.
+- page: /guides/admin-set-up-a-team-workspace/
+  source: docs/guides/admin-set-up-a-team-workspace.md
+  file: guides/admin-set-up-a-team-workspace-settings.png
+  shows: In the Modern interface, open Admin Settings, Workspaces, Workspace Types, and capture the Group Workspaces settings with Enable Group Workspaces and Allow Users to Create Groups on.
 - page: /guides/admin-update-simplechat/
   source: docs/guides/admin-update-simplechat.md
   file: guides/admin-update-simplechat-inventory.png
@@ -150,7 +166,7 @@
 - page: /guides/ask-about-workflow-results/
   source: docs/guides/ask-about-workflow-results.md
   file: guides/ask-about-workflow-results-notice.png
-  shows: Capture a new V2 chat opened with Ask in chat, showing the notice that names the run and the Ask about the workflow results placeholder. Use realistic sample workflow names.
+  shows: Capture a new Modern interface chat opened with Ask in chat, showing the notice that names the run and the Ask about the workflow results placeholder. Use realistic sample workflow names.
 - page: /guides/browse-latest-features/
   source: docs/guides/browse-latest-features.md
   file: guides/browse-latest-features.png
@@ -178,7 +194,7 @@
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-workbench.png
-  shows: Open V2 My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data.
+  shows: In the Modern interface, open My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data.
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-task-builder.png
@@ -186,11 +202,11 @@
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-review-changes.png
-  shows: Open a saved workflow in the V2 editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data.
+  shows: Open a saved workflow in the Modern interface editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data.
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-ask-ai.png
-  shows: Open a saved personal workflow in the V2 editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data.
+  shows: Open a saved personal workflow in the Modern interface editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data.
 - page: /guides/create-a-workflow/
   source: docs/guides/create-a-workflow.md
   file: guides/create-a-workflow-step-3.png
@@ -255,6 +271,10 @@
   source: docs/guides/generate-images.md
   file: guides/generate-images-step-5.png
   shows: Capture the generate images task at this step in SimpleChat with realistic sample data and redact secrets.
+- page: /guides/how-orchestrate-works/
+  source: docs/guides/how-orchestrate-works.md
+  file: guides/how-orchestrate-works-plan-card.png
+  shows: In the Modern interface with Orchestrate on, ask for a comparison of two sample documents as a Word file, with the approval mode set to review. Capture the plan card before running it, showing its steps, their sources, and the Run, Edit, and Cancel controls. Use sample documents.
 - page: /guides/listen-to-replies/
   source: docs/guides/listen-to-replies.md
   file: guides/listen-to-replies-capsule.png
@@ -295,6 +315,22 @@
   source: docs/guides/manage-notifications.md
   file: guides/manage-notifications-v2-alert-notice.png
   shows: Capture the V2 rail with a high priority workflow alert notice under the notification bell, using realistic sample alerts. Redact workflow and conversation names.
+- page: /guides/pick-up-an-earlier-conversation/
+  source: docs/guides/pick-up-an-earlier-conversation.md
+  file: guides/pick-up-an-earlier-conversation-find.png
+  shows: In the Modern interface, with a dozen sample conversations, type a word into Search chats so two match, one of them pinned. Use invented titles.
+- page: /guides/pick-up-an-earlier-conversation/
+  source: docs/guides/pick-up-an-earlier-conversation.md
+  file: guides/pick-up-an-earlier-conversation-details.png
+  shows: Open View conversation details on a sample conversation that cited three documents, generate its summary, and capture Summary, Workspace scope and Source documents.
+- page: /guides/research-across-documents-and-web/
+  source: docs/guides/research-across-documents-and-web.md
+  file: guides/research-across-documents-and-web-sources.png
+  shows: In the Modern interface, open Documents under the message box, select Choose sources, and tick one group workspace and two tagged documents from sample data. Redact real names.
+- page: /guides/research-across-documents-and-web/
+  source: docs/guides/research-across-documents-and-web.md
+  file: guides/research-across-documents-and-web-answer.png
+  shows: Ask the sample travel-policy question with two policy documents selected and Web on. Capture the finished answer with its document and web citations and one citation open, with no real names or tenant details.
 - page: /guides/review-approval-requests/
   source: docs/guides/review-approval-requests.md
   file: guides/review-approval-requests-step-3.png
@@ -319,6 +355,14 @@
   source: docs/guides/send-feedback.md
   file: guides/send-feedback-step-6.png
   shows: Capture the send feedback task at this step in SimpleChat with realistic sample data and redact secrets.
+- page: /guides/share-documents-with-your-team/
+  source: docs/guides/share-documents-with-your-team.md
+  file: guides/share-documents-with-your-team-create.png
+  shows: In the Modern interface, open Group Workspaces, Browse all groups, then Create group. Fill in a sample team name and description before you create it.
+- page: /guides/share-documents-with-your-team/
+  source: docs/guides/share-documents-with-your-team.md
+  file: guides/share-documents-with-your-team-documents.png
+  shows: In a sample group's Documents, upload four sample files and capture the list while one still shows Processing. Use invented file names.
 - page: /guides/trigger-a-workflow/
   source: docs/guides/trigger-a-workflow.md
   file: guides/trigger-a-workflow-step-3.png
@@ -410,7 +454,7 @@
 - page: /reference/actions/control-center/
   source: docs/reference/actions/control-center.md
   file: reference/actions-control-center-configuration.png
-  shows: Capture the Control Center action in the V2 admin action editor with the type selected. Redact user identifiers.
+  shows: Capture the Control Center action in the Modern interface admin action editor with the type selected. Redact user identifiers.
 - page: /reference/actions/cosmos-query/
   source: docs/reference/actions/cosmos-query.md
   file: reference/actions-cosmos-query-configuration.png
@@ -567,3 +611,27 @@
   source: docs/reference/chat-controls.md
   file: reference/chat-controls-workflow-posted-result.png
   shows: Capture a workflow result posted into the chat that started it, showing its Results from label and the Follow up and Open run buttons. Redact the conversation title, workflow name and result content.
+- page: /scenarios/answers-from-your-documents/
+  source: docs/scenarios/answers-from-your-documents.md
+  file: scenarios/answers-citation.png
+  shows: Ask about a sample contract in My workspace in the Modern interface, then open one citation so its passage shows beside the answer. Use sample data.
+- page: /scenarios/content-checks/
+  source: docs/scenarios/content-checks.md
+  file: scenarios/content-checks-review-center.png
+  shows: Open Review center > Safety at a wide window size on a test deployment with a few sample findings. Redact user names.
+- page: /scenarios/email-calendar-files/
+  source: docs/scenarios/email-calendar-files.md
+  file: scenarios/email-review-card.png
+  shows: Ask an agent with a manual-review Microsoft 365 Email action to draft a reply, and capture the card before sending. Use a test mailbox and made-up names.
+- page: /scenarios/finished-file/
+  source: docs/scenarios/finished-file.md
+  file: scenarios/finished-file-plan.png
+  shows: With Orchestrate on, ask for an Excel table and a Word summary from three selected sample contracts, and capture the plan before running it.
+- page: /scenarios/policy-answers/
+  source: docs/scenarios/policy-answers.md
+  file: scenarios/policy-answers-chat-with-all-public.png
+  shows: Open Public Workspaces in the Modern interface with three sample workspaces named HR, IT, and Service desk, at a wide window size.
+- page: /scenarios/weekly-briefing/
+  source: docs/scenarios/weekly-briefing.md
+  file: scenarios/weekly-briefing-proposal.png
+  shows: In a private chat, ask for a Monday-morning email summary every week and capture the Proposed workflow card. Use a test mailbox.

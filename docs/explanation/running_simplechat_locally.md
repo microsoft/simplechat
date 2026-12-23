@@ -61,7 +61,7 @@ if (-not (Test-Path .\application\single_app\.env)) {
 $env:SIMPLECHAT_ENV_FILE = Join-Path $PWD 'application\single_app\.env'
 ```
 
-The existing [dotenv profile selector](features/ENV_FILE_SELECTION.md) keeps the
+The existing [dotenv profile selector](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/ENV_FILE_SELECTION.md) keeps the
 choice explicit and fails if the selected file is missing. Process-level
 environment variables still take precedence over profile values; choosing a
 new file does not overwrite old credentials already exported in the terminal.
@@ -94,7 +94,7 @@ configuration can therefore keep using the old tenant even after a CLI login.
 For live browser tests, keep `SIMPLECHAT_UI_BASE_URL` and signed-in storage state
 specific to the local origin. `ui_tests\artifacts\` is ignored, but browser state
 is still a credential and must not be logged or committed. Actions validates
-the [existing staging deployment](features/STAGING_UI_VALIDATION.md); beta
+the [existing staging deployment](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/STAGING_UI_VALIDATION.md); beta
 remains a manual development target.
 
 Offline functional tests do not require live tenant credentials. From the
