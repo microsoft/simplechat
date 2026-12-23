@@ -18,6 +18,7 @@ from functions_document_intake import (
     queue_personal_workspace_upload_from_temp_file,
 )
 from functions_office_media import extract_docx_comments, format_word_comments_section
+from functions_settings import is_geotiff_processing_enabled
 from config import *
 import fitz
 import random

@@ -121,19 +121,23 @@ def test_land_cover_keeps_its_class_colours(tmp_path):
 def test_a_flat_raster_and_an_empty_one(tmp_path):
     flat = geotiff.render_preview(write(tmp_path / "flat.tif", np.full((5, 5), 7, dtype="int16")))
     assert (picture(flat)[..., 0] == 128).all()
-    assert geotiff.render_preview(write(tmp_path / "empty.tif", np.full((5, 5), -1, dtype="int16"), nodata=-1)) is None
+    empty = geotiff.render_preview(write(tmp_path / "empty.tif", np.full((5, 5), -1, dtype="int16"), nodata=-1))
+    assert empty is None
 
 
 def test_values_that_cannot_be_drawn_leave_no_preview(tmp_path, monkeypatch):
-    assert geotiff.render_preview(write(tmp_path / "radar.tif", np.ones((5, 5), dtype="complex64"))) is None
+    radar = geotiff.render_preview(write(tmp_path / "radar.tif", np.ones((5, 5), dtype="complex64")))
+    assert radar is None
     path = write(tmp_path / "strip.tif", np.ones((50, 50), dtype="float32"))
     monkeypatch.setattr(geotiff, "MAX_BLOCK_BYTES", 100)
-    assert geotiff.render_preview(path) is None
+    strip = geotiff.render_preview(path)
+    assert strip is None
 
 
 def test_a_large_raster_is_drawn_small(tmp_path):
     path = raster_files.write_geotiff(tmp_path / "wide.tif", width=5000, height=1000, dtype="int16")
-    assert Image.open(io.BytesIO(geotiff.render_preview(path).png)).size == (1280, 256)
+    preview = geotiff.render_preview(path)
+    assert Image.open(io.BytesIO(preview.png)).size == (1280, 256)
 
 
 def test_preview_memory_does_not_follow_the_file(tmp_path):
@@ -379,7 +383,8 @@ def run_chat_reader(path, settings, name="dem.tif", **overrides):
 def test_a_chat_upload_shows_the_preview_and_says_where_it_is(raster):
     result, analysed = run_chat_reader(raster, {"enable_multimodal_vision": True})
     assert result["image_mime_type"] == "image/png" and result["image_display_filename"] == "dem.png"
-    assert np.asarray(Image.open(io.BytesIO(result["image_bytes"])).convert("L")).std() > 50
+    shown = np.asarray(Image.open(io.BytesIO(result["image_bytes"])).convert("L"))
+    assert shown.std() > 50
     assert "GeoTIFF raster file: dem.tif" in result["extracted_content"]
     assert "Bounding box in WGS 84" in result["extracted_content"] and "text from extraction" not in result["extracted_content"]
     assert "Description: A slope" in result["extracted_content"]

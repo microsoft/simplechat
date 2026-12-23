@@ -46,9 +46,13 @@
         if (scope !== 'personal') {
             params.set('scope_id', scopeId || '');
         }
-        const source = `/api/workspace_documents/image_preview?${params}`;
-        return `<img class="img-fluid rounded border mb-2" style="max-height: 16rem;" loading="lazy"
-            src="${escapeHtml(source)}" alt="${escapeHtml(`Preview of ${doc.file_name || 'the raster'}`)}">`;
+        const image = document.createElement('img');
+        image.className = 'img-fluid rounded border mb-2';
+        image.style.maxHeight = '16rem';
+        image.setAttribute('loading', 'lazy');
+        image.setAttribute('src', `/api/workspace_documents/image_preview?${params}`);
+        image.setAttribute('alt', `Preview of ${doc.file_name || 'the raster'}`);
+        return image.outerHTML;
     }
 
     function detailsHtml(doc, scope, scopeId) {
