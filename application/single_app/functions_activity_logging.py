@@ -2188,6 +2188,61 @@ def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
         )
 
 
+CONVERSATION_ACCESS_ACTIVITIES = {
+    'conversation_content_viewed': 'Read a conversation through approved access',
+    'conversation_access_granted': 'Approved access to conversations',
+    'conversation_access_revoked': 'Revoked access to conversations',
+    'conversation_access_ended': 'Access to conversations ended because the reader no longer runs the group',
+}
+
+
+def log_conversation_access_event(
+    activity_type: str,
+    user_id: str,
+    user_email: str,
+    group_id: str,
+    details: Optional[dict] = None
+) -> bool:
+    """
+    Record that approved access to a group's conversations was given, used or ended.
+
+    A read is refused when this returns False, so nobody reads a conversation without a record.
+
+    Args:
+        activity_type (str): One of CONVERSATION_ACCESS_ACTIVITIES
+        user_id (str): User ID of the person who read, approved or revoked
+        user_email (str): Email of that person
+        group_id (str): ID of the group whose documents the conversations used
+        details (dict, optional): The grant, and the conversation for a read. Never message text
+    """
+    try:
+        description = CONVERSATION_ACCESS_ACTIVITIES[activity_type]
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': activity_type,
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'conversation_access': {
+                key: value for key, value in (details or {}).items() if value not in (None, '')
+            },
+            'description': description,
+        })
+        return True
+    except Exception as error:
+        log_event(
+            message='Access to a conversation could not be recorded.',
+            extra={'group_id': group_id, 'activity_type': activity_type, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+        return False
+
+
 def log_conversation_list_access(
     user_id: str,
     user_email: str,
