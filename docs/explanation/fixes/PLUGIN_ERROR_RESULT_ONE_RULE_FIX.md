@@ -98,7 +98,7 @@ their own.
 `made_good(records, position)` decides when a later call makes good a failed one:
 
 - The same function with the same arguments returned, or
-- The same function at all returned (from 1.0.405 the same operation, for a function that runs any
+- The same function at all returned (from 1.0.411 the same operation, for a function that runs any
   operation of its action), when the failed call was refused for what it asked
   (`invalid_argument`, `validation`, or HTTP 400 or 422). The later call is the corrected
   request.

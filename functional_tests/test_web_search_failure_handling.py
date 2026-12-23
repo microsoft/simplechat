@@ -2,7 +2,7 @@
 # test_web_search_failure_handling.py
 """
 Functional test for Web Search Failure Graceful Handling.
-Version: 1.0.405
+Version: 1.0.411
 Implemented in: 0.236.014; the typed cause in 1.0.162
 
 This test ensures that when web search fails, the system properly injects

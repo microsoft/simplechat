@@ -360,7 +360,7 @@ def _build_task_result(result, identity, contract_version):
         )
     answer_inputs = workflow_answer_inputs(result)
     if answer_inputs:
-        # What the task's searches, reads and calls came to (from 1.0.405): its check and the
+        # What the task's searches, reads and calls came to (from 1.0.411): its check and the
         # lines under its answer read it.
         envelope["answer_inputs"] = _json_copy(answer_inputs)
     if result.get("absence_reports"):
@@ -737,7 +737,7 @@ def workflow_result_summary(envelope, reference):
         "consumed_inputs": _json_copy(envelope.get("consumed_inputs") or []),
         "workflow_validation": _json_copy(envelope.get("workflow_validation") or {}),
         "task_completeness": _json_copy(envelope.get("task_completeness") or {}),
-        # The server's lines about what was checked for the answer (from 1.0.405).
+        # The server's lines about what was checked for the answer (from 1.0.411).
         **({"coverage_note": checked} if checked else {}),
         **({"absence_reports": _json_copy(envelope["absence_reports"])} if envelope.get("absence_reports") else {}),
         **({"document_selection": _json_copy(envelope["document_selection"])} if envelope.get("document_selection") else {}),

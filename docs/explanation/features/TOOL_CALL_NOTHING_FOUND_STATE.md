@@ -1,6 +1,6 @@
 # A "Nothing Found" State for Tool Calls
 
-Version: 1.0.405
+Version: 1.0.411
 Implemented in: 1.0.330
 Depends on: the typed "not found" result (1.0.316, `NOT_FOUND_RESULT_ALL_ROUTES_FIX.md`) and the one
 rule for action errors (1.0.329, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
@@ -11,7 +11,7 @@ A service can answer a read with "not found": the search matched nothing, or the
 not exist. Since 1.0.316 that is an answer, not a failed call. Each list of tool calls read only
 whether the call succeeded, so it showed such a call like one that returned data.
 
-The call now has a state of its own, **Searched: nothing returned** (**Nothing found** before 1.0.405), beside **Tool call succeeded** and **Tool call
+The call now has a state of its own, **Searched: nothing returned** (**Nothing found** before 1.0.411), beside **Tool call succeeded** and **Tool call
 failed**.
 
 ## Technical specifications

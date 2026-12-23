@@ -10,13 +10,6 @@ redirect_from:
   - /admin/search-extract/
 ---
 
-
-# Knowledge settings
-
-## What this group controls
-
-Knowledge controls web research, URL access, Azure AI Search, extraction, chunking, multimodal processing, audio/video processing, and file sync.
-
 ## Why it matters
 
 These settings decide what evidence enters the system and how it becomes searchable. Endpoint, chunking, and sync choices affect answer quality, indexing cost, and document freshness.
@@ -24,8 +17,6 @@ These settings decide what evidence enters the system and how it becomes searcha
 {% include media.html src="admin-settings/search-extract.png" alt="Screenshot of the Knowledge group in Admin Settings." title="Knowledge settings" %}
 
 {% include media.html src="admin-settings/file-sync.png" alt="Screenshot of the Knowledge group in Admin Settings." title="Knowledge settings" %}
-
-{% include media.html type="video" title="Knowledge settings walkthrough" poster="video-posters/admin-knowledge.png" capture="Recording planned. Walk through each tab in the Knowledge group and explain when to change each setting." %}
 
 ## Before you change anything
 

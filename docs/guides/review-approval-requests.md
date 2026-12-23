@@ -11,11 +11,6 @@ version: "0.261.428"
 
 The **Approval Requests** page lists pending and historical requests such as ownership changes, document deletion, group deletion, user actions, and agent template submissions. Reviewers inspect details, comment, and approve or deny eligible requests.
 
-{% include media.html type="video"
-                      title="Review approval requests walkthrough"
-                      poster="video-posters/guide-review-approval-requests.png"
-                      capture="Recording planned. Show review approval requests end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Approvals create a checkpoint before sensitive actions execute. Use this page when a request can affect another user, remove shared content, or publish a template. Microsoft 365 outgoing actions also appear here so a saved email or invitation remains recoverable when its chat response is interrupted.

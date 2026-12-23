@@ -2,15 +2,12 @@
 
 layout: page
 
-title: "Admin Configuration"
-
+title: "Admin configuration"
 description: "Concise hub for SimpleChat Admin Settings, setup walkthrough behavior, tab references, and operator notes."
 
 section: "Administration"
 
 permalink: /admin_configuration/
-
-menubar: docs_menu
 
 redirect_from:
 

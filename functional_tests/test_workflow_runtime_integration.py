@@ -216,7 +216,7 @@ def test_semantic_failure_does_not_invalidate_completed_effectful_invocation(int
 
 @pytest.mark.parametrize("answer, kept", [("The inventory was read.", False), (None, True)], ids=["rewritten", "kept"])
 def test_the_chat_runs_finding_is_said_only_of_the_answer_it_was_about(integration, answer, kept):
-    """From 1.0.405: through the lines that run in a task, with the check's own correction of the answer."""
+    """From 1.0.411: through the lines that run in a task, with the check's own correction of the answer."""
     workflow, runner, services, make_store, clock, requests = integration
     settings = {"allow_user_workflows": True, "enable_workflow_completeness_check": True}
     services["settings"] = lambda: settings

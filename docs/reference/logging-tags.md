@@ -1,4 +1,8 @@
-# SimpleChat Logging Tags
+---
+layout: page
+title: "Logging tags"
+description: "The bracketed tags in SimpleChat's Python logs, by component, and the rules for adding or renaming one."
+---
 
 This reference lists the bracketed logging tags currently used in Python logging-style calls under `application/single_app` and `application/external_apps/map_server`.
 

@@ -2,8 +2,8 @@
 # test_mcp_call_correction_agent_calls.py
 """
 Functional test for an agent whose MCP tool call was refused and then corrected.
-Version: 1.0.405
-Implemented in: 1.0.405
+Version: 1.0.411
+Implemented in: 1.0.411
 
 This test ensures that, with the real MCP plugin, a call refused for the tool it named is made good
 by the corrected call, that a call refused for its arguments is made good only by the same tool,
@@ -91,7 +91,7 @@ def test_a_refused_tool_name_is_corrected_on_the_agent_and_workflow_routes(app, 
 
 def test_an_unknown_openapi_operation_is_an_error_and_not_a_refusal(app, monkeypatch):  # noqa: F811
     """The OpenAPI plugin raises for an operation it does not have. Its record holds no result, so nothing
-    says the call did nothing, and only the same call made again corrects it, as before 1.0.405."""
+    says the call did nothing, and only the same call made again corrects it, as before 1.0.411."""
     openapi = importlib.import_module("semantic_kernel_plugins.openapi_plugin")
     monkeypatch.setattr(openapi.OpenApiPlugin, "_call_api_operation", lambda *args, **kwargs: {"id": 7})
     plugin = openapi.OpenApiPlugin(base_url="https://tickets.example.test", openapi_spec_content={

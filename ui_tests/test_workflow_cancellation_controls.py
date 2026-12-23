@@ -1,7 +1,7 @@
 # test_workflow_cancellation_controls.py
 """
 UI test for workflow cancellation controls.
-Version: 1.0.405
+Version: 1.0.411
 Implemented in: 0.250.062
 Updated for the current classic workflow modules: the modules they now import are served from the application: 1.0.336
 

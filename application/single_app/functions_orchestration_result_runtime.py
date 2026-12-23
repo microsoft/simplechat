@@ -1250,7 +1250,7 @@ def retain_document_search_result(
         },
     }
     if request_coverage:
-        # What the search covered (functions_call_outcomes, from 1.0.405).
+        # What the search covered (functions_call_outcomes, from 1.0.411).
         prepared['request_coverage'] = deepcopy(request_coverage)
     if native_coverage:
         prepared['content_scope'] = (
@@ -1361,7 +1361,7 @@ def retain_gather_result(step, context, result, *, source_manifest):
     if result.get('operation_receipts'):
         prepared['operation_receipts'] = deepcopy(result['operation_receipts'])
     if isinstance(result.get('request_coverage'), dict):
-        # What each search or call covered, kept with what it returned (from 1.0.405): an empty
+        # What each search or call covered, kept with what it returned (from 1.0.411): an empty
         # result says whether its source was asked, and a later turn's answer reads the same.
         prepared['request_coverage'] = deepcopy(result['request_coverage'])
     readers = getattr(context, 'integration_input_readers', {})

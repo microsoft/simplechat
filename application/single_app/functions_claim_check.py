@@ -185,7 +185,7 @@ UNIT_ROLES = (*CLAIM_KINDS, *PART_KINDS, CONTINUATION)
 PLACED = "placed"
 VERDICTS = ("supports", "contradicts", "silent")
 # ``absence_not_checked``: the answer says something was not found, and no result it was to read
-# shows that anything was asked for it (from 1.0.405; functions_call_outcomes.unchecked_inputs).
+# shows that anything was asked for it (from 1.0.411; functions_call_outcomes.unchecked_inputs).
 ABSENCE_NOT_CHECKED = "absence_not_checked"
 FINDING_KINDS = ("missing", "unsupported", "contradicted", "does_not_follow", ABSENCE_NOT_CHECKED)
 # A finding about a correction, not about the answer it corrected (from 1.0.51).
@@ -1652,7 +1652,7 @@ def decide(claims, verdict_sets, conclusions, *, basis, unchecked=()):
     which every piece of its support rests: the claim holds once they have run.
 
     ``unchecked`` names the results the answer was to read, when every one of them shows that
-    nothing was checked (from 1.0.405). A statement that something was not found is then
+    nothing was checked (from 1.0.411). A statement that something was not found is then
     ``absence_not_checked`` unless a piece states it or only the person can supply it. Before, it
     held because no piece spoke against it, whether or not any source had been asked (run 27, WF-09).
     """
@@ -2576,7 +2576,7 @@ def assess_claims(
     belongs to lists it in ``awaits``, and it is settled once that step has run
     (functions_task_completeness.settle_awaited).
 
-    From 1.0.405: ``gathered`` are the results the answer was to read, each with what it covered
+    From 1.0.411: ``gathered`` are the results the answer was to read, each with what it covered
     (functions_call_outcomes.answer_input). No model is given it: ``decide`` reads its outcomes.
     """
     own = sorted(

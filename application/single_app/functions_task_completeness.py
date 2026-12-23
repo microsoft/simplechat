@@ -243,7 +243,7 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     policy = {"enabled": enabled, "max_corrections": limit, CLAIM_CHECK_POLICY_KEY: True}
     if scope == "workflow" or settings.get(STATED_GAPS_SETTING) is True:
         # In a chat, present only while the setting is on. A workflow task's report always names
-        # the gaps its answer states (from 1.0.405); before, only a requirement's prose did.
+        # the gaps its answer states (from 1.0.411); before, only a requirement's prose did.
         policy[STATED_GAPS_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False
@@ -864,7 +864,7 @@ def check_and_correct(
     taken out of the parts the claim check labels and checks, and it is not a structure a
     correction may leave empty (from 1.0.132).
 
-    ``gathered`` are the results the answer was to read, with what each covered (from 1.0.405;
+    ``gathered`` are the results the answer was to read, with what each covered (from 1.0.411;
     functions_call_outcomes.answer_inputs): "nothing was found" is a finding when they show that
     nothing was checked.
 

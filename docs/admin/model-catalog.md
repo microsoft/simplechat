@@ -1,14 +1,12 @@
 ---
 layout: page
-title: "Model Catalog"
+title: "Model catalog"
 description: "Describe model strengths, manage shared profiles, and influence per-step orchestration without changing deployment access."
 section: "Administration"
 audience: admin
 admin_tab: model-catalog
 version: "0.261.431"
 ---
-
-# Model Catalog
 
 Implemented in version: **0.261.126**.
 

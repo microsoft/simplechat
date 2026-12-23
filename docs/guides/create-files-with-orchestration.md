@@ -25,11 +25,9 @@ See [orchestration settings]({{ '/admin/orchestration/' | relative_url }}) for r
 
 ## Ask for the result and its representations
 
-{% include media.html id="slide-generated-deliverables" %}
-
-Use the slide to choose the representations you need, then verify the plan
-has an actual file-producing task for each one. The supported formats and
-delivery limits below take precedence over a requested or pictured output.
+Decide which formats you need, then check that the plan has a task that
+produces each file. The supported formats and delivery limits below apply
+whatever you ask for.
 
 Describe the work once, then name the files you need. For example:
 

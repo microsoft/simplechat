@@ -2,8 +2,8 @@
 # test_request_coverage_full_turn.py
 """
 Functional test for what a whole turn says was checked for its answer.
-Version: 1.0.405
-Implemented in: 1.0.405
+Version: 1.0.411
+Implemented in: 1.0.411
 
 This test ensures, through the saved run, the real document search step and the published reply,
 that a failed search gives the finding's note and the server's line once each; that a chat run made

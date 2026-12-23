@@ -1,7 +1,7 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 1.0.405
+Version: 1.0.411
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
 The web search double opens its invocation with a definition record in: 1.0.23
@@ -414,7 +414,7 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
     # sends the task's own words, not the query the planner wrote.
     assert searches == ["Search the web for upcoming Washington, DC events."]
     assert "https://example.org/events" in result["reply"]
-    # What its search came to reaches the task (from 1.0.405).
+    # What its search came to reaches the task (from 1.0.411).
     assert [(item["step_id"], item["outcome"]) for item in result["answer_inputs"]] == [("search", "returned")]
     saved = harness.run_store.get_orchestration_run(
         child_execution_id("events-run", "events"), "owner", "conversation-1", strict=True,

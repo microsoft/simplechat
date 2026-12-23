@@ -124,8 +124,6 @@ See [Inspect Excel workbooks]({{ '/guides/inspect-excel-workbooks/' | relative_u
 
 ### Conversation details
 
-{% include media.html id="slide-conversation-details" %}
-
 Open the conversation's **Details** to inspect its recorded scope and state,
 associated documents, model or agent attribution, and any available summary.
 These are conversation-level facts: a linked document does not establish that
@@ -581,8 +579,6 @@ for that reply, separately from what the assistant says in its answer. Tool and
 web evidence is available as soon as the stream finishes, without reopening the
 conversation. Ordinary and orchestrated answers use the same evidence handoff.
 
-{% include media.html id="slide-message-details" %}
-
 Message-level details describe the selected reply rather than the whole
 conversation. Read recorded attribution, capability use, source references,
 and limitations together. **Show reasoning** exposes recorded processing
@@ -604,7 +600,7 @@ you expected a result.
 
 {% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Searched: nothing returned with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
 
-An answer can end with **What was checked for this answer**, since **1.0.405**. The
+An answer can end with **What was checked for this answer**, since **1.0.411**. The
 application writes these lines from its own records, in chat and in a workflow's reply:
 
 | Line | What it means |
@@ -804,8 +800,6 @@ Orchestrate keeps its own model choice; see
 | `document-comparison-edit-btn` | Reopens comparison setup for source/target document selections. The child label `document-comparison-edit-btn-label` supplies the visible text. | Use it when the wrong source or target document was selected for Compare. | Always available |
 
 ### Inspect a cited source
-
-{% include media.html id="slide-citations" %}
 
 A citation connects a claim to recorded source material; it is not proof that
 the answer reviewed an entire file or found every relevant fact. Standard

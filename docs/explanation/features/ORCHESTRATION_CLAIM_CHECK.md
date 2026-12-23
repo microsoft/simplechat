@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.405
+Version: 1.0.411
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -19,7 +19,7 @@ tasks; the check made on the whole answer, its word lists and its setting remove
 person's words beside the app's reading of them, and a difference with the run's record written
 from its values); 1.0.321 (a verdict is kept by the pieces its call held, the items of the same
 request scope are kept for another answer, and every call is timed by stage); 1.0.391 (a step of the
-run's record says what came of it, and refusals and card decisions are facts of the turn); 1.0.405 (a
+run's record says what came of it, and refusals and card decisions are facts of the turn); 1.0.411 (a
 statement that something was not found needs a result that was checked)
 
 ## Overview
@@ -359,7 +359,7 @@ counted as unsupported and its item as missing).
   This is read from the labels, the items each claim addresses and the verdicts, never from the
   wording.
 - A claim that something was not found is the finding `absence_not_checked` when every result the
-  answer was to use was not asked for or failed (from 1.0.405). The server decides it from the
+  answer was to use was not asked for or failed (from 1.0.411). The server decides it from the
   record each search, read and call leaves, and the finding names those inputs. The gap it states
   is still a stated gap. See
   [SEARCH_AND_READ_COVERAGE_FIX.md](../fixes/SEARCH_AND_READ_COVERAGE_FIX.md).

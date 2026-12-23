@@ -2100,7 +2100,7 @@ def extract_source_review_evidence_from_html(
         _find_date_candidate(url),
     ])
     normalized_date = _normalize_date(published_date)
-    # The date the page's own metadata states, apart from one found in its text (from 1.0.405).
+    # The date the page's own metadata states, apart from one found in its text (from 1.0.411).
     page_date = _normalize_date(_first_non_empty([
         _meta_content(soup, "property", "article:published_time"),
         _meta_content(soup, "name", "date"),
@@ -3367,7 +3367,7 @@ def _compact_page_for_evidence(page_result: Dict[str, Any]) -> Dict[str, Any]:
         "url": page_result.get("url"),
         "title": page_result.get("title"),
         "published_date": page_result.get("published_date"),
-        # Only as a date: the page wrote it, and its record states it (from 1.0.405).
+        # Only as a date: the page wrote it, and its record states it (from 1.0.411).
         **({"stated_date": stated_date(page_result.get("stated_date"))}
            if stated_date(page_result.get("stated_date")) else {}),
         "content_type": page_result.get("content_type"),

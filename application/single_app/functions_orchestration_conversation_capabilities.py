@@ -1,7 +1,7 @@
 # functions_orchestration_conversation_capabilities.py
 """Private, typed conversation capabilities and exact approved send boundaries.
 
-Version: 1.0.405
+Version: 1.0.411
 Runtime owners are imported at operation boundaries, after application bootstrap.
 """
 
@@ -55,7 +55,7 @@ def run_conversation_capability(step, context, *, settings, user_id, emit=None, 
         result = _retain_result(step, context, value, 'Searched eligible private conversations; coverage may be partial.')
         found = value.get('conversations') if isinstance(value, dict) else None
         count = len(found) if isinstance(found, list) else None
-        # What the search came to (functions_call_outcomes, from 1.0.405).
+        # What the search came to (functions_call_outcomes, from 1.0.411).
         result['request_coverage'] = request_coverage([request_record(
             search_outcome(count), label=REQUEST_LABELS[capability], capability_id=capability,
             request={'query': arguments.get('query', '')}, count=count,

@@ -253,7 +253,7 @@ def workflow_chat_result(record, answer):
         or answer.get("role") != "assistant"
     ):
         raise WorkflowChatExecutionError("The saved task outcome is unavailable.")
-    # What the run's answer was to read and what each came to (from 1.0.405). Before, the task's
+    # What the run's answer was to read and what each came to (from 1.0.411). Before, the task's
     # check never saw the run's searches (run 27, WF-09).
     answer_inputs = final_answer_inputs(record.get("plan"), record.get("execution_steps"))
     # The finding its reply leaves out for the task to state.

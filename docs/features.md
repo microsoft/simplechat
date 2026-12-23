@@ -4,11 +4,10 @@ title: "Features"
 description: "Find the SimpleChat capabilities for your task, with visual explanations, practical guides, and configuration references."
 section: "Features"
 permalink: /features/
-version: "0.261.398"
 ---
 
-Start with what you need to do, then open a capability for its explanation,
-full-slide illustrations where available, and practical guidance. Availability
+Start with what you need to do, then open a capability for its explanation
+and practical guidance. Availability
 depends on your deployment's enabled services, permissions, and source access;
 not every capability has a separate switch.
 
