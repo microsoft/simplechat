@@ -226,12 +226,15 @@ Placing a hold and asking to end it are through the API in this version; see [Le
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
-hold first. Turning legal workspaces off stops new ones; existing ones stay legal and on hold.
+hold first. The hold of a legal workspace can't be released, even by two people, so for now nobody
+can delete the workspace, its documents, prompts or agent memory, or the conversations that used
+its documents. That includes administrators and retention. Turning legal workspaces off stops new
+ones; existing ones stay legal and on hold.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Legal hold on group workspaces | Lets a group be put on hold, so conversations that used its documents are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
-| Legal workspaces | Lets people create a group workspace that is on legal hold from the start. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
+| Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
+| Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 
 For how the list is kept, see

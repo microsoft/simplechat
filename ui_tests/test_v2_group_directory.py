@@ -357,7 +357,8 @@ def test_creating_a_legal_workspace_sends_the_type_and_tells_the_owner(group_dir
             if entry.path == "/api/groups/directory" and entry.method == "POST"]
     assert sent == [{"name": "Case 12", "description": "", "workspace_type": "legal"}]
     expect(page.get_by_text("Legal workspace", exact=True)).to_be_visible()
-    expect(page.get_by_role("note").filter(has_text="it is on legal hold")).to_be_visible()
+    expect(page.get_by_role("note").filter(has_text="The hold can\u2019t be released.")).to_contain_text(
+        "nobody can delete the workspace, its documents")
 
 
 def test_a_refused_legal_workspace_keeps_the_draft_and_the_choice(group_directory_ui):

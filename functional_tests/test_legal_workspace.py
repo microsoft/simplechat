@@ -43,6 +43,7 @@ TYPE_READERS = {
     "functions_legal_workspace.py": "creates one",
     "functions_group_directory_policy.py": "the hint that offers creating one",
     "functions_group_directory.py": "creates one on request and names the type to members",
+    "functions_legal_hold.py": "refuses to release its hold",
     "functions_workspace_context.py": "names the type on the workspace page",
     "route_backend_v2.py": "refuses the setting without the settings it needs",
 }
@@ -114,6 +115,8 @@ def test_the_hold_has_the_shape_legal_hold_writes_and_reads(env, monkeypatch):
             legal_hold.place_legal_hold(stored["id"], user_id="u", user_email="e", user_name="n", reason="Again")
         with pytest.raises(legal_hold.ItemHeldError):
             legal_hold.assert_group_deletable(stored["id"])
+        assert legal_hold.hold_can_be_released(stored) is False
+        assert legal_hold.hold_can_be_released(env.stored_group("standard-1")) is True
         assert policy.LEGAL_WORKSPACE_NEEDS == (
             legal_hold.LEGAL_HOLD_ENABLED_SETTING, legal_hold.USAGE_INDEX_ENABLED_SETTING,
         )
