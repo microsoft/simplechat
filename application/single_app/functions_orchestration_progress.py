@@ -202,8 +202,10 @@ def gather_again_decision(
     own code, in the order they are read (from 1.0.96):
 
     - ``setting_off``: the setting is off, or the loop or the planner's revision it needs.
-    - ``not_followed``: the server does not follow this attempt when it ends. An attempt
-      nothing follows, such as one the scheduler resumed, delivers its answer as it always did.
+    - ``not_followed``: whoever runs this attempt could not run its next one: the loop is off, or
+      the plan needs the person's session or their roles and its driver does not hold them
+      (functions_orchestration_attempt_follow.attempt_needs). Until 1.0.426 it was every attempt a
+      page's request did not run.
     - ``not_first_attempt``: a later attempt that does not run a round of the gap loop
       (``gap_round``; from 1.0.145), such as a retry after another failure. Before 1.0.145 the
       planner was asked once per turn, and every later attempt delivered its answer.

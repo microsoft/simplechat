@@ -1,6 +1,6 @@
 # Orchestration One Turn Across Attempts
 
-Version: 1.0.190
+Version: 1.0.426
 Implemented in: 0.261.503
 
 ## Overview
@@ -83,7 +83,7 @@ The fact is written in three places, and the reply changes only when the fact do
 sequenceDiagram
     participant A as Attempt (close)
     participant S as Saved message and run
-    participant R as Request worker
+    participant R as Worker that ran the attempt
     A->>A: Decide on the record as closed (continuation_decider)
     A->>S: Save the reply with its closing and turn_disposition
     R->>R: Decide again once the attempt is released

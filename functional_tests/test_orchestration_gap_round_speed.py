@@ -2,7 +2,7 @@
 # test_orchestration_gap_round_speed.py
 """
 Functional test for a faster round of the gap loop.
-Version: 1.0.321
+Version: 1.0.426
 Implemented in: 1.0.321
 
 This test ensures that a round of the gap loop revises the answer it set out to fill instead of

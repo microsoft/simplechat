@@ -153,18 +153,19 @@ from functions_orchestration_acts_on import (
     acts_on_answer_ids, acts_on_as_shown, acts_on_run_ids, offered_acts_on,
 )
 from functions_orchestration_attempt_follow import (
-    _automatic_continuation, _calculation_authoring_row, _continue_failed_run, _continue_waiting_run,
-    _follow_attempt, _log_turn_summary, _PREPARE_NEXT_TRIES, _session_continuation_due,
-    _SESSION_CONTINUATION_MAX_PAUSE_SECONDS,
+    _automatic_continuation, _calculation_authoring_row,
+    _follow_attempt, _PREPARE_NEXT_TRIES, _session_continuation_due,
+    _SESSION_CONTINUATION_MAX_PAUSE_SECONDS, follow_ended_attempt,
 )
 from functions_orchestration_attempt_inputs import (
-    _answers_as_they_stand, _authorize_context_conversation, _conversation_context_for_run,
-    _conversation_source_scopes, _current_workflow_planning, _is_workflow_replay_run,
+    _admit_attempt, _answers_as_they_stand, _authorize_context_conversation, _conversation_context_for_run,
+    _conversation_source_scopes, _is_workflow_replay_run,
     _load_conversation_snapshot, _load_ledger, _messages_the_person_typed, _now_iso, _orchestration_services,
-    _plan_edit_error, _plan_replay, _plan_result_options, _request_identity, _result_alias_facts,
-    _run_source_messages, _save_turn_message, _text, _validate_retry_context,
+    _plan_edit_error, _plan_replay, _plan_result_options, _prepare_attempt, _request_identity,
+    _result_alias_facts, _run_source_messages, _save_turn_message, _text, _validate_retry_context,
     _validate_saved_conversation_context, _validate_turn_memory_context, _visible_source_ids,
-    _workflow_replay_run_message, WORKFLOW_REPLAY_RUN_MANAGED_CODE,
+    _workflow_replay_run_message, _workflow_replay_run_payload, AttemptRefused,
+    WORKFLOW_REPLAY_RUN_MANAGED_CODE,
 )
 from functions_orchestration_artifacts import configure_orchestration_artifact_service
 from functions_orchestration_output_store import (
@@ -172,14 +173,14 @@ from functions_orchestration_output_store import (
 )
 from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_services import (
-    admitted_result_aliases, composition_profiles, discover_result_aliases,
+    composition_profiles, discover_result_aliases,
     offered_result_lineage, result_documents_by_digest,
     selected_conversation_results,
 )
 from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_approval import attempt_approval_row
 from functions_orchestration_recovery import (
-    ExecutionLease, RecoveryError,
+    RecoveryError,
     prepare_retry, public_execution_fields, recovery_projection, request_cancellation,
     reconcile_for_reading,
 )
@@ -191,7 +192,7 @@ from functions_orchestration_memory import (
 from functions_orchestration_planning import (
     PLANNING_HEARTBEAT_SECONDS, PlanningStateError,
     cancel_planning_attempt, claim_planning_attempt, heartbeat_planning_attempt,
-    mark_planning_run_started, new_planning_attempt, planning_projection, planning_question_id,
+    new_planning_attempt, planning_projection, planning_question_id,
     public_planning_message,
     planning_was_cancelled, read_planning_attempt, record_planning_cancellation,
     require_planning_claim, settle_planning_attempt, update_planning_attempt,
@@ -225,14 +226,12 @@ from functions_orchestration_plan_editing import (
     build_plan_edit_outcome,
     resolve_plan_edit_conversation_references,
     resolve_plan_edit_references,
-    revision_allowed_urls,
     validate_edited_plan,
 )
 from functions_orchestration_plan_revisions import (
     PlanRevisionError,
     begin_plan_edit,
     claim_plan_revision,
-    claim_plan_run,
     complete_plan_revision,
     plan_editor_state,
     read_revision_run,
@@ -292,13 +291,10 @@ from functions_orchestration_schema import (
     LEGACY_PLAN_CODE,
     LEGACY_PLAN_MESSAGE,
     PLAN_STATUS_CANCELLED,
-    PLAN_STATUS_COMPLETED,
     PLAN_STATUS_FAILED,
     PLAN_STATUS_RUNNING,
     PlanValidationError,
-    apply_plan_edits,
     is_legacy_plan,
-    plan_contract_version,
     normalize_elicitation,
     plan_approval_floor,
     safe_failure,
@@ -898,121 +894,49 @@ def _stream_execution(execution, *, run_id, conversation_id, settings=None, afte
     return response
 
 
+def _attempt_hooks(run_id, conversation_id, user_id, settings):
+    """What the worker of a request's attempt does with its last frames and once it has ended.
+
+    Both are bound to this request's identity now, because they run after its response was
+    returned: ``after`` follows the attempt (``follow_ended_attempt``), and ``terminal`` says on a
+    failed attempt's last frame that its turn goes on. Every request that runs an attempt uses
+    them: the one that starts it, its page, and a form's or a credential's answer (from 1.0.426).
+    """
+    @copy_current_request_context
+    def after():
+        follow_ended_attempt(run_id, conversation_id, user_id)
+
+    @copy_current_request_context
+    def terminal(frames):
+        return _with_turn_continuation(frames, run_id, conversation_id, user_id, settings)
+
+    return after, terminal if one_turn_enabled(settings) else None
+
+
 def _prepare_execution_stream(
     record, data, user_id, settings, snapshot, identity, execution_identity, services, after=None,
     terminal=None, server_continuation=False,
 ):
-    """Claim a saved plan and prepare its execution stream.
-
-    ``server_continuation`` is set only when the server starts an attempt it prepared to follow
-    a failed one. That claim keeps the approval the attempt was prepared with; every other claim
-    is the person running the plan, and records them as its approver (from 1.0.50).
-    """
-    # Initialize the shared web/scheduler runner only after the run is authorized.
-    from functions_orchestration_execution import HarnessExecutionError, prepare_harness_execution
-
+    """Claim a saved plan, prepare its execution (``_prepare_attempt``) and stream it."""
+    try:
+        prepared = _prepare_attempt(
+            record, data, user_id, settings, snapshot, identity, execution_identity, services,
+            server_continuation=server_continuation,
+        )
+    except AttemptRefused as refused:
+        return jsonify(refused.payload), refused.status
+    if prepared.execution is None:
+        return _sse(iter(prepared.frames), check_settings=settings)
     run_id, conversation_id = record['id'], record['conversation_id']
-    try:
-        claimed = claim_plan_run(
-            run_id, user_id, conversation_id, plan_id=data.get('plan_id'),
-            expected_version=data.get('expected_version'), edits=data.get('edits'),
-            conversation_context=snapshot,
-            result_alias_resolver=lambda current: admitted_result_aliases(current, services.results),
-            export_catalog=services.export_catalog(), composition_profiles=composition_profiles(),
-            settings=settings,
-            reviewed_regeneration=data.get('reviewed_regeneration') is True,
-            server_continuation=server_continuation is True,
-        )
-    except (
-        PlanRevisionError, AzureError, ResultContractError, PermissionError,
-        ScreeningError, ExternalIdentityServiceError, ExternalConfigurationServiceError,
-        CapabilityResolutionError, PlanValidationError,
-    ) as exc:
-        payload, status = _plan_edit_error(exc)
-        return jsonify(payload), status
-    if claimed.get('requires_fresh_review'):
-        set_retry_attempt_state(
-            cosmos_messages_container, conversation_id, claimed.get('user_message_id'), 'running',
-            run_id=claimed['run_id'], expected_states={'awaiting_review'},
-        )
-    lease = ExecutionLease(
-        claimed, lambda: _authorize_context_conversation(conversation_id, user_id),
-        message_container=cosmos_messages_container,
-    )
-    try:
-        execution = prepare_harness_execution(
-            claimed, settings=settings, identity_context=identity,
-            execution_identity=execution_identity, lease=lease,
-        )
-    except HarnessExecutionError as exc:
-        log_event(
-            '[ORCHESTRATION_RUNS] Execution preparation did not produce an executable run.',
-            level=logging.WARNING, extra={
-                **workflow_log_context(
-                    run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
-                ),
-                'stage': 'execution_prepare', 'execution_code': exc.code,
-                'durable_status': exc.durable_status, 'error_type': type(exc).__name__,
-            },
-        )
-        if exc.durable_status is not None and exc.final_frames:
-            return _sse(iter(exc.final_frames), check_settings=settings)
-        return jsonify({
-            'error': 'Execution could not start. Reload the run to check its saved status.',
-            'code': exc.code,
-        }), 503
-    except (
-        CheckpointError, RecoveryError, ConversationContextError, PermissionError, AzureError,
-    ) as exc:
-        # Never turn an unconfirmed claim into permission to modify another worker.
-        try:
-            lease.close(release=True)
-        except (CheckpointError, RecoveryError, ConversationContextError, PermissionError, AzureError) as close_error:
-            log_event(
-                '[ORCHESTRATION_RUNS] Execution preparation lease is no longer writable.',
-                level=logging.WARNING, extra={
-                    **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
-                    'stage': 'execution_close', 'error_type': type(close_error).__name__,
-                },
-            )
-        log_event(
-            '[ORCHESTRATION_RUNS] This execution could not be prepared.',
-            level=logging.ERROR, extra={
-                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
-                'stage': getattr(exc, 'stage', None) or 'execution_prepare',
-                'validation_code': getattr(exc, 'code', None),
-                'validation_rule': getattr(exc, 'validation_rule', None),
-                'producer_capability_id': getattr(exc, 'producer_capability_id', None),
-                'error_type': type(exc).__name__,
-            },
-        )
-        return jsonify({
-            'error': 'Execution could not start. Reload the run to check its saved status.',
-            'code': 'recovery_unavailable',
-        }), 503
-    # A plan the person approved by hand starts here. Its question says so from now on, so
-    # the end of the run is settled on it as for a plan the server started (from 1.0.3).
-    try:
-        mark_planning_run_started(
-            cosmos_messages_container, conversation_id, record.get('user_message_id'), record.get('turn_id'),
-        )
-    except Exception as exc:
-        log_event(
-            '[ORCHESTRATION_RUNS] A question could not be marked as running.',
-            level=logging.WARNING, extra={
-                **workflow_log_context(run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id')),
-                'stage': 'execution_prepare', 'error_type': type(exc).__name__,
-            },
-        )
     # This attempt is followed by the server when it ends: ``after`` runs on its worker. An
     # answer step may then hold an answer that states a gap (from 0.261.555), once the planner
     # has decided to gather again for it (from 1.0.145).
     _follow_attempt(
-        execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
+        prepared.execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
         followed=after is not None and reactive_loop_enabled(settings),
     )
     return _stream_execution(
-        execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
+        prepared.execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
         terminal=terminal,
     )
 
@@ -1509,10 +1433,6 @@ def _regeneration_planning_events(events, context):
             close = getattr(events, 'close', None)
             if callable(close):
                 close()
-
-
-def _workflow_replay_run_payload():
-    return {'error': _workflow_replay_run_message(), 'code': WORKFLOW_REPLAY_RUN_MANAGED_CODE}
 
 
 def _refuse_workflow_replay_revision(record):
@@ -4068,11 +3988,11 @@ def register_route_backend_orchestration(bp):
             )
             return jsonify({'error': 'Saved progress could not be verified. Please retry.', 'code': 'recovery_unavailable'}), 503
 
-    def _run_saved_plan(data, *, chained=False):
+    def _run_saved_plan(data):
         """One execution-admission boundary for reviewed and server-owned Auto plans.
 
-        ``chained`` is set for an attempt this server started after a failed one. The request
-        that started the first attempt logs the turn once, when the last one has ended.
+        The attempt that follows a failed one passes the same boundary (``_admit_attempt``),
+        started by the follower and not by a request (functions_orchestration_attempt_follow).
         """
         settings = get_settings()
         if not _orchestration_enabled(settings):
@@ -4082,238 +4002,15 @@ def register_route_backend_orchestration(bp):
         if not user_id:
             return jsonify({'error': 'User not authenticated'}), 401
 
-        if not isinstance(data, dict) or 'plan' in data:
-            return jsonify({'error': 'Run the saved plan by its ID, not a submitted plan.'}), 400
-        run_id = _text(data.get('run_id'))
-        conversation_id = _text(data.get('conversation_id'))
-        if not run_id:
-            return jsonify({'error': 'A run id is required.'}), 400
-
         try:
-            record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
-        except AzureError as exc:
-            log_event(
-                '[ORCHESTRATION_RUNS] Execution admission could not read the saved plan.',
-                level=logging.ERROR, extra={'run_id': run_id, 'error_type': type(exc).__name__},
-            )
-            return jsonify({'error': 'The saved plan is unavailable. Please retry.'}), 503
-        if not record:
-            # Ownership is enforced inside the store, so a run belonging to somebody else is
-            # indistinguishable from one that does not exist. That is the intent.
-            return jsonify({'error': 'Run not found.'}), 404
-        if _is_workflow_replay_run(record):
-            # Never run a frozen replay with this session's roles; its workflow run drives it.
-            return jsonify(_workflow_replay_run_payload()), 409
-
-        plan = record.get('plan') or {}
-        try:
-            contract_version = plan_contract_version(plan)
-        except PlanValidationError as exc:
-            payload, status = _plan_edit_error(exc)
-            return jsonify(payload), status
-        if record.get('started_at') or record.get('status') in (PLAN_STATUS_RUNNING, PLAN_STATUS_COMPLETED):
-            return jsonify({'error': 'This plan has already been run.', 'code': 'already_run'}), 409
-
-        conversation_id = conversation_id or _text(record.get('conversation_id'))
-        try:
-            snapshot = _conversation_context_for_run(record, user_id, settings)
-            services = _orchestration_services(
-                user_id, conversation_id or record['conversation_id'], settings=settings,
-            )
-            existing_results = admitted_result_aliases(record, services.results)
-            workflow_planning = _current_workflow_planning(record, user_id, settings, conversation_id)
-            if record.get('retry_of_run_id'):
-                if data.get('edits'):
-                    raise CheckpointError('recovery_changed')
-                _validate_retry_context(record, user_id, settings)
-        except CheckpointError as exc:
-            log_event(
-                '[ORCHESTRATION_RUNS] Execution resume refused changed recovery state.',
-                level=logging.WARNING, extra={
-                    **workflow_log_context(
-                        run_id=run_id, conversation_id=conversation_id,
-                        turn_id=record.get('turn_id'),
-                    ),
-                    'stage': exc.stage or 'execution_resume',
-                    'validation_code': exc.code, 'validation_rule': exc.validation_rule,
-                    'producer_capability_id': exc.producer_capability_id,
-                },
-            )
-            # The checkpoint's own code says which of those it was (from 1.0.61): the server ends
-            # an attempt of its own that can never pass, and hands back one that can.
-            return jsonify({
-                'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable',
-                'reason_code': exc.code,
-            }), 409
-        except ConversationContextError as exc:
-            # Which message of the plan's saved conversation is not what it was, by what
-            # happened to it and whose it is. Not logged before 0.261.514.
-            log_event(
-                '[ORCHESTRATION_RUNS] Execution admission refused a changed conversation.',
-                level=logging.WARNING, extra={
-                    **workflow_log_context(
-                        run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
-                    ),
-                    'stage': 'execution_admission', 'validation_code': 'plan_changed',
-                    'validation_rule': getattr(exc, 'reason', None),
-                    'message_role': getattr(exc, 'role', None),
-                    'attempt_index': record.get('attempt_index') or 1,
-                },
-            )
-            return jsonify({
-                'error': 'Conversation context changed or is unavailable. Create a new plan.',
-                'code': 'plan_changed',
-            }), 409
-        except (
-            ResultContractError, PermissionError, ScreeningError, OutputError, OutputStorageError,
-            ExternalIdentityServiceError, ExternalConfigurationServiceError,
-        ) as exc:
-            payload, status = _plan_edit_error(exc)
-            return jsonify(payload), status
-        except AzureError as exc:
-            log_event(
-                '[ORCHESTRATION] Could not load conversation context for execution.',
-                level=logging.ERROR, extra={'error_type': type(exc).__name__},
-            )
-            return jsonify({'error': 'Conversation history could not be loaded. Please retry.'}), 503
-        # A record without a saved snapshot is hydrated once. Finalization validates this
-        # exact snapshot rather than silently loading a different history and discarding it.
-        record = {**record, 'conversation_context': snapshot}
-
-        seeds = record.get('seeds') if isinstance(record.get('seeds'), dict) else {}
-        try:
-            resolve_elicitation_references(
-                seeds.get('elicitation_references') or [],
-                user_id, conversation_id, settings=settings,
-            )
-        except ElicitationContextError as exc:
-            return jsonify({
-                'error': 'Some accepted answer context is no longer available.',
-                'code': 'plan_changed',
-                'details': [exc.message],
-            }), 409
-
-        user_message = _text(record.get('user_message')) or _text(
-            (plan.get('intent') or {}).get('summary')
-        )
-        input_check = check_chat_content(
-            orchestration_input_text(user_message, record.get("answered_questions")),
-            "chat_input", user_id=user_id, settings=settings,
-        )
-        if input_check.blocked:
-            record_blocked_chat_attempt(input_check, user_id, conversation_id)
-            return jsonify({"error": input_check.notice, "blocked": True}), 422
-        if input_check.metadata:
-            _save_turn_message(
-                conversation_id, user_id, record["turn_id"], record["user_message"],
-                previous=record,
-                content_check={
-                    **input_check.metadata,
-                    "source": {"kind": "orchestration_turn", "run_id": run_id},
-                },
-            )
-        allowed_user_urls = revision_allowed_urls({
-            **record, 'user_message': user_message, 'conversation_context': snapshot,
-        })
-
-        # Captured out here, on the request thread, and closed over by the generator. A
-        # streamed response's generator body runs after the view has returned, so reading
-        # the session from inside it would be reading a context that is already gone.
-        identity = _request_identity(user_id, seeded_agent=seeds.get('agent'))
-        agent_execution_identity = capture_execution_identity(user_id, conversation_id)
-
-        # Resolved again rather than read back off the plan. Planning and running are
-        # separate requests, and an agent the user could reach when the plan was made is not
-        # necessarily one they can reach now -- the same reason document authorization is
-        # rechecked before the answer is composed. Still once per run, never per step.
-        try:
-            agent_catalog = resolve_agent_catalog(
-                user_id, seeds=seeds, settings=settings,
-                user_groups=seeds.get('active_group_ids') or None,
-            ) if identity.get('user_enable_agents', True) else []
-            action_catalog = resolve_action_catalog(
-                user_id, seeds=seeds, settings=settings,
-                user_groups=seeds.get('active_group_ids') or None,
-                user_roles=identity.get('user_roles') or [],
-            )
-            effective_plan = apply_plan_edits(
-                deepcopy(plan), data.get('edits', record.get('edit_narrowing')),
-                existing_results=existing_results, contract_version=contract_version,
-                export_catalog=services.export_catalog(), composition_profiles=composition_profiles(),
-            )
-            required_steps = {
-                step['capability_id'] for step in effective_plan.get('steps') or []
-                if step.get('enabled', True)
-            }
-            available_steps = set(resolve_available_capability_ids(
-                settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
-                candidate_ids=required_steps,
-                request_context=_capability_request_context(
-                    user_id, identity, user_message, agent_catalog, action_catalog,
-                    allowed_user_urls=allowed_user_urls,
-                    **workflow_planning_option(workflow_planning),
-                    **services.capability_request_bindings(),
-                ),
-                contract_version=contract_version, export_catalog=services.export_catalog(),
-            ))
-            if required_steps - available_steps:
-                return jsonify({
-                    'error': 'A planned operation is no longer available. Review or recreate the plan.',
-                    'code': 'plan_changed',
-                }), 409
-        except (
-            CatalogResolutionError, CapabilityResolutionError, AzureError,
-            ExternalIdentityServiceError, ExternalConfigurationServiceError,
-        ) as exc:
-            log_event(
-                '[ORCHESTRATION] Execution capability context could not be loaded.',
-                level=logging.WARNING, extra={'reason': 'capability_context_failed', 'error_type': type(exc).__name__},
-            )
-            return jsonify({
-                'error': exc.message if isinstance(exc, (CatalogResolutionError, CapabilityResolutionError))
-                else 'Available capabilities could not be loaded. Please retry.',
-                'code': exc.code if isinstance(exc, CatalogResolutionError) else 'capability_context_unavailable',
-            }), 409 if isinstance(exc, CatalogResolutionError) and exc.code == 'selected_agent_unavailable' else 503
-        except PlanValidationError as exc:
-            payload, status = _plan_edit_error(exc)
-            return jsonify(payload), status
-        # Bound to this request's identity now; it runs after the attempt, on its worker. A run
-        # that paused on results needing this session is continued first; then a failed attempt
-        # is followed by its next one, which is also how a run that fails after its pause is.
-        @copy_current_request_context
-        def after():
-            try:
-                _continue_waiting_run(run_id, conversation_id or record['conversation_id'], user_id)
-            except Exception as exc:
-                # The run keeps whatever state it saved; a failed attempt is still followed.
-                log_event(
-                    '[ORCHESTRATION_RUNS] A paused run could not be continued by its request.',
-                    level=logging.ERROR, extra={
-                        **workflow_log_context(
-                            run_id=run_id, conversation_id=conversation_id or record['conversation_id'],
-                        ),
-                        'stage': 'session_continuation', **exception_log_fields(exc),
-                    },
-                )
-            # The turn's one summary record is written by its last attempt (from 0.261.514).
-            # It was written by the first attempt's request once the second had ended, which
-            # was before a third attempt ran.
-            followed = False
-            if reactive_loop_enabled(settings):
-                followed = _continue_failed_run(run_id, conversation_id or record['conversation_id'], user_id, _run_saved_plan)
-            if not followed:
-                _log_turn_summary(run_id, conversation_id or record['conversation_id'], user_id, settings)
-
-        @copy_current_request_context
-        def terminal(frames):
-            return _with_turn_continuation(
-                frames, run_id, conversation_id or record['conversation_id'], user_id, settings,
-            )
-
+            admitted = _admit_attempt(data, user_id, settings)
+        except AttemptRefused as refused:
+            return jsonify(refused.payload), refused.status
+        record = admitted.record
+        after, terminal = _attempt_hooks(record['id'], record['conversation_id'], user_id, settings)
         return _prepare_execution_stream(
-            record, data, user_id, settings, snapshot, identity, agent_execution_identity, services,
-            after=after, terminal=terminal if one_turn_enabled(settings) else None,
-            server_continuation=chained,
+            record, data, user_id, settings, admitted.snapshot, admitted.identity,
+            admitted.execution_identity, admitted.services, after=after, terminal=terminal,
         )
 
     @bp.route("/api/v2/orchestration/run", methods=["POST"])
@@ -4484,30 +4181,10 @@ def register_route_backend_orchestration(bp):
             },
         )
 
-        @copy_current_request_context
-        def after():
-            try:
-                _continue_waiting_run(run_id, conversation_id, user_id)
-            except Exception as exc:
-                log_event(
-                    '[ORCHESTRATION_RUNS] A paused run could not be continued by its request.',
-                    level=logging.ERROR, extra={
-                        **correlation, 'stage': 'session_continuation', **exception_log_fields(exc),
-                    },
-                )
-            followed = False
-            if reactive_loop_enabled(settings):
-                followed = _continue_failed_run(run_id, conversation_id, user_id, _run_saved_plan)
-            if not followed:
-                _log_turn_summary(run_id, conversation_id, user_id, settings)
-
-        @copy_current_request_context
-        def terminal(frames):
-            return _with_turn_continuation(frames, run_id, conversation_id, user_id, settings)
-
+        after, terminal = _attempt_hooks(run_id, conversation_id, user_id, settings)
         return _stream_execution(
             execution, run_id=run_id, conversation_id=conversation_id, settings=settings,
-            after=after, terminal=terminal if one_turn_enabled(settings) else None,
+            after=after, terminal=terminal,
         )
 
     @bp.route("/api/v2/orchestration/cancel/<run_id>", methods=["POST"])

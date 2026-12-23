@@ -12969,6 +12969,11 @@ def _execute_workflow_task_sequence(
                 replay_safe = _workflow_task_effect_free(attempt_workflow)
                 def dispatch_task():
                     nonlocal analysis_checkpoints
+                    if (attempt_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}:
+                        # Which try of the task this is: a new try is a new chat run (from 1.0.426).
+                        attempt_workflow['_task_try'] = (
+                            durable.unit(task_unit_key).get('try') or 1 if durable is not None else attempt_index + 1
+                        )
                     if structured_definition:
                         attempt_workflow['_analysis_producer'].update(durable.selectors())
                         if _get_document_action_config(attempt_workflow).get('type') == DOCUMENT_ACTION_TYPE_ANALYZE:

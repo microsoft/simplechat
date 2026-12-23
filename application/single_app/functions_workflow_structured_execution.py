@@ -273,6 +273,9 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
         unit = {
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe), "selectors": selectors, "execution_id": self.execution_id(),
+            # A try the runner asked for after this unit failed. A pass that resumes a wait, or a
+            # unit a worker that is gone left running, is the same try (from 1.0.426).
+            "try": int(unit.get("try") or 1) + (1 if unit.get("state") == "failed" else 0),
             **({"wait": unit["wait"]} if unit.get("wait") and unit.get("state") == "waiting_output" else {}),
         }
         if task_operation:

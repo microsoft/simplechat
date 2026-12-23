@@ -1,7 +1,7 @@
 # functions_workflow_chat_execution.py
 """Workflow-owned planning and execution through the existing chat runtime.
 
-Version: 0.261.343
+Version: 1.0.426
 The application factories are deliberately deferred until task dispatch. Importing
 workflow definitions or the scheduler must not initialize provider clients.
 """
@@ -34,8 +34,10 @@ _ENDED = frozenset({"completed", "failed", "cancelled"})
 UNSAVED_WAIT_SECONDS = 600
 
 
-def child_execution_id(workflow_run_id, task_id):
-    return f"run_{uuid.uuid5(uuid.NAMESPACE_URL, f'workflow-chat:{workflow_run_id}:{task_id}').hex}"
+def child_execution_id(workflow_run_id, task_id, task_try=1):
+    """The chat run of one try of a task. Its id is the same however often a worker resumes it."""
+    name = f"workflow-chat:{workflow_run_id}:{task_id}" + (f":try:{task_try}" if task_try > 1 else "")
+    return f"run_{uuid.uuid5(uuid.NAMESPACE_URL, name).hex}"
 
 
 def workflow_capability_roles(workflow):
@@ -188,6 +190,9 @@ class WorkflowChatRuntime:
     # What to do now about the run as saved, and closing it with a code (from 1.0.381).
     verdict: Callable[[dict], WaitVerdict]
     stop: Callable[[dict, str], dict]
+    # Following a run that ended failed with its next attempt, run to where it ends or waits, as
+    # the server does for a chat turn (from 1.0.426).
+    follow: Callable[[dict], None] = lambda record: None
 
 
 def _request_digest(workflow, configuration):
@@ -304,13 +309,18 @@ def execute_workflow_chat_task(
     workflow, settings, *, conversation_id, run_id, configuration, check_cancelled,
     runtime=None, execution=None, clock=time.monotonic, sleep=time.sleep,
 ):
-    """Resume the same admitted child; only a genuinely new run plans again."""
+    """Run one try of a task as a chat run, and return its saved outcome.
+
+    A pass that resumes the task resumes the same run. From 1.0.426 a run that fails is followed by
+    its next attempt here, by the decision and the round limit of a chat turn, and the task has the
+    last attempt's outcome. When that is a failure too and the runner tries the task again
+    (``retry_count``), the new try is a new run with a new plan.
+    """
     if not settings.get("enable_chat_orchestration"):
         raise WorkflowChatExecutionError("Chat orchestration is not available for this task.")
     producer = workflow.get("_analysis_producer") or {}
     task_id = str((workflow.get("active_task") or {}).get("id") or "legacy-task")
     execution_id = str(producer.get("execution_id") or task_id)
-    child_id = child_execution_id(run_id, execution_id)
     digest = _request_digest(workflow, configuration)
     binding = _binding(workflow, run_id, task_id, digest, execution_id)
     legacy_binding = _binding(
@@ -320,30 +330,64 @@ def execute_workflow_chat_task(
         _legacy_request_digest(workflow, configuration),
         execution_id,
     )
-    runtime = runtime or _application_runtime(workflow, settings, conversation_id, run_id, check_cancelled)
+    runtime = runtime or _application_runtime(
+        {**workflow, "chat_execution": configuration}, settings, conversation_id, run_id, check_cancelled,
+    )
     runtime.authorize()
+
+    def last_attempt(first):
+        """The latest attempt of this try's run that the workflow owns."""
+        current, seen = first, {first.get("id")}
+        while True:
+            if (
+                current.get("user_id") != workflow["user_id"]
+                or current.get("conversation_id") != conversation_id
+                or current.get("workflow_execution") not in (binding, legacy_binding)
+            ):
+                raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
+            next_id = current.get("latest_attempt_run_id")
+            following = runtime.read(next_id) if next_id and next_id not in seen else None
+            if following is None or (
+                # Handed back when the server could not start it. A task has nobody to start it.
+                not following.get("started_at") and following.get("status") not in _ENDED
+                and following.get("server_continuation") is not True
+            ):
+                return current
+            seen.add(next_id)
+            current = following
+
     with workflow_chat_identity(workflow, conversation_id):
-        record = runtime.read(child_id)
+        # The runner asks for another try after any failure of the task. Only a run that ended without
+        # its outcome is replaced: one the worker lost sight of is taken up again.
+        for task_try in range(1, int(workflow.get("_task_try") or 1) + 1):
+            child_id = child_execution_id(run_id, execution_id, task_try)
+            record = runtime.read(child_id)
+            if record is None or not _ended_without_outcome(last_attempt(record)):
+                break
         if record is None:
             check_cancelled()
             plan, turn = runtime.plan(child_id, configuration)
             validate_required_outputs(plan, configuration)
             check_cancelled()
             record = runtime.create(plan, turn, binding)
-        if (
-            record.get("id") != child_id or record.get("user_id") != workflow["user_id"]
-            or record.get("conversation_id") != conversation_id
-            or record.get("workflow_execution") not in (binding, legacy_binding)
-        ):
+        if record.get("id") != child_id:
             raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
+        record = last_attempt(record)
         started, opened, waiting_for = clock(), None, None
+        followed = None
         while True:
             runtime.authorize()
             check_cancelled()
+            if record.get("status") == "failed" and record["id"] != followed:
+                runtime.follow(record)
+                record = last_attempt(runtime.read(record["id"]) or record)
+                # What follows an attempt is followed there too, until one completes or waits.
+                followed = record["id"] if record.get("status") in _ENDED else None
+                continue
             if record.get("status") in _ENDED:
                 return workflow_chat_result(record, runtime.read_message(record.get("assistant_message_id")))
             if not record.get("started_at"):
-                record = runtime.start(record)
+                record = last_attempt(runtime.start(record))
             elif runtime.verdict(record).state == READY:
                 record = runtime.advance(record)
             if record.get("status") in _ENDED:
@@ -351,28 +395,38 @@ def execute_workflow_chat_task(
             verdict = runtime.verdict(record)
             if verdict.state == STUCK:
                 record = _stop_chat_run(runtime, record, verdict.code)
+                followed = record["id"]  # Its wait is over: the task ends with it.
                 continue
             waits_on, awaited = child_run_wait(record)
             if execution is not None:
                 try:
                     execution.wait_for_output(f"task:{task_id}", [{
-                        "kind": "workflow_orchestration", "run_id": child_id,
+                        "kind": "workflow_orchestration", "run_id": record["id"],
                         "workflow_run_id": run_id, "task_id": task_id,
                     }], kind=KIND_CHILD_RUN, waits_on=waits_on, awaited=awaited)
                 except WorkflowWaitEnded:
                     record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
+                    followed = record["id"]
                     continue
             # A run without saved checkpoints holds its worker while it waits, so it waits less long.
             moment = clock()
             if moment - started >= UNSAVED_WAIT_SECONDS:
                 record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
+                followed = record["id"]
                 continue
             if awaited != waiting_for:
                 # The looks start when the run starts to wait, not when it starts to work.
                 opened, waiting_for = moment, awaited
             now = datetime.now(timezone.utc)
             sleep(look_seconds(now - timedelta(seconds=moment - opened), now))
-            record = runtime.read(child_id) or record
+            record = runtime.read(record["id"]) or record
+
+
+def _ended_without_outcome(record):
+    """Whether a task's chat run is over and has no outcome to return: a new try may replace it."""
+    return record.get("status") == "failed" or (
+        record.get("status") == "completed" and record.get("outcome") != "completed"
+    )
 
 
 def _stop_chat_run(runtime, record, code):
@@ -389,6 +443,10 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
     import config
     from azure.cosmos.exceptions import CosmosResourceExistsError, CosmosResourceNotFoundError
     from cosmos_document_utils import normalize_cosmos_document
+    from functions_orchestration_attempt_follow import (
+        _follow_attempt, follow_ended_attempt, start_prepared_attempt, workflow_driver,
+    )
+    from functions_orchestration_attempt_inputs import AttemptRefused
     from functions_orchestration_bootstrap import (
         build_orchestration_cleanup_service, build_orchestration_services, current_execution_identity,
         read_owned_conversation,
@@ -404,6 +462,7 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
     from functions_orchestration_models import resolve_orchestration_model
     from functions_orchestration_plan_revisions import claim_plan_run, read_revision_run
     from functions_orchestration_planner import plan_request
+    from functions_orchestration_progress import reactive_loop_enabled
     from functions_orchestration_recovery import ExecutionLease
     from functions_orchestration_registry import resolve_admitted_export_catalog
     from functions_orchestration_runs import create_orchestration_run, get_orchestration_run
@@ -434,6 +493,16 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
         if conversation.get("workflow_id") != workflow["id"]:
             raise PermissionError("The workflow conversation is unavailable.")
         return conversation
+
+    def check_plan(plan):
+        """The next plan of the task's run keeps what the task requires, as its first one had to."""
+        try:
+            validate_required_outputs(plan, workflow["chat_execution"])
+        except WorkflowChatExecutionError as exc:
+            raise AttemptRefused({"error": str(exc), "code": "task_requirement_missing"}, 409) from exc
+
+    def driver():
+        return workflow_driver(user_id, conversation_id, settings, authorize, check_plan)
 
     def read(child_id):
         authorize()
@@ -526,6 +595,10 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
 
     def start(record):
         authorize()
+        if record.get("retry_of_run_id"):
+            # Prepared to follow a failed attempt by a worker that is gone.
+            start_prepared_attempt(record, conversation_id, user_id, driver())
+            return read(record["id"])
         services = build_orchestration_services(user_id, conversation_id, settings=settings)
         claimed = claim_plan_run(
             record["id"], user_id, conversation_id, plan_id=record["plan"]["plan_id"],
@@ -535,6 +608,10 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
         )
         lease = ExecutionLease(claimed, authorize, message_container=config.cosmos_messages_container)
         execution = prepare_harness_execution(claimed, settings=settings, lease=lease)
+        _follow_attempt(
+            execution, run_id=record["id"], conversation_id=conversation_id, user_id=user_id,
+            settings=settings, followed=reactive_loop_enabled(settings), driver=driver(),
+        )
         execution.execute()
         return read(record["id"])
 
@@ -559,10 +636,13 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
 
     return WorkflowChatRuntime(
         authorize, plan, read, create, start,
-        lambda record: continue_workflow_orchestration_once(record, resources=resources, authorize=authorize),
+        lambda record: continue_workflow_orchestration_once(
+            record, resources=resources, authorize=authorize, driver=driver(),
+        ),
         read_message,
         lambda record: workflow_child_verdict(workflow, record),
         lambda record, code: continue_workflow_orchestration_once(
             record, resources=resources, authorize=authorize, stop_code=code,
         ),
+        lambda record: follow_ended_attempt(record["id"], conversation_id, user_id, driver()),
     )

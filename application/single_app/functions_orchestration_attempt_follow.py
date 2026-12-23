@@ -6,32 +6,47 @@ Implemented in: 1.0.426
 
 An attempt that pauses is continued, an attempt that fails is followed by the next one, and an
 answer that states a gap may be held while the planner decides whether to gather again. Until
-1.0.426 this lived in ``route_backend_orchestration`` and only a signed-in request did it.
+1.0.426 this lived in ``route_backend_orchestration`` and only a signed-in request did it: a run
+the scheduler resumed, a run a form's answer continued and a workflow's task ended with their
+first failure.
+
+Every driver now ends its attempt here (``follow_ended_attempt``) and says what it holds
+(``AttemptDriver``). What may follow a failed attempt is decided where it was
+(``automatic_continuation``); a driver only leaves alone an attempt it does not hold enough to
+run (``attempt_needs``), which then stays the person's to start.
 """
 
 import logging
 import os
 import time
 import uuid
+from collections.abc import Callable
+from contextvars import Context, copy_context
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from functools import wraps
+from types import MappingProxyType
 
 from azure.core import MatchConditions
 from azure.core.exceptions import AzureError
 from azure.cosmos import exceptions
-from flask import copy_current_request_context, has_request_context, make_response
+from flask import copy_current_request_context, has_request_context
 
 from action_credential_deadline import execution_deadline, form_waits_over
-from agent_execution_context import capture_execution_identity
+from agent_execution_context import (
+    capture_execution_identity, current_workflow_identity,
+)
 from config import (
     cosmos_conversations_container, cosmos_messages_container, cosmos_orchestration_runs_container,
 )
-from functions_appinsights import log_event, workflow_log_context
+from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_gap_loop import (
     GAP_CANNOT_BE_FILLED, gap_decision, GAP_DECISION_UNAVAILABLE, GAP_GATHER, GAP_NO_PLAN_ACCEPTED,
     gap_round_facts, gap_statements, GAP_TURN_CALL_BUDGET, NOT_ATTRIBUTED, turn_rounds,
 )
 from functions_orchestration_attempt_inputs import (
+    _admit_attempt, _prepare_attempt, AttemptRefused,
     _authorize_context_conversation, _confirming_conversation_reads, _conversation_context_for_run,
     _is_workflow_replay_run, _load_ledger, _messages_the_person_typed, _plan_result_options,
     _request_identity, _result_alias_facts, _revision_workflow_planning, _validate_retry_context,
@@ -43,9 +58,11 @@ from functions_orchestration_collaboration import (
     is_orchestration_backing, log_mirror_failure, mirror_orchestration_answer,
 )
 from functions_orchestration_confirmation import Confirmation
-from functions_orchestration_context import ConversationContextError
+from functions_orchestration_context import ConversationContextError, build_run_ledger
 from functions_orchestration_correction import turn_call_budget
+from functions_orchestration_external_sources import EXTERNAL_SOURCE_CAPABILITIES
 from functions_orchestration_failures import AUTHOR_STATEMENT_STANDS
+from functions_orchestration_field_requests import PERSON_CAPABILITIES
 from functions_orchestration_plan_editing import build_plan_edit_outcome
 from functions_orchestration_plan_revisions import PlanRevisionError
 from functions_orchestration_plan_successor import (
@@ -71,8 +88,129 @@ from functions_orchestration_schema import (
 from functions_orchestration_turn_ledger import (
     FINDING_ASKED_AGAIN, ledger_of, open_turn_ledger, read_turn_ledger, turn_ledger_enabled,
 )
-from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
-from functions_settings import get_settings
+from functions_orchestration_waits import (
+    HOLDS_NOTHING, HOLDS_SESSION, HOLDS_WORKFLOW_PRINCIPAL, NEEDS_NOTHING, NEEDS_PERSON_SESSION, NEEDS_ROLES,
+    RUN_PERSON_WAIT_KINDS, can_continue,
+)
+from functions_settings import get_settings, is_chat_orchestration_enabled_for_user
+
+
+@dataclass(frozen=True)
+class AttemptDriver:
+    """Who runs an attempt: what it holds, and how work it hands on keeps that.
+
+    - ``holder``: what it holds (functions_orchestration_waits): a signed-in session, a workflow's
+      principal, or nothing.
+    - ``read_settings()``: the settings the next attempt runs with.
+    - ``carry(function)``: the function, bound to the driver's identity. Context variables do not
+      reach another thread by themselves, and the executor refuses an attempt whose identity is
+      not the one bound at that moment.
+    - ``authorize()``: its own check before each write of an attempt, or None for the
+      conversation's.
+    - ``check_plan(plan)``: raises ``AttemptRefused`` for a next plan it may not run, as a
+      workflow's task whose plan has to keep what the task requires; or None.
+    """
+
+    holder: str
+    read_settings: Callable
+    carry: Callable
+    authorize: Callable | None = None
+    check_plan: Callable | None = None
+
+
+def request_driver():
+    """A signed-in request, or the worker that runs in a copy of its context."""
+    return AttemptDriver(
+        HOLDS_SESSION, lambda: get_settings(),
+        lambda function: copy_current_request_context(function) if has_request_context() else function,
+    )
+
+
+def scheduler_driver(settings):
+    """The scheduler of chat runs. It holds nothing: no session and no saved roles."""
+    return AttemptDriver(HOLDS_NOTHING, lambda: settings, _in_this_context)
+
+
+def workflow_driver(user_id, conversation_id, settings, authorize=None, check_plan=None):
+    """A workflow's worker, under the principal bound for its task's conversation."""
+    if current_workflow_identity(user_id, conversation_id) is None:
+        raise PermissionError('The workflow execution identity is unavailable.')
+    return AttemptDriver(HOLDS_WORKFLOW_PRINCIPAL, lambda: settings, _in_this_context, authorize, check_plan)
+
+
+def _in_this_context(function):
+    """The function, run with what is bound here now (the principal), on whatever thread calls it."""
+    bound = copy_context()
+
+    @wraps(function)
+    def carried(*args, **kwargs):
+        # A copy for each call: one context cannot be entered twice at once.
+        return bound.copy().run(function, *args, **kwargs)
+
+    return carried
+
+
+def attempt_needs(plan, settings, *, run_step_ids=None):
+    """What whoever runs an attempt of this plan has to hold (from 1.0.426).
+
+    Read from the plan, before anything runs. A step that acts as the person needs their session
+    when it is among ``run_step_ids``, or anywhere in the plan when they are not known. A step that
+    reads an external source needs the caller's roles even when it is not run again, because its
+    kept result is authorized again when it is read. So does a deployment that asks for a role.
+    """
+    enabled = [
+        step for step in (plan or {}).get('steps') or () if isinstance(step, dict) and step.get('enabled', True)
+    ]
+    if any(
+        step.get('capability_id') in PERSON_CAPABILITIES
+        and (run_step_ids is None or step.get('step_id') in run_step_ids)
+        for step in enabled
+    ):
+        return NEEDS_PERSON_SESSION
+    if (settings or {}).get('require_member_of_orchestration_user') or any(
+        step.get('capability_id') in EXTERNAL_SOURCE_CAPABILITIES for step in enabled
+    ):
+        return NEEDS_ROLES
+    return NEEDS_NOTHING
+
+
+# Why a driver does not start an attempt the server would: what the attempt needs and it lacks.
+NOT_HELD_CODES = MappingProxyType({
+    NEEDS_ROLES: 'driver_without_roles', NEEDS_PERSON_SESSION: 'driver_without_session',
+})
+
+
+def _driver_continuation(record, recovery, user_id, settings, driver):
+    """``_automatic_continuation`` for this driver: a next attempt it cannot run is not its to start.
+
+    The same plan again runs the steps recovery names. Any other plan may use whatever the approved
+    plan used, so all of its steps count. What is not started stays the person's, as a failed
+    attempt with its retry controls.
+    """
+    decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+    if decision is None:
+        return None, reason
+    if decision['kind'] == 'retry':
+        run_step_ids = set(recovery.get('retry_step_ids') or ())
+    elif decision['kind'] == HELD_ANSWER_KIND:
+        run_step_ids = set()
+    else:
+        run_step_ids = None
+    need = attempt_needs(record.get('plan'), settings, run_step_ids=run_step_ids)
+    if can_continue(driver.holder, need):
+        return decision, None
+    return None, NOT_HELD_CODES[need]
+
+
+def _earlier_runs(record, user_id, settings):
+    """The conversation's earlier runs, as the planner is told them for a revision of ``record``.
+
+    A workflow's task was planned from its own request alone. The other runs of its conversation
+    are the workflow's other tasks, so its next plan is not told them either.
+    """
+    if record.get('workflow_execution'):
+        return build_run_ledger([], settings=settings)
+    return _load_ledger(record['conversation_id'], user_id, settings)
 
 
 def _automatic_continuation(record, recovery, user_id, settings):
@@ -302,9 +440,9 @@ def _revise_failed_plan(record, decision, user_id, settings, turn_ledger):
                 )
         outcome = build_plan_edit_outcome(
             record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
-            identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
+            identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent'), conversation_id=conversation_id),
             conversation_context=_conversation_context_for_run(record, user_id, settings),
-            conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
+            conversation=authorize(), ledger=_earlier_runs(record, user_id, settings),
             successor=successor, turn_ledger=turn_ledger,
             result_alias_facts=_result_alias_facts(conversation_id, user_id),
             person_messages=_messages_the_person_typed(conversation_id, user_id),
@@ -399,7 +537,7 @@ def _earlier_attempts(record, user_id, round_limit):
     return list(reversed(earlier))
 
 
-def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, followed):
+def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, followed, driver=None):
     """Mark whether the server follows this attempt when it ends, and give it the gap decision.
 
     An answer step of an attempt the server follows may hold an answer that states a gap in
@@ -412,25 +550,37 @@ def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, fo
     (``continuation_decider``), so the reply it saves if it fails says who acts next
     (``turn_disposition``). It is the decision ``_continue_failed_run`` applies once the attempt
     is released; an attempt nothing follows is given none.
+
+    From 1.0.426 every driver calls this, and ``driver`` says what it holds. An answer is held
+    only for a driver that holds what any next attempt of this plan needs (``attempt_needs``),
+    because an answer held for an attempt nobody can start would never be delivered.
     """
-    execution.context.failure_followed = followed
+    driver = driver or request_driver()
+    # A signed-in request holds whatever a plan may need, so its plan is not read.
+    execution.context.failure_followed = followed and (
+        driver.holder == HOLDS_SESSION
+        or can_continue(driver.holder, attempt_needs(execution.record.get('plan'), settings))
+    )
     if not followed:
         execution.context.gap_decider = None
         execution.continuation_decider = None
         return
     context = execution.context
     execution.continuation_decider = (
-        lambda record, recovery: _automatic_continuation(record, recovery, user_id, settings)[0]
+        lambda record, recovery: _driver_continuation(record, recovery, user_id, settings, driver)[0]
     )
 
-    def decide(request_facts):
-        return _decide_gap(run_id, conversation_id, user_id, settings, context, request_facts)
+    # What a workflow's task requires of every plan of its run; a chat turn's plan has no such rule.
+    requirement = {'check_plan': driver.check_plan} if driver.check_plan else {}
 
-    context.gap_decider = copy_current_request_context(decide) if has_request_context() else decide
+    def decide(request_facts):
+        return _decide_gap(run_id, conversation_id, user_id, settings, context, request_facts, **requirement)
+
+    context.gap_decider = driver.carry(decide) if execution.context.failure_followed else None
 
 
 @_confirming_conversation_reads
-def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
+def _decide_gap(run_id, conversation_id, user_id, settings, context, facts, check_plan=None):
     """The planner's decision about the gaps a held answer states (from 1.0.145; functions_gap_loop).
 
     Asked by the answer step of the attempt that would hold the answer, while it waits. The
@@ -498,9 +648,9 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
             )
             outcome = build_plan_edit_outcome(
                 record, {'action': 'revise'}, user_id, settings, phase_seconds=_inputs_started(phases),
-                identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent')),
+                identity=_request_identity(user_id, seeded_agent=(record.get('seeds') or {}).get('agent'), conversation_id=conversation_id),
                 conversation_context=_conversation_context_for_run(record, user_id, settings),
-                conversation=authorize(), ledger=_load_ledger(conversation_id, user_id, settings),
+                conversation=authorize(), ledger=_earlier_runs(record, user_id, settings),
                 successor=successor, turn_ledger=turn_ledger,
                 result_alias_facts=_result_alias_facts(conversation_id, user_id),
                 person_messages=_messages_the_person_typed(conversation_id, user_id),
@@ -510,6 +660,9 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                 decision = gap_decision(GAP_CANNOT_BE_FILLED, reason=outcome.get('reason'))
             else:
                 plan = successor.check(outcome['document'])
+                if check_plan is not None:
+                    # Asked now: an answer held for a plan that is refused later would be lost.
+                    check_plan(plan)
                 update_orchestration_run(
                     run_id, user_id, {'plan_revision': accepted_plan_revision(
                         plan, wider=successor.wider, gap=gap_round_facts(
@@ -525,7 +678,7 @@ def _decide_gap(run_id, conversation_id, user_id, settings, context, facts):
                     GAP_GATHER, gather_step_ids=list(successor.new_gather or ()),
                     needs_approval=True if successor.wider else None,
                 )
-        except (PlanRevisionError, PlannerError, PlanValidationError) as exc:
+        except (PlanRevisionError, PlannerError, PlanValidationError, AttemptRefused) as exc:
             # The planner gave no plan the server accepts, within its correction allowance.
             error_type = type(exc).__name__
             decision = gap_decision(
@@ -847,17 +1000,138 @@ def _continue_waiting_run(run_id, conversation_id, user_id):
             execution.close()
 
 
-def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
+def _start_next_attempt(child, conversation_id, user_id, driver):
+    """Admit and prepare the attempt the server just saved, by the checks every saved plan passes.
+
+    Returns its execution, or ``None`` when its preparation already closed it. Raises
+    ``AttemptRefused``.
+    """
+    settings = driver.read_settings()
+    if not _orchestration_allowed(settings, user_id, driver):
+        raise AttemptRefused({'error': 'Chat orchestration is not enabled.'}, 403)
+    if driver.check_plan is not None:
+        driver.check_plan(child.get('plan') or {})
+    data = {
+        'run_id': child['id'], 'conversation_id': conversation_id,
+        'plan_id': (child.get('plan') or {}).get('plan_id'),
+        'expected_version': child.get('edit_version'),
+    }
+    admitted = _admit_attempt(data, user_id, settings)
+    execution = _prepare_attempt(
+        admitted.record, data, user_id, settings, admitted.snapshot, admitted.identity,
+        admitted.execution_identity, admitted.services,
+        server_continuation=True, authorize=driver.authorize,
+    ).execution
+    if execution is not None:
+        _follow_attempt(
+            execution, run_id=child['id'], conversation_id=conversation_id, user_id=user_id,
+            settings=settings, followed=reactive_loop_enabled(settings), driver=driver,
+        )
+    return execution
+
+
+def _orchestration_allowed(settings, user_id, driver):
+    """Whether the caller may still start an attempt.
+
+    A request's roles are asked, as for the attempt before. A workflow's task was authorized by its
+    owner's access when it started and is again before every write of the attempt. The scheduler
+    holds no roles, and never gets here where the deployment asks for one (``attempt_needs``).
+    """
+    if driver.holder == HOLDS_SESSION:
+        return is_chat_orchestration_enabled_for_user(
+            settings, user_roles=_request_identity(user_id)['user_roles'],
+        )
+    return bool((settings or {}).get('enable_chat_orchestration'))
+
+
+def _run_attempt(execution, run_id, conversation_id, driver):
+    """Run an attempt the server started to its end. Its frames have no reader.
+
+    A request's attempt runs outside the request's context, as its first one does on the worker of
+    its stream. Any other driver's runs where its identity is bound.
+    """
+    try:
+        if driver.holder == HOLDS_SESSION:
+            Context().run(lambda: list(execution.execute()))
+        else:
+            list(execution.execute())
+    except Exception as exc:
+        # The attempt keeps the state it saved, and is followed by what that says.
+        log_event(
+            '[ORCHESTRATION_RUNS] Headless execution could not return its saved outcome.',
+            level=logging.ERROR, extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                'stage': 'execution_next', **exception_log_fields(exc),
+            },
+        )
+
+
+def start_prepared_attempt(child, conversation_id, user_id, driver):
+    """Run an attempt the server prepared and a worker that is gone never started.
+
+    It is the start ``_continue_failed_run`` makes, for a driver that finds the attempt again on
+    its next pass. An attempt that is refused now is ended or handed back as it is there.
+    """
+    try:
+        execution = _start_next_attempt(child, conversation_id, user_id, driver)
+    except AttemptRefused as refused:
+        _release_server_continuation(
+            child, user_id, conversation_id, refused.payload.get('code'), refused.payload.get('reason_code'),
+        )
+        return
+    if execution is not None:
+        try:
+            _run_attempt(execution, child['id'], conversation_id, driver)
+        finally:
+            execution.close()
+    follow_ended_attempt(child['id'], conversation_id, user_id, driver)
+
+
+def follow_ended_attempt(run_id, conversation_id, user_id, driver=None):
+    """What the server does once an attempt it ran has ended, for every driver (from 1.0.426).
+
+    A run that paused on results needing this request's session is continued first. Then a failed
+    attempt is followed by its next one, which is also how a run that fails after its pause is.
+    The turn's one summary record is written by its last attempt (from 0.261.514).
+    """
+    driver = driver or request_driver()
+    if driver.holder == HOLDS_SESSION:
+        # Any other driver looks at a paused run again on its own next pass.
+        try:
+            _continue_waiting_run(run_id, conversation_id, user_id)
+        except Exception as exc:
+            # The run keeps whatever state it saved; a failed attempt is still followed.
+            log_event(
+                '[ORCHESTRATION_RUNS] A paused run could not be continued by its request.',
+                level=logging.ERROR, extra={
+                    **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                    'stage': 'session_continuation', **exception_log_fields(exc),
+                },
+            )
+    settings = driver.read_settings()
+    followed = False
+    if reactive_loop_enabled(settings):
+        followed = _continue_failed_run(run_id, conversation_id, user_id, driver)
+    if not followed:
+        _log_turn_summary(run_id, conversation_id, user_id, settings)
+
+
+def _continue_failed_run(run_id, conversation_id, user_id, driver=None):
     """Follow a failed attempt with its next one, on the server.
 
-    Called on the run's own worker after the attempt was closed, inside a copy of the request
-    context that started it. The next attempt does not depend on any page: the user may have
-    moved to another conversation or closed the tab. The decision is the same one the retry
-    route applies to an automatic request, the attempt is prepared by the same fenced code as a
-    clicked retry, and it runs through the same execution admission as every run. A failure
-    here leaves the failed attempt exactly as it was, with its own retry controls.
+    Called on the run's own worker after the attempt was closed, by whoever ran it (``driver``):
+    a request, inside a copy of its context, the scheduler or a workflow's task. The next attempt
+    does not depend on any page: the user may have moved to another conversation or closed the
+    tab. The decision is the same one the retry route applies to an automatic request, the attempt
+    is prepared by the same fenced code as a clicked retry, and it runs through the same execution
+    admission as every run. A failure here leaves the failed attempt exactly as it was, with its
+    own retry controls.
+
+    The next attempt runs here to its end, and is itself followed the same way. Returns whether
+    one was started.
     """
-    settings = get_settings()
+    driver = driver or request_driver()
+    settings = driver.read_settings()
     if not reactive_loop_enabled(settings):
         return False
     # Every check of the hand-over that only reads accepts the conversation's authorization
@@ -878,7 +1152,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             # The attempt is released just after its outcome is saved.
             time.sleep(_CONTINUATION_RELEASE_PAUSE_SECONDS)
         released_at = time.monotonic()
-        decision, reason = _automatic_continuation(record, recovery, user_id, settings)
+        decision, reason = _driver_continuation(record, recovery, user_id, settings, driver)
         turn_ledger = open_turn_ledger(
             settings, cosmos_orchestration_runs_container, conversation_id, user_id, record.get('turn_id'),
         )
@@ -916,7 +1190,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
 
         def confirm_held(current):
             # The server still decides to deliver the same held answer (from 1.0.223).
-            again, _why = _automatic_continuation(current, recovery_projection(current), user_id, settings)
+            again, _why = _driver_continuation(current, recovery_projection(current), user_id, settings, driver)
             if again is None or again['kind'] != HELD_ANSWER_KIND or again.get('held_run_id') != decision['held_run_id']:
                 raise RecoveryError(
                     'This attempt is not continued automatically.', code='automatic_continuation_unavailable',
@@ -928,7 +1202,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                     _workflow_replay_run_message(),
                     code=WORKFLOW_REPLAY_RUN_MANAGED_CODE, status_code=409,
                 )
-            again, _why = _automatic_continuation(current, recovery_projection(current), user_id, settings)
+            again, _why = _driver_continuation(current, recovery_projection(current), user_id, settings, driver)
             if again is None or again['kind'] != expected_kind:
                 raise RecoveryError(
                     'This attempt is not continued automatically.', code='automatic_continuation_unavailable',
@@ -983,34 +1257,34 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
             recovery=decision['recovery'], outcome='applied', code=failure.get('code'),
             round=decision['round'], round_limit=decision['round_limit'],
         )
-        response = make_response(run_plan({
-            'run_id': child['id'], 'conversation_id': conversation_id,
-            'plan_id': (child.get('plan') or {}).get('plan_id'),
-            'expected_version': child.get('edit_version'),
-        }, chained=True))
+        execution, refused = None, None
+        try:
+            execution = _start_next_attempt(child, conversation_id, user_id, driver)
+        except AttemptRefused as exc:
+            refused = exc
         # Where the time between a failed attempt and the next one goes (from 0.261.514):
         # waiting for the failed attempt to be released, preparing the next, admitting it.
         log_event(
             '[ORCHESTRATION_RUNS] The next attempt was prepared and admitted.',
             extra={
                 **workflow_log_context(run_id=child['id'], conversation_id=conversation_id),
-                'stage': 'automatic_continuation', 'status_code': response.status_code,
+                'stage': 'automatic_continuation', 'status_code': refused.status if refused else 200,
                 'attempt_index': child.get('attempt_index'),
                 'release_wait_ms': int((released_at - entered_at) * 1000),
                 'prepare_ms': int((prepared_at - released_at) * 1000),
                 'admission_ms': int((time.monotonic() - prepared_at) * 1000),
             },
         )
-        started_next = response.status_code < 400
+        started_next = refused is None
         try:
-            if response.status_code >= 400:
-                refusal = response.get_json(silent=True) or {}
+            if refused is not None:
+                refusal = refused.payload
                 log_event(
                     '[ORCHESTRATION_RUNS] The next attempt was prepared but could not start.',
                     level=logging.WARNING, extra={
                         **workflow_log_context(run_id=child['id'], conversation_id=conversation_id),
                         'stage': 'automatic_continuation', 'validation_code': refusal.get('code'),
-                        'status_code': response.status_code,
+                        'status_code': refused.status,
                     },
                 )
                 # An attempt the server prepared and could not start is the person's to start,
@@ -1040,11 +1314,11 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
                         code='attempt_replaced', outcome='marked' if marked else 'not_marked',
                         disposition=TURN_SERVER_CONTINUES,
                     )
-                # Reading the stream to its end is what runs the attempt; nobody is listening.
-                for _frame in response.response:
-                    pass
+                if execution is not None:
+                    _run_attempt(execution, child['id'], conversation_id, driver)
         finally:
-            response.close()
+            if execution is not None:
+                execution.close()
     except RecoveryError as exc:
         log_event(
             '[ORCHESTRATION_RUNS] The next attempt could not be prepared.',
@@ -1057,6 +1331,8 @@ def _continue_failed_run(run_id, conversation_id, user_id, run_plan):
     finally:
         if not started_next:
             _mark_turn_not_continued(run_id, user_id, conversation_id)
+    if started_next:
+        driver.carry(follow_ended_attempt)(child['id'], conversation_id, user_id, driver)
     return started_next
 
 

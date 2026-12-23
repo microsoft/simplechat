@@ -1297,7 +1297,9 @@ for approval, recovery, and cancellation limits.
                       title="Create a workflow step 8"
                       capture="Capture the create a workflow task at this step in SimpleChat with realistic sample data and redact secrets." %}
 
-9. In **Reliability**, choose retry and failure behavior, then review and save.
+9. In **Reliability**, choose retry and failure behavior, then review and save. For a task that
+   uses chat capabilities, each retry plans and runs the task again from the start (from
+   **1.0.426**).
 
 ## Microsoft 365 Run as
 

@@ -189,7 +189,7 @@ All are codes and counts. No part of a plan or a finding is logged.
 | `functions_orchestration_recovery.py` | The saved revision as the plan that follows; `recovery_projection` fields `can_revise_plan` and `revised_plan_ready` |
 | `functions_orchestration_planner.py` | The revision input, its instructions, the check inside the correction loop |
 | `functions_orchestration_plan_editing.py` | The planner's context, built as for a plan edit |
-| `route_backend_orchestration.py` | `_revise_failed_plan`, called when the server follows a failed attempt; from 1.0.145 `_decide_gap`, called by the answer step at a gap |
+| `functions_orchestration_attempt_follow.py` (until 1.0.426 `route_backend_orchestration.py`) | `_revise_failed_plan`, called when the server follows a failed attempt; from 1.0.145 `_decide_gap`, called by the answer step at a gap |
 | `functions_gap_loop.py` | From 1.0.145: the replies at a gap, their reasons, and the rounds of the gap loop |
 | `functions_orchestration_deliverables.py` | The "Not delivered" line |
 

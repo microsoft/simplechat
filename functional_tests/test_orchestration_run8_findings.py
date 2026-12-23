@@ -2,7 +2,7 @@
 # test_orchestration_run8_findings.py
 """
 Functional test for the findings of the fourth test run (build 0.261.510).
-Version: 1.0.223
+Version: 1.0.426
 Implemented in: 0.261.514
 
 This test ensures that one pass over a calculation program returns every fault it finds, that
@@ -302,8 +302,9 @@ def test_a_turn_is_not_admitted_beside_an_attempt_of_the_turn_before(modules, mo
     source = attempt_source()
     assert "'code': 'turn_in_progress'" in source and "server_continuation=True," in source
     # An attempt the server could not start goes back to the person; a plan refused at
-    # admission is left as it was, for their own retry.
-    assert source.count("_release_server_continuation(") == 2 and "if not followed:" in source
+    # admission is left as it was, for their own retry. Its second caller is the workflow's task
+    # that finds an attempt a worker prepared and never started (from 1.0.426).
+    assert source.count("_release_server_continuation(") == 3 and "if not followed:" in source
     assert "_close_unstarted_run" not in source
     recovery = _read("functions_orchestration_recovery.py")
     assert "**({'server_continuation': True} if server_continuation is True else {})" in recovery

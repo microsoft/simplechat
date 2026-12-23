@@ -2,7 +2,7 @@
 # test_orchestration_run17_settings_binding.py
 """
 Functional test for the run 17 settings binding, next-attempt and SDK logging fixes.
-Version: 1.0.201
+Version: 1.0.426
 Implemented in: 1.0.61
 
 This test ensures that:

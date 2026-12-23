@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **1.0.381**.
+Updated in version: **1.0.426**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -144,6 +144,18 @@ calculation**.
   its deadline, in case a saved decision did not reach the workflow record.
 - The worker's scan takes runs with work to do first, then waiting runs in the order
   their next look is due.
+
+### When a task's chat run fails
+
+From 1.0.426 a chat run that a task started is followed as a chat turn is
+([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)):
+
+- The next attempt runs with the workflow's own principal, up to the limit a chat has. The task
+  returns the last attempt's outcome.
+- An answer that states a gap is put to the planner, which may search again. The next plan must
+  keep what the task requires.
+- The unit's `try` counts the tries `retry_count` allows. Each is a new chat run with a new plan.
+  A unit that resumes a wait, or that a lost worker left running, keeps its try and its run.
 
 ### Human approval
 

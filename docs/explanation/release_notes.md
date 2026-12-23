@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.426)**
+
+#### Bug Fixes
+
+*   **Workflows and Background Runs Recover as Chat Does**
+    *   When a step fails in a workflow task that uses chat capabilities, the task now gets the same next attempts as a chat reply. Before, the task failed at once.
+    *   When a task's answer says that something wasn't found, the task can search another way before it answers.
+    *   A chat reply that finished in the background, or after you answered a form or connected an account, is also followed when it fails.
+    *   A workflow's **Retry count** now plans and runs the task again. Before, a retry of a failed chat task read the same failure again.
+    *   A task that needs your answer or sign-in still stops and says so. Recovery never runs an action again by itself in a workflow.
+    *   These tasks can take longer, because they try again before they end.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_attempt_inputs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_attempt_follow_drivers.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.381)**
 
 #### Bug Fixes

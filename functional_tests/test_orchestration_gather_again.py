@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.201
+Version: 1.0.426
 Implemented in: 0.261.555
 The planner decides about the gap while the answer step waits in: 1.0.145
 The answer checked claim by claim, its calls answered by the claim check stand-in: 1.0.201
@@ -212,11 +212,13 @@ def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     assert progress.gather_again_enabled(ON) is True and progress.gather_again_enabled(None) is False
     route = attempt_source()
     # The request's worker follows the attempt, and says so to the attempt before it runs, with
-    # the planner's decision in a copy of the request's context (from 1.0.145).
+    # the planner's decision in a copy of the request's context (from 1.0.145). The fourth call is
+    # for an attempt the server starts itself, which had passed the first one until 1.0.426.
     assert "followed=after is not None and reactive_loop_enabled(settings)," in route
-    assert route.count("_follow_attempt(\n") == 3
+    assert route.count("_follow_attempt(\n") == 4
     follow = route[route.index("def _follow_attempt("):route.index("def _decide_gap(")]
-    assert "copy_current_request_context(decide) if has_request_context() else decide" in follow
+    assert "driver.carry(decide)" in follow
+    assert "copy_current_request_context(function) if has_request_context() else function" in route
     # Delivering a held answer makes no model call, so a spent call budget does not stop it:
     # the same plan again delivers it, in place of the planner's plan that gathers again.
     budget = route[route.index("def _automatic_continuation("):route.index("def _turn_calls_used(")]

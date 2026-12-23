@@ -2,7 +2,7 @@
 # test_orchestration_wider_plan_approval.py
 """
 Functional test for the approval of a revised plan that adds to the approved plan.
-Version: 1.0.145
+Version: 1.0.426
 Implemented in: 1.0.3
 
 This test ensures that a revised plan which uses a capability or names a source outside

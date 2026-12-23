@@ -16,6 +16,7 @@ import logging
 import uuid
 from contextvars import ContextVar
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import wraps
 
@@ -24,13 +25,16 @@ from azure.cosmos import exceptions
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from flask import g, has_request_context, session
 
-from agent_execution_context import capture_execution_identity
+from agent_execution_context import capture_execution_identity, current_workflow_identity
 from config import cosmos_conversations_container, cosmos_messages_container
 from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_appinsights import log_event, workflow_log_context
 from functions_authentication import get_current_user_info
-from functions_chat_content_checks import CHECK_METADATA
-from functions_chat_content_review import checked_history_messages, patch_chat_message_metadata
+from functions_chat_content_checks import check_chat_content, CHECK_METADATA, orchestration_input_text
+from functions_chat_content_review import (
+    checked_history_messages, patch_chat_message_metadata, record_blocked_chat_attempt,
+)
+from functions_chat_retry import set_retry_attempt_state
 from functions_conversation_references import ConversationReferenceError
 from functions_message_deletion import is_soft_deleted_message
 from functions_orchestration_capability_allowlist import CapabilityResolutionError
@@ -55,17 +59,18 @@ from functions_orchestration_memory import (
 from functions_orchestration_model_failures import model_limit_failure, model_limit_stop
 from functions_orchestration_model_routing import answer_selection, validate_auto_bindings
 from functions_orchestration_models import resolve_orchestration_model
-from functions_orchestration_output_store import OutputError
+from functions_orchestration_output_store import OutputError, OutputStorageError
 from functions_orchestration_plan_editing import revision_allowed_urls
-from functions_orchestration_plan_revisions import PlanRevisionError
+from functions_orchestration_plan_revisions import claim_plan_run, PlanRevisionError
 from functions_orchestration_planner_client import PlannerError
-from functions_orchestration_planning import PLANNING_METADATA, planning_question_id
-from functions_orchestration_recovery import RecoveryError, validate_resume
+from functions_orchestration_planning import mark_planning_run_started, PLANNING_METADATA, planning_question_id
+from functions_orchestration_recovery import ExecutionLease, RecoveryError, validate_resume
 from functions_orchestration_registry import resolve_available_capability_ids
 from functions_orchestration_result_contracts import ResultContractError
-from functions_orchestration_runs import list_conversation_runs
+from functions_orchestration_runs import get_orchestration_run, list_conversation_runs
 from functions_orchestration_schema import (
-    LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, LegacyPlanError, plan_contract_version, PlanValidationError,
+    apply_plan_edits, LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, LegacyPlanError, plan_contract_version,
+    PLAN_STATUS_COMPLETED, PLAN_STATUS_RUNNING, PlanValidationError,
 )
 from functions_orchestration_services import (
     admitted_result_aliases, composition_profiles, describe_result_aliases,
@@ -379,6 +384,10 @@ def _workflow_replay_run_message():
     return _plan_replay().REFUSAL_MESSAGES[WORKFLOW_REPLAY_RUN_MANAGED_CODE]
 
 
+def _workflow_replay_run_payload():
+    return {'error': _workflow_replay_run_message(), 'code': WORKFLOW_REPLAY_RUN_MANAGED_CODE}
+
+
 def _load_conversation_snapshot(
     conversation_id, user_id, settings, *, turn_id=None, before_message_id=None
 ):
@@ -582,7 +591,7 @@ def _conversation_context_for_run(record, user_id, settings):
     )
 
 
-def _request_identity(user_id=None, seeded_agent=None):
+def _request_identity(user_id=None, seeded_agent=None, conversation_id=None):
     """Capture the request-scoped identity a run needs, before any thread starts.
 
     ``execute_plan`` runs on a worker thread with no Flask request context: no ``g``, no
@@ -594,7 +603,18 @@ def _request_identity(user_id=None, seeded_agent=None):
     So the values are read here, on the request thread, and carried explicitly on the run
     context. Roles come from the session the same way the classic chat route reads them,
     which keeps one source of truth for what a role claim looks like.
+
+    A workflow's task has no session. It runs under the principal its worker bound for this
+    ``conversation_id``, and that principal's roles are the ones used (from 1.0.426). A caller
+    with neither has no roles.
     """
+    principal = current_workflow_identity(user_id, conversation_id) if conversation_id else None
+    if principal is not None:
+        return {
+            'user_email': _text(principal.email) or None,
+            'user_roles': list(principal.roles),
+            'user_enable_agents': True,
+        }
     try:
         info = get_current_user_info() or {}
     except Exception:
@@ -835,7 +855,7 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
     services = _orchestration_services(user_id, conversation_id, settings=settings)
     seeds = record.get('seeds') or {}
     resolve_elicitation_references(seeds.get('elicitation_references') or [], user_id, conversation_id, settings=settings)
-    identity = _request_identity(user_id, seeded_agent=seeds.get('agent'))
+    identity = _request_identity(user_id, seeded_agent=seeds.get('agent'), conversation_id=conversation_id)
     agents = resolve_agent_catalog(
         user_id, seeds=seeds, settings=settings, user_groups=seeds.get('active_group_ids') or None,
     ) if identity.get('user_enable_agents', True) else []
@@ -892,6 +912,9 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
             seeds=seeds,
             original_seeds=record.get('original_seeds') or {},
             resolved_message=record.get('resolved_message') or record.get('user_message'),
+            # A workflow's task is bound to its own search words (from 1.0.426: without them no
+            # next attempt of a task matched the binding it was saved with).
+            web_search_request=record.get('web_search_request'),
             request_resolution=record.get('request_resolution'),
             conversation_context=snapshot, context_message_ids=(record.get('request_resolution') or {}).get('message_ids'),
             analysis_result_contexts=record.get('analysis_result_contexts'),
@@ -1009,3 +1032,343 @@ def _plan_edit_error(exc):
         level=logging.WARNING, extra={'error_type': type(exc).__name__, 'code': payload['code']},
     )
     return payload, status
+
+
+class AttemptRefused(Exception):
+    """An attempt the server does not start: what its caller is told, and the HTTP status for it."""
+
+    def __init__(self, payload, status):
+        super().__init__(payload.get('code') or payload.get('error'))
+        self.payload = payload
+        self.status = status
+        self.code = payload.get('code')
+
+
+@dataclass(frozen=True)
+class AdmittedAttempt:
+    """A saved plan whose inputs, access and operations were just proved, ready to be claimed."""
+
+    record: dict
+    snapshot: dict
+    identity: dict
+    execution_identity: object
+    services: object
+
+
+@dataclass(frozen=True)
+class PreparedAttempt:
+    """A claimed attempt: its ``execution``, or the ``frames`` it already ended with."""
+
+    execution: object = None
+    frames: tuple = ()
+
+
+def _admit_attempt(data, user_id, settings):
+    """Prove a saved plan may run now, for whoever runs it. Raises ``AttemptRefused``.
+
+    One admission boundary for a plan a person runs, a plan the server starts and the attempt
+    that follows a failed one. It reads the caller's identity and needs no HTTP request.
+    """
+    if not isinstance(data, dict) or 'plan' in data:
+        raise AttemptRefused({'error': 'Run the saved plan by its ID, not a submitted plan.'}, 400)
+    run_id = _text(data.get('run_id'))
+    conversation_id = _text(data.get('conversation_id'))
+    if not run_id:
+        raise AttemptRefused({'error': 'A run id is required.'}, 400)
+
+    try:
+        record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+    except AzureError as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] Execution admission could not read the saved plan.',
+            level=logging.ERROR, extra={'run_id': run_id, 'error_type': type(exc).__name__},
+        )
+        raise AttemptRefused({'error': 'The saved plan is unavailable. Please retry.'}, 503)
+    if not record:
+        # Ownership is enforced inside the store, so a run belonging to somebody else is
+        # indistinguishable from one that does not exist. That is the intent.
+        raise AttemptRefused({'error': 'Run not found.'}, 404)
+    if _is_workflow_replay_run(record):
+        # Never run a frozen replay with this session's roles; its workflow run drives it.
+        raise AttemptRefused(_workflow_replay_run_payload(), 409)
+
+    plan = record.get('plan') or {}
+    try:
+        contract_version = plan_contract_version(plan)
+    except PlanValidationError as exc:
+        raise AttemptRefused(*_plan_edit_error(exc)) from exc
+    if record.get('started_at') or record.get('status') in (PLAN_STATUS_RUNNING, PLAN_STATUS_COMPLETED):
+        raise AttemptRefused({'error': 'This plan has already been run.', 'code': 'already_run'}, 409)
+
+    conversation_id = conversation_id or _text(record.get('conversation_id'))
+    try:
+        snapshot = _conversation_context_for_run(record, user_id, settings)
+        services = _orchestration_services(
+            user_id, conversation_id or record['conversation_id'], settings=settings,
+        )
+        existing_results = admitted_result_aliases(record, services.results)
+        workflow_planning = _current_workflow_planning(record, user_id, settings, conversation_id)
+        if record.get('retry_of_run_id'):
+            if data.get('edits'):
+                raise CheckpointError('recovery_changed')
+            _validate_retry_context(record, user_id, settings)
+    except CheckpointError as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] Execution resume refused changed recovery state.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(
+                    run_id=run_id, conversation_id=conversation_id,
+                    turn_id=record.get('turn_id'),
+                ),
+                'stage': exc.stage or 'execution_resume',
+                'validation_code': exc.code, 'validation_rule': exc.validation_rule,
+                'producer_capability_id': exc.producer_capability_id,
+            },
+        )
+        # The checkpoint's own code says which of those it was (from 1.0.61): the server ends
+        # an attempt of its own that can never pass, and hands back one that can.
+        raise AttemptRefused({
+            'error': 'Saved progress or access changed. Create a new plan.', 'code': 'recovery_unavailable',
+            'reason_code': exc.code,
+        }, 409)
+    except ConversationContextError as exc:
+        # Which message of the plan's saved conversation is not what it was, by what
+        # happened to it and whose it is. Not logged before 0.261.514.
+        log_event(
+            '[ORCHESTRATION_RUNS] Execution admission refused a changed conversation.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(
+                    run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
+                ),
+                'stage': 'execution_admission', 'validation_code': 'plan_changed',
+                'validation_rule': getattr(exc, 'reason', None),
+                'message_role': getattr(exc, 'role', None),
+                'attempt_index': record.get('attempt_index') or 1,
+            },
+        )
+        raise AttemptRefused({
+            'error': 'Conversation context changed or is unavailable. Create a new plan.',
+            'code': 'plan_changed',
+        }, 409)
+    except (
+        ResultContractError, PermissionError, ScreeningError, OutputError, OutputStorageError,
+        ExternalIdentityServiceError, ExternalConfigurationServiceError,
+    ) as exc:
+        raise AttemptRefused(*_plan_edit_error(exc)) from exc
+    except AzureError as exc:
+        log_event(
+            '[ORCHESTRATION] Could not load conversation context for execution.',
+            level=logging.ERROR, extra={'error_type': type(exc).__name__},
+        )
+        raise AttemptRefused({'error': 'Conversation history could not be loaded. Please retry.'}, 503)
+    # A record without a saved snapshot is hydrated once. Finalization validates this
+    # exact snapshot rather than silently loading a different history and discarding it.
+    record = {**record, 'conversation_context': snapshot}
+
+    seeds = record.get('seeds') if isinstance(record.get('seeds'), dict) else {}
+    try:
+        resolve_elicitation_references(
+            seeds.get('elicitation_references') or [],
+            user_id, conversation_id, settings=settings,
+        )
+    except ElicitationContextError as exc:
+        raise AttemptRefused({
+            'error': 'Some accepted answer context is no longer available.',
+            'code': 'plan_changed',
+            'details': [exc.message],
+        }, 409)
+
+    user_message = _text(record.get('user_message')) or _text(
+        (plan.get('intent') or {}).get('summary')
+    )
+    # A saved task's request is not chat input, and its first attempt was not checked as one.
+    input_check = None if record.get('workflow_execution') else check_chat_content(
+        orchestration_input_text(user_message, record.get("answered_questions")),
+        "chat_input", user_id=user_id, settings=settings,
+    )
+    if input_check is not None and input_check.blocked:
+        record_blocked_chat_attempt(input_check, user_id, conversation_id)
+        raise AttemptRefused({"error": input_check.notice, "blocked": True}, 422)
+    if input_check is not None and input_check.metadata:
+        _save_turn_message(
+            conversation_id, user_id, record["turn_id"], record["user_message"],
+            previous=record,
+            content_check={
+                **input_check.metadata,
+                "source": {"kind": "orchestration_turn", "run_id": run_id},
+            },
+        )
+    allowed_user_urls = revision_allowed_urls({
+        **record, 'user_message': user_message, 'conversation_context': snapshot,
+    })
+
+    # Captured here, where the caller's identity is bound: the attempt runs on a thread that
+    # may have neither a session nor the workflow's principal.
+    identity = _request_identity(user_id, seeded_agent=seeds.get('agent'), conversation_id=conversation_id)
+    agent_execution_identity = capture_execution_identity(user_id, conversation_id)
+
+    # Resolved again rather than read back off the plan. Planning and running are
+    # separate requests, and an agent the user could reach when the plan was made is not
+    # necessarily one they can reach now -- the same reason document authorization is
+    # rechecked before the answer is composed. Still once per run, never per step.
+    try:
+        agent_catalog = resolve_agent_catalog(
+            user_id, seeds=seeds, settings=settings,
+            user_groups=seeds.get('active_group_ids') or None,
+        ) if identity.get('user_enable_agents', True) else []
+        action_catalog = resolve_action_catalog(
+            user_id, seeds=seeds, settings=settings,
+            user_groups=seeds.get('active_group_ids') or None,
+            user_roles=identity.get('user_roles') or [],
+        )
+        effective_plan = apply_plan_edits(
+            deepcopy(plan), data.get('edits', record.get('edit_narrowing')),
+            existing_results=existing_results, contract_version=contract_version,
+            export_catalog=services.export_catalog(), composition_profiles=composition_profiles(),
+        )
+        required_steps = {
+            step['capability_id'] for step in effective_plan.get('steps') or []
+            if step.get('enabled', True)
+        }
+        available_steps = set(resolve_available_capability_ids(
+            settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
+            candidate_ids=required_steps,
+            request_context=_capability_request_context(
+                user_id, identity, user_message, agent_catalog, action_catalog,
+                allowed_user_urls=allowed_user_urls,
+                **workflow_planning_option(workflow_planning),
+                **services.capability_request_bindings(),
+            ),
+            contract_version=contract_version, export_catalog=services.export_catalog(),
+        ))
+        if required_steps - available_steps:
+            raise AttemptRefused({
+                'error': 'A planned operation is no longer available. Review or recreate the plan.',
+                'code': 'plan_changed',
+            }, 409)
+    except (
+        CatalogResolutionError, CapabilityResolutionError, AzureError,
+        ExternalIdentityServiceError, ExternalConfigurationServiceError,
+    ) as exc:
+        log_event(
+            '[ORCHESTRATION] Execution capability context could not be loaded.',
+            level=logging.WARNING, extra={'reason': 'capability_context_failed', 'error_type': type(exc).__name__},
+        )
+        raise AttemptRefused({
+            'error': exc.message if isinstance(exc, (CatalogResolutionError, CapabilityResolutionError))
+            else 'Available capabilities could not be loaded. Please retry.',
+            'code': exc.code if isinstance(exc, CatalogResolutionError) else 'capability_context_unavailable',
+        }, 409 if isinstance(exc, CatalogResolutionError) and exc.code == 'selected_agent_unavailable' else 503)
+    except PlanValidationError as exc:
+        raise AttemptRefused(*_plan_edit_error(exc)) from exc
+    return AdmittedAttempt(record, snapshot, identity, agent_execution_identity, services)
+
+
+def _prepare_attempt(
+    record, data, user_id, settings, snapshot, identity, execution_identity, services, *,
+    server_continuation=False, authorize=None,
+):
+    """Claim a saved plan and prepare its execution. Raises ``AttemptRefused``.
+
+    ``server_continuation`` is set only when the server starts an attempt it prepared to follow
+    a failed one. That claim keeps the approval the attempt was prepared with; every other claim
+    is the person running the plan, and records them as its approver (from 1.0.50).
+    ``authorize`` is the check made before each write of the attempt, when its caller has more to
+    ask than that the conversation is still the person's.
+    """
+    # Initialize the shared web/scheduler runner only after the run is authorized.
+    from functions_orchestration_execution import HarnessExecutionError, prepare_harness_execution
+
+    run_id, conversation_id = record['id'], record['conversation_id']
+    try:
+        claimed = claim_plan_run(
+            run_id, user_id, conversation_id, plan_id=data.get('plan_id'),
+            expected_version=data.get('expected_version'), edits=data.get('edits'),
+            conversation_context=snapshot,
+            result_alias_resolver=lambda current: admitted_result_aliases(current, services.results),
+            export_catalog=services.export_catalog(), composition_profiles=composition_profiles(),
+            settings=settings,
+            reviewed_regeneration=data.get('reviewed_regeneration') is True,
+            server_continuation=server_continuation is True,
+        )
+    except (
+        PlanRevisionError, AzureError, ResultContractError, PermissionError,
+        ScreeningError, ExternalIdentityServiceError, ExternalConfigurationServiceError,
+        CapabilityResolutionError, PlanValidationError,
+    ) as exc:
+        raise AttemptRefused(*_plan_edit_error(exc)) from exc
+    if claimed.get('requires_fresh_review'):
+        set_retry_attempt_state(
+            cosmos_messages_container, conversation_id, claimed.get('user_message_id'), 'running',
+            run_id=claimed['run_id'], expected_states={'awaiting_review'},
+        )
+    lease = ExecutionLease(
+        claimed, authorize or (lambda: _authorize_context_conversation(conversation_id, user_id)),
+        message_container=cosmos_messages_container,
+    )
+    try:
+        execution = prepare_harness_execution(
+            claimed, settings=settings, identity_context=identity,
+            execution_identity=execution_identity, lease=lease,
+        )
+    except HarnessExecutionError as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] Execution preparation did not produce an executable run.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(
+                    run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id'),
+                ),
+                'stage': 'execution_prepare', 'execution_code': exc.code,
+                'durable_status': exc.durable_status, 'error_type': type(exc).__name__,
+            },
+        )
+        if exc.durable_status is not None and exc.final_frames:
+            return PreparedAttempt(frames=tuple(exc.final_frames))
+        raise AttemptRefused({
+            'error': 'Execution could not start. Reload the run to check its saved status.',
+            'code': exc.code,
+        }, 503)
+    except (
+        CheckpointError, RecoveryError, ConversationContextError, PermissionError, AzureError,
+    ) as exc:
+        # Never turn an unconfirmed claim into permission to modify another worker.
+        try:
+            lease.close(release=True)
+        except (CheckpointError, RecoveryError, ConversationContextError, PermissionError, AzureError) as close_error:
+            log_event(
+                '[ORCHESTRATION_RUNS] Execution preparation lease is no longer writable.',
+                level=logging.WARNING, extra={
+                    **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                    'stage': 'execution_close', 'error_type': type(close_error).__name__,
+                },
+            )
+        log_event(
+            '[ORCHESTRATION_RUNS] This execution could not be prepared.',
+            level=logging.ERROR, extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                'stage': getattr(exc, 'stage', None) or 'execution_prepare',
+                'validation_code': getattr(exc, 'code', None),
+                'validation_rule': getattr(exc, 'validation_rule', None),
+                'producer_capability_id': getattr(exc, 'producer_capability_id', None),
+                'error_type': type(exc).__name__,
+            },
+        )
+        raise AttemptRefused({
+            'error': 'Execution could not start. Reload the run to check its saved status.',
+            'code': 'recovery_unavailable',
+        }, 503)
+    # A plan the person approved by hand starts here. Its question says so from now on, so
+    # the end of the run is settled on it as for a plan the server started (from 1.0.3).
+    try:
+        mark_planning_run_started(
+            cosmos_messages_container, conversation_id, record.get('user_message_id'), record.get('turn_id'),
+        )
+    except Exception as exc:
+        log_event(
+            '[ORCHESTRATION_RUNS] A question could not be marked as running.',
+            level=logging.WARNING, extra={
+                **workflow_log_context(run_id=run_id, conversation_id=conversation_id, turn_id=record.get('turn_id')),
+                'stage': 'execution_prepare', 'error_type': type(exc).__name__,
+            },
+        )
+    return PreparedAttempt(execution)

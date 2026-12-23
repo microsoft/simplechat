@@ -1,10 +1,11 @@
 # Gather Again When the Answer States a Gap
 
-Version: 1.0.321
+Version: 1.0.426
 Implemented in: 0.261.555
 The hold ends with its answer when the attempts after it end without one: 1.0.223
 The planner is given the earlier rounds, every statement and how each input was read: 1.0.253
 A round revises the held answer from its saved check, and each call is timed: 1.0.321
+Every driver of a run asks the planner, not only a chat request: 1.0.426
 
 ## Overview
 
@@ -65,7 +66,7 @@ held, and they are read in this order:
 | Code | Condition not met |
 | --- | --- |
 | `setting_off` | The setting, the reactive loop or the planner's revision is off. |
-| `not_followed` | Nothing follows the attempt when it ends. |
+| `not_followed` | Nothing follows the attempt when it ends. From 1.0.426: recovery is off, or whoever runs the attempt does not hold what a next one needs. |
 | `not_first_attempt` | It is not the turn's first attempt, and from 1.0.145 it runs no round of the gap loop. |
 | `no_rounds` | No further attempt is allowed: the attempt that would follow is past the round limit. |
 | `acting_step` | A step acts outside the conversation or runs only when the person starts it. |
@@ -78,8 +79,10 @@ In more detail:
   attempt is allowed (`chat_orchestration_max_recovery_rounds`).
 - It is the turn's first attempt, or from 1.0.145 an attempt that runs a round of the gap loop
   (below).
-- The request's worker follows the attempt when it ends. An attempt the scheduler resumed is
-  followed by nobody, so it delivers its answer as before.
+- Whoever runs the attempt follows it when it ends, and holds what a next attempt of its plan
+  needs. From 1.0.426 that is a chat request, a form's answer, a workflow's task or the
+  scheduler. The scheduler has no roles, so a plan that reads a web search, for example, is not
+  held there ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
 - The plan has a step that gathers.
 - No step of the plan acts outside the conversation or runs only when the person starts it.
   The server never runs such a step again by itself.
@@ -164,7 +167,7 @@ which the search it ran for was 26 to 28. Now:
 
 | Part | What happens | Where |
 | --- | --- | --- |
-| The round names its answer | The saved round has `held`: the answer step whose answer it set out to fill. | `functions_gap_loop.gap_round_facts`, `route_backend_orchestration._decide_gap` |
+| The round names its answer | The saved round has `held`: the answer step whose answer it set out to fill. | `functions_gap_loop.gap_round_facts`, `functions_orchestration_attempt_follow._decide_gap` |
 | The held check is loaded | The attempt that runs the round reads that step's saved check from the held attempt's own store, under the binding that attempt ran with, and only when the step is held there (`answer_states_gap`). | `functions_orchestration_recovery._gap_held_check` |
 | One write from the held answer | The turn's answer step writes once from the held answer, as a correction does (`previous_answer` and `findings`). It is given a `stated_gap` finding for each statement of what was not found, with `new_inputs`, the inputs bound to the round's gather steps, and every finding the held check left. The rest of the held answer is kept as written. | `functions_orchestration_composition.held_answer` |
 | The check goes on from the held check | The revision's check is given the held check's record as the earlier check: the items it listed, while the request, the deliverables and the delivered outputs are the same by digest, and the verdict of every claim whose wording is the same, for every earlier call whose pieces are all unchanged by digest (the claim check, version 12). A claim is asked only of the pieces none of its kept verdicts held. | `functions_task_completeness.check_and_correct`, `functions_claim_check.carried_verdicts` |
@@ -431,9 +434,9 @@ test run 19):
 - Before 1.0.223, if the revised attempt failed and its own retries failed, the turn ended
   without an answer although the first attempt had prepared one (run 24, OWEB-08). The held
   answer is now delivered by the server ([fix](../fixes/HELD_ANSWER_DELIVERED_FIX.md)). It is
-  delivered by the worker that follows the failed attempt; an attempt closed by another worker
-  (the scheduler) is not followed by anything, as for every continuation, so its held answer is
-  not delivered.
+  delivered by the worker that follows the failed attempt. From 1.0.426 that includes the
+  scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed at its deadline or by a
+  cancellation is not followed, so its held answer is not delivered.
 - A hold whose own gather plan waits for the person's approval ends with no answer shown until
   they approve or retry. Whether to deliver the held answer there is an open decision.
 - If the request's worker is lost between the held attempt and the next one, the held attempt

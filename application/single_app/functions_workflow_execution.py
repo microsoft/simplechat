@@ -313,6 +313,9 @@ class DurableWorkflowExecution:
         units[key] = {
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe),
+            # A try the runner asked for after this unit failed. A pass that resumes a wait, or a
+            # unit a worker that is gone left running, is the same try (from 1.0.426).
+            "try": int(previous.get("try") or 1) + (1 if previous.get("state") == "failed" else 0),
             **({"wait": previous["wait"]} if previous.get("wait") and previous.get("state") == "waiting_output" else {}),
         }
         self._update(record, {"units": units, "phase": key})

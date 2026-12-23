@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional test for the identifiers that let an orchestration turn be found again.
-Version: 1.0.193
+Version: 1.0.426
 Implemented in: 0.261.099
 Chat content-check metadata binding included in: 0.261.131
 Shared conversation question posting included in: 0.261.270
@@ -206,7 +206,8 @@ def test_run_route_refuses_a_plan_that_already_ran():
     try:
         route_body = _function_source("orchestration_run")
         assert "return _run_saved_plan(" in route_body
-        body = _function_source("_run_saved_plan")
+        assert "_admit_attempt(data, " in _function_source("_run_saved_plan")
+        body = _function_source("_admit_attempt")
 
         guard = re.search(
             r"if\s+(?:record\.get\('started_at'\)\s+or\s+)?record\.get\('status'\)\s+in\s+\(([^)]*)\)", body
@@ -239,7 +240,8 @@ def test_run_route_trusts_the_record_not_the_request():
     try:
         route_body = _function_source("orchestration_run")
         assert "return _run_saved_plan(" in route_body
-        body = _function_source("_run_saved_plan")
+        assert "_admit_attempt(data, " in _function_source("_run_saved_plan")
+        body = _function_source("_admit_attempt")
 
         for field in ("plan", "seeds", "user_message"):
             assert re.search(rf"record\.get\('{field}'", body), (
