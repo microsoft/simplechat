@@ -84,6 +84,7 @@ VERSION_FIELDS = (
     'started_at', 'published_at',
 )
 BUILD_FIELDS = ('total_documents', 'completed_documents', 'failed_documents')
+BUILD_PHASE_FIELDS = ('phase', 'phase_number', 'phase_count', 'phase_completed', 'phase_total')
 
 
 class KnowledgeGraphReadError(HTTPException):
@@ -237,7 +238,10 @@ def _build_payload(state):
     build = state.get('build')
     if not state.get('building_version') or not isinstance(build, dict):
         return None
-    return {field: int(build.get(field) or 0) for field in BUILD_FIELDS}
+    return {
+        **{field: int(build.get(field) or 0) for field in BUILD_FIELDS},
+        **{field: build.get(field) for field in BUILD_PHASE_FIELDS},
+    }
 
 
 # --- Reads ------------------------------------------------------------------------------
@@ -245,12 +249,12 @@ def _build_payload(state):
 
 def read_graph_status(user_id, scope_type, scope_id):
     """Answer every caller who may read the workspace, also when its graph is turned off."""
-    require_knowledge_graph_scope_access(user_id, scope_type, scope_id)
+    role = require_knowledge_graph_scope_access(user_id, scope_type, scope_id)
     status = {
         'enabled': False, 'published_version': None, 'building_version': None,
         'node_count': 0, 'edge_count': 0, 'size_bytes': 0, 'updated_at': None, 'build': None,
         'sources': [],
-        'status': None, 'published_at': None,
+        'status': None, 'published_at': None, 'reading': None, 'failure': None, 'can_rebuild': False,
     }
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         return status
@@ -265,6 +269,7 @@ def read_graph_status(user_id, scope_type, scope_id):
         {'source_type': source_type, 'included': source_type in included, 'count': held[source_type]}
         for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]
     ])
+    status['can_rebuild'] = status['can_rebuild'] and role in VERSION_READER_ROLES
     if scope_type == 'group':
         status['size_bytes'] = None  # Of the whole version, which can hold what this caller cannot see.
     if graph.denied_document_ids:

@@ -243,7 +243,10 @@ export function GroupDetailDrawer({ id, onClose, onChanged, entity = 'group' }: 
                             <KpiCard label="Documents" value={detail.documents_summary.count.toLocaleString()} />
                             <KpiCard label="All-time tokens" value={detail.tokens.toLocaleString()} />
                         </div>
-                        <KnowledgeGraphOverview graph={detail.knowledge_graph} />
+                        <KnowledgeGraphOverview graph={detail.knowledge_graph} onRebuild={async () => {
+                            await api.post(`/api/admin/control-center/knowledge-graph/${entity}/${encodeURIComponent(id)}/rebuild`, {});
+                            setRevision((value) => value + 1);
+                        }} />
                         <p className="text-xs text-text-3">Totals calculated: {entityDate(detail.metrics_calculated_at)}</p>
                         <GlassButton variant="danger" disabled={busy} onClick={() => setAction({ kind: 'delete-group' })}>Request {noun} deletion</GlassButton>
                     </> : null}
