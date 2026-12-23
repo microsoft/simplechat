@@ -9,7 +9,7 @@ conversation shows without a reply of its own to hold it.
 import io
 import logging
 
-from flask import Response, jsonify, request, send_file
+from flask import jsonify, request, send_file
 
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info, login_required, user_required
@@ -87,24 +87,30 @@ def _run(handler, *args):
         raise SavedBlockError(str(error)) from error
 
 
-def _answer(handler, *args):
-    """Run one handler, answering a refusal as it is worded and anything else without detail."""
+def _attempt(handler, *args):
+    """``(result, None)``, or ``(None, answer)`` with a refusal as it is worded and anything else without detail."""
     try:
-        result = _run(handler, *args)
-        return result if isinstance(result, Response) else (jsonify(result), 200)
+        return _run(handler, *args), None
     except SavedBlockError as refusal:
-        return jsonify(refusal.payload), refusal.status_code
+        return None, (jsonify(refusal.payload), refusal.status_code)
     except BlockAssistError as error:
-        return jsonify({"error": assist_reader_message(error.code, "simplechart"), "code": error.code}), error.http_status
+        message = assist_reader_message(error.code, "simplechart")
+        return None, (jsonify({"error": message, "code": error.code}), error.http_status)
     except (AIConnectionError, ImageGenerationError) as error:
         payload, status = image_generation_error_response(error)
-        return jsonify(payload), status
+        return None, (jsonify(payload), status)
     except Exception as error:
         log_event(
             "[SAVED_BLOCKS] A request on a saved chart, diagram or image failed.",
             extra={"error_type": type(error).__name__}, level=logging.ERROR, exceptionTraceback=True,
         )
-        return jsonify({"error": "That could not be completed. Try again."}), 500
+        return None, (jsonify({"error": "That could not be completed. Try again."}), 500)
+
+
+def _answer(handler, *args):
+    """Run one handler and answer with its result as JSON."""
+    result, refusal = _attempt(handler, *args)
+    return refusal or (jsonify(result), 200)
 
 
 def _conversation(user_id, conversation_id, shared):
@@ -244,8 +250,8 @@ def _ask_for_version(document_id, body):
     return _item_view(edit, edit.save(message))
 
 
-def _send_image(document_id, values):
-    """One version's file: the current one, unless the address names another the person may see."""
+def _read_image(document_id, values):
+    """A version's title, type, bytes and caching: the current one, unless the address names another they may see."""
     user_id = get_current_user_id()
     conversation = _conversation(
         user_id, str(values.get("conversation_id") or "").strip(), values.get("shared") in ("true", "1"),
@@ -254,13 +260,16 @@ def _send_image(document_id, values):
     record, revision = readable_image(
         user_id, document_id, str(values.get("workspace") or "").strip(), conversation=conversation, revision_id=asked,
     )
-    mime_type, image_bytes = load_version_file(revision)
     # A version never changes, so its own address can be kept. Whether the person may see it can change.
     kept = "private, max-age=3600" if asked == revision["id"] else "private, no-store"
-    download = values.get("download") == "1"
+    mime_type, image_bytes = load_version_file(revision)
+    return record["title"], mime_type, image_bytes, kept
+
+
+def _send_image(title, mime_type, image_bytes, kept, download):
     response = send_file(
         io.BytesIO(image_bytes), mimetype=served_image_type(mime_type), as_attachment=download,
-        download_name=download_name(record["title"], mime_type) if download else None,
+        download_name=download_name(title, mime_type) if download else None,
     )
     response.headers["Cache-Control"] = kept
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -314,7 +323,8 @@ def register_route_backend_saved_blocks(bp):
     @user_required
     def read_saved_image_api(document_id):
         """The file of a saved image. rev names a version, and download=1 sends it as a file to keep."""
-        return _answer(_send_image, document_id, request.args)
+        found, refusal = _attempt(_read_image, document_id, request.args)
+        return refusal or _send_image(*found, download=request.args.get("download") == "1")
 
     @bp.route("/api/saved-blocks/<document_id>/revision", methods=["POST"])
     @swagger_route(security=get_auth_security())
