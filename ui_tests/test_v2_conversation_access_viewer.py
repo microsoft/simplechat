@@ -5,10 +5,11 @@ Version: 1.0.357
 Implemented in: 1.0.357
 
 This test ensures that Read is offered only on conversations the person has approval for, that
-opening one sends one read, that the conversation is shown with nothing that edits, downloads,
-approves or opens part of it, that images are named and never loaded, that a refusal is explained
-and the list is checked again, and that nothing is offered while the setting is off. It uses the
-built local bundle with intercepted APIs.
+opening one sends one read and takes the list's place, that the conversation is shown with nothing
+that edits, downloads, approves or opens part of it, that images are named and never loaded, that
+the reader sees until when, why and by whose approval they can read, that Back returns to the list
+without reading it again, that a refusal is explained and the list is checked again, and that
+nothing is offered while the setting is off. It uses the built local bundle with intercepted APIs.
 """
 
 import re
@@ -83,6 +84,10 @@ def conversation(**values):
     }
 
 
+def person(name):
+    return {"user_id": name.lower(), "display_name": name, "email": f"{name.lower()}@example.test"}
+
+
 class AccessFixture(UsageFixture):
     """The group's list with approved access on, and one conversation this person may read."""
 
@@ -90,7 +95,9 @@ class AccessFixture(UsageFixture):
         self.access_on = True
         self.answer = (200, conversation())
         self.access_calls = []
-        self.grants = [{"id": "approval:a1", "status": "active", "expires_at": ENDS,
+        self.grants = [{"id": "approval:a1", "status": "active", "granted_at": "2026-12-01T09:00:00+00:00", "expires_at": ENDS,
+                        "grantee": person("Olive"), "approved_by": person("Ada"),
+                        "justification": "Invoice 4471 was paid twice", "case_number": "24-118",
                         "coverage": {"mode": "conversations", "conversation_ids": ["conversation-1"], "as_of": None}}]
         self.image_loads = []
         super().__init__(page)
@@ -143,56 +150,114 @@ def test_an_approved_conversation_can_be_read_and_nothing_else(access_ui, theme,
     expect(read).to_have_accessible_name("Read Vendor payments")
     assert access_ui.reads() == []
 
+    listed = len(access_ui.usage_reads)
     read.click()
-    dialog = page.get_by_role("dialog", name="Vendor payments")
-    expect(dialog.get_by_text("Who paid? <b>now</b>")).to_be_visible()
-    expect(dialog.get_by_role("note")).to_contain_text("not change, export or join it")
-    expect(dialog.get_by_text("Attached file: diary.txt. Its content is not shown.")).to_be_visible()
-    expect(dialog.get_by_text(re.compile("^This message is masked"))).to_be_visible()
-    # A masked passage is labelled where it was, in a question and in an answer.
-    expect(dialog.get_by_text("Part of this message is masked.")).to_have_count(2)
-    expect(dialog.get_by_title("Masked content")).to_have_count(2)
-    expect(dialog.get_by_text("Call masked today")).to_have_count(1)
-    expect(dialog.get_by_text("\u27e6")).to_have_count(0)
-    expect(dialog.get_by_text("ledger.pdf, Page 3")).to_be_visible()
-    expect(dialog.get_by_text("[Image not shown: Site photo]")).to_be_visible()
+    viewer = page.get_by_test_id("granted-conversation")
+    expect(viewer.get_by_role("heading", name="Vendor payments")).to_be_focused()
+    expect(listing).to_be_hidden()
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(viewer.get_by_text("Who paid? <b>now</b>")).to_be_visible()
+    expect(viewer.get_by_text("Read only", exact=True)).to_be_visible()
+    expect(viewer.get_by_text(re.compile(r"^[\d,]+ days left$"))).to_be_visible()
+    # What is hidden keeps its place, and a masked passage is labelled where it was.
+    expect(viewer.get_by_text("diary.txt \u00b7 content not shown")).to_be_visible()
+    expect(viewer.get_by_text("Whole message masked")).to_have_count(1)
+    expect(viewer.get_by_title("Masked content")).to_have_count(2)
+    expect(viewer.get_by_text("Call masked today")).to_have_count(1)
+    expect(viewer.get_by_text("\u27e6")).to_have_count(0)
+    expect(viewer.get_by_text("ledger.pdf, Page 3")).to_be_visible()
+    expect(viewer.get_by_text("[Image not shown: Site photo]")).to_be_visible()
     # A run of images would be a gallery and a clip a player; neither loads here.
-    expect(dialog.get_by_text("[Image not shown: North gate]")).to_be_visible()
-    expect(dialog.get_by_role("link", name="Site tour")).to_have_attribute("target", "_blank")
-    expect(dialog.get_by_text("An image was proposed here. It is not shown.")).to_be_visible()
-    expect(dialog.get_by_text("Payments", exact=True)).to_be_visible()
-    expect(dialog.get_by_role("checkbox")).to_be_disabled()
-    expect(dialog.get_by_role("button", name="Make the diagram larger")).to_be_visible()
+    expect(viewer.get_by_text("[Image not shown: North gate]")).to_be_visible()
+    expect(viewer.get_by_role("link", name="Site tour")).to_have_attribute("target", "_blank")
+    expect(viewer.get_by_text("An image was proposed here. It is not shown.")).to_be_visible()
+    expect(viewer.get_by_text("Payments", exact=True)).to_be_visible()
+    expect(viewer.get_by_role("checkbox")).to_be_disabled()
+    expect(viewer.get_by_role("button", name="Make the diagram larger")).to_be_visible()
 
-    # Closing, the diagram's zoom and the chart's data are all there is to press.
-    names = [button.get_attribute("aria-label") or button.inner_text().strip() for button in dialog.get_by_role("button").all()]
+    # Beside the messages, or above them where there is no room, with the facts opened on request.
+    access = viewer.get_by_role("complementary", name="Your access")
+    expect(access.get_by_text("You can't change, export or join it")).to_be_visible()
+    details = access.get_by_role("button", name="Show details")
+    if width < 1024:
+        expect(access.get_by_text("Invoice 4471 was paid twice")).to_be_hidden()
+        details.click()
+    else:
+        expect(details).to_be_hidden()
+    for fact in ("Ana Analyst", "Invoice 4471 was paid twice", "24-118", "Ada", "Masked text in 3 messages",
+                 "Content of 1 attached file"):
+        expect(access.get_by_text(fact, exact=True)).to_be_visible()
+
+    # Going back, the diagram's zoom and the chart's data are all there is to press.
+    names = [button.get_attribute("aria-label") or button.inner_text().strip() for button in viewer.get_by_role("button").all()]
     assert [name for name in names if re.search("edit|png|download|export|expand|style|colou?r|approve|copy|reply", name, re.I)] == []
-    expect(dialog.get_by_role("textbox")).to_have_count(0)
-    expect(dialog.locator("img, video, audio")).to_have_count(0)
+    expect(viewer.get_by_role("textbox")).to_have_count(0)
+    expect(viewer.locator("img, video, audio")).to_have_count(0)
     SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(SCREENSHOTS / f"viewer-{theme}-{width}.png"))
 
-    dialog.get_by_text("3 sources").click()
-    expect(dialog.get_by_role("link", name="Ledger 2026")).to_have_attribute(
+    expect(viewer.get_by_role("link", name="Ledger 2026, page 3")).to_have_attribute(
         "href", re.compile(r"/groups/group-a/documents\?document_id=doc-1$"))
-    expect(dialog.get_by_text("2 documents from other workspaces")).to_be_visible()
+    expect(viewer.get_by_text("and 2 documents from another workspace")).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
-    page.keyboard.press("Escape")
-    expect(dialog).to_have_count(0)
+    # The title and the time left stay in view while the messages scroll.
+    viewer.get_by_text("I rang").scroll_into_view_if_needed()
+    expect(viewer.get_by_text(re.compile("days left$"))).to_be_in_viewport()
+    page.screenshot(path=str(SCREENSHOTS / f"viewer-{theme}-{width}-scrolled.png"))
+
+    viewer.get_by_role("button", name="Back to conversations").click()
+    expect(viewer).to_have_count(0)
     expect(read).to_be_focused()
-    # Every read is recorded, so opening once must read once, and nothing may write.
+    # Every read is recorded, so opening once must read once, going back must not read the list
+    # again, and nothing may write.
     assert access_ui.reads() == ["/conversations/conversation-1"]
+    assert len(access_ui.usage_reads) == listed
     assert {method for method, _path in access_ui.access_calls} == {"GET"}
     assert access_ui.image_loads == []
+
+
+def test_a_narrow_page_puts_the_access_above_the_messages(access_ui):
+    open_list(access_ui, width=1024, height=768).get_by_role("button", name="Read Vendor payments").click()
+    viewer = access_ui.page.get_by_test_id("granted-conversation")
+    access = viewer.get_by_role("complementary", name="Your access")
+    expect(access.get_by_role("button", name="Show details")).to_be_visible()
+    messages = viewer.get_by_role("list", name="Messages").bounding_box()
+    panel = access.bounding_box()
+    assert messages["y"] >= panel["y"] + panel["height"]
+    assert messages["width"] >= 400
+
+
+def test_the_browsers_back_button_returns_to_the_list(access_ui):
+    listing = open_list(access_ui)
+    listing.get_by_role("button", name="Read Vendor payments").click()
+    expect(access_ui.page.get_by_test_id("granted-conversation").get_by_text("Who paid?")).to_be_visible()
+    access_ui.page.go_back()
+    expect(access_ui.page.get_by_test_id("granted-conversation")).to_have_count(0)
+    expect(listing.get_by_role("button", name="Read Vendor payments")).to_be_focused()
 
 
 def test_a_restricted_or_cut_conversation_says_so(access_ui):
     access_ui.answer = (200, conversation(content_scope="workspace_turns", hidden_turn_count=3, truncated=True))
     open_list(access_ui).get_by_role("button", name="Read Vendor payments").click()
-    note = access_ui.page.get_by_role("dialog").get_by_role("note")
+    viewer = access_ui.page.get_by_test_id("granted-conversation")
+    note = viewer.get_by_role("note")
     expect(note).to_contain_text("3 other turns are left out")
     expect(note).to_contain_text("Only its first part is shown")
+    expect(viewer.get_by_role("complementary").get_by_text("3 turns that did not use this group's documents")).to_be_visible()
+
+
+def test_a_long_list_of_sources_opens_on_request(access_ui):
+    value = conversation()
+    value["messages"] = [{"id": "m1", "role": "assistant", "timestamp": "2026-12-01T10:00:00Z", "content": "Done.", "citations": [
+        {"type": "tool", "title": f"Tool {number}", "outcome": None, "success": number != 1} for number in range(1, 9)]}]
+    access_ui.answer = (200, value)
+    open_list(access_ui).get_by_role("button", name="Read Vendor payments").click()
+    viewer = access_ui.page.get_by_test_id("granted-conversation")
+    expect(viewer.get_by_text("Tool: Tool 1 (did not succeed)")).to_be_visible()
+    expect(viewer.get_by_text("Tool: Tool 8")).to_have_count(0)
+    viewer.get_by_role("button", name="Show all 8 sources").click()
+    expect(viewer.get_by_text("Tool: Tool 8")).to_be_visible()
 
 
 def test_a_refusal_is_explained_and_the_list_checked_again(access_ui):
@@ -200,10 +265,12 @@ def test_a_refusal_is_explained_and_the_list_checked_again(access_ui):
     access_ui.answer = (403, {"error": "You don't have approved access to this conversation.", "code": "refused"})
     access_ui.grants = []
     listing.get_by_role("button", name="Read Vendor payments").click()
-    dialog = access_ui.page.get_by_role("dialog", name="Vendor payments")
-    expect(dialog.get_by_role("alert")).to_contain_text("You don't have approved access")
+    viewer = access_ui.page.get_by_test_id("granted-conversation")
+    expect(viewer.get_by_role("heading", name="Vendor payments")).to_be_visible()
+    expect(viewer.get_by_role("alert")).to_contain_text("You don't have approved access")
     assert access_ui.reads() == ["/conversations/conversation-1"]
-    dialog.get_by_role("button", name="Close").click()
+    viewer.get_by_role("button", name="Back to conversations").click()
+    expect(listing.get_by_role("heading", name="Vendor payments")).to_be_visible()
     expect(listing.get_by_role("button", name=re.compile("^Read "))).to_have_count(0)
 
 
@@ -213,10 +280,11 @@ def test_the_conversation_goes_when_the_access_ends(access_ui):
     ends = page.evaluate("new Date(Date.now() + 6000).toISOString()")
     access_ui.answer = (200, conversation(access={"grant_id": "approval:a1", "expires_at": ends}))
     listing.get_by_role("button", name="Read Vendor payments").click()
-    dialog = page.get_by_role("dialog")
-    expect(dialog.get_by_text("Who paid?")).to_be_visible()
-    expect(dialog.get_by_role("alert")).to_contain_text("has ended", timeout=20000)
-    expect(dialog.get_by_text("Who paid?")).to_have_count(0)
+    viewer = page.get_by_test_id("granted-conversation")
+    expect(viewer.get_by_text("Who paid?")).to_be_visible()
+    expect(viewer.get_by_text("Less than an hour left")).to_be_visible()
+    expect(viewer.get_by_role("alert")).to_contain_text("has ended", timeout=20000)
+    expect(viewer.get_by_text("Who paid?")).to_have_count(0)
 
 
 def test_nothing_is_offered_or_asked_while_the_setting_is_off(access_ui):

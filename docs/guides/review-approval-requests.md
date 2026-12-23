@@ -79,14 +79,16 @@ Safety reviewers can follow the suspensions and blocks they requested, and appro
 ## Requests to read a group's conversations
 
 A **Read Group Conversations** request comes from an owner or admin of a group who needs to read
-conversations that used the group's documents. It shows the reason, the case number, the conversations
-and how long the access lasts.
+conversations that used the group's documents. It shows the reason, the case number, how long the
+access lasts, what the reader can and can't do, and the conversations.
 
 - Another owner or admin of the group, or a platform administrator, can approve it, as the
   administrator has set. The person who asked can't.
 - If one of the conversations is yours, you don't see the request.
-- **Tell the people in these conversations** sends them a notification that doesn't name the reader.
-  An administrator can decide this for every request instead, and then there is no checkbox.
+- Before you can approve, choose **Tell them** or **Don't tell them**. The notification the people in
+  the conversations would get is shown, and it doesn't name the reader. An administrator can decide
+  this for every request instead, and then the page says which it is.
+- Choose **Approve reading**, or enter a comment and deny the request.
 - Approving gives read-only access that ends by itself. To end it sooner, open the request again and
   choose **End access**.
 

@@ -387,22 +387,24 @@ Everyone who opens the group sees a notice that its conversations can be listed.
 When an administrator has turned on approved access, an owner or admin can ask to
 read conversations in the list. A different person has to approve.
 
-1. In **Conversations**, select the checkbox on each conversation you need. The
-   selection stays while you search or change pages.
-2. Choose **Ask to read chosen**. **Ask to read all** asks for every conversation
-   that used the group's documents up to now.
-3. Enter a reason and, if you have one, a case number. Choose how long you need,
-   then choose **Send request**.
-4. Follow the request under **Waiting for approval**. It expires after three days
-   if nobody decides. To cancel it, choose **Open request** and deny it.
-5. Once it's approved, choose **Read** on a conversation.
+1. In **Conversations**, choose **Ask to read** on each conversation you need. It's
+   added to **Your request**, beside the list or, on a small screen, below it. Your
+   choices stay while you search or change pages. To ask for every conversation that
+   used the group's documents up to now, choose **ask for all of them** there.
+2. In **Your request**, enter a reason and, if you have one, a case number. Choose
+   how long you need, then choose the **Ask to read** button.
+3. The conversations show **Waiting for approval**. The request expires after three
+   days if nobody decides. To cancel it, choose **Open request** and deny it.
+4. Once it's approved, choose **Read** on a conversation. It opens in place of the
+   list, with your reason, who approved it and the time left in **Your access**.
+   Choose **Back to conversations** to return.
 
 You can read the conversation, but not change, export or join it. Masked text stays
 masked, and attached files and images are shown by name only. Every conversation you
 open is recorded, and the people in it may be told that it can be read.
 
-**Who can read now** lists the access that has been given. Any owner or admin shown
-there can choose **End access**. If a request or access covers one of your own
+**Who can read** lists the access that has been given. Any owner or admin who sees it
+can choose **End access**. You can also end your own while you read. If a request or access covers one of your own
 conversations, it isn't shown to you.
 
 ## Use the classic workspace

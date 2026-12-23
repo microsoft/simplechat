@@ -9,10 +9,11 @@ Approving it creates one grant (``functions_conversation_access``), which is onl
 """
 
 import logging
+from datetime import timedelta
 
 from functions_appinsights import log_event
 from functions_approvals import (
-    STATUS_APPROVED, TYPE_VIEW_WORKSPACE_CONVERSATIONS, create_approval_request, list_pending_group_requests,
+    STATUS_APPROVED, STATUS_PENDING, TYPE_VIEW_WORKSPACE_CONVERSATIONS, create_approval_request, list_pending_group_requests,
 )
 from functions_conversation_access import (
     CONTENT_ACCESS_SCOPE_TYPE,
@@ -52,6 +53,7 @@ from public_errors import PublicValueError
 
 OFFERED_DAYS = (7, 30, 90)
 OWNER_NOTICE_TYPE = 'conversation_access_approved'
+MAX_NAMED_PEOPLE = 3
 
 
 class ConversationAccessRequestConflictError(ConversationAccessError):
@@ -110,6 +112,14 @@ def _people_in(conversations):
     return sorted(people - {None, ''})
 
 
+def _people_to_tell(conversations, people, requester_id):
+    """How many people an approver decides about, and the names the group's list has for the first few."""
+    told = [person for person in people if person != requester_id]
+    known = {row.get('user_id'): row.get('user_display_name') or row.get('user_email') for row in conversations}
+    names = sorted({known[person] for person in told if known.get(person)})
+    return {'count': len(told), 'names': names[:MAX_NAMED_PEOPLE]}
+
+
 def request_access(group_id, *, user_id, email, name, coverage, justification, days, case_number=''):
     """Ask for access to some of a group's conversations. Returns the pending request."""
     settings = get_settings()
@@ -132,9 +142,11 @@ def request_access(group_id, *, user_id, email, name, coverage, justification, d
         ):
             raise ConversationAccessRequestConflictError('You already asked for this. It is waiting for a decision.')
 
+    people = _people_in(conversations)
     metadata = {
         'coverage': coverage, 'days': days, 'case_number': case_number,
-        'conversation_count': len(conversations), 'subject_user_ids': _people_in(conversations),
+        'conversation_count': len(conversations), 'subject_user_ids': people,
+        'people_to_tell': _people_to_tell(conversations, people, user_id),
     }
     if coverage['mode'] == COVERAGE_CONVERSATIONS:
         metadata['conversations'] = [
@@ -153,30 +165,50 @@ def request_access(group_id, *, user_id, email, name, coverage, justification, d
 
 def _request_row(approval, user_id):
     metadata = approval['metadata']
+    coverage = metadata['coverage']
     return {
         'id': approval['id'], 'reason': approval.get('reason') or '',
         'requested_by': approval.get('requester_name') or approval.get('requester_email') or '',
         'mine': approval.get('requester_id') == user_id,
-        'coverage_mode': metadata['coverage']['mode'], 'conversation_count': metadata['conversation_count'],
+        # In the form a grant has, so the list can mark the conversations that wait.
+        'coverage': {
+            'mode': coverage['mode'], 'conversation_ids': list(coverage.get('conversation_ids') or []),
+            'as_of': coverage.get('as_of'),
+        },
+        'conversation_count': metadata['conversation_count'],
         'days': metadata['days'], 'case_number': metadata.get('case_number') or '',
         'created_at': approval.get('created_at'), 'expires_at': approval.get('expires_at'),
     }
 
 
-def _tell_people(approval, grant, conversations, people):
-    """Tell the people in the conversations, in one notice. It does not say who will read them."""
+def _people_notice(approval, expires_at):
+    """What the people in the conversations are told. The approver reads the same words before deciding.
+
+    It does not say who will read them.
+    """
     group_name = approval.get('group_name') or 'a group'
-    title = conversations[0].get('conversation_title') if len(conversations) == 1 else ''
+    asked = approval['metadata'].get('conversations') or []
+    title = asked[0]['title'] if len(asked) == 1 else ''
     which = f'your conversation "{title}", which' if title else 'one or more of your conversations that'
-    return create_notification(
-        notification_type=OWNER_NOTICE_TYPE,
-        title='Your conversation can be read',
-        message=(
+    return {
+        'title': 'Your conversation can be read',
+        'message': (
             f'An Owner or Admin of {group_name} was approved to read {which} used the group\'s documents. '
-            f'They can only read, and only until {grant["expires_at"][:10]}.'
+            f'They can only read, and only until {expires_at[:10]}.'
         ),
-        assignment={'user_ids': people},
+    }
+
+
+def _tell_people(approval, grant, people):
+    return create_notification(
+        notification_type=OWNER_NOTICE_TYPE, assignment={'user_ids': people},
+        **_people_notice(approval, grant['expires_at']),
     ) is not None
+
+
+def _days_given(approval, settings):
+    """How long access would last. The limit can have been lowered since the request was made."""
+    return min(approval['metadata']['days'], content_access_max_days(settings))
 
 
 def carry_out_access_request(approval):
@@ -208,13 +240,12 @@ def carry_out_access_request(approval):
             'display_name': approval.get('approved_by_name'),
         },
         coverage=metadata['coverage'], justification=approval.get('reason'),
-        # The limit can have been lowered since the request was made.
-        days=min(metadata['days'], content_access_max_days(settings)),
+        days=_days_given(approval, settings),
         case_number=metadata.get('case_number'), owner_notified=tell, subject_user_ids=people,
     )
     message = 'Access was given. It is read-only and ends by itself.'
     to_tell = [person for person in people if person != approval.get('requester_id')]
-    if tell and to_tell and not _tell_people(approval, grant, conversations, to_tell):
+    if tell and to_tell and not _tell_people(approval, grant, to_tell):
         log_event(
             '[CONVERSATION_ACCESS] People could not be told that their conversation can be read.',
             extra={'group_id': group_id, 'approval_id': approval['id']}, level=logging.ERROR,
@@ -276,12 +307,19 @@ def describe_group_access(group_id, user_id, user_roles):
     }
 
 
+def _if_approved_now(approval, settings):
+    days = _days_given(approval, settings)
+    expires_at = (utc_now() + timedelta(days=days)).isoformat()
+    return {'days': days, 'expires_at': expires_at, 'notice': _people_notice(approval, expires_at)}
+
+
 def describe_access_request(approval, user_id, user_roles):
     """What the Approvals page adds to one request the caller may already see."""
     settings = get_settings()
     grant = get_workspace_grant(approval['group_id'], grant_id_for_approval(approval['id']))
     return {
         'owner_notice': owner_notice_rule(settings),
+        'if_approved': _if_approved_now(approval, settings) if approval.get('status') == STATUS_PENDING else None,
         'grant': _grant_row(grant, settings, user_id, user_roles) if grant and _may_see_grant(grant, user_id) else None,
     }
 

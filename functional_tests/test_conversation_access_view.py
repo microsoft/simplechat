@@ -160,6 +160,23 @@ def test_a_mask_that_cannot_be_read_hides_the_whole_message(world, entry):
     assert (shown["content"], shown["masked"]) == ("", "all")
 
 
+@pytest.mark.parametrize("metadata", [
+    {"masked_ranges": {"start": 5, "end": 8}}, {"masked_ranges": "5-8"}, {"masked_ranges": 5}, {"masked_ranges": True},
+    {"masked": "true"}, {"masked": 1},
+])
+def test_a_mask_saved_in_another_form_hides_the_whole_message(world, metadata):
+    world.add_conversation("c1", {**USER, "metadata": metadata}, answer("Call Sam at home", metadata=metadata))
+    for shown in world.read()["messages"]:
+        assert (shown["content"], shown["masked"]) == ("", "all")
+
+
+@pytest.mark.parametrize("ranges", [[], None, {}, ""])
+def test_an_empty_mask_hides_nothing(world, ranges):
+    world.add_conversation("c1", USER, answer("Call Sam at home", metadata={"masked": False, "masked_ranges": ranges}))
+    shown = world.read()["messages"][1]
+    assert shown["content"] == "Call Sam at home" and "masked" not in shown
+
+
 def test_a_mask_that_cuts_a_citation_marker_leaves_no_name_behind(world):
     text = f"Fired (Source: HR plan.docx, Page: 4) [#{DOC_Y}_4]. Done."
     start = text.index("Page")

@@ -10,9 +10,19 @@ import { conversationReadingEnabled, type ConversationUsageRow, type Conversatio
 
 type Features = Record<string, unknown> | null | undefined;
 
+export interface AccessPerson { user_id: string; display_name: string; email: string }
+
+/** What a request asks for, or a grant opens. */
+export interface AccessCoverage { mode: string; conversation_ids: string[]; as_of: string | null }
+
 export interface ConversationAccessGrant {
     id: string;
-    coverage: { mode: string; conversation_ids: string[]; as_of: string | null };
+    coverage: AccessCoverage;
+    grantee: AccessPerson;
+    approved_by: AccessPerson;
+    justification: string;
+    case_number: string;
+    granted_at: string | null;
     expires_at: string | null;
 }
 
@@ -58,29 +68,24 @@ export function listOffersReading(features: Features, source: ConversationUsageS
     return source.scopeType === 'group' && !source.controlCenter && conversationReadingEnabled(features);
 }
 
-export interface AccessPerson { user_id: string; display_name: string; email: string }
-
 /** One person's access, past or present, as the group's page and the Approvals page list it. */
 export interface ConversationAccessRecord extends ConversationAccessGrant {
     status: 'active' | 'expired' | 'revoked' | 'ended' | string;
-    grantee: AccessPerson;
-    approved_by: AccessPerson;
-    justification: string;
-    case_number: string;
-    granted_at: string | null;
     ended_at: string | null;
     ended_by: string | null;
     owner_notified: boolean;
     can_end: boolean;
 }
 
+export interface ConversationAccessRequest {
+    id: string; reason: string; requested_by: string; mine: boolean; coverage: AccessCoverage;
+    conversation_count: number; days: number; case_number: string; created_at: string | null;
+    expires_at: string | null; can_decide: boolean;
+}
+
 export interface ConversationAccessOverview {
     options: { days: number[]; max_conversations: number };
-    requests: {
-        id: string; reason: string; requested_by: string; mine: boolean; coverage_mode: string;
-        conversation_count: number; days: number; case_number: string; created_at: string | null;
-        expires_at: string | null; can_decide: boolean;
-    }[];
+    requests: ConversationAccessRequest[];
     grants: ConversationAccessRecord[];
 }
 
@@ -115,7 +120,7 @@ export function personName(person: AccessPerson): string {
     return person.display_name || person.email || person.user_id || 'Unknown person';
 }
 
-export function describeCoverage(coverage: ConversationAccessGrant['coverage']): string {
+export function describeCoverage(coverage: AccessCoverage): string {
     if (coverage.mode === 'workspace') return `Every conversation listed up to ${new Date(coverage.as_of ?? '').toLocaleString()}`;
     const total = coverage.conversation_ids.length;
     return total === 1 ? '1 conversation' : `${total} conversations`;
@@ -134,10 +139,17 @@ export function fetchGrantedConversation(
     );
 }
 
-function covers(grant: ConversationAccessGrant, row: ConversationUsageRow): boolean {
-    if (grant.coverage.mode === 'conversations') return grant.coverage.conversation_ids.includes(row.conversation_id);
-    return grant.coverage.mode === 'workspace'
-        && Date.parse(row.first_used_at ?? '') <= Date.parse(grant.coverage.as_of ?? '');
+function covers({ coverage }: { coverage: AccessCoverage }, row: ConversationUsageRow): boolean {
+    if (coverage.mode === 'conversations') return coverage.conversation_ids.includes(row.conversation_id);
+    return coverage.mode === 'workspace'
+        && Date.parse(row.first_used_at ?? '') <= Date.parse(coverage.as_of ?? '');
+}
+
+/** This person's own request that waits and covers the conversation. Someone else's doesn't stop them asking. */
+export function waitingRequest(
+    requests: readonly ConversationAccessRequest[], row: ConversationUsageRow,
+): ConversationAccessRequest | undefined {
+    return requests.find((request) => request.mine && covers(request, row));
 }
 
 /** When this person's access to the conversation ends, or null when they can't read it. */
@@ -148,6 +160,38 @@ export function readableUntil(
     const ends = grants.filter((grant) => covers(grant, row))
         .map((grant) => Date.parse(grant.expires_at ?? '')).filter((end) => end > now);
     return ends.length ? Math.max(...ends) : null;
+}
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+function counted(value: number, one: string, many: string): string {
+    return `${value.toLocaleString()} ${value === 1 ? one : many}`;
+}
+
+/** How long access still lasts, never more than is really left. The last day is marked as soon. */
+export function accessTimeLeft(end: number, now: number = Date.now()): { text: string; soon: boolean } {
+    const left = end - now;
+    if (!(left > 0)) return { text: 'Ended', soon: true };
+    if (left < HOUR_MS) return { text: 'Less than an hour left', soon: true };
+    if (left < DAY_MS) return { text: `${counted(Math.floor(left / HOUR_MS), 'hour', 'hours')} left`, soon: true };
+    return { text: `${counted(Math.floor(left / DAY_MS), 'day', 'days')} left`, soon: false };
+}
+
+/** How much of the access has gone by, from 0 to 100, or null when its start isn't known. */
+export function accessTimeUsed(start: string | null | undefined, end: number, now: number = Date.now()): number | null {
+    const from = Date.parse(start ?? '');
+    return end > from ? Math.min(100, Math.max(0, ((now - from) / (end - from)) * 100)) : null;
+}
+
+/** A date and time short enough for a message, with the year only when it isn't this year. */
+export function shortDate(value: string | number | null | undefined, now: number = Date.now()): string {
+    const date = value ? new Date(value) : null;
+    if (!date || Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(undefined, {
+        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+        ...(date.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' as const }),
+    });
 }
 
 export interface CitationSummary {
@@ -180,14 +224,29 @@ export function maskedPlaces(message: GrantedMessage): { start: number; end: num
     return places;
 }
 
-/** What stands in for something in the conversation that a reader is not shown. */
+/** What stands in the place of something in the conversation that a reader is not shown. */
 export function describeWithheld(message: GrantedMessage): string | null {
-    if (message.role === 'file') return `Attached file: ${message.file_name || 'unnamed'}. Its content is not shown.`;
+    if (message.role === 'file') return `${message.file_name || 'Unnamed file'} \u00b7 content not shown`;
     if (message.role === 'image') {
         return message.uploaded
-            ? `Attached image: ${message.file_name || 'unnamed'}. It is not shown.`
-            : 'An image was generated here. It is not shown.';
+            ? `${message.file_name || 'Unnamed image'} \u00b7 image not shown`
+            : 'Generated image \u00b7 not shown';
     }
-    if (message.masked === 'all') return 'This message is masked. The hidden text is not available to you.';
-    return message.masked === 'part' ? 'Part of this message is masked. The hidden text is not available to you.' : null;
+    return message.masked === 'all' ? 'Whole message masked' : null;
+}
+
+/** Everything a reader is not shown, counted for the panel beside the conversation. */
+export function listWithheld(value: GrantedConversation): string[] {
+    const total = (match: (message: GrantedMessage) => boolean) => value.messages.filter(match).length;
+    const masked = total((message) => Boolean(message.masked));
+    const files = total((message) => message.role === 'file');
+    const images = total((message) => message.role === 'image');
+    return [
+        masked ? `Masked text in ${counted(masked, 'message', 'messages')}` : '',
+        files ? `Content of ${counted(files, 'attached file', 'attached files')}` : '',
+        images ? counted(images, 'image', 'images') : '',
+        value.content_scope === 'workspace_turns' && value.hidden_turn_count
+            ? `${counted(value.hidden_turn_count, 'turn that did', 'turns that did')} not use this group's documents` : '',
+        value.truncated ? 'The rest of this very long conversation' : '',
+    ].filter(Boolean);
 }

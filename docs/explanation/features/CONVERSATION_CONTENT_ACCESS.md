@@ -29,9 +29,13 @@ Who runs the group is read when someone looks or decides. Two people deciding at
 
 Approving creates one grant. Before that, the application checks again that the feature is on, the conversations still exist, the person who asked still runs the group, and the approver has not joined one of the conversations. If one of these fails, nothing is given, the request is marked failed and the approver sees why. If **Longest access (days)** was lowered since, the access is shortened to it.
 
-**Telling people.** `conversation_access_notify_owner` decides whether everyone in the conversations gets a notification that an Owner or Admin was approved to read, and until when. It doesn't name the reader. With `approver_decides`, the approver has a checkbox that starts selected. A request approved outside the new interface, which has no checkbox, tells people.
+**Telling people.** `conversation_access_notify_owner` decides whether everyone in the conversations gets a notification that an Owner or Admin was approved to read, and until when. It doesn't name the reader. With `approver_decides`, the approver has to choose **Tell them** or **Don't tell them** before approving in the new interface, and reads the exact notification. A request approved outside the new interface, where there is no choice, tells people. With `always` or `never`, one line says so instead. When the only person in the conversations is the one asking, there is nobody to tell.
 
 **Ending access.** The reader, the approver, the group's Owner and Admins, and platform administrators can end it. It works while the feature is off.
+
+**The screens.** Each conversation in the group's list says what the person can do with it: **Ask to read**, **Waiting for approval** with a link to their request, **Read** with the time left, or why it can't be read. **Ask to read** puts it in **Your request**, beside the list or below it where there is no room. Another person's waiting request is listed there too, and doesn't stop someone from asking for the same conversation. **Who can read** lists the access given, with its reason and approver.
+
+The approval's page says who wants to read how many conversations and why, until when access would last if approved now, and what the reader can and can't do.
 
 ### The check
 
@@ -63,7 +67,7 @@ Grants are kept in the `conversation_access_grants` container, partitioned by wo
 | Content | Shown |
 | --- | --- |
 | Messages | The text, who wrote it and when |
-| Masked text | Not shown. A **masked** label stands where the text was, and the message says text is hidden |
+| Masked text | Not shown. A **masked** label stands where the text was, and a message that is hidden in full keeps its place |
 | Attached files and images | The name of an upload. Never the content |
 | Citations to the group's documents | Title, file name and place in the file |
 | Citations to documents from other workspaces | "A document from another workspace", in the citation list and in the answer's citation markers |
@@ -78,12 +82,15 @@ A conversation longer than 5,000 messages is cut, and the response says so.
 
 ### The screen
 
-In a group's **Conversations** list, **Read** appears on each conversation the person has access to, with the date the access ends. It opens the conversation in a dialog. Control Center and personal and public workspaces never offer it.
+In a group's **Conversations** list, **Read** appears on each conversation the person has access to, with the time left. It opens the conversation in the page, in place of the list. Control Center and personal and public workspaces never offer it.
 
-- The dialog keeps its own copy of the conversation and does not use the chat page's state, so nothing that acts on an open chat can act on it.
+- Messages are laid out like the chat. The title and the time left stay in view while they scroll, and the time left changes color on the last day.
+- **Your access** beside the messages shows when the access ends, whose conversation it is, the reason, the case number, who approved it, and how much is not shown. On a narrow page or a phone it is above the messages, and **Show details** opens the rest. The reader can end their access there.
+- **Back to conversations** and the browser's Back button return to the list as it was. The list is not read again.
+- The screen keeps its own copy of the conversation and does not use the chat page's state, so nothing that acts on an open chat can act on it.
 - Charts and diagrams have no Edit or download. Image proposals can't be approved. Checklists can't be ticked.
 - Images in an answer are named and clips stay links. Neither is loaded, so opening a conversation sends nothing to other sites.
-- Citations in the text don't open. The list of sources under an answer links to the group's documents.
+- Citations in the text don't open. The sources under an answer link to the group's documents.
 - Opening a conversation reads it once, so it is recorded once. When the access ends, the conversation is removed from the screen.
 
 While the setting is on, the notice on the group's page and in chat says that an owner or admin can read a conversation only if a different person approves, and for a limited time.
@@ -94,11 +101,11 @@ While the setting is on, the notice on the group's page and in chat says that an
 | --- | --- |
 | `GET /api/workspaces/group/<group_id>/conversation-access/grants` | The caller's own grants in the group that still work |
 | `GET /api/workspaces/group/<group_id>/conversation-access/conversations/<conversation_id>` | One conversation |
-| `GET /api/workspaces/group/<group_id>/conversation-access` | What can be asked for, the requests that wait and the newest 100 grants, for the group's Owner and Admins |
+| `GET /api/workspaces/group/<group_id>/conversation-access` | What can be asked for, the requests that wait with the conversations each covers, and the newest 100 grants, for the group's Owner and Admins |
 | `POST /api/workspaces/group/<group_id>/conversation-access/requests` | The new request. Body: `coverage`, `justification`, `case_number`, `days` |
 | `POST /api/workspaces/group/<group_id>/conversation-access/grants/<grant_id>/end` | The ended grant |
 
-A request is decided with `POST /api/approvals/<id>/approve` or `/deny`. `approve` takes `notify_owner`. `GET /api/approvals/<id>` adds `conversation_access` with the notification rule and the grant.
+A request is decided with `POST /api/approvals/<id>/approve` or `/deny`. `approve` takes `notify_owner`. `GET /api/approvals/<id>` adds `conversation_access` with the notification rule, the grant and, while the request waits, `if_approved`: how long access would last if approved now and the notification people would get.
 
 No route changes a conversation. Responses of the routes above are not cached.
 
@@ -142,13 +149,13 @@ Turning the first setting off stops all reading at once. Grants keep running and
 - `functional_tests/test_conversation_access_view.py`: what is shown and what is not
 - `functional_tests/test_conversation_access_routes.py`: recording, refusals, and that nothing else uses a grant
 - `functional_tests/test_conversation_access_requests.py`: asking, who sees and decides a request, carrying it out, telling people and ending access
-- `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered and what the notices say
+- `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered, how long is left and what the notices say
 - `ui_tests/test_v2_conversation_access_viewer.py`: the screen, including that it edits, downloads and loads nothing
-
 - `ui_tests/test_v2_conversation_access_requests.py`: choosing, asking, approving and ending in the new interface
 
 ### Limitations
 
+- A conversation someone can already read can't be chosen for a new request until that access ends. Asking for every conversation includes it.
 - Public and personal workspaces list conversations but never show their content.
 - A reader who loses the role and gets it back without trying to read in between keeps the grant until it ends.
 - A grant doesn't stop a conversation from being deleted. Place a [legal hold](LEGAL_HOLD.md) for that.

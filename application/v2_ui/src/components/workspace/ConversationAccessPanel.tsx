@@ -1,50 +1,83 @@
 // ConversationAccessPanel.tsx
 // Asking to read a group's conversations, the requests that wait, and who has access now.
 //
-// It sits above the group's conversation list, where the conversations are chosen. A request gives
-// no access: a different person approves it on the Approvals page. The server leaves out requests
-// and access that are about the viewer's own conversations.
+// It stands beside the group's conversation list, where "Ask to read" puts a conversation in the
+// request. A request gives no access: a different person approves it on the Approvals page. The
+// server leaves out requests and access that are about the viewer's own conversations.
 
-import { useEffect, useState, type FormEvent } from 'react';
-import { KeyRound } from 'lucide-react';
+import { useState, type FormEvent, type ReactNode, type Ref } from 'react';
+import { clsx } from 'clsx';
+import { KeyRound, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
-    describeCoverage, fetchConversationAccess, personName, requestConversationAccess,
-    type ConversationAccessOverview, type ConversationAccessRecord,
+    accessTimeLeft, describeCoverage, personName, requestConversationAccess, shortDate,
+    type ConversationAccessOverview, type ConversationAccessRecord, type ConversationAccessRequest,
 } from '../../lib/conversationAccess';
 import { toast } from '../../stores/toastStore';
-import { Modal } from '../ui/Modal';
 import { GlassButton, GlassPanel } from '../ui/primitives';
 import { EndConversationAccess } from './EndConversationAccess';
 import { Pill, SectionError } from './primitives';
 
 const FIELD = 'w-full min-w-0 rounded-lg border border-edge bg-surface-1 px-2 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent';
-const TITLES_SHOWN = 5;
-const STATUS_LABELS: Record<string, string> = { active: 'Active', expired: 'Expired', revoked: 'Ended early', ended: 'Ended: no longer runs the group' };
+const ENDED_LABELS: Record<string, string> = { expired: 'Expired', revoked: 'Ended early', ended: 'Ended: no longer runs the group' };
 
 export interface ChosenConversation {
     id: string;
     title: string;
 }
 
-function when(value: string | null): string {
-    const date = value ? new Date(value) : null;
-    return date && !Number.isNaN(date.getTime()) ? date.toLocaleString() : 'Not recorded';
+function days(value: number): string {
+    return value === 1 ? '1 day' : `${value} days`;
 }
 
-function RequestDialog({ groupId, chosen, options, onSent, onClose }: {
-    groupId: string;
-    /** The conversations to ask for, or null for everything that used the group's documents. */
-    chosen: readonly ChosenConversation[] | null;
-    options: ConversationAccessOverview['options'];
-    onSent: () => void;
-    onClose: () => void;
+function Card({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <GlassPanel elevation="flat" className="p-4" role="region" aria-label={title}>
+            <h3 className="text-sm font-semibold text-text-1">{title}</h3>
+            {children}
+        </GlassPanel>
+    );
+}
+
+function Length({ options, value, disabled, onChange }: {
+    options: readonly number[]; value: number; disabled: boolean; onChange: (days: number) => void;
 }) {
+    return (
+        <fieldset disabled={disabled}>
+            <legend className="mb-1 text-xs text-text-3">Access lasts</legend>
+            <div className="flex gap-1 rounded-xl bg-surface-sunken p-1">
+                {options.map((option) => (
+                    <label key={option} className={clsx(
+                        // Holds the hidden input, so focusing it doesn't scroll the page to somewhere else.
+                        'relative flex-1 cursor-pointer rounded-lg px-2 py-1.5 text-center text-sm has-focus-visible:outline-2 has-focus-visible:outline-accent',
+                        value === option ? 'bg-surface-solid font-medium text-text-1 shadow-sm' : 'text-text-2',
+                    )}>
+                        <input type="radio" name="access-days" className="sr-only" checked={value === option} onChange={() => onChange(option)} />
+                        {days(option)}
+                    </label>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
+function RequestCard({ groupId, options, heading, chosen, everything, onEverything, onRemove, onSent }: {
+    groupId: string;
+    options: ConversationAccessOverview['options'];
+    heading: Ref<HTMLHeadingElement>;
+    chosen: readonly ChosenConversation[];
+    everything: boolean;
+    onEverything: (everything: boolean) => void;
+    onRemove: (id: string) => void;
+    onSent: () => void;
+}) {
+    // Kept while conversations are taken out and put in, until the request is sent.
     const [justification, setJustification] = useState('');
     const [caseNumber, setCaseNumber] = useState('');
-    const [days, setDays] = useState(options.days[0]);
+    const [length, setLength] = useState(options.days[0]);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const tooMany = !everything && chosen.length > options.max_conversations;
 
     const send = async (event: FormEvent) => {
         event.preventDefault();
@@ -52,171 +85,157 @@ function RequestDialog({ groupId, chosen, options, onSent, onClose }: {
         setError('');
         try {
             await requestConversationAccess(groupId, {
-                conversationIds: chosen ? chosen.map((entry) => entry.id) : null, justification, caseNumber, days,
+                conversationIds: everything ? null : chosen.map((entry) => entry.id), justification, caseNumber, days: length,
             });
             toast.success('Request sent. A different person has to approve it.');
+            setJustification('');
+            setCaseNumber('');
             onSent();
         } catch (cause) {
             setError(cause instanceof Error ? cause.message : 'The request could not be sent.');
+        } finally {
             setBusy(false);
         }
     };
 
     return (
-        <Modal title="Ask to read conversations" onClose={() => { if (!busy) onClose(); }}
-            description="A different person has to approve this. You can then read, but not change, export or join.">
-            <form onSubmit={(event) => void send(event)} className="space-y-3">
-                {chosen ? (
-                    <div className="text-sm text-text-1">
-                        <p>{chosen.length === 1 ? '1 conversation' : `${chosen.length} conversations`}</p>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-text-2">
-                            {chosen.slice(0, TITLES_SHOWN).map((entry) => <li key={entry.id} className="break-words">{entry.title}</li>)}
-                            {chosen.length > TITLES_SHOWN ? <li>and {chosen.length - TITLES_SHOWN} more</li> : null}
-                        </ul>
-                    </div>
-                ) : (
-                    <p className="text-sm text-text-1">
-                        Every conversation that used this group's documents up to now, including ones the filters hide. Later conversations are not included.
-                    </p>
-                )}
-                <label className="grid gap-1 text-xs text-text-3">Reason
-                    <textarea className={FIELD} rows={3} required maxLength={1000} value={justification} disabled={busy}
-                        onChange={(event) => setJustification(event.target.value)} />
-                </label>
-                <div className="flex flex-wrap gap-3">
-                    <label className="grid min-w-40 flex-1 gap-1 text-xs text-text-3">Case number (optional)
+        <GlassPanel elevation="flat" className="space-y-3 p-4" role="region" aria-label="Your request">
+            <h3 ref={heading} tabIndex={-1} className="flex items-center gap-2 text-sm font-semibold text-text-1 outline-none">
+                <KeyRound size={15} aria-hidden="true" />Your request
+            </h3>
+            {everything ? (
+                <p className="text-sm text-text-1">
+                    Every conversation that used this group's documents up to now, including ones the filters hide. Later conversations are not included.{' '}
+                    <button type="button" className="text-accent underline" disabled={busy} onClick={() => onEverything(false)}>Choose instead</button>
+                </p>
+            ) : chosen.length ? (
+                <ul className="max-h-48 space-y-1 overflow-y-auto" aria-label="Conversations in your request">
+                    {chosen.map((entry) => (
+                        <li key={entry.id} className="flex items-center gap-2 rounded-lg bg-surface-2 py-1 pr-1 pl-2.5 text-xs text-text-1">
+                            <span className="min-w-0 flex-1 truncate" title={entry.title}>{entry.title}</span>
+                            <button type="button" aria-label={`Remove ${entry.title}`} disabled={busy}
+                                className="rounded p-1 text-text-3 hover:text-text-1" onClick={() => onRemove(entry.id)}>
+                                <X size={13} aria-hidden="true" />
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p className="text-xs text-text-3">
+                    Use "Ask to read" on a conversation to add it here, or{' '}
+                    <button type="button" className="text-accent underline" onClick={() => onEverything(true)}>ask for all of them</button>.
+                </p>
+            )}
+            {everything || chosen.length ? (
+                <form className="space-y-3 border-t border-edge pt-3" onSubmit={(event) => void send(event)}>
+                    <label className="grid gap-1 text-xs text-text-3">Reason
+                        <textarea className={FIELD} rows={3} required maxLength={1000} value={justification} disabled={busy}
+                            onChange={(event) => setJustification(event.target.value)} />
+                    </label>
+                    <label className="grid gap-1 text-xs text-text-3">Case number (optional)
                         <input className={FIELD} maxLength={100} value={caseNumber} disabled={busy}
                             onChange={(event) => setCaseNumber(event.target.value)} />
                     </label>
-                    <label className="grid min-w-32 gap-1 text-xs text-text-3">Access lasts
-                        <select className={FIELD} value={days} disabled={busy} onChange={(event) => setDays(Number(event.target.value))}>
-                            {options.days.map((value) => <option key={value} value={value}>{value === 1 ? '1 day' : `${value} days`}</option>)}
-                        </select>
-                    </label>
-                </div>
-                <p className="text-xs text-text-3">The people in the conversations can be told that they can be read. Every conversation you open is recorded.</p>
-                {error ? <SectionError message={error} /> : null}
-                <div className="flex justify-end gap-2">
-                    <GlassButton type="button" size="sm" variant="ghost" disabled={busy} onClick={onClose}>Cancel</GlassButton>
-                    <GlassButton type="submit" size="sm" variant="primary" disabled={busy || !justification.trim()}>
-                        {busy ? 'Sending...' : 'Send request'}
+                    <Length options={options.days} value={length} disabled={busy} onChange={setLength} />
+                    {tooMany ? <p role="alert" className="text-xs text-danger">Choose at most {options.max_conversations} conversations for one request.</p> : null}
+                    {error ? <SectionError message={error} /> : null}
+                    <GlassButton type="submit" variant="primary" className="w-full justify-center" disabled={busy || tooMany || !justification.trim()}>
+                        {busy ? 'Sending...' : everything ? 'Ask to read all' : `Ask to read ${chosen.length}`}
                     </GlassButton>
-                </div>
-            </form>
-        </Modal>
+                    <p className="text-xs text-text-3">A different person approves this. The people in the conversations may be told. Every conversation you open is recorded.</p>
+                </form>
+            ) : null}
+        </GlassPanel>
+    );
+}
+
+function WaitingRow({ groupId, request }: { groupId: string; request: ConversationAccessRequest }) {
+    const everything = request.coverage.mode === 'workspace';
+    return (
+        <li className="space-y-0.5 text-xs text-text-2">
+            <p className="text-sm break-words text-text-1">{request.mine ? 'You' : request.requested_by}</p>
+            <p>
+                {everything ? 'All ' : ''}{request.conversation_count} {request.conversation_count === 1 ? 'conversation' : 'conversations'} for {days(request.days)}
+            </p>
+            <p className="break-words">{request.reason}</p>
+            <p className="text-text-3">Expires {shortDate(request.expires_at)} if nobody decides</p>
+            <Link className="text-accent underline" to={`/approvals/group/${encodeURIComponent(request.id)}?${new URLSearchParams({ group_id: groupId }).toString()}`}>
+                {request.can_decide ? 'Review request' : 'Open request'}
+            </Link>
+        </li>
     );
 }
 
 function AccessRow({ groupId, grant, onEnded }: { groupId: string; grant: ConversationAccessRecord; onEnded: () => void }) {
     const active = grant.status === 'active';
+    const reader = personName(grant.grantee);
     return (
-        <li className="flex flex-wrap items-start justify-between gap-2 border-t border-edge py-2 text-xs text-text-2">
-            <div className="min-w-0 space-y-0.5">
-                <p className="flex flex-wrap items-center gap-2 text-sm text-text-1">
-                    <span className="break-words">{personName(grant.grantee)}</span>
-                    <Pill tone={active ? 'ok' : 'neutral'}>{STATUS_LABELS[grant.status] ?? grant.status}</Pill>
-                </p>
-                <p>{describeCoverage(grant.coverage)}. Approved by {personName(grant.approved_by)}.</p>
-                <p className="break-words">Reason: {grant.justification}{grant.case_number ? ` \u00b7 Case ${grant.case_number}` : ''}</p>
-                <p className="text-text-3">
-                    {active ? `Ends ${when(grant.expires_at)}` : `Ended ${when(grant.ended_at ?? grant.expires_at)}`}
-                    {grant.ended_by ? ` by ${grant.ended_by}` : ''}
-                    {grant.owner_notified ? ' \u00b7 People in the conversations were told' : ''}
-                </p>
+        <li className="space-y-1 text-xs text-text-2">
+            <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                    <p className="text-sm break-words text-text-1">{reader}</p>
+                    <p>{describeCoverage(grant.coverage)}{active ? `, ${accessTimeLeft(Date.parse(grant.expires_at ?? '')).text}` : ''}</p>
+                </div>
+                {active && grant.can_end ? <EndConversationAccess groupId={groupId} grant={grant} onEnded={onEnded} />
+                    : active ? null : <Pill>{ENDED_LABELS[grant.status] ?? grant.status}</Pill>}
             </div>
-            <EndConversationAccess groupId={groupId} grant={grant} onEnded={onEnded} />
+            <details>
+                <summary className="cursor-pointer text-text-3" aria-label={`Details of the access of ${reader}`}>Details</summary>
+                <div className="mt-1 space-y-0.5 break-words">
+                    <p>Reason: {grant.justification}</p>
+                    {grant.case_number ? <p>Case {grant.case_number}</p> : null}
+                    <p>Approved by {personName(grant.approved_by)}</p>
+                    <p>{active ? `Ends ${shortDate(grant.expires_at)}` : `Ended ${shortDate(grant.ended_at ?? grant.expires_at)}`}{grant.ended_by ? ` by ${grant.ended_by}` : ''}</p>
+                    {grant.owner_notified ? <p>People in the conversations were told</p> : null}
+                </div>
+            </details>
         </li>
     );
 }
 
-export function ConversationAccessPanel({ groupId, chosen, onClearChosen, onChanged }: {
+export function ConversationAccessPanel({ overview, onEnded, ...request }: {
     groupId: string;
+    overview: ConversationAccessOverview;
+    /** The request's heading, for a list that sends people to it. */
+    heading: Ref<HTMLHeadingElement>;
     chosen: readonly ChosenConversation[];
-    onClearChosen: () => void;
-    /** Access changed, so what this person can open may have too. */
-    onChanged: () => void;
+    /** Whether the request is for every conversation instead of the chosen ones. */
+    everything: boolean;
+    onEverything: (everything: boolean) => void;
+    onRemove: (id: string) => void;
+    onSent: () => void;
+    /** Access ended, so what people can open has changed. */
+    onEnded: () => void;
 }) {
-    const [overview, setOverview] = useState<ConversationAccessOverview | null>(null);
-    const [error, setError] = useState('');
-    const [attempt, setAttempt] = useState(0);
-    const [asking, setAsking] = useState<'chosen' | 'everything' | null>(null);
-    const reload = () => setAttempt((current) => current + 1);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        setError('');
-        void fetchConversationAccess(groupId, controller.signal)
-            .then((loaded) => { if (!controller.signal.aborted) setOverview(loaded); })
-            .catch((cause: unknown) => {
-                if (controller.signal.aborted) return;
-                setOverview(null);
-                setError(cause instanceof Error ? cause.message : 'Access to conversations could not be loaded.');
-            });
-        return () => controller.abort();
-    }, [groupId, attempt]);
-
-    if (error) return <SectionError message={error} action={<GlassButton size="sm" onClick={reload}>Try again</GlassButton>} />;
-    if (!overview) return null;
-
-    const ended = () => { reload(); onChanged(); };
+    const { groupId } = request;
     const active = overview.grants.filter((grant) => grant.status === 'active');
     const past = overview.grants.filter((grant) => grant.status !== 'active');
-    const limit = overview.options.max_conversations;
     return (
-        <GlassPanel elevation="flat" className="space-y-2 p-3" data-testid="conversation-access-panel">
-            <div className="flex flex-wrap items-center gap-2">
-                <h3 className="mr-auto flex items-center gap-2 text-sm font-medium text-text-1">
-                    <KeyRound size={15} aria-hidden="true" />Reading conversations
-                </h3>
-                {chosen.length ? <GlassButton size="sm" variant="ghost" onClick={onClearChosen}>Clear {chosen.length} chosen</GlassButton> : null}
-                <GlassButton size="sm" variant="subtle" aria-haspopup="dialog" disabled={!chosen.length || chosen.length > limit}
-                    onClick={() => setAsking('chosen')}>
-                    Ask to read chosen
-                </GlassButton>
-                <GlassButton size="sm" variant="ghost" aria-haspopup="dialog" onClick={() => setAsking('everything')}>Ask to read all</GlassButton>
-            </div>
-            <p className="text-xs text-text-3">
-                {chosen.length > limit ? `Choose at most ${limit} conversations for one request.`
-                    : 'Choose conversations below, then ask. Reading needs approval from a different person, and ends by itself.'}
-            </p>
+        <div data-testid="conversation-access-panel"
+            className="-m-1 min-w-0 space-y-3 p-1 @3xl:sticky @3xl:top-0 @3xl:max-h-[calc(100dvh-14rem)] @3xl:overflow-y-auto">
+            <RequestCard options={overview.options} {...request} />
             {overview.requests.length ? (
-                <section aria-label="Waiting for approval">
-                    <h4 className="text-xs font-medium text-text-2">Waiting for approval</h4>
-                    <ul>
-                        {overview.requests.map((entry) => (
-                            <li key={entry.id} className="flex flex-wrap items-start justify-between gap-2 border-t border-edge py-2 text-xs text-text-2">
-                                <div className="min-w-0">
-                                    <p className="break-words text-sm text-text-1">{entry.mine ? 'You' : entry.requested_by}</p>
-                                    <p>{entry.coverage_mode === 'workspace' ? `All ${entry.conversation_count}` : entry.conversation_count}
-                                        {entry.conversation_count === 1 ? ' conversation' : ' conversations'} for {entry.days} {entry.days === 1 ? 'day' : 'days'}</p>
-                                    <p className="break-words">Reason: {entry.reason}</p>
-                                    <p className="text-text-3">Expires {when(entry.expires_at)} if nobody decides</p>
-                                </div>
-                                <Link className="text-accent underline" to={`/approvals/group/${encodeURIComponent(entry.id)}?${new URLSearchParams({ group_id: groupId }).toString()}`}>
-                                    {entry.can_decide ? 'Review request' : 'Open request'}
-                                </Link>
-                            </li>
-                        ))}
+                <Card title="Waiting for approval">
+                    <ul className="mt-2 space-y-3">
+                        {overview.requests.map((entry) => <WaitingRow key={entry.id} groupId={groupId} request={entry} />)}
                     </ul>
-                </section>
+                </Card>
             ) : null}
-            {active.length ? (
-                <section aria-label="Who can read now">
-                    <h4 className="text-xs font-medium text-text-2">Who can read now</h4>
-                    <ul>{active.map((grant) => <AccessRow key={grant.id} groupId={groupId} grant={grant} onEnded={ended} />)}</ul>
-                </section>
-            ) : null}
-            {past.length ? (
-                <details className="text-xs text-text-2">
-                    <summary className="cursor-pointer text-text-3">Access that ended ({past.length})</summary>
-                    <ul className="mt-1">{past.map((grant) => <AccessRow key={grant.id} groupId={groupId} grant={grant} onEnded={ended} />)}</ul>
-                </details>
-            ) : null}
-            {asking ? (
-                <RequestDialog groupId={groupId} chosen={asking === 'chosen' ? chosen : null} options={overview.options}
-                    onClose={() => setAsking(null)}
-                    onSent={() => { if (asking === 'chosen') onClearChosen(); setAsking(null); reload(); }} />
-            ) : null}
-        </GlassPanel>
+            <Card title="Who can read">
+                {active.length ? (
+                    <ul className="mt-2 space-y-3" aria-label="Access now">
+                        {active.map((grant) => <AccessRow key={grant.id} groupId={groupId} grant={grant} onEnded={onEnded} />)}
+                    </ul>
+                ) : <p className="mt-1 text-xs text-text-3">Nobody has access now.</p>}
+                {past.length ? (
+                    <details className="mt-3 text-xs text-text-2">
+                        <summary className="cursor-pointer text-text-3">Access that ended ({past.length})</summary>
+                        <ul className="mt-2 space-y-3" aria-label="Access that ended">
+                            {past.map((grant) => <AccessRow key={grant.id} groupId={groupId} grant={grant} onEnded={onEnded} />)}
+                        </ul>
+                    </details>
+                ) : null}
+            </Card>
+        </div>
     );
 }

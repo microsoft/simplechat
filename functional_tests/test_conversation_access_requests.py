@@ -8,7 +8,8 @@ Implemented in: 1.0.366
 This test ensures that only a group's Owner or Admin can ask, that a different person approves under
 the setting that says who may, that a person whose own conversation is in the request neither sees nor
 decides it nor sees the access, that one approval gives one read-only grant, that people are told when
-the setting or the approver says so, that a request can't open more than it named, and that access can
+the setting or the approver says so and in the words the approver read, that a waiting request says
+which conversations it covers, that a request can't open more than it named, and that access can
 be ended by the people who may. The application modules and routes run offline in a new process with
 in-memory storage.
 """
@@ -176,10 +177,15 @@ ASKING = r'''
     waiting = {row["id"]: row for row in overview()["requests"]}[first]
     check((waiting["mine"], waiting["can_decide"], waiting["conversation_count"], waiting["days"], waiting["case_number"])
           == (True, False, 1, 30, "24-1"), str(waiting))
+    check(waiting["coverage"] == {"mode": "conversations", "conversation_ids": ["c1"], "as_of": None}, str(waiting["coverage"]))
     # "Everything listed" is dated by the server, whatever the browser sends.
     everything = asked(coverage={"mode": "workspace", "as_of": "2099-01-01T00:00:00+00:00"})
     metadata = approval_rows.read_item(everything, "case")["metadata"]
     check(metadata["coverage"]["as_of"] < ago(-1) and metadata["conversation_count"] == 3, str(metadata))
+    row = next(row for row in overview()["requests"] if row["id"] == everything)
+    check(row["coverage"] == {"mode": "workspace", "conversation_ids": [], "as_of": metadata["coverage"]["as_of"]}, str(row))
+    # Adam and Sam have conversations here; Ada and Uma only take part, so they are counted, not named.
+    check(metadata["people_to_tell"] == {"count": 4, "names": ["Adam", "Sam"]}, str(metadata["people_to_tell"]))
     check(ask().status_code == 409, "A second request for everything was stored.")
     print("ASKING_OK")
 '''
@@ -226,7 +232,9 @@ DECIDING = r'''
     # Approving gives one grant, for what was asked and no more. The approver left the box ticked.
     as_user("ada")
     detail = client.get(f"/api/approvals/{about_adam}?group_id=case").get_json()["conversation_access"]
+    offered = detail.pop("if_approved")
     check(detail == {"owner_notice": "approver_decides", "grant": None}, str(detail))
+    check(offered["days"] == 30 and ago(-29) < offered["expires_at"] < ago(-31), str(offered))
     approved = decide(about_adam)
     check(approved.status_code == 200 and approved.get_json()["execution_result"]["success"] is True, approved.get_data(as_text=True))
     check(decide(about_adam).status_code == 409 and len(grants.items) == 1, "One approval gave access twice.")
@@ -238,6 +246,9 @@ DECIDING = r'''
     check(record["user_id"] == "ada", str(record))
     notice = [row for row in notices("adam") if row["notification_type"] == "conversation_access_approved"]
     check(len(notice) == 1 and "Title c2" in notice[0]["message"] and "Olga" not in repr(notice), str(notice))
+    check(offered["notice"] == {"title": notice[0]["title"], "message": notice[0]["message"]}, "The approver read other words.")
+    decided = client.get(f"/api/approvals/{about_adam}?group_id=case").get_json()["conversation_access"]
+    check(decided["if_approved"] is None, "A decided request still says what approving it would do.")
 
     # Adam knows that someone may read, and still can't see who, or end it.
     path = f"{BASE}/grants/{grant['id']}/end"
@@ -295,6 +306,8 @@ CARRYING_OUT = r'''
     request_id = asked("c1")
     settings["conversation_access_max_days"] = 7
     as_user("adam")
+    offered = client.get(f"/api/approvals/{request_id}?group_id=case").get_json()["conversation_access"]["if_approved"]
+    check(offered["days"] == 7 and offered["expires_at"] < ago(-8), "The approver was not told about the lowered limit.")
     check(decide(request_id, prefix="/api/approvals").status_code == 200, "A lowered limit blocked the approval.")
     grant = grants.read_item(f"approval:{request_id}", "group:case")
     check(ago(-6) < grant["expires_at"] < ago(-8), grant["expires_at"])
