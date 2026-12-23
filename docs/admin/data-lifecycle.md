@@ -234,15 +234,20 @@ ones; existing ones stay legal and on hold.
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
 approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
-recorded in Activity Logs. Asking for access is not available in this version, so nobody can be
-given it yet. Turning this on already changes the notice on a group's page and in chat, which then
-says an owner or admin can read a conversation if a different person approves. See
+recorded in Activity Logs. Owners and Admins ask in the group's **Conversations** list, and the
+request is decided on the **Approvals** page within three days. A person whose own conversation is in
+a request is not shown it and can't decide it, even as an Owner, Admin or administrator. While this is
+on, the notice on a group's page and in chat says that an owner or admin can read a conversation if a
+different person approves. See
+[See which conversations used the group's documents]({{ '/guides/manage-group-workspaces/' | relative_url }}) and
 [Conversation Content Access](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/CONVERSATION_CONTENT_ACCESS.md).
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Approved access to group conversations | Lets approved Owners and Admins read conversations that used the group's documents. Turning it off stops all reading at once. | Off | `enable_workspace_conversation_access_requests`; needs the group list; capability toggle |
 | Longest access (days) | The most days one approval can last. Lowering it also shortens access already given. | 30 | `conversation_access_max_days`; 1 to 365 |
+| Who can approve | Another Owner or Admin of the group, a platform administrator, or either. When nobody in the group can approve, a platform administrator can. | Either | `conversation_access_second_approver`: `either`, `group` or `platform` |
+| Tell people their conversation can be read | Notifies everyone in the conversations when access is approved, without naming the reader. | The approver decides each time | `conversation_access_notify_owner`: `approver_decides`, `always` or `never` |
 | What approved readers see | The whole conversation, or only turns that used the group's documents. Documents from other workspaces are never named. | The whole conversation | `conversation_access_content_scope` |
 
 **Hash each document version and show every version** (`enable_document_version_hashes`, off by

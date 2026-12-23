@@ -21,6 +21,7 @@ import { AssistantMarkdown } from '../chat/AssistantMarkdown';
 import { MaskedSpan } from '../chat/MaskedSpan';
 import { ReadOnlyMessageProvider } from '../chat/readOnlyMessage';
 import { GlassButton, GlassPanel } from '../ui/primitives';
+import { EndConversationAccess } from './EndConversationAccess';
 import { Pill, SectionError, SectionSkeleton } from './primitives';
 
 // The longest delay a browser timer keeps; a longer one fires at once.
@@ -144,11 +145,13 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Until when, why and by whose approval. Where there is no room beside the messages it is above them, and the facts open on request. */
-function AccessPanel({ value, grant, now }: {
+function AccessPanel({ groupId, value, grant, now, onEnded }: {
+    groupId: string;
     value: GrantedConversation;
     /** What was approved, or undefined while it is loading or could not be. */
     grant: ConversationAccessGrant | undefined;
     now: number;
+    onEnded: () => void;
 }) {
     const [open, setOpen] = useState(false);
     const factsId = useId();
@@ -174,15 +177,18 @@ function AccessPanel({ value, grant, now }: {
                 {open ? 'Hide details' : 'Show details'}
                 <ChevronDown size={14} aria-hidden="true" className={clsx('transition-transform motion-reduce:transition-none', open && 'rotate-180')} />
             </GlassButton>
-            <dl id={factsId} className={clsx('space-y-3 @3xl:block', open ? 'block' : 'hidden')}>
-                <Fact label="Conversation of">{owner.display_name || owner.email || owner.id}</Fact>
-                <Fact label="Reason">{grant?.justification}</Fact>
-                <Fact label="Case">{grant?.case_number}</Fact>
-                <Fact label="Approved by">{grant ? personName(grant.approved_by) : null}</Fact>
-                <Fact label="Not shown to you">{withheld.length ? (
-                    <ul className="space-y-0.5 text-xs text-text-2">{withheld.map((entry) => <li key={entry}>{entry}</li>)}</ul>
-                ) : null}</Fact>
-            </dl>
+            <div id={factsId} className={clsx('space-y-4 @3xl:block', open ? 'block' : 'hidden')}>
+                <dl className="space-y-3">
+                    <Fact label="Conversation of">{owner.display_name || owner.email || owner.id}</Fact>
+                    <Fact label="Reason">{grant?.justification}</Fact>
+                    <Fact label="Case">{grant?.case_number}</Fact>
+                    <Fact label="Approved by">{grant ? personName(grant.approved_by) : null}</Fact>
+                    <Fact label="Not shown to you">{withheld.length ? (
+                        <ul className="space-y-0.5 text-xs text-text-2">{withheld.map((entry) => <li key={entry}>{entry}</li>)}</ul>
+                    ) : null}</Fact>
+                </dl>
+                {grant ? <EndConversationAccess own groupId={groupId} grant={grant} onEnded={onEnded} /> : null}
+            </div>
         </GlassPanel>
     );
 }
@@ -210,7 +216,7 @@ function Transcript({ groupId, value }: { groupId: string; value: GrantedConvers
     );
 }
 
-export function GrantedConversationViewer({ groupId, conversationId, title, grants, onClose, onRefused }: {
+export function GrantedConversationViewer({ groupId, conversationId, title, grants, onClose, onRefused, onEnded }: {
     groupId: string;
     conversationId: string;
     title: string;
@@ -219,6 +225,8 @@ export function GrantedConversationViewer({ groupId, conversationId, title, gran
     onClose: () => void;
     /** The server refused, so what this person can read may have changed. */
     onRefused: () => void;
+    /** The reader gave the access up, so there is nothing more to show here. */
+    onEnded: () => void;
 }) {
     const [value, setValue] = useState<GrantedConversation | null>(null);
     const [error, setError] = useState('');
@@ -284,7 +292,7 @@ export function GrantedConversationViewer({ groupId, conversationId, title, gran
                         onClick={() => setAttempt((current) => current + 1)}>Retry</GlassButton>} />
                 ) : value ? (
                     <div className="grid items-start gap-6 @3xl:grid-cols-[minmax(0,1fr)_17rem]">
-                        <AccessPanel value={value} now={now} grant={grants.find((grant) => grant.id === value.access.grant_id)} />
+                        <AccessPanel groupId={groupId} value={value} now={now} onEnded={onEnded} grant={grants.find((grant) => grant.id === value.access.grant_id)} />
                         <Transcript groupId={groupId} value={value} />
                     </div>
                 ) : <SectionSkeleton rows={5} />}

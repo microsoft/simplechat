@@ -1,5 +1,5 @@
 // test_v2_conversation_access_logic.mjs
-// Version: 1.0.419
+// Version: 1.0.420
 // Implemented in: 1.0.419
 // Reading a group's conversation with approval: where it is offered, which conversations a grant
 // opens and until when, how long is left, how sources that can't be named and content that isn't
@@ -10,7 +10,7 @@ import './test_support/tsResolve.mjs';
 
 const {
     accessTimeLeft, accessTimeUsed, describeWithheld, listOffersReading, listWithheld, maskedPlaces, personName,
-    readableUntil, shortDate, summarizeCitations,
+    readableUntil, shortDate, summarizeCitations, waitingRequest,
 } = await import(
     '../application/v2_ui/src/lib/conversationAccess.ts');
 const { chatConversationNotice, workspaceConversationNotice } = await import(
@@ -51,6 +51,15 @@ assert.equal(readableUntil([{ ...chosen, expires_at: null }], row, now), null);
 assert.equal(readableUntil([grant('other', {}, chosen.expires_at)], row, now), null);
 assert.equal(readableUntil([chosen], { ...row, conversation_state: 'deleted' }, now), null);
 assert.equal(readableUntil([chosen], { ...row, conversation_kind: 'workflow_run' }, now), null);
+
+// A person's own request marks what it covers. Someone else's doesn't stop them asking.
+const asked = (mine, coverage) => ({ id: 'r', mine, coverage: { conversation_ids: [], as_of: null, ...coverage } });
+const forOne = { mode: 'conversations', conversation_ids: ['c1'] };
+assert.equal(waitingRequest([asked(false, forOne), asked(true, forOne)], row)?.mine, true);
+assert.equal(waitingRequest([asked(false, forOne)], row), undefined);
+assert.equal(waitingRequest([asked(true, forOne)], { ...row, conversation_id: 'c2' }), undefined);
+assert.ok(waitingRequest([asked(true, { mode: 'workspace', as_of: '2026-12-11T00:00:00Z' })], row));
+assert.equal(waitingRequest([asked(true, { mode: 'workspace', as_of: '2026-12-09T00:00:00Z' })], row), undefined);
 
 // Sources that can't be named are counted, not listed one by one.
 const summary = summarizeCitations([

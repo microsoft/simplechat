@@ -6,9 +6,12 @@
 // this list to the activity log, so one search should be one record.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { BookOpen, Download, MessagesSquare } from 'lucide-react';
+import { BookOpen, Download, KeyRound, MessagesSquare } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { fetchReaderGrants, listOffersReading, readableUntil, type ConversationAccessGrant } from '../../lib/conversationAccess';
+import {
+    accessTimeLeft, canAskToRead, fetchConversationAccess, fetchReaderGrants, listOffersReading, readableUntil, waitingRequest,
+    type ConversationAccessGrant, type ConversationAccessOverview, type ConversationAccessRequest,
+} from '../../lib/conversationAccess';
 import { saveBlob } from '../../lib/endpoints';
 import {
     CONVERSATION_USAGE_STATE_LABELS, EMPTY_CONVERSATION_USAGE_FILTERS, conversationUsageDocumentOpens,
@@ -20,6 +23,7 @@ import { groupWorkspaceDocumentPath } from '../../lib/groupWorkspaceNavigation';
 import { publicWorkspaceDocumentPath } from '../../lib/publicWorkspaceNavigation';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { EmptyState, GlassButton, GlassPanel } from '../ui/primitives';
+import { ConversationAccessPanel } from './ConversationAccessPanel';
 import { GrantedConversationViewer } from './GrantedConversationViewer';
 import { Pill, SectionError, SectionSkeleton } from './primitives';
 
@@ -44,12 +48,68 @@ function openConversation(state: unknown, groupId: string): OpenConversation | n
         ? { groupId, conversationId: open.conversationId, title: open.title || 'Untitled conversation' } : null;
 }
 
-function UsageRow({ row, source, readUntil, onRead }: {
+/** What a row says about reading its conversation. */
+type RowAccess =
+    | { state: 'readable'; until: number }
+    | { state: 'waiting'; request: ConversationAccessRequest }
+    | { state: 'askable'; chosen: boolean }
+    | { state: 'included' }
+    | { state: 'unreadable' };
+
+function whyUnreadable(row: ConversationUsageRow): string {
+    if (row.conversation_kind === 'workflow_run') return "Can't be read: it is a workflow run";
+    return row.conversation_state === 'archived' ? "Can't be read: it was archived" : "Can't be read: it was deleted";
+}
+
+function RowReading({ row, groupId, access, onRead, onChoose }: {
+    row: ConversationUsageRow;
+    groupId: string;
+    access: RowAccess;
+    onRead: (row: ConversationUsageRow) => void;
+    onChoose: (row: ConversationUsageRow, chosen: boolean) => void;
+}) {
+    const title = row.conversation_title || 'Untitled conversation';
+    const left = access.state === 'readable' ? accessTimeLeft(access.until) : null;
+    return (
+        <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs text-text-3">
+            {access.state === 'readable' && left ? (
+                <>
+                    <GlassButton size="sm" variant="subtle" data-read-conversation={row.conversation_id}
+                        aria-label={`Read ${title}`} onClick={() => onRead(row)}>
+                        <BookOpen size={14} aria-hidden="true" />Read
+                    </GlassButton>
+                    <span title={`Your approved access ends ${new Date(access.until).toLocaleString()}`}>
+                        <Pill tone={left.soon ? 'warn' : 'ok'}>{left.text}</Pill>
+                    </span>
+                </>
+            ) : null}
+            {access.state === 'waiting' ? (
+                <>
+                    <Pill tone="accent">Waiting for approval</Pill>
+                    <Link className="text-accent underline" to={`/approvals/group/${encodeURIComponent(access.request.id)}?${new URLSearchParams({ group_id: groupId }).toString()}`}>
+                        Open request
+                    </Link>
+                </>
+            ) : null}
+            {access.state === 'askable' ? (
+                <GlassButton size="sm" variant={access.chosen ? 'primary' : 'subtle'} aria-pressed={access.chosen}
+                    aria-label={`Ask to read ${title}`} onClick={() => onChoose(row, !access.chosen)}>
+                    <KeyRound size={14} aria-hidden="true" />{access.chosen ? 'In your request' : 'Ask to read'}
+                </GlassButton>
+            ) : null}
+            {access.state === 'included' ? <Pill tone="accent">In your request</Pill> : null}
+            {access.state === 'unreadable' ? <span>{whyUnreadable(row)}</span> : null}
+        </div>
+    );
+}
+
+function UsageRow({ row, source, access, onRead, onChoose }: {
     row: ConversationUsageRow;
     source: ConversationUsageSource;
-    /** When this person's approved access to it ends, or null when they have none. */
-    readUntil: number | null;
+    /** Null where reading isn't offered, or while what can be read is still loading. */
+    access: RowAccess | null;
     onRead: (row: ConversationUsageRow) => void;
+    onChoose: (row: ConversationUsageRow, chosen: boolean) => void;
 }) {
     const [expanded, setExpanded] = useState(false);
     const shown = expanded ? row.documents : row.documents.slice(0, DOCUMENTS_SHOWN);
@@ -103,15 +163,7 @@ function UsageRow({ row, source, readUntil, onRead }: {
                     </button>
                 ) : null}
             </div>
-            {readUntil ? (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-text-3">
-                    <GlassButton size="sm" variant="subtle" data-read-conversation={row.conversation_id}
-                        aria-label={`Read ${row.conversation_title || 'Untitled conversation'}`} onClick={() => onRead(row)}>
-                        <BookOpen size={14} aria-hidden="true" />Read
-                    </GlassButton>
-                    <span>Your approved access ends {new Date(readUntil).toLocaleString()}</span>
-                </div>
-            ) : null}
+            {access ? <RowReading row={row} groupId={source.scopeId} access={access} onRead={onRead} onChoose={onChoose} /> : null}
         </GlassPanel>
     );
 }
@@ -131,6 +183,12 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
     const [grants, setGrants] = useState<ConversationAccessGrant[]>([]);
     const [grantsError, setGrantsError] = useState('');
     const [grantsAttempt, setGrantsAttempt] = useState(0);
+    const [overview, setOverview] = useState<ConversationAccessOverview | null>(null);
+    const [overviewError, setOverviewError] = useState('');
+    // Kept across pages and filters, so a request can be put together from several searches.
+    const [chosen, setChosen] = useState<ReadonlyMap<string, string>>(new Map());
+    const [everything, setEverything] = useState(false);
+    const request = useRef<HTMLHeadingElement>(null);
     const offersReading = useBootstrapStore((state) => (
         listOffersReading(state.data?.features, { scopeType, scopeId, controlCenter })));
     const location = useLocation();
@@ -142,6 +200,12 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
     const read = (row: ConversationUsageRow) => navigate(`${location.pathname}${location.search}`, {
         state: { readConversation: { groupId: scopeId, conversationId: row.conversation_id, title: row.conversation_title } },
     });
+    const choose = useCallback((id: string, title: string | null) => setChosen((current) => {
+        const next = new Map(current);
+        if (title === null) next.delete(id);
+        else next.set(id, title);
+        return next;
+    }), []);
     const refreshGrants = useCallback(() => setGrantsAttempt((current) => current + 1), []);
 
     useEffect(() => {
@@ -158,6 +222,26 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [scopeType, scopeId, controlCenter, query]);
+
+    useEffect(() => {
+        setChosen(new Map());
+        setEverything(false);
+        setOverview(null);
+    }, [scopeId, offersReading]);
+
+    useEffect(() => {
+        setOverviewError('');
+        if (!offersReading) return undefined;
+        const controller = new AbortController();
+        void fetchConversationAccess(scopeId, controller.signal)
+            .then((loaded) => { if (!controller.signal.aborted) setOverview(loaded); })
+            .catch((cause: unknown) => {
+                if (controller.signal.aborted) return;
+                setOverview(null);
+                setOverviewError(cause instanceof Error ? cause.message : 'Access to conversations could not be loaded.');
+            });
+        return () => controller.abort();
+    }, [offersReading, scopeId, grantsAttempt]);
 
     useEffect(() => {
         setGrantsError('');
@@ -185,6 +269,16 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
         }
         lastRead.current = readingId;
     }, [readingId]);
+
+    const accessTo = (row: ConversationUsageRow): RowAccess | null => {
+        const until = readableUntil(grants, row);
+        if (until) return { state: 'readable', until };
+        if (!overview) return null;
+        if (!canAskToRead(row)) return { state: 'unreadable' };
+        const waiting = waitingRequest(overview.requests, row);
+        if (waiting) return { state: 'waiting', request: waiting };
+        return everything ? { state: 'included' } : { state: 'askable', chosen: chosen.has(row.conversation_id) };
+    };
 
     const source: ConversationUsageSource = { scopeType, scopeId, controlCenter };
     const filtered = Object.values(query.filters).some(Boolean);
@@ -218,10 +312,18 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
             <GrantedConversationViewer
                 key={reading.conversationId} groupId={scopeId} conversationId={reading.conversationId} title={reading.title}
                 grants={grants} onClose={() => navigate(-1)} onRefused={refreshGrants}
+                onEnded={() => {
+                    // Its Read button goes, so the list itself takes the focus.
+                    lastRead.current = 'ended';
+                    refreshGrants();
+                    navigate(-1);
+                }}
             />
         ) : null}
         {/* Kept while a conversation is open: reading the list again would be another record. */}
-        <div ref={list} tabIndex={-1} hidden={Boolean(reading)} className="space-y-3 outline-none" data-testid="conversation-usage-list">
+        <div ref={list} tabIndex={-1} hidden={Boolean(reading)} className="@container outline-none" data-testid="conversation-usage-list">
+        <div className={offersReading ? 'grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_18rem]' : undefined}>
+        <div className="min-w-0 space-y-3">
             <form onSubmit={apply} className="flex flex-wrap items-end gap-2" aria-label="Filter conversations">
                 <label className="grid min-w-40 flex-1 gap-1 text-xs text-text-3">Title contains
                     <input className={FIELD} value={draft.search} maxLength={200}
@@ -274,7 +376,8 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                     <ul className="space-y-2">
                         {result.conversations.map((row) => (
                             <li key={row.conversation_id}>
-                                <UsageRow row={row} source={source} onRead={read} readUntil={readableUntil(grants, row)} />
+                                <UsageRow row={row} source={source} access={accessTo(row)} onRead={read}
+                                    onChoose={(entry, add) => choose(entry.conversation_id, add ? entry.conversation_title || 'Untitled conversation' : null)} />
                             </li>
                         ))}
                     </ul>
@@ -289,6 +392,28 @@ export function ConversationUsageList({ scopeType, scopeId, controlCenter = fals
                     ) : null}
                 </>
             )}
+            {chosen.size && !everything ? (
+                // Where the request is below the list, a way to it from any row.
+                <div className="sticky bottom-3 flex justify-center @3xl:hidden">
+                    <GlassButton variant="primary" className="shadow-lg" onClick={() => {
+                        request.current?.scrollIntoView({ block: 'start' });
+                        request.current?.focus({ preventScroll: true });
+                    }}>
+                        <KeyRound size={15} aria-hidden="true" />Finish your request ({chosen.size})
+                    </GlassButton>
+                </div>
+            ) : null}
+        </div>
+        {offersReading && overviewError ? (
+            <SectionError message={overviewError} action={<GlassButton size="sm" onClick={refreshGrants}>Try again</GlassButton>} />
+        ) : offersReading && overview ? (
+            <ConversationAccessPanel
+                key={scopeId} groupId={scopeId} overview={overview} heading={request} everything={everything} onEverything={setEverything}
+                chosen={[...chosen].map(([id, title]) => ({ id, title }))} onRemove={(id) => choose(id, null)}
+                onSent={() => { setChosen(new Map()); setEverything(false); refreshGrants(); }} onEnded={refreshGrants}
+            />
+        ) : null}
+        </div>
         </div>
         </>
     );

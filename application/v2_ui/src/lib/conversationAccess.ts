@@ -1,8 +1,9 @@
 // conversationAccess.ts
-// Reading a group's conversation through an approved grant.
+// Asking to read a group's conversations, and reading one through an approved grant.
 //
 // The server decides every read and records each one, so the grants fetched here only choose
-// where the list offers a Read button. Nothing here can change a conversation.
+// where the list offers a Read button. Nothing here can change a conversation, and a request gives
+// no access until a different person approves it.
 
 import { api } from './apiClient';
 import { conversationReadingEnabled, type ConversationUsageRow, type ConversationUsageSource } from './conversationUsage';
@@ -11,9 +12,13 @@ type Features = Record<string, unknown> | null | undefined;
 
 export interface AccessPerson { user_id: string; display_name: string; email: string }
 
+/** What a request asks for, or a grant opens. */
+export interface AccessCoverage { mode: string; conversation_ids: string[]; as_of: string | null }
+
 export interface ConversationAccessGrant {
     id: string;
-    coverage: { mode: string; conversation_ids: string[]; as_of: string | null };
+    coverage: AccessCoverage;
+    grantee: AccessPerson;
     approved_by: AccessPerson;
     justification: string;
     case_number: string;
@@ -63,12 +68,67 @@ export function listOffersReading(features: Features, source: ConversationUsageS
     return source.scopeType === 'group' && !source.controlCenter && conversationReadingEnabled(features);
 }
 
+/** One person's access, past or present, as the group's page and the Approvals page list it. */
+export interface ConversationAccessRecord extends ConversationAccessGrant {
+    status: 'active' | 'expired' | 'revoked' | 'ended' | string;
+    ended_at: string | null;
+    ended_by: string | null;
+    owner_notified: boolean;
+    can_end: boolean;
+}
+
+export interface ConversationAccessRequest {
+    id: string; reason: string; requested_by: string; mine: boolean; coverage: AccessCoverage;
+    conversation_count: number; days: number; case_number: string; created_at: string | null;
+    expires_at: string | null; can_decide: boolean;
+}
+
+export interface ConversationAccessOverview {
+    options: { days: number[]; max_conversations: number };
+    requests: ConversationAccessRequest[];
+    grants: ConversationAccessRecord[];
+}
+
 function accessPath(groupId: string): string {
     return `/api/workspaces/group/${encodeURIComponent(groupId)}/conversation-access`;
 }
 
 export async function fetchReaderGrants(groupId: string, signal?: AbortSignal): Promise<ConversationAccessGrant[]> {
     return (await api.get<{ grants: ConversationAccessGrant[] }>(`${accessPath(groupId)}/grants`, signal)).grants;
+}
+
+export function fetchConversationAccess(groupId: string, signal?: AbortSignal): Promise<ConversationAccessOverview> {
+    return api.get<ConversationAccessOverview>(accessPath(groupId), signal);
+}
+
+/** Ask to read the chosen conversations, or with null every one that used the group's documents. */
+export function requestConversationAccess(groupId: string, ask: {
+    conversationIds: string[] | null; justification: string; caseNumber: string; days: number;
+}): Promise<unknown> {
+    return api.post(`${accessPath(groupId)}/requests`, {
+        coverage: ask.conversationIds
+            ? { mode: 'conversations', conversation_ids: ask.conversationIds } : { mode: 'workspace' },
+        justification: ask.justification.trim(), case_number: ask.caseNumber.trim(), days: ask.days,
+    });
+}
+
+export function endConversationAccess(groupId: string, grantId: string): Promise<unknown> {
+    return api.post(`${accessPath(groupId)}/grants/${encodeURIComponent(grantId)}/end`, {});
+}
+
+export function personName(person: AccessPerson): string {
+    return person.display_name || person.email || person.user_id || 'Unknown person';
+}
+
+export function describeCoverage(coverage: AccessCoverage): string {
+    if (coverage.mode === 'workspace') return `Every conversation listed up to ${new Date(coverage.as_of ?? '').toLocaleString()}`;
+    const total = coverage.conversation_ids.length;
+    return total === 1 ? '1 conversation' : `${total} conversations`;
+}
+
+/** Whether a conversation can be asked about: it still exists and holds messages. */
+export function canAskToRead(row: ConversationUsageRow): boolean {
+    return row.conversation_state === 'active' && row.conversation_kind !== 'workflow_run';
 }
 
 export function fetchGrantedConversation(
@@ -79,24 +139,27 @@ export function fetchGrantedConversation(
     );
 }
 
-function covers(grant: ConversationAccessGrant, row: ConversationUsageRow): boolean {
-    if (grant.coverage.mode === 'conversations') return grant.coverage.conversation_ids.includes(row.conversation_id);
-    return grant.coverage.mode === 'workspace'
-        && Date.parse(row.first_used_at ?? '') <= Date.parse(grant.coverage.as_of ?? '');
+function covers({ coverage }: { coverage: AccessCoverage }, row: ConversationUsageRow): boolean {
+    if (coverage.mode === 'conversations') return coverage.conversation_ids.includes(row.conversation_id);
+    return coverage.mode === 'workspace'
+        && Date.parse(row.first_used_at ?? '') <= Date.parse(coverage.as_of ?? '');
+}
+
+/** This person's own request that waits and covers the conversation. Someone else's doesn't stop them asking. */
+export function waitingRequest(
+    requests: readonly ConversationAccessRequest[], row: ConversationUsageRow,
+): ConversationAccessRequest | undefined {
+    return requests.find((request) => request.mine && covers(request, row));
 }
 
 /** When this person's access to the conversation ends, or null when they can't read it. */
 export function readableUntil(
     grants: readonly ConversationAccessGrant[], row: ConversationUsageRow, now: number = Date.now(),
 ): number | null {
-    if (row.conversation_state !== 'active' || row.conversation_kind === 'workflow_run') return null;
+    if (!canAskToRead(row)) return null;
     const ends = grants.filter((grant) => covers(grant, row))
         .map((grant) => Date.parse(grant.expires_at ?? '')).filter((end) => end > now);
     return ends.length ? Math.max(...ends) : null;
-}
-
-export function personName(person: AccessPerson): string {
-    return person.display_name || person.email || person.user_id || 'Unknown person';
 }
 
 const HOUR_MS = 3_600_000;

@@ -1,7 +1,7 @@
 # test_v2_conversation_access_viewer.py
 """
 Browser test for reading a group's conversation through approved access.
-Version: 1.0.419
+Version: 1.0.420
 Implemented in: 1.0.419
 
 This test ensures that Read is offered only on conversations the person has approval for, that
@@ -114,6 +114,9 @@ class AccessFixture(UsageFixture):
         path = urlsplit(route.request.url).path
         if not path.startswith(BASE):
             super()._route(route)
+            return
+        if path == BASE:
+            route.fulfill(json={"options": {"days": [7, 30], "max_conversations": 200}, "requests": [], "grants": []})
             return
         self.access_calls.append((route.request.method, path.removeprefix(BASE)))
         if path.endswith("/grants"):
