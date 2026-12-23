@@ -100,7 +100,9 @@ from content_screening.contracts import (
     ScreeningValidationError,
     Subject,
     normalize_identifier,
+    ScreeningUnavailableError,
     public_screening_summary,
+    screening_active,
     subject_from_document,
 )
 from content_screening.permissions import (
@@ -321,6 +323,20 @@ def _safe_job(job):
 def register_route_backend_content_screening(bp):
     bp.before_request(user_required_blueprint())
 
+    @bp.before_request
+    def content_screening_withheld():
+        # Withheld from 1.0: every screening API answers "not available" without
+        # reading screening's storage.
+        if screening_active() or not request.path.startswith("/api/content-screening/"):
+            return None
+        response = jsonify({
+            "error": "Content Screening is not available in this release.",
+            "code": ScreeningUnavailableError.code,
+        })
+        response.status_code = 404
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
     @bp.after_request
     def screening_private_response(response):
         response.headers["Cache-Control"] = "private, no-store"
@@ -455,7 +471,7 @@ def register_route_backend_content_screening(bp):
     @login_required
     @user_required
     def content_screening_start_scan():
-        from content_screening.jobs import create_scan_job
+        from content_screening.document_scans import create_scan_job
 
         value = _body({"scope_type", "scope_id", "document_ids", "all_workspaces"})
         selection = _selection(value)
@@ -516,7 +532,7 @@ def register_route_backend_content_screening(bp):
     @login_required
     @user_required
     def content_screening_scan_action(job_id):
-        from content_screening.jobs import request_scan_job_action
+        from content_screening.document_scans import request_scan_job_action
 
         value = _body({"action"}, {"action"})
         if not isinstance(value["action"], str) or value["action"] not in JOB_ACTIONS:
@@ -599,8 +615,10 @@ def register_route_backend_content_screening(bp):
     @login_required
     @user_required
     def content_screening_remediate(scan_id):
+        from content_screening.document_scans import remediate_review
+
         value = _body({"etag", "edits"}, {"etag", "edits"})
-        return jsonify(reviews.remediate_review(
+        return jsonify(remediate_review(
             scan_id, _actor_id(), value["etag"], value["edits"], repository=_repository(),
         )), 202
 
@@ -609,8 +627,10 @@ def register_route_backend_content_screening(bp):
     @login_required
     @user_required
     def content_screening_decision(scan_id):
+        from content_screening.document_scans import decide_review
+
         value = _body({"etag", "action", "reason", "acknowledge_flags"}, {"etag", "action", "reason"})
-        return jsonify(reviews.decide_review(
+        return jsonify(decide_review(
             scan_id, _actor_id(), value["etag"], value["action"], value["reason"],
             acknowledge_flags=value.get("acknowledge_flags", False), repository=_repository(),
         ))

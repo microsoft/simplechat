@@ -2,7 +2,7 @@
 # test_orchestration_action_chart_delivery.py
 """
 Functional test for orchestration charts that an action draws reaching the user.
-Version: 0.261.341
+Version: 1.0.189
 Implemented in: 0.261.293
 Carried charts satisfy compose visual correction checks in: 0.261.341
 
@@ -34,6 +34,7 @@ import pytest
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import compose_step, input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 IMPLEMENTED_IN = "0.261.293"
@@ -126,6 +127,7 @@ def _normalize(harness, raw, *, strict=False):
         available_capability_ids=AVAILABLE, actions=[ACTION],
         deliverable_availability=_availability(harness) if strict else None,
         composition_profiles=harness.service_bindings.composition_profiles(),
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -183,6 +185,9 @@ def _enable_action(harness, monkeypatch, *, with_chart=True):
             "content_scope": "reported_external_content", "evidence": [],
             "notes": result["notes"], "citations": result["citations"], "limitations": [],
         }
+        if result.get("operation_receipts"):
+            # As functions_orchestration_result_runtime.retain_gather_result keeps them.
+            prepared["operation_receipts"] = result["operation_receipts"]
         return context.result_service.persist_task_result(
             producer=context.result_producer(step), role="gather", status="complete",
             outputs=[results.NamedOutput("prepared", "structured-v1", prepared, complete)],
@@ -547,11 +552,14 @@ def test_visual_delivery_reports_charts_and_diagrams_meant_for_the_answer():
 
     states, redraw = module.visual_delivery(plan, statuses, "Text only.", {})
     assert states == [
-        {"id": "battery_chart", "state": "not_delivered",
+        {"id": "battery_chart", "state": "not_delivered", "reason": "chart_not_created",
          "message": "The chart could not be created from the retrieved data."},
-        {"id": "flow", "state": "not_delivered", "message": "The answer did not include it."},
+        {"id": "flow", "state": "not_delivered", "reason": "not_in_answer",
+         "message": "The answer did not include it."},
     ]
-    assert redraw == ["retrieve", "answer"]
+    # The answer step was told in place which diagram it owed; only the gather step's chart is
+    # drawn again (from 1.0.189).
+    assert redraw == ["retrieve"]
 
     states, redraw = module.visual_delivery(plan, {"retrieve": "failed", "answer": "skipped"}, "", {})
     assert {state["message"] for state in states} == {"The step that makes it did not finish."}

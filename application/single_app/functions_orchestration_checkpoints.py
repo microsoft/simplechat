@@ -24,10 +24,10 @@ from azure.core import MatchConditions
 from azure.cosmos import exceptions
 
 from functions_control_center_dashboard import CONTROL_CENTER_ACTION_TYPE
-from functions_orchestration_invocation_capture import OrchestrationInvocationControlError
-from functions_orchestration_schema import build_failure, step_input_specs
+from functions_orchestration_checkpoint_errors import CheckpointError
+from functions_orchestration_schema import step_input_specs
 from functions_orchestration_registry import (
-    COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
+    COMPOSE_RUN_RESULT_ARGUMENT, COMPOSE_WORKFLOWS_ARGUMENT, build_planner_capability_projection, get_capability,
 )
 from functions_orchestration_result_contracts import (
     ProducerIdentity, ResultContractError, ResultRef, TaskResult, canonical_bytes, digest as validate_result_digest,
@@ -64,18 +64,6 @@ INPUT_FIELDS = (
 # Must equal functions_orchestration_native_results.LOWERING_MAX_CALLS. It bounds what one
 # saved state may hold; how many calls a step's author gets is the turn's budget (0.261.514).
 LOWERING_STATE_MAX_CALLS = 24
-
-
-class CheckpointError(OrchestrationInvocationControlError):
-    def __init__(
-        self, code='checkpoint_unavailable', *, rule=None, stage=None, producer_capability_id=None,
-    ):
-        self.failure = build_failure(code)
-        self.code = self.failure['code']
-        self.validation_rule = rule
-        self.stage = stage
-        self.producer_capability_id = producer_capability_id
-        super().__init__(self.failure['message'])
 
 
 def _check_json(value, depth=0):
@@ -196,7 +184,8 @@ def effective_plan(plan):
             'plan_contract_version': 2,
             **{key: deepcopy(step.get(key)) for key in ('role', 'inputs', 'outputs')},
             # What a step delivers shapes its work, such as an answer written as a file.
-            **{key: deepcopy(step[key]) for key in ('delivers', 'deliverable_context') if key in step},
+            # Where its person fields come from shapes it too (from 1.0.268; absent before).
+            **{key: deepcopy(step[key]) for key in ('delivers', 'deliverable_context', 'person_fields') if key in step},
         }
         for step in plan.get('steps') or []
     ]
@@ -302,6 +291,28 @@ def context_binding_parts(context, plan, settings):
     }
 
 
+# The per-plan count each capability had when step fingerprints were recorded. A count is a plan
+# rule, not an input of the step, and 1.0.208 and 1.0.209 removed it from every capability that
+# only reads, searches, inspects, calculates or merges; the fingerprint keeps these recorded
+# values, so a checkpoint saved before still matches its step after the upgrade.
+CHECKPOINT_RECORDED_MAX_PER_PLAN = {
+    'document_inspect': 4,
+    'document_search': 3,
+    'document_analyze': 2,
+    'document_compare': 1,
+    'tabular_analyze': 2,
+    'tabular_inspect': 2,
+    'tabular_merge': 2,
+    'document_merge': 2,
+    'web_search': 2,
+    'url_fetch': 1,
+    'deep_research': 1,
+    'workflow_results': 2,
+    'conversation_search': 2,
+    'conversation_read': 2,
+}
+
+
 def _legacy_tabular_capability_inputs(schema):
     """Project new preparation-only schema members out of a legacy saved step."""
     projected = deepcopy(schema)
@@ -371,14 +382,14 @@ def _legacy_compose_capability_inputs(schema):
     return projected
 
 
-def _compose_inputs_without_workflows(schema):
-    """Compose's argument contract without "workflows", for a step that names no saved workflow.
+def _compose_inputs_without(schema, argument):
+    """Compose's argument contract without ``argument``, for a step that does not use it.
 
-    The argument is from 1.0.97. Leaving it out keeps the fingerprint of a compose step saved by
+    "workflows" is from 1.0.97 and "saved_run_result" from 1.0.331. Leaving one out keeps the fingerprint of a compose step saved by
     an earlier version, so a run that waits across the upgrade still resumes.
     """
     projected = deepcopy(schema)
-    (projected.get('properties') or {}).pop(COMPOSE_WORKFLOWS_ARGUMENT, None)
+    (projected.get('properties') or {}).pop(argument, None)
     return projected
 
 
@@ -412,6 +423,8 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
     capability_binding = {
         **build_planner_capability_projection([capability])[0], 'adapter': capability['adapter'],
     }
+    if step['capability_id'] in CHECKPOINT_RECORDED_MAX_PER_PLAN:
+        capability_binding['max_per_plan'] = CHECKPOINT_RECORDED_MAX_PER_PLAN[step['capability_id']]
     if (
         step['capability_id'] == 'tabular_analyze'
         and arguments.get('native_operation') != 'prepare'
@@ -448,8 +461,9 @@ def step_input_fingerprint(step, context, binding, *, settings=None):
         capability_binding['inputs'] = _legacy_compose_capability_inputs(
             capability_binding.get('inputs'),
         )
-    if step['capability_id'] == 'compose' and COMPOSE_WORKFLOWS_ARGUMENT not in arguments:
-        capability_binding['inputs'] = _compose_inputs_without_workflows(capability_binding.get('inputs'))
+    for argument in (COMPOSE_WORKFLOWS_ARGUMENT, COMPOSE_RUN_RESULT_ARGUMENT):
+        if step['capability_id'] == 'compose' and argument not in arguments:
+            capability_binding['inputs'] = _compose_inputs_without(capability_binding.get('inputs'), argument)
     return fingerprint({
         'plan_contract_version': 2,
         'step': effective_plan({'planner_contract_version': 2, 'steps': [step]})[0],
@@ -617,7 +631,7 @@ def restore_context(context, payload):
 class CheckpointStore:
     def __init__(
         self, container, *, run_id, user_id, conversation_id, turn_id, authorize,
-        token=None, claim_id=None, plan_contract_version=2, prior_run_id=None,
+        token=None, claim_id=None, plan_contract_version=2, prior_run_id=None, authorize_write=None,
     ):
         if type(plan_contract_version) is not int or plan_contract_version != 2:
             raise CheckpointError('checkpoint_invalid')
@@ -630,12 +644,17 @@ class CheckpointStore:
             'turn_id': turn_id, 'schema_version': CHECKPOINT_VERSION,
         }
         self.authorize = authorize
+        # The check before a write (from 1.0.165). An attempt's ``authorize`` may accept a
+        # confirmation of the last second (``ExecutionLease.confirmed``); a write is checked by
+        # a read made now (``ExecutionLease.read``). Without one, writes use ``authorize``.
+        self.authorize_write = authorize if authorize_write is None else authorize_write
         self.token = token
         self.claim_id = claim_id
         self._storage_error_code = 'checkpoint_storage_unavailable'
 
-    def _authorized(self):
-        if not callable(self.authorize) or self.authorize() is False:
+    def _authorized(self, *, writable=False):
+        authorize = self.authorize_write if writable else self.authorize
+        if not callable(authorize) or authorize() is False:
             raise CheckpointError('context_unavailable')
 
     def _verify(self, document):
@@ -655,7 +674,7 @@ class CheckpointStore:
             raise CheckpointError(self._storage_error_code) from exc
 
     def initialize(self):
-        self._authorized()
+        self._authorized(writable=True)
         if not self.token:
             raise CheckpointError('ownership_lost')
         document = {
@@ -680,7 +699,7 @@ class CheckpointStore:
         if not self.token or not self.claim_id:
             raise CheckpointError('ownership_lost')
         for _ in range(8):
-            self._authorized()
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if guard.get('deleted') or guard.get('token') != self.token:
                 raise CheckpointError('ownership_lost')
@@ -702,11 +721,13 @@ class CheckpointStore:
         raise CheckpointError('ownership_lost')
 
     def _write(self, document, *, immutable=True):
-        self._authorized()
         document = {**document, **self.identity}
         if len(json_bytes(document)) > MAX_DOCUMENT_BYTES:
             raise CheckpointError('checkpoint_invalid')
         for _ in range(8):
+            # Each attempt at the batch is a write, so each is checked on a read made now: the
+            # lifecycle's etag guards the checkpoint, not the conversation's access.
+            self._authorized(writable=True)
             guard = self._read(LIFECYCLE_ID)
             if (
                 guard.get('deleted') or guard.get('token') != self.token or not self.token
@@ -904,6 +925,7 @@ class CheckpointStore:
                 'version', 'phase', 'calls_used', 'completion_contract_version',
                 'program', 'program_sha256', 'completion_confirmed', 'last_failure',
                 'token_usage', 'findings', 'finding_repeated', 'reply_tokens', 'told',
+                'statement_at_review',
             }
             # The ledger of findings given to the author (one more than the calls when a
             # previous attempt's finding was carried in), whether the last one was a repeat,
@@ -932,6 +954,16 @@ class CheckpointStore:
             or not (
                 'reply_tokens' not in state
                 or type(state['reply_tokens']) is int and state['reply_tokens'] > 0
+            )
+            # The statement an author answered its result's review with, where that reply
+            # kept the result (from 1.0.229): its kind, the name and the reason, each bounded.
+            or not (
+                'statement_at_review' not in state
+                or type(state['statement_at_review']) is dict
+                and not set(state['statement_at_review']) - {'kind', 'name', 'reason'}
+                and all(type(value) is str for value in state['statement_at_review'].values())
+                and len(state['statement_at_review'].get('name', '')) <= 200
+                and len(state['statement_at_review'].get('reason', '')) <= 800
             )
         ):
             raise CheckpointError('checkpoint_invalid')
@@ -1101,7 +1133,7 @@ class CheckpointStore:
     def fence(self, *, deleted=False, allow_missing=False):
         """Revoke the partition writer before recovery publication or cleanup."""
         for _ in range(8):
-            self._authorized()
+            self._authorized(writable=True)
             try:
                 guard = self._verify(self.container.read_item(
                     item=LIFECYCLE_ID, partition_key=self.identity['run_id'],

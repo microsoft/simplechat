@@ -20,12 +20,14 @@ import {
     TTS_SPEED_MAX,
     TTS_SPEED_MIN,
     TTS_SPEED_STEP,
+    normalizeTtsQuality,
     normalizeTtsSpeed,
     speak,
     stopSpeech,
     useSpeechState,
 } from '../../lib/speechPlayback';
 import type { UserSettings } from '../../lib/userSettings';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { toast } from '../../stores/toastStore';
 import { Toggle } from '../ui/primitives';
 import { SettingsCard } from './SettingsCard';
@@ -160,6 +162,8 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
 
     const voice = String(settings.ttsVoice ?? '');
     const speed = normalizeTtsSpeed(settings.ttsSpeed);
+    const quality = normalizeTtsQuality(settings.ttsQuality);
+    const qualityAvailable = useBootstrapStore((state) => state.data?.capabilities?.spoken_replies?.supports_quality !== false);
     const autoplay = settings.ttsAutoplay === true;
 
     useEffect(() => {
@@ -197,7 +201,7 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
             stopSpeech();
             return;
         }
-        void speak(PREVIEW_KEY, PREVIEW_TEXT, { voice: voice || undefined, speed }).catch((error: unknown) => {
+        void speak(PREVIEW_KEY, PREVIEW_TEXT, { voice: voice || undefined, speed, quality }).catch((error: unknown) => {
             toast.error(error instanceof Error ? error.message : 'The sample could not be played.');
         });
     };
@@ -233,6 +237,21 @@ export function SpokenRepliesCard({ settings, update }: { settings: UserSettings
                     </select>
                     {voicesWarning && <span className="mt-1 block text-xs text-text-3">{voicesWarning}</span>}
                 </label>
+
+                {qualityAvailable ? <label className="block">
+                    <span className="block text-sm font-medium text-text-1">Quality</span>
+                    <select
+                        value={quality}
+                        onChange={(event) => update({ ttsQuality: normalizeTtsQuality(event.target.value) })}
+                        className={SELECT_CLASS}
+                    >
+                        <option value="hd">HD: most natural</option>
+                        <option value="sd">SD: starts faster</option>
+                    </select>
+                    <span className="mt-1 block text-xs text-text-3">
+                        Reads the chosen voice at this quality when the speech service offers it.
+                    </span>
+                </label> : null}
 
                 <label className="block">
                     <span className="block text-sm font-medium text-text-1">

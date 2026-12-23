@@ -1,12 +1,18 @@
 # test_content_screening_empty_policy.py
 """
 Functional tests for enabled-empty Content Screening configuration.
-Version: 0.261.127
+Version: 1.0.309
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.114
 
 Exercise real policy persistence and shared settings writes behind isolated
 Cosmos, Blob, and authenticated route fixtures. No deployed services are used.
 """
+
+from test_support.screening_gate import activate_screening_for_module
+
+# Content Screening is withheld from 1.0; these tests describe the capability with it on.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -186,11 +192,13 @@ def test_reprocessing_dispatch_keeps_old_enrollment_but_skips_empty_policy_for_u
     document = {"id": "document", "user_id": "owner", "version": 1}
     if enrolled:
         document[SCREENING_FIELD] = {"state": "pending_review"}
-    source = settings_tests.APP_DIR / "functions_documents.py"
+    # The extraction change entry point lives in functions_document_intake (import layering part C).
+    source = settings_tests.APP_DIR / "functions_document_intake.py"
     tree = ast.parse(source.read_text(encoding="utf-8"))
     function = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                     and node.name == "process_document_reprocess_extraction_background")
-    ordinary = Mock(return_value="ordinary")
+    # The ordinary extraction worker returns None; the dispatcher returns None after calling it.
+    ordinary = Mock(return_value=None)
     screened = Mock(return_value="screened")
     namespace = {
         "get_document_metadata": lambda *args: copy.deepcopy(document),
@@ -203,7 +211,7 @@ def test_reprocessing_dispatch_keeps_old_enrollment_but_skips_empty_policy_for_u
     }
     exec(compile(ast.Module(body=[function], type_ignores=[]), str(source), "exec"), namespace)
     result = namespace[function.name]("document", "owner", "enhanced")
-    assert result == ("screened" if enrolled else "ordinary")
+    assert result == ("screened" if enrolled else None)
     assert ordinary.call_count == int(not enrolled) and screened.call_count == int(enrolled)
 
 

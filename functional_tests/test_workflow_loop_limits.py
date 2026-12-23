@@ -1,8 +1,9 @@
 # test_workflow_loop_limits.py
 """
 Functional tests for strict workflow loop policy and non-secret editor options.
-Version: 0.261.497
+Version: 1.0.233
 Implemented in: 0.261.117
+1.0.233: the copied update_settings reaches its hooks through platform_hook.
 
 Exercises production settings normalization, the Classic POST validation block,
 the settings writer, and the editor projection without starting application clients.
@@ -28,6 +29,7 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 from app_settings_store import AppSettingsStore, COSMOS_METADATA_FIELDS, SETTINGS_REVISION_FIELD
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from functions_workflow_editor import build_workflow_editor_options
+from platform_hooks import platform_hook
 from functions_workflow_limits import (
     WorkflowLoopInputError,
     WorkflowLoopLimitError,
@@ -184,6 +186,7 @@ class WorkflowLoopPolicyTests(unittest.TestCase):
             "AIConnectionError": ClosedError,
             "EMBEDDING_SELECTION_KEY": "embedding_model_selection",
             "log_event": lambda *_args, **_kwargs: None,
+            "platform_hook": platform_hook,
         }
         for name in (
             "normalize_group_workflow_assignment_settings",

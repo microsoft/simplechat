@@ -21,6 +21,7 @@ from content_screening.access import (
     filter_available_results,
 )
 from config import *
+from azure.search.documents.models import VectorizedQuery
 from functions_content import *
 from functions_embedding_compatibility import (
     REMOTE_OPTIONS,
@@ -45,6 +46,18 @@ from functions_service_health import (
     is_semantic_search_quota_error,
     record_semantic_search_quota_exceeded,
 )
+
+# Names other modules take from this one, through `from functions_search import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "SEARCH_DEFAULT_TOP_N",
+    "SEARCH_MAX_TOP_N",
+    "hybrid_search",
+    "normalize_search_top_n",
+]
+
 
 logger = logging.getLogger(__name__)
 
@@ -240,7 +253,7 @@ def build_tags_filter(tags_filter):
     if not tags_filter or not isinstance(tags_filter, list) or len(tags_filter) == 0:
         return ""
 
-    from functions_documents import sanitize_tags_for_filter
+    from functions_document_tag_filters import sanitize_tags_for_filter
     safe_tags = sanitize_tags_for_filter(tags_filter)
 
     if not safe_tags:
@@ -527,7 +540,7 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         if len(available_cached_results) == len(cached_results):
             return available_cached_results
 
-    from functions_documents import normalize_document_revision_families
+    from functions_document_revisions import normalize_document_revision_families
 
     for source_scope, _scope_id, scope_arguments, normalization_arguments in scope_requests:
         try:

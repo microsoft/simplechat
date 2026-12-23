@@ -7,10 +7,22 @@ import zipfile
 from xml.etree import ElementTree
 
 import olefile
+import pandas
 from bs4 import BeautifulSoup
 
 from functions_debug import debug_print
+import base64
+import time
+import logging
+import os
+import re
+from functions_appinsights import log_event
 from config import *
+import docx
+import fitz
+import random
+from azure.core.exceptions import HttpResponseError
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from azure.ai.documentintelligence.models import DocumentAnalysisFeature
 from functions_office_media import (
     OFFICE_COMMENT_ANCHOR_MAX_CHARS,
@@ -24,6 +36,33 @@ import functions_settings
 from functions_settings import *
 from functions_logging import *
 from content_screening.extraction import capture_text_before_chunking
+
+
+# Names other modules take from this one, through `from functions_content import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "chunk_word_file_into_pages",
+    "count_words",
+    "extract_content_with_azure_di",
+    "extract_content_with_extraction_engine",
+    "extract_legacy_ppt_pages",
+    "extract_markdown_file",
+    "extract_outlook_msg_text",
+    "extract_pdf_metadata",
+    "extract_presentation_metadata",
+    "extract_table_file",
+    "extract_text_file",
+    "extract_word_comments",
+    "extract_word_metadata",
+    "extract_word_text",
+    "generate_embedding",
+    "parse_authors",
+    "resolve_extraction_engine_for_mode",
+    "split_oversized_chunks",
+    "split_text_by_word_limit",
+]
 
 
 def get_settings(*args, **kwargs):
@@ -1315,17 +1354,14 @@ def _describe_image_with_content_understanding(file_path, settings, analyze_imag
         description_text = str(analyze_image(file_path, settings=settings) or '').strip()
     except Exception as image_analyzer_error:
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding image analyzer failed for "
-            f"{os.path.basename(file_path)}: {image_analyzer_error}. "
-            "Falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding image analyzer failed. Falling back to Document Intelligence Layout.", extra={"error": str(image_analyzer_error)},
             level=logging.WARNING,
         )
         return ''
 
     if not description_text:
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding image analyzer returned no description for "
-            f"{os.path.basename(file_path)}; falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding image analyzer returned no description; falling back to Document Intelligence Layout.",
             level=logging.WARNING,
         )
     return description_text
@@ -1399,8 +1435,7 @@ def extract_content_with_extraction_engine(
             'Content Understanding returned no content, so Document Intelligence Layout was used'
         )
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding returned no content for "
-            f"{os.path.basename(file_path)}; falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding returned no content; falling back to Document Intelligence Layout.",
             level=logging.WARNING,
         )
     except Exception as content_understanding_error:
@@ -1411,9 +1446,7 @@ def extract_content_with_extraction_engine(
             'so Document Intelligence Layout was used'
         )
         log_event(
-            f"[EXTRACTION_ENGINE] Content Understanding failed for "
-            f"{os.path.basename(file_path)}: {content_understanding_error}. "
-            "Falling back to Document Intelligence Layout.",
+            "[EXTRACTION_ENGINE] Content Understanding failed. Falling back to Document Intelligence Layout.", extra={"error": str(content_understanding_error)},
             level=logging.WARNING,
         )
 

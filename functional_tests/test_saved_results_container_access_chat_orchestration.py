@@ -1,7 +1,8 @@
 # test_saved_results_container_access_chat_orchestration.py
 """
 Functional test for upload-only content screening in chat, Analyze and orchestration.
-Version: 0.261.232
+Version: 1.0.236
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.232
 
 This test ensures that saved and generated results take their access from their
@@ -16,6 +17,11 @@ lineage and integrity failures are still refused. Refs #1621.
 Cosmos, Blob, search and model I/O are doubled. No Azure resources are used.
 """
 
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
+
 import ast
 from collections import Counter, defaultdict
 from collections.abc import Mapping
@@ -24,8 +30,9 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 from typing import Any, Dict, List
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from flask import jsonify
@@ -38,6 +45,7 @@ for _path in (str(APP_ROOT), str(TESTS_ROOT)):
 
 # Application and fixture imports follow the standalone path setup.
 from content_screening import access as screening_access  # noqa: E402
+from content_screening import history as screening_history  # noqa: E402
 from content_screening.contracts import DocumentHeldError, ScreeningError  # noqa: E402
 from functions_orchestration_result_contracts import ResultContractError  # noqa: E402
 from functions_orchestration_results import ResultUnavailableError  # noqa: E402
@@ -333,6 +341,15 @@ def test_orchestration_still_checks_uploaded_documents_it_reads_as_inputs(change
 class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
     def setUp(self):
         super().setUp()
+        # These replies carry no generated file, so reading their history opens none.
+        history_imports = patch.dict(sys.modules, {
+            "functions_chat_artifact_access": fake_module(
+                "functions_chat_artifact_access",
+                _get_authorized_chat_artifact_message=Mock(side_effect=AssertionError("No file is opened here.")),
+            ),
+        })
+        history_imports.start()
+        self.addCleanup(history_imports.stop)
         self.telemetry = patch.dict(sys.modules, {
             "functions_appinsights": fake_module(
                 "functions_appinsights", log_event=lambda *args, **kwargs: None,
@@ -390,9 +407,11 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
         }
 
     def chat_artifact_authorizer(self, message):
-        return load_body("route_enhanced_citations.py", "_get_authorized_chat_artifact_message", {
-            "cosmos_conversations_container": self.conversations,
-            "cosmos_messages_container": FakeContainer({message["id"]: message}),
+        return load_body("functions_chat_artifact_access.py", "_get_authorized_chat_artifact_message", {
+            "config": SimpleNamespace(
+                cosmos_conversations_container=self.conversations,
+                cosmos_messages_container=FakeContainer({message["id"]: message}),
+            ),
             "CosmosResourceNotFoundError": MissingDocument,
             "build_conversation_participation_context": self.authorize_conversation,
             "assert_generated_file_approval_allows_download": lambda user_id, item: None,
@@ -410,7 +429,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
             "_filter_messages_for_export": list,
             "sanitize_saved_analysis_messages": saved.sanitize_saved_analysis_messages,
             "hydrate_agent_citations_from_artifacts": lambda raw_messages, payloads: raw_messages,
-            "public_history_messages": screening_access.public_history_messages,
+            "public_history_messages": screening_history.public_history_messages,
             "exclude_superseded_orchestration_attempts": import_app_module(
                 "functions_orchestration_attempts",
             ).exclude_superseded_orchestration_attempts,
@@ -438,7 +457,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
                 attachment = self.workspace_attachment()
                 self.change_source(change)
                 reads_before = self.personal.reads["document-1"]
-                history = screening_access.public_history_messages([deepcopy(reply)], "user-1")
+                history = screening_history.public_history_messages([deepcopy(reply)], "user-1")
                 self.assertEqual(self.personal.reads["document-1"], reads_before)
                 exported = {message["id"]: message for message in self.export([deepcopy(reply), attachment])}
                 for message in (history[0], exported["assistant-message"]):
@@ -532,7 +551,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
             self.chat_artifact_authorizer(self.generated_artifact(workspace_document_id="document-1"))(
                 "user-1", "conversation-1", "artifact-1",
             )
-        history = screening_access.public_history_messages([self.workspace_attachment()], "user-1")
+        history = screening_history.public_history_messages([self.workspace_attachment()], "user-1")
         self.assertTrue(history[0]["content_unavailable"])
         self.assertNotIn("ATTACHMENT_TEXT", json.dumps(history))
 
@@ -540,7 +559,7 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
         self.hold()
         calls = []
         with self.app.test_request_context():
-            history = screening_access.public_history_messages([self.assistant_reply()], "user-1")
+            history = screening_history.public_history_messages([self.assistant_reply()], "user-1")
             self.assertEqual(history[0]["content"], REPLY)
             answer = screening_access.guard_model_callable(lambda: calls.append("replayed") or "ok", [], "user-1")
             self.assertEqual(answer(), "ok")

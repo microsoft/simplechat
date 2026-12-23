@@ -38,54 +38,75 @@ import logging
 import re
 from copy import deepcopy
 
-from openai import APIError, AzureOpenAI, BadRequestError
+from openai import APIError, BadRequestError
 from azure.core.exceptions import AzureError
-from azure.identity import DefaultAzureCredential, get_bearer_token_provider
 
-from config import cognitive_services_scope
+from elicitation_typed_choices import (
+    REASON_SOURCE_SELECTION, REASON_WORKFLOW_CHOICE, SERVER_WRITTEN_REASONS, TYPED_CHOICE_SPEC_FIELD,
+    TypedChoiceQuestionError, accepted_choices_from, merge_layout_question, source_selection_spec,
+    typed_choice_spec_is_admitted, workflow_choice_question,
+)
 from functions_action_manifest import is_document_search_action
 from functions_appinsights import exception_log_fields, is_debug_enabled, log_event, workflow_log_context
 from functions_document_analysis_results import narrative_analysis_options
+from functions_gap_loop import CANNOT_BE_FILLED_REASONS, GAP_REPLY_CANNOT_BE_FILLED
+from functions_orchestration_acts_on import (
+    ACTS_ON_INSTRUCTIONS, RULE_ACTS_ON_NOT_READ, RULE_CHANGED_OUTPUT_NOT_REMADE, STANDING_RULES, ActsOnError,
+    acts_on_observation, earlier_output_notes, maker_available, normalize_acts_on, resolver_outputs,
+    shown_to_resolver,
+)
 from functions_orchestration_correction import larger_reply_budget
+from functions_orchestration_person_fields import (
+    PERSON_FIELD_INSTRUCTIONS, PERSON_FIELD_RULES, PERSON_FIELDS_VERSION_KEY, RULE_NOT_WRITTEN, PersonWords,
+    agent_send_entries,
+    answer_texts, clarification_values, person_field_findings, settle_person_fields,
+)
 from functions_orchestration_context import (
-    conversation_reference_messages, exact_requested_source_matches, resolve_elicitation_candidates,
+    conversation_reference_messages, referenced_source_scopes, resolve_elicitation_candidates,
 )
 from functions_orchestration_deliverables import build_deliverable_availability
 from functions_orchestration_events import build_model_reasoning_metadata
 from functions_orchestration_result_contracts import InputBinding
 from functions_model_catalog import TASKS, ModelCatalogError
 from functions_orchestration_model_failures import call_after_provider_wait
+from functions_orchestration_planner_client import PlannerError, resolve_planner_client
 from functions_orchestration_model_routing import (
     DEPENDENCY_ROUTING_INSTRUCTIONS, ROUTING_INSTRUCTIONS, assign_step_models, authorized_routing_candidates,
 )
 from functions_orchestration_registry import (
     CAPABILITY_DOCUMENT_ANALYZE,
-    CAPABILITY_WORKFLOW_HANDOFF,
-    CAPABILITY_WORKFLOW_PROPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     DEPENDENCY_PLAN_CONTRACT_VERSION,
-    WORKFLOW_RESULTS_MAX_PER_PLAN,
     WORKFLOW_RUNS_MAX_PER_PLAN,
-    CapabilityResolutionError,
     build_planner_capability_projection,
     get_capability_document_limit,
     planner_capabilities_for_workflows,
     required_capability_ids,
     resolve_available_capabilities,
 )
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
+    CapabilityResolutionError,
+)
 from functions_orchestration_schema import (
+    LEGACY_PLAN_CODE,
     PLAN_BUDGET_EXCEEDED_CODE,
+    RECORDS_AUTHORED_READS_RECORDS,
     WORKFLOW_BLUEPRINT_INVALID_CODE,
     WORKFLOW_HANDOFF_INVALID_CODE,
     WORKFLOW_PROPOSAL_NOT_CONSUMABLE_CODE,
     WORKFLOW_RESULTS_INVALID_CODE,
     WORKFLOW_RUN_INVALID_CODE,
     PlanValidationError,
+    authored_records_observation,
+    authored_records_over_records,
     available_information_plan,
     derive_plan_defaults,
     effective_plan_step_limit,
     effective_plan_document_ids,
+    retained_result_producers,
     normalize_elicitation,
     normalize_plan,
     plan_document_ids,
@@ -98,21 +119,27 @@ from functions_orchestration_schema import (
 from functions_orchestration_turn_ledger import Exchange
 from functions_orchestration_plan_shape import log_accepted_plan
 from functions_orchestration_source_names import (
-    SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, sources_by_name_enabled,
+    SOURCE_COVERAGE_OBSERVATION, ActionNames, BoundaryNames, SourceNames, scope_continued,
+    sources_by_name_enabled,
 )
 from functions_orchestration_source_context import (
+    SELECTION_QUESTION_CORRECTIONS, SELECTION_REFERENCE_PROMPT,
     SOURCE_PLANNING_INSTRUCTIONS, WHICH_ITEM_CORRECTIONS, SourceClarificationError,
-    offer_selected_sources, resolver_source_context, validate_source_clarification,
+    answered_reason_guidance, answered_reason_refusal, check_selection_question,
+    is_selection_question, normalize_selection_reference, offer_selected_sources,
+    offer_selection_choices, resolver_source_context, validate_source_clarification,
 )
 from functions_orchestration_visuals import (
     image_requested_by_user,
     planner_visual_outputs,
 )
+from functions_orchestration_workflow_availability import WORKFLOW_REASON_QUOTA_REACHED, workflow_create_finding
 from functions_orchestration_workflow_run_wait import (
     projection_offers_wait,
     waitable_projection,
     with_headless_capability_ids,
 )
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 PLANNER_MAX_TOKENS = 4000
 PLANNER_TEMPERATURE = 0.1
@@ -131,26 +158,65 @@ WORKFLOW_RUN_REPAIR_CODES = frozenset({WORKFLOW_RUN_INVALID_CODE})
 # round is dropped with its reason, and the rest of the plan still answers.
 WORKFLOW_RESULTS_REPAIR_CODES = frozenset({WORKFLOW_RESULTS_INVALID_CODE})
 # A workflow_handoff step gets the same correction round; one that still fails is dropped with its
-# reason, and the rest of the plan still runs. Its codes, and the budget code, are repairable only
-# while hand-off is offered, so REPAIRABLE_PLAN_CODES does not list them.
+# reason, and the rest of the plan still runs.
 WORKFLOW_HANDOFF_REPAIR_CODES = frozenset({WORKFLOW_HANDOFF_INVALID_CODE})
-HANDOFF_REPAIRABLE_PLAN_CODES = frozenset({*WORKFLOW_HANDOFF_REPAIR_CODES, PLAN_BUDGET_EXCEEDED_CODE})
-# A workflow proposal, run or results step whose check could not run is dropped at once: no
-# correction can fix it.
+# A workflow proposal, run, results or hand-off step whose check could not run is dropped at
+# once: no correction can fix it.
 WORKFLOW_CONTEXT_UNAVAILABLE_RULE = 'workflow_context_unavailable'
+# The step-contract codes, which are told with their rule and content-free diagnostics.
 DRAFT_CONTRACT_REPAIR_CODES = frozenset({
     'plan_structure_invalid', 'plan_arguments_invalid', 'plan_outputs_invalid', 'plan_inputs_invalid',
     'result_kind_incompatible', 'result_output_missing', 'result_producer_missing',
     'result_binding_cycle', 'result_duplicate_binding', 'result_duplicate_dependency',
     'result_duplicate_step', 'result_producer_disabled',
 })
-REPAIRABLE_PLAN_CODES = frozenset({
-    'deliverables_invalid', 'source_kind_invalid', 'source_binding_required',
-    'analysis_options_invalid', 'selected_requirements_missing',
-    'conversation_retrieval_conflict', 'result_step_limit', *WORKFLOW_REPAIR_CODES,
-    *WORKFLOW_RUN_REPAIR_CODES, *WORKFLOW_RESULTS_REPAIR_CODES,
-    *DRAFT_CONTRACT_REPAIR_CODES,
-})
+# Every refusal of the planner's own reply goes back to the planner (from 1.0.158). It is told
+# what the server refused and answers the same request again, while what it is told is new to
+# it and within PLAN_REPAIR_ATTEMPTS. Until then a refusal went back only when its code was on
+# an allow list, and a refusal the list did not hold ended the turn with no answer. Runs 19,
+# 20 and 21 each lost a turn that way, each to a different refusal (run 21, USFS-03: an action
+# step with a document read purpose and no documents, refused once as source_binding_invalid
+# and never returned to the planner, because the list held that refusal's rule as a code).
+#
+# The exceptions are the refusals below, and the list is closed. A refusal belongs on it only
+# when no reply the planner could write would pass, because what was refused is not in the
+# plan. Each entry is (code, rule) and says why. A refusal that is not listed is correctable,
+# including one a check added later raises.
+#
+# No authorization refusal is listed. A document, agent, action or capability the request does
+# not offer is a name the plan chose: the planner is told which, and the corrected plan is
+# checked against the same authorized sets, so a correction never widens what a plan may reach.
+UNCORRECTABLE_PLAN_REFUSALS = {
+    # The server could not load this request's workflow catalog, so the step's check did not
+    # run. Nothing the plan says caused that. The step is dropped at once, the rest of the plan
+    # runs, and the reply says the workflow was not prepared.
+    (WORKFLOW_BLUEPRINT_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    (WORKFLOW_RUN_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    (WORKFLOW_RESULTS_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    (WORKFLOW_HANDOFF_INVALID_CODE, WORKFLOW_CONTEXT_UNAVAILABLE_RULE): 'workflow_context_unavailable',
+    # The kinds of this request's documents are the server's own record. When the record is
+    # not there, every plan is refused the same way.
+    ('source_metadata_invalid', None): 'source_context_unavailable',
+    # The plan contract is the one the server admitted the request with: normalize_plan writes
+    # it into the plan before the check reads it. No reply changes it.
+    ('plan_version_unsupported', None): 'server_plan_contract',
+    (LEGACY_PLAN_CODE, None): 'server_plan_contract',
+    # The question is about a source set an earlier turn read and this turn did not select.
+    # The route restores that set and plans again, so the question is not the planner's to
+    # withdraw.
+    ('referenced_source_set_requires_restore', None): 'server_restores_sources',
+}
+
+
+def plan_refusal_correctable(code, rule=None):
+    """Whether a refusal of the planner's own reply goes back to the planner.
+
+    Every refusal does, except the closed list in ``UNCORRECTABLE_PLAN_REFUSALS``. ``code`` and
+    ``rule`` are the refusal's own, as the validator raised them.
+    """
+    return (code, rule) not in UNCORRECTABLE_PLAN_REFUSALS
+
+
 PLAN_CONTRACT_FAILURE_MESSAGE = (
     'The plan could not connect its steps or validate their inputs and outputs. '
     'Your request and selected sources are unchanged. Please retry.'
@@ -217,25 +283,11 @@ def conversation_retrieval_allowed(resolution, user_message='', seeds=None):
     return (resolution or {}).get('requires_retrieval') is not False or _retrieval_selected(seeds)
 
 
-class PlannerError(RuntimeError):
-    """Raised when the planner could not be reached or configured."""
-
-    def __init__(self, message, *, reason=None, code=None, stage=None, rule=None, attempt=None):
-        super().__init__(message)
-        self.message = message
-        self.reason = reason
-        self.code = code or reason
-        self.stage = stage
-        self.rule = rule
-        self.attempt = attempt
-
-
 class PlannerResponseError(PlannerError):
     """A completion was refused, absent, or incomplete rather than malformed JSON."""
 
     def __init__(self, reason, *, finish_reason=None, completion_tokens=None):
-        super().__init__('The model did not return a complete response.')
-        self.reason = reason
+        super().__init__('The model did not return a complete response.', reason=reason, reason_is_code=False)
         # What a cut reply had spent when it stopped: the budget the endpoint really applied.
         self.completion_tokens = (
             completion_tokens if type(completion_tokens) is int and completion_tokens > 0 else None
@@ -253,73 +305,8 @@ class ConversationResolutionError(PlannerError):
         self, message='The conversation could not be interpreted. Please retry your request.',
         *, reason='invalid_resolution', attempts=0,
     ):
-        super().__init__(message)
-        self.reason = reason
+        super().__init__(message, reason=reason, reason_is_code=False)
         self.attempts = attempts
-
-
-def resolve_planner_client(settings):
-    """Create a legacy chat client and return it with its deployment name.
-
-    Orchestration HTTP requests supply an authorized model binding instead when using
-    manual selections or configured model endpoints. This helper retains the classic
-    single-endpoint/APIM contract for those bindings and standalone planner callers.
-
-    Falls back to the deployment's ordinary chat configuration when no planner deployment
-    is configured, so orchestration works the moment it is switched on rather than
-    requiring a second model to be set up first. An administrator who wants planning done
-    by something smaller and cheaper sets ``chat_orchestration_planner_deployment``; one
-    who does not gets the model they already configured.
-    """
-    settings = settings or {}
-    configured_deployment = str(
-        settings.get('chat_orchestration_planner_deployment') or ''
-    ).strip()
-
-    if settings.get('enable_gpt_apim', False):
-        raw_models = settings.get('azure_apim_gpt_deployment', '') or ''
-        apim_models = [model.strip() for model in raw_models.split(',') if model.strip()]
-        deployment = configured_deployment or (apim_models[0] if apim_models else '')
-        if not deployment:
-            raise PlannerError('No chat deployment is configured')
-        client = AzureOpenAI(
-            api_version=settings.get('azure_apim_gpt_api_version'),
-            azure_endpoint=settings.get('azure_apim_gpt_endpoint'),
-            api_key=settings.get('azure_apim_gpt_subscription_key'),
-        )
-        return client, deployment
-
-    deployment = configured_deployment
-    if not deployment:
-        gpt_model_obj = settings.get('gpt_model', {}) or {}
-        if gpt_model_obj.get('selected'):
-            deployment = (gpt_model_obj['selected'][0] or {}).get('deploymentName')
-    if not deployment:
-        raise PlannerError('No chat deployment is configured')
-
-    api_version = settings.get('azure_openai_gpt_api_version')
-    endpoint = settings.get('azure_openai_gpt_endpoint')
-
-    if settings.get('azure_openai_gpt_authentication_type') == 'managed_identity':
-        token_provider = get_bearer_token_provider(
-            DefaultAzureCredential(), cognitive_services_scope
-        )
-        client = AzureOpenAI(
-            api_version=api_version,
-            azure_endpoint=endpoint,
-            azure_ad_token_provider=token_provider,
-        )
-    else:
-        api_key = settings.get('azure_openai_gpt_key')
-        if not api_key:
-            raise PlannerError('No chat credentials are configured')
-        client = AzureOpenAI(
-            api_version=api_version,
-            azure_endpoint=endpoint,
-            api_key=api_key,
-        )
-
-    return client, deployment
 
 
 # --------------------------------------------------------------------------------------
@@ -372,9 +359,39 @@ deliverables. The request, the sources and the offered capabilities are unchange
   format, planned and delivered by a step, unless you list its id in "not_delivered": an
   array of the deliverable ids this plan does not deliver. The server then states in the
   reply that each was not delivered.
+- plan_revision.calculation_required_for, where present, lists by mode the documents the
+  approved plan required a calculation for. Each stays in a tabular_requirement of that mode,
+  read from a calculation step. A calculation step that failed may be written again with
+  another question; it is not left out.
 - An answer states only what a step result it reads establishes. Where a result the answer
   was to rest on does not exist, the answer says so.
-- Return one JSON plan. Do not return an elicitation or a message.
+- Return one JSON plan, or the cannot_be_filled reply where plan_revision.gap allows it. Do
+  not return an elicitation or a message.
+"""
+
+# What a planner revising at a gap is told besides (from 1.0.145; functions_gap_loop): the
+# object that holds the gap, and the two replies the server accepts. The gap itself is data in
+# plan_revision.gap; nothing here names a fault.
+GAP_REVISION_INSTRUCTIONS = """
+plan_revision.gap is present. Its answer step prepared an answer, and the answer's check says
+the answer met each requirement listed there only by stating that what was gathered does not
+hold it. approved_plan shows what each step read, and completed_steps what each returned.
+Where the gap has them: statements lists what the answer says was not found, each with the
+answer's inputs that show it (about_inputs, empty when the check named none). answer_inputs
+lists what the answer step reads, the step that made it, and its reading: whole when every part
+of the source that step was given was read (the step's arguments in approved_plan say what it
+was asked to take from it), partial, or returned_excerpts when it holds what a search or a
+service returned. earlier_rounds lists each gather already made in this turn for such gaps: its
+steps, how many sources each returned and how many were new to the turn, what became of each gap
+(gaps_after), and how many statements each step's result showed before and after it.
+Decide whether a gather this request may run can fill those gaps, and reply with exactly one of:
+- kind "plan": a plan whose steps to run now include at least one step of role gather that is
+  not a completed step again, such as another query, another source, or a deeper read of a
+  source already read, and the answer step again after it, reading what it read and what the
+  new steps return.
+- {"kind": "cannot_be_filled", "reason": "<one of plan_revision.gap.cannot_be_filled_reasons>"}
+  when no such gather can fill them. The prepared answer is then delivered as it stands, with
+  the gaps stated.
 """
 
 # Appended to the system prompt only when the request offers "workflow_planning", so a request
@@ -388,16 +405,40 @@ workflow_propose step that lists it in "delivers". Nothing is created until the 
 proposal card shown after the answer, so never say that a workflow was created or scheduled.
 
 Honor an explicitly requested cadence when it meets limits.min_interval_seconds; never replace
-every-minute timing with hourly timing. When recurring timing is missing, use the existing
-elicitation shape to ask how often it should run, with relevant allowed choices such as every
-minute, every hour, daily, or weekly. Do not invent a cadence. If the requested interval is below
-the administrator's minimum, explain the minimum and ask for an allowed alternative; do not
-silently lengthen it. Do not add policy warnings when the requested schedule is allowed.
+every-minute timing with hourly timing. When the schedule is missing or incomplete, ask for it with
+the schedule question, which asks only the schedule:
+{"kind":"elicitation","message":"<why, one sentence>","clarification_context":{"reason":
+"workflow_schedule","document_ids":[],"known":{<only the trigger fields the user already gave:
+type, frequency, days_of_week, day_of_month, time_of_day, unit, value>}}}. The server writes its
+fields from the trigger schema, so every answer is a schedule a workflow can run; write no
+requested_schema for it. Ask it at most once a turn. Its answer is in clarifications as
+workflow_schedule.value: use that trigger exactly (for File Sync, that schedule). Do not invent a
+cadence. If the requested interval is below the administrator's minimum, explain the minimum and
+ask the schedule question; do not silently lengthen it. Do not add policy warnings when the
+requested schedule is allowed.
+
+workflow_planning.conversation_proposals, when present, lists this conversation's latest proposals
+and their state: pending (its card is still open), created_enabled or created_paused (the user
+accepted it and the workflow exists), applied (the user applied a change to that workflow), or
+denied, expired, replaced, deleted or unavailable. An entry whose "kind" is "revision" proposes a
+change to a workflow this conversation created. When one is pending, accepted or applied, the
+workflow_propose step states its "relation": {"kind":"replaces","proposal":"<handle>"} when the user
+is changing an open proposal that is not a revision, {"kind":"revises","proposal":"<handle>"} when
+the user is changing the workflow of an entry whose "revisable" is true, or {"kind":"new"} for a
+separate workflow. Replaces and revises both take the whole revised blueprint: start from the
+blueprint the entry carries (the newest open or accepted entry and every revisable entry carry
+one) and keep what the user did not ask to change. A revision's card applies the change to the
+saved workflow when the user approves it, so the answer says the change is proposed and waits on
+the card, never that the workflow was changed. A workflow whose entry has "revisable" false, or a
+saved workflow with no entry here, was not made from this conversation's current proposal or was
+edited in the workflow editor since: when the user asks to change one, say that the change is made
+in the workflow editor, and propose a separate workflow only if the user wants another one.
 
 The workflow_propose step takes no "depends_on" and no "inputs", and no other step, input binding
 or final_response may name it or its output. When the request also wants a result now, answer it
-once with the usual steps and select that answer as final_response; otherwise a short compose answer
-can say that a workflow is proposed for the user's approval. A recurring request often implies a
+once with the usual steps and select that answer as final_response; otherwise plan a short compose
+answer that says what is proposed for the user's approval, and select it as final_response. A plan
+with a workflow_propose step always selects an answer: the card is shown after it. A recurring request often implies a
 result for the current period too, such as "every Monday, tell me what to focus on this week":
 answer the current period now as a preview of one run, and propose the workflow for the runs to
 come. Steps that gather the preview's data turn relative dates into explicit dates from
@@ -432,10 +473,17 @@ Its arguments are {"blueprint":{...},"task_actions":[[...],...]}. The blueprint 
   completed_with_task_errors); {"type":"task_status","statuses":[...]} (succeeded, failed);
   {"type":"text_match","mode":"contains_any"|"contains_all"|"not_contains","values":[...],
   "case_sensitive":false}, or {"type":"text_match","mode":"regex","pattern":"..."};
+  {"type":"record_value","field":"...","operator":"gt"|"gte"|"lt"|"lte"|"eq"|"ne","value":number}, or
+  with "operator":"eq"|"ne" and "value":true|false;
   {"type":"model_evaluation","prompt":"..."}; {"type":"agent_signal","signal_name":"...",
   "min_severity":"info"|"low"|"medium"|"high"|"critical"}; {"type":"no_output"};
   or {"type":"file_sync","outcome":"changes_found"|"no_changes"|"sync_failed"}.
   run_status, file_sync and agent_signal conditions must use final scope.
+  record_value: the server compares one named field of the records a task calculates from its
+  spreadsheets, exactly and without a model, and matches when any record meets the comparison. Its
+  scope must be that task, and that task's instructions must say to calculate the field under
+  exactly that name. model_evaluation: a model reads the output text and judges a condition written
+  in prose, for conditions that are not a comparison of one calculated field with a value.
   Native alerts require no email action or Microsoft 365 connection. Normally info/low go to the
   bell, medium/high/critical pop up. Acknowledgment, sound and larger size require pop-up delivery;
   repeat sound requires acknowledgment. These settings respect device sound preferences.
@@ -464,9 +512,11 @@ Its arguments are {"blueprint":{...},"task_actions":[[...],...]}. The blueprint 
   Word documents into one "docx"; "pptx" appends the slides of PowerPoint decks into one "pptx".
   When the user wants spreadsheets merged into one Excel file, or names no format, and has not
   said whether every row goes on one sheet (kind "tabular" with "xlsx") or each file keeps its
-  own sheet (kind "workbook"), ask before proposing: one required single-choice string enum of
-  exactly "All rows on one sheet" and "Each file on its own sheet". "csv" output always means
-  one sheet.
+  own sheet (kind "workbook"), ask before proposing with the merge layout question:
+  clarification_context {"reason":"merge_layout","document_ids":[]} and no requested_schema; the
+  server writes its two options. Its answer is in accepted_choices as {"kind":"merge_layout",
+  "layout":"one_sheet" or "sheet_per_file"}, and the merge task must use that kind. "csv" output
+  always means one sheet.
   files "inputs"
   merges the task's two or more input documents in order; "changed" merges the files a file_sync
   trigger added or changed; "all" merges every matching file in the user's personal workspace;
@@ -485,15 +535,39 @@ model ({"type":"model"}) when workflow_planning.default_model.action_kinds inclu
 the Microsoft 365 sources the organization turned on, and the task needs no agent for them. Set run_as
 "self" when a task uses email, calendar, onedrive, sharepoint or directory actions, which run with
 the user's access.
+A run sees only its task's instructions and inputs, so a task whose work is on the public web says
+so in task_actions: "web_search" to look pages up, "url_fetch" to read pages by the full links its
+instructions name, which must be links the user gave in this turn. Run such a task on the default
+model when workflow_planning.default_model.action_kinds include the kind; each run then searches or
+reads for itself. A model task with no kinds and no inputs works from its instructions alone.
 
 catalog.workflows are the user's existing workflows. When one already does what the user asks and
-the user has not said whether to use it or to create another, use the existing elicitation shape to
-ask before planning: one required single-choice string enum with "Use <its name>" for each such
-workflow and "Create a new workflow". When the user uses an existing workflow, propose none: name its
-handle in "workflows" of the compose step that answers, which is given that workflow's name,
-schedule and tasks, and say in the answer that it already does this. When the user wants another,
-propose it as usual. Either way, a recurring request still gets its preview of the current period,
-gathered and answered with the usual steps as above.
+the user has not said whether to use it or to create another, ask before planning with the workflow
+choice question: {"kind":"elicitation","message":"<why, one sentence>","clarification_context":
+{"reason":"workflow_choice","document_ids":[],"workflows":[<the handles of the workflows that already
+do this>]}}. The server writes its options ("Use <name>" for each, and "Create a new workflow"); write
+no requested_schema for it. The answer is in accepted_choices: {"kind":"saved_workflow","workflow":
+<handle>} or {"kind":"create_workflow"}. When the user uses an existing workflow, do the request now,
+in this chat turn, from that workflow's definition: propose none, start none, hand nothing off, set
+intent.delivery to "now", and name its handle in "workflows" of the compose step that answers, which
+is given that workflow's name, schedule and tasks; say in the answer that it already does this. When
+the user wants another, propose it as usual. Either way, a recurring request still gets its preview
+of the current period, gathered and answered with the usual steps as above.
+"""
+
+# Appended after the proposal instructions only at the per-user limit on workflows created from chat
+# (from 1.0.377). It names the fields; the plan and question checks hold a reply to the limit.
+WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS = """workflow_planning.operations says which workflow operations are available to this request. "create" is
+a new workflow; its "finding" and "message" give the limit and the numbers that refuse it. "revise"
+is a "relation" of kind "revises", available when an entry of conversation_proposals is "revisable".
+The clarification_context of a workflow_schedule question may carry the same "relation" as the
+workflow_propose step it is asked for.
+"""
+
+# Appended after the workflow instructions whenever the workflows catalog is shown (from 1.0.377).
+WORKFLOW_COUNTS_INSTRUCTIONS = """workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows
+lists, of how many there are, and has a "message" when some are not listed. An entry without a
+"description" is listed in short form.
 """
 
 # Appended to the system prompt only when the request offers the workflow_run capability, so a
@@ -517,9 +591,26 @@ Starting a workflow is not a deliverable, so declare none for a workflow_run ste
 only starts workflows, declare no deliverables, plan only the workflow_run steps and set no
 final_response: the server writes the reply. Otherwise answer the rest of the request as usual and
 select that answer as final_response. The plan always waits for the user to approve it, and the
-server adds to the reply whether each workflow started. Never say that a workflow started, ran or
-finished, and never promise its results in this conversation: they appear on the workflow's run
-page, in its own conversation and in its alerts.
+server adds to the reply whether each workflow started. Every compose step is given
+started_workflows, what became of each workflow the plan started and where its result is, so
+never write in an instruction whether a workflow started, ran or finished, or what it found.
+
+A plan that starts a saved workflow never also does that workflow's own work: plan no other step
+that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see
+what it produces. The workflow's run does that work and its result reaches this chat. When a
+compose step may not read the run (its catalog entry is not "waitable"), the answer says the
+workflow started and where its result will appear.
+"""
+
+# Appended after the run instructions only when the catalog marks a workflow
+# "saved_in_this_conversation": a proposal in this conversation saved it (run 26). Without such an
+# entry the prompt is exactly what it was.
+WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS = """Workflows saved in this conversation. A catalog.workflows entry whose "saved_in_this_conversation" is
+true was saved from a proposal in this conversation. When the user asks to run or start "it", "the
+workflow" or "that workflow" now, and exactly one entry has "saved_in_this_conversation" true, that
+is the workflow named: plan a workflow_run step for it. What the user adds about this run (for
+example that an earlier period has no data yet) is said in the answer; it does not replace starting
+the saved workflow with steps of your own.
 """
 
 # Appended after the run instructions only when the planner's catalog marks a workflow "waitable":
@@ -530,13 +621,24 @@ workflow. When the user asks to run one AND to use what it produces in this same
 step may read its workflow_run step, as the only exception to the rule above: bind the workflow_run
 step's "run" output to a required input of a compose step, and select a compose step, never the
 workflow_run step, as final_response. Only compose steps may read it, directly or through another
-compose step. Such a plan starts exactly one workflow and uses no web_search, url_fetch,
+compose step. When the user also wants that result as a file, bind a render_file step to such a
+compose step's text; it is the only other step that may use it, and no step reads the file. A final_response compose
+step whose only input from this plan is the run states arguments.saved_run_result. Such a plan starts exactly one workflow and uses no web_search, url_fetch,
 deep_research, agent_invoke, action_invoke, workflow_propose or workflow_handoff step. The server
 alone decides whether the plan waits, and for how long; if the run hasn't finished by then, the
 answer says its result will be posted to this chat later. Never say that the workflow finished and
 never invent its results: the compose step receives them. When the user only asks to start a
 workflow, or its "waitable" is not true, follow the rule above and let no step read it.
 """
+
+def projection_saved_here(projection):
+    """Whether the planner's projection marks any workflow as saved from this conversation (run 26)."""
+    catalog = projection.get('catalog') if isinstance(projection, dict) else None
+    entries = catalog.get('workflows') if isinstance(catalog, dict) else None
+    return isinstance(entries, list) and any(
+        isinstance(entry, dict) and entry.get('saved_in_this_conversation') is True for entry in entries
+    )
+
 
 # Appended to the system prompt only when the request offers the workflow_results capability, so a
 # request that cannot read a stored workflow result sees exactly the prompt it always did.
@@ -548,9 +650,9 @@ run, or {{"workflow":<handle>,"selector":"completed_on","completed_on":"YYYY-MM-
 finished on that day in the user's own time zone; work the day out from
 workflow_planning.request_local_time, so "yesterday" is the day before that date. Add
 "status":"completed", "failed" or "cancelled" only when the user asks about runs with that outcome.
-Give it no "depends_on" and no "inputs". To compare runs, plan one step per run, at most
-{WORKFLOW_RESULTS_MAX_PER_PLAN} per plan, never the same workflow, selector, day and status twice, and
-never a workflow this plan also starts with workflow_run.
+Give it no "depends_on" and no "inputs". To compare runs, plan one step per run, never the same
+workflow, selector, day and status twice, and never a workflow this plan also starts with
+workflow_run.
 
 Only a compose step may take a workflow_results step as an input or name it in depends_on: no other
 step, file, input binding or final_response may use it. Bind each one to the compose step that
@@ -583,15 +685,26 @@ a "loop" and exactly two "tasks":
   each document and reviews it; the second runs once, after every review, and writes the report from
   them. Instructions must stand alone: a run sees no part of this conversation. runner is
   {"type":"agent","agent_ref":<agent handle>} only for a catalog agent whose "local" is true, or
-  {"type":"model"}; leave it out to use the default model.
+  {"type":"model"}; leave it out to use the default model. A hand-off task has no "task_actions":
+  workflow_planning.default_model, when present, describes workflow_propose tasks only, so a
+  hand-off task on the default model cannot search the web, read links or read Microsoft 365.
+- "outputs" is optional: one entry for each file the request asks the run to make. Declare each file
+  as a file deliverable of the plan, list it in the workflow_handoff step's "delivers", and give it
+  an output {"deliverable":<its id>,"output_format","profile"}, with "title", "sheet_name" or
+  "columns" as a render_file step takes them. The run makes the file after the report. A file whose
+  profile reads records is made from the reviews themselves, one row per record the first task
+  returns, so it takes no "instructions": say in the first task what each record holds. Any other
+  file is written by its own task, from the reviews or, for a structured value such as a slide deck,
+  from the report held to its profile's schema; its "instructions" say what to write and stand alone.
 Refer to documents, workspaces and agents only by their workflow_planning.handoff.catalog handles,
 and never write a record id, model or endpoint into a blueprint.
 
 Plan at most one workflow_handoff step, and never in a plan with workflow_propose or workflow_run.
 Give it no "depends_on" and no "inputs", and let no other step, input binding or final_response name
-it or its output. A hand-off is not a deliverable, so declare none for it. When the request is only
-the hand-off, declare no deliverables, plan only the workflow_handoff step and set no final_response:
-the server writes the reply. Otherwise answer only the part the other steps can answer now.
+it or its output. The hand-off itself is not a deliverable; only the files it makes are. When the
+request is only the hand-off, declare only those files, plan only the workflow_handoff step and set
+no final_response: the server writes the reply. Otherwise answer only the part the other steps can
+answer now.
 """
 
 # The planner prompt in order. A section with capability ids is sent only when the request
@@ -616,7 +729,7 @@ plan can Gather, Reason, Gather again, then Reason. All work and required output
 the supplied budgets. Never drop requested work to fit a limit or invent an unavailable
 renderer. Ask a focused clarification or explain an unsupported request instead.
 
-Return {"kind":"plan","intent":{"summary":"...","complexity":"simple","confidence":0.9},
+Return {"kind":"plan","intent":{"summary":"...","complexity":"simple","confidence":0.9,"delivery":"now"},
 "assumptions":[],"deliverables":[{"id":"answer","kind":"answer","requested":"explicit",
 "description":"The answer","status":"planned"}],"steps":[{"step_id":"draft","capability_id":"compose",
 "title":"Prepare answer","rationale":"...","arguments":{"instruction":"A self-contained task",
@@ -625,6 +738,9 @@ Return {"kind":"plan","intent":{"summary":"...","complexity":"simple","confidenc
 "final_response":{"version":"orchestration-input-binding-v1","step_id":"draft",
 "output_name":"answer","existing_result":null}}.
 intent.complexity is "trivial", "simple", or "complex", and intent.confidence is 0.0 to 1.0.
+intent.delivery is "now" when the person wants the result in this conversation, or
+"later_or_unattended" when they ask for the work to run later, on a schedule, in the background or
+without them.
 
 Each step's arguments must match its capability input schema. Use unique stable step IDs.
 Named inputs have the shape {"findings":{"binding":{"version":"orchestration-input-binding-v1",
@@ -633,8 +749,15 @@ An existing-result binding uses step_id:null, output_name:null, and an exact ser
 existing_result alias. retained_results lists those aliases: each is a result an earlier
 turn of this conversation produced and the server kept, with the capability that produced
 it, the question its step answered, the document_ids it was made from, its columns and its
-item_count. A step that reads one reads exactly the data the earlier answer was written
-from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
+item_count. A column with rows_with_a_value states how many of those items hold a value in
+it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read
+it; its items are in the order that answer read them. Where present, made_by names the action or
+agent that made it, shown_outputs the kinds of output the person was shown from it (map,
+shared_map, chart, operation, image), made_from the aliases of the earlier results it was made
+from, made_from_not_offered how many of those are not offered here, and rendered_as the files
+rendered from it. retained_results_lineage.runs_not_offered counts earlier runs left out by a limit. A step that uses the action or agent of an
+offered result's made_by reads that result or a result it was made from. A step that reads one
+reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on
 edges express ordering, not permission to consume undeclared sibling data. Missing producers,
 disabled producers, unsupported kinds, unknown output names, and cycles are errors.
 Do not put raw result references, producer identity, storage handles, callbacks, or file
@@ -649,9 +772,14 @@ outputs for the actual argument variant, not a different mode's outputs. In Anal
 omitted options mean source_observations: findings are available, but the optional records
 projection is not. If the task requires that records projection, explicitly declare
 analysis-options-v2 with reconciled_records and preserve its required fields/calculations.
-compose must explicitly declare one
-or more supported named outputs. records-v1 requires columns:[{"name":"field",
-"value_type":"string","nullable":false}] in exact order. structured-v1 can specify a
+compose must explicitly declare one or more supported named outputs. records-v1 requires
+columns:[{"name":"field","value_type":"string","nullable":false}] in exact order (nullable false
+expects a value in every row; a cell with none is left empty and reported), and enumerates, what
+its rows are: {"inputs":["<input name>"],"rows":"all"} for one row per item of those records inputs,
+{"inputs":["<input name>"],"rows":"selected","condition":"<what selects them>"} for some of them,
+or {"rows":"authored"} when no input of the step holds its items; you are told once which records
+inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every
+row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a
 self-contained inline JSON schema or one offered profile. Only explicitly accepted partial
 inputs may be consumed; a partial result cannot become complete by composition.
 For ordinary answers and narrative documents, declare response_policy:
@@ -716,6 +844,7 @@ Gather placement describes planning purpose, not a read-only promise; charting r
 rows remains part of that knowledge step.
 
 """),
+    (('action_invoke', 'agent_invoke'), PERSON_FIELD_INSTRUCTIONS),
     (('action_invoke',), """An action whose catalog says document_binding_supported can read selected workspace
 documents directly, including their available native metadata. Bind its exact source IDs
 in arguments.document_ids and bind its prepared output to compose. Copy action_ref exactly
@@ -837,6 +966,12 @@ request_resolution.open_question, when present, is a question the request resolv
 asked the person. The resolver reads the conversation only: it does not know the capabilities,
 agents and actions listed here. Whether the question still needs asking is yours to decide
 with that knowledge, by the same rules as any question you ask.
+request_resolution.acts_on, when present, lists the earlier outputs this request is about, each
+with its kind, name, results and, where a step made it, maker. For relation "read" a step binds
+one of its results, or a result that one was made from. For relation "change" a step also makes
+it again with the same maker, reading the earlier output: an answer that only describes or
+confirms the change does not change it. acts_on_not_offered counts those no longer accessible
+and answers edited or masked since.
 Use relevant "memory" facts and preferences as context, with the latest user instruction
 taking precedence. A saved memory instruction is a requirement for the work it covers: carry
 it into the instructions of the steps that produce that work. Where current saved memory and
@@ -857,17 +992,28 @@ that selects only days no selected table holds without saying so. Read the earli
 evidence: reuse a previous answer for transformations or conversational references when its
 text is actually supplied, and gather again when a requested fact is missing or needs current
 evidence. Earlier assistant claims do not establish current facts.
+Each earlier run is one turn, from its last attempt. Its outcome is the server's record of how
+that turn ended: ended, attempts; answer (absent when the turn composed none) with result true
+when its answer is kept and is what conversation_results binds, check and any gap decision;
+deliverables by kind, format and state; sources.selected and sources.read for what that turn's
+plan read, which is not evidence for this turn; and failure with its stage and codes when it
+failed.
 candidate_documents is a bounded, non-exhaustive relevance list, not a workspace inventory:
 absence from suggestions does not establish that a file is missing or inaccessible.
-Earlier requested_sources preserve source identities even when a run failed; they are not
-successful documents_touched or evidence. Only currently reauthorized selections may be read.
-When source_policy is conversation_only, use the selected historical messages for the
-transformation; do not search workspaces or the web, or invent a document audit.
+source_scope is this turn's sources: state "stated" (the user selected them), "cleared" (the
+user removed them) or "none"; origin "continued" means the server applied the conversation's
+latest stated sources to this turn, reauthorized now, and they are its selected_sources. Each
+earlier run's source_scope gives the same for that turn by count and scope_message_id, not by
+file; it is not evidence of what the run read (documents_touched is). Only currently
+reauthorized selections may be read.
 conversation_results associates a selected assistant message with its retained answer alias.
 Use that existing_result as a named input when transforming the answer, preserving its real
 inline citations and original attribution. This is reuse of earlier content, not fresh
-verification of its claims. A compose step without named inputs receives these selected
-answers as inputs from the server; do not substitute general knowledge for them.
+verification of its claims. Under either source_policy, a compose step without named inputs
+receives these selected answers as inputs from the server; do not substitute general
+knowledge for them.
+When source_policy is conversation_only, use the selected historical messages for the
+transformation; do not search workspaces or the web, or invent a document audit.
 content_complete=false marks a discovery preview, not a complete source: the server
 reloads the exact selected stored messages for execution. If the requested target is
 missing or ambiguous, ask which content to use instead of substituting external sources.
@@ -915,12 +1061,15 @@ otherwise.
 Deliverables. List "deliverables" before the steps: everything the user asked to receive
 (requested "explicit") and anything you add yourself (requested "suggested"). Every object
 requires id, kind, requested, description, and status. kind is answer, file, image, chart,
-or diagram. Other fields depend on that kind; do not fill every possible field:
+diagram, or approval_item. Other fields depend on that kind; do not fill every possible field:
 - answer, chart, and diagram: omit BOTH format and quantity, even for one Markdown answer.
 - file: format is required and must be a file format id from
   capability_availability.deliverables (csv, xlsx, docx, pdf, pptx, json, md, ...).
   quantity is optional and counts files, not records, rows, pages, or answers.
 - image: quantity is optional and counts images; omit format.
+- approval_item: an email or a meeting invite the user asked to have prepared for their approval,
+  held on a card until they approve it. item is required: "email" or "meeting". requested is
+  explicit. Omit format and quantity; declare one for each email and each invite.
 Only status "unavailable" includes unavailable_reason, using the server's exact reason.
 A valid answer declaration is {"id":"answer","kind":"answer","requested":"explicit",
 "description":"The requested answer","status":"planned"}.
@@ -935,7 +1084,14 @@ lists its id in "delivers": render_file delivers a file and its output_format mu
 deliverable's format; generate_image delivers an explicit image, one step per image; compose
 delivers the answer (the step final_response selects), charts, diagrams, and suggested images;
 action_invoke delivers a chart of the rows it retrieves only when its output is bound to the
-compose step final_response selects, which places that chart.
+compose step final_response selects, which places that chart; action_invoke also delivers an
+approval_item, with execution_intent "operate" and an action_ref that
+capability_availability.deliverables.approval_item lists for that item. Write its content with a
+compose step first, bind that to the action step and to the answer, and bind the action step's
+output to the answer. Missing recipients or times are not a reason to leave it out or mark it
+unavailable: state them in person_fields. An agent step never delivers an approval_item. When the
+item is unavailable, plan no step that sends or creates it, and write its full draft in the answer.
+A request to send something now is an operation as before and declares no approval_item.
 Plan from capability_availability.deliverables, the server's truth about what can be produced.
 When something the user asked for is unavailable there, keep it as a deliverable with status
 "unavailable" and the exact unavailable_reason given, then deliver the rest of the request.
@@ -975,11 +1131,17 @@ only suggest stay image proposal cards: a suggested image deliverable delivered 
     (None, """Clarifications. If you genuinely cannot plan without more information from the user, return
 this instead:
 {"kind":"elicitation","message":"<why you need more, one sentence>",
+"clarification_context":{"reason":"<source_content|source_selection|worksheet_selection|
+user_intent|business_rule|conversation_target|workflow_schedule|workflow_choice|merge_layout>",
+"document_ids":[]},
 "requested_schema":{"type":"object","properties":{"<field_name>":{"type":"string"|"number"|
 "integer"|"boolean"|"array","title":"<the question, phrased for a person>","enum":[...],
 "items":{"type":"string","enum":[...]}}},"required":["<field_name>"]},
 "ui_hints":{"pages":[["<field_name>"]],"fields":{"<file_field_only>":{"input":"files",
 "candidate_ids":["<actual candidate id>"]}}}}
+Every elicitation gives clarification_context.reason. One reason is asked once a turn: a
+clarification whose clarification_reason equals the new question's reason is that point's
+answer, so put every field of one reason in one question set.
 The schema must be a FLAT object of simple fields. No nested objects. For genuine fixed
 choices, use a scalar enum for single choice or array items.enum for multiple choices. For
 ordinary explanations, use a string without enum. For an open-ended preference with useful
@@ -998,7 +1160,11 @@ upload different authorized files instead, without picking any suggestion. Tags 
 workspaces can supplement a file answer but do not replace the required file.
 Any answer can also include supplemental text, file/tag/workspace references, and a saved
 prompt expanded for that answer only. Read "clarifications" and "user_request" as part of the
-user's request, without replacing the original "message" or user selections. Plan around
+user's request, without replacing the original "message" or user selections. "accepted_choices",
+when present, are options the person chose from a question the server wrote, each a typed value
+(saved_workflow, create_workflow, merge_layout, selected_source). They are facts the plan is checked
+against, not supplemental text: a plan that contradicts one is refused, whatever its assumptions
+say. Plan around
 accepted source identities and explanations, including on repeated questions. Do not repeat a
 question that clarifications or earlier runs already answered or declined. Before returning
 an elicitation for a detail about the user, check memory.messages: if saved Instruction Memory
@@ -1061,12 +1227,18 @@ def build_planner_messages(
             CAPABILITY_WORKFLOW_RUN, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_HANDOFF,
         }:
             workflow_instructions += '\n\n' + WORKFLOW_PROPOSAL_INSTRUCTIONS
+            if isinstance(payload['workflow_planning'].get('operations'), dict):
+                workflow_instructions += '\n\n' + WORKFLOW_PROPOSAL_LIMIT_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_RUN in offered:
             workflow_instructions += '\n\n' + WORKFLOW_RUN_INSTRUCTIONS
             if projection_offers_wait(payload['workflow_planning']):
                 workflow_instructions += '\n\n' + WORKFLOW_RUN_WAIT_INSTRUCTIONS
+            if projection_saved_here(payload['workflow_planning']):
+                workflow_instructions += '\n\n' + WORKFLOW_RUN_SAVED_HERE_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_RESULTS in offered:
             workflow_instructions += '\n\n' + WORKFLOW_RESULTS_INSTRUCTIONS
+        if isinstance(payload['workflow_planning'].get('workflow_counts'), dict):
+            workflow_instructions += '\n\n' + WORKFLOW_COUNTS_INSTRUCTIONS
         if CAPABILITY_WORKFLOW_HANDOFF in offered:
             workflow_instructions += '\n\n' + WORKFLOW_HANDOFF_INSTRUCTIONS
     if plan_limits:
@@ -1095,7 +1267,9 @@ def build_planner_messages(
             ) + (
                 '\n\n' + PLAN_EDIT_INSTRUCTIONS if edit_context is not None else ''
             ) + (
-                '\n\n' + PLAN_REVISION_INSTRUCTIONS if revision_context is not None else ''
+                '\n\n' + PLAN_REVISION_INSTRUCTIONS + (
+                    GAP_REVISION_INSTRUCTIONS if isinstance(revision_context, dict) and revision_context.get('gap') else ''
+                ) if revision_context is not None else ''
             ) + workflow_instructions,
         },
         {'role': 'user', 'content': user_content},
@@ -1286,13 +1460,14 @@ answer, preserving their roles. Do not require retrieval merely because a previe
 shortened. A transformation of pasted or prior content uses conversation content first;
 if its target is missing or ambiguous, ask which text/message rather than searching
 workspaces. Earlier assistant assertions are not evidence of external facts.
-previous_source_requests records exact source identities requested by visible earlier
-turns, independently of whether reading them succeeded. For a clear same-source follow-up
-that needs fresh evidence, reference that prior turn's supplied message IDs rather than
-asking the user to attach its entire source set again. These identities are not file
-contents, successful reads, or current permissions: the server must reauthorize them.
-Never apply an earlier selection to a new topic, replace a new explicit selection, or
-infer that a source is unavailable merely because it was not suggested by a bounded search.
+previous_source_requests gives each visible earlier turn's source_scope: whether that turn
+stated its sources, cleared them or read the conversation's earlier statement (origin
+"continued"), with how many sources and documents it named. It names no files and is not
+evidence that a source was read. The server applies the conversation's latest stated sources
+to a turn that states none and reauthorizes them. For a clear same-source follow-up that
+needs fresh evidence, reference that prior turn's supplied message IDs rather than asking the
+user to select its sources again. Do not infer that a source is unavailable merely because it
+was not suggested by a bounded search.
 If history is truncated, do not pretend to know what was omitted."""
 
 
@@ -1350,12 +1525,17 @@ def resolve_conversation_request(
     user_message, snapshot, settings=None, answered_questions=None, planner_model=None,
     *, seeds=None, memory_context=None, selected_sources=None, previous_source_requests=None,
     conversation_id=None, turn_id=None, ledger=None, provider_wait_notice=None, provider_wait_cancelled=None,
+    earlier_runs=None,
 ):
     """Resolve context before retrieval, using the captured model binding when supplied.
 
     ``ledger`` is the turn's ledger. Every call and every refused reply is recorded in it.
     ``provider_wait_notice`` and ``provider_wait_cancelled`` are the page's waiting notice and
     the person's cancellation while the model service is waited on, as for ``plan_request``.
+
+    ``earlier_runs`` are the conversation's saved runs. What each listed turn gave the person is
+    shown with it, and a follow-up states which of those it acts on (from 1.0.262); the statement
+    is kept as ``acts_on``, absent when there is none.
     """
     message = str(user_message or '').strip()
     history = conversation_reference_messages(snapshot)
@@ -1373,6 +1553,12 @@ def resolve_conversation_request(
     if not history and not (snapshot or {}).get('truncated') and not remembered:
         return default
 
+    history_ids = {item['id'] for item in history}
+    earlier_turns = [
+        entry for entry in previous_source_requests or ()
+        if history_ids.intersection(entry.get('source_message_ids') or [])
+    ]
+    outputs = resolver_outputs(earlier_runs, earlier_turns)
     payload = {
         'original_message': message,
         'conversation': history,
@@ -1393,13 +1579,12 @@ def resolve_conversation_request(
             {
                 'run_id': entry.get('run_id'), 'status': entry.get('status'),
                 'message_ids': [identifier for identifier in entry.get('source_message_ids') or []
-                                if identifier in {item['id'] for item in history}],
-                'document_ids': (entry.get('requested_sources') or {}).get('document_ids') or [],
-                'source_count': (entry.get('requested_sources') or {}).get('source_count', 0),
-                'truncated': bool((entry.get('requested_sources') or {}).get('truncated')),
+                                if identifier in history_ids],
+                'source_scope': deepcopy(entry.get('source_scope')),
+                **({'outputs': shown_to_resolver(outputs[entry['run_id']])}
+                   if entry.get('run_id') in outputs else {}),
             }
-            for entry in previous_source_requests or []
-            if set(entry.get('source_message_ids') or []).intersection(item['id'] for item in history)
+            for entry in earlier_turns
         ],
     }
     try:
@@ -1416,7 +1601,7 @@ def resolve_conversation_request(
         raise ConversationResolutionError(reason='planner_unavailable') from exc
 
     messages = [
-        {'role': 'system', 'content': RESOLUTION_SYSTEM_PROMPT + (
+        {'role': 'system', 'content': RESOLUTION_SYSTEM_PROMPT + (ACTS_ON_INSTRUCTIONS if outputs else '') + (
             SOURCE_PLANNING_INSTRUCTIONS if selected_sources or (seeds or {}).get('conversation_attachments') else ''
         )},
         {'role': 'user', 'content': json.dumps(
@@ -1436,6 +1621,9 @@ def resolve_conversation_request(
         },
     )
     exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
+    # A reply that was complete but for what the request acts on. Asking for that never costs the
+    # turn its resolution: whatever the next call comes to, this one is used with nothing stated.
+    unstated = None
     for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
         exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
         try:
@@ -1460,6 +1648,9 @@ def resolve_conversation_request(
                     'attempt': attempt, 'error_type': type(exc).__name__,
                 },
             )
+            if unstated is not None:
+                resolution, parsed = unstated
+                break
             exchange.ledger.append(
                 'resolve', 'resolver', 'ended', outcome='failed', code=reason, attempt=attempt,
             )
@@ -1474,9 +1665,12 @@ def resolve_conversation_request(
             resolution = _normalize_request_resolution(
                 parsed, valid_ids, has_answers=bool(answered_questions),
             )
+            acts_on = normalize_acts_on(parsed.get('acts_on'), outputs, resolution['relationship'])
+            if acts_on:
+                resolution['acts_on'] = acts_on
             if resolution['relationship'] == 'clarification':
                 validate_source_clarification(parsed.get('clarification_context'), selected_sources)
-                matched = exact_requested_source_matches(
+                matched = referenced_source_scopes(
                     resolution, {'runs': previous_source_requests or []},
                 )
                 if matched and (
@@ -1486,8 +1680,11 @@ def resolve_conversation_request(
                 resolution['clarification_context'] = deepcopy(
                     parsed.get('clarification_context'),
                 )
+            unstated = None
             break
-        except (ConversationResolutionError, SourceClarificationError) as exc:
+        except (ConversationResolutionError, SourceClarificationError, ActsOnError) as exc:
+            if isinstance(exc, ActsOnError):
+                unstated = (resolution, parsed)
             log_event(
                 '[ORCHESTRATION_PLANNER] Rejected a conversation resolution response.',
                 level=logging.WARNING,
@@ -1506,12 +1703,19 @@ def resolve_conversation_request(
             # The same rule as every correction: asked again for something it has not been
             # told, and never past RESOLUTION_MAX_ATTEMPTS calls.
             if not exchange.told(guidance, code=exc.reason):
+                if unstated is not None:
+                    resolution, parsed = unstated
+                    break
                 exchange.ledger.append(
                     'resolve', 'resolver', 'ended', outcome='failed', code=exc.reason, attempt=attempt,
                 )
                 raise ConversationResolutionError(reason=exc.reason, attempts=attempt) from exc
             messages = [*messages, {'role': 'user', 'content': guidance}]
 
+    if unstated is not None:
+        exchange.ledger.append(
+            'resolve', 'server', 'observation', code='acts_on_not_stated', outcome='stands', attempt=attempt,
+        )
     if resolution['relationship'] == 'new_topic' and not answered_questions:
         resolution['resolved_message'] = message
     if resolution['relationship'] == 'follow_up' and resolution['requires_retrieval'] is False:
@@ -1539,6 +1743,9 @@ def resolve_conversation_request(
             'attempt': attempt,
             'history_message_count': len(history),
             'selected_message_count': len(resolution['message_ids']),
+            # How many earlier outputs the resolver was shown and named (from 1.0.262).
+            'earlier_output_count': sum(len(items) for items in outputs.values()),
+            'acts_on_count': len(resolution.get('acts_on') or ()),
             'memory_context_included': bool((memory_context or {}).get('context_messages')),
             'clarification_answer_count': len(answered_questions or []),
             'reason': (parsed.get('clarification_context') or {}).get('reason')
@@ -1546,6 +1753,86 @@ def resolve_conversation_request(
         },
     )
     return resolution
+
+
+def resolve_selection_reference(
+    client, deployment, context, *, names, ledger=None, correlation=None,
+):
+    """Ask the resolver what the request does with the selected sources (from 1.0.139).
+
+    Called when the planner proposes a question about which of several selected sources to
+    use, and only then: the answer decides whether the person's selection already answers
+    it. The resolver reads the request, the person's earlier answers and the selected
+    sources' stored identities, never the planner's question. Returns the typed statement
+    from ``normalize_selection_reference``. Raises ``ConversationResolutionError`` when no
+    valid statement is returned.
+    """
+    selected_sources = context.get('selected_sources') or []
+    resolution = context.get('request_resolution') or {}
+    payload = {
+        'original_message': context.get('original_message') or context.get('message') or '',
+        'resolved_message': resolution.get('resolved_message') or context.get('message') or '',
+        'answered_questions': context.get('clarifications') or [],
+        'selected_sources': resolver_source_context(selected_sources),
+    }
+    messages = [
+        {'role': 'system', 'content': SELECTION_REFERENCE_PROMPT},
+        {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False, separators=(',', ':'))},
+    ]
+    exchange = Exchange(ledger, 'resolve', 'resolver', RESOLUTION_MAX_ATTEMPTS)
+    for attempt in range(1, RESOLUTION_MAX_ATTEMPTS + 1):
+        exchange.call(reply_budget=RESOLUTION_MAX_TOKENS)
+        try:
+            reply, _usage = call_after_provider_wait(
+                lambda: _call_planner(
+                    client, deployment, names.outbound(messages),
+                    max_tokens=RESOLUTION_MAX_TOKENS, temperature=0,
+                    require_complete_response=True,
+                ),
+                stage='selection_reference', extra={**(correlation or {}), 'attempt': attempt},
+            )
+        except (APIError, PlannerError) as exc:
+            reason = exc.reason if isinstance(exc, PlannerResponseError) else 'model_request_failed'
+            exchange.ledger.append(
+                'resolve', 'resolver', 'ended', outcome='failed', code=reason, attempt=attempt,
+            )
+            raise ConversationResolutionError(reason=reason, attempts=attempt) from exc
+        try:
+            reference = normalize_selection_reference(
+                names.inbound(extract_planner_json(reply)), selected_sources,
+            )
+        except SourceClarificationError as exc:
+            log_event(
+                '[ORCHESTRATION_PLANNER] Rejected a selected-source reference.',
+                level=logging.WARNING, extra={
+                    **(correlation or {}), 'stage': 'selection_reference',
+                    'reason': exc.reason, 'attempt': attempt,
+                },
+            )
+            guidance = (
+                f'Validation reason: {exc.reason}. Return one corrected JSON object for the '
+                'unchanged request, using only the selected document IDs above.'
+            )
+            if not exchange.told(guidance, code=exc.reason):
+                exchange.ledger.append(
+                    'resolve', 'resolver', 'ended', outcome='failed', code=exc.reason, attempt=attempt,
+                )
+                raise ConversationResolutionError(reason=exc.reason, attempts=attempt) from exc
+            messages = [*messages, {'role': 'user', 'content': guidance}]
+            continue
+        exchange.ledger.append(
+            'resolve', 'resolver', 'ended', outcome=reference['scope'], attempt=attempt,
+        )
+        log_event(
+            '[ORCHESTRATION_PLANNER] Resolved what the request does with the selected sources.',
+            extra={
+                **(correlation or {}), 'stage': 'selection_reference', 'outcome': reference['scope'],
+                'attempt': attempt, 'selected_source_count': len(selected_sources),
+                'referenced_source_count': len(reference['document_ids']),
+            },
+        )
+        return reference
+    raise ConversationResolutionError(reason='selection_reference_unresolved')
 
 
 # --------------------------------------------------------------------------------------
@@ -1580,14 +1867,17 @@ def describe_planner_model(planner_model, deployment):
         **({'reasoning_effort': effort} if isinstance(effort, str) and effort else {}),
     }
 
-def plan_repair_message(error, *, handoff_present=False):
+def plan_repair_message(error, *, handoff_present=False, handoff_offered=True):
     """The planner-facing correction request after the server rejected a plan.
 
     ``handoff_present`` says the rejected plan holds an enabled workflow_handoff step, so an answer
-    the plan was told to write is steered away from the handed-off part. When the error carries
-    model-only ``feedback``, the names it lists are appended so the planner is told what was wrong.
+    the plan was told to write is steered away from the handed-off part. ``handoff_offered`` says
+    the request offers hand-off: a plan over a budget is told to hand the work off only then (from
+    1.0.158, when a budget refusal goes back to the planner whether or not hand-off is offered).
+    When the error carries model-only ``feedback``, the names it lists are appended so the planner
+    is told what was wrong.
     """
-    message = _plan_repair_guidance(error, handoff_present=handoff_present)
+    message = _plan_repair_guidance(error, handoff_present=handoff_present, handoff_offered=handoff_offered)
     feedback = getattr(error, 'feedback', None)
     if feedback:
         message += (
@@ -1597,7 +1887,7 @@ def plan_repair_message(error, *, handoff_present=False):
     return message
 
 
-def _plan_repair_guidance(error, *, handoff_present=False):
+def _plan_repair_guidance(error, *, handoff_present=False, handoff_offered=True):
     if error.code == 'analysis_options_invalid':
         return (
             f'The server rejected the Analyze options ({error.rule}). '
@@ -1609,6 +1899,15 @@ def _plan_repair_guidance(error, *, handoff_present=False):
             'Do not mix legacy narrative_findings with a v2 version or omit the version for a v2 mode. '
             'Preserve every selected document, requested operation and deliverable, and bind the actual '
             'findings to the answer. Return the complete corrected plan as one JSON object.'
+        )
+    if error.code == 'result_step_limit' and getattr(error, 'rule', None) == 'capability_step_limit':
+        # One capability's own per-plan limit, which the feedback names with its count
+        # (from 1.0.208). It is not the plan's step budget, and hand-off is not its way out.
+        return (
+            'The server rejected the plan because one capability has more steps than one plan may '
+            'hold; the capability, its count and its limit are listed below. Reduce or combine those '
+            'steps without dropping required selected work or deliverables. '
+            'Return the complete corrected plan as one JSON object.'
         )
     if error.code == 'result_step_limit':
         count = error.diagnostics.get('plan_step_count')
@@ -1701,10 +2000,19 @@ def _plan_repair_guidance(error, *, handoff_present=False):
             'workflow_planning.catalog.workflows handle in arguments.workflow, with arguments.selector '
             '"latest", or "completed_on" plus arguments.completed_on as a YYYY-MM-DD day in the user\'s '
             'time zone that is not in the future; arguments.status, when given, is "completed", "failed" '
-            'or "cancelled". It takes no depends_on and no inputs, reads at most '
-            f'{WORKFLOW_RESULTS_MAX_PER_PLAN} results per plan, never repeats a read, never reads a '
+            'or "cancelled". It takes no depends_on and no inputs, never repeats a read, never reads a '
             'workflow this plan starts, and only a compose step may name it or its output. Plan no step '
             'for a workflow that is not in the catalog, and say why in the answer instead.\n'
+            'Return the complete corrected plan as one JSON object for the same request.'
+        )
+    if (getattr(error, 'code', None), getattr(error, 'rule', None)) == (
+        WORKFLOW_HANDOFF_INVALID_CODE, 'handoff_work_fits_chat',
+    ):
+        # The hand-off admission's facts are appended below (from 1.0.208).
+        return (
+            f'The server rejected the workflow_handoff step in that plan: {error}\n'
+            'Remove the workflow_handoff step and plan the work in this chat: the documents and the '
+            'plan limits listed below show it fits. Keep every deliverable the user asked for.\n'
             'Return the complete corrected plan as one JSON object for the same request.'
         )
     if getattr(error, 'code', None) in WORKFLOW_HANDOFF_REPAIR_CODES:
@@ -1720,9 +2028,13 @@ def _plan_repair_guidance(error, *, handoff_present=False):
     if getattr(error, 'code', None) == PLAN_BUDGET_EXCEEDED_CODE:
         return (
             f'The server rejected that plan: {error}\n'
-            'Reduce the plan to fit the Plan limits, or, when the work cannot fit them, hand it off with '
-            'one workflow_handoff step instead of the steps that do not fit.\n'
-            'Return the complete corrected plan as one JSON object for the same request.'
+            + (
+                'Reduce the plan to fit the Plan limits, or, when the work cannot fit them, hand it off with '
+                'one workflow_handoff step instead of the steps that do not fit.\n'
+                if handoff_offered else
+                'Reduce the plan to fit the Plan limits. Hand-off is not available for this request.\n'
+            )
+            + 'Return the complete corrected plan as one JSON object for the same request.'
         )
     if (getattr(error, 'code', None), getattr(error, 'rule', None)) == (
         'source_unavailable', 'document_authorization_required',
@@ -1737,7 +2049,9 @@ def _plan_repair_guidance(error, *, handoff_present=False):
     if (getattr(error, 'diagnostics', None) or {}).get('successor_rule'):
         return (
             f'The server rejected that revision ({error.rule}): {error}\n'
-            'Return the complete corrected plan as one JSON object for the same request.'
+            'Return the complete corrected plan as one JSON object for the same request'
+            # A plan given for a gap may give way to the reply that no gather can fill it (1.0.145).
+            + (', or the cannot_be_filled reply.' if error.rule == 'no_new_gather_step' else '.')
         )
     steer = ''
     if handoff_present and getattr(error, 'rule', None) == 'missing_final_response':
@@ -1825,6 +2139,28 @@ def _plan_limits_section(settings, capabilities, handoff):
     return '\n'.join(lines)
 
 
+def _reply_needs_workflow_limit(parsed, kind):
+    """Whether a planner's reply asks about a workflow or plans one, so the limit is counted again."""
+    if kind == 'elicitation':
+        asked = parsed.get('clarification_context')
+        return isinstance(asked, dict) and asked.get('reason') in ('workflow_schedule', REASON_WORKFLOW_CHOICE)
+    return any(
+        isinstance(step, dict) and step.get('capability_id') == CAPABILITY_WORKFLOW_PROPOSE
+        for step in (parsed.get('steps') if isinstance(parsed.get('steps'), list) else ())
+    )
+
+
+def _states_new_workflow(plan):
+    """Whether a planner's plan says in its own ``relation`` that its workflow is a separate, new one."""
+    for step in (plan.get('steps') if isinstance(plan.get('steps'), list) else ()):
+        if isinstance(step, dict) and step.get('capability_id') == CAPABILITY_WORKFLOW_PROPOSE:
+            arguments = step.get('arguments')
+            relation = arguments.get('relation') if isinstance(arguments, dict) else None
+            if isinstance(relation, dict) and relation.get('kind') == 'new':
+                return True
+    return False
+
+
 def _workflow_planning_for(request_context, available_ids=()):
     """The turn's workflow planning context and what the planner may see of it.
 
@@ -1857,26 +2193,6 @@ def _workflow_planning_for(request_context, available_ids=()):
         if handoff is not None:
             projection = {**(projection or {}), 'handoff': handoff}
     return (planning if projection is not None else {}), projection
-
-
-def _can_repair_document_action_reference(error, proposal, actions):
-    """A rejected document Gather reference can be corrected before any action executes."""
-    if error.code != 'capability_unavailable' or error.rule != 'action_unavailable':
-        return False
-    if not any(is_document_search_action(action) for action in actions):
-        return False
-    available = {action.get('action_ref') for action in actions}
-    rejected = [
-        step.get('arguments') or {} for step in proposal.get('steps') or []
-        if isinstance(step, dict) and step.get('enabled', True)
-        and step.get('capability_id') == 'action_invoke'
-        and isinstance(step.get('arguments'), dict)
-        and step['arguments'].get('action_ref') not in available
-    ]
-    return bool(rejected) and all(
-        arguments.get('document_ids') and arguments.get('execution_intent') in (None, 'gather')
-        for arguments in rejected
-    )
 
 
 def _with_analysis_semantics(raw, edit_context=None):
@@ -2019,6 +2335,7 @@ def plan_request(
     successor=None,
     provider_wait_notice=None,
     provider_wait_cancelled=None,
+    on_workflow_limit=None,
 ):
     """Produce a validated plan, or a question set, for one request.
 
@@ -2050,6 +2367,9 @@ def plan_request(
     attempt. The planner is given how that attempt ended, the server's part of the reply is
     put in before the plan is checked, and a plan that may not follow the attempt is
     returned to the planner like any other refused plan.
+
+    ``on_workflow_limit(counted)`` is given the per-user workflow limit when it is counted again
+    while planning (from 1.0.377), so the caller keeps it in the context it stores with the plan.
     """
     settings = settings if isinstance(settings, dict) else {}
     plan_contract_version({'planner_contract_version': contract_version})
@@ -2104,21 +2424,43 @@ def plan_request(
         for alias, value in result_documents.items() if isinstance(value, list)
     } if isinstance(result_documents, dict) else {}
     # What produced each offered result, for the plan rules that ask what an input is.
-    result_producers = {
-        alias: {
-            'capability_id': (result_details.get(alias) or {}).get('produced_by'),
-            'native_section': (result_details.get(alias) or {}).get('native_section'),
-            'output_name': (result_details.get(alias) or {}).get('output_name'),
-            'complete': reference.completeness.status == 'complete',
-        }
-        for alias, reference in (existing_results or {}).items()
-        if isinstance(result_details.get(alias), dict)
+    result_producers = retained_result_producers(existing_results, result_details)
+    # What the request acts on, as the resolver stated it (from 1.0.262).
+    acts_on = (context.get('request_resolution') or {}).get('acts_on')
+    # The fields only a person gives: this turn's answers, and what it already asked (from 1.0.268).
+    given = context.get('person_field_answers') or {}
+    person_fields = {
+        'answers': [*(given.get('answers') or ()), *clarification_values(context.get('clarifications'))],
+        'asked': [*(given.get('answers') or ()), *(given.get('not_given') or ())],
+        # An agent's steps are held to the same fields as an action's (from 1.0.325).
+        'actions': [*(context.get('actions') or ()), *agent_send_entries(context.get('agents'))],
+        'kept': frozenset(getattr(successor, 'kept', None) or ()),
     }
+    # The person's own words, which an address in an item nobody sees first is compared with. Never
+    # the resolver's rewriting: a caller that gives no unrewritten message gives none. Server-side only.
+    written = context.pop('person_words', None) or {}
+    read_messages = written.get('read_messages')
+    earlier_ids = [
+        turn['id'] for turn in (context.get('conversation') or {}).get('recent_turns') or ()
+        if isinstance(turn, dict) and turn.get('role') == 'user' and turn.get('id')
+    ]
+    person_fields['words'] = PersonWords(
+        [written.get('request', context.get('original_message')), *(written.get('texts') or ()),
+         # A form's answer is for the one item it was asked for, so it is no text for every item.
+         *answer_texts(clarification_values(context.get('clarifications')))],
+        addresses=written.get('addresses') or (),
+        read_earlier=(lambda: read_messages(earlier_ids)) if callable(read_messages) and earlier_ids else None,
+    )
+    people_told = list(written.get('left_out') or ())
     context['composition_profiles'] = composition_profiles or {}
     # What this caller's plan can deliver, from the same resolution the planner is shown.
-    deliverable_truth = build_deliverable_availability(
-        settings, capabilities=capabilities, unavailable=unavailable, export_catalog=export_catalog,
-    )
+    def _deliverable_truth(planning):
+        return build_deliverable_availability(
+            settings, capabilities=capabilities, unavailable=unavailable, export_catalog=export_catalog,
+            actions=context.get('actions') or [], workflow_create_finding=workflow_create_finding(planning),
+        )
+
+    deliverable_truth = _deliverable_truth((request_context or {}).get('workflow_planning'))
     context['capability_availability'] = {
         'available': available_ids,
         'unavailable': unavailable,
@@ -2162,6 +2504,12 @@ def plan_request(
         for action in actions if isinstance(action, dict)
     ]
 
+    def maker_is_available(maker):
+        return maker_available(
+            maker, capability_ids=available_ids, agent_names=agent_names,
+            action_refs=[action.get('action_ref') for action in context['actions']],
+        )
+
     correlation = workflow_log_context(conversation_id=conversation_id, turn_id=turn_id)
     deployment, current_proposal = None, None
     proposal_documents = {}
@@ -2170,14 +2518,24 @@ def plan_request(
     # The planner's calls and what it has been told in this request, recorded in the turn's
     # ledger. The exchange applies the correction rule.
     exchange = Exchange(ledger, 'plan', 'planner', PLAN_REPAIR_ATTEMPTS + 1)
+    # What the request does with the selected sources, resolved once when first needed.
+    selection_holder = {}
 
     def _correctable(finding, code=None, rule=None):
         """Enter what the planner would be told in the ledger. Returns whether it is asked again.
 
         It is asked again only for something it has not been told before, and never past
-        ``PLAN_REPAIR_ATTEMPTS`` corrections.
+        ``PLAN_REPAIR_ATTEMPTS`` corrections. Every refusal is one the planner can correct
+        except those ``UNCORRECTABLE_PLAN_REFUSALS`` names, which the ledger records as not
+        correctable (from 1.0.158).
         """
-        return exchange.told(finding, code=code, rule=rule)
+        return exchange.told(
+            finding, code=code, rule=rule, correctable=plan_refusal_correctable(code, rule),
+        )
+
+    def _repair_message(error, handoff_present=False):
+        """What the planner is told about a refused plan, with this request's hand-off offer."""
+        return plan_repair_message(error, handoff_present=handoff_present, handoff_offered=handoff_offered)
 
     def _ended(outcome, code=None, rule=None):
         exchange.ledger.append(
@@ -2278,8 +2636,16 @@ def plan_request(
             action.get('action_ref') for action in context.get('actions') or () if isinstance(action, dict)
         ]),
     )
-    # Whether the planner has been told which selected sources its plan does not read.
-    coverage_told = False
+    # Whether the planner has been told which selected sources its plan does not read. A turn
+    # that stated no sources and read the chat's latest stated ones (origin "continued") is never
+    # asked about them: the person selected nothing this turn (from 1.0.200). The plan still
+    # records which of them it does not read.
+    coverage_told = scope_continued(seeds)
+    # Whether the planner has been told which records inputs its authored records read.
+    authored_told = False
+    # Whether it has been told which earlier outputs its plan does not read (from 1.0.262).
+    unread_told = False
+    answers_bound_recorded = []
     source_default = _selected_source_default(
         source_candidates, (seeds or {}).get('document_ids'), authorized_document_ids,
     )
@@ -2436,7 +2802,7 @@ def plan_request(
         return [
             *messages,
             {'role': 'assistant', 'content': reply},
-            {'role': 'user', 'content': plan_repair_message(error, handoff_present=handoff_present)},
+            {'role': 'user', 'content': _repair_message(error, handoff_present)},
         ]
 
     def _protocol_correction_messages(reason, guidance, stage, attempt, reply):
@@ -2460,7 +2826,9 @@ def plan_request(
         ]
 
     def _normalize(raw, capability_ids, availability, selected_image, **options):
-        raw, derived = derive_plan_defaults(raw)
+        raw, derived = derive_plan_defaults(
+            raw, result_producers=result_producers, result_documents=result_documents,
+        )
         if derived:
             log_event('[ORCHESTRATION_PLANNER] Server-derived plan fields applied.', extra={
                 **correlation, 'stage': 'plan_defaults', 'attempt': attempt,
@@ -2490,14 +2858,19 @@ def plan_request(
                 'The plan searches outside the selected conversation despite its no-retrieval resolution.',
                 code='conversation_retrieval_conflict',
             )
-        if conversation_only and context.get('conversation_results'):
+        # An answer step with no inputs is given the answers the resolver named, under either
+        # source policy (from 1.0.200). It runs after the selected-source wiring, so an answer
+        # step the server already wired to this plan's reading steps is left as it is.
+        if context.get('conversation_results'):
             raw = deepcopy(raw)
+            bound_step_count = 0
             for step in raw.get('steps') or []:
                 if (
                     isinstance(step, dict) and step.get('capability_id') == 'compose'
                     and ('inputs' not in step or step['inputs'] == {})
                     and isinstance(step.get('arguments'), dict)
                 ):
+                    bound_step_count += 1
                     step['inputs'] = {
                         f'conversation_answer_{index}': {
                             'binding': InputBinding(existing_result=item['alias']).to_dict(),
@@ -2512,6 +2885,19 @@ def plan_request(
                             if arguments.get('knowledge_basis') == 'sources_and_general_knowledge' else 'sources'
                         ),
                     }
+            if bound_step_count:
+                log_event('[ORCHESTRATION_PLANNER] Selected answers bound to an answer step.', extra={
+                    **correlation, 'stage': 'conversation_results', 'attempt': attempt,
+                    'source_policy': 'conversation_only' if conversation_only else 'retrieval_allowed',
+                    'associated_answer_count': len(context['conversation_results']),
+                    'bound_step_count': bound_step_count,
+                })
+                if not answers_bound_recorded:
+                    answers_bound_recorded.append(True)
+                    exchange.ledger.append(
+                        'plan', 'server', 'observation', code='selected_answers_bound',
+                        count=len(context['conversation_results']), **exchange.where,
+                    )
         raw = available_information_plan(raw)
         normalized = normalize_plan(
             raw,
@@ -2532,6 +2918,7 @@ def plan_request(
             export_catalog=export_catalog,
             deliverable_availability=availability,
             image_selected=selected_image,
+            workflow_step_preparers=build_workflow_step_preparers(),
             **options,
         )
         validate_plan_document_source_kinds(
@@ -2653,9 +3040,19 @@ def plan_request(
         parsed.pop('workflow_run_waits', None)
         # Which selected sources a plan does not read is the server's to say.
         parsed.pop('source_coverage', None)
+        # So is which earlier output could not be changed (from 1.0.262).
+        parsed.pop('earlier_output_notes', None)
+        # And that a plan was made under the rules for person fields (from 1.0.268).
+        parsed.pop(PERSON_FIELDS_VERSION_KEY, None)
 
         kind = str(parsed.get('kind') or ('plan' if isinstance(parsed.get('steps'), list) else '')).strip().lower()
-        if kind not in ('plan', 'elicitation') and not (edit_context is not None and kind == 'message'):
+        # A planner deciding about a gap an answer states may reply that no gather can fill it
+        # (from 1.0.145; functions_gap_loop). No other request accepts that reply.
+        gap_open = successor is not None and getattr(successor, 'gap', None) is not None
+        if (
+            kind not in ('plan', 'elicitation') and not (edit_context is not None and kind == 'message')
+            and not (gap_open and kind == GAP_REPLY_CANNOT_BE_FILLED)
+        ):
             guidance = (
                 'The response kind is unsupported. Return one complete JSON plan, or an '
                 'allowed elicitation, for the unchanged request and authorized selections.'
@@ -2666,6 +3063,26 @@ def plan_request(
                 )
                 continue
             return _failure('invalid_planner_response_kind')
+        if gap_open and kind == GAP_REPLY_CANNOT_BE_FILLED:
+            reason = parsed.get('reason')
+            if reason not in CANNOT_BE_FILLED_REASONS:
+                guidance = (
+                    'A cannot_be_filled reply gives one reason from plan_revision.gap.cannot_be_filled_reasons ('
+                    + ', '.join(CANNOT_BE_FILLED_REASONS) + '). Return {"kind": "cannot_be_filled", '
+                    '"reason": "<one of them>"}, or a plan that gathers again.'
+                )
+                if _correctable(guidance, 'cannot_be_filled_reason_invalid'):
+                    messages = _protocol_correction_messages(
+                        'cannot_be_filled_reason_invalid', guidance, 'plan_protocol', attempt, reply,
+                    )
+                    continue
+                return _failure('cannot_be_filled_reason_invalid', stage='plan_protocol', attempt=attempt)
+            _ended(GAP_REPLY_CANNOT_BE_FILLED, rule=reason)
+            return GAP_REPLY_CANNOT_BE_FILLED, {
+                'reason': reason,
+                'reasoning_adjustments': reasoning_metadata.get('reasoning_adjustments', []),
+                **({'token_usage': dict(token_usage)} if usage_seen else {}),
+            }
 
         if edit_context is not None:
             if kind == 'message':
@@ -2688,16 +3105,51 @@ def plan_request(
                 ):
                     return _failure('invalid_revised_request')
 
+        if (
+            successor is None and CAPABILITY_WORKFLOW_PROPOSE in available_ids
+            and workflow_create_finding(workflow_planning) is None and _reply_needs_workflow_limit(parsed, kind)
+        ):
+            # Counted again before a question about a workflow is shown, or a plan with one is
+            # accepted (from 1.0.377). A plan that continues a failed attempt keeps the count its
+            # turn was planned with: its proposal step may already have run.
+            from functions_orchestration_workflow_context import recount_workflow_limit
+
+            workflow_planning = recount_workflow_limit(
+                workflow_planning, settings=settings, user_id=user_id, on_counted=on_workflow_limit,
+            )
+            if workflow_create_finding(workflow_planning) is not None:
+                deliverable_truth = _deliverable_truth(workflow_planning)
+
         if kind == 'elicitation' and allow_elicitation:
+            selection_reference = None
+            if is_selection_question(parsed.get('clarification_context'), context.get('selected_sources')):
+                # When the person selected several sources, a question about which to use
+                # stands only if the request singles some out without naming them: the
+                # selection is otherwise the answer (from 1.0.139; run 20, TRIB-08 and
+                # ARMY-10). The resolver states that once per request, when first needed.
+                if 'selection' not in selection_holder:
+                    try:
+                        selection_holder['selection'] = resolve_selection_reference(
+                            client, deployment, context, names=names, ledger=exchange.ledger,
+                            correlation=correlation,
+                        )
+                    except ConversationResolutionError as exc:
+                        return _failure(exc.reason, exc, stage='selection_reference', attempt=attempt)
+                selection_reference = selection_holder['selection']
             try:
                 validate_source_clarification(
                     parsed.get('clarification_context'), context.get('selected_sources'),
                 )
+                if selection_reference is not None:
+                    check_selection_question(parsed['clarification_context'], selection_reference)
+                    parsed = offer_selection_choices(
+                        parsed, selection_reference, context['selected_sources'],
+                    )
                 # A "which item" question offers the selected sources it names as choices,
                 # written by the server from their stored titles (from 1.0.100).
                 parsed = offer_selected_sources(parsed, context.get('selected_sources'))
                 resolution = context.get('request_resolution') or {}
-                referenced = exact_requested_source_matches(
+                referenced = referenced_source_scopes(
                     resolution, context.get('earlier_runs') or {},
                 )
                 if (
@@ -2713,6 +3165,7 @@ def plan_request(
                             **correlation, 'stage': 'plan_clarification', 'outcome': 'elicitation',
                             'reason': parsed['clarification_context']['reason'], 'attempt': attempt,
                             'selected_source_count': len(context['selected_sources']),
+                            'selection_scope': (selection_reference or {}).get('scope'),
                         },
                     )
             except SourceClarificationError as exc:
@@ -2724,21 +3177,112 @@ def plan_request(
                         'selected_source_count': len(context.get('selected_sources') or []),
                     },
                 )
-                if exc.reason == 'referenced_source_set_requires_restore':
-                    return _failure(
-                        exc.reason, exc, stage='plan_clarification', attempt=attempt,
-                    )
                 guidance = (
                     f'Validation reason: {exc.reason}. Correct the response for the unchanged '
                     'request using the verified selected_sources above. Include typed '
                     'clarification_context for a genuinely missing choice. An available '
                     'source can be read after approval; missing prompt bytes are not missing input.'
                     + WHICH_ITEM_CORRECTIONS.get(exc.reason, '')
+                    + SELECTION_QUESTION_CORRECTIONS.get(exc.reason, '')
                 )
+                # A question about an earlier turn's source set is not the planner's to
+                # correct: UNCORRECTABLE_PLAN_REFUSALS names it, and the route restores the set.
                 if not _correctable(guidance, exc.reason):
                     return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.reason, None))
                 messages = [*messages, {'role': 'user', 'content': guidance}]
+                continue
+            schedule_spec = None
+            if (parsed.get('clarification_context') or {}).get('reason') == 'workflow_schedule':
+                # A workflow's schedule is asked by the server from the trigger schema, once a
+                # turn (from 1.0.179; run 22, TRIB-10 and OIG-10). Loaded only for that question.
+                from functions_orchestration_workflow_availability import workflow_planning_ready
+                from functions_orchestration_workflow_schedule import (
+                    WorkflowScheduleQuestionError, workflow_schedule_question,
+                )
+
+                try:
+                    parsed, schedule_spec = workflow_schedule_question(
+                        parsed,
+                        workflow_planning=(
+                            workflow_planning if CAPABILITY_WORKFLOW_PROPOSE in available_ids
+                            and workflow_planning_ready(workflow_planning) else None
+                        ),
+                        answered_questions=context.get('clarifications') or (),
+                    )
+                except WorkflowScheduleQuestionError as exc:
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Rejected a workflow schedule question.',
+                        level=logging.WARNING, extra={
+                            **correlation, 'stage': 'plan_clarification', 'reason': exc.reason, 'attempt': attempt,
+                        },
+                    )
+                    guidance = f'Validation reason: {exc.reason}. {exc.guidance}'
+                    if not _correctable(guidance, exc.reason):
+                        return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
+                    refusals.append((exc.reason, None))
+                    messages = [*messages, {'role': 'user', 'content': guidance}]
+                    continue
+            typed_choice_spec = None
+            question_reason = (parsed.get('clarification_context') or {}).get('reason')
+            if question_reason in SERVER_WRITTEN_REASONS:
+                # A question whose options name a saved workflow, a new one or a merge layout is
+                # written by the server, each option with a typed value the next plan is held to
+                # (from 1.0.231; run 24, ARMY-10 proposed a new workflow after "Use" was chosen).
+                try:
+                    if question_reason == REASON_WORKFLOW_CHOICE:
+                        from functions_orchestration_workflow_availability import workflow_planning_ready
+
+                        parsed, typed_choice_spec = workflow_choice_question(
+                            parsed, workflow_planning=workflow_planning,
+                            propose_available=CAPABILITY_WORKFLOW_PROPOSE in available_ids
+                            and workflow_planning_ready(workflow_planning),
+                        )
+                    else:
+                        parsed, typed_choice_spec = merge_layout_question(
+                            parsed, available_capability_ids=available_ids,
+                        )
+                except TypedChoiceQuestionError as exc:
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Rejected a typed choice question.',
+                        level=logging.WARNING, extra={
+                            **correlation, 'stage': 'plan_clarification', 'reason': exc.reason, 'attempt': attempt,
+                        },
+                    )
+                    guidance = f'Validation reason: {exc.reason}. {exc.guidance}'
+                    if not _correctable(guidance, exc.reason):
+                        return _failure(exc.reason, exc, stage='plan_clarification', attempt=attempt)
+                    refusals.append((exc.reason, None))
+                    messages = [*messages, {'role': 'user', 'content': guidance}]
+                    continue
+            elif question_reason == REASON_SOURCE_SELECTION:
+                # The which-source choices offer_selection_choices wrote, typed by document id.
+                typed_choice_spec = source_selection_spec(parsed)
+            # One question per point in a turn (from 1.0.224; run 24, TRE-14 asked for the items
+            # a second time after the first answer had said which). The point is the question's
+            # typed reason; an answer of that reason already given in this turn is the finding.
+            refused_reason = answered_reason_refusal(
+                parsed.get('clarification_context'), context.get('clarifications') or (),
+            )
+            if refused_reason is not None:
+                rule, feedback = refused_reason
+                # One fixed message; validation_rule says which refusal it is (from 1.0.232).
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Refused a question by its typed reason.',
+                    level=logging.WARNING, extra={
+                        **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
+                        'validation_rule': rule, 'reason': feedback.get('reason'),
+                        'answered_count': len(feedback.get('answered') or ()),
+                    },
+                )
+                guidance = answered_reason_guidance(rule, feedback)
+                if not _correctable(guidance, 'elicitation_invalid', rule):
+                    return _failure(rule, stage='plan_clarification', attempt=attempt)
+                refusals.append(('elicitation_invalid', rule))
+                messages = [
+                    *messages, {'role': 'assistant', 'content': reply},
+                    {'role': 'user', 'content': guidance},
+                ]
                 continue
             try:
                 fields = (parsed.get('ui_hints') or {}).get('fields') or {}
@@ -2755,6 +3299,12 @@ def plan_request(
                     parsed, run_id=None, revision=revision, candidate_references=candidates,
                 )
                 elicitation['reasoning_adjustments'] = reasoning_metadata.get('reasoning_adjustments', [])
+                if schedule_spec is not None:
+                    # Server-set: the answer route turns this question's answer into a trigger.
+                    elicitation['workflow_schedule'] = schedule_spec
+                if typed_choice_spec is not None and typed_choice_spec_is_admitted(elicitation, typed_choice_spec):
+                    # Server-set: the answer route turns the chosen options into typed values.
+                    elicitation[TYPED_CHOICE_SPEC_FIELD] = typed_choice_spec
                 if usage_seen:
                     elicitation['token_usage'] = dict(token_usage)
                 _ended('question')
@@ -2771,6 +3321,12 @@ def plan_request(
                     'The clarification could not be rendered. Return a complete corrected plan '
                     'for the unchanged request and authorized source selection, not another elicitation.'
                 )
+                if exc.rule:
+                    # What the page could not draw or collect, as the rule and its counts
+                    # (from 1.0.224), so the plan is written knowing why the question failed.
+                    guidance += '\nWhy, by rule: ' + json.dumps(
+                        {'validation_rule': exc.rule, **exc.diagnostics}, sort_keys=True, default=str,
+                    )
                 if not _correctable(guidance, exc.code, exc.rule):
                     return _failure('invalid_elicitation', exc, stage='plan_clarification', attempt=attempt)
                 refusals.append((exc.code, exc.rule))
@@ -2783,17 +3339,26 @@ def plan_request(
                 continue
 
         if kind == 'elicitation':
+            # A question where none may be asked is the planner's own reply, and a plan
+            # corrects it. It goes back like any other refusal (from 1.0.158). Until then it
+            # went back only after an earlier question of this request had been discarded; a
+            # request that allows no question ended at the first one.
             guidance = (
                 'The rejected clarification is still not an executable plan. Use the remaining '
                 'shared correction allowance to return the complete plan for the unchanged request, '
                 'authorized sources and requested deliverables, not another elicitation. '
                 'Do not invent choices, missing facts or source access.'
+            ) if elicitation_plan_correction else (
+                'This request cannot be answered with a question: no elicitation is allowed for it. '
+                'Return the complete plan for the unchanged request, authorized sources and '
+                'requested deliverables, not an elicitation. '
+                'Do not invent choices, missing facts or source access.'
             )
-            if elicitation_plan_correction and _correctable(
-                guidance, 'plan_structure_invalid', 'elicitation_not_allowed',
-            ):
+            if _correctable(guidance, 'plan_structure_invalid', 'elicitation_not_allowed'):
                 log_event(
-                    '[ORCHESTRATION_PLANNER] Discarding an unrenderable question set.',
+                    '[ORCHESTRATION_PLANNER] Discarding an unrenderable question set.'
+                    if elicitation_plan_correction else
+                    '[ORCHESTRATION_PLANNER] Discarding a question where none may be asked.',
                     level=logging.WARNING, extra={
                         **correlation, 'stage': 'plan_clarification', 'attempt': attempt,
                         'validation_code': 'plan_structure_invalid', 'validation_rule': 'elicitation_not_allowed',
@@ -2838,39 +3403,35 @@ def plan_request(
                 **({'workflow_planning': workflow_planning} if workflow_planning is not None else {}),
             )
         except PlanValidationError as exc:
+            if (
+                (exc.code, exc.rule) == (PLAN_BUDGET_EXCEEDED_CODE, 'plan_step_budget')
+                and isinstance((workflow_planning or {}).get('workflow_handoff'), dict)
+            ):
+                # This turn's work passed the plan-wide step budget: a fact the hand-off
+                # admission reads for every later plan of the turn (from 1.0.208).
+                workflow_planning['workflow_handoff']['plan_limit_reached'] = 'plan_step_budget'
             workflow_error = workflow_planning is not None and exc.code in WORKFLOW_REPAIR_CODES
+            if workflow_error and exc.rule == WORKFLOW_REASON_QUOTA_REACHED and _states_new_workflow(pristine):
+                # The planner said this is a separate workflow. A later reply may not call the same
+                # one a change to a saved workflow, which applying it would overwrite.
+                workflow_planning = {**workflow_planning, 'new_workflow_refused': True}
             run_error = workflow_planning is not None and exc.code in WORKFLOW_RUN_REPAIR_CODES
             results_error = workflow_planning is not None and exc.code in WORKFLOW_RESULTS_REPAIR_CODES
             handoff_error = (
                 handoff_offered and workflow_planning is not None and exc.code in WORKFLOW_HANDOFF_REPAIR_CODES
             )
-            context_failed = (
-                (workflow_error or run_error or results_error or handoff_error)
-                and exc.rule == WORKFLOW_CONTEXT_UNAVAILABLE_RULE
-            )
-            repairable = (
-                exc.code in REPAIRABLE_PLAN_CODES
-                # A document ID outside this request's readable set is the planner's own
-                # choice of ID. It is told which, and the corrected plan is checked again.
-                or (exc.code, exc.rule) == ('source_unavailable', 'document_authorization_required')
-                # An earlier result the plan names that it was not offered is the same kind of
-                # choice (from 0.261.509): it is told the name and the results it was offered.
-                or (exc.code, exc.rule) == ('result_reference_untrusted', 'existing_result_unknown')
-                or _can_repair_document_action_reference(exc, current_proposal, actions)
-                or (handoff_offered and exc.code in HANDOFF_REPAIRABLE_PLAN_CODES)
-            ) and not context_failed
             handoff_present = False
-            if repairable and handoff_offered:
+            if handoff_offered and plan_refusal_correctable(exc.code, exc.rule):
                 # Loaded only when the request may hand work off.
                 from functions_orchestration_workflow_handoffs import plan_has_workflow_handoff
 
                 handoff_present = plan_has_workflow_handoff(pristine)
-            if repairable and _correctable(
-                plan_repair_message(exc, handoff_present=handoff_present), exc.code, exc.rule,
-            ):
+            if _correctable(_repair_message(exc, handoff_present), exc.code, exc.rule):
                 # A correction round: the planner sees exactly why the server refused the plan,
                 # such as a promised file no step renders, and answers the same request. It is
                 # asked while what it is told is new to it, PLAN_REPAIR_ATTEMPTS times at most.
+                # Every refusal of its plan comes here (from 1.0.158); the ones no reply can
+                # change are UNCORRECTABLE_PLAN_REFUSALS, and are not asked about.
                 messages = _correction_messages(
                     exc, 'plan_normalization', attempt, reply, handoff_present=handoff_present,
                 )
@@ -2913,9 +3474,15 @@ def plan_request(
                     from functions_orchestration_workflows import drop_workflow_proposals
 
                     proposal_error = error
-                    unavailable_reason = 'workflow_context_unavailable' if context_unavailable else 'workflow_draft_invalid'
+                    limit_finding = (
+                        workflow_create_finding(workflow_planning) if error.rule == WORKFLOW_REASON_QUOTA_REACHED else None
+                    )
+                    unavailable_reason = (
+                        'workflow_context_unavailable' if context_unavailable
+                        else limit_finding['code'] if limit_finding is not None else 'workflow_draft_invalid'
+                    )
                     degraded, degraded_truth = drop_workflow_proposals(
-                        degraded, degraded_truth, reason=unavailable_reason,
+                        degraded, degraded_truth, reason=unavailable_reason, finding=limit_finding,
                     )
                     degraded_ids = [value for value in degraded_ids if value != CAPABILITY_WORKFLOW_PROPOSE]
                 elif error.code in WORKFLOW_RUN_REPAIR_CODES and run_drop is None:
@@ -3049,6 +3616,8 @@ def plan_request(
         _diagnose('plan_normalized', plan, attempt=attempt)
         current_proposal = plan
         asked_again = False
+        # The rules this plan stands without meeting, and the changes it does not make.
+        standing, not_remade = set(), []
         while True:
             try:
                 validate_plan_requirements(
@@ -3057,6 +3626,9 @@ def plan_request(
                     coverage_names=source_file_names if by_name else None,
                     result_documents=result_documents, result_producers=result_producers,
                     workflow_planning=workflow_planning,
+                    accepted_choices=accepted_choices_from(context.get('clarifications')),
+                    acts_on=acts_on, maker_is_available=maker_is_available,
+                    standing_rules=frozenset(standing), person_fields=person_fields,
                 )
             except PlanValidationError as exc:
                 if by_name and exc.rule == 'selected_documents_missing' and not coverage_told:
@@ -3091,15 +3663,96 @@ def plan_request(
                         break
                     # No call is left to ask with: the plan stands, and is checked as one that does.
                     continue
-                if exc.code == 'selected_requirements_missing' and _correctable(
-                    plan_repair_message(exc), exc.code, exc.rule,
-                ):
+                if exc.rule in PERSON_FIELD_RULES:
+                    # Whoever this plan named and nobody gave is in the reply's note even when the
+                    # next plan no longer names them.
+                    people_told.extend(person_field_findings(
+                        plan, person_fields['actions'], person_fields['answers'], words=person_fields['words'],
+                        kept=person_fields['kept'],
+                    ).get(RULE_NOT_WRITTEN) or ())
+                if exc.rule in STANDING_RULES | PERSON_FIELD_RULES:
+                    # Never what ends a turn (from 1.0.262). An output no step reads is asked about
+                    # once. A change no step makes, and a chart without its records, are refused
+                    # until the planner repeats itself or has no call left. The plan then stands.
+                    feedback = exc.feedback or {}
+                    asks = not (exc.rule == RULE_ACTS_ON_NOT_READ and unread_told)
+                    unread_told = unread_told or 'outputs_no_step_reads' in feedback
+                    if asks and exc.rule == RULE_ACTS_ON_NOT_READ:
+                        observation = acts_on_observation(feedback)
+                        if exchange.told(observation, kind='observation', code=exc.rule):
+                            messages = [
+                                *messages, {'role': 'assistant', 'content': reply},
+                                {'role': 'user', 'content': observation},
+                            ]
+                            asked_again = True
+                            break
+                    elif asks and _correctable(_repair_message(exc), exc.code, exc.rule):
+                        messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
+                        asked_again = True
+                        break
+                    standing.add(exc.rule)
+                    # The person fields are told all at once, so what was told with this stands too.
+                    standing.update(item['rule'] for item in feedback.get('person_fields_not_settled') or ())
+                    if exc.rule == RULE_CHANGED_OUTPUT_NOT_REMADE:
+                        not_remade = feedback.get('outputs_to_change_no_step_makes_again') or []
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] A plan stands without meeting a rule its planner was told.',
+                        level=logging.WARNING,
+                        extra={**correlation, 'stage': 'selected_requirements', 'attempt': attempt,
+                               'revision': revision, 'validation_rule': exc.rule, 'outcome': 'stands'},
+                    )
+                    exchange.ledger.append(
+                        'plan', 'server', 'observation', code=exc.rule, outcome='stands', **exchange.where,
+                    )
+                    continue
+                # Any refusal of the plan at this stage goes back, not only a selection the plan
+                # left out (from 1.0.158): the calculation rules checked here are the planner's
+                # own choices too.
+                if _correctable(_repair_message(exc), exc.code, exc.rule):
                     messages = _correction_messages(exc, 'selected_requirements', attempt, reply)
                     asked_again = True
                     break
                 return _failure(
                     'invalid_plan_or_missing_requirement', exc, stage='selected_requirements',
-                    message=SELECTED_REQUIREMENTS_FAILURE_MESSAGE, attempt=attempt,
+                    message=(
+                        SELECTED_REQUIREMENTS_FAILURE_MESSAGE if exc.code == 'selected_requirements_missing'
+                        else PLAN_CONTRACT_FAILURE_MESSAGE if exc.code in DRAFT_CONTRACT_REPAIR_CODES
+                        else None
+                    ),
+                    attempt=attempt,
+                )
+            authored = authored_records_over_records(plan['steps'], existing_results)
+            if authored:
+                # Records declared authored by a step that reads records (from 1.0.254). Told once,
+                # as source coverage is: the planner names what the rows come from, or returns the
+                # same plan, which then stands and is recorded as one that does.
+                counts = {
+                    'output_count': len(authored),
+                    'records_input_count': sum(len(item['records_inputs_this_step_reads']) for item in authored),
+                }
+                observation = authored_records_observation(authored)
+                if not authored_told and exchange.told(
+                    observation, kind='observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                ):
+                    log_event(
+                        '[ORCHESTRATION_PLANNER] Told the planner which records inputs its authored records read.',
+                        extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                               'revision': revision, **counts},
+                    )
+                    messages = [
+                        *messages, {'role': 'assistant', 'content': reply},
+                        {'role': 'user', 'content': observation},
+                    ]
+                    authored_told = asked_again = True
+                    break
+                log_event(
+                    '[ORCHESTRATION_PLANNER] Records declared authored over records inputs stand.',
+                    extra={**correlation, 'stage': 'records_enumeration', 'attempt': attempt,
+                           'revision': revision, 'planner_told': authored_told, **counts},
+                )
+                exchange.ledger.append(
+                    'plan', 'server', 'observation', code=RECORDS_AUTHORED_READS_RECORDS,
+                    count=len(authored), outcome='stands', **exchange.where,
                 )
             break
         if asked_again:
@@ -3133,6 +3786,13 @@ def plan_request(
         return _failure('invalid_plan_work')
 
     plan['revision'] = revision
+    settle_person_fields(
+        plan, person_fields['actions'], person_fields['answers'], kept=person_fields['kept'],
+        words=person_fields['words'], told=people_told,
+    )
+    unchanged = earlier_output_notes(acts_on, maker_is_available, not_remade) if edit_context is None else []
+    if unchanged:
+        plan['earlier_output_notes'] = unchanged
     if (seeds or {}).get('model_routing') == 'auto':
         assign_step_models(plan, model_candidates)
     plan['planner_model'] = deployment

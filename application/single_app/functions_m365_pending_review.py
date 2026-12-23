@@ -113,6 +113,11 @@ _WINDOWS_ZONES = {
 }
 
 
+def iana_time_zone(name):
+    """The IANA name of a zone Graph accepts, which may be a Windows name; any other name unchanged."""
+    return _WINDOWS_ZONES.get(name, name)
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -222,7 +227,7 @@ def validate_fields(action, edits):
         fields["location"] = _text(fields["location"], 500)
         fields["timezone"] = _text(fields["timezone"], 100, required=True)
         try:
-            zone = ZoneInfo(_WINDOWS_ZONES.get(fields["timezone"], fields["timezone"]))
+            zone = ZoneInfo(iana_time_zone(fields["timezone"]))
         except ZoneInfoNotFoundError:
             raise ValueError("Unsupported timezone.") from None
         dates = []

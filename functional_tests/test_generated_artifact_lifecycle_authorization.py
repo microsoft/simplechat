@@ -13,11 +13,13 @@ Denied orchestration file scopes must not commit staged message metadata.
 
 import ast
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, Optional
 from datetime import datetime, timezone
 
 from test_support.versioning import assert_app_version_at_least
 from test_support.app_stubs import import_app_module
+from test_support.public_error_names import add_public_error_names
 
 artifact_sources = import_app_module("functions_generated_artifact_sources")
 file_policy = import_app_module("functions_orchestration_execution_policy")
@@ -26,7 +28,7 @@ file_policy = import_app_module("functions_orchestration_execution_policy")
 ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = ROOT / "application" / "single_app"
 OPERATIONS_FILE = APP_ROOT / "functions_simplechat_operations.py"
-ROUTE_FILE = APP_ROOT / "route_enhanced_citations.py"
+ACCESS_FILE = APP_ROOT / "functions_chat_artifact_access.py"
 EXPORT_MODULE = APP_ROOT / "functions_tabular_generated_exports.py"
 IMPLEMENTED_VERSION = "0.250.180"
 
@@ -104,28 +106,32 @@ def load_operation_helpers(conversation_item, message_item, run_item=None):
     }
     module = ast.Module(body=selected_nodes, type_ignores=[])
     ast.fix_missing_locations(module)
+    add_public_error_names(namespace)
     exec(compile(module, str(OPERATIONS_FILE), "exec"), namespace)
     return namespace
 
 
 def load_route_helper(message_item, publication_assertion, approval_assertion=None):
-    source = ROUTE_FILE.read_text(encoding="utf-8")
-    tree = ast.parse(source, filename=str(ROUTE_FILE))
+    source = ACCESS_FILE.read_text(encoding="utf-8")
+    tree = ast.parse(source, filename=str(ACCESS_FILE))
     helper = next(
         node for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name == "_get_authorized_chat_artifact_message"
     )
     namespace = {
         "CosmosResourceNotFoundError": FakeNotFound,
-        "cosmos_conversations_container": FakeContainer({"conversation-1": {"user_id": "user-1"}}),
-        "cosmos_messages_container": FakeContainer({"message-1": message_item}),
+        "config": SimpleNamespace(
+            cosmos_conversations_container=FakeContainer({"conversation-1": {"user_id": "user-1"}}),
+            cosmos_messages_container=FakeContainer({"message-1": message_item}),
+        ),
         "build_conversation_participation_context": _fake_participation_context,
         "assert_generated_file_approval_allows_download": approval_assertion or (lambda user_id, message_item: None),
         "assert_generated_chat_artifact_is_published_for_user": publication_assertion,
     }
     module = ast.Module(body=[helper], type_ignores=[])
     ast.fix_missing_locations(module)
-    exec(compile(module, str(ROUTE_FILE), "exec"), namespace)
+    add_public_error_names(namespace)
+    exec(compile(module, str(ACCESS_FILE), "exec"), namespace)
     return namespace["_get_authorized_chat_artifact_message"]
 
 
@@ -160,6 +166,7 @@ def load_recovery_helpers():
     }
     module = ast.Module(body=selected_nodes, type_ignores=[])
     ast.fix_missing_locations(module)
+    add_public_error_names(namespace)
     exec(compile(module, str(EXPORT_MODULE), "exec"), namespace)
     return namespace
 

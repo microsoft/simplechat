@@ -1,5 +1,5 @@
 // test_v2_workflow_run_action_clients.mjs
-// Version: 0.261.251
+// Version: 1.0.283
 // Implemented in: 0.261.251
 // Executes Cancel and Retry for a run a chat started, against a fetch that records every request.
 // Retry reads the run's runtime fresh, then resumes it with exactly {expected_version, request_id}:
@@ -367,7 +367,7 @@ test('The resume route takes exactly the two keys V2 sends and answers with the 
     assert.ok(decide.includes('raise WorkflowRuntimeConflict("workflow_definition_changed")'));
     assert.ok(decide.includes('raise WorkflowRuntimeConflict("workflow_already_running")'));
     assert.ok(decide.includes('request_id = str(uuid.UUID(data.get("request_id", "")))'));
-    const authorize = serverFunction(runtimeModule, '_authorize_execution');
+    const authorize = serverFunction(serverSource('functions_workflow_execution_access.py'), '_authorize_execution');
     assert.ok(authorize.includes('raise WorkflowRuntimeConflict("workflow_deleting"'));
 
     const journal = serverMethod(serverSource('functions_workflow_journal.py'), 'journal_request');
@@ -376,9 +376,9 @@ test('The resume route takes exactly the two keys V2 sends and answers with the 
     }
     assert.match(journal, /if type\(expected_version\) is not int or expected_version != control\["version"\]:/);
 
-    const store = serverSource('functions_workflow_runtime_store.py');
-    const resumable = store.match(/\nRESUMABLE_STATES = frozenset\(\{([^}]*)\}\)/);
-    assert.ok(resumable, 'The runtime store no longer declares RESUMABLE_STATES.');
+    const contract = serverSource('functions_workflow_runtime_contract.py');
+    const resumable = contract.match(/\nRESUMABLE_STATES = frozenset\(\{([^}]*)\}\)/);
+    assert.ok(resumable, 'The runtime contract no longer declares RESUMABLE_STATES.');
     assert.deepEqual(resumable[1].match(/[a-z_]+/g).sort(), ['failed', 'incomplete', 'invalid']);
     const conflict = serverMethod(serverSource('functions_workflow_journal.py'), '_journal_conflict');
     assert.ok(conflict.includes('raise WorkflowRuntimeConflict(code)'));

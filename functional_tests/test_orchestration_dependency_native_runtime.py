@@ -1,10 +1,16 @@
 # test_orchestration_dependency_native_runtime.py
 """Native data-only services through the real dependency compiler and executor.
 
-Version: 0.261.127
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Native jobs, readers, retained results and runtime execute with isolated external I/O.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 from dataclasses import replace
@@ -21,6 +27,7 @@ from functions_orchestration_registry import resolve_available_capability_ids
 from functions_orchestration_result_contracts import ResultContractError
 from functions_orchestration_schema import PlanValidationError, normalize_plan
 from test_support.orchestration_research import document_action_policy_module
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 @pytest.fixture(autouse=True)
@@ -41,6 +48,7 @@ def prepare(runtime, **arguments):
     plan = normalize_plan(
         {'run_id': 'parent-run', 'steps': [deepcopy(runtime.step)]},
         CONVERSATION, USER, settings=settings, contract_version=2, available_capability_ids=available,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     runtime.context.plan_id = plan['plan_id']
     parent = runtime.native.parents.read_item('parent-run', CONVERSATION)
@@ -139,6 +147,7 @@ def test_invalid_native_work_is_rejected_without_submission(monkeypatch, fault):
             normalize_plan(
                 raw, CONVERSATION, USER, settings=runtime.settings,
                 contract_version=2, available_capability_ids=['tabular_analyze'],
+                workflow_step_preparers=workflow_step_preparers(),
             )
         assert runtime.native.jobs.created == 0 and runtime.native.blobs.reads == []
 

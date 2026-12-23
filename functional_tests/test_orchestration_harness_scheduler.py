@@ -98,6 +98,10 @@ class DueQueryContainer:
                 lease = item.get("execution_lease")
                 if lease is not None and datetime.fromisoformat(lease["expires_at"]) > now:
                     continue
+                # A run waiting on the server's own form, until it ends or is stopped (from 1.0.268).
+                not_before = item.get("scheduler_not_before")
+                if not_before and not_before > now.isoformat() and not item.get("cancellation_requested_at"):
+                    continue
                 due = item.get("status") in {"waiting", "running"} or (
                     item.get("status") in {"completed", "failed", "cancelled"}
                     and item.get("finalization_status") == "pending"
@@ -711,6 +715,7 @@ def test_deadline_terminalizes_unfinished_work_without_another_model_call(harnes
             return late.astimezone(tz) if tz is not None else late.replace(tzinfo=None)
 
     monkeypatch.setattr(harness.recovery, "_now", lambda: late)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: late)
     monkeypatch.setattr(harness.continuation, "_now", lambda: late)
     monkeypatch.setattr(harness.execution, "datetime", Clock)
     before_calls = len(harness.model_calls)
@@ -747,6 +752,7 @@ def test_stale_completed_step_manifest_is_not_timed_out_or_recomputed(harness, m
     )
     late = datetime.fromisoformat(original["execution_deadline_at"]) + timedelta(seconds=1)
     monkeypatch.setattr(harness.recovery, "_now", lambda: late)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: late)
     monkeypatch.setattr(harness.continuation, "_now", lambda: late)
     result, _, _ = tick(harness, clock=lambda: late)
     current = harness.read()
@@ -872,7 +878,7 @@ def test_scheduler_reopens_native_once_per_tick_with_new_result_epochs(harness, 
             return open_result(**kwargs)
 
         monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", read_once)
         pending, _, _ = tick(harness, max_outputs=0)
         pending_record = harness.read()
@@ -972,6 +978,7 @@ def test_scheduler_leaves_a_paused_run_that_needs_a_session_to_its_request(harne
                 return late.astimezone(tz) if tz is not None else late.replace(tzinfo=None)
 
         monkeypatch.setattr(harness.recovery, "_now", lambda: late)
+        monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: late)
         monkeypatch.setattr(harness.continuation, "_now", lambda: late)
         monkeypatch.setattr(harness.execution, "datetime", Clock)
         closed, _, _ = tick(harness, max_outputs=0, clock=lambda: late)
@@ -1136,7 +1143,7 @@ def test_scheduler_continuation_io_retains_native_work_without_denial_or_replay(
         bridge = importlib.import_module("functions_orchestration_native_results")
         monkeypatch.setattr(scheduler._Tick, "claim", claim_then_interrupt)
         monkeypatch.setattr(bridge, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", forbidden)
         outcome, _, logs = tick(harness, max_outputs=0)
         current = harness.read()
@@ -1205,6 +1212,7 @@ def test_native_claim_stopping_during_admission_is_finalized_without_execution(h
         else:
             monkeypatch.setattr(harness.steps, "before_replace", cancel_after_claim)
         monkeypatch.setattr(harness.recovery, "_now", lambda: clock["now"])
+        monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: clock["now"])
         monkeypatch.setattr(harness.continuation, "_now", lambda: clock["now"])
         monkeypatch.setattr(harness.execution, "datetime", Clock)
         boundary, _, _ = resources(harness, clock=lambda: clock["now"])
@@ -1233,6 +1241,8 @@ def file_lifecycle(harness, monkeypatch):
     modules = SimpleNamespace(
         operations=harness.operations,
         sources=importlib.import_module("functions_generated_artifact_sources"),
+        history=importlib.import_module("functions_generated_artifact_history"),
+        access=importlib.import_module("functions_chat_artifact_access"),
         routes=importlib.import_module("route_enhanced_citations"),
         config=harness.config,
         schema=harness.schema,
@@ -1267,6 +1277,7 @@ def file_lifecycle(harness, monkeypatch):
     monkeypatch.setattr(harness.run_store, "cosmos_orchestration_runs_container", lifecycle.runs)
     monkeypatch.setattr(harness.config, "cosmos_orchestration_runs_container", lifecycle.runs)
     monkeypatch.setattr(harness.recovery, "_now", lambda: lifecycle.now)
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_leases"), "_now", lambda: lifecycle.now)
     monkeypatch.setattr(harness.continuation, "_now", lambda: lifecycle.now)
     monkeypatch.setattr(harness.config, "storage_account_personal_chat_container_name", "chat")
     actual_output_store = harness.bootstrap.OrchestrationOutputStore
@@ -1304,7 +1315,7 @@ def file_lifecycle(harness, monkeypatch):
 
     for name in ("prepare_harness_execution", "execute_plan", "resolve_orchestration_model", "load_orchestration_memory"):
         monkeypatch.setattr(harness.execution, name, forbidden)
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", forbidden)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", forbidden)
 
     def fresh_services(user_id, conversation_id, **kwargs):
         current = copy(services)

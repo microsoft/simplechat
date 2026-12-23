@@ -1,5 +1,11 @@
 // form-voice-input.js
 // Shared speech-to-text controls for form fields outside the chat composer.
+//
+// Free-text fields dictate live when the deployment allows it: words appear in the field as
+// they are spoken and the user can keep editing (see application/v2_ui/src/classic/
+// liveDictationClassic.ts, loaded from window.simplechatLiveDictationUrl). Click the button
+// again to finish; Escape in the field stops at once. Name, tag and keyword fields, fields
+// backed by an editor, and any field when live recognition is unavailable record and upload.
 
 (function () {
     const MAX_RECORDING_DURATION_MS = 90000;
@@ -8,6 +14,41 @@
     const fieldControls = new WeakMap();
     const controls = [];
     let activeControl = null;
+    let liveDictationModule = null;
+
+    /**
+     * Load the live dictation module once; resolves to its API or null.
+     *
+     * The module comes from the V2 build. When it is missing (a deployment built without the
+     * V2 UI) or fails to load, dictation records and uploads as before.
+     */
+    function loadLiveDictation() {
+        const url = window.simplechatLiveDictationUrl;
+        if (!url) {
+            return Promise.resolve(null);
+        }
+        if (!liveDictationModule) {
+            liveDictationModule = import(url)
+                .then(() => window.SimpleChatLiveDictation || null)
+                .catch(error => {
+                    console.warn('[VoiceInput] Live dictation unavailable; using upload.', error);
+                    return null;
+                });
+        }
+        return liveDictationModule;
+    }
+
+    function canDictateLive(control) {
+        const options = control.options;
+        const field = control.field;
+        return (options.mode || 'text') === 'text'
+            && (options.insertMode || 'append') === 'append'
+            && typeof options.getValue !== 'function'
+            && typeof options.setValue !== 'function'
+            && !options.endpoint
+            && (field.tagName === 'TEXTAREA' || (field.tagName === 'INPUT' && (field.type || 'text') === 'text'))
+            && !getTextareaInsertionReference(field).classList?.contains('CodeMirror');
+    }
 
     function isSpeechEnabled() {
         return Boolean(window.appSettings?.enable_speech_to_text_input);
@@ -325,7 +366,74 @@
         }
     }
 
+    function finishLiveValue(control) {
+        control.field.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof control.options.onValueChanged === 'function') {
+            control.options.onValueChanged(control.field.value);
+        }
+    }
+
+    function endLiveDictation(control) {
+        if (control.liveKeyHandler) {
+            control.field.removeEventListener('keydown', control.liveKeyHandler);
+            control.liveKeyHandler = null;
+        }
+        control.live = null;
+        if (activeControl === control) {
+            activeControl = null;
+        }
+        setControlState(control, 'idle');
+        finishLiveValue(control);
+    }
+
+    async function stopLiveDictation(control) {
+        const live = control.live;
+        if (!live) {
+            return;
+        }
+        setControlState(control, 'transcribing');
+        try {
+            await live.stop();
+        } finally {
+            endLiveDictation(control);
+        }
+    }
+
+    async function startLiveDictation(control) {
+        if (!canDictateLive(control)) {
+            return false;
+        }
+        const api = await loadLiveDictation();
+        if (!api) {
+            return false;
+        }
+        const live = await api.start(control.field, {
+            onError: message => showToast(message, 'warning'),
+            onEnded: () => endLiveDictation(control),
+        });
+        if (!live) {
+            return false;
+        }
+        control.live = live;
+        control.liveKeyHandler = event => {
+            if (event.key === 'Escape' && control.live) {
+                event.preventDefault();
+                event.stopPropagation();
+                control.live.stopNow();
+                endLiveDictation(control);
+            }
+        };
+        control.field.addEventListener('keydown', control.liveKeyHandler);
+        activeControl = control;
+        setControlState(control, 'recording');
+        return true;
+    }
+
     function stopRecording(control) {
+        if (control.live) {
+            stopLiveDictation(control);
+            return;
+        }
         if (!control.mediaRecorder || control.mediaRecorder.state !== 'recording') {
             return;
         }
@@ -356,6 +464,15 @@
 
         const audioChunks = [];
         try {
+            activeControl = control;
+            control.starting = true;
+            setControlState(control, 'transcribing');
+            const startedLive = await startLiveDictation(control).finally(() => {
+                control.starting = false;
+            });
+            if (startedLive) {
+                return;
+            }
             control.stream = await navigator.mediaDevices.getUserMedia({
                 audio: {
                     sampleRate: 16000,
@@ -402,6 +519,13 @@
     }
 
     function handleButtonClick(control) {
+        if (control.starting) {
+            return;
+        }
+        if (activeControl === control && control.live) {
+            stopLiveDictation(control);
+            return;
+        }
         if (activeControl === control && control.mediaRecorder?.state === 'recording') {
             stopRecording(control);
             return;
@@ -471,9 +595,17 @@
             mediaRecorder: null,
             stream: null,
             recordingTimeoutId: null,
+            live: null,
+            liveKeyHandler: null,
         };
 
         control.button.addEventListener('click', () => handleButtonClick(control));
+        // Load the live module while the pointer is on the button, so the first click is quick.
+        control.button.addEventListener('pointerenter', () => {
+            if (canDictateLive(control)) {
+                loadLiveDictation();
+            }
+        }, { once: true });
         insertButtonForField(field, control.button);
         fieldControls.set(field, control);
         controls.push(control);
@@ -533,6 +665,7 @@
         normalizeTagName,
         normalizeCommaList,
         refreshButtons,
+        loadLiveDictation,
     };
 
     if (document.readyState === 'loading') {

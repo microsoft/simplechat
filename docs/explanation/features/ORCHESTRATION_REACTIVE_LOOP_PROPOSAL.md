@@ -204,11 +204,11 @@ other work before it merged, so it was renumbered.
 | 21 | A calculation meets an empty date cell (`date_value_is_empty`): returned to the author once per attempt, on the last call, and not corrected, to the round limit. The first attempt of the same prompt spent its three calls on a missing join key column. | 0.261.477 run (1 prompt, 2 attempts) | Not changed directly. From 0.261.478 the next attempt starts with the program that met the empty cell and that finding (item 17). Same family as item 2. On 0.261.478 an empty date was returned twice; one prompt completed on its second attempt, from the carried program. On 0.261.482 returned 4 times; one prompt completed on its second attempt. |
 | 22 | Outside the harness (direct chat), the tabular plugin refuses a selection (`TabularSelectionError`) 177 times in two conversations, 23 to 39 times within one answer, and one of those answers ends `stream_failed`. The event carried no code or operation. | 0.261.477 run | Not investigated. Not harness code. From 0.261.478 the event carries the selection rule, the plugin function and the number of choices offered back. On 0.261.478: 254 refusals in three conversations, each offering back zero choices. The code was dropped by the telemetry allow-list and the operation named a worker closure; both fixed in 0.261.480. On 0.261.482 the fields are there: 243 refusals in three conversations, 142 `table_selection_invalid` and 101 `header_selection_invalid`, across `filter_rows`, `query_tabular_data`, `count_rows`, `search_rows` and `aggregate_column`, each offering back zero choices. The three `stream_failed` answers are a different fault: item 30. |
 | 23 | An offer of a next attempt is recorded two or three times for the same run, and again when the conversation is opened later. | 0.261.477 run | Not investigated. Telemetry only as far as seen. Changed in 1.0.19: each record says which path wrote it (`offer_path`: the end of the attempt's stream, a read of the run, or a retry request), with the failed attempt and how long after it ended. The end of the stream records its decision once. A read records it only until that decision is saved on the run, and once per run and answer on each worker. Open until a run shows one record per failed attempt. |
-| 24 | A run that fails on the scheduler gets no automatic next attempt, although the server says one is offered: the next attempt is started by a hook bound to the request, which a scheduler failure never reaches. | 0.261.478 run (1 run, offered and never started) | From 0.261.482 a paused run that needs a session ends on its request's worker, so its failure reaches the hook. A run the scheduler resumes and fails is unchanged. On 0.261.482 the one marked run that failed after its pause was followed by its next attempt, as intended. No run failed on the scheduler. |
+| 24 | A run that fails on the scheduler gets no automatic next attempt, although the server says one is offered: the next attempt is started by a hook bound to the request, which a scheduler failure never reaches. | 0.261.478 run (1 run, offered and never started) | From 0.261.482 a paused run that needs a session ends on its request's worker, so its failure reaches the hook. A run the scheduler resumes and fails is unchanged. On 0.261.482 the one marked run that failed after its pause was followed by its next attempt, as intended. No run failed on the scheduler. Changed in part in 1.0.381: a run the scheduler closes is recorded in its ledger. The next attempt is still to be built. |
 | 25 | A composed answer is judged incomplete (`completeness_incomplete`); checking again does not recover it, on two attempts. | 0.261.478 run (1 prompt) | Not investigated. One of its three inputs had a citation that could not be located. Once on 0.261.482, again on both attempts. Not investigated. From 1.0.8 the claim check is on by default and its findings decide the correction (section 6.4); `Answer check did not pass.` logs which check was made (`checked_by_claims`) and the findings by kind. Not measured. |
 | 26 | A document analysis finishes partial on findings the validator refused and its prompt ends `result_partial`. | 0.261.478 run (2 turns in 1 conversation; 4 partial analyses in the run) | Not investigated. The compose step accepted the partial input and the answer was delivered as partial. Three prompts on 0.261.482 (5 partial analyses in the run), each with every source read and one candidate unresolved. Not investigated. Two prompts on 0.261.490 (10 partial analyses in the run). Logged from 1.0.8: `[DOCUMENT_ANALYSIS] Final findings validated` counts the sources assigned and read and the findings the validator refused, by the rule that refused them (`refused_rule_<code>_count`). A stated gap and an adjudicated issue are not counted. The cause is not changed. |
 | 27 | An invalid date in the column a cumulative sum is ordered by ended the run with two authoring calls unused: the finding was not one returned to the author. | 0.261.478 run (1 prompt) | Changed in 0.261.481: returned to the author, like the effective-date column. Open until a rerun shows it returned. Not seen on 0.261.482. |
-| 28 | A paused run that needs a session is continued only by the worker of the request that started it. If that worker is lost during the pause (a restart, a deploy, a scale event), nothing continues the run and it is closed at its deadline as `run_timeout`. The continuation also uses the identity captured when the run started, so a role removed during the pause is not seen. | 0.261.482 design (not observed in a run; how often a restart lands inside a pause is not measured) | Not built, by decision: wait for a rerun to show the 0.261.482 continuation working first. The follow-up is a signed-in continue route the browser calls for its own paused run, which continues it with the session as it is at that moment. It needs a new route (ownership check, refusal of a run already claimed, no two continuations at once) and a client change in `application/v2_ui`, which is a separate build. The waits for credentials and for the user's answer are already continued this way and are the pattern to follow. On 0.261.482 no worker was lost during a pause. Built in 1.0.19. The run read says when no lease is live and nothing has written such a run for 60 seconds (`session_continuation`). The run's own page then calls `POST /api/v2/orchestration/runs/<run_id>/continue`. The route checks ownership and claims the run as every continuation does, so a held or already claimed run is refused and no two continuations run at once. It continues the run with the session as it is at that moment. The scheduler still never makes these attempts (item 83). Not measured: how often a worker is lost during a pause. |
+| 28 | A paused run that needs a session is continued only by the worker of the request that started it. If that worker is lost during the pause (a restart, a deploy, a scale event), nothing continues the run and it is closed at its deadline as `run_timeout`. The continuation also uses the identity captured when the run started, so a role removed during the pause is not seen. | 0.261.482 design (not observed in a run; how often a restart lands inside a pause is not measured) | Not built, by decision: wait for a rerun to show the 0.261.482 continuation working first. The follow-up is a signed-in continue route the browser calls for its own paused run, which continues it with the session as it is at that moment. It needs a new route (ownership check, refusal of a run already claimed, no two continuations at once) and a client change in `application/v2_ui`, which is a separate build. The waits for credentials and for the user's answer are already continued this way and are the pattern to follow. On 0.261.482 no worker was lost during a pause. Built in 1.0.19. The run read says when no lease is live and nothing has written such a run for 60 seconds (`session_continuation`). The run's own page then calls `POST /api/v2/orchestration/runs/<run_id>/continue`. The route checks ownership and claims the run as every continuation does, so a held or already claimed run is refused and no two continuations run at once. It continues the run with the session as it is at that moment. The scheduler still never makes these attempts (item 83). Not measured: how often a worker is lost during a pause. From 1.0.381 the chat run of a workflow task is continued by the workflow's own worker, which holds the roles its results need, so it does not depend on a page. |
 | 29 | An answer was published and then not found when read back to confirm it (`message_not_saved`, a Cosmos not-found on the read that follows the publish in `_finalize`). The run failed with its answer composed, and no next attempt is offered for this failure. | 0.261.482 run (1 prompt) | Not explained. The storage calls of that second are not in the sampled dependency telemetry. Not seen in earlier runs. Changed in 1.0.9: a read that does not confirm the answer is logged with which read it was, how it ended, its status code, the time since the publish, how the publish ended (which try saved it, create or replace, whether the store acknowledged it and whether its reply held the message) and the attempt. Open until a run records one. |
 | 30 | Outside the harness, an agent answer ends `stream_failed` when the agent calls the ask-the-user function: it raises `UserInputError` ("could not be continued") and the stream ends with no content. | 0.261.482 run (3 answers in 2 conversations) | Not investigated. Not harness code. Once on 0.261.490. No question was opened successfully in the five days of telemetry read. Every refusal raises the same message and its code was not logged, so the condition is not known. From 0.261.495 each refusal names its rule and is logged once with how the run stood (mode, resumed, depth, whether the continuation and the request allow a question), and a question offered, opened or answered is logged too, so the next occurrence says which condition and whether the run ever had the state it reads. One candidate, not verified: a kernel that holds the function is used by a later run that may not ask; the offer record says whether a kernel already held it. Also from 0.261.495, by principle 3: a fault in the specification itself (not JSON, a requested schema outside the flat-object restriction, a choice hint its field does not allow) is returned to the model as the function's result, with its rule and position, up to twice in one invocation; the model can then ask again. Refusals about the run's state or the saved request still end the answer. Whether a faulty specification is what refused the questions in the run is not known. On 0.261.495 it is known: the function was offered 20 times and called 5 times, all five specifications had no fields (`fields_missing`), each was returned once, no model called again and no question opened. No answer ended `stream_failed` on it. The kernel candidate is ruled out: no offer found the function already present. Changed in 0.261.500: the finding says where the fields belong and what kind of value was there instead, and the same kinds are logged. Open until a question opens. |
 | 31 | Outside the harness, a background spreadsheet export fails on start: its caller passes `semantic_checkpoint_run` to `_generate_and_checkpoint_batch_window_entries`, which does not take it (`TypeError`). | 0.261.482 run (1 export) | Changed in 0.261.490: the keyword is removed; the function already takes the run as its first argument and uses it. Checked by reading every call an application module makes to its own functions (`test_module_call_signatures.py`), not by running an export; open until one runs. Not changed: the other branch calls `_generate_batch_window_entries` without the run that parameter was added for, so it builds its semantic checkpoint context from no run. The one existing test of the function (`test_phase_five_completion_driven_checkpointing_commits_fast_batch_before_straggler`, in a file listed under item 10) fails before and after this change: its loader lacks a helper the function calls and its stand-in generator takes fewer arguments than the function passes. Not harness code. On 0.261.490 forty background exports started and none raised the error; 38 checkpointed a batch. Closed by that run for the call; the other branch is unchanged. |
@@ -263,7 +263,7 @@ other work before it merged, so it was renumbered.
 | 80 | An action call that returns an error is a completed step with no finding, and an action is chosen by an opaque reference. | 0.261.552 run (2 turns) | Partly changed in 0.261.553: actions are named `act:N` to the planner, a refused argument is a finding the action may correct, and every call is logged. Decided 3 December 2026 and built in 0.261.553: a step whose every call failed now fails, and a step of an action whose functions only read (`READ_ONLY_ACTION_TYPES`, the action's stored type) runs again without confirmation. One type is listed; others are added as their plugins are read. |
 | 81 | Nothing judges whether what a gather step returned is enough before the answer is written. | 0.261.552 run (1 web research step: one search, one source) | Built in 0.261.555 behind `enable_chat_orchestration_gather_again` (off by default until 1.0.4, on from 1.0.4), as a judgment after the answer: the answer check says which requirements the answer met only by stating a gap, the answer is held, and the planner is asked once for a plan that gathers more. Not measured. A judgment before the answer is written is still not built. See `ORCHESTRATION_GATHER_AGAIN.md`. |
 | 82 | One check of a retained result reads the conversation and the run four times for every result it was prepared from, and a file render makes each check twice. | 0.261.553 run (14.2 million database calls in four hours; one conversation document read 702,839 times; median file render 115 seconds) | Changed in 0.261.554: a check reads each document once, the second check is gone, and a read in progress checks between sections at most once in five seconds. Open until a rerun shows the checks each render makes, which is now logged. |
-| 83 | The next attempt at a file is made by the scheduler, which has no signed-in session, and a paused run with only files left is not deferred to its request. | 0.261.553 run (4 turns lost every file to `output_sign_in_required`) | Changed in 0.261.554: the run that owns the step makes the attempt for a file whose results need the session; the scheduler leaves those files and those runs alone; an interrupted attempt is reported as interrupted. |
+| 83 | The next attempt at a file is made by the scheduler, which has no signed-in session, and a paused run with only files left is not deferred to its request. | 0.261.553 run (4 turns lost every file to `output_sign_in_required`) | Changed in 0.261.554: the run that owns the step makes the attempt for a file whose results need the session; the scheduler leaves those files and those runs alone; an interrupted attempt is reported as interrupted. From 1.0.381 a workflow's worker makes the attempt for its own chat run, and a run past its deadline is closed even when its files need the session. |
 | 84 | A failed attempt the server decided to follow, and then could not prepare, holds new requests and the page for the start grace. | 0.261.553 run (1 request refused, 2 pages left on Stop) | Changed in 0.261.554: the preparation is tried again after a concurrent write, and the end of the turn is recorded on the attempt. |
 | 85 | A datetime minimum or maximum is rewritten in one text form and no longer equals its cell; a join that pairs no row is not said to the author. | 0.261.553 run (1 wrong answer) | Changed in 0.261.554. |
 | 86 | The calculation's author has no reply for "no program can compute this", and the engine cannot split a cell that holds several values. | 0.261.553 run (1 turn, 3 attempts) | Changed in 0.261.554: the author can say so and the planner is told, and a `split` step gives one row for each value of a cell. |
@@ -388,6 +388,11 @@ logged, and the measures of 6.6 are one record for each checked answer (`Answer 
 measured.`, a harness detail record). None of it is measured until a run through the
 application on 1.0.8.
 
+12 December 2026, 1.0.201: the check made on the whole answer is removed, with the word lists
+of 6.1 and the setting `enable_chat_orchestration_claim_check`. Saved workflow tasks, which
+always used it, are checked claim by claim, and a finding goes back to the task's own model
+(`OLD_ANSWER_CHECK_REMOVED_FIX.md`).
+
 Built on 5 December 2026 in 1.0.9, from items 29, 34, 46, 53, 54 and 90. The fix document is
 `ORCHESTRATION_FILES_AND_RUN_ENDINGS_FIX.md`. The PDF and Word half of the first item of the
 list above (item 53) is built: content prepared for a Word or PDF file is held to that file's
@@ -448,6 +453,21 @@ reporting token usage) is logged with its type and the step's stage, the next st
 and the run is reported to its client with the outcome its saved record holds. It was found by
 reading the code, not in a run.
 
+Built on 9 December 2026 in 1.0.161, from run 21's calculation failures (class 6 of its broad
+fixes). The correction rule of `functions_orchestration_correction.py` is unchanged. What the
+calculation author is told changed:
+
+- A finding given before, or one with no detail, goes back once more with a closer look at
+  the place it names. The step ends when that same closer look comes back.
+- A finding's identity leaves out the author's own words.
+- A rule statement stands only for an author that holds no program, and a rule the program
+  that ran already states keeps its result.
+- A figure an earlier turn published over the same sources is given to the author and checked.
+
+Described in
+[RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md](../fixes/RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md).
+Not measured until the next run.
+
 ### 5.2 Closed
 
 | Item | Closed in | Confirmed by |
@@ -501,7 +521,7 @@ step's input plus the answer. What was found in the code:
 - **The verdicts are coarse.** Under the "use what is available" policy the check returns
   exactly three verdicts (`NARRATIVE_OBLIGATIONS`), and "every claim is supported" is one of
   them for the whole answer. Otherwise it writes its own list of up to 100 requirements.
-- **Word lists decide a report's validity.** A passing verdict whose quote does not match the
+- **Word lists decide a report's validity** (removed in 1.0.201 with the check). A passing verdict whose quote does not match the
   answer is accepted when the requirement contains words such as "no", "without", "concise" or
   "format" (`_NEGATIVE_REQUIREMENT_MARKERS`, `_GLOBAL_STYLE_REQUIREMENT_MARKERS`), and the
   answer's first line is substituted for the quote. That is a heuristic under principle 6 of
@@ -616,8 +636,11 @@ gathering step is to be read before building one.
 2. **The check (6.3).** Until 6.4 is built, its findings go to today's correction call, which
    can still fail on size. Built in 1.0.4 behind `enable_chat_orchestration_claim_check`, off by
    default, with the decisions of 6.7 it had to take recorded in
-   [ORCHESTRATION_CLAIM_CHECK.md](ORCHESTRATION_CLAIM_CHECK.md). Not measured. The existing
-   check stays beside it until a run has measured it; then one of them is removed.
+   [ORCHESTRATION_CLAIM_CHECK.md](ORCHESTRATION_CLAIM_CHECK.md). The existing check stayed
+   beside it while runs 16 to 23 measured it, and saved workflow tasks went on using it. Removed
+   in 1.0.201 with its word lists and the setting: the claim check is the only content check,
+   for chat and for saved workflow tasks
+   ([OLD_ANSWER_CHECK_REMOVED_FIX.md](../fixes/OLD_ANSWER_CHECK_REMOVED_FIX.md)).
 3. **Corrections (6.4).**
 4. **The answer step (6.5).**
 
@@ -804,6 +827,10 @@ First part, the turn as the person sees it:
 
 1. When the next attempt is prepared, the failed attempt's message is marked as replaced
    (`superseded_by_run_id`). Every reader that drops replaced attempts drops it from then on.
+   From 1.0.190 the failed attempt's reply also says who acts next (`turn_disposition`), decided
+   when it is closed: a followed attempt closes with "The next attempt follows on its own." and
+   names no step the person cannot take
+   ([fix](../fixes/FAILED_ATTEMPT_REPLY_DISPOSITION_FIX.md)).
 2. The stream that carried the failed attempt stays attached and carries the next one. A typed
    event, `orchestration_attempt`, says an attempt of the same turn has started: its run, the
    attempt it follows, its round and the limit, and the ledger's code for why.
@@ -851,7 +878,7 @@ building it:
 | Item | As built |
 | --- | --- |
 | 5 | Built, and not as a third sibling. A failed attempt has one kind of successor: a plan, and the completed steps it keeps. The plan has one of three writers: the approved plan again, the server where it can write the plan from the failed attempt alone, and the planner. `automatic_continuation` is the one place that chooses. It takes the approved plan again while that can make progress, the server's plan where there is one (it costs no model call), and asks the planner otherwise. The planner is given the approved plan, how each step ended (the failure in the application's words, the code and rule of the last finding from the ledger, and for a calculation the finding itself), and the deliverables. Its plan goes through the same planning call, checks and bounded correction as a first plan |
-| 6 | Built, with a narrower scope than written. Whoever wrote it, a successor plan passes one check (`check_successor_plan`): a completed step is kept exactly as it ran; a new step uses a capability the approved plan uses, or writes from results; no step acts outside the conversation or needs approval to run; no step names a source outside the approved plan's sources and the person's selection; every deliverable is still planned or stated as not delivered. A plan outside that is refused and told to the planner, with the names. Pausing for the person's approval of a wider plan is not built |
+| 6 | Built, with a narrower scope than written. Whoever wrote it, a successor plan passes one check (`check_successor_plan`): a completed step is kept exactly as it ran; a new step uses a capability the approved plan uses, or writes from results; no step acts outside the conversation or needs approval to run; no step names a source outside the approved plan's sources and the person's selection; every deliverable is still planned or stated as not delivered; from 1.0.176, every document the approved plan required a calculation for is still required in a calculation mode (`calculation_requirement_dropped`, see `RUN22_RETRY_KEEPS_CALCULATION_FIX.md`). A plan outside that is refused and told to the planner, with the names. Pausing for the person's approval of a wider plan is not built |
 | 7 | Not built as a new outcome. A failed step already carries a typed failure and, where its author was corrected, a typed finding. Those are what the planner is given |
 
 What else was settled:
@@ -870,9 +897,75 @@ What else was settled:
   reply states each one that is listed.
 - **A reply states only what a step established.** The revised plan's answer reads step
   results, and the answer check runs on it as on any answer.
+- **A calculation is not dropped** (1.0.176). Until then a revision could answer from the
+  prepared rows in place of a calculation that ended `calculation_rule_undefined`: run 21
+  (TRE-14) and run 22 (TRE-10 turn 1) did, and the answer's figures were the composing
+  model's own. Now a document the approved plan required a calculation for stays in a
+  `calculation` or `calculation_answer` requirement, read from a calculation step, and the
+  planner is told which (`calculation_required_for`). A calculation step that failed may be
+  written again with another question. A calculation that keeps failing ends the turn failed
+  at the round limit.
 - **Bounded as before.** A revision is one of the turn's attempts, inside the round limit
   and the turn's call budget. A failed step that acts outside the conversation, or an
   attempt that needs confirmation, is never followed.
+- **A failure states its kind where it is made** (1.0.189). `repeats_on_retry` is set by the
+  native bridge, the merge, inspect and document-merge steps and reference inspection from one
+  table per boundary: a request the same inputs refuse again (a column, sheet or table the
+  source does not hold, the table's layout, a limit on the sources, the plan's own arguments)
+  is marked; a provider condition, storage, a time or memory limit and an execution the engine
+  did not explain are not. A marked failure is never followed by the same plan: the planner is
+  asked at once. Before, only six sites set the mark, and in run 23 a preparation that asked
+  for a column its table does not have ran four times (NASA-09 t2).
+- **The facts of a refusal go to the author of the failing input.** The step's record keeps
+  what it asked for that the source does not hold and what the source does hold
+  (`request_names_not_found`), and the revision shows it to the planner. A revision whose new
+  preparation asks again for the same missing columns is refused (`failed_request_repeated`),
+  inside the planner's correction allowance; the same rule runs at planning time from the
+  selection's inspection (`preparation_columns_not_found`).
+- **The same failure is recognized by what failed** (1.0.189). Attempts are compared by
+  `failure_signature`: the capability, the code, the calculation cause, the engine's code and
+  a digest of what was refused, not the step's name, which a revision changes. An answer
+  check's failures are still compared on their step, so its recheck and gather-again are
+  unchanged.
+- **A deliverable is its step's** (1.0.189). A chart or diagram an answer step was told in
+  place it owed, and that it still did not show once it finished, is delivered as the app's
+  note; the attempt does not fail and nothing runs again for it. In run 23 such an attempt was
+  replayed until the round limit (NASA-09 t3).
+- **A calculation author's statement of no kind is answered once** (1.0.189), with what a
+  name of each kind is checked against. Made again, it stands and goes to the planner with
+  its reason, instead of a retry of the same plan.
+- **An engine that stops says how** (1.0.221). A failed run of the tabular engine records a
+  closed code and the stage it stopped in (staging, generation or commit), and the column when
+  it names one. The bridge passes them on as the step code `engine_fault` with an
+  `engine_fault` observation: the engine's code, the stage, the operation and the tables the
+  step read. A stop that states no code is `engine_fault_unstated`, never `result_invalid`.
+  In run 24 ten failures of one table reached the planner as `result_invalid` with no facts.
+- **The second failure of one signature in a turn is a repeating failure** (1.0.221), whatever
+  its kind. The planner's revision is shown, on the failed step, that the same request failed
+  the same way before (`failed_the_same_way`: times, attempts, step IDs, capability, code and
+  the engine's code). A revision whose step asks for exactly that request again is refused
+  (`failed_request_repeated`), compared by capability, arguments and inputs, with each step it
+  reads compared by what that step asks: the server renames every step that runs again, so a
+  name says nothing. A step that only waited, a provider's passing condition, an answer's
+  check and a calculation's program are decided by their own rules and not counted. In run 24
+  (ARMY-10 t2) the same table read ran four times under three names. A repeating failure of an
+  earlier turn is not yet a fact for the next turn's plan.
+
+See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md) and
+[RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md](../fixes/RUN24_ENGINE_FAULT_AND_REPEATED_FAILURE_FIX.md).
+
+```mermaid
+flowchart TD
+    F[Step fails] --> K{Failure marked<br/>repeats_on_retry?}
+    K -- yes --> P[Planner revises, shown the<br/>failure and its observation]
+    K -- no --> S{Same failure signature<br/>as the attempt before?}
+    S -- no --> R[Same plan again<br/>within the round limit]
+    S -- yes --> P
+    P --> C{Revision check:<br/>asks again for what was refused,<br/>or for a request that failed<br/>twice the same way this turn?}
+    C -- yes --> X[Refused, told to the planner<br/>within its correction allowance]
+    C -- no --> N[Next attempt runs the revision]
+    X --> P
+```
 
 ### 7.6 Order and measure
 

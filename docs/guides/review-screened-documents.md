@@ -9,6 +9,8 @@ version: "0.261.232"
 
 ## What this does
 
+> **Withheld from 1.0:** Content Screening is not part of the 1.0 release and does nothing in it. Upgrading to 1.0 released every document held for screening and emptied screening's data, and content review is not available. This page describes the capability for when it returns.
+
 Content screening checks documents that people upload to a workspace, or that File Sync brings in, for configured PII, patterns, values, and optional model-evaluated criteria. A finding holds the whole document so a clean early page cannot be used while another page awaits review.
 
 **Implemented in version: 0.261.106**, tracked in `application\single_app\config.py`.

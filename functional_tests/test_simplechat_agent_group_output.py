@@ -1,7 +1,7 @@
 # test_simplechat_agent_group_output.py
 """
 Functional test for the group summary and the conflict answer the SimpleChat agent tools give.
-Version: 0.261.161
+Version: 1.0.329
 Implemented in: 0.261.160
 
 The ``create_group``, ``add_user_to_group`` and ``make_group_inactive`` tools
@@ -10,6 +10,9 @@ pending join requests, status history and, with Key Vault storage off, inline mo
 endpoint credentials. Each now answers ``{id, name, status}`` for the group, through
 one ``_agent_group_summary`` helper at the plugin boundary; the operations
 themselves, which classic and native routes also call, still return the document.
+
+Updated in 1.0.205: the unexpected-failure record has a fixed message, with the operation
+and exception text in ``extra`` (the telemetry identifier privacy rule).
 Every other field of each answer is unchanged: ``add_user_to_group`` keeps its
 ``member``, and ``make_group_inactive`` keeps ``old_status`` and ``new_status``.
 
@@ -209,10 +212,10 @@ def test_make_group_inactive_answers_the_summary_and_both_statuses(env, old_stat
 
 @pytest.mark.parametrize("error,expected", [
     (PermissionError("Insufficient permissions (Admin role required)"),
-     {"success": False, "error": "Insufficient permissions (Admin role required)", "error_type": "permission"}),
-    (LookupError("Group not found"), {"success": False, "error": "Group not found", "error_type": "not_found"}),
+     {"success": False, "error": "Insufficient permissions (Admin role required)", "error_type": "permission", "outcome": "failed"}),
+    (LookupError("Group not found"), {"success": False, "error": "Group not found", "error_type": "not_found", "outcome": "failed"}),
     (ValueError("User is already a member"),
-     {"success": False, "error": "User is already a member", "error_type": "validation"}),
+     {"success": False, "error": "User is already a member", "error_type": "validation", "outcome": "failed"}),
 ])
 def test_refusals_keep_their_answers(env, error, expected):
     for name in ("create_group_for_current_user", "add_group_member_for_current_user", "make_group_inactive_for_current_user"):
@@ -248,6 +251,8 @@ def test_a_group_that_keeps_changing_is_a_conflict_the_model_can_relay(env, tool
         "error": env.group.GROUP_WRITE_CONFLICT_MESSAGE,
         "error_type": "conflict",
         "error_code": env.group.GROUP_WRITE_CONFLICT_CODE,
+        # Typed a failed call for every route (from 1.0.329).
+        "outcome": "failed",
     }
     assert (result["error"], result["error_code"]) == (
         "The group changed while your request was being saved. Try again.", "group_write_conflict",
@@ -266,11 +271,15 @@ def test_any_other_failure_keeps_the_unexpected_answer(env):
     env.answers["add_group_member_for_current_user"] = RuntimeError("storage unavailable")
     assert env.plugin.add_user_to_group(user_identifier="x") == {
         "success": False, "error": "Failed to add group member", "error_type": "unexpected",
-        "details": "storage unavailable",
+        "details": "storage unavailable", "outcome": "failed",
     }
     assert env.logs == [(
-        ("[SIMPLE_CHAT_PLUGIN] add_group_member failed: storage unavailable",),
-        {"level": logging.ERROR, "exceptionTraceback": True},
+        ("[SIMPLE_CHAT_PLUGIN] Operation failed",),
+        {
+            "extra": {"operation": "add_group_member", "error": "storage unavailable"},
+            "level": logging.ERROR,
+            "exceptionTraceback": True,
+        },
     )]
 
 

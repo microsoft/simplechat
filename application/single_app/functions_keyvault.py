@@ -23,6 +23,7 @@ from functions_mcp_operations import MCP_CUSTOM_HEADERS_FIELD, MCP_PLUGIN_TYPE
 from functions_snowflake_operations import SNOWFLAKE_PLUGIN_TYPE, SNOWFLAKE_SENSITIVE_ADDITIONAL_FIELDS
 from functions_yamcs_operations import YAMCS_PLUGIN_TYPE, YAMCS_SENSITIVE_ADDITIONAL_FIELDS
 from functions_microsoft_decision_operations import MICROSOFT_DECISION_PLUGIN_TYPE
+from platform_hooks import platform_hook
 
 try:
     from azure.identity import DefaultAzureCredential
@@ -143,7 +144,7 @@ def update_key_vault_secret_expiration(secret_name, expires_on):
         expires_on=_get_key_vault_secret_expiration_datetime(expires_on),
     )
     log_event(
-        f"Secret '{secret_name}' expiration updated successfully in Key Vault.",
+        "Secret expiration updated successfully in Key Vault.",
         level=logging.INFO,
     )
     return True
@@ -215,11 +216,9 @@ def _sync_plugin_secret_reminder(updated_plugin, path, secret_reference, scope_v
     if not isinstance(metadata, dict) or not isinstance(metadata.get(KEY_VAULT_SECRET_REMINDERS_METADATA_FIELD), dict):
         return
 
-    from functions_keyvault_reminders import (
-        mark_key_vault_secret_reminder_disabled,
-        resolve_key_vault_secret_reminder_config,
-        upsert_key_vault_secret_reminder,
-    )
+    mark_key_vault_secret_reminder_disabled = platform_hook('mark_key_vault_secret_reminder_disabled')
+    resolve_key_vault_secret_reminder_config = platform_hook('resolve_key_vault_secret_reminder_config')
+    upsert_key_vault_secret_reminder = platform_hook('upsert_key_vault_secret_reminder')
 
     reminder_config = resolve_key_vault_secret_reminder_config(updated_plugin, path)
     if reminder_config is None:
@@ -792,7 +791,7 @@ def resolve_secret_reference_version(full_secret_name):
         return getattr(secret, "id", None) or full_secret_name
     except Exception as exc:
         log_event(
-            f"Failed to resolve Key Vault secret version for '{full_secret_name}': {str(exc)}",
+            "Failed to resolve Key Vault secret version", extra={"error": str(exc)},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -876,10 +875,10 @@ def retrieve_secret_direct(secret_name, settings=None):
         # Pass settings through so get_keyvault_credential doesn't call the uninitialised cache.
         secret_client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential(settings=settings))
         retrieved = secret_client.get_secret(secret_name)
-        log_event(f"Secret '{secret_name}' retrieved successfully from Key Vault.", level=logging.INFO)
+        log_event("Secret retrieved successfully from Key Vault.", level=logging.INFO)
         return retrieved.value
     except Exception as e:
-        log_event(f"Failed to retrieve secret '{secret_name}' from Key Vault: {str(e)}", level=logging.ERROR, exceptionTraceback=True)
+        log_event("Failed to retrieve secret from Key Vault", extra={"error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
         raise
 
 def store_secret_in_key_vault(secret_name, secret_value, scope_value, source="global", scope="global"):
@@ -922,7 +921,7 @@ def store_secret_in_key_vault(secret_name, secret_value, scope_value, source="gl
         key_vault_url = f"https://{key_vault_name}{KEY_VAULT_DOMAIN}"
         secret_client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
         secret_client.set_secret(full_secret_name, secret_value)
-        log_event(f"Secret '{full_secret_name}' stored successfully in Key Vault.", level=logging.INFO)
+        log_event("Secret stored successfully in Key Vault.", level=logging.INFO)
         return full_secret_name
     except Exception as e:
         log_event(
@@ -954,7 +953,7 @@ def build_full_secret_name(secret_name, scope_value, source, scope):
     """
     full_secret_name = f"{clean_name_for_keyvault(scope_value)}--{source}--{scope}--{clean_name_for_keyvault(secret_name)}"
     if not validate_secret_name_dynamic(full_secret_name):
-        log_event(f"The full secret name '{full_secret_name}' is invalid.", level=logging.ERROR)
+        log_event("The full secret name is invalid.", level=logging.ERROR)
         raise ValueError(f"The full secret name '{full_secret_name}' is invalid.")
     return full_secret_name
 
@@ -1132,7 +1131,7 @@ def keyvault_plugin_save_helper(plugin_dict, scope_value, scope="global", existi
                 log_event(f"Failed to store plugin key in Key Vault: {e}", level=logging.ERROR, exceptionTraceback=True)
                 raise RuntimeError(f"Failed to store plugin key in Key Vault: {e}") from e
         else:
-            log_event(f"Auth type '{auth_type}' does not require Key Vault storage for plugin '{plugin_name}'.", level=logging.INFO)
+            log_event("Auth type does not require Key Vault storage for action", extra={"auth_type": auth_type, "action_name": plugin_name}, level=logging.INFO)
 
         for auth_field in SQL_PLUGIN_SENSITIVE_AUTH_FIELDS:
             if auth.get(auth_field):
@@ -1174,7 +1173,7 @@ def keyvault_plugin_save_helper(plugin_dict, scope_value, scope="global", existi
                 raise
             except Exception as e:
                 log_event(
-                    f"Failed to store MCP custom header secrets for action '{plugin_name}': {e}",
+                    "Failed to store MCP custom header secrets for action", extra={"action_name": plugin_name, "error": str(e)},
                     level=logging.ERROR,
                     exceptionTraceback=True,
                 )
@@ -1272,7 +1271,7 @@ def keyvault_plugin_get_helper(plugin_dict, scope_value, scope="global", return_
                         new_auth[auth_field] = ui_trigger_word
                     auth_updated = True
                 except Exception as e:
-                    log_event(f"Failed to retrieve action {plugin_name} auth field '{auth_field}' from Key Vault: {e}", level=logging.ERROR, exceptionTraceback=True)
+                    log_event("Failed to retrieve action auth field from Key Vault", extra={"action_name": plugin_name, "error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
                     raise Exception(f"Failed to retrieve action {plugin_name} auth field '{auth_field}' from Key Vault: {e}")
         if auth_updated:
             updated['auth'] = new_auth
@@ -1303,7 +1302,7 @@ def keyvault_plugin_get_helper(plugin_dict, scope_value, scope="global", return_
                                 new_custom_headers[header_name] = ui_trigger_word
                         except Exception as e:
                             log_event(
-                                f"Failed to retrieve MCP custom header secret '{header_name}' from Key Vault: {e}",
+                                "Failed to retrieve MCP custom header secret from Key Vault", extra={"error": str(e)},
                                 level=logging.ERROR,
                                 exceptionTraceback=True,
                             )
@@ -1484,12 +1483,8 @@ def keyvault_model_endpoint_get_helper(
         log_event(f"Scope '{scope}' is not supported. Supported scopes: {supported_scopes}", level=logging.ERROR)
         raise ValueError(f"Scope '{scope}' is not supported. Supported scopes: {supported_scopes}")
     if return_type == SecretReturnType.VALUE and scope in MODEL_ENDPOINT_ENDPOINT_KEYED_SCOPES:
-        # Deferred so the rule, and the settings helpers it reads, load only when a
-        # group or user endpoint is hydrated for use; this helper's importers and its
-        # import-time dependencies are otherwise unchanged.
-        from functions_model_endpoint_app_identity import resolve_application_identity_for_use
-
-        endpoint_dict = resolve_application_identity_for_use(endpoint_dict, scope)
+        # The identity rule reads settings, so it is a platform hook registered at startup.
+        endpoint_dict = platform_hook('resolve_application_identity_for_use')(endpoint_dict, scope)
 
     settings = app_settings_cache.get_settings_cache()
     enable_key_vault_secret_storage = settings.get("enable_key_vault_secret_storage", False)
@@ -1551,13 +1546,13 @@ def keyvault_model_endpoint_delete_helper(endpoint_dict, scope_value, scope="glo
             continue
         try:
             log_event(
-                f"Deleting model endpoint auth secret '{auth_field}' for '{scope}' '{scope_value}'",
+                "Deleting model endpoint auth secret", extra={"scope": scope, "scope_id": scope_value},
                 level=logging.INFO,
             )
             client.begin_delete_secret(secret_name)
         except Exception as e:
             log_event(
-                f"Error deleting model endpoint auth secret '{auth_field}' for '{scope}' '{scope_value}': {e}",
+                "Error deleting model endpoint auth secret", extra={"scope": scope, "scope_id": scope_value, "error": str(e)},
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
@@ -1627,7 +1622,7 @@ def keyvault_identity_delete_helper(auth_dict, scope_value, scope="group"):
             client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
             client.begin_delete_secret(secret_name)
             log_event(
-                f"Deleting workspace identity secret '{auth_field}' for '{scope}' '{scope_value}'",
+                "Deleting workspace identity secret", extra={"scope": scope, "scope_id": scope_value},
                 level=logging.INFO,
             )
         except Exception as e:
@@ -1703,7 +1698,7 @@ def keyvault_identity_discard_staged_helper(secret_names, scope_value, scope="gr
             client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
             client.begin_delete_secret(secret_name)
             log_event(
-                f"Discarding a staged workspace identity secret for '{scope}' '{scope_value}'",
+                "Discarding a staged workspace identity secret", extra={"scope": scope, "scope_id": scope_value},
                 level=logging.INFO,
             )
         except Exception as e:
@@ -1760,7 +1755,7 @@ def keyvault_file_sync_delete_helper(auth_dict, scope_value, scope="group"):
             client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
             client.begin_delete_secret(secret_name)
             log_event(
-                f"Deleting File Sync source secret '{auth_field}' for '{scope}' '{scope_value}'",
+                "Deleting File Sync source secret", extra={"scope": scope, "scope_id": scope_value},
                 level=logging.INFO,
             )
         except Exception as e:
@@ -1837,7 +1832,7 @@ def keyvault_file_sync_discard_staged_helper(secret_names, scope_value, scope="g
             client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
             client.begin_delete_secret(secret_name)
             log_event(
-                f"Discarding a staged File Sync source secret for '{scope}' '{scope_value}'",
+                "Discarding a staged File Sync source secret", extra={"scope": scope, "scope_id": scope_value},
                 level=logging.INFO,
             )
         except Exception as e:
@@ -1899,11 +1894,11 @@ def keyvault_plugin_delete_helper(plugin_dict, scope_value, scope="global"):
                     continue
                 try:
                     key_vault_url = f"https://{key_vault_name}{KEY_VAULT_DOMAIN}"
-                    log_event(f"Deleting action auth secret '{auth_field}' for action '{plugin_name}' for '{scope}' '{scope_value}'", level=logging.INFO)
+                    log_event("Deleting action auth secret", extra={"action_name": plugin_name, "scope": scope, "scope_id": scope_value}, level=logging.INFO)
                     client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
                     client.begin_delete_secret(secret_name)
                 except Exception as e:
-                    log_event(f"Error deleting action auth secret '{auth_field}' for action '{plugin_name}': {e}", level=logging.ERROR, exceptionTraceback=True)
+                    log_event("Error deleting action auth secret", extra={"action_name": plugin_name, "error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
                     raise Exception(f"Error deleting action auth secret '{auth_field}' for action '{plugin_name}': {e}")
 
     additional_fields = plugin_dict.get('additionalFields', {})
@@ -1931,14 +1926,14 @@ def keyvault_plugin_delete_helper(plugin_dict, scope_value, scope="global"):
                     try:
                         key_vault_url = f"https://{key_vault_name}{KEY_VAULT_DOMAIN}"
                         log_event(
-                            f"Deleting MCP custom header secret '{header_name}' for action '{plugin_name}' for '{scope}' '{scope_value}'",
+                            "Deleting MCP custom header secret", extra={"action_name": plugin_name, "scope": scope, "scope_id": scope_value},
                             level=logging.INFO,
                         )
                         client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
                         client.begin_delete_secret(header_value)
                     except Exception as e:
                         log_event(
-                            f"Error deleting MCP custom header secret '{header_name}' for action '{plugin_name}': {e}",
+                            "Error deleting MCP custom header secret", extra={"action_name": plugin_name, "error": str(e)},
                             level=logging.ERROR,
                             exceptionTraceback=True,
                         )
@@ -1962,11 +1957,11 @@ def keyvault_plugin_delete_helper(plugin_dict, scope_value, scope="global"):
                     continue
                 try:
                     key_vault_url = f"https://{key_vault_name}{KEY_VAULT_DOMAIN}"
-                    log_event(f"Deleting action additionalField secret '{k}' for action '{plugin_name}' for '{scope}' '{scope_value}'", level=logging.INFO)
+                    log_event("Deleting action additionalField secret", extra={"action_name": plugin_name, "scope": scope, "scope_id": scope_value}, level=logging.INFO)
                     client = SecretClient(vault_url=key_vault_url, credential=get_keyvault_credential())
                     client.begin_delete_secret(v)
                 except Exception as e:
-                    log_event(f"Error deleting action additionalField secret '{k}' for action '{plugin_name}': {e}", level=logging.ERROR, exceptionTraceback=True)
+                    log_event("Error deleting action additionalField secret", extra={"action_name": plugin_name, "error": str(e)}, level=logging.ERROR, exceptionTraceback=True)
                     raise Exception(f"Error deleting action additionalField secret '{k}' for action '{plugin_name}': {e}")
     return plugin_dict
 

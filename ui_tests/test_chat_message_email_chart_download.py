@@ -6,6 +6,9 @@ Implemented in: 0.241.019
 
 This test ensures that Open in Email downloads PNG visual payloads from the
 backend email draft response before opening the mailto draft.
+Updated for the current message export module: 1.0.336 (stubs the diagram
+rasterizer import, returns a toast handle for the progress toast, and expects
+the assistant markdown sent as message_content_override).
 """
 
 import json
@@ -31,8 +34,16 @@ def _load_email_export_script_for_page():
     source = EXPORT_JS_PATH.read_text(encoding="utf-8")
     source = source.replace(
         'import { showToast } from "./chat-toast.js";',
-        "const showToast = (...args) => window.__toastMessages.push(args);",
+        "const showToast = (...args) => { window.__toastMessages.push(args); return { dismiss() {} }; };",
     )
+    # The diagram rasterizer is an ES module import; this message has no Mermaid fence.
+    source, rasterizer_count = re.subn(
+        r"import\s*\{[^}]*\}\s*from\s*[\"']\./chat-visual-rasterizer\.js[\"'];",
+        "const extractMermaidSources = () => [];\n"
+        "const buildMessageVisualAssets = async () => [];",
+        source,
+    )
+    assert rasterizer_count == 1, "chat-visual-rasterizer.js import not found"
     source = re.sub(r"^export\s+", "", source, flags=re.MULTILINE)
     source = source.replace(
         "window.location.href = mailtoUrl;",
@@ -152,6 +163,7 @@ def test_open_in_email_downloads_chart_png_attachments(playwright):
         assert request_body == {
             "message_id": "message-1",
             "conversation_id": "conversation-1",
+            "message_content_override": "```simplechart\n{}\n```",
         }, request_body
 
         assert mailto_url.startswith("mailto:?subject=Chart%20draft&body="), mailto_url

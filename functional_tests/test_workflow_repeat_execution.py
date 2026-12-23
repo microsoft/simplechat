@@ -1,7 +1,7 @@
 # test_workflow_repeat_execution.py
 """
 Production-backed post-body Repeat state, batching and mixed-path regressions.
-Version: 0.261.120
+Version: 1.0.235
 Implemented in: 0.261.120
 
 The real compiler, journal, execution units and result store use closed fictional
@@ -30,6 +30,7 @@ from functions_workflow_runtime import queue_durable_workflow_run
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, WorkflowRuntimeLease, WorkflowRuntimeStore
 from functions_workflow_structured_execution import StructuredWorkflowExecution
 from functions_workflow_validation import validate_workflow_task_output
+from functions_workflow_repeat_state import prepare_repeat_grant
 from test_workflow_for_each_execution import LoopJournalContainer
 from test_workflow_runtime_integration import integration  # noqa: F401
 from test_workflow_structured_flow import binding, create_structured_runtime, task
@@ -77,13 +78,15 @@ def repeat_runtime(monkeypatch, *, definition=None, maximum=25, policy=25):
     monkeypatch.setattr(WorkflowRuntimeStore, "initialize", initialize)
     workflow, store, container, clock = create_structured_runtime(definition or repeat_definition(maximum), monkeypatch)
     for module in (
-        "functions_workflow_iterations", "functions_workflow_repeat_state", "functions_workflow_loop_history",
+        "functions_workflow_runtime_store",
+        "functions_workflow_iterations", "functions_workflow_loop_proofs", "functions_workflow_repeat_proofs",
+        "functions_workflow_loop_history",
         "functions_workflow_execution_history", "functions_workflow_repeat_history",
     ):
         monkeypatch.setattr(f"{module}.workflow_runtime_store", lambda *args: store)
     events = []
     monkeypatch.setattr("functions_workflow_repeat_execution.log_repeat_event", lambda _, value: events.append(copy.deepcopy(value)))
-    monkeypatch.setattr("functions_workflow_repeat_state.log_repeat_event", lambda _, value: events.append(copy.deepcopy(value)))
+    monkeypatch.setattr("functions_workflow_journal.log_repeat_event", lambda _, value: events.append(copy.deepcopy(value)))
     return workflow, store, container, clock, events
 
 
@@ -140,11 +143,12 @@ def repeat_head(workflow, store):
     return store.journal_read("loop", workflow_execution_id(workflow, "run", "repeat"))["payload"]
 
 
-def continue_repeat(store, request_id="manual-batch"):
+def continue_repeat(store, request_id="manual-batch", prepare_repeat_grant=prepare_repeat_grant):
     control = store.read()
     return store.decide(
         expected_version=control["version"], gate_id=control["gate"]["id"], choice="continue_repeat",
         actor_user_id="owner", request_id=request_id,
+        prepare_repeat_grant=prepare_repeat_grant,
     )
 
 
@@ -180,16 +184,19 @@ def test_exhausted_batch_requires_explicit_idempotent_grant(monkeypatch):
     assert store.journal_read("execution", head["execution_id"])["payload"].get("workflow_result") is None
     with pytest.raises(WorkflowRuntimeConflict):
         store.decide(expected_version=control["version"], gate_id=control["gate"]["id"],
-                     choice="resume", actor_user_id="owner", request_id="not-a-grant")
+                     choice="resume", actor_user_id="owner", request_id="not-a-grant",
+                     prepare_repeat_grant=prepare_repeat_grant)
     queued = continue_repeat(store)
     duplicate = store.decide(
         expected_version=control["version"], gate_id=control["gate"]["id"], choice="continue_repeat",
         actor_user_id="owner", request_id="manual-batch",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     assert duplicate["version"] == queued["version"]
     with pytest.raises(WorkflowRuntimeConflict):
         store.decide(expected_version=control["version"], gate_id=control["gate"]["id"],
-                     choice="continue_repeat", actor_user_id="owner", request_id="stale-tab")
+                     choice="continue_repeat", actor_user_id="owner", request_id="stale-tab",
+                     prepare_repeat_grant=prepare_repeat_grant)
     clock.advance()
     flow, _ = execute_repeat(workflow, store, target=3, calls=calls)
     assert flow.finished and len([call for call in calls if call[0] == "body"]) == 3

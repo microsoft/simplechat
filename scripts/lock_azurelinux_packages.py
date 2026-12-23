@@ -1,6 +1,7 @@
 # lock_azurelinux_packages.py
 """Resolve RPM closures inside the exact application builder image."""
 
+import argparse
 import configparser
 from datetime import datetime, timedelta, timezone
 import gzip
@@ -14,7 +15,7 @@ import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_IMAGE = "mcr.microsoft.com/azurelinux/base/python:3.12.16-1-azl3.0.20261028@sha256:71a1f5a1821f4c56e45aff52e792ed6c0500631e201cfc140c4c9d22886b29f9"
+BASE_IMAGE = "mcr.microsoft.com/azurelinux/base/python:3.12.16-2-azl3.0.20261207@sha256:1c2474330800aa8e2d29a823d4efbf55100360284a5823dd5fd74a14c10d6c37"
 PACKAGES = {
     "common": ["curl", "ca-certificates", "unixODBC", "unixODBC-devel", "msodbcsql18", "libgcc-atomic"],
     "chromium": [
@@ -56,9 +57,37 @@ def repository_packages():
     return packages
 
 
+def parse_arguments():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--security-advisory",
+        help="Emergency override: resolve current packages instead of the 14-day snapshot, "
+        "recording this advisory as the reason. Requires --approved-by and --reason.",
+    )
+    parser.add_argument("--approved-by", help="Who approved the emergency override.")
+    parser.add_argument("--reason", help="Why the override is needed.")
+    args = parser.parse_args()
+    if args.security_advisory and not (args.approved_by and args.reason):
+        parser.error("--security-advisory requires --approved-by and --reason")
+    return args
+
+
 def main():
+    args = parse_arguments()
     selected = datetime.now(timezone.utc)
-    cutoff = int((selected - timedelta(days=14)).timestamp())
+    if args.security_advisory:
+        # Emergency patching takes the newest signed packages; the advisory is recorded
+        # in the lock so the pin audit can see why the age rule was not applied.
+        cutoff = int(selected.timestamp())
+        exception = {
+            "advisory": args.security_advisory,
+            "approved_by": args.approved_by,
+            "approved_at": selected.date().isoformat(),
+            "reason": args.reason,
+        }
+    else:
+        cutoff = int((selected - timedelta(days=14)).timestamp())
+        exception = None
     profiles = {}
     with tempfile.TemporaryDirectory(prefix="simplechat-rpms-") as directory:
         for profile, names in PACKAGES.items():
@@ -74,7 +103,7 @@ def main():
                 record = dict(metadata[package.name])
                 if hashlib.sha256(package.read_bytes()).hexdigest() != record["sha256"]:
                     raise ValueError(f"Repository checksum mismatch: {package.name}")
-                if record["published_at"] > cutoff:
+                if exception is None and record["published_at"] > cutoff:
                     raise ValueError(f"RPM has not been published for 14 days: {package.name}")
                 records.append(record)
             if not records:
@@ -85,6 +114,8 @@ def main():
         "base_image": BASE_IMAGE, "selected_at": selected.isoformat(),
         "minimum_age_days": 14, "profiles": profiles,
     }
+    if exception:
+        output["security_exception"] = exception
     (ROOT / "docker-customization" / "azurelinux-packages.lock.json").write_text(
         json.dumps(output, indent=2) + "\n", encoding="utf-8",
     )

@@ -1,7 +1,8 @@
 # test_orchestration_native_results.py
 """
 Native computation, retained results and authorized export-source integration.
-Version: 0.261.444
+Version: 1.0.164
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Replay-location identity failure mapping added in: 0.261.141
 Retained native results limited to container access in: 0.261.232
@@ -13,6 +14,11 @@ execute for real. No Flask route, paid provider or user publication is invoked.
 A running native step still checks the tabular file it reads; its retained
 result is not rechecked against that file afterwards.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from contextlib import contextmanager
 from copy import deepcopy
@@ -351,9 +357,11 @@ def test_production_argument_validation_is_idempotent_and_wire_safe(monkeypatch,
         elif operation == "transform":
             arguments.update(columns=["Item_ID", "doubled"], transformation_spec=transformation_spec())
         original = deepcopy(arguments)
-        first = runtime.module.validate_native_orchestration_arguments(arguments)
-        second = runtime.module.validate_native_orchestration_arguments(json.loads(json.dumps(first)))
-        errors = list(runtime.module.Draft202012Validator(runtime.module.native_orchestration_arguments_schema()).iter_errors(first))
+        # The argument contract lives below the bridge (from 1.0.306).
+        contracts = importlib.import_module("functions_orchestration_native_results_contracts")
+        first = contracts.validate_native_orchestration_arguments(arguments)
+        second = contracts.validate_native_orchestration_arguments(json.loads(json.dumps(first)))
+        errors = list(contracts.Draft202012Validator(contracts.native_orchestration_arguments_schema()).iter_errors(first))
         assert first == second and arguments == original and errors == []
 
 
@@ -452,7 +460,7 @@ def test_wait_restart_and_duplicate_resume_never_plan_or_submit_again(monkeypatc
             raise AssertionError("Resume must never submit or build another native callback.")
 
         runtime.native.patcher.setattr(runtime.native.results, "open_native_tabular_result", open_once)
-        runtime.native.patcher.setattr(runtime.native.service, "build_native_tabular_compute_callback", no_submission)
+        runtime.native.patcher.setattr(runtime.native.callback, "build_native_tabular_compute_callback", no_submission)
         runtime.native.patcher.setattr(runtime.native.engine, "queue_tabular_generated_output_run", no_submission)
         planned = dict(runtime.calls)
         source_reads = len(runtime.native.blobs.reads)
@@ -871,7 +879,8 @@ importlib.import_module(sys.argv[2])
 bridge = importlib.import_module('functions_orchestration_native_results')
 importlib.import_module('functions_orchestration_executor')
 from jsonschema import Draft202012Validator
-Draft202012Validator.check_schema(bridge.native_orchestration_arguments_schema())
+contracts = importlib.import_module('functions_orchestration_native_results_contracts')
+Draft202012Validator.check_schema(contracts.native_orchestration_arguments_schema())
 specs = bridge.native_orchestration_output_specs('analysis')
 if [spec.name for spec in specs] != ['analysis', 'coverage']:
     raise RuntimeError('Invalid native output declaration.')

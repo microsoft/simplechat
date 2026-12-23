@@ -2,7 +2,7 @@
 # test_public_document_management.py
 """
 Functional tests for immutable-target public workspace document management.
-Version: 0.261.268
+Version: 1.0.309
 Implemented in: 0.261.133
 Guarded tag vocabulary (R5.8): the lost patch answers one coded conflict: 0.261.173
 The revision delete double returns the real delete_document_revision's shape, deleted_mode included: 0.261.179
@@ -294,6 +294,10 @@ def management(environment):
     }
     for name, value in updates.items():
         setattr(functions_documents, name, value)
+    # Management takes DocumentMutationPropagationError from the module below functions_documents
+    # that defines it (import layering part C).
+    sys.modules["functions_document_revisions"].DocumentMutationPropagationError = DocumentMutationPropagationError
+    sys.modules["functions_document_locations"].get_document_blob_storage_info = fake_blob_storage_info
     env.document_helpers.update(updates)
 
     file_sync = module_stub(
@@ -310,8 +314,17 @@ def management(environment):
     patch.setitem(sys.modules, "functions_activity_logging", module_stub(
         "functions_activity_logging", log_document_metadata_update_transaction=Mock(),
     ))
-    patch.setitem(sys.modules, "content_screening.service", module_stub(
-        "content_screening.service", prepare_document_upload=Mock(),
+    # The screened upload gate and the upload workers moved above functions_documents
+    # (import layering part C).
+    patch.setitem(sys.modules, "content_screening.document_scans", module_stub(
+        "content_screening.document_scans", prepare_document_upload=Mock(),
+    ))
+    patch.setitem(sys.modules, "functions_document_intake", module_stub(
+        "functions_document_intake", **{
+            name: updates[name] for name in (
+                "process_document_upload_background", "process_document_reprocess_extraction_background",
+            )
+        },
     ))
     env.settings_module = sys.modules["functions_settings"]
     env.settings_module.is_enhanced_extraction_enabled = lambda settings: settings.get("enable_enhanced_extraction", False)

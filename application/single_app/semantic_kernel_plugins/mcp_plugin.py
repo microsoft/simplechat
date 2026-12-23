@@ -2,6 +2,7 @@
 """Semantic Kernel plugin descriptor for Model Context Protocol actions."""
 
 from typing import Any, Dict, List, Optional
+from functions_call_outcomes import failed_result
 
 from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
@@ -17,6 +18,7 @@ from functions_action_manifest import (
 )
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
+from functions_mcp_connector import McpConnector
 from functions_mcp_operations import (
     MCP_PLUGIN_TYPE,
     McpRuntimeError,
@@ -66,6 +68,40 @@ class McpPlugin(BasePlugin):
         self._tools = self._filter_tools(self._approved_tools(
             normalize_mcp_tool_metadata(self._additional_fields.get("mcp_tools", []))
         ))
+
+    READ_ONLY_FUNCTIONS = frozenset({"list_configured_tools"})
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A tool only reads when its own definition says so (the MCP ``readOnlyHint`` annotation).
+
+        The definition is the one the action was configured with, matched to its approved
+        fingerprint. A tool that says nothing is treated as able to write, as MCP defines.
+        """
+        if function_name in self.READ_ONLY_FUNCTIONS:
+            return True
+        tools = self._called_tools(function_name, arguments)
+        return bool(tools) and all(
+            (tool.get("annotations") or {}).get("readOnlyHint") is True for tool in tools
+        )
+
+    def _called_tools(self, function_name, arguments=None):
+        name, field = function_name, "function_name"
+        if function_name == "call_tool":
+            name, field = str((arguments or {}).get("tool_name") or "").strip(), "original_name"
+        return [tool for tool in self._tools if name and tool.get(field) == name]
+
+    def call_parameters(self, function_name, arguments=None):
+        """The arguments a configured tool's own input schema states (from 1.0.269)."""
+        tools = self._called_tools(function_name, arguments)
+        schema = tools[0].get("input_schema") if len(tools) == 1 else None
+        properties = schema.get("properties") if isinstance(schema, dict) else None
+        if function_name == "call_tool" or not isinstance(properties, dict):
+            # ``call_tool`` takes the tool's arguments inside one of its own; it checks them itself.
+            return None
+        return {
+            name: {"required": name in (schema.get("required") or []), "schema": field}
+            for name, field in properties.items() if isinstance(field, dict)
+        }
 
     def _validate_manifest(self):
         if not isinstance(self.manifest, dict) or resolve_action_type(self.manifest) != MCP_PLUGIN_TYPE:
@@ -170,6 +206,8 @@ class McpPlugin(BasePlugin):
         tool_function.__name__ = function_name
         tool_function.__qualname__ = f"McpPlugin.{function_name}"
         wrapped_function = plugin_function_logger("McpPlugin")(tool_function)
+        # The function is not a method, so it names the plugin whose definition says what it does.
+        wrapped_function.simplechat_plugin = self
         return kernel_function(name=function_name, description=description)(wrapped_function)
 
     @plugin_function_logger("McpPlugin")
@@ -194,8 +232,15 @@ class McpPlugin(BasePlugin):
 
     @staticmethod
     def _report_tool_outcome(result: dict) -> dict:
+        """Report a tool's own failure, and type it as a failed call for every route (1.0.329).
+
+        MCP states a tool's failure as ``success: false`` (``McpConnector``); there is no
+        not-found type in the protocol, so every failure is a failed call.
+        """
         if result.get("success") is False:
             report_plugin_invocation_failure(result.get("error") or "MCP tool call failed.")
+            if "outcome" not in result:
+                return failed_result({"error_type": "tool_failed", **result})
         return result
 
     async def _call_tool(self, tool_name: str, arguments: Optional[dict] = None) -> dict:
@@ -203,12 +248,12 @@ class McpPlugin(BasePlugin):
             self._validate_manifest()
         except (ValueError, PermissionError) as exc:
             error_info = classify_mcp_exception(exc, "tool_call")
-            return {
+            return failed_result({
                 "success": False,
                 "error": error_info["message"],
                 "error_type": error_info["category"],
                 "retryable": False,
-            }
+            })
         normalized_tool_name = str(tool_name or "").strip()
         configured_tool_names = {tool.get("original_name") for tool in self._tools}
         # The tools a call can name: the configured tools, or the allowed names when none are.
@@ -255,12 +300,12 @@ class McpPlugin(BasePlugin):
                     validation_errors=validation_errors,
                 )
             if validation_errors:
-                return {
+                return failed_result({
                     "success": False,
                     "error": "MCP tool arguments failed input schema validation.",
                     "error_type": "validation",
                     "validation_errors": validation_errors,
-                }
+                })
 
         return await self.invoke_tool(normalized_tool_name, normalized_arguments or {})
 
@@ -273,10 +318,7 @@ class McpPlugin(BasePlugin):
                 f"endpoint_present={bool(str(self.manifest.get('endpoint') or '').strip())} "
                 f"argument_keys={sorted(arguments.keys()) if isinstance(arguments, dict) else []}"
             )
-            # The factory constructs this descriptor; defer the reverse runtime dependency.
-            from semantic_kernel_plugins.mcp_plugin_factory import McpPluginFactory
-
-            result = await McpPluginFactory.call_tool_from_config(
+            result = await McpConnector.call_tool_from_config(
                 self.manifest,
                 tool_name,
                 arguments or {},
@@ -294,11 +336,11 @@ class McpPlugin(BasePlugin):
                 f"[MCP_PLUGIN] MCP tool call failed tool_name={tool_name} "
                 f"exception_type={type(exc).__name__} category={error_info['category']}"
             )
-            return {
+            return failed_result({
                 "success": False,
                 "error": error_info["message"],
                 "error_type": category,
                 "operation": "tool_call",
                 "details": error_info["message"],
                 "retryable": False,
-            }
+            })

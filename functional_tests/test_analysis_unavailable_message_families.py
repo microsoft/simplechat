@@ -2,8 +2,9 @@
 # test_analysis_unavailable_message_families.py
 """
 Functional test for the wording of AnalysisResultUnavailable by message family.
-Version: 0.261.234
+Version: 1.0.233
 Implemented in: 0.261.234
+1.0.233: the loop error classes are read from functions_workflow_limit_policy.py.
 
 This test ensures every AnalysisResultUnavailable raised in application/single_app has a
 determined message family (a source document, the conversation, workflow or run that holds a
@@ -127,7 +128,8 @@ def _site_problem(path, node, function):
 
 def _loop_reauthorization_codes():
     """Every WorkflowLoopInputError code reauthorize_workflow_loop_document can raise."""
-    limits = ast.parse((APP_ROOT / "functions_workflow_limits.py").read_text(encoding="utf-8"))
+    # The loop error classes live in the workflow limit policy leaf module.
+    limits = ast.parse((APP_ROOT / "functions_workflow_limit_policy.py").read_text(encoding="utf-8"))
     defaults = {}
     for node in limits.body:
         if isinstance(node, ast.ClassDef) and node.name in {"WorkflowLoopInputError", "WorkflowLoopLimitError"}:
@@ -314,9 +316,7 @@ def test_former_bare_raises_name_the_container_that_failed(monkeypatch):
         "functions_personal_workflows", get_personal_workflow=lambda *args: None,
         get_personal_workflow_run=lambda *args: None, get_personal_workflow_run_item=lambda *args: None,
     ))
-    monkeypatch.setitem(sys.modules, "functions_workflow_runner", _module(
-        "functions_workflow_runner", _workflow_task_run_item_id=lambda run_id, task_id, *args: f"{run_id}:{task_id}",
-    ))
+    monkeypatch.setattr(saved, "_workflow_task_run_item_id", lambda run_id, task_id, *args: f"{run_id}:{task_id}")
     with stubbed_config(cosmos_conversations_container=conversations, cosmos_messages_container=messages):
         with pytest.raises(AnalysisResultUnavailable) as message:
             saved._load_authorized_message("owner", "conversation-1", "message-1")
@@ -475,7 +475,7 @@ def test_analyze_publication_check_shows_the_family_message(chat, family, messag
 
 
 def test_history_placeholders_no_longer_blame_access_confirmation():
-    from functions_generated_artifact_sources import _UNAVAILABLE_HISTORY
+    from functions_generated_artifact_history import _UNAVAILABLE_HISTORY
 
     for placeholder in (saved.UNAVAILABLE_ANALYSIS_MESSAGE, _UNAVAILABLE_HISTORY):
         assert "could not be confirmed" not in placeholder

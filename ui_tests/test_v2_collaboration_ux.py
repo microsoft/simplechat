@@ -1,10 +1,11 @@
 # test_v2_collaboration_ux.py
 """
 UI test for the V2 shared conversation experience.
-Version: 0.261.302
+Version: 1.0.257
 Implemented in: 0.261.255
 Generated documents read only for a thread whose replies ran an upload action: 0.261.302
 Generated documents read once an invitation is joined, not refused while it is pending: 0.261.302
+Updated for the current composer (a pick restores the caret on the next frame before typing resumes): 1.0.336
 
 This test ensures that, in a shared conversation, a message names the people and the agent it
 was addressed to as pills above its text instead of repeating "@Name" in it; that the composer's
@@ -34,7 +35,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 pytestmark = pytest.mark.ui
 
@@ -92,8 +93,7 @@ class CollaborationApi:
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         if path.startswith("/captures/"):
             route.fulfill(status=200, body=PIXEL, content_type="image/png")
@@ -280,6 +280,8 @@ def pick_mention(page, query, name):
     box = page.locator("textarea").first
     box.press_sequentially(f"@{query}")
     page.get_by_role("listbox", name="Mention suggestions").get_by_role("option", name=re.compile(name)).click()
+    # Picking restores the caret on the next frame; typing before then lands ahead of it.
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
 
 
 def test_composer_mentions_become_chips_and_are_sent_as_mentions(shared_ui):

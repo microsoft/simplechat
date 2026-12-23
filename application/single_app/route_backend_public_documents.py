@@ -5,13 +5,23 @@ from datetime import datetime, timezone
 
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
+from content_screening.document_scans import prepare_document_upload
+import tempfile
+import os
+from functions_document_intake import (
+    process_document_reprocess_extraction_background,
+    process_document_upload_background,
+)
+from functions_document_revisions import select_current_documents
 from config import *
+import uuid
+from flask import jsonify, request
+from werkzeug.utils import secure_filename
 
 from functions_authentication import *
 from functions_settings import *
 from functions_public_workspaces import *
 from functions_documents import *
-from content_screening.service import prepare_document_upload
 from functions_appinsights import log_event
 from functions_artifact_publication import decide_artifact_publication
 from functions_document_access_index import (
@@ -37,6 +47,16 @@ from swagger_wrapper import swagger_route, get_auth_security
 from public_chat_scope_state import PublicChatScopeError
 from functions_document_readiness import documents_ready_required
 from functions_route_errors import log_route_exception
+from public_errors import public_error_message
+
+
+# Names other modules take from this one, through `from route_backend_public_documents import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_public_documents",
+]
 
 
 PENDING_GENERATED_ARTIFACT_NOTIFICATION_TYPES = [
@@ -387,7 +407,7 @@ def register_route_backend_public_documents(bp):
             param_count += 1
 
         if tags_filter:
-            from functions_documents import sanitize_tags_for_filter
+            from functions_document_tag_filters import sanitize_tags_for_filter
             tags_list = sanitize_tags_for_filter(tags_filter)
             if tags_list:
                 shadow_tags_filter = tags_list
@@ -1008,11 +1028,11 @@ def register_route_backend_public_documents(bp):
                 'document_id': doc_id,
             }), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_approve_public_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_approve_public_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be approved.', context='api_approve_public_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_approve_public_generated_artifact', e)
             return jsonify({'error': 'Error approving generated artifact.'}), 500
@@ -1088,11 +1108,11 @@ def register_route_backend_public_documents(bp):
 
             return jsonify({'message': 'Generated artifact request denied and removed from the public workspace.'}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_deny_public_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_deny_public_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be denied.', context='api_deny_public_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_deny_public_generated_artifact', e)
             return jsonify({'error': 'Error denying generated artifact.'}), 500
@@ -1147,11 +1167,11 @@ def register_route_backend_public_documents(bp):
 
             return jsonify({'message': 'Generated artifact request canceled.'}), 200
         except PermissionError as exc:
-            return jsonify({'error': str(exc)}), 403
+            return jsonify({'error': public_error_message(exc, 'You do not have permission to do that.', context='api_cancel_public_generated_artifact')}), 403
         except LookupError as exc:
-            return jsonify({'error': str(exc)}), 404
+            return jsonify({'error': public_error_message(exc, 'That item was not found.', context='api_cancel_public_generated_artifact')}), 404
         except ValueError as exc:
-            return jsonify({'error': str(exc)}), 400
+            return jsonify({'error': public_error_message(exc, 'This generated file could not be cancelled.', context='api_cancel_public_generated_artifact')}), 400
         except Exception as e:
             log_route_exception('api_cancel_public_generated_artifact', e)
             return jsonify({'error': 'Error canceling generated artifact.'}), 500
@@ -1400,7 +1420,8 @@ def register_route_backend_public_documents(bp):
         visible_ids = set(eligible_ids)
         validated_ids = list(dict.fromkeys(wid for wid in workspace_ids if wid in visible_ids))
 
-        from functions_documents import build_workspace_tags_from_counts, normalize_tag
+        from functions_documents import build_workspace_tags_from_counts
+        from functions_document_tag_filters import normalize_tag
 
         tag_counts = {wid: {} for wid in validated_ids}
         if validated_ids:
@@ -1471,7 +1492,8 @@ def register_route_backend_public_documents(bp):
         if not tag_name:
             return jsonify({'error': 'tag_name is required'}), 400
 
-        from functions_documents import normalize_tag, validate_tag_color, validate_tags
+        from functions_documents import validate_tag_color, validate_tags
+        from functions_document_tag_filters import normalize_tag
         from datetime import datetime, timezone
 
         try:
@@ -1667,7 +1689,8 @@ def register_route_backend_public_documents(bp):
         new_name = data.get('new_name')
         new_color = data.get('color')
 
-        from functions_documents import normalize_tag, validate_tag_color, validate_tags, update_document
+        from functions_documents import validate_tag_color, validate_tags, update_document
+        from functions_document_tag_filters import normalize_tag
 
         try:
             normalized_old_tag = normalize_tag(tag_name)
@@ -1788,7 +1811,8 @@ def register_route_backend_public_documents(bp):
                 return jsonify({'error': 'You do not have permission to manage tags'}), 403
             return error_response
 
-        from functions_documents import normalize_tag, update_document
+        from functions_documents import update_document
+        from functions_document_tag_filters import normalize_tag
 
         try:
             normalized_tag = normalize_tag(tag_name)

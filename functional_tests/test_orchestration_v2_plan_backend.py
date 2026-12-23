@@ -1,7 +1,7 @@
 # test_orchestration_v2_plan_backend.py
 """Saved plan editing, restoration, and private admission-context persistence.
 
-Version: 0.261.484
+Version: 1.0.224
 Implemented in: 0.261.127
 Single orchestration contract updated in: 0.261.139
 Submission ids kept out of the planner prompt: 0.261.200
@@ -31,6 +31,7 @@ from unittest.mock import Mock, patch
 from test_support.app_stubs import APP_ROOT, stubbed_config
 from test_support.orchestration_research import document_action_policy_module
 from test_support.orchestration_revisions import AtomicMemoryContainer
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 EXTERNAL_CALLBACK_NAMES = (
@@ -206,6 +207,7 @@ class V2PlanBackendTests(unittest.TestCase):
             raw, 'conversation-1', 'owner', settings=self.settings,
             existing_results=self.aliases if alias else {},
             composition_profiles=self.profiles,
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
     @staticmethod
@@ -273,6 +275,7 @@ class V2PlanBackendTests(unittest.TestCase):
             'conversation-1', 'owner', settings=self.settings, contract_version=2,
             available_capability_ids=[item['id'] for item in capabilities],
             authorized_document_ids={'document-1'},
+            workflow_step_preparers=workflow_step_preparers(),
         )
         self.runs.upsert_item(record)
         self.stack.enter_context(patch.object(
@@ -319,6 +322,7 @@ class V2PlanBackendTests(unittest.TestCase):
             raw, 'conversation-1', 'owner', settings=self.settings, contract_version=2,
             available_capability_ids=[entry['id'] for entry in capabilities],
             existing_results=self.aliases, composition_profiles=self.profiles,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         record['plan_summary'] = self.schema.summarize_plan(record['plan'])
         record['capabilities_used'] = list(record['plan_summary']['capabilities_used'])
@@ -632,9 +636,10 @@ class V2PlanBackendTests(unittest.TestCase):
                     reply['planner_contract_version'] = 1
                 else:
                     reply['steps'][0]['inputs']['evidence']['binding']['existing_result'] = 'invented'
-                    # From 0.261.509 the planner is told the name and asked once more. The same
-                    # reply again is a refusal it has been given, which ends planning.
-                    self.responses.append(deepcopy(reply))
+                # From 0.261.509 (an alias) and 1.0.158 (any refusal of the planner's own reply,
+                # the contract version included) the planner is told and asked once more. The
+                # same reply again is a refusal it has been given, which ends planning.
+                self.responses.append(deepcopy(reply))
                 with self.assertRaises(self.planner.PlannerError):
                     self.edit(record, reply)
         current = self.read()
@@ -826,6 +831,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record, rendering = self.save_render()
         question = {
             'kind': 'elicitation', 'message': 'Which report emphasis should be used?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1026,6 +1032,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save()
         question = {
             'kind': 'elicitation', 'message': 'Which report emphasis should be used?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1146,6 +1153,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save()
         question = {
             'kind': 'elicitation', 'message': 'Which report emphasis should be used?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1267,6 +1275,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save_native()
         question = {
             'kind': 'elicitation', 'message': 'Which explanation should accompany these records?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,
@@ -1321,6 +1330,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record['plan'] = self.schema.normalize_plan(
             raw, 'conversation-1', 'owner', settings=self.settings, contract_version=2,
             existing_results=self.aliases,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         self.runs.upsert_item(record)
         current = self.read()
@@ -1409,6 +1419,7 @@ class V2PlanBackendTests(unittest.TestCase):
         record = self.save()
         question = {
             'kind': 'elicitation', 'message': 'Which emphasis should the report use?',
+            'clarification_context': {'reason': 'user_intent', 'document_ids': []},
             'requested_schema': {
                 'type': 'object', 'properties': {'emphasis': {'type': 'string'}},
                 'required': ['emphasis'], 'additionalProperties': False,

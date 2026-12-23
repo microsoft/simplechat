@@ -72,6 +72,18 @@ export const CAPABILITY_DETAILS = {
         modelKind: 'embedding',
         independence: 'One global embedding default serves personal, group and public search and fact memory, independently of chat and images.',
     },
+    text_to_speech: {
+        label: 'Spoken replies model',
+        id: 'text-to-speech-default-model',
+        modelKind: 'spoken-replies',
+        independence: 'Only speech models are listed: MAI voices on an Azure Speech connection, and text-to-speech deployments such as gpt-4o-mini-tts.',
+    },
+    transcription: {
+        label: 'Dictation transcription model',
+        id: 'transcription-default-model',
+        modelKind: 'transcription',
+        independence: 'Only transcription models are listed: MAI-Transcribe on an Azure Speech connection, and deployments such as gpt-4o-transcribe.',
+    },
 } as const;
 
 function record(value: unknown): Record<string, unknown> {
@@ -241,6 +253,10 @@ export function capabilityDescription(status: ModelCapabilityStatus | undefined,
     }
     const operation = capability === 'embeddings'
         ? 'Text embeddings'
+        : status.api === 'azure_speech'
+          ? capability === 'transcription' ? 'Transcription on Azure Speech' : 'Spoken replies on Azure Speech'
+        : status.api === 'openai_audio'
+          ? capability === 'transcription' ? 'OpenAI audio transcription' : 'OpenAI text to speech'
         : status.api === 'responses'
         ? 'Image output through the Responses image tool'
         : status.api === 'images'

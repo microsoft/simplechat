@@ -118,6 +118,21 @@ export function allowedAuthTypes(capabilities: string[], offered?: readonly stri
     return authTypes.length ? authTypes : ['username_password'];
 }
 
+/**
+ * The draft with an authentication method its capabilities allow: the one it has when that is
+ * allowed, otherwise the first allowed method, as the classic editor re-picks. Applied wherever the
+ * draft or its capabilities change, so the form never renders a method it does not offer and never
+ * has to correct one after a render (a correction made later can be overwritten by a keystroke
+ * typed from the earlier draft).
+ */
+export function withAllowedAuthType(draft: IdentityDraft, offered?: readonly string[]): IdentityDraft {
+    const allowed = allowedAuthTypes(draft.capabilities, offered);
+    if (allowed.includes(draft.credentials.authType)) {
+        return draft;
+    }
+    return { ...draft, credentials: { ...draft.credentials, authType: allowed[0] } };
+}
+
 /** The provider, source types and usage contexts a capability selection maps onto. */
 export function capabilityPayload(capabilities: string[]): {
     provider: string;

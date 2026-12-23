@@ -621,7 +621,7 @@ def capture_research_planner_configuration(*, settings, planner_client, planner_
         return
 
     # These owners depend on Source Review; load them only after application initialization.
-    from functions_orchestration_external_configuration import EXTERNAL_ACQUISITION_VERSION
+    from functions_orchestration_external_configuration_contracts import EXTERNAL_ACQUISITION_VERSION
     from functions_orchestration_models import OrchestrationModelError, get_planner_acquisition_configuration
 
     try:

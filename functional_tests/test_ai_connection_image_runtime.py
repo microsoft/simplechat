@@ -38,6 +38,8 @@ sys.path.insert(0, str(TEST_ROOT))
 sys.path.insert(0, str(APP_ROOT))
 
 # Application paths and import seams must be installed before loading runtime modules.
+from test_support.agent_delegation import application_source
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import import_app_module, stubbed_config  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 import functions_ai_connections as connections  # noqa: E402
@@ -130,7 +132,7 @@ def responses_image_response(**overrides):
 
 def load_route_functions(file_name, names, namespace, *, strip_decorators=True):
     """Execute the actual selected handlers without importing the application's startup graph."""
-    tree = ast.parse(APP_ROOT.joinpath(file_name).read_text(encoding="utf-8-sig"))
+    tree = ast.parse(application_source(file_name).read_text(encoding="utf-8-sig"))
     selected = []
     for name in names:
         node = next(item for item in ast.walk(tree) if isinstance(item, ast.FunctionDef) and item.name == name)
@@ -272,7 +274,7 @@ class ImageRuntimeTestCase(unittest.TestCase):
 
 class SharedImageRuntimeTests(ImageRuntimeTestCase):
     def test_chat_image_mode_does_not_require_text_client_initialization(self):
-        source = APP_ROOT.joinpath("route_backend_chats.py").read_text(encoding="utf-8")
+        source = CHAT_SOURCES.read_text(encoding="utf-8")
         setup = source.split("# GPT & Image generation APIM or direct", 1)[1].split(
             "# region 1 - Load or Create Conversation", 1
         )[0].rstrip()
@@ -472,7 +474,11 @@ class SharedImageRuntimeTests(ImageRuntimeTestCase):
         variants.append(settings)
         bootstrap = load_route_functions(
             "route_backend_v2.py", ("_build_capabilities",),
-            {"resolve_image_edit_capability": image_edit.resolve_image_edit_capability},
+            {
+                "resolve_image_edit_capability": image_edit.resolve_image_edit_capability,
+                # Since 1.0.300 the bootstrap also says whether spoken replies offer HD and SD.
+                "TEXT_TO_SPEECH_SELECTION_KEY": "text_to_speech_model_selection", "AZURE_SPEECH_PROVIDER": "azure_speech",
+            },
         )
         for settings in variants:
             with self.subTest(selection=settings.get(connections.IMAGE_SELECTION_KEY)):
@@ -732,9 +738,9 @@ class SharedImageRuntimeTests(ImageRuntimeTestCase):
             "file_content_source": "blob", "blob_container": "images", "blob_path": "user-1/image",
             "mime_type": "image/png", "image_size": 70,
         })
-        operations = types.ModuleType("functions_simplechat_operations")
-        operations.upload_chat_image_bytes_for_user = upload
-        self.stack.enter_context(patch.dict(sys.modules, {"functions_simplechat_operations": operations}))
+        uploads = types.ModuleType("functions_chat_image_uploads")
+        uploads.upload_chat_image_bytes_for_user = upload
+        self.stack.enter_context(patch.dict(sys.modules, {"functions_chat_image_uploads": uploads}))
         with patch.object(generation, "request_generated_image_source", return_value=IMAGE_SOURCE):
             result = generation.generate_chat_image_message(
                 settings=shared_image_settings(provider="custom"), user_id="user-1", conversation_id="conversation-1",

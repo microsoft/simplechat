@@ -163,7 +163,7 @@ def test_read_only_observation_stays_available_but_write_reconciliation_is_guard
             )
         observed = publication.module.read_workflow_artifact_publication("actor", request)
         authorized = publication.module.read_workflow_artifact_publication("actor", request, authorization_only=True)
-        publication.module.authorize_publication_status_read("actor", observed["publication"], actor_user_id="actor")
+        publication.access.authorize_publication_status_read("actor", observed["publication"], actor_user_id="actor")
         receipt_read, changed = publication.module._receipt_change(
             publication.artifact, result["publication"]["id"], lambda current: None,
         )

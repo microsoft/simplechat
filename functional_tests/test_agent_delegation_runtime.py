@@ -45,7 +45,7 @@ def runtime(monkeypatch):
             "functions_assigned_knowledge", build_assigned_knowledge_runtime_filters=lambda agent: None,
         ))
         for name in (
-            "agent_delegation_runtime", "semantic_kernel_plugins.plugin_invocation_logger",
+            "agent_delegation_runtime", "agent_usage_tracking", "semantic_kernel_plugins.plugin_invocation_logger",
             "semantic_kernel_plugins.agent_plugin",
         ):
             monkeypatch.delitem(sys.modules, name, raising=False)
@@ -54,6 +54,7 @@ def runtime(monkeypatch):
         logger = importlib.import_module("semantic_kernel_plugins.plugin_invocation_logger")
         logger.get_plugin_logger().clear_history()
         service.contexts = contexts
+        service.usage = importlib.import_module("agent_usage_tracking")
         service.logger = logger
         yield service
 

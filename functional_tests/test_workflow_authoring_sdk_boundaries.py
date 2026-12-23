@@ -1,7 +1,7 @@
 # test_workflow_authoring_sdk_boundaries.py
 """
 SDK-shaped runtime coverage for storage owners in the workflow authoring modules.
-Version: 0.261.485
+Version: 1.0.186
 Implemented in: 0.261.332
 Personal workflow owner-runtime coverage added in: 0.261.335
 Workflow assistant/citation write coverage added in: 0.261.362
@@ -74,7 +74,8 @@ def owners(initialized_application, monkeypatch):
     # Import the real route module under the existing offline bootstrap. AST-only
     # extraction cannot establish the changed module's dependency/consumer contract.
     routes = importlib.import_module('route_backend_workflows')
-    monkeypatch.setattr(routes, 'cosmos_conversations_container', conversations)
+    # The route reads the container through the config module at call time (1.0.186).
+    monkeypatch.setattr(importlib.import_module('config'), 'cosmos_conversations_container', conversations)
     for module in (runner, search):
         monkeypatch.setattr(module, 'cosmos_conversations_container', conversations)
     for module in (runner, search):

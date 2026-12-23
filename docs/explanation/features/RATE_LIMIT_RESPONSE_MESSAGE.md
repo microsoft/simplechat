@@ -36,6 +36,8 @@ Both keys are non-sensitive and pass through `sanitize_settings_for_user()` unch
 | `normalize_rate_limit_message(value)` | Normalizes line endings, trims, bounds to 3000 characters, and substitutes the default when blank. |
 | `build_rate_limit_message(settings)` | Returns the message to display, honoring the toggle. |
 | `build_rate_limit_error_payload(settings, **extra)` | Returns the JSON body, including `rate_limited: true`. |
+| `build_limit_stop_message(settings, code, stopped, *, extra='', markdown=True)` | From 1.0.291. The message, then a sentence on what stopped and which limit stopped it. `markdown=False` gives one plain line for a workflow run. |
+| `plain_limit_text(message)` | From 1.0.291. A Markdown message as one plain line; a link keeps its address. |
 
 `functions_settings.get_rate_limit_message(settings=None)` wraps the resolver and looks settings up when a caller does not already hold them.
 
@@ -66,6 +68,18 @@ The global handler returns JSON when the request path starts with `/api/` or `/e
 
 The accompanying toast uses `toPlainTextSummary()` to strip Markdown syntax down to a short single-line summary, because raw Markdown in a toast is unreadable.
 
+### Limits that stop other work (from 1.0.291)
+
+A used-up token quota (`provider_quota_exceeded`) and a request limit (`provider_rate_limited`) are read from the typed error a piece of work ended with, never from its text. `model_limit_failure` in `functions_orchestration_model_failures.py` follows the error's causes, so it finds the model's error under the planner's or a workflow task's own. Only a model's error counts as a request limit: a 429 from the database is not one.
+
+| Surface | What it shows |
+| --- | --- |
+| Planning | Every model stage of the planner: understanding the request, matching sources and writing the plan. The planning stream sends the message with the code and `token_quota`. |
+| Orchestrated run | A failed reply adds the message under its heading. The final event carries `token_quota`. |
+| Workflow | The run's `error` is the plain message, the task it stopped at and the results it saved. `error_code` is the limit. A used-up quota is not tried again at once, and is not terminal, so a resumed run makes the request again. |
+| Workflow chat delivery | The failed note names the limit and adds the message. |
+| Chat stream | A used-up quota also sends `token_quota`, with `retry_after_seconds` when the gateway gave one. |
+
 ## Usage
 
 1. Open **Admin Settings → Security → Rate Limiting**.
@@ -85,4 +99,5 @@ Documentation coverage is enforced by `functional_tests/test_docs_app_surface_co
 
 - Rate limits enforced at the edge, such as an Azure Front Door WAF rule or an API Management policy that rejects a request before it reaches the app, cannot be customized here. The request never arrives, so SimpleChat has no opportunity to render the message.
 - The message is global. There is no per-workspace, per-group, or per-endpoint variant.
-- This feature changes only what a user is told when a 429 happens. It does not add or configure any rate limit thresholds.
+- A used-up API Management token quota returns 403. From **1.0.277** chat shows this message for it when the gateway adds the header described in the [token limit guide](../../guides/limit-tokens-per-user-with-apim.md).
+- This feature changes only what a user is told when a limit is met. It does not add or configure any rate limit thresholds.

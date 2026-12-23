@@ -1,14 +1,21 @@
 # test_orchestration_attachment_native_evidence.py
 """Real planning, inventory paging, retained evidence and composition regressions.
 
-Version: 1.0.51
+Version: 1.0.201
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.416
 Word-native comment routing and evidence delivery: 0.261.422
 Complete empty native inventory evidence status: 0.261.424
 Word disposition provenance export round-trip: 0.261.444
 Correction replies as {"candidate": text}: 1.0.51
+Answer check made claim by claim, through its stand-in: 1.0.201
 Only external storage/model I/O is replaced; no provider calls are made.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import importlib
 import csv
@@ -41,7 +48,7 @@ from functions_orchestration_export_sources import open_orchestration_export_sou
 from native_document_evidence import NativeInspectionRequestError
 
 
-__all__ = ["modules", "real_http_harness", "runtime", "inventory_store", "review_workbook"]
+__all__ = ["setUpModule", "tearDownModule", "modules", "real_http_harness", "runtime", "inventory_store", "review_workbook"]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -377,39 +384,23 @@ def test_word_default_metadata_requests_do_not_read_the_original(runtime, monkey
 
 
 @pytest.mark.parametrize("extension", ["docx", "docm", "dotx"])
-@pytest.mark.parametrize("repair_checker", [False, True])
+@pytest.mark.parametrize("checked", [False, True])
 @pytest.mark.parametrize("prepared_text", [False, True])
 def test_word_comments_use_the_real_word_reader_and_reach_retained_answers(
-    runtime, monkeypatch, caplog, extension, repair_checker, prepared_text,
+    runtime, monkeypatch, caplog, extension, checked, prepared_text,
 ):
     content = word_comment_package()
     step, calls, document = configure_word_inventory(runtime, monkeypatch, content, extension=extension)
     candidate = "The reviewer requests 19500; the author replies to keep 15000."
-    completeness = importlib.import_module("functions_task_completeness")
-    assessment_item = {
-        "status": "satisfied", "reason": "", "evidence_refs": ["comments"], "answer_quote": candidate,
-        "aspect": "content",
-    }
-    assessment = {"requirements": {
-        identifier: deepcopy(assessment_item) for identifier, _ in completeness.NARRATIVE_OBLIGATIONS
-    } if prepared_text else [
-        {"id": "review", "requirement": "Explain the reviewer comment and reply.", **assessment_item},
-    ]}
-    invalid_assessment = deepcopy(assessment)
-    for item in (
-        invalid_assessment["requirements"].values() if prepared_text else invalid_assessment["requirements"]
-    ):
-        item["evidence_refs"] = ["PRIVATE_INVALID_SOURCE_LABEL"]
+    # The answer check's calls are the claim check's, answered by its stand-in (from 1.0.201).
     replies = [candidate]
-    if repair_checker:
-        replies.extend([json.dumps(invalid_assessment), json.dumps(assessment)])
     answer_step = compose("answer", inputs={"comments": source_input("comments", "prepared")})
     if prepared_text:
         answer_step["arguments"]["response_policy"] = "available_information"
     case = runtime.make([
         step, answer_step,
     ], replies, final_response=binding("answer"),
-        settings={"enable_chat_orchestration_completeness_check": repair_checker})
+        settings={"enable_chat_orchestration_completeness_check": checked})
     case.fixture.sources["document-1"] = {**source(), "file_name": document["file_name"]}
     spec = importlib.util.spec_from_file_location(
         "native_comment_telemetry",
@@ -465,18 +456,10 @@ def test_word_comments_use_the_real_word_reader_and_reach_retained_answers(
     assert all(entry.sc_source_format == extension and entry.sc_run_id_hash and entry.sc_step_id_hash for entry in checkpoints)
     serialized = json.dumps([{key: value for key, value in entry.__dict__.items() if key.startswith("sc_")} for entry in checkpoints])
     assert "Raise cap" not in serialized and document["file_name"] not in serialized
-    assert len(case.model.calls) == (3 if repair_checker else 1)
-    if repair_checker:
-        feedback = json.loads(case.model.calls[2][0][-1]["content"])["assessment_problem"]
-        assert feedback["allowed_evidence_refs"] == ["comments", "user_provided_content"]
-        diagnostics = [entry for entry in caplog.records if getattr(entry, "sc_stage", None) == "task_completeness_assessment"]
-        assert len(diagnostics) == 1
-        assert diagnostics[0].sc_validation_code == "completeness_evidence_invalid"
-        assert diagnostics[0].sc_run_id_hash and diagnostics[0].sc_step_id_hash
-        assert diagnostics[0].sc_report_repair_count == 0 and diagnostics[0].sc_evidence_key_count == 2
-        assert diagnostics[0].sc_evidence_ref_count == 1 and diagnostics[0].sc_evidence_refs_list is True
-        safe_fields = {key: value for key, value in diagnostics[0].__dict__.items() if key.startswith("sc_")}
-        assert "PRIVATE_INVALID_SOURCE_LABEL" not in json.dumps(safe_fields)
+    assert len(case.model.calls) == 1
+    # The check was made claim by claim when it is on, and only then.
+    assert bool(case.model.claim_calls) is checked
+    if checked:
         answer = case.fixture.restart().open_result(case.context.task_results["answer"].output("answer")).read_text()
         assert answer == candidate
 
@@ -570,29 +553,32 @@ def test_word_disposition_provenance_round_trips_through_existing_csv_export(
     assert len(calls) == 1
 
 
-def test_word_evidence_does_not_bypass_repeated_unsupported_answer_findings(runtime, monkeypatch):
+def test_word_evidence_does_not_bypass_repeated_contradicted_answer_findings(runtime, monkeypatch):
     step, _, _ = configure_word_inventory(runtime, monkeypatch, word_comment_package())
     candidate = "The author accepted the higher cap of 19500."
-    assessment = json.dumps({"requirements": [{
-        "id": "grounding", "requirement": "Describe what the author actually replied.",
-        "status": "conflicting", "reason": "The source says to keep 15000, not accept 19500.",
-        "evidence_refs": ["comments"], "answer_quote": "", "aspect": "content",
-    }]})
     case = runtime.make([
         step, compose("answer", inputs={"comments": source_input("comments", "prepared")}),
     ], [
-        # A correction replies with the corrected answer as its one key, candidate (from 1.0.51).
-        candidate, assessment, json.dumps({"candidate": "The higher cap of 19500 was approved."}), assessment,
-        json.dumps({"candidate": "The final approved policy cap is 19500."}), assessment,
+        # The answer step writes the answer again from each finding, as the object
+        # {"candidate": text} (from 1.0.51).
+        candidate, json.dumps({"candidate": "The higher cap of 19500 was approved."}),
+        json.dumps({"candidate": "The final approved policy cap is 19500."}),
     ], final_response=binding("answer"),
         settings={"enable_chat_orchestration_completeness_check": True})
+    # The comments contradict every claim the answer makes.
+    case.model.claim_verdict = "contradicts"
     case.fixture.sources["document-1"] = {**source(), "file_name": "review.docx"}
     result = execute(runtime, case)
-    assert result["status"] == "failed"
     answer = next(row for row in result["steps"] if row["step_id"] == "answer")
-    assert answer["failure"]["code"] == "completeness_incomplete"
-    assert len(case.model.calls) == 6
-    assert "comments" in case.context.task_results and "answer" not in case.context.task_results
+    # Both corrections are spent; the contradiction is delivered with the difference stated
+    # (decided 2026-12-07, from 1.0.83), never passed as checked.
+    assert len(case.model.calls) == 3, [row.get("failure") for row in result["steps"]]
+    assert result["status"] == "completed", answer.get("failure")
+    report = answer["task_completeness"]
+    assert report["status"] == "incomplete" and report["corrections"] == 2
+    assert report["delivered_with_gaps"] is True
+    [held] = [item for item in report["requirements"] if item["id"] == "claims_hold"]
+    assert held["status"] == "conflicting" and held["differences"]
 
 
 @pytest.mark.parametrize("anchor,closed", [(" " + "x" * 400, True), ("15000", False)])

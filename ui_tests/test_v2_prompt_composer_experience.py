@@ -5,6 +5,8 @@ Version: 0.261.395
 Implemented in: 0.261.096
 Single orchestration contract updated in: 0.261.139
 Picker search regression fixture updated in: 0.261.395
+Updated for the current composer (documents_available; sources picker read through
+/api/v2/document-sources with per-workspace tags; sends carry document_source_selection): 1.0.336
 
 The existing harness bundles the real Composer, MessageList, editors, and stores.
 Only HTTP boundaries are mocked. Canonical messages use the real Python metadata
@@ -47,8 +49,11 @@ import harness_build as hb  # noqa: E402
 from functions_prompt_metadata import build_prompt_selection_metadata  # noqa: E402
 from test_v2_chat_context_selection import ContextApi, open_picker, pick_context  # noqa: E402
 from composer_helpers import open_composer_tools  # noqa: E402
-from v2_admin_settings import connect_options  # noqa: E402, F401
-from v2_pending_action_stubs import background_poll_payload, is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_admin_settings import connect_options  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui
@@ -142,11 +147,7 @@ class PromptApi:
         if path == "/favicon.ico":
             route.fulfill(status=204)
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"requests": [], "csrf_token": "fixture-csrf"})
+        if answer_background_poll(route):
             return
 
         self.requests.append((request.method, path))
@@ -197,14 +198,12 @@ class PromptApi:
         if request.method == "GET" and path in self.tag_names:
             route.fulfill(json={"tags": [{"name": name} for name in self.tag_names[path]]})
             return
+        # The Documents picker reads every workspace's sources through one endpoint now.
         if request.method == "GET" and path.startswith((
-            "/api/documents", "/api/group_documents", "/api/public_workspace_documents"
+            "/api/documents", "/api/group_documents", "/api/public_workspace_documents",
+            "/api/v2/document-sources",
         )):
             self.context.handle(route)
-            return
-        poll = background_poll_payload(request.method, path)
-        if poll is not None:
-            route.fulfill(json=poll)
             return
         self.unexpected.append(f"{request.method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected prompt fixture request."})
@@ -369,6 +368,8 @@ def mount(
             "enable_user_workspace": True,
             "enable_group_workspaces": True,
             "enable_public_workspaces": True,
+            # Documents is offered only when the deployment reports it ready.
+            "documents_available": True,
             "enable_chat_orchestration": orchestration,
         },
         "orchestration": {
@@ -1056,8 +1057,14 @@ def test_only_explicit_widening_changes_ai_scope_not_the_send_document_selection
     assert normalize_captured_fill(request)["search_all"] is True
     expect(variable(page, "customer")).to_have_value("Acme")
     body = send(page)
-    assert body["selected_document_ids"] == ["personal-brief", "group-campaign"]
-    assert body["tags"] == ["urgent"] and body["document_filter_mode"] == "union"
+    # The message's own selection is sent as the chat's source record, unwidened.
+    sources = body["document_source_selection"]["sources"]
+    assert body["document_source_selection"]["mode"] == "selected"
+    assert [source["id"] for source in sources if source["kind"] == "document"] == [
+        "personal-brief", "group-campaign",
+    ]
+    assert [source["tag"] for source in sources if source["kind"] == "tag"] == ["urgent"]
+    assert not any(key in body for key in ("selected_document_ids", "tags", "doc_scope"))
     settle(page, api)
 
 
@@ -1092,11 +1099,16 @@ def test_same_name_tag_swap_invalidates_lookup_even_when_flattened_scope_is_iden
         "/api/documents/tags": ["review-tag"],
         "/api/group_documents/tags": ["review-tag"],
     }
+    # The Documents picker lists a workspace's tags while that workspace is browsed.
+    api.context.tags.update(personal="review-tag", group="review-tag")
     mount(page, api, prompts=[prompt("For {{customer}}.")])
     pick_prompt(page)
     pick_context(page, "My workspace", "Marketing")
 
     def tag_option(scope_name):
+        page.get_by_role("navigation", name="Workspaces").get_by_role(
+            "button", name=re.compile(f"^{re.escape(scope_name)}"),
+        ).click()
         return page.get_by_role(
             "button", name=re.compile(f"^review-tag.*{re.escape(scope_name)}$")
         ).and_(page.locator("button[aria-pressed]"))

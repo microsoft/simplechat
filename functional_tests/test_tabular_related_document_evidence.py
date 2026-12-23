@@ -16,6 +16,7 @@ import os
 import re
 import sys
 from types import SimpleNamespace
+from test_support.chat_sources import CHAT_SOURCES
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,7 +24,7 @@ sys.path.append(ROOT_DIR)
 sys.path.append(os.path.join(ROOT_DIR, 'application', 'single_app'))
 
 PLUGIN_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'semantic_kernel_plugins', 'tabular_processing_plugin.py')
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 TARGET_ASSIGNMENTS = {
     'TABULAR_RELATED_DOCUMENT_MAX_MATCHES_PER_ROW',
     'TABULAR_RELATED_DOCUMENT_MAX_SUMMARY_ROWS',
@@ -53,7 +54,7 @@ def _truncate_log_text(value, max_length=80):
 
 def load_related_document_helpers():
     """Load the related-document helpers from the chat route source."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         route_content = file_handle.read()
 
     parsed = ast.parse(route_content, filename=ROUTE_FILE)

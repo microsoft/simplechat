@@ -63,7 +63,7 @@ def forbid_native_resubmission(native, monkeypatch):
 
     monkeypatch.setattr(bridge.NativeOrchestrationBridge, "execute", forbidden)
     monkeypatch.setattr(bridge, "build_native_orchestration_request", forbidden)
-    monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+    monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
 
 
 @pytest.mark.parametrize("kind", ["timeout", "azure", "result_storage"])

@@ -2,9 +2,10 @@
 # test_workflow_merge_task.py
 """
 Functional test for workflow Merge tasks.
-Version: 0.261.373
+Version: 1.0.213
 Implemented in: 0.261.241
 Scale and formula checks added in: 0.261.245
+Bound publication, typed file outcome and closed refusal codes added in: 1.0.213
 Refs: microsoft/simplechat#1619
 
 This test ensures that a workflow task can merge many CSV and Excel files into one CSV or
@@ -172,19 +173,23 @@ class MergeWorld:
         self.reads.append(source["document_id"])
         return {"id": source["document_id"]}, self.files[source["document_id"]][1]
 
-    def publish(self, *, user_id, conversation_id, file_name, output_format, rendered, row_count, summary,
-                idempotency_key):
-        content = rendered.file_content.read()
-        assert len(content) == rendered.size_bytes
+    def publish(self, *, task_id, conversation_id, merge_kind, documents, file_name, output_format, file_content,
+                size_bytes, content_sha256, capability, summary):
+        """The workflow file publisher's contract (from 1.0.213): the bytes, their digest and the merged sources."""
+        content = file_content.read()
+        assert len(content) == size_bytes and hashlib.sha256(content).hexdigest() == content_sha256
+        assert capability == "file_merge"
+        sources = [(source["document_id"], source.get("source_version")) for source in documents]
         self.published.append({
-            "user_id": user_id, "conversation_id": conversation_id, "file_name": file_name,
-            "output_format": output_format, "content": content, "row_count": row_count, "summary": summary,
-            "idempotency_key": idempotency_key,
+            "task_id": task_id, "conversation_id": conversation_id, "file_name": file_name,
+            "output_format": output_format, "content": content, "summary": summary, "merge_kind": merge_kind,
+            "sources": sources,
+            # What the binding's key is made of: a replay of the same merge over the same files reuses its file.
+            "identity": (task_id, merge_kind, tuple(sources), output_format, file_name, content_sha256),
         })
         return {
-            "capability": "file_merge", "artifact_message_id": f"artifact-{len(self.published)}",
-            "conversation_id": conversation_id, "file_name": file_name, "output_format": output_format,
-            "row_count": row_count, "summary": summary,
+            "artifact_message_id": f"artifact-{len(self.published)}", "conversation_id": conversation_id,
+            "file_name": file_name,
         }
 
     def run(self, app, action, *, settings=None, cancel=None, progress=None, render=None):
@@ -330,12 +335,13 @@ def test_a_selected_merge_creates_one_csv_in_the_chosen_order(app):
 
     [published] = files.published
     assert published["file_name"] == "merged.csv" and published["output_format"] == "csv"
-    # The key names the run, the task and the bytes: a replay of the same merge reuses its file.
-    assert published["idempotency_key"] == (
-        f"workflow-merge:{RUN_ID}:{TASK_ID}:{hashlib.sha256(published['content']).hexdigest()}"
-    )
-    assert (published["user_id"], published["conversation_id"]) == (OWNER, CONVERSATION)
-    assert published["row_count"] == 3
+    # The publisher is told the task, the sources in merge order and the bytes (from 1.0.213).
+    assert (published["task_id"], published["merge_kind"]) == (TASK_ID, "tabular")
+    assert [document_id for document_id, _ in published["sources"]] == ["south", "north"]
+    assert published["conversation_id"] == CONVERSATION
+    [card] = result["generated_analysis_artifacts"]
+    assert card["row_count"] == 3 and card["source_kind"] == "workflow_saved_output"
+    assert result["file_output"] == {"state": "delivered", "card": card}
     assert published["summary"] == "Merged 3 row(s) from 2 file(s)."
     assert csv_rows(published["content"]) == [
         ["Source File", "Amount", "Region", "Rep"],
@@ -352,9 +358,12 @@ def test_a_selected_merge_creates_one_csv_in_the_chosen_order(app):
         (1, 2, "South.csv"), (2, 2, "north.csv"),
     ]
 
+    # The workflow file card (from 1.0.213): the same shape a file task's card has.
     assert result["generated_analysis_artifacts"] == result["generated_tabular_outputs"] == [{
         "capability": "file_merge", "artifact_message_id": "artifact-1", "conversation_id": CONVERSATION,
-        "file_name": "merged.csv", "output_format": "csv", "row_count": 3, "summary": "Merged 3 row(s) from 2 file(s).",
+        "storage_scope": "chat", "file_name": "merged.csv", "output_format": "csv", "row_count": 3,
+        "summary": "Merged 3 row(s) from 2 file(s).", "suppress_assistant_text": False,
+        "source_kind": "workflow_saved_output", "profile": "exact_tabular_records_v1",
     }]
     assert result["token_usage"] == {} and result["model_deployment_name"] is None and result["provider"] is None
     assert result["merge_summary"] == {
@@ -405,7 +414,7 @@ def test_one_hundred_files_merge_in_one_workflow_run(app):
 
     [published] = merge_world.published
     assert merge_world.reads == list(files)
-    assert published["row_count"] == 100_000
+    assert result["file_output"]["card"]["row_count"] == 100_000
     rows = csv_rows(published["content"])
     assert len(rows) == 100_001
     assert rows[0] == ["Source File", "Region", "Amount", "Rep"]
@@ -775,27 +784,42 @@ class WorkflowRunCancelledError(BaseException):
 
 
 class WorkflowInputError(ValueError):
-    def __init__(self, public_message):
+    def __init__(self, public_message, failure_code=None):
         self.public_message = public_message
+        self.failure_code = failure_code
         super().__init__(public_message)
 
 
+WORKFLOW = {"id": "wf-1", "user_id": OWNER, "active_task": {"id": TASK_ID, "name": "Merge sales"}}
+
+
 def runner_merge(app, monkeypatch, files, *, cancelled=False):
+    """The runner's merge executor over the real workflow file publisher (from 1.0.213).
+
+    The publisher's binding, key and authorization are real; the stores it reads (the workflow
+    and its run record) and the upload are doubles.
+    """
     uploads = []
     thoughts = []
+    artifacts = importlib.import_module("functions_workflow_artifacts")
 
     def upload(user_id, conversation_id, file_name, stream, size, *, capability, output_format, summary,
-               artifact_idempotency_key):
+               artifact_idempotency_key, generated_artifact_source, execution_check):
         uploads.append({
             "user_id": user_id, "conversation_id": conversation_id, "file_name": file_name,
             "content": stream.read(), "size": size, "capability": capability, "output_format": output_format,
-            "summary": summary, "key": artifact_idempotency_key,
+            "summary": summary, "key": artifact_idempotency_key, "binding": generated_artifact_source,
         })
         return {"message": {"id": "artifact-message-1", "file_name": file_name}}
+
+    def authorize_scope(user_id, binding):
+        assert user_id == OWNER and binding["scope"] == {"type": "personal", "id": OWNER}
+        return dict(WORKFLOW), {"id": RUN_ID, "workflow_id": WORKFLOW["id"], "conversation_id": CONVERSATION}
 
     operations = ModuleType("functions_simplechat_operations")
     operations.upload_generated_file_artifact_stream_for_user = upload
     monkeypatch.setitem(sys.modules, "functions_simplechat_operations", operations)
+    monkeypatch.setattr(artifacts, "_authorize_workflow_scope", authorize_scope)
     # The runner reads originals through the access boundary; here that boundary reads the test files.
     monkeypatch.setattr(app.orchestration_merge, "read_available_document_bytes", files.read)
 
@@ -813,11 +837,12 @@ def runner_merge(app, monkeypatch, files, *, cancelled=False):
         "WorkflowRunCancelledError": WorkflowRunCancelledError,
         "WorkflowInputError": WorkflowInputError,
         "WORKFLOW_RUN_CANCELLED_MESSAGE": "Workflow cancellation was requested.",
+        "current_workflow_execution": lambda: None,
+        # The runner passes the operations uploader to the merged-file export (1.0.308).
         "upload_generated_file_artifact_stream_for_user": upload,
     })
-    workflow = {"id": "wf-1", "user_id": OWNER, "active_task": {"id": TASK_ID, "name": "Merge sales"}}
     run = namespace["_execute_document_merge_workflow"]
-    return lambda action: run(workflow, action, SETTINGS, conversation_id=CONVERSATION, run_id=RUN_ID,
+    return lambda action: run(dict(WORKFLOW), action, SETTINGS, conversation_id=CONVERSATION, run_id=RUN_ID,
                               thought_tracker=object()), uploads, thoughts
 
 
@@ -829,14 +854,21 @@ def test_the_runner_attaches_the_merged_file_and_reports_each_file(app, monkeypa
     [upload] = uploads
     assert upload["file_name"] == "Sales.csv" and upload["size"] == len(upload["content"])
     assert (upload["capability"], upload["output_format"]) == ("file_merge", "csv")
-    assert upload["key"] == f"workflow-merge:{RUN_ID}:{TASK_ID}:{hashlib.sha256(upload['content']).hexdigest()}"
+    # One publisher for every workflow file: the merged file is uploaded bound to its run (from 1.0.213).
+    binding = upload["binding"]
+    assert binding["version"] == 3 and binding["kind"] == "workflow_saved_output"
+    assert binding["producer"] == {"workflow_id": "wf-1", "run_id": RUN_ID, "task_id": TASK_ID}
+    assert binding["source"]["kind"] == "workspace_merge" and binding["source"]["document_count"] == 2
+    assert binding["content_sha256"] == hashlib.sha256(upload["content"]).hexdigest()
+    assert upload["key"] == f"generated-export:v1:{binding['export_key']}"
     [artifact] = result["generated_analysis_artifacts"]
-    assert artifact["artifact_message_id"] == "artifact-message-1"
+    assert artifact["artifact_message_id"].startswith(f"{CONVERSATION}_generated_file_")
     assert (artifact["capability"], artifact["file_name"], artifact["conversation_id"]) == (
         "file_merge", "Sales.csv", CONVERSATION,
     )
-    assert artifact["row_count"] == 3
+    assert artifact["row_count"] == 3 and artifact["source_kind"] == "workflow_saved_output"
     assert result["generated_tabular_outputs"] == [artifact]
+    assert result["file_output"] == {"state": "delivered", "card": artifact}
     assert [(entry["status"], entry["content"]) for entry in thoughts] == [
         ("running", "Merged file 1 of 2"), ("running", "Merged file 2 of 2"), ("completed", "Merged files"),
     ]
@@ -852,21 +884,42 @@ def test_a_cancelled_run_raises_the_runner_cancellation(app, monkeypatch):
     assert not uploads and not thoughts and not files.reads
 
 
-@pytest.mark.parametrize(("files", "action", "message"), [
+@pytest.mark.parametrize(("files", "action", "message", "code"), [
     (world(unavailable=["north"]), merge_action(document_ids=["south", "north"]),
-     "A file selected for this merge is no longer available to the workflow's owner."),
+     "A file selected for this merge is no longer available to the workflow's owner.", "selected_file_unavailable"),
     (world(), merge_action(document_ids=["north", "notes"]),
-     "notes.docx isn't a CSV or Excel file (.csv, .xlsx, .xlsm or .xls), so it can't be merged."),
-    (world(), merge_action(document_ids=["north", "west"], merge_options={"schema_policy": "exact_order"}), "west.csv"),
+     "notes.docx isn't a CSV or Excel file (.csv, .xlsx, .xlsm or .xls), so it can't be merged.", "wrong_file_type"),
+    (world(), merge_action(document_ids=["north", "west"], merge_options={"schema_policy": "exact_order"}),
+     "west.csv", "schema_mismatch"),
 ])
-def test_a_merge_failure_is_shown_on_the_task_and_not_retried(app, monkeypatch, files, action, message):
+def test_a_merge_failure_is_shown_on_the_task_and_not_retried(app, monkeypatch, files, action, message, code):
     # The task loop shows a WorkflowInputError's public message and stops retrying; any other
-    # error becomes a generic message about models and is retried.
+    # error becomes a generic message about models and is retried. The refusal's closed code
+    # rides along (from 1.0.213); no message text is read.
     run, uploads, thoughts = runner_merge(app, monkeypatch, files)
     with pytest.raises(WorkflowInputError) as caught:
         run(normalize(app, action))
     assert message in caught.value.public_message
+    assert caught.value.failure_code == code
     assert not uploads and not [entry for entry in thoughts if entry["status"] == "completed"]
+
+
+def test_a_merge_refusal_code_becomes_the_failed_tasks_closed_code(app):
+    # The runner raises the application's WorkflowInputError with the merge's code (from 1.0.213);
+    # the durable unit records it as the failure's closed code, and no message text is read.
+    bindings = importlib.import_module("functions_workflow_bindings")
+    policy = importlib.import_module("functions_workflow_policy_errors")
+    error = bindings.WorkflowInputError("notes.docx isn't a PDF file (.pdf), so it can't be merged.",
+                                        failure_code="wrong_file_type")
+    assert (error.code, error.failure_code, error.public_message) == (
+        "wrong_file_type", "wrong_file_type", "notes.docx isn't a PDF file (.pdf), so it can't be merged.",
+    )
+    facts = policy.workflow_task_failure(error, task_effect="none")
+    assert facts["error_code"] == "wrong_file_type" and facts["effect_certainty"] == "none"
+    plain = bindings.WorkflowInputError("A required input is unavailable.")
+    assert plain.failure_code is None and plain.code == "invalid_workflow_definition"
+    coded = bindings.WorkflowInputError("The replay was refused.", code="replay_disabled")
+    assert (coded.code, coded.failure_code) == ("replay_disabled", None)
 
 
 # ---------------------------------------------------------------------------

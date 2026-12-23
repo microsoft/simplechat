@@ -30,6 +30,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_chat_citation_whitespace_preservation import run_citation_harness  # noqa: E402

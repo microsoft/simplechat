@@ -31,6 +31,7 @@ from functions_workflow_chat_delivery import (
 from functions_conversation_unread import mark_conversation_unread_guarded
 from functions_orchestration_memory import conversation_is_private
 from functions_workflow_chat_delivery_worker import WorkflowChatDeliveryServices
+from functions_workflow_result_reader import final_output_text
 
 
 USER = "user-delivery-1"
@@ -316,9 +317,11 @@ class FakeResultReader:
         self.outcomes = []
         self.text = RESULT_TEXT
         self.saved_inputs = None
+        # What a saved-analysis run's tasks wrote, as the reader excerpts it. None: no text output.
+        self.analysis_excerpts = []
 
     def __call__(self, user_id, workflow_id, run_id, *, expected_sha256=None, include_excerpts=True,
-                 excerpt_budget_bytes=None):
+                 excerpt_budget_bytes=None, analysis_as_excerpts=False):
         self.calls.append({
             "user_id": user_id,
             "workflow_id": workflow_id,
@@ -334,6 +337,10 @@ class FakeResultReader:
             if callable(outcome):
                 return outcome(excerpt_budget_bytes)
             return copy.deepcopy(outcome)
+        if analysis_as_excerpts:
+            result = make_result(budget=excerpt_budget_bytes)
+            result["excerpts"] = copy.deepcopy(self.analysis_excerpts)
+            return result
         return make_result(text=self.text, budget=excerpt_budget_bytes, saved_inputs=self.saved_inputs)
 
 
@@ -961,6 +968,7 @@ def make_world(*, run=None, state="completed", version=5, control=True, settings
         runtime_conflict_error=FakeRuntimeConflict,
         runtime_unavailable_error=FakeRuntimeUnavailable,
         read_workflow_result=world.reader,
+        final_output_text=final_output_text,
         result_unavailable_error=FakeResultUnavailable,
         workflow_result_context=fake_workflow_result_context,
         format_run_time=fake_format_run_time,

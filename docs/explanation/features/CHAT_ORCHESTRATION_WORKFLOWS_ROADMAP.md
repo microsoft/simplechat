@@ -906,7 +906,8 @@ that opens into the full alert.
     it unchanged (`V2_WORKFLOW_UNSUPPORTED_SCHEDULE_FIX.md`), and the scheduled trigger option is **Schedule**.
 - **Follow-ups** from #1566:
   - For Phase 4: capability-aware agent matching (does the agent have the email, OpenAPI or MCP action a task
-    needs?), URL Access for workflows created from chat, a file-name-to-handle alias generator, and a structured-output
+    needs?), URL Access for workflows created from chat (1.0.320: tasks that read the web), a file-name-to-handle
+    alias generator, and a structured-output
     variant of the schema for the planner.
   - For #1547: whether an accepted proposal stays spent after its workflow is deleted.
   - Check that the default model is available when drafting, and that a blueprint whose tasks need Microsoft 365 sets
@@ -1099,11 +1100,14 @@ Phase 3 ships as three PRs. 3a needs nothing else, 3b needs Phase 2 and A2, and 
     answers, plan-editor revisions and retries) keeps the validated zone. A turn that may propose a workflow writes
     its answer with the local-time line a calendar run uses.
   - The capability is unavailable in shared and collaborative chats (`workflow_shared_conversation`) and at the
-    per-user cap (`workflow_quota_reached`, rechecked on accept).
+    per-user cap (`workflow_quota_reached`, rechecked on accept). Since 1.0.377 the cap refuses only creating: a
+    change to a workflow the conversation created is still proposed.
   - **Edit** opens the V2 editor seeded with the proposal, and Save there accepts it. The editor authors personal
     File Sync now, including on structured (v3) drafts (gotcha 58).
 - **Follow-ups** from #1580:
-  - URL Access for workflows created from chat (v1 refuses it and explains), and a pre-run Run as approval route, so
+  - URL Access for workflows created from chat (v1 refuses it and explains; done in 1.0.320 for a task that reads
+    linked pages the user gave: accept writes the grant from the user's roles, see
+    `WORKFLOW_PROPOSAL_WEB_ACCESS_FIX.md`), and a pre-run Run as approval route, so
     the card can approve before the first run. Since 0.261.229 a workflow the requester creates runs as them without
     a separate approval ([Run as approval for a revision you saved](M365_RUN_AS_SELF_AUTHORED_APPROVAL.md)), so the
     route matters only when someone else later changes the workflow or an agent it uses.
@@ -1147,7 +1151,7 @@ Phase 3 ships as three PRs. 3a needs nothing else, 3b needs Phase 2 and A2, and 
   - V2's **Started workflows** links come from the requester-only
     `GET /api/v2/orchestration/runs/<run_id>/workflow-runs`, not from message metadata. They're built by
     `workflowRunHref` in Track P's `lib/workflowRunLink.ts`, which `scripts/check_xss_sinks.py` approves as a
-    same-origin builder. `workflow_run_catalog_entry` lives in `functions_orchestration_schema.py` for 6a and 6b.
+    same-origin builder. `workflow_run_catalog_entry` lives in `functions_orchestration_workflow_run_catalog.py` (from 1.0.306; before, `functions_orchestration_schema.py`) for 6a and 6b.
 - **Follow-ups** from #1594:
   - **Create & run now** on the proposal card; non-durable runs; group workflows (Phase 8).
   - The catalog scans 500 workflows and offers the top 20. Scanning further, and cleaning up orphaned runs in the

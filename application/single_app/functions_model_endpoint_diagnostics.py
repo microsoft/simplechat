@@ -32,6 +32,13 @@ MODEL_INVOCATION_ERRORS = (
 # The longest wait a provider's Retry-After is read as. A longer one is not a wait a request
 # can make, so it is not kept.
 MAX_RETRY_AFTER_SECONDS = 300
+# How a gateway in front of a model says that its 403 is a used-up token quota and not a denied
+# permission (from 1.0.277). An API Management policy sets this header; the body is never read.
+GATEWAY_LIMIT_HEADER = "x-simplechat-limit"
+GATEWAY_TOKEN_QUOTA = "token-quota"
+# The longest Retry-After kept for a used-up token quota: the longest quota period is a year. It is
+# only told to the person, never waited (from 1.0.291).
+MAX_TOKEN_QUOTA_RETRY_SECONDS = 366 * 24 * 60 * 60
 
 
 def retry_after_seconds_from_headers(headers):
@@ -77,6 +84,71 @@ def retry_after_seconds_of(error):
             return seconds
         current = current.__cause__
     return None
+
+
+def token_quota_exceeded_from_response(response):
+    """Whether a response is a gateway's 403 marked as a used-up token quota."""
+    headers = getattr(response, "headers", None)
+    if getattr(response, "status_code", None) != 403 or not callable(getattr(headers, "get", None)):
+        return False
+    value = headers.get(GATEWAY_LIMIT_HEADER)
+    return isinstance(value, str) and value.strip().lower() == GATEWAY_TOKEN_QUOTA
+
+
+def token_quota_exceeded_of(error):
+    """Whether a provider error, or a cause it was raised from, is a used-up token quota."""
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen and len(seen) < 6:
+        seen.add(id(current))
+        if getattr(current, "token_quota_exceeded", None) is True:
+            return True
+        if token_quota_exceeded_from_response(getattr(current, "response", None)):
+            return True
+        current = current.__cause__ or current.__context__
+    return False
+
+
+def token_quota_retry_seconds_of(error):
+    """When a used-up token quota resets, in whole seconds from now, or None (from 1.0.291).
+
+    The Retry-After of the gateway's marked 403. Unlike ``retry_after_seconds_of`` it may be days:
+    nothing waits for it, it only says when trying again can work.
+    """
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen and len(seen) < 6:
+        seen.add(id(current))
+        kept = getattr(current, "token_quota_retry_seconds", None)
+        if type(kept) is int:
+            return kept
+        seconds = _token_quota_retry_seconds_from_response(getattr(current, "response", None))
+        if seconds is not None:
+            return seconds
+        current = current.__cause__ or current.__context__
+    return None
+
+
+def rate_limit_fields(error, code=None):
+    """What an error event says of a limit, for the page's own display (from 1.0.291).
+
+    ``rate_limited`` as before; ``token_quota`` only for a used-up quota, with when it resets if
+    the gateway said.
+    """
+    fields = {"rate_limited": True}
+    if code == "provider_quota_exceeded" or (code is None and token_quota_exceeded_of(error)):
+        fields["token_quota"] = {"retry_after_seconds": token_quota_retry_seconds_of(error)}
+    return fields
+
+
+def _token_quota_retry_seconds_from_response(response):
+    if not token_quota_exceeded_from_response(response):
+        return None
+    raw = response.headers.get("retry-after")
+    if not isinstance(raw, str) or re.fullmatch(r"[0-9]{1,9}", raw.strip()) is None:
+        return None
+    seconds = int(raw)
+    return seconds if 0 < seconds <= MAX_TOKEN_QUOTA_RETRY_SECONDS else None
 
 
 def build_genai_mil_error(exception=None, *, status_code=None, headers=None):
@@ -125,8 +197,17 @@ class SanitizedModelEndpointError(RuntimeError):
         request_stage="request",
         operation_effect_certainty=None,
         retry_after_seconds=None,
+        token_quota_exceeded=False,
+        token_quota_retry_seconds=None,
     ):
         super().__init__(public_message)
+        # Whether the gateway marked its 403 as a used-up token quota (from 1.0.277).
+        self.token_quota_exceeded = token_quota_exceeded is True
+        # When that quota resets, in whole seconds, or None (from 1.0.291).
+        self.token_quota_retry_seconds = (
+            token_quota_retry_seconds if self.token_quota_exceeded and type(token_quota_retry_seconds) is int
+            and 0 < token_quota_retry_seconds <= MAX_TOKEN_QUOTA_RETRY_SECONDS else None
+        )
         # The provider's Retry-After in whole seconds, or None (from 1.0.89).
         self.retry_after_seconds = (
             retry_after_seconds if type(retry_after_seconds) is int
@@ -202,13 +283,13 @@ def log_custom_model_endpoint_failure(
             context["cause_type"] = type(exception.__cause__).__name__
     try:
         log_event(
-            f"[CUSTOM_MODEL_ENDPOINT] {summary} (correlation_id={correlation_id})",
-            extra=context, level=logging.ERROR,
+            "[CUSTOM_MODEL_ENDPOINT] Custom model endpoint failure",
+            extra={**(context or {}), "reason": summary}, level=logging.ERROR,
         )
     except (RuntimeError, OSError, ValueError, TypeError) as logging_error:
         logging.getLogger(__name__).error(
             "[CUSTOM_MODEL_ENDPOINT] Telemetry logging failed; reference %s; logger error type %s",
-            correlation_id, type(logging_error).__name__, extra=context,
+            correlation_id, type(logging_error).__name__,
         )
     return correlation_id
 
@@ -224,12 +305,13 @@ def build_sanitized_model_endpoint_error(
     detail: Any = "",
     request_stage: str = "request",
     operation_effect_certainty: str | None = None,
+    response: Any = None,
 ) -> SanitizedModelEndpointError:
+    """The safe error for a failed call. ``response`` is for a caller that has no exception."""
     if status_code is None:
         status_code = getattr(exception, "status_code", None)
     if status_code is None:
-        response = getattr(exception, "response", None)
-        status_code = getattr(response, "status_code", None)
+        status_code = getattr(getattr(exception, "response", None), "status_code", None)
     reference = log_custom_model_endpoint_failure(
         message, exception, api_type=api_type, protocol=protocol,
         request_url=request_url, status_code=status_code, detail=detail,
@@ -244,4 +326,8 @@ def build_sanitized_model_endpoint_error(
         request_stage=request_stage,
         operation_effect_certainty=operation_effect_certainty,
         retry_after_seconds=retry_after_seconds_of(exception) if exception is not None else None,
+        token_quota_exceeded=token_quota_exceeded_from_response(response) or token_quota_exceeded_of(exception),
+        token_quota_retry_seconds=(
+            _token_quota_retry_seconds_from_response(response) or token_quota_retry_seconds_of(exception)
+        ),
     )

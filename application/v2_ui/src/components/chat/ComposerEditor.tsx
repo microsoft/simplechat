@@ -129,6 +129,8 @@ export interface ComposerEditorProps {
     onPickerOpenChange?: (open: boolean) => void;
     searchAll?: boolean;
     onToggleSearchAll?: () => void;
+    /** Called when the person's own edit removes the draft's last context chip. */
+    onContextEmptied?: () => void;
     mentionsEnabled?: boolean;
     onMentionSelected?: (suggestion: MentionSuggestion) => void;
     onTyping?: (text: string) => void;
@@ -154,6 +156,8 @@ export interface ComposerEditorProps {
     labelClassName?: string;
     /** Active voice dictation status, rendered inline below the textarea as Listening… / Finishing… */
     voiceStatus?: 'idle' | 'recording' | 'transcribing';
+    /** Dictated words still being recognized, drawn muted until final. */
+    provisionalRange?: { start: number; end: number } | null;
 }
 
 export interface ComposerEditorActions {
@@ -217,6 +221,7 @@ export function ComposerEditor({
     onPickerOpenChange,
     searchAll = false,
     onToggleSearchAll,
+    onContextEmptied,
     mentionsEnabled = false,
     onMentionSelected,
     onTyping,
@@ -232,6 +237,7 @@ export function ComposerEditor({
     invalid = false,
     labelClassName = 'sr-only',
     voiceStatus = 'idle',
+    provisionalRange = null,
 }: ComposerEditorProps) {
     const localTextareaRef = useRef<HTMLTextAreaElement>(null);
     const localFileInputRef = useRef<HTMLInputElement>(null);
@@ -467,13 +473,29 @@ export function ComposerEditor({
         setMention(mentionsActive ? findMentionAtCaret(element.value, caret) : null);
         setMentionIndex(0);
     };
-    const applyText = (text: string) => onChange((current) => ({
-        ...current,
-        text,
-        conversationReferences: reconcileConversationReferences(text, current.conversationReferences),
-        contextItems: reconcileContextItems(text, current.contextItems),
-    }));
-    const removeContextChips = (items: ContextItem[]) => onChange((current) => {
+    // A person's edit that leaves no context chip tells the owner, after the change is applied.
+    const reportEmptied = (remaining: readonly ContextItem[]) => {
+        if (draft.contextItems.length > 0 && remaining.length === 0) onContextEmptied?.();
+    };
+    const applyText = (text: string) => {
+        onChange((current) => ({
+            ...current,
+            text,
+            conversationReferences: reconcileConversationReferences(text, current.conversationReferences),
+            contextItems: reconcileContextItems(text, current.contextItems),
+        }));
+        reportEmptied(reconcileContextItems(text, draft.contextItems));
+    };
+    const removeContextChips = (items: ContextItem[]) => {
+        removeContextChipsFromDraft(items);
+        const dropped = new Set(items.map((item) => item.key));
+        reportEmptied(draft.contextItems.filter((entry) => !dropped.has(entry.key)));
+    };
+    const removeContextChip = (item: ContextItem) => {
+        removeContextChipFromDraft(item);
+        reportEmptied(removeContextItem(draft.contextItems, item.key));
+    };
+    const removeContextChipsFromDraft = (items: ContextItem[]) => onChange((current) => {
         const dropped = new Set(items.map((item) => item.key));
         const remaining = current.contextItems.filter((entry) => !dropped.has(entry.key));
         const stillReferenced = new Set(remaining.filter(hasContextMention).map((entry) => entry.token));
@@ -485,7 +507,7 @@ export function ComposerEditor({
             contextItems: remaining,
         };
     });
-    const removeContextChip = (item: ContextItem) => onChange((current) => {
+    const removeContextChipFromDraft = (item: ContextItem) => onChange((current) => {
         const remaining = removeContextItem(current.contextItems, item.key);
         return {
             ...current,
@@ -1193,7 +1215,8 @@ export function ComposerEditor({
             )}
             <label htmlFor={id} className={labelClassName}>{label}</label>
             <div className="relative">
-                <ComposerHighlight text={draft.text} tokens={contextTokens} backdropRef={backdropRef} />
+                <ComposerHighlight text={draft.text} tokens={contextTokens} backdropRef={backdropRef}
+                    provisional={provisionalRange} />
                 <textarea id={id} ref={textareaRef} rows={rows} value={draft.text} disabled={disabled}
                     placeholder={placeholder} aria-describedby={describedBy} aria-invalid={invalid || undefined}
                     onChange={(event) => {

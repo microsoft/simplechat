@@ -17,7 +17,7 @@ import sys
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 from azure.core import MatchConditions
@@ -168,7 +168,8 @@ def test_workflow_context_owner_reads_plain_partitioned_query_rows(monkeypatch):
         setattr(config, f"cosmos_{name}_container", container)
     monkeypatch.setitem(sys.modules, "config", config)
     owner = _source_owner("functions_orchestration_workflow_context.py", {
-        "_AGENT_FIELDS", "WORKFLOW_SCAN_LIMIT", "_read_personal_agents", "_read_global_agents",
+        "_AGENT_FIELDS", "WORKFLOW_SCAN_LIMIT", "WORKFLOW_CATALOG_COLUMNS", "WORKFLOW_CATALOG_QUERY",
+        "_read_personal_agents", "_read_global_agents",
         "_read_workflows", "_read_wait_workflows",
     }, {})
     personal = owner["_read_personal_agents"]("reader")
@@ -353,9 +354,10 @@ def test_enhanced_citation_owner_returns_sdk_artifact_and_uses_plain_upload_rows
         "build_conversation_participation_context": authorize_participant,
         "assert_generated_file_approval_allows_download": lambda *_args: None,
         "assert_generated_chat_artifact_is_published_for_user": lambda *_args: None,
+        "config": SimpleNamespace(cosmos_conversations_container=conversations, cosmos_messages_container=messages),
     }
     owner = _source_owner(
-        "route_enhanced_citations.py", {"_get_authorized_chat_artifact_message"}, namespace,
+        "functions_chat_artifact_access.py", {"_get_authorized_chat_artifact_message"}, namespace,
     )
     artifact = owner["_get_authorized_chat_artifact_message"]("reader", "conversation", "artifact")
     assert type(artifact) is CosmosDict and artifact["_etag"] == point["_etag"]

@@ -1,8 +1,9 @@
 # test_action_credentials_chat_reconstruction.py
 """Fresh-agent save/continue integration through real application owners.
 
-Version: 0.261.402
+Version: 1.0.220
 Implemented in: 0.261.345
+Response-persistence failure ends with a failed done frame in: 1.0.220
 Runtime math-plugin instrumentation aligned in: 0.261.399
 Split in: 1.0.72 (profile, identity and rejected-change scenarios moved to
 test_action_credentials_chat_reconstruction_lifecycle.py, so each file stays well
@@ -427,7 +428,7 @@ with globals().get("credential_ui_context", nullcontext)() as transport, offline
             check(len(provider_calls) == 1 and len(completed_calls) == 1, "Delivery retry replayed external work.")
         if scenario.get("persistence_failure") or scenario.get("provider_status") == 401:
             expected_status = "failed" if scenario.get("persistence_failure") else "superseded"
-            check('"done": true' not in frames and len(provider_calls) == 1, "Failure became success or replayed work.")
+            check(('"done": true' not in frames or '"failed"' in frames) and len(provider_calls) == 1, "Failure became success or replayed work.")
             check(state.read("owner", pending["id"])["status"] == expected_status, "Failure status was not truthful.")
             check(len(completed_calls) == 1, "Failure replayed prior work.")
             check("private-password-sentinel" not in frames + json.dumps(diagnostics), "Failure leaked credentials.")
@@ -444,7 +445,7 @@ with globals().get("credential_ui_context", nullcontext)() as transport, offline
             print("PASS: rejected credentials or response persistence cannot report success")
             sys.exit(0)
         if scenario.get("mutation"):
-            check('"done": true' not in frames and not provider_calls, "Changed execution reached the provider.")
+            check(('"done": true' not in frames or '"failed"' in frames) and not provider_calls, "Changed execution reached the provider.")
             check(len(completed_calls) == 1, "Rejected execution replayed prior work.")
             if scenario["mutation"] in {"instructions", "model", "tools"}:
                 check(diagnostics[-1]["sc_failure_code"] == "credential_execution_changed",

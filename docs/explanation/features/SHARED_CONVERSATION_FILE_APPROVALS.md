@@ -104,7 +104,7 @@ user's items ahead of the caller's.
 |------|---------|
 | `functions_generated_file_approvals.py` | Approval states, gating decision, approver resolution, client payloads, expiry query |
 | `functions_simplechat_operations.py` | Staging on artifact write, approval resolution, notifications, auto-deny sweep |
-| `functions_collaboration.py` | `build_conversation_participation_context` shared authorization helper |
+| `functions_collaboration_participation.py` | `build_conversation_participation_context` shared authorization helper |
 | `route_backend_collaboration.py` | Approval list and decision endpoints |
 | `route_enhanced_citations.py` | Download-time approval enforcement |
 | `static/js/chat/chat-file-approvals.js` | Inline approve/deny card and pending state |

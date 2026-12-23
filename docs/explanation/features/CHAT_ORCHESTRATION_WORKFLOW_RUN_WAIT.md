@@ -85,7 +85,7 @@ every refusal. Anything it can't read refuses. Every rule must hold:
 | Its flow has no For each or Repeat until node. | Their length depends on the data, so no bound fits them. |
 | It isn't a structured (version 3) workflow. | Its result can't be read back into a chat answer. |
 | No task needs approval. | An approval waits for a person. |
-| It doesn't run as a Microsoft 365 user. | A run-as user can pause the run for that user's sign-in. |
+| It doesn't run as a Microsoft 365 user. | A run-as user can pause the run for that user's sign-in. From 1.0.331 a workflow proposed in chat is saved with one only when a task uses Microsoft 365. |
 | No task finishes only after a review or indexing (`approved` or `indexed_ready` publication). | Both wait on something outside the run. |
 | It neither starts on File Sync nor runs a File Sync first. | File Sync waits for files to sync. |
 | It has between one and five tasks (`QUICK_RUN_MAX_TASKS`). | Five covers the "gather, analyze, summarize" digests people start from chat and keeps a run's expected length inside the cap. |
@@ -112,8 +112,10 @@ these hold:
 - Only `compose` steps read the run step, directly or through another
   `compose` step. At least one enabled `compose` binds the run's `run` output
   through a required input, and the final response isn't the run step itself.
-  It's the same masking rule as `workflow_results`, so no export, analysis,
-  agent or action can copy the run's result out of the answer.
+  It's the same masking rule as `workflow_results`, so no analysis, agent or
+  action can copy the run's result out of the answer. From 1.0.331 a
+  `render_file` step may be given such a `compose` step's text; it never reads
+  the run step itself, and no step names it. See [Files](#files-of-a-waited-result).
 - **Require Membership In WorkflowUser** (`require_member_of_workflow_user`) is
   off, because a background continuation has no roles to check.
 
@@ -227,7 +229,10 @@ A `compose` step that reads the run gets fenced, untrusted notes from
 
 - **Consumed:** the result is read again through the `workflow_results`
   reader, which authorizes the read and checks the digest, and is fenced like
-  any stored workflow result.
+  any stored workflow result. From 1.0.313 the reader excerpts tasks that
+  saved an analysis, so a run of agent or model tasks is consumed. Before,
+  every such run was released to the post-back and ended "Posted", and the
+  answer said the run's findings were missing (run 26).
 - **Any other outcome:** an application-owned note with the workflow's name,
   the run's status and how the wait ended.
 
@@ -243,6 +248,46 @@ A `compose` step that reads the run gets fenced, untrusted notes from
 
 A timeout, a post and an end never fail the plan.
 
+### An answer that is the run's own text
+
+From 1.0.331, an answer step whose only input from its plan is the waited run
+states what it does with the result in its `saved_run_result` argument. It may
+also be given results of earlier turns. `as_is` delivers the
+run's final text as the workflow wrote it, and no model writes it again.
+`work_on` writes the answer from the result. The rule covers a step with one
+plain text or Markdown output that asks for no visual, saved workflow,
+calculation or annotation. A new plan that leaves the choice out, or states
+`as_is` on another step, goes back to the planner. A plan saved earlier has no
+choice and is written by its answer step.
+
+`as_is` needs a run that completed in full, with a final text output that was
+read whole; otherwise the step writes the answer. The note says "Ran `X`. This
+is its result as the workflow wrote it." The step's instruction never decides.
+
+### Files of a waited result
+
+A file made from the answer holds the run's result, so it follows the result's
+access (from 1.0.331). `authorize_waited_run_file` is asked on every render,
+read, download and publication of the file: the chat must still be the user's
+private chat, and the result must still be readable by its digest. Otherwise
+the file is unavailable. If the answer is replaced because its result changed,
+its files are removed. If the wait ends without the result, the file step is
+skipped with `workflow_run_file_not_made` and the reply says so.
+
+A later turn gets no reference to any result of a plan that waited for a run,
+the same rule as for a plan with a `workflow_results` step.
+
+Every `compose` step of the plan, whether or not it reads the run, is also
+given `started_workflows`: what became of each workflow the plan started (see
+[Chat orchestration workflow runs](CHAT_ORCHESTRATION_WORKFLOW_RUNS.md#what-the-answer-is-told)).
+For a waited run its `result` is `in_this_answer`, `posted_to_this_chat`,
+`posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`,
+`run_failed` or `run_cancelled`, matching the outcomes above. A step that
+doesn't read the run gets `not_given_to_this_step` in place of
+`in_this_answer`, and also while the plan still waits. If the step failed
+without recording how the wait ended, `started` is `null` and `result` is
+`unknown`.
+
 ### Turning the setting off mid-wait
 
 Each continuation checks the setting again (`wait_disabled`). A settings change
@@ -257,7 +302,9 @@ The orchestration scheduler runs every 30 seconds and claims up to four due
 runs per tick, and a claim's lease lasts 45 seconds. A waiting step is checked
 again once its run's lease expires, so after a run finishes the plan notices it
 within about 75 seconds when the scheduler isn't backlogged. With more than
-four due runs per tick, it can take longer. The 120-second hold grace outlasts
+four due runs per tick, it can take longer. Runs waiting on a person's answer or
+credentials are not counted among them (from 1.0.324; see
+[ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). The 120-second hold grace outlasts
 that delay, so the post-back never posts a result a plan is about to use.
 
 ### V2
@@ -322,6 +369,8 @@ Admin documentation: [Orchestration settings](../../admin/orchestration.md).
 | `test_orchestration_workflow_run_wait_claims.py` | The scheduler claims each wait kind only for its own capability, including native tabular waits as before, and respects the lease. |
 | `test_orchestration_workflow_run_wait_results.py` | Compose reads a consumed result through the re-authorizing reader, and every other outcome becomes a fenced note. |
 | `test_v2_orchestration_run_progress_status.mjs`, `test_v2_workflow_run_status.mjs`, `test_v2_workflow_run_tracker.mjs` | The V2 waiting line, the used-in-answer text, and that the tracker never announces a used result. |
+| `test_orchestration_workflow_run_as_written.py` | When the answer is the run's own text, and that no model writes it. |
+| `test_orchestration_workflow_run_wait_render_file.py` | Which plans may make a file of a waited result, and the file's access, removal and skip. |
 | `ui_tests/test_v2_workflow_run_wait.py` | The waiting line and the run card in the browser, with hostile workflow names. |
 
 Every Python test runs under pytest, under `pytest -O`, as a script and as an

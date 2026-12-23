@@ -29,11 +29,14 @@ from semantic_kernel_plugins.rocksdb_plugin import (
     normalize_rocksdb_base_url,
 )
 from functions_settings import get_settings, is_tabular_processing_enabled, update_settings
+from functions_settings import enabled_required
+from config import cosmos_global_actions_container, cosmos_personal_actions_container
 from functions_authentication import *
 from functions_appinsights import log_event
 from functions_outbound_destinations import OutboundDestinationError, normalize_outbound_url
 from functions_outbound_http import guard_login_credentials, guard_requests_session, guarded_probe_request
 from functions_action_manifest import (
+    ActionSettingValidation,
     McpActionOrigin,
     McpConfigurationError,
     McpStdioRemovedError,
@@ -102,10 +105,12 @@ from json_schema_validation import (
     normalize_plugin_definition_type,
     normalize_m365_action_payload,
     is_legacy_msgraph_type,
-    LegacyActionCreationError,
-    LEGACY_ACTION_CREATION_MESSAGE,
-    validate_legacy_action_update,
     validate_plugin,
+)
+from legacy_action_validation import (
+    LEGACY_ACTION_CREATION_MESSAGE,
+    LegacyActionCreationError,
+    validate_legacy_action_update,
 )
 from functions_activity_logging import (
     log_action_creation,
@@ -204,7 +209,8 @@ from functions_msgraph_operations import (
 )
 from functions_m365_operations import M365_PLUGIN_TYPES, get_m365_action_definition, get_m365_default_config
 from functions_m365_enterprise import get_m365_source_policy
-from functions_simplechat_operations import SIMPLECHAT_DEFAULT_ENDPOINT, SIMPLECHAT_PLUGIN_TYPE
+from functions_simplechat_operations import SIMPLECHAT_PLUGIN_TYPE
+from functions_simplechat_endpoint import SIMPLECHAT_DEFAULT_ENDPOINT
 from functions_control_center_dashboard import (
     CONTROL_CENTER_ACTION_DEFAULT_DESCRIPTION,
     CONTROL_CENTER_ACTION_DEFAULT_ENDPOINT,
@@ -1372,7 +1378,10 @@ def _hydrate_mcp_custom_headers_for_test(discovery_manifest, existing_plugin, sc
         if resolved_header_value in ('', None, ui_trigger_word, "***REDACTED***"):
             resolved_header_value = existing_headers.get(header_name)
         if resolved_header_value in (ui_trigger_word, "***REDACTED***"):
-            raise ValueError(f"Stored MCP custom header '{header_name}' could not be resolved. Re-enter the header value.")
+            raise ActionSettingValidation(
+                f"Stored MCP custom header '{header_name}' could not be resolved. Re-enter the header value.",
+                [f'additionalFields.{MCP_CUSTOM_HEADERS_FIELD}'],
+            )
         if not resolved_header_value:
             continue
         hydrated_headers[header_name] = _resolve_secret_value_for_action_test(
@@ -3685,7 +3694,7 @@ def test_cosmos_connection():
                 'user_id': user_id,
                 'endpoint': endpoint,
                 'database_name': database_name,
-                'container_name': container_name,
+                'cosmos_container_name': container_name,
                 'auth_type': auth_type,
                 'request_charge': headers.get('x-ms-request-charge'),
             },
@@ -3716,7 +3725,7 @@ def test_cosmos_connection():
                 'user_id': user_id,
                 'endpoint': endpoint,
                 'database_name': database_name,
-                'container_name': container_name,
+                'cosmos_container_name': container_name,
                 'auth_type': auth_type,
                 'status_code': status_code,
             },
@@ -3731,7 +3740,7 @@ def test_cosmos_connection():
                 'user_id': user_id,
                 'endpoint': endpoint,
                 'database_name': database_name,
-                'container_name': container_name,
+                'cosmos_container_name': container_name,
                 'auth_type': auth_type,
             },
             level=logging.ERROR,
@@ -4207,8 +4216,9 @@ def _rehydrate_action_test_secret(current_value, stored_value, plugin_label, fie
     if resolved_value in ('', None, ui_trigger_word, "***REDACTED***") and stored_value:
         resolved_value = stored_value
     if resolved_value in (ui_trigger_word, "***REDACTED***"):
-        raise ValueError(
-            f"The stored {plugin_label} value for '{field_label}' could not be resolved for testing. Re-enter the credential."
+        raise ActionSettingValidation(
+            f"The stored {plugin_label} value for '{field_label}' could not be resolved for testing. Re-enter the credential.",
+            [field_label],
         )
     return resolved_value
 
@@ -4343,7 +4353,9 @@ def _prepare_action_test_manifest(data, plugin_type, plugin_label):
     validate_action_connection_update(existing_plugin, manifest, submitted_manifest)
     is_valid, validation_errors = PluginHealthChecker.validate_plugin_manifest(manifest, plugin_type)
     if not is_valid:
-        raise ValueError('; '.join(validation_errors) or f'The {plugin_label} action configuration is invalid.')
+        raise ActionSettingValidation.from_errors(
+            validation_errors, f'The {plugin_label} action configuration is invalid.',
+        )
 
     return manifest, scope_type, scope_id
 
@@ -4376,6 +4388,29 @@ def _run_action_connection_test(plugin_type, plugin_label, tester, before_test=N
             'success': False, 'error': exc.public_message,
             'error_type': 'invalid_editor_configuration',
             'details': {'stage': 'request_preparation'},
+        }), 400
+    except ActionSettingValidation as exc:
+        # The paths of the settings to correct, never what was entered in them.
+        settings = list(exc.settings)
+        log_event(
+            '[ACTION_TEST] Configuration rejected',
+            extra={
+                'plugin_type': plugin_type, 'error_type': 'invalid_configuration',
+                'failure_stage': 'request_preparation',
+                # Text under this key is kept in the record; a list would be logged as a count.
+                'reason': ', '.join(settings) or 'setting_not_identified',
+            },
+            level=logging.WARNING,
+        )
+        names = ', '.join(setting.removeprefix('additionalFields.') for setting in settings)
+        return jsonify({
+            'success': False,
+            'error': (
+                f'The {plugin_label} connection was not tested. Correct these settings first: {names}.'
+                if names else 'Invalid action connection test configuration.'
+            ),
+            'error_type': 'invalid_configuration',
+            'details': {'stage': 'request_preparation', 'settings': settings},
         }), 400
     except ValueError:
         log_event(

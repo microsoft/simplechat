@@ -45,9 +45,11 @@ const LAST_RUN_LABELS: Readonly<Record<string, string>> = {
     queued: 'Queued',
     running: 'Running',
     cancelling: 'Cancelling',
-    waiting_recovery: 'Recovering',
+    // A failed task waits on the person's decision; every card names it as the status row's
+    // WORKFLOW_NEEDS_DECISION_LABEL does (from 1.0.194).
+    waiting_recovery: 'Needs your decision',
     waiting_approval: 'Waiting for approval',
-    waiting_output: 'Waiting for output review',
+    waiting_output: 'Waiting for output',
     paused: 'Paused',
     awaiting_approval: 'Waiting for a Microsoft 365 approval',
     awaiting_sharing_approval: 'Waiting for a Microsoft 365 approval',

@@ -6,6 +6,10 @@ identity and lineage of what they show; the documents an execution read are
 provenance and are not re-checked here.
 """
 
+import threading
+import time
+from collections import OrderedDict
+
 from functions_analysis_access import build_analysis_access
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_identity import normalize_workflow_iteration_path, workflow_execution_id, workflow_node_identity
@@ -116,6 +120,79 @@ def workflow_execution_history(workflow, run_id, *, reader_user_id, kind="execut
     if kind == "execution":
         result["total_count"] = page["total_count"]
     return result
+
+
+# Execution records a run summary has already proven, by reader and record version: a record is
+# replaced only with its ETag matched, so a new version is proven again. Proofs that checked a
+# publication for the reader are never kept, since that access can change while the record does not.
+_PROVEN_LIMIT = 50000
+_PROVEN_SECONDS = 600
+_proven = OrderedDict()
+_proven_lock = threading.Lock()
+
+
+def _proven_key(workflow, run_id, reader_user_id, row):
+    etag = row.get("_etag")
+    if not isinstance(etag, str) or not etag:
+        return None
+    return (workflow.get("id"), run_id, reader_user_id, row.get("id"), etag)
+
+
+def _was_proven(key, now):
+    with _proven_lock:
+        proven_at = _proven.get(key)
+        if proven_at is None or now - proven_at > _PROVEN_SECONDS:
+            return False
+        _proven.move_to_end(key)
+        return True
+
+
+def _remember_proven(keys, now):
+    with _proven_lock:
+        for key in keys:
+            _proven[key] = now
+            _proven.move_to_end(key)
+        while len(_proven) > _PROVEN_LIMIT:
+            _proven.popitem(last=False)
+
+
+def workflow_execution_summary_entries(workflow, run_id, *, reader_user_id, limit, since=None, marker_of=None):
+    """Every execution's public entry for one run, read once for its step-by-step summary.
+
+    One control read, one snapshot read, one journal query and one lineage authorization serve
+    the whole read. Each record is proven from the row the query returned, with the same
+    ``authorize_execution_payload`` the history pages apply to their re-read of it, once per
+    record version for each reader (``_proven``): a poll of a running workflow proves only the
+    records that changed since the last one.
+
+    ``marker_of(control)`` names what the summary was read from. Every journal commit advances
+    the control row's version in the same batch as its record, so a caller that sends back the
+    marker it last saw (``since``) is answered ``unchanged`` from the control read alone.
+    """
+    if type(limit) is not int or limit < 1:
+        raise ValueError("A run summary needs a positive execution limit.")
+    store = workflow_runtime_store(workflow, run_id)
+    control = store.read()
+    if control.get("schema_version") != 2:
+        raise ValueError("Execution history is available only for structured workflow runs.")
+    marker = marker_of(control) if marker_of else None
+    if since is not None and marker is not None and since == marker:
+        return {"unchanged": True, "marker": marker}
+    definition = store.run_definition()
+    authorization = WorkflowLineageAuthorization(definition, run_id, reader_user_id=reader_user_id, store=store)
+    rows = store.journal_rows("execution", control, limit=limit + 1)
+    entries, proven, now = [], [], time.monotonic()
+    for row in rows[:limit]:
+        key = _proven_key(workflow, run_id, reader_user_id, row)
+        if key is None or not _was_proven(key, now):
+            authorize_execution_payload(definition, run_id, row["payload"], reader_user_id=reader_user_id,
+                                        authorization=authorization)
+            if key is not None:
+                proven.append(key)
+        entries.append(public_workflow_journal_entry(row, "execution"))
+    if not authorization.publications:
+        _remember_proven(proven, now)
+    return {"executions": entries, "partial": len(rows) > limit, "definition": definition, "marker": marker}
 
 
 def workflow_execution_result_page(workflow, run_id, execution_id, attempt, *, reader_user_id,

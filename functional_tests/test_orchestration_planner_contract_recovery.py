@@ -420,10 +420,14 @@ def test_local_source_wiring_never_replaces_explicit_or_ambiguous_work(planning,
 
 
 def test_non_document_action_cannot_claim_sources_using_a_forged_catalog_flag(planning):
+    # From 1.0.158 the planner is told the action does not read workspace documents; the
+    # forged flag is still ignored, so the same plan again ends planning.
     action = {**ACTION, "type": "openapi", "document_binding_supported": True}
     with pytest.raises(planning.harness.planner.PlannerError):
-        run_action_plan(planning, [action_proposal(action=action)], action=action)
-    assert len(planning.harness.model_calls) == 1
+        run_action_plan(planning, [action_proposal(action=action), action_proposal(action=action)], action=action)
+    assert len(planning.harness.model_calls) == 2
+    correction = planning.harness.model_calls[1]["messages"][-1]["content"]
+    assert '"action_reads_workspace_documents": false' in correction
 
 
 def test_source_set_cannot_be_passed_as_prepared_action_findings(planning, caplog):

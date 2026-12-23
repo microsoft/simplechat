@@ -68,7 +68,9 @@ def _load_modules():
     logger = _load(
         "plugin_invocation_logger_under_test",
         APP_DIR / "semantic_kernel_plugins" / "plugin_invocation_logger.py",
-        agent_execution_context=_stub("agent_execution_context", current_agent_execution=lambda: None),
+        agent_execution_context=_stub(
+            "agent_execution_context", current_agent_execution=lambda: None, called_plugin_name=lambda name: None,
+        ),
         functions_appinsights=_stub("functions_appinsights", log_event=no_op, get_appinsights_logger=lambda: None),
         functions_authentication=_stub("functions_authentication", get_current_user_id=lambda: None),
         functions_debug=_stub("functions_debug", debug_print=no_op),

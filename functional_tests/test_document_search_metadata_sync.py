@@ -2,7 +2,8 @@
 # test_document_search_metadata_sync.py
 """
 Functional test for durable, batched document search metadata sync.
-Version: 0.261.354
+Version: 1.0.304
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.268
 
 This test ensures that document metadata edits no longer do per-chunk Search work inside the
@@ -13,6 +14,11 @@ workspace and approved share recipients, failures retry with backoff, and access
 are projected safely: personal lists before the save, group revocations before the save through
 the projection fence, and group grants once Cosmos records them.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 import copy
@@ -34,6 +40,8 @@ from azure.cosmos._cosmos_responses import CosmosDict
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 DOCUMENTS_PATH = APP_ROOT / "functions_documents.py"
+# The revision-family search writes moved below functions_documents (import layering part C).
+REVISIONS_PATH = APP_ROOT / "functions_document_revisions.py"
 sys.path.append(str(REPO_ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_ROOT))
 
@@ -149,7 +157,12 @@ class Harness:
             node for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name in LOADED_FUNCTIONS
         ]
-        missing = LOADED_FUNCTIONS - {node.name for node in nodes}
+        revisions_tree = ast.parse(REVISIONS_PATH.read_text(encoding="utf-8"), filename=str(REVISIONS_PATH))
+        revision_nodes = [
+            node for node in revisions_tree.body
+            if isinstance(node, ast.FunctionDef) and node.name in LOADED_FUNCTIONS
+        ]
+        missing = LOADED_FUNCTIONS - {node.name for node in nodes + revision_nodes}
         assert not missing, f"Expected production definitions are missing: {sorted(missing)}"
 
         harness = self
@@ -188,6 +201,7 @@ class Harness:
             "GroupDocumentProjectionConflict": fence.GroupDocumentProjectionConflict,
             "GROUP_DOCUMENT_PROJECTION_WRITER": fence.GROUP_DOCUMENT_PROJECTION_WRITER,
             "SCREENING_FIELD": SCREENING_FIELD,
+            "screening_active": __import__("content_screening.contracts", fromlist=["screening_active"]).screening_active,
             "ScreeningConflictError": ScreeningConflictError,
             "ScreeningValidationError": ScreeningValidationError,
             "document_is_available": document_is_available,
@@ -219,6 +233,9 @@ class Harness:
             node for node in tree.body
             if isinstance(node, ast.FunctionDef) and node.name == "calculate_processing_percentage"
         )
+        revisions_module = ast.Module(body=revision_nodes, type_ignores=[])
+        ast.fix_missing_locations(revisions_module)
+        exec(compile(revisions_module, str(REVISIONS_PATH), "exec"), namespace)
         module = ast.Module(body=nodes, type_ignores=[])
         ast.fix_missing_locations(module)
         exec(compile(module, str(DOCUMENTS_PATH), "exec"), namespace)

@@ -48,6 +48,7 @@ from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_chat_delivery import delivery_log, merge_stored_run_fields, needs_guarded_run_save
 from functions_workflow_result_store import delete_workflow_run_results
 from functions_workflow_bindings import authorize_workflow_reference
+from functions_workflow_configuration import workflow_requires_capability
 from functions_workflow_definition_store import (
     create_workflow_definition_record_if_absent,
     refuse_save_of_deleted_workflow,
@@ -58,6 +59,7 @@ from functions_workflow_definitions import (
     WorkflowPublicValidationError,
     WorkflowSourceUnavailableError,
     apply_workflow_origin,
+    apply_workflow_revision_origin,
     existing_server_created_workflow,
     normalize_publication_completion_policy, normalize_publication_source_kind,
     normalize_workflow_definition, workflow_definition_for_editor,
@@ -251,7 +253,7 @@ def _normalize_workflow_tasks(
         if structured and raw_task.keys() - {
             'id', 'type', 'name', 'instructions', 'order', 'runner', 'document_action', 'inputs',
             'reference_ids', 'output_contract', 'approval', 'publication', 'input_processing', 'chat_execution',
-            'm365_sources',
+            'm365_sources', 'file_output',
         }:
             raise ValueError('A structured task contains unsupported executable fields.')
 
@@ -884,8 +886,8 @@ def get_personal_workflows(user_id):
         return []
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflows for user {user_id}: {exc}',
-            extra={'user_id': user_id},
+            "[WORKFLOW_STORE] Error fetching workflows for user",
+            extra={"error": str(exc), 'user_id': user_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -901,8 +903,8 @@ def get_personal_workflow(user_id, workflow_id):
         return None
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow {workflow_id}: {exc}',
-            extra={'user_id': user_id, 'workflow_id': workflow_id},
+            "[WORKFLOW_STORE] Error fetching workflow",
+            extra={"error": str(exc), 'user_id': user_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -942,8 +944,12 @@ def get_due_personal_workflows(limit=20):
 
 def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None, *, settings=None, workflow_id=None,
                                      origin=None, user_settings_reader=None, resolve_document=None,
-                                     sanitize_source=None, one_time=False, plan_replay_task=None):
+                                     sanitize_source=None, one_time=False, plan_replay_task=None, revision=None):
     """Normalize and authorize a personal workflow exactly as saving it would, without writing.
+
+    ``revision`` (from 1.0.326) belongs only to the chat revise path: ``{'proposal_id', 'revised_at'}``
+    of the revision proposal the user applied to a workflow chat created. The origin then records
+    it and keeps ``edited`` as stored, instead of marking the change as an editor edit.
 
     Returns ``(workflow, existing_workflow)``: the document a save persists and the stored workflow
     it replaces, or ``None`` for a new one. The build reads what authorization needs and writes
@@ -996,8 +1002,8 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
     )
     attach_plan_replay = None
     if has_replay_payload:
-        # Plan replay is a server-owned task envelope; importing here avoids a workflow-store import cycle.
-        from functions_workflow_plan_replay import (
+        # Plan replay is a server-owned task envelope; only a workflow with one loads its contract.
+        from functions_workflow_plan_replay_contract import (
             PlanReplaySaveError,
             attach_plan_replay,
             normalize_plan_replay_update,
@@ -1083,13 +1089,22 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
         ),
         default=False,
     )
-    url_access_authorized = _normalize_bool(
-        workflow_data.get(
-            'url_access_authorized',
-            existing_workflow.get('url_access_authorized', False) if existing_workflow else False,
-        ),
-        default=False,
-    ) if url_access_enabled else False
+    if url_access_enabled:
+        url_access_authorized = _normalize_bool(
+            workflow_data.get(
+                'url_access_authorized',
+                existing_workflow.get('url_access_authorized', False) if existing_workflow else False,
+            ),
+            default=False,
+        )
+    else:
+        # A task that reads linked pages needs the grant without the workflow-wide switch (from
+        # 1.0.326). Callers write it from the saving user's roles and drop any a client sent. The
+        # stored grant is never inherited here, so it does not outlive the role.
+        url_access_authorized = (
+            workflow_data.get('url_access_authorized') is True
+            and workflow_requires_capability(definition_fields, 'url_fetch')
+        )
     alert_settings = normalize_workflow_alert_settings(
         workflow_data,
         existing_workflow=existing_workflow,
@@ -1241,7 +1256,11 @@ def build_personal_workflow_document(user_id, workflow_data, actor_user_id=None,
         from functions_workflow_loop_runners import validate_workflow_loop_runners
 
         validate_workflow_loop_runners(workflow, actor_user_id=modifying_user_id, settings=settings)
-    if origin is not None or (existing_workflow or {}).get('origin'):
+    if revision is not None:
+        if origin is not None or not existing_workflow:
+            raise ValueError('Only a stored workflow can take a chat revision.')
+        apply_workflow_revision_origin(workflow, existing_workflow, revision)
+    elif origin is not None or (existing_workflow or {}).get('origin'):
         apply_workflow_origin(workflow, existing_workflow, origin, one_time=one_time)
     return workflow, existing_workflow
 
@@ -1255,6 +1274,24 @@ def save_personal_workflow(user_id, workflow_data, actor_user_id=None):
     cleaned_result = _strip_cosmos_metadata(result)
     debug_print(f"[WORKFLOW_STORE] Saved workflow {cleaned_result.get('id')} for user {user_id}")
     return cleaned_result
+
+
+def revise_personal_workflow(user_id, workflow_data, *, revision, actor_user_id=None, settings=None,
+                             user_settings_reader=None, resolve_document=None, sanitize_source=None):
+    """Save a chat revision of a workflow chat created (from 1.0.326).
+
+    ``workflow_data`` names the stored workflow and the ``definition_revision`` it was built
+    from, so the save refuses a workflow that changed, was deleted or has an active run, exactly
+    as an editor save does. The origin records ``revision`` and keeps ``edited`` as stored.
+    """
+    workflow, existing_workflow = build_personal_workflow_document(
+        user_id, workflow_data, actor_user_id, settings=settings, user_settings_reader=user_settings_reader,
+        resolve_document=resolve_document, sanitize_source=sanitize_source, revision=revision,
+    )
+    result = save_workflow_definition_record(
+        cosmos_personal_workflows_container, user_id, workflow, existing_workflow,
+    )
+    return _strip_cosmos_metadata(result)
 
 
 def create_personal_workflow_if_absent(user_id, workflow_data, *, workflow_id, origin, actor_user_id=None,
@@ -1385,8 +1422,8 @@ def list_personal_workflow_runs(user_id, workflow_id, limit=25):
         return [_strip_cosmos_metadata(item) for item in items[:limit]]
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow runs for {workflow_id}: {exc}',
-            extra={'user_id': user_id, 'workflow_id': workflow_id},
+            "[WORKFLOW_STORE] Error fetching workflow runs",
+            extra={"error": str(exc), 'user_id': user_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1402,8 +1439,8 @@ def get_personal_workflow_run(user_id, run_id):
         return None
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow run {run_id}: {exc}',
-            extra={'user_id': user_id, 'run_id': run_id},
+            "[WORKFLOW_STORE] Error fetching workflow run",
+            extra={"error": str(exc), 'user_id': user_id, 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1438,8 +1475,8 @@ def get_latest_personal_workflow_run_for_conversation(user_id, conversation_id, 
         return _strip_cosmos_metadata(items[0])
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching latest run for conversation {conversation_id}: {exc}',
-            extra={'user_id': user_id, 'conversation_id': conversation_id, 'workflow_id': workflow_id},
+            "[WORKFLOW_STORE] Error fetching latest run for conversation",
+            extra={"error": str(exc), 'user_id': user_id, 'conversation_id': conversation_id, 'workflow_id': workflow_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1517,8 +1554,8 @@ def get_personal_workflow_run_item(run_id, item_id):
         return None
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow run item {item_id}: {exc}',
-            extra={'run_id': run_id, 'item_id': item_id},
+            "[WORKFLOW_STORE] Error fetching workflow run item",
+            extra={"error": str(exc), 'run_id': run_id, 'item_id': item_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )
@@ -1564,8 +1601,8 @@ def list_personal_workflow_run_items(run_id, limit=1000):
         return [_strip_cosmos_metadata(item) for item in visible_items[:limit]]
     except Exception as exc:
         log_event(
-            f'[WORKFLOW_STORE] Error fetching workflow run items for {run_id}: {exc}',
-            extra={'run_id': run_id},
+            "[WORKFLOW_STORE] Error fetching workflow run items",
+            extra={"error": str(exc), 'run_id': run_id},
             level=logging.ERROR,
             exceptionTraceback=True,
         )

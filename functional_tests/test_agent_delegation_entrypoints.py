@@ -22,8 +22,12 @@ import pytest
 from flask import Flask, g, has_request_context, session
 
 from test_agent_delegation_runtime import agent, authorize_graph, module, runtime
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import APP_ROOT
 from test_support.agent_delegation import execute_functions
+
+# The tests below take this fixture by name.
+IMPORTED_FIXTURES = (runtime,)
 
 
 def test_identity_bridge_isolates_parallel_children_and_preserves_parent(runtime):
@@ -413,7 +417,7 @@ def test_isolated_runtime_preserves_normal_enabled_agent_core_tools(runtime, mon
 @pytest.mark.parametrize("isolated", [False, True])
 def test_real_retry_helpers_apply_and_restore_actual_invocation_agent(runtime, monkeypatch, isolated):
     namespace = {}
-    execute_functions("route_backend_chats.py", {
+    execute_functions("functions_agent_stream_retry.py", {
         "apply_agent_stream_retry_mode", "restore_agent_stream_retry_state",
     }, namespace)
     actual_agents = []
@@ -491,7 +495,7 @@ def test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage
     execute_functions("route_backend_chats.py", {
         "_merge_chat_token_usage", "_drain_agent_delegation_results",
     }, namespace)
-    source = ast.parse((APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8"))
+    source = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8"))
     finalizer = next(node for node in ast.walk(source) if isinstance(node, ast.FunctionDef) and node.name == "finalize_cancelled_stream_response")
     code_objects = [compile(source, "route_backend_chats.py", "exec")]
     while code_objects:
@@ -567,7 +571,7 @@ def test_actual_stream_stop_finalizer_persists_completed_child_sources_and_usage
 
 
 def test_nonstream_fallback_rethrows_authentication_instead_of_generic_failure(runtime):
-    source = ast.parse((APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8"))
+    source = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8"))
     function = next(node for node in ast.walk(source) if isinstance(node, ast.FunctionDef) and node.name == "try_fallback_chain")
 
     class FoundryAgentUserAuthenticationRequired(RuntimeError):

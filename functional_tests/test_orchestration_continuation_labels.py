@@ -211,7 +211,8 @@ def test_a_unit_without_a_unit_before_is_named_with_an_empty_before():
 def test_refusal_count_reaches_the_diagnostic():
     """The count of offending units is a closed diagnostic field; the units are not logged."""
     print("Testing the diagnostic of a refused continuation...")
-    source = open(os.path.join(str(APP_ROOT), "functions_task_completeness.py"), encoding="utf-8").read()
+    with open(os.path.join(str(APP_ROOT), "functions_task_completeness.py"), encoding="utf-8") as handle:
+        source = handle.read()
     assert '"continuation_unit_count",' in source
     assert claims.CLAIM_CHECK_VERSION >= 7
     print("Test passed!")

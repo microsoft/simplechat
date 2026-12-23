@@ -15,7 +15,8 @@ from content_screening.access import public_document_payload
 from content_screening.contracts import SCREENING_FIELD
 from functions_appinsights import log_event
 from functions_document_access_index import sync_document_access_index_for_document_fail_open
-from functions_documents import _execute_document_search_write, _get_search_client
+from functions_documents import _get_search_client
+from functions_document_revisions import _execute_document_search_write
 from functions_group import discover_group_records, find_group_by_id, get_group_document_reviewer_ids
 from functions_group_document_access import (
     GroupDocumentReadError,
@@ -192,7 +193,7 @@ def _positive_group(group):
 def _publication_view(document, user_id, group_id, context):
     # Publication loading is deferred because ordinary sharing has no dependency
     # on private artifact/source material and must not probe it.
-    from functions_group_document_publication import group_publication_view
+    from functions_group_document_publication_view import group_publication_view
 
     return group_publication_view(document, user_id, group_id, context=context)
 

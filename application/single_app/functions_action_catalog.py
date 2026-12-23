@@ -22,6 +22,8 @@ from functions_m365_operations import (
     orchestration_m365_capabilities,
     orchestration_m365_manifest,
 )
+from functions_orchestration_approval_items import ITEM_OF_FUNCTION
+from functions_orchestration_person_fields import planner_fields
 
 
 _SCOPES = frozenset({"personal", "group", "global"})
@@ -400,12 +402,21 @@ def build_action_planner_projection(actions):
         if action.get("operation_capabilities"):
             entry["operation_capabilities"] = [
                 {
-                    key: _safe_text(value, 1000, private_values)
-                    for key, value in capability.items()
-                    if key in {"function_name", "description", "execution_intent", "delivery_mode"}
+                    **{
+                        key: _safe_text(value, 1000, private_values)
+                        for key, value in capability.items()
+                        if key in {"function_name", "description", "execution_intent", "delivery_mode"}
+                    },
+                    # The fields only a person gives, from their definition (from 1.0.268). Not part
+                    # of the saved catalog, whose digest a run that waits across an upgrade is held to.
+                    **({"person_fields": person_fields} if person_fields else {}),
+                    # What it makes that a person can be asked to approve (from 1.0.270).
+                    **({"item": ITEM_OF_FUNCTION[capability["function_name"]]}
+                       if capability.get("function_name") in ITEM_OF_FUNCTION else {}),
                 }
                 for capability in action["operation_capabilities"]
                 if isinstance(capability, dict)
+                for person_fields in (planner_fields(capability.get("function_name")),)
             ]
         projection.append(entry)
     return projection

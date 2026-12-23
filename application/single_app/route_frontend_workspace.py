@@ -2,7 +2,9 @@
 
 import logging
 
+from functions_appinsights import log_event
 from config import *
+from flask import redirect, render_template, session, url_for
 from functions_authentication import *
 from functions_group import get_user_groups
 from functions_governance import filter_governed_model_endpoints
@@ -11,6 +13,15 @@ from functions_settings import *
 from functions_source_review import is_url_access_enabled_for_user
 from functions_workspace_sections import build_workspace_section_availability
 from swagger_wrapper import swagger_route, get_auth_security
+
+# Names other modules take from this one, through `from route_frontend_workspace import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_workspace",
+]
+
 
 def register_route_frontend_workspace(bp):
     @bp.route('/workspace', methods=['GET'])

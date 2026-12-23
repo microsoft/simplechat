@@ -1,7 +1,7 @@
 # test_orchestration_workflow_results_capability.py
 """
 Functional test for the workflow_results orchestration capability (registry, gates, catalog, schema, planner).
-Version: 0.261.499
+Version: 1.0.295
 Implemented in: 0.261.217
 
 This test ensures stored workflow results are offered, planned, validated, degraded, and surfaced only through the approved read-only workflow_results path.
@@ -46,6 +46,7 @@ from test_orchestration_workflow_run_planning_context import (  # noqa: E402,F40
 )
 from test_support.orchestration_harness_execution import input_binding, render_step  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workflow_step_preparers import workflow_step_preparers  # noqa: E402
 
 
 WORKFLOW_RESULTS = "workflow_results"
@@ -99,6 +100,11 @@ def admin_fields(modules):
 def planning(wf):
     return _build(wf, [], RESULTS_ONLY, request_text="What did my weekly digest find?")
 
+def _availability():
+    """The workflow availability checks, below the registry (from 1.0.295)."""
+    return importlib.import_module("functions_orchestration_workflow_availability")
+
+
 
 def _result(handle, step_id="read_digest", **extra):
     step = {
@@ -128,6 +134,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=RESULTS_ONLY
         available_capability_ids=list(available),
         contract_version=2,
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
     return schema.validate_plan(
         normalized,
@@ -135,6 +142,7 @@ def _normalize(schema, planning, steps, final="answer", *, settings=RESULTS_ONLY
         available_capability_ids=list(available),
         contract_version=2,
         workflow_planning=planning,
+        workflow_step_preparers=workflow_step_preparers(),
     )
 
 
@@ -279,7 +287,8 @@ def test_the_registry_descriptor_is_read_only_dormant_and_ordered(registry, plan
     assert capability["role"] == "gather"
     assert capability.get("external_effects", False) is False
     assert "approval_floor" not in capability
-    assert capability["max_per_plan"] == registry.WORKFLOW_RESULTS_MAX_PER_PLAN == 2
+    # From 1.0.209 reading saved results has no per-plan count; the step budget bounds it.
+    assert capability["max_per_plan"] is None and not hasattr(registry, "WORKFLOW_RESULTS_MAX_PER_PLAN")
     assert capability["retry_on_transient"] is True
     assert capability["dormant_unless_setting"] == RESULTS
     assert capability["settings_gates"] == ("enable_chat_orchestration", "allow_user_workflows", RESULTS)
@@ -295,9 +304,9 @@ def test_the_registry_descriptor_is_read_only_dormant_and_ordered(registry, plan
 ])
 def test_results_gates_are_role_aware_and_fail_closed(wf, planning, changes, roles, reason):
     settings = _settings(**changes)
-    settings_reason = wf.workflow_results_settings_gate(settings)
+    settings_reason = _availability().workflow_results_settings_gate(settings)
     gate_reason = wf.workflow_results_gate(settings, roles)
-    unavailable = wf.workflow_results_unavailable_reason(
+    unavailable = _availability().workflow_results_unavailable_reason(
         settings,
         {"user_roles": roles, "workflow_planning": planning},
     )
@@ -310,7 +319,7 @@ def test_results_gates_are_role_aware_and_fail_closed(wf, planning, changes, rol
 def test_results_gate_accepts_workflow_user_when_the_role_is_required(wf, planning):
     settings = _settings(require_member_of_workflow_user=True)
     gate_reason = wf.workflow_results_gate(settings, ["User", "WorkflowUser"])
-    unavailable = wf.workflow_results_unavailable_reason(
+    unavailable = _availability().workflow_results_unavailable_reason(
         settings,
         {"user_roles": ["User", "WorkflowUser"], "workflow_planning": planning},
     )
@@ -320,7 +329,7 @@ def test_results_gate_accepts_workflow_user_when_the_role_is_required(wf, planni
 
 @pytest.mark.parametrize("context", [None, {}, {"conversation_private": False}, {"conversation_private": True}])
 def test_results_unavailable_reason_needs_a_ready_private_catalog(wf, context):
-    reason = wf.workflow_results_unavailable_reason(
+    reason = _availability().workflow_results_unavailable_reason(
         RESULTS_ONLY,
         {"user_roles": ["User"], "workflow_planning": context},
     )
@@ -444,7 +453,8 @@ def test_duplicate_limit_and_same_plan_run_rules(schema, planning, wf):
         _result(handles[0], step_id="read_one"),
         _result(handles[0], step_id="read_again"),
     ])
-    limit = _rejection(schema, planning, [
+    # From 1.0.209 a plan reads as many distinct saved results as its step budget holds.
+    every = _normalize(schema, planning, [
         ANSWER,
         *[_result(handle, step_id=f"read_{index}") for index, handle in enumerate(handles)],
     ])
@@ -454,7 +464,7 @@ def test_duplicate_limit_and_same_plan_run_rules(schema, planning, wf):
         _result(same_handle),
     ], settings=RUNS_RESULTS)
     assert (duplicate.code, duplicate.rule) == (INVALID, "workflow_results_duplicate")
-    assert (limit.code, limit.rule) == (INVALID, "workflow_results_limit")
+    assert sum(step["capability_id"] == "workflow_results" for step in every["steps"]) == len(handles) > 2
     assert (same_plan_run.code, same_plan_run.rule) == (INVALID, "workflow_results_same_plan_run")
 
 
@@ -589,7 +599,7 @@ def test_empty_results_catalog_is_unavailable_and_not_offered(registry, wf):
     calls = []
     context = _build(wf, calls, RESULTS_ONLY, workflows=lambda user_id=None: [])
     request_context = {"user_roles": ["User"], "workflow_planning": context}
-    reason = wf.workflow_results_unavailable_reason(RESULTS_ONLY, request_context)
+    reason = _availability().workflow_results_unavailable_reason(RESULTS_ONLY, request_context)
     ids, unavailable = _available(registry, RESULTS_ONLY, request_context)
     projection = wf.workflow_results_projection(context)
     assert context["conversation_private"] is True

@@ -110,3 +110,35 @@
         width: 100%;
     }
 }
+
+/* Live dictation: the box stays visible and editable, so the microphone button carries the
+   state. A soft pulse while listening, and a small x badge to cancel. */
+#speech-input-btn.speech-live-active {
+    border-color: var(--bs-danger);
+    animation: speech-live-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes speech-live-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(var(--bs-danger-rgb), 0.35); }
+    50% { box-shadow: 0 0 0 5px rgba(var(--bs-danger-rgb), 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #speech-input-btn.speech-live-active {
+        animation: none;
+    }
+}
+
+.live-dictation-cancel {
+    left: 36px;
+    bottom: 30px;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+}

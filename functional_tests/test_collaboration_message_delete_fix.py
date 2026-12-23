@@ -2,7 +2,7 @@
 # test_collaboration_message_delete_fix.py
 """
 Functional test for collaborative message delete fix.
-Version: 0.261.526
+Version: 1.0.236
 Implemented in: 0.241.024
 
 This test ensures shared message deletion uses the collaboration delete API,
@@ -230,6 +230,7 @@ def test_delete_collaboration_message_updates_message_summary():
 
     original_message_container = functions_collaboration.cosmos_collaboration_messages_container
     original_conversation_container = functions_collaboration.cosmos_collaboration_conversations_container
+    participation = sys.modules["functions_collaboration_participation"]
     original_assert_participate = functions_collaboration.assert_user_can_participate_in_collaboration_conversation
 
     functions_collaboration.cosmos_collaboration_messages_container = FakeCollaborationMessageContainer([
@@ -239,6 +240,9 @@ def test_delete_collaboration_message_updates_message_summary():
     functions_collaboration.cosmos_collaboration_conversations_container = FakeConversationContainer([
         conversation_doc,
     ])
+    participation.cosmos_collaboration_conversations_container = (
+        functions_collaboration.cosmos_collaboration_conversations_container
+    )
     functions_collaboration.assert_user_can_participate_in_collaboration_conversation = (
         lambda user_id, conversation: {'user_state': {'role': 'owner'}, 'membership_status': 'accepted'}
     )
@@ -261,6 +265,7 @@ def test_delete_collaboration_message_updates_message_summary():
     finally:
         functions_collaboration.cosmos_collaboration_messages_container = original_message_container
         functions_collaboration.cosmos_collaboration_conversations_container = original_conversation_container
+        participation.cosmos_collaboration_conversations_container = original_conversation_container
         functions_collaboration.assert_user_can_participate_in_collaboration_conversation = original_assert_participate
 
 

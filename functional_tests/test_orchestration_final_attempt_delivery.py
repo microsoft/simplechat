@@ -2,8 +2,9 @@
 # test_orchestration_final_attempt_delivery.py
 """
 Functional test for delivering the turn's last attempt when only its answer check failed.
-Version: 1.0.96
+Version: 1.0.201
 Implemented in: 1.0.85
+An unfinished claim check as the withheld answer: 1.0.201
 
 This test ensures that the attempt that reaches the round limit delivers an answer whose check
 did not pass, through the delivered-with-gaps path and its note, once no recheck of it follows
@@ -29,9 +30,9 @@ from test_orchestration_answer_redesign import DELIVERED, FEE  # noqa: E402
 from test_orchestration_dependency_runtime import (  # noqa: E402,F401
     binding, compose, execute, runtime, source_input,
 )
-from test_orchestration_server_continuation import _answer_report  # noqa: E402
 
 completeness = importlib.import_module("functions_task_completeness")
+answer_delivery = importlib.import_module("functions_answer_delivery")
 final_attempt = importlib.import_module("functions_orchestration_final_attempt")
 progress = importlib.import_module("functions_orchestration_progress")
 
@@ -71,7 +72,8 @@ def test_only_the_attempt_that_reaches_the_round_limit_is_the_last():
 def test_the_last_attempt_delivers_any_answer_whose_format_passed():
     print("Testing what the last attempt may deliver...")
     deliverable = completeness.answer_deliverable_with_gaps
-    # Without the mark a contradicted claim withholds the answer under the whole-answer check.
+    # Without the mark a report with no claim check findings withholds the answer (a saved one
+    # of the check made on the whole answer, removed in 1.0.201).
     assert deliverable(_state([CONFLICTING])) is False
     assert deliverable(_state([CONFLICTING], final=True)) is True
     assert deliverable(_state([CONFLICTING, MISSING], final=True)) is True
@@ -221,30 +223,32 @@ def test_the_note_says_only_what_the_delivered_with_gaps_note_cannot():
     }
     # Every verdict the check gave is the delivered-with-gaps note's (from 1.0.83 a
     # contradiction too), so a finished check adds nothing here.
-    assert final_attempt.final_attempt_note([None, marked]) == ""
+    assert answer_delivery.final_attempt_note([None, marked]) == ""
     assert completeness.unmet_requirements_note([marked]).startswith(completeness.UNMET_NOTE_HEADING)
     # A check that never finished says so, in closed words, once.
     unfinished = {**marked, "status": "verification_unavailable"}
-    assert final_attempt.final_attempt_note([unfinished, unfinished]) == "\n- ".join((
-        final_attempt.FINAL_ATTEMPT_NOTE_HEADING, final_attempt.CHECK_UNFINISHED_LINE,
+    assert answer_delivery.final_attempt_note([unfinished, unfinished]) == "\n- ".join((
+        answer_delivery.FINAL_ATTEMPT_NOTE_HEADING, answer_delivery.CHECK_UNFINISHED_LINE,
     ))
-    assert "MATCHING_SUPPORT_RETENTION" not in final_attempt.final_attempt_note([unfinished])
+    assert "MATCHING_SUPPORT_RETENTION" not in answer_delivery.final_attempt_note([unfinished])
     # A report the last attempt did not mark, or one not delivered, adds nothing.
     for report in (
         {**unfinished, completeness.FINAL_ATTEMPT_KEY: False}, {**unfinished, "delivered_with_gaps": False},
     ):
-        assert final_attempt.final_attempt_note([report]) == ""
+        assert answer_delivery.final_attempt_note([report]) == ""
     print("Test passed!")
 
 
 ANSWER = "Evaluation."
 
 
-class WholeAnswerModel:
-    """The content-generation endpoint of a run whose answer is checked as a whole.
+class UnfinishedCheckModel:
+    """The content-generation endpoint of a run whose answer check cannot finish.
 
-    Every check finds a claim no input supports, which that check withholds (the claim check
-    delivers every verdict from 1.0.83), and every rewrite returns the same answer.
+    Every call of the check replies with something that is not its report, so the check ends
+    unavailable, which withholds the answer before the last attempt. From 1.0.83 no finding of
+    the claim check withholds an answer, and from 1.0.201 it is the only check, so an unfinished
+    check is what the last attempt delivers.
     """
 
     def __init__(self, budget):
@@ -257,7 +261,7 @@ class WholeAnswerModel:
     def __call__(self, messages, **kwargs):
         stage = kwargs.get("stage")
         self.stages.append(stage)
-        return _answer_report("unsupported") if stage == "completeness_check" else ANSWER
+        return "not a report" if str(stage).startswith("completeness_claim_") else ANSWER
 
 
 def _run(runtime, monkeypatch, *, last, settings=None):
@@ -268,11 +272,11 @@ def _run(runtime, monkeypatch, *, last, settings=None):
     """
     steps = [compose("upstream"), compose("answer", inputs={"facts": source_input("upstream", "answer")})]
     case = runtime.make(steps, final_response=binding("answer"), settings={
-        "enable_chat_orchestration_completeness_check": True, completeness.CLAIM_CHECK_SETTING: False,
+        "enable_chat_orchestration_completeness_check": True,
         **(settings or {}),
     })
     monkeypatch.setattr(runtime.executor, "attempt_is_final", lambda settings, *, attempt_index: last)
-    model = WholeAnswerModel(case.model.model_metadata)
+    model = UnfinishedCheckModel(case.model.model_metadata)
     case.context.invoke_prompt = model
     case.context.prompt_token_usage = model.usage
     logs = []
@@ -343,7 +347,7 @@ def test_the_last_attempt_is_wired_into_the_run_and_the_reply():
     assert composition.index(
         "deliver_on_final_attempt(completeness_state, completeness_report, context, step)"
     ) < composition.index("delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)")
-    assert "final_attempt_note(reports)" in read("functions_orchestration_execution.py")
+    assert "content.extend(answer_check_notes(reports))" in read("functions_orchestration_execution.py")
     print("Test passed!")
 
 

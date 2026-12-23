@@ -66,7 +66,7 @@ def _web07_earlier_replies():
 
 
 def _run(monkeypatch, replies, *, question, earlier_sources=(), reader=None):
-    import route_backend_chats as chats
+    import functions_chat_web_search as chats
 
     searches = []
 

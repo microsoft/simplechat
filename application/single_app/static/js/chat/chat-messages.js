@@ -21,6 +21,7 @@ import {
 import { autoplayTTSIfEnabled, isTTSAutoplayEnabled, playTTS } from "./chat-tts.js";
 import { saveUserSetting } from "./chat-layout.js";
 import { sendMessageWithStreaming } from "./chat-streaming.js";
+import { isSupersededOrchestrationAttempt, supersededOrchestrationRunIds } from "./chat-orchestration-lineage.js";
 import {
     applySavedAnalysisContext,
     disposeSavedAnalysisViews,
@@ -709,17 +710,6 @@ const INLINE_ASSISTANT_EXPORT_PATTERNS = Object.freeze({
   markdown: /\b(markdown|markdown document|\.md|md file)\b/i,
   email: /\b(e-?mail|email)\b/i,
 });
-const MAX_SUGGESTED_FOLLOW_UP_ACTIONS = 3;
-const FOLLOW_UP_TRIGGER_PATTERNS = Object.freeze([
-  /if\s+you\s+want[,\s]/i,
-  /do\s+you\s+want\s+me\s+to/i,
-  /i\s+can\s+(?:also\s+)?(?:do|create|give|build|prepare|provide)/i,
-  /next\s+step/i,
-  /would\s+you\s+like\b/i,
-  /which\s+format\s+do\s+you\s+want/i,
-  /suggested\s+(?:follow[-\s]?ups|prompts|next\s+steps|actions)/i,
-  /follow[-\s]?up\s+(?:options|questions|prompts)/i,
-]);
 
 function getSelectedDocumentIds() {
   const docSel = document.getElementById('document-select');
@@ -1960,8 +1950,6 @@ const promptSelectionContainer = document.getElementById(
 );
 const chatbox = document.getElementById("chatbox");
 const modelSelect = document.getElementById("model-select");
-let followUpAutoSendFrame = null;
-let followUpAutoSendCancel = null;
 
 // Function to show/hide send button based on content
 export function updateSendButtonVisibility() {
@@ -2193,6 +2181,7 @@ function createCitationsHtml(
                  data-tool-name="${escapeHtml(cite.tool_name || '')}"
                  data-tool-args="${escapeHtml(toolArgs)}"
                  data-tool-result="${escapeHtml(toolResult)}"
+                 data-tool-outcome="${escapeHtml(cite.outcome || '')}"
                  data-artifact-id="${escapeHtml(cite.artifact_id || '')}"
                  data-conversation-id="${escapeHtml(messageConversationId)}"
                  title="Agent tool: ${escapeHtml(displayText)} - Click to view details">
@@ -2386,6 +2375,8 @@ export function loadMessages(conversationId) {
           .filter(message => message?.role === 'assistant' && message?.id)
           .map(message => String(message.id))
       );
+      // Orchestration attempts a later attempt replaced, hidden as on the V2 page (from 1.0.190).
+      const supersededRunIds = supersededOrchestrationRunIds(data.messages);
       data.messages.forEach((msg) => {
         // Skip deleted messages (when conversation archiving is enabled)
         if (msg.metadata && msg.metadata.is_deleted === true) {
@@ -2394,6 +2385,10 @@ export function loadMessages(conversationId) {
         }
         // A workflow run's own post is replaced by its mirrored reply, which says the same.
         if (msg.metadata && msg.metadata.superseded_by_workflow_reply) {
+          return;
+        }
+        // An orchestration attempt the server or a retry followed is history, not the answer.
+        if (isSupersededOrchestrationAttempt(msg, supersededRunIds)) {
           return;
         }
         console.log(`[loadMessages Loop] -------- START Message ID: ${msg.id} --------`);
@@ -2981,8 +2976,7 @@ function renderReplyQuoteHtml(fullMessageObject = null) {
   }
 
   export function renderAiMessageContent(messageContent, options = {}) {
-    const followUpRenderModel = buildFollowUpRenderModel(messageContent);
-    const parsedMath = parseMath(followUpRenderModel.visibleMarkdown);
+    const parsedMath = parseMath(String(messageContent || ''));
     let cleaned = stripInlineAzureMapsBlocks(parsedMath.text).trim().replace(/\n{3,}/g, "\n\n");
     cleaned = cleaned.replace(/(\bhttps?:\/\/\S+)(%5D|\])+/gi, (_, url) => url);
 
@@ -3028,7 +3022,6 @@ function renderReplyQuoteHtml(fullMessageObject = null) {
       previewMarkdown: stripInlineRenderTokens(
         restoreMathSource(imageProposalExtraction.markdown, parsedMath)
       ),
-      followUpSuggestions: followUpRenderModel.suggestions,
     };
   }
 
@@ -3047,328 +3040,414 @@ function renderReplyQuoteHtml(fullMessageObject = null) {
       .trim();
   }
 
-  function buildFollowUpRenderModel(markdownText) {
-    const rawText = String(markdownText || '');
-    const suggestions = extractSuggestedFollowUpPrompts(rawText);
-    if (!suggestions.length) {
-      return {
-        visibleMarkdown: rawText,
-        suggestions,
-      };
-    }
+// --- Follow-through: follow-up questions and memory changes ---
+//
+// After each answer the server runs one follow-through pass and stores the result on
+// the assistant message as metadata.follow_through ({ version, follow_ups, memory }).
+// The answer text is shown as written; nothing here reads follow-ups out of it.
 
-    return {
-      visibleMarkdown: stripSuggestedFollowUpSourceText(rawText),
-      suggestions,
-    };
-  }
+const FOLLOW_THROUGH_SAVED_LABELS = Object.freeze({
+    add: 'Saved to memory: ',
+    update: 'Updated memory: ',
+    remove: 'Removed from memory: ',
+});
 
-  export function extractSuggestedFollowUpPrompts(markdownText) {
-    const rawText = String(markdownText || '').trim();
-    if (!rawText) {
-      return [];
-    }
+function normalizeFollowThrough(followThrough) {
+    return followThrough && typeof followThrough === 'object' && !Array.isArray(followThrough)
+        ? followThrough
+        : null;
+}
 
-    const withoutCodeBlocks = rawText.replace(/```[\s\S]*?```/g, '');
-    const triggerIndex = findFollowUpTriggerIndex(withoutCodeBlocks);
-    if (triggerIndex < 0) {
-      return [];
-    }
+/** Whether one kind of suggestion is on, for the administrator and for this person. */
+function isChatSuggestionOn(kind) {
+    return window.chatSuggestions?.[kind] === true;
+}
 
-    const suggestionText = withoutCodeBlocks.slice(triggerIndex).split('\n').slice(0, 16).join('\n');
-    const suggestions = [];
-    const seenSuggestions = new Set();
-    const suggestionCandidates = extractFollowUpSuggestionCandidates(suggestionText);
-
-    suggestionCandidates.forEach(candidateText => {
-      const cleanedCandidate = normalizeSuggestedPromptText(candidateText);
-      if (!isUsefulFollowUpSuggestion(cleanedCandidate)) {
+/** Turn one kind of suggestion off for this person, and hide what is already on the page. */
+async function turnOffChatSuggestion(kind, settingKey, notice) {
+    const suggestions = window.chatSuggestions || {};
+    window.chatSuggestions = { ...suggestions, [kind]: false };
+    rerenderFollowThrough();
+    if (await saveUserSetting({ [settingKey]: false })) {
+        showToast(`${notice} Turn them back on in Profile, under Chat Suggestions.`, 'success');
         return;
-      }
+    }
+    window.chatSuggestions = { ...window.chatSuggestions, [kind]: true };
+    rerenderFollowThrough();
+    showToast('Your preference could not be saved. Try again.', 'danger');
+}
 
-      const promptText = buildFollowUpPrompt(cleanedCandidate);
-      const dedupeKey = promptText.toLowerCase();
-      if (seenSuggestions.has(dedupeKey)) {
-        return;
-      }
-
-      seenSuggestions.add(dedupeKey);
-      suggestions.push({
-        label: formatSuggestedPromptLabel(cleanedCandidate),
-        prompt: promptText,
-      });
+function rerenderFollowThrough() {
+    chatbox?.querySelectorAll('.message').forEach(messageDiv => {
+        if (messageDiv.followThroughState) {
+            renderMemoryChangeLines(messageDiv, messageDiv.followThroughState);
+            renderFollowUpPills(messageDiv, messageDiv.followThroughState);
+        }
     });
+}
 
-    return suggestions.slice(0, MAX_SUGGESTED_FOLLOW_UP_ACTIONS);
-  }
+function getFollowThroughFollowUps(followThrough) {
+    const followUps = Array.isArray(followThrough?.follow_ups) ? followThrough.follow_ups : [];
+    return followUps.filter(item => item && typeof item === 'object' && String(item.text || '').trim());
+}
 
-  function findFollowUpTriggerIndex(text) {
-    const indexes = FOLLOW_UP_TRIGGER_PATTERNS
-      .map(pattern => {
-        const match = pattern.exec(text);
-        return match ? match.index : -1;
-      })
-      .filter(index => index >= 0);
-    return indexes.length ? Math.min(...indexes) : -1;
-  }
+function getFollowThroughMemoryEntries(followThrough) {
+    const entries = Array.isArray(followThrough?.memory) ? followThrough.memory : [];
+    return entries.filter(entry => entry && typeof entry === 'object' && String(entry.id || '').trim());
+}
 
-  function stripSuggestedFollowUpSourceText(markdownText) {
-    const normalizedText = String(markdownText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
-    const lines = normalizedText.split('\n');
-    const triggerLineIndex = findTrailingFollowUpTriggerLineIndex(lines);
-    if (triggerLineIndex < 0) {
-      return markdownText;
-    }
+function isAssistantResponseStreaming() {
+    return Boolean(chatbox?.querySelector('.message[data-message-id^="temp_ai_"]'));
+}
 
-    const visibleLines = lines.slice(0, triggerLineIndex);
-    while (visibleLines.length && !String(visibleLines[visibleLines.length - 1] || '').trim()) {
-      visibleLines.pop();
-    }
-
-    return visibleLines.join('\n').trimEnd();
-  }
-
-  function findTrailingFollowUpTriggerLineIndex(lines) {
-    let inCodeBlock = false;
-    const trailingStartIndex = Math.max(0, lines.length - 18);
-
-    for (let index = 0; index < lines.length; index += 1) {
-      const line = String(lines[index] || '');
-      if (line.trim().startsWith('```')) {
-        inCodeBlock = !inCodeBlock;
-        continue;
-      }
-      if (inCodeBlock || index < trailingStartIndex) {
-        continue;
-      }
-      if (FOLLOW_UP_TRIGGER_PATTERNS.some(pattern => pattern.test(line))) {
-        return index;
-      }
-    }
-
-    return -1;
-  }
-
-  function extractFollowUpSuggestionCandidates(text) {
-    const candidates = [];
-    const lines = String(text || '').split('\n');
-
-    lines.forEach(line => {
-      const normalizedLine = String(line || '').trim();
-      if (!normalizedLine) {
+/** Remove follow-up pills from every message; called whenever a new message is appended. */
+export function clearFollowUpPills() {
+    if (!chatbox) {
         return;
-      }
+    }
+    chatbox.querySelectorAll('.assistant-follow-up-actions').forEach(container => container.remove());
+}
 
-      const candidateMatch = normalizedLine.match(/^\s*(?:[-*]\s+|\d+[.)]\s+)(.+)$/);
-      if (candidateMatch) {
-        candidates.push(candidateMatch[1]);
+export function setFollowUpPillsDisabled(isDisabled) {
+    if (!chatbox) {
         return;
-      }
-
-      extractQuestionFollowUpCandidates(normalizedLine).forEach(candidate => {
-        candidates.push(candidate);
-      });
+    }
+    chatbox.querySelectorAll('.assistant-follow-up-action').forEach(button => {
+        button.disabled = Boolean(isDisabled);
     });
+}
 
-    return candidates;
-  }
-
-  function extractQuestionFollowUpCandidates(line) {
-    const questionPattern = /(?:^|\s)(?:or\s+)?(?:do\s+you\s+want\s+me\s+to|do\s+you\s+want\s+(?:a|an|the)|would\s+you\s+like\s+me\s+to|would\s+you\s+like|would\s+you\s+prefer|should\s+i|want\s+me\s+to)\b[^?]*\?/gi;
-    const matches = String(line || '').match(questionPattern) || [];
-
-    return matches
-      .map(match => normalizeFollowUpQuestionCandidate(match))
-      .filter(Boolean);
-  }
-
-  function normalizeFollowUpQuestionCandidate(text) {
-    let candidate = String(text || '')
-      .replace(/^\s*or\s+/i, '')
-      .replace(/\?+$/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    const questionScaffolds = [
-      /^do\s+you\s+want\s+me\s+to\s+(.+)$/i,
-      /^do\s+you\s+want\s+(.+)$/i,
-      /^would\s+you\s+like\s+me\s+to\s+(.+)$/i,
-      /^would\s+you\s+like\s+(.+)$/i,
-      /^would\s+you\s+prefer\s+(?:that\s+i\s+)?(.+)$/i,
-      /^should\s+i\s+(.+)$/i,
-      /^want\s+me\s+to\s+(.+)$/i,
-    ];
-
-    for (const scaffoldPattern of questionScaffolds) {
-      const scaffoldMatch = candidate.match(scaffoldPattern);
-      if (scaffoldMatch) {
-        candidate = scaffoldMatch[1];
-        break;
-      }
+function sendFollowUpPrompt(promptText) {
+    const followUpText = String(promptText || '').trim();
+    if (!followUpText || !userInput || isAssistantResponseStreaming()) {
+        return;
     }
+    setFollowUpPillsDisabled(true);
+    userInput.value = followUpText;
+    userInput.dispatchEvent(new Event('input', { bubbles: true }));
+    sendMessage();
+}
 
-    return normalizeFollowUpPromptPerspective(candidate);
-  }
+function renderFollowUpPills(messageDiv, followThrough) {
+    messageDiv.querySelectorAll('.assistant-follow-up-actions').forEach(container => container.remove());
 
-  function normalizeFollowUpPromptPerspective(text) {
-    return String(text || '')
-      .replace(/\bwalk\s+you\s+through\b/gi, 'walk me through')
-      .replace(/\bgive\s+you\b/gi, 'give me')
-      .replace(/\bshow\s+you\b/gi, 'show me')
-      .replace(/\bsend\s+you\b/gi, 'send me')
-      .replace(/\btell\s+you\b/gi, 'tell me')
-      .replace(/\bfor\s+you\b/gi, 'for me')
-      .trim();
-  }
-
-  function normalizeSuggestedPromptText(text) {
-    return String(text || '')
-      .replace(/\[([^\]]+)\]\([^\)]+\)/g, '$1')
-      .replace(/[*_`#>]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .replace(/[.?!:;]+$/, '')
-      .slice(0, 180);
-  }
-
-  function formatSuggestedPromptLabel(text) {
-    const normalizedText = String(text || '').trim();
-    if (!normalizedText) {
-      return normalizedText;
+    // Pills belong only under the last message in the chatbox, and only when it is this answer.
+    if (getMostRecentRenderedMessage() !== messageDiv) {
+        return;
     }
-    return `${normalizedText.charAt(0).toUpperCase()}${normalizedText.slice(1)}`;
-  }
-
-  function isUsefulFollowUpSuggestion(text) {
-    if (!text || text.length < 8 || text.length > 180) {
-      return false;
-    }
-    if (/^https?:\/\//i.test(text)) {
-      return false;
-    }
-    return /\b(create|build|make|draft|prepare|provide|give|show|list|summarize|compare|export|format|table|csv|markdown|analyze|review|search|find|explain|clarify|expand|rank|filter)\b/i.test(text)
-      || /^(a|an)\s+/i.test(text);
-  }
-
-  function buildFollowUpPrompt(suggestionText) {
-    const trimmedSuggestion = String(suggestionText || '').trim();
-    if (/^(please|create|build|make|draft|prepare|provide|give|show|list|summarize|compare|export|analyze|review|search|find|explain|clarify|expand|rank|filter)\b/i.test(trimmedSuggestion)) {
-      return trimmedSuggestion;
-    }
-    if (/^(a|an)\s+/i.test(trimmedSuggestion)) {
-      return `Please provide ${trimmedSuggestion.charAt(0).toLowerCase()}${trimmedSuggestion.slice(1)}.`;
-    }
-    return `Please ${trimmedSuggestion.charAt(0).toLowerCase()}${trimmedSuggestion.slice(1)}.`;
-  }
-
-  function renderSuggestedFollowUpButtons(messageDiv, suggestedPrompts) {
-    const suggestions = Array.isArray(suggestedPrompts)
-      ? suggestedPrompts.slice(0, MAX_SUGGESTED_FOLLOW_UP_ACTIONS)
-      : extractSuggestedFollowUpPrompts(suggestedPrompts);
-    if (!suggestions.length) {
-      return;
-    }
-
+    const followUps = getFollowThroughFollowUps(followThrough);
     const messageText = messageDiv.querySelector('.message-text');
-    if (!messageText) {
-      return;
+    if (!isChatSuggestionOn('followUps') || !followUps.length || !messageText) {
+        return;
     }
 
+    clearFollowUpPills();
     const container = document.createElement('div');
     container.className = 'assistant-follow-up-actions';
+    const isStreaming = isAssistantResponseStreaming();
 
-    suggestions.forEach(suggestion => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn btn-sm btn-outline-primary assistant-follow-up-action';
-      button.textContent = suggestion.label;
-      button.title = 'Use this as the next prompt';
-      button.addEventListener('click', () => {
-        stageFollowUpPrompt(suggestion.prompt);
-      });
-      container.appendChild(button);
+    followUps.forEach(followUp => {
+        const followUpText = String(followUp.text || '').trim();
+        const fromMemory = followUp.basis === 'memory';
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'btn btn-sm btn-outline-primary assistant-follow-up-action';
+        button.dataset.followUpId = String(followUp.id || '');
+        button.dataset.followUpBasis = fromMemory ? 'memory' : 'answer';
+        button.title = fromMemory ? 'Suggested from your saved memories' : 'Send this as your next message';
+        button.disabled = isStreaming;
+
+        const icon = document.createElement('i');
+        icon.className = `bi ${fromMemory ? 'bi-bookmark' : 'bi-arrow-return-right'} me-1`;
+        icon.setAttribute('aria-hidden', 'true');
+        button.appendChild(icon);
+        button.appendChild(document.createTextNode(followUpText));
+
+        button.addEventListener('click', () => {
+            sendFollowUpPrompt(followUpText);
+        });
+        container.appendChild(button);
     });
 
+    const turnOffButton = document.createElement('button');
+    turnOffButton.type = 'button';
+    turnOffButton.className = 'btn btn-link btn-sm text-muted assistant-follow-up-turn-off';
+    turnOffButton.textContent = 'Turn off suggestions';
+    turnOffButton.title = 'Stop suggesting follow-up questions. You can turn them back on in Profile.';
+    turnOffButton.addEventListener('click', () => {
+        void turnOffChatSuggestion('followUps', 'suggestedFollowUpsEnabled', 'Follow-up suggestions are off.');
+    });
+    container.appendChild(turnOffButton);
+
     messageText.insertAdjacentElement('afterend', container);
-  }
+}
 
-  function stageFollowUpPrompt(promptText) {
-    if (!userInput) {
-      return;
+function buildMemoryChangeDecisionUrl(messageDiv, changeId) {
+    const conversationId = String(
+        messageDiv.followThroughConversationId || currentConversationId || window.currentConversationId || ''
+    ).trim();
+    const messageId = String(messageDiv.getAttribute('data-message-id') || '').trim();
+    return `/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/memory-changes/${encodeURIComponent(changeId)}`;
+}
+
+function createMemoryChangeActionButton(label, onClick) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn btn-link btn-sm p-0 align-baseline assistant-memory-change-action';
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    return button;
+}
+
+function appendMemoryChangeActions(actionsElement, buttons) {
+    buttons.forEach((button, index) => {
+        if (index > 0) {
+            const separator = document.createElement('span');
+            separator.className = 'assistant-memory-change-separator';
+            separator.setAttribute('aria-hidden', 'true');
+            separator.textContent = ' · ';
+            actionsElement.appendChild(separator);
+        }
+        actionsElement.appendChild(button);
+    });
+}
+
+function createMemoryChangeIcon(iconClass) {
+    const icon = document.createElement('i');
+    icon.className = `bi ${iconClass} me-1`;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+}
+
+function showMemoryChangeError(line, message) {
+    let errorElement = line.querySelector('.assistant-memory-change-error');
+    if (!errorElement) {
+        errorElement = document.createElement('div');
+        errorElement.className = 'assistant-memory-change-error small text-danger w-100';
+        errorElement.setAttribute('role', 'alert');
+        line.appendChild(errorElement);
     }
-    clearFollowUpAutoSendCountdown();
-    userInput.value = String(promptText || '').trim();
-    userInput.style.height = '';
-    userInput.style.height = `${Math.min(userInput.scrollHeight, 200)}px`;
-    userInput.dispatchEvent(new Event('input', { bubbles: true }));
-    updateSendButtonVisibility();
-    userInput.focus();
-    startFollowUpAutoSendCountdown();
-  }
+    errorElement.textContent = message;
+}
 
-  function startFollowUpAutoSendCountdown() {
-    if (!sendBtn) {
-      return;
+async function postMemoryChangeDecision(messageDiv, entry, decision, line, value = null) {
+    const controls = Array.from(line.querySelectorAll('button, input'));
+    controls.forEach(control => {
+        control.disabled = true;
+    });
+
+    const requestBody = { decision };
+    if (value !== null) {
+        requestBody.value = value;
     }
 
-    const totalCountdownMs = 5000;
-    const originalHtml = sendBtn.innerHTML;
-    const originalDisabled = sendBtn.disabled;
-    const progressElement = document.createElement('span');
-    progressElement.className = 'follow-up-send-progress';
-    progressElement.setAttribute('aria-hidden', 'true');
-    sendBtn.classList.add('follow-up-auto-send-active');
-    sendBtn.appendChild(progressElement);
+    try {
+        const response = await fetch(buildMemoryChangeDecisionUrl(messageDiv, entry.id), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(requestBody),
+        });
+        const responseData = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            throw new Error(responseData.error || 'This memory change could not be saved.');
+        }
 
-    followUpAutoSendCancel = event => {
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      clearFollowUpAutoSendCountdown(originalHtml, originalDisabled);
-      showToast('Follow-up prompt staged. Click Send when ready.', 'info');
+        const updatedFollowThrough = normalizeFollowThrough(responseData.follow_through);
+        if (updatedFollowThrough) {
+            messageDiv.followThroughState = updatedFollowThrough;
+        } else if (responseData.entry && typeof responseData.entry === 'object') {
+            const currentState = normalizeFollowThrough(messageDiv.followThroughState) || {};
+            messageDiv.followThroughState = {
+                ...currentState,
+                memory: getFollowThroughMemoryEntries(currentState).map(existingEntry => (
+                    existingEntry.id === responseData.entry.id ? responseData.entry : existingEntry
+                )),
+            };
+        }
+        renderMemoryChangeLines(messageDiv, messageDiv.followThroughState);
+    } catch (error) {
+        console.error('Memory change decision failed:', error);
+        controls.forEach(control => {
+            control.disabled = false;
+        });
+        showMemoryChangeError(line, error?.message || 'This memory change could not be saved.');
+    }
+}
+
+function showMemoryChangeEditor(messageDiv, entry, line) {
+    line.replaceChildren();
+    line.appendChild(createMemoryChangeIcon('bi-bookmark'));
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'form-control form-control-sm assistant-memory-change-input';
+    input.value = String(entry.value || '');
+    input.setAttribute('aria-label', 'Memory text');
+    line.appendChild(input);
+
+    const actionsElement = document.createElement('span');
+    actionsElement.className = 'assistant-memory-change-actions';
+    const saveEditedValue = () => {
+        const editedValue = input.value.trim();
+        if (!editedValue) {
+            showMemoryChangeError(line, 'Enter the text to remember, or choose Cancel.');
+            return;
+        }
+        void postMemoryChangeDecision(messageDiv, entry, 'save', line, editedValue);
     };
-    sendBtn.addEventListener('click', followUpAutoSendCancel, true);
+    input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            saveEditedValue();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            renderMemoryChangeLines(messageDiv, messageDiv.followThroughState);
+        }
+    });
+    appendMemoryChangeActions(actionsElement, [
+        createMemoryChangeActionButton('Save', saveEditedValue),
+        createMemoryChangeActionButton('Cancel', () => {
+            renderMemoryChangeLines(messageDiv, messageDiv.followThroughState);
+        }),
+    ]);
+    line.appendChild(actionsElement);
+    input.focus();
+    input.select();
+}
 
-    const startTime = Date.now();
-    const updateProgress = () => {
-      const progress = Math.min((Date.now() - startTime) / totalCountdownMs, 1);
-      progressElement.style.setProperty('--follow-up-send-progress', `${progress * 100}%`);
+function buildMemoryChangeLine(messageDiv, entry) {
+    const status = String(entry.status || '').trim();
+    const action = String(entry.action || '').trim();
+    const value = String(entry.value || '');
+    const previousValue = String(entry.previous_value || '');
+    if (status === 'dismissed') {
+        return null;
+    }
 
-      if (progress < 1) {
-        followUpAutoSendFrame = requestAnimationFrame(updateProgress);
+    const line = document.createElement('div');
+    line.className = 'assistant-memory-change';
+    line.dataset.changeId = String(entry.id);
+    line.dataset.changeStatus = status;
+
+    const textElement = document.createElement('span');
+    textElement.className = 'assistant-memory-change-text';
+    const actionsElement = document.createElement('span');
+    actionsElement.className = 'assistant-memory-change-actions';
+
+    if (status === 'undone') {
+        line.appendChild(createMemoryChangeIcon('bi-bookmark'));
+        textElement.textContent = 'Memory change undone.';
+        line.appendChild(textElement);
+        return line;
+    }
+
+    if (status === 'saved') {
+        const icon = createMemoryChangeIcon('bi-check2');
+        icon.classList.add('text-success');
+        line.appendChild(icon);
+        const savedLabel = FOLLOW_THROUGH_SAVED_LABELS[action] || FOLLOW_THROUGH_SAVED_LABELS.add;
+        textElement.textContent = `${savedLabel}${action === 'remove' ? previousValue : value}`;
+        line.appendChild(textElement);
+        appendMemoryChangeActions(actionsElement, [
+            createMemoryChangeActionButton('Undo', () => {
+                void postMemoryChangeDecision(messageDiv, entry, 'undo', line);
+            }),
+        ]);
+        line.appendChild(actionsElement);
+        return line;
+    }
+
+    // With suggestions off, an unanswered offer is not shown unless the person asked for it.
+    if (status !== 'suggested' || (!isChatSuggestionOn('memoryOffers') && entry.requested !== true)) {
+        return null;
+    }
+
+    line.appendChild(createMemoryChangeIcon('bi-bookmark'));
+    const notNowButton = createMemoryChangeActionButton('Not now', () => {
+        void postMemoryChangeDecision(messageDiv, entry, 'dismiss', line);
+    });
+    const declineButtons = [notNowButton];
+    if (entry.requested !== true) {
+        declineButtons.push(createMemoryChangeActionButton('Don\'t suggest memories', () => {
+            void turnOffChatSuggestion('memoryOffers', 'memorySuggestionsEnabled', 'Memory suggestions are off.');
+        }));
+    }
+
+    if (action === 'remove') {
+        textElement.textContent = `Forget "${previousValue}"?`;
+        appendMemoryChangeActions(actionsElement, [
+            createMemoryChangeActionButton('Forget', () => {
+                void postMemoryChangeDecision(messageDiv, entry, 'save', line);
+            }),
+            ...declineButtons,
+        ]);
+    } else {
+        textElement.textContent = action === 'update'
+            ? `Update memory "${previousValue}" → "${value}"?`
+            : `Remember "${value}"?`;
+        appendMemoryChangeActions(actionsElement, [
+            createMemoryChangeActionButton('Save', () => {
+                void postMemoryChangeDecision(messageDiv, entry, 'save', line);
+            }),
+            createMemoryChangeActionButton('Edit', () => {
+                showMemoryChangeEditor(messageDiv, entry, line);
+            }),
+            ...declineButtons,
+        ]);
+    }
+
+    line.appendChild(textElement);
+    line.appendChild(actionsElement);
+    return line;
+}
+
+function renderMemoryChangeLines(messageDiv, followThrough) {
+    const bubble = messageDiv.querySelector(':scope > .message-content > .message-bubble');
+    if (!bubble) {
         return;
-      }
-
-      clearFollowUpAutoSendCountdown(originalHtml, originalDisabled);
-      sendMessage();
-    };
-
-    followUpAutoSendFrame = requestAnimationFrame(updateProgress);
-  }
-
-  function clearFollowUpAutoSendCountdown(originalHtml = null, originalDisabled = null) {
-    if (followUpAutoSendFrame) {
-      cancelAnimationFrame(followUpAutoSendFrame);
-      followUpAutoSendFrame = null;
     }
-    if (sendBtn && followUpAutoSendCancel) {
-      sendBtn.removeEventListener('click', followUpAutoSendCancel, true);
+    bubble.querySelectorAll(':scope > .assistant-memory-changes').forEach(section => section.remove());
+
+    if (!isChatSuggestionOn('memoryChanges')) {
+        return;
     }
-    followUpAutoSendCancel = null;
-    if (sendBtn) {
-      const progressElement = sendBtn.querySelector('.follow-up-send-progress');
-      if (progressElement) {
-        progressElement.remove();
-      }
-      sendBtn.classList.remove('follow-up-auto-send-active');
-      if (originalHtml !== null) {
-        sendBtn.innerHTML = originalHtml;
-      }
-      if (originalDisabled !== null) {
-        sendBtn.disabled = originalDisabled;
-      }
+    const lines = getFollowThroughMemoryEntries(followThrough)
+        .map(entry => buildMemoryChangeLine(messageDiv, entry))
+        .filter(Boolean);
+    if (!lines.length) {
+        return;
     }
-  }
+
+    const section = document.createElement('div');
+    section.className = 'assistant-memory-changes small text-muted';
+    lines.forEach(line => section.appendChild(line));
+
+    const footer = bubble.querySelector(':scope > .message-footer');
+    if (footer) {
+        bubble.insertBefore(section, footer);
+    } else {
+        bubble.appendChild(section);
+    }
+}
+
+/**
+ * Render an assistant message's follow-through: memory lines inside the message and,
+ * when it is the last message in the chatbox, the follow-up pills under it.
+ */
+export function renderAssistantFollowThrough(messageDiv, followThrough, conversationId = null) {
+    if (!messageDiv) {
+        return;
+    }
+    const normalizedFollowThrough = normalizeFollowThrough(followThrough);
+    messageDiv.followThroughState = normalizedFollowThrough;
+    if (conversationId) {
+        messageDiv.followThroughConversationId = String(conversationId);
+    }
+    renderMemoryChangeLines(messageDiv, normalizedFollowThrough);
+    renderFollowUpPills(messageDiv, normalizedFollowThrough);
+}
 
   function getLatestUserPromptText() {
     if (!chatbox) {
@@ -6137,6 +6216,9 @@ export function appendMessage(
 ) {
   if (!chatbox || sender === "System") return;
 
+  // Follow-up pills only ever sit under the last assistant answer.
+  clearFollowUpPills();
+
   if (sender === "You" && messageId && typeof messageContent === "string") {
     userPromptTextByMessageId.set(String(messageId), messageContent);
   }
@@ -6391,7 +6473,13 @@ export function appendMessage(
     renderMessageInterruptionStatus(messageDiv, fullMessageObject);
     window.SimpleChatM365PendingActions?.trackMessage(messageDiv, fullMessageObject, { history: !isNewMessage });
     renderMessageReasoningAdjustments(messageDiv, getMessageReasoningAdjustments(fullMessageObject));
-    renderSuggestedFollowUpButtons(messageDiv, renderedAiContent.followUpSuggestions);
+    if (renderCompletedAssistantActions) {
+      renderAssistantFollowThrough(
+        messageDiv,
+        fullMessageObject?.metadata?.follow_through,
+        fullMessageObject?.conversation_id || messageConversationId
+      );
+    }
     hydrateSavedAnalysisResult(messageDiv, fullMessageObject);
     hydrateGeneratedAnalysisArtifacts(messageDiv, fullMessageObject);
     attachGeneratedImageProposalResults(messageDiv, fullMessageObject?.generated_image_proposals || []);
@@ -10134,7 +10222,7 @@ window.chatMessages = {
   applySearchHighlight,
   appendMessage,
   clearSearchHighlight,
-  extractSuggestedFollowUpPrompts,
+  renderAssistantFollowThrough,
   scrollToMessageSmooth
 };
 

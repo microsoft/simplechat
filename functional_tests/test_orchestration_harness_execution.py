@@ -1,7 +1,9 @@
 # test_orchestration_harness_execution.py
 """Real-boundary headless V2 preparation, execution and publication regressions.
 
-Version: 0.261.514
+Version: 1.0.223
+A metadata service that did not answer inside a step is retried and typed from: 1.0.223
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Final event takes every model field a run hands it; a failed file step logs its cause, in: 0.261.495
 Delivery summary states rows only for files of records, and a readable size, in: 0.261.481
@@ -36,6 +38,11 @@ and store-view rollover, preserving typed control failures from current readers.
 Headless control capture reconstructs only safe codes, without retaining private
 diagnostics or publication state; actual lifecycle and input-budget checks remain.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import builtins
 import csv
@@ -84,7 +91,6 @@ from functions_orchestration_models import (
 from functions_orchestration_result_contracts import ProducerIdentity, ResultContractError
 from functions_orchestration_results import ResultUnavailableError
 from functions_orchestration_schema import PlanValidationError
-from functions_task_completeness import CompletenessError
 from test_orchestration_export_catalog_admission import _catalog as admitted_export_catalog
 from test_support import offline_bootstrap
 from test_support.orchestration_harness_execution import (
@@ -731,7 +737,9 @@ def test_a_reply_cut_at_its_budget_is_asked_for_again_with_a_larger_one(harness,
 @pytest.mark.parametrize("finish_reason", ["length", "tool_calls", "function_call", "other"])
 @pytest.mark.parametrize("stage,error_type,rule", [
     ("compose", HarnessExecutionError, "incomplete_completion"),
-    ("completeness_check", CompletenessError, None),
+    # The answer check's calls are model calls like any other (from 1.0.201; before, the check
+    # made on the whole answer, stage completeness_check, failed with its own CompletenessError).
+    ("completeness_claim_items", HarnessExecutionError, "incomplete_completion"),
 ])
 def test_known_incomplete_generation_is_rejected_after_usage(
     harness, monkeypatch, finish_reason, stage, error_type, rule,
@@ -1288,7 +1296,7 @@ def test_planner_construction_proof_uses_the_actual_private_client_inputs(harnes
         construction_calls.append(deepcopy(kwargs))
         return harness.client(**kwargs)
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", construct_client)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", construct_client)
     endpoint_runtime = importlib.import_module("functions_model_endpoint_runtime")
     monkeypatch.setattr(endpoint_runtime, "AzureOpenAI", construct_client)
     expected_deployment = "gpt-4o"
@@ -1362,6 +1370,7 @@ def test_planner_construction_proof_uses_the_actual_private_client_inputs(harnes
             pinned.setattr(harness.bootstrap, "get_settings", forbidden_read)
             pinned.setattr(harness.bootstrap, "current_execution_identity", forbidden_read)
             pinned.setattr(harness.planner, "resolve_planner_client", forbidden_read)
+            pinned.setattr(harness.planner_client, "resolve_planner_client", forbidden_read)
             pinned.setattr(endpoint_runtime, "resolve_model_endpoint_from_context", forbidden_read)
             pinned.setattr(OrchestrationModel, "create_completion", forbidden_read)
             reopened = planner_client_construction_source(context.planner_client, context.planner_deployment)
@@ -1490,6 +1499,7 @@ def test_planner_construction_read_preserves_unchanged_cached_invocations(harnes
         descriptor["parameters"]["response_length"] = 1
         with monkeypatch.context() as pinned:
             pinned.setattr(harness.planner, "resolve_planner_client", forbidden_read)
+            pinned.setattr(harness.planner_client, "resolve_planner_client", forbidden_read)
             first = invoke(
                 model=execution.context.planner_deployment,
                 messages=[{"role": "user", "content": "First research request."}],
@@ -2737,6 +2747,7 @@ def test_csv_render_requires_an_explicit_projection_from_the_shared_catalog(harn
         compose_step(outputs=[{
             "name": "rows", "kind": "records-v1",
             "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+            "enumerates": {"rows": "authored"},
         }]),
         table,
     ]
@@ -2774,7 +2785,8 @@ def test_explicit_multiple_renders_share_complete_prepared_content(harness):
     table["arguments"]["options"] = {"columns": ["id"]}
     harness.create(
         [
-            compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": columns}]),
+            compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": columns,
+                                    "enumerates": {"rows": "authored"}}]),
             table,
             render_step("data", "json", output="rows"),
         ],
@@ -2861,7 +2873,7 @@ def test_native_waiting_resumes_the_same_headless_attempt_without_resubmission(h
             return open_result(**kwargs)
 
         monkeypatch.setattr(bridge_module, "build_native_orchestration_request", forbidden)
-        monkeypatch.setattr(native.native, "build_native_tabular_compute_callback", forbidden)
+        monkeypatch.setattr(native.callback, "build_native_tabular_compute_callback", forbidden)
         monkeypatch.setattr(native.results, "open_native_tabular_result", read_once)
         pending = harness.continue_waiting("pending-native-event")
         pending_store = pending.services.results.store
@@ -3259,6 +3271,7 @@ def test_headless_catalog_checks_exact_profile_not_just_format(harness, admitted
             compose_step(outputs=[{
                 "name": "rows", "kind": "records-v1",
                 "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+                "enumerates": {"rows": "authored"},
             }]),
             render_step("records", "json", output="rows"),
         ],
@@ -3362,7 +3375,7 @@ def test_model_allocation_failure_closes_the_first_client_and_heartbeat(harness,
             raise PermissionError("SECRET_SECOND_MODEL_DETAILS")
         return allocate(**kwargs)
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", second_client_fails)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", second_client_fails)
     with pytest.raises(HarnessExecutionError) as failure:
         prepare_harness_execution(record, settings=harness.settings, lease=lease)
     saved = harness.read()
@@ -3463,7 +3476,7 @@ def test_preparation_failure_cannot_finalize_a_replacement_owner(harness, monkey
         harness.runs.upsert_item(replacement)
         raise PermissionError("PRIVATE_ALLOCATION_DIAGNOSTIC")
 
-    monkeypatch.setattr(harness.planner, "AzureOpenAI", lost_owner_during_model_allocation)
+    monkeypatch.setattr(harness.planner_client, "AzureOpenAI", lost_owner_during_model_allocation)
     with pytest.raises(HarnessExecutionError) as failure:
         prepare_harness_execution(record, settings=harness.settings, lease=lease)
     saved = harness.read()
@@ -3834,7 +3847,7 @@ def test_delivery_refresh_reuses_real_saved_results_without_any_execution(harnes
     harness.create(replies=["Previously prepared content."], final_response=input_binding("prepare"))
     execution = harness.prepare()
     result = harness.run_engine(execution)
-    message_id = f"assistant_orchestration_{harness.execution.fingerprint('run-1')[:40]}"
+    message_id = f"assistant_orchestration_{fingerprint('run-1')[:40]}"
     original_timestamp = "2026-09-21T20:00:00+00:00"
     previous = {
         "id": message_id, "conversation_id": "conversation-1", "role": "assistant",
@@ -3892,7 +3905,7 @@ def test_selected_result_citations_reach_headless_message_cache_and_delivery(
     else:
         result = harness.run_engine(execution)
         assert result["status"] == "completed"
-        message_id = f"assistant_orchestration_{harness.execution.fingerprint('run-1')[:40]}"
+        message_id = f"assistant_orchestration_{fingerprint('run-1')[:40]}"
         original_timestamp = "2026-09-21T20:00:00+00:00"
         execution.lease.publish_message({
             "id": message_id, "conversation_id": "conversation-1", "role": "assistant",
@@ -4037,6 +4050,7 @@ def test_delivery_refresh_uses_real_committed_files_without_execution(harness):
             compose_step(outputs=[{
                 "name": "rows", "kind": "records-v1",
                 "columns": [{"name": "id", "value_type": "string", "nullable": False}],
+                "enumerates": {"rows": "authored"},
             }]),
             table,
             render_step("data", "json", output="rows"),
@@ -4401,6 +4415,69 @@ def test_real_capture_preserves_headless_authority_classification(
     assert "PRIVATE_" not in json.dumps([saved, messages, failure.value.final_frames])
 
 
+def _metadata_read_retried_in_the_step(harness, monkeypatch, source, fault, code, *, sticky):
+    """A current-metadata read inside a step whose service did not answer (from 1.0.223).
+
+    The read changes nothing, so the step is asked again under the retry in place. Answered the
+    second time, the step completes with a verified answer. Unanswered (``sticky``), the step
+    fails with ``source_verification_unavailable`` and the service's code, and the attempt ends
+    failed with its reply saved and its lease released: never left running, as run 24's OWEB-08
+    attempt was before 1.0.223, and never a refusal of the source.
+    """
+    monkeypatch.setattr(importlib.import_module("functions_provider_conditions"), "TRANSIENT_RETRY_WAIT_SECONDS", 0)
+    reads = []
+
+    def answer_after_current_metadata():
+        if sticky or not reads:
+            source.arm(fault)
+        reads.append(True)
+        source.read()
+        return "VERIFIED_ANSWER"
+
+    harness.create(
+        replies=[answer_after_current_metadata, answer_after_current_metadata],
+        final_response=input_binding("prepare"),
+    )
+    execution = harness.prepare()
+    try:
+        frames = execution.execute()
+    finally:
+        execution.close()
+    done = decoded_frames(frames)[-1]
+    saved = harness.read()
+    messages = harness.assistant_messages()
+    [row] = harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")
+    assert len(reads) == 2 and len(harness.model_calls) == 2
+    assert all(
+        type(error) is source.configuration.ExternalConfigurationServiceError and error.code == code
+        and error.retryable is True for error in source.observed
+    )
+    assert len(source.observed) == (2 if sticky else 1)
+    if sticky:
+        assert done["status"] == saved["status"] == "failed" and done["message_saved"] is True
+        assert (row["status"], row["failure"]["code"], row["failure"]["execution_code"]) == (
+            "failed", "source_verification_unavailable", code,
+        )
+        assert saved["failure"]["code"] == "source_verification_unavailable"
+    else:
+        assert done["status"] == saved["status"] == "completed" and done["message_saved"] is True
+        assert row["status"] == "completed" and messages[-1]["content"].startswith("VERIFIED_ANSWER")
+    assert saved["execution_lease"] is None and execution.lease.stopped.is_set()
+    assert len(messages) == 1 and harness.blobs.file_uploads == 0
+    assert "PRIVATE_" not in json.dumps([messages, saved.get("failure"), row.get("failure")])
+
+
+@pytest.mark.parametrize("fault,code", [
+    ("service", "external_configuration_service_unavailable"),
+    ("timeout", "external_configuration_timeout"),
+    ("throttled", "external_configuration_throttled"),
+])
+def test_a_metadata_read_in_a_step_that_never_answers_ends_the_attempt_failed_and_typed(
+    harness, monkeypatch, current_metadata, fault, code,
+):
+    _metadata_read_retried_in_the_step(harness, monkeypatch, current_metadata, fault, code, sticky=True)
+
+
 @pytest.mark.parametrize("boundary", ["prepare", "source", "model", "finalize", "refresh"])
 @pytest.mark.parametrize("fault,code,retryable", [
     ("service", "external_configuration_service_unavailable", True),
@@ -4415,6 +4492,11 @@ def test_actual_current_metadata_errors_survive_headless_boundaries(
     harness, monkeypatch, current_metadata, boundary, fault, code, retryable,
 ):
     source = current_metadata
+    if boundary == "model" and retryable:
+        # Inside a step, a service that did not answer is retried in place and typed (1.0.223);
+        # at every other boundary it still stops the attempt untouched, below.
+        _metadata_read_retried_in_the_step(harness, monkeypatch, source, fault, code, sticky=False)
+        return
     configuration = source.configuration
     fault_entry_states = []
 

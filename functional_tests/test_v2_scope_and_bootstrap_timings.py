@@ -2,8 +2,9 @@
 """
 Functional contracts for the lightweight V2 active-scope read and phase timings.
 
-Version: 0.261.517
+Version: 1.0.142
 Implemented in: 0.261.305
+Updated in: 1.0.142 (the OrchestrationUser per-user check is stubbed with the others)
 
 The real route bodies, scope helper, timer, and authentication decorators execute
 against isolated storage seams, without importing Azure client initialization.
@@ -79,6 +80,7 @@ def environment():
         "is_action_assistant_enabled", "is_admin_review_assistant_enabled",
         "is_chat_workflow_results_enabled_for_user", "is_source_review_enabled_for_user",
         "is_url_access_enabled_for_user", "is_conversation_contents_drawer_enabled",
+        "is_chat_orchestration_enabled_for_user",
     ):
         namespace[name] = Mock(return_value=True)
     for name in (

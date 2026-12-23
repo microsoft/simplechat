@@ -2,7 +2,7 @@
 # test_orchestration_conversation_sends.py
 """
 Functional test for orchestration and personal workflow conversation sends.
-Version: 0.261.381
+Version: 1.0.236
 Implemented in: 0.261.381
 
 This test ensures that conversation_send enforces a manual approval floor and
@@ -26,14 +26,12 @@ from functions_conversation_handoffs import (
     ConversationHandoffStore,
 )
 from functions_conversation_references import normalize_conversation_references
-from functions_orchestration_conversation_capabilities import (
-    run_conversation_capability,
+from functions_conversation_send_approvals import (
     validate_conversation_send_approval,
-)
-from functions_workflow_conversation_references import (
-    enqueue_workflow_conversation_send,
     validate_workflow_conversation_send_approval,
 )
+from functions_orchestration_conversation_capabilities import run_conversation_capability
+from functions_workflow_conversation_sends import enqueue_workflow_conversation_send
 from functions_workflow_definitions import (
     WorkflowDefinitionError,
     normalize_workflow_definition,
@@ -42,6 +40,7 @@ from test_conversation_references import ReferenceContainer, setup as reference_
 from test_support.m365 import CosmosContainer
 from test_support.orchestration_research import stubbed_orchestration_imports
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = {
@@ -103,6 +102,7 @@ def test_conversation_send_enforces_manual_approval_floor_and_external_effects()
             approval_mode="auto",
             available_capability_ids=["conversation_send", "compose"],
             contract_version=2,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         assert plan["status"] == schema.PLAN_STATUS_AWAITING_APPROVAL
         assert plan["approval"]["mode"] == "manual"
@@ -130,6 +130,7 @@ def test_conversation_send_enforces_manual_approval_floor_and_external_effects()
                 settings=SETTINGS,
                 available_capability_ids=["conversation_send"],
                 contract_version=2,
+                workflow_step_preparers=workflow_step_preparers(),
             )
 
 

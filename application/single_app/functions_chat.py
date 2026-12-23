@@ -4,6 +4,15 @@ import types
 from semantic_kernel import Kernel
 from functions_appinsights import log_event
 
+# Names other modules take from this one, through `from functions_chat import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "sort_messages_by_thread",
+]
+
+
 def load_user_kernel(user_id, redis_client):
     """
     Loads the per-user kernel and agent state from Redis, reconstructs as much as possible.
@@ -17,7 +26,7 @@ def load_user_kernel(user_id, redis_client):
     kernel_state_json = redis_client.get(f"sk:state:{user_id}") if redis_client else None
     if not kernel_state_json:
         return None, None
-    log_event(f"[SK_LOADER] Loaded kernel state from Redis for user {user_id}.",
+    log_event("[SK_LOADER] Loaded kernel state from Redis",
         extra={
             "user_id": user_id,
             "kernel_state": kernel_state_json
@@ -26,7 +35,7 @@ def load_user_kernel(user_id, redis_client):
     )
     try:
         kernel_state = json.loads(kernel_state_json)
-        log_event(f"[SK_LOADER] Loaded kernel state from Redis for user {user_id}.")
+        log_event("[SK_LOADER] Loaded kernel state from Redis", extra={"user_id": user_id})
         kernel = Kernel()
         # Restore kernel config if possible
         kernel_config = kernel_state.get('kernel_config')
@@ -73,7 +82,7 @@ def load_user_kernel(user_id, redis_client):
                 kernel_agents[agent_name] = agent_obj
             except Exception as agent_ex:
                 log_event(
-                    f"[SK_LOADER] Error restoring agent '{agent_name}': {agent_ex}",
+                    "[SK_LOADER] Error restoring agent", extra={"agent_name": agent_name, "error": str(agent_ex)},
                     level=logging.WARNING
                 )
         return kernel, kernel_agents
@@ -154,7 +163,7 @@ def save_user_kernel(user_id, kernel, kernel_agents, redis_client):
         }
         redis_client.set(f"sk:state:{user_id}", json.dumps(state, default=str))
         log_event(
-            f"[SK_LOADER] Saved kernel state snapshot to Redis for user {user_id}.",
+            "[SK_LOADER] Saved kernel state snapshot to Redis",
             extra={
                 "user_id": user_id,
                 'services': kernel_services,

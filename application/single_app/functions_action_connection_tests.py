@@ -142,10 +142,10 @@ def _log_connection_test(plugin_type: str, result: Dict[str, Any], extra: Option
     context = {"plugin_type": plugin_type, "succeeded": bool(result.get("success"))}
     context.update(extra or {})
     if result.get("success"):
-        log_event(f"[ACTION_TEST] {plugin_type} connection test succeeded", extra=context, level=logging.INFO)
+        log_event("[ACTION_TEST] Connection test succeeded", extra={**(context or {}), "plugin_type": plugin_type}, level=logging.INFO)
         return
     context["status"] = result.get("status")
-    log_event(f"[ACTION_TEST] {plugin_type} connection test failed", extra=context, level=logging.WARNING)
+    log_event("[ACTION_TEST] Connection test failed", extra={**(context or {}), "plugin_type": plugin_type}, level=logging.WARNING)
 
 
 def _http_status_failure(status_code: int, auth_hint: str, not_found_hint: str, fallback_hint: str) -> Dict[str, Any]:

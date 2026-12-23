@@ -2,15 +2,19 @@
 """
 Regression coverage for CodeQL py/cyclic-import, py/unsafe-cyclic-import, and
 py/side-effect-in-assert.
-Version: 0.261.487
+Version: 1.0.310
 Implemented in: 0.261.027
 Document action import boundary added in: 0.261.487
+1.0.228: the boundary moved to the two leaf modules functions_settings now imports.
+1.0.233: the four stage 3b leaf modules and platform_hooks load without settings too.
 
 Import real cache/logging modules in fresh interpreters with configuration imports
 and network access blocked. Exercise initialization from supplied settings in both
 normal and optimized Python; module stubs cannot mask the dependency boundary.
-functions_settings imports functions_document_actions while it loads, so that module
-must load without configuration or settings imports.
+functions_settings imports functions_document_action_defaults,
+legacy_action_validation, functions_web_iq_policy, functions_cosmos_throughput_defaults,
+functions_service_health_defaults, functions_workflow_limit_policy and platform_hooks
+while it loads, so those modules must load without configuration or settings imports.
 """
 
 import ast
@@ -191,17 +195,35 @@ real_import = builtins.__import__
 def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
     # Relative imports such as Flask's own ".config" are not the application's modules.
     if level == 0 and name.removeprefix("application.").removeprefix("single_app.") in settings_modules:
-        raise AssertionError("functions_document_actions imported " + name + " while loading")
+        raise AssertionError("a module functions_settings loads imported " + name + " while loading")
     return real_import(name, globals, locals, fromlist, level)
 
 def no_network(*args, **kwargs):
     raise AssertionError("Network access during import")
 
 with patch.object(builtins, "__import__", guarded_import), patch.object(socket.socket, "connect", no_network):
-    actions = importlib.import_module("functions_document_actions")
-capabilities = actions.get_default_document_action_capabilities()
+    defaults = importlib.import_module("functions_document_action_defaults")
+    legacy = importlib.import_module("legacy_action_validation")
+    web_iq_policy = importlib.import_module("functions_web_iq_policy")
+    throughput_defaults = importlib.import_module("functions_cosmos_throughput_defaults")
+    health_defaults = importlib.import_module("functions_service_health_defaults")
+    limit_policy = importlib.import_module("functions_workflow_limit_policy")
+    hooks = importlib.import_module("platform_hooks")
+capabilities = defaults.get_default_document_action_capabilities()
 if not capabilities:
     raise AssertionError("Default document action capabilities are empty")
+legacy.validate_legacy_plugin_settings_update({}, {"plugins": []})
+if web_iq_policy.get_web_search_provider({}) != "foundry" or not web_iq_policy.get_web_iq_config({}):
+    raise AssertionError("Web IQ settings readers changed")
+web_iq_policy.web_iq_policy({})
+if "cosmos_throughput_min_ru" not in throughput_defaults.get_default_cosmos_throughput_settings():
+    raise AssertionError("Cosmos throughput defaults changed")
+if "semantic_search" not in health_defaults.get_default_service_health():
+    raise AssertionError("Service health defaults changed")
+if limit_policy.validate_workflow_max_loop_items(limit_policy.WORKFLOW_LOOP_ITEMS_DEFAULT) != 500:
+    raise AssertionError("Workflow limit validators changed")
+if len(hooks.PLATFORM_HOOK_NAMES) != 16:
+    raise AssertionError("Platform hook names changed")
 print("PASS: document actions load without settings")
 '''
 
@@ -224,7 +246,7 @@ def test_real_imports_and_bootstrap_do_not_reenter_config(first_module, optimize
 
 
 def test_document_actions_load_without_reentering_settings():
-    """Loading this module first must not re-enter functions_settings, which imports names it has not defined yet."""
+    """Loading these modules first must not re-enter functions_settings, which imports names it has not defined yet."""
     result = subprocess.run(
         [sys.executable, "-B", "-c", DOCUMENT_ACTIONS_PROBE, str(APP)],
         capture_output=True,

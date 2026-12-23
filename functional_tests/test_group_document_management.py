@@ -1,13 +1,14 @@
 # test_group_document_management.py
 """
 Functional tests for immutable-target group document management.
-Version: 0.261.499
+Version: 1.0.304
 Implemented in: 0.261.129
 A tag vocabulary conflict answers one coded sentence, from the pre-check or a lost patch: 0.261.167
 New tags are defined before any document carries them, so a conflict writes no document: 0.261.168
 The real document definitions receive the server-only document provenance helpers they import: 0.261.194
 Screened metadata edits apply directly and never rewrite the pinned release blob: 0.261.230
 Metadata edits record a durable search sync; chunks and blob tags update in the background: 0.261.268
+The harness passes the Content Screening gate through, read at call time: 1.0.164
 
 Real Flask routes, management/access/policy modules, conditional document writes,
 revision deletion and canonical downloads run against isolated storage, queues,
@@ -49,6 +50,10 @@ from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import install_fake_search, run_document_search_syncs
 from test_support.versioning import assert_app_version_at_least
+
+# Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
+_document_owners = importlib.import_module("test_support.document_owners")
+execute_document_functions = _document_owners.execute_document_functions
 
 
 ROOT = "/api/groups/group-a/documents"
@@ -300,6 +305,9 @@ def management(environment):
         "_promote_document_blob_to_current_alias": Mock(),
         "require_xsd_ingestion_capability": lambda *_args, **_kwargs: None,
         "initial_document_marker": lambda _item: None,
+        # The gate is read at call time, so a module that activates screening is seen here.
+        "screening_contracts": importlib.import_module("content_screening.contracts"),
+        "screening_active": importlib.import_module("content_screening.contracts").screening_active,
         "ALLOWED_EXTENSIONS": {"pdf", "png", "txt", "csv", "docx"},
         "prepare_document_deletion": prepare_delete,
         "assert_group_document_source_writable": importlib.import_module(
@@ -307,14 +315,15 @@ def management(environment):
         ).assert_group_document_source_writable,
     })
     # The real definitions strip carried-forward origins and refuse client-supplied ones.
-    provenance = importlib.import_module("functions_document_provenance")
-    namespace.update({name: getattr(provenance, name) for name in (
-        "ORIGIN_FIELD_NAMES", "ORIGIN_KIND_FIELD", "DocumentOriginError",
-        "apply_document_provenance", "remember_document_origin_summary", "validate_origin",
+    # functions_documents takes them from functions_document_origin (import layering part C).
+    document_origin = importlib.import_module("functions_document_origin")
+    namespace.update({name: getattr(document_origin, name) for name in (
+        "ORIGIN_FIELD_NAMES", "DocumentOriginError", "apply_document_provenance", "validate_origin",
+        "ORIGIN_KIND_FIELD",
     )})
     # Metadata edits apply directly; only the real source-format rule guards a screened rename.
     execute_functions("content_screening/service.py", {"validate_screened_metadata_update"}, namespace)
-    execute_functions("functions_documents.py", {
+    execute_document_functions({
         "_get_blob_service_client", "_blob_exists", "_get_documents_container",
         "_upsert_document_and_sync_access_index", "update_document", "propagate_tags_to_blob_metadata",
         "get_document_metadata", "get_document_record", "get_document", "_build_carried_forward_metadata", "create_document",
@@ -338,7 +347,8 @@ def management(environment):
         patch.setattr(env.management, name, namespace[name])
         patch.setattr(env.route, name, namespace[name], raising=False)
     patch.setattr(env.group_access, "_blob_exists", namespace["_blob_exists"])
-    patch.setattr(sys.modules["functions_documents"], "get_document_blob_storage_info", namespace["get_document_blob_storage_info"])
+    for holder in ("functions_documents", "functions_document_locations"):
+        patch.setattr(sys.modules[holder], "get_document_blob_storage_info", namespace["get_document_blob_storage_info"])
     patch.setattr(sys.modules["functions_documents"], "get_document", namespace["get_document"], raising=False)
     patch.setattr(env.group_access, "is_group_workspace_file_download_enabled",
                   lambda _settings, group: env.downloads and not group.get("disable_file_downloads", False))
@@ -574,7 +584,14 @@ def test_blob_tag_refresh_is_conditional_and_never_fails_the_save_or_the_sync(ma
         ]
 
 
-def test_screened_metadata_edit_applies_directly_and_keeps_the_release(management):
+@pytest.fixture
+def content_screening_on(monkeypatch):
+    """Content Screening is withheld from 1.0; tests of its holds turn the one gate on."""
+    contracts = importlib.import_module("content_screening.contracts")
+    monkeypatch.setattr(contracts, "CONTENT_SCREENING_AVAILABLE", True)
+
+
+def test_screened_metadata_edit_applies_directly_and_keeps_the_release(management, content_screening_on):
     env = management
     env.settings["enable_content_screening"] = True
     env.seed_release(env.source.records["document-a"])
@@ -591,7 +608,7 @@ def test_screened_metadata_edit_applies_directly_and_keeps_the_release(managemen
     assert env.queue.jobs == []
 
 
-def test_screened_tag_edit_updates_chunks_but_never_the_pinned_release_blob(management):
+def test_screened_tag_edit_updates_chunks_but_never_the_pinned_release_blob(management, content_screening_on):
     env = management
     env.settings["enable_content_screening"] = True
     env.seed_release(env.source.records["document-a"])
@@ -1060,7 +1077,7 @@ def test_recipient_access_never_authorizes_source_mutations(management, share_st
     ("pending_scan", False), ("extracting", False), ("scanning", False),
     ("remediating", False), ("publishing", False),
 ])
-def test_screening_cleanup_policy_matches_actions_and_delete_enforcement(management, state, can_delete):
+def test_screening_cleanup_policy_matches_actions_and_delete_enforcement(management, state, can_delete, content_screening_on):
     env = management
     source = env.source.records["document-a"]
     env.seed_release(source)
@@ -1076,7 +1093,7 @@ def test_screening_cleanup_policy_matches_actions_and_delete_enforcement(managem
     assert deleted.status_code == (200 if can_delete else 409), deleted.get_json()
 
 
-def test_current_only_delete_does_not_release_a_held_promoted_revision(management):
+def test_current_only_delete_does_not_release_a_held_promoted_revision(management, content_screening_on):
     env = management
     env.source.records["document-a"]["version"] = 2
     old = document("old", revision_family_id="document-a", version=1, is_current_version=False)

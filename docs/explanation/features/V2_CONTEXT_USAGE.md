@@ -67,7 +67,11 @@ context, and only the plan's answer text is carried into later chat requests.
 
 A plan is therefore reported as **spend**, not as context:
 
-- The ring ignores a plan's reply and keeps showing the last ordinary reply.
+- The ring shows a plan's reply by the size of the one request that wrote its answer, against
+  that model's limit (`metadata.context_fill`, from 0.261.536). The answer step's record keeps
+  that size, so it is there with Auto routing and when a later attempt delivers the answer
+  (from 1.0.334). A plan reply that wrote no answer has no size, and the ring keeps showing
+  the last reply that has one.
 - **By turn** lists the plan with its total and, beneath it, what each model spent, how many
   steps ran on it, and which model planned and wrote the answer.
 - The reply stores this as `metadata.usage_by_model`. Each request a step makes notes the model
@@ -171,6 +175,21 @@ treat such fields as credentials. File names are the only user content stored, a
 | `application/v2_ui/src/components/chat/ContextUsage.tsx` | Composer ring, header button, Context tab |
 | `application/v2_ui/src/components/chat/ConversationDrawer.tsx` | Adds the Context tab |
 | `application/v2_ui/src/pages/ChatPage.tsx` | Adds the header button |
+| `application/v2_ui/src/lib/tokenAllowance.ts` | Reads a used-up token quota from an event (from 1.0.291) |
+| `application/v2_ui/src/stores/tokenAllowanceStore.ts` | Keeps it for each model connection (from 1.0.291) |
+
+### Token allowance (from 1.0.291)
+
+When a gateway refuses a request because the user's token quota is used up, the Context tab adds
+a **Token allowance** section with the administrator's rate limit message and, when the gateway
+said, when to try again. The ring gets a red dot. The quota is kept apart from the ring's
+percentage, because it belongs to the model connection and is spent by every chat.
+
+It is read only from the server's typed fields (`token_quota`, or the code
+`provider_quota_exceeded` on a planning error). It is kept in memory for the connection the request
+used, and is removed by the next successful reply on that connection or once the reset time has
+passed. The ring and the tab show it even before a reply has recorded a size. It is hidden with the
+rest of the context display.
 
 ## Usage instructions
 
@@ -187,6 +206,8 @@ The ring and the header button appear after the first reply in a conversation.
 - **By type** lists what the last request contained. **By turn** lists the request size behind
   each reply; selecting one scrolls to it.
 - The ring turns amber at 75% and red at 90%, and the tab adds a notice.
+- A red dot on the ring means the token quota of the selected model's connection is used up. The
+  Context tab's **Token allowance** section says what to do.
 
 For a percentage to appear, the model's limits must be known. Set **Context window** and
 **Output limit** for the model in Model Endpoints, or use a deployment the capability catalog

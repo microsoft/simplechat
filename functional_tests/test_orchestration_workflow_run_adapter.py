@@ -676,6 +676,34 @@ def test_a_workflow_waiting_for_microsoft_365_is_not_started(adapter, world, cha
     assert world.queued == []
 
 
+def test_a_caller_without_m365user_is_refused_before_anything_is_queued(adapter, world, chat, planning,
+                                                                         monkeypatch):
+    """The queued run executes without this person, so their own roles are checked before queueing."""
+    module, _logs = adapter
+    M365AccessNotGranted = importlib.import_module("functions_m365_enterprise").M365AccessNotGranted
+    checked = []
+
+    def refuse(workflow, user_roles, settings):
+        checked.append((workflow["id"], list(user_roles or ())))
+        raise M365AccessNotGranted()
+
+    monkeypatch.setattr(module, "_require_m365_admission", refuse)
+    result, _service = _call(module, planning)
+    _unavailable(result, planning, "workflow_m365_role_required")
+    assert world.queued == []
+    assert [workflow_id for workflow_id, _roles in checked] == [DIGEST_ID]
+    assert checked[0][1] == ["User"], "The caller's own roles are checked"
+
+
+def test_a_caller_with_access_is_queued_after_the_m365_check(adapter, world, chat, planning, monkeypatch):
+    module, _logs = adapter
+    checked = []
+    monkeypatch.setattr(module, "_require_m365_admission", lambda workflow, roles, settings: checked.append(workflow["id"]))
+    _call(module, planning)
+    assert checked == [DIGEST_ID]
+    assert len(world.queued) == 1
+
+
 @pytest.mark.parametrize("change", ["not_durable", "microsoft_365", "role", "signed_out"])
 def test_a_started_run_is_linked_even_when_starting_it_now_would_be_refused(adapter, world, chat, planning, change):
     module, _logs = adapter
@@ -1223,6 +1251,8 @@ def test_the_run_module_writes_only_through_the_queue_and_never_imports_flask():
         },
         # A waiting step reads the run's control state through the runtime store (6c).
         "functions_workflow_runtime_store": {"RuntimeUnavailable", "WorkflowRuntimeConflict", "workflow_runtime_store"},
+        # The M365User admission check, read only when a run is about to be queued (1.0.294).
+        "functions_m365_runtime": {"require_m365_workflow_admission"},
         # Use Workflow Results In Chat's role-aware gate, read only when a run is about to start.
         "functions_settings": {"is_chat_workflow_results_enabled_for_user"},
         # 6c: a waiting step's bound, its checkpoint fingerprint and the workflow results reader's

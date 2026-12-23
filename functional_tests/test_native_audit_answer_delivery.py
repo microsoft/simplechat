@@ -1,7 +1,8 @@
 # test_native_audit_answer_delivery.py
 """Selected-file native audits through Auto routing, checked correction and delivery.
 
-Version: 0.261.439
+Version: 1.0.304
+Answers cite the facts they show; every fact kept as records (native_evidence) in: 1.0.180
 Implemented in: 0.261.425
 Multi-source citation authority added in: 0.261.428
 Only external storage/configuration and provider replies are isolated. Real
@@ -21,7 +22,10 @@ from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion
 from semantic_kernel.contents import AuthorRole, ChatMessageContent, FunctionCallContent
 
 from functions_model_catalog import find_profile
-from functions_native_audit import NATIVE_AUDIT_ANSWER_VERSION, NATIVE_AUDIT_VERSION, native_audit_contract
+from functions_native_audit import (
+    NATIVE_AUDIT_VERSION, NATIVE_EVIDENCE_COLUMNS, NATIVE_EVIDENCE_OUTPUT,
+    native_audit_contract,
+)
 from test_native_document_fidelity_http import (
     inventory_store, modules, native_http, native_source, real_http_harness, source_runtime,
 )
@@ -351,34 +355,33 @@ def prepared_reply(delivery, *, brief=False, forged=False, invalid_hash=False, r
             "scope": "all_returned",
             "fact_set_sha256": "0" * 64 if invalid_hash else contract["fact_set_sha256"],
         },
+        "cited_facts": [],
         "answer": answer,
     }
     if reference_only:
         reply.pop("answer")
+        reply.pop("cited_facts")
     return json.dumps(reply)
 
 
-def assessment_reply(delivery, *, status="satisfied"):
-    payload = current_payload(delivery)
-    delivery.candidate_payloads.append(payload)
-    assert payload["contract"]["native_answer_version"] == NATIVE_AUDIT_ANSWER_VERSION
-    assert payload["evidence"]["native_audit_contract"]["fact_set_sha256"] == delivery.contract["fact_set_sha256"]
-    assert payload["candidate"].startswith("## Audit findings")
-    assert payload["candidate"].count("## Native file evidence") == 1
-    check_call = delivery.harness.model_calls[-1]
-    assert check_call["response_format"]["json_schema"]["schema"]["required"] == ["requirements"]
-    assert "A valid digest or an accurate appended table does not verify the prose" in check_call["messages"][0]["content"]
-    requirements = {
-        item["id"]: {
-            "status": status if index == 0 else "satisfied",
-            "reason": "The requested interpretation is missing or contradicts native facts." if status != "satisfied" and index == 0 else "",
-            "evidence_refs": ["native_audit_contract"],
-            "answer_quote": "" if status != "satisfied" and index == 0 else "## Audit findings",
-            "aspect": "content",
-        }
-        for index, item in enumerate(payload["previous_requirements"])
-    }
-    return json.dumps({"requirements": requirements})
+def reject(delivery, wording, verdict="contradicts"):
+    """The claim check finds each claim that says ``wording`` contradicted by its evidence (or,
+    with ``silent``, supported by none), and every other claim supported. ``wording`` may be a
+    function, read when the check runs."""
+    def judged(claim):
+        said = wording() if callable(wording) else wording
+        return verdict if said and said in claim["text"] else "supports"
+
+    delivery.harness.claim_verdict = judged
+
+
+def assert_checked_against_native_facts(delivery):
+    """The claim check was given the native audit contract as evidence (until 1.0.201 the check
+    made on the whole answer was also given its own native review text)."""
+    asked = [json.loads(call["messages"][-1]["content"]) for call in delivery.harness.claim_calls]
+    evidence = [payload for payload in asked if "claims" in payload]
+    assert evidence, [sorted(payload) for payload in asked]
+    assert all(delivery.contract["fact_set_sha256"] in json.dumps(payload) for payload in evidence)
 
 
 def submit(delivery, replies):
@@ -409,9 +412,9 @@ def submit(delivery, replies):
 def test_selected_file_auto_audit_delivers_supported_answers_and_honest_limits(delivery, name):
     saved, events = submit(delivery, [
         lambda: prepared_reply(delivery),
-        lambda: assessment_reply(delivery),
     ])
     answers = delivery.harness.assistant_messages()
+    assert_checked_against_native_facts(delivery)
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures, events[-3:])
     assert saved["plan"]["model_routing"] == "auto"
     assert {step["capability_id"] for step in saved["plan"]["steps"]} == {"action_invoke", "compose"}
@@ -424,6 +427,14 @@ def test_selected_file_auto_audit_delivers_supported_answers_and_honest_limits(d
     assert "I couldn't finish all of this request" not in text
     assert "I couldn't complete this request" not in text
     assert text.count("## Native file evidence") == 1
+    # Every inspected record is kept as the answer step's records-v1 output (from 1.0.180).
+    kept = {output["output_name"]: output for output in saved["task_results"]["answer"]["outputs"]}
+    evidence = kept[NATIVE_EVIDENCE_OUTPUT]
+    assert evidence["kind"] == "records-v1" and evidence["completeness"]["status"] == "complete"
+    assert evidence["item_count"] == (
+        len(delivery.contract["facts"]) + len(delivery.contract.get("inventory_coverage", []))
+    )
+    assert [column["name"] for column in evidence["columns"]] == [column["name"] for column in NATIVE_EVIDENCE_COLUMNS]
     assert delivery.downloads and set(delivery.downloads) == {LEFT}
     changed = [
         {
@@ -467,11 +478,14 @@ def test_native_audit_correction_can_change_explanation_without_changing_facts(d
         delivery, brief=initial == "brief", forged=initial == "forged",
         invalid_hash=initial == "invalid_hash", reference_only=initial == "reference_only",
     )
-    replies = [first]
-    if initial not in ("invalid_hash", "reference_only"):
-        replies.append(lambda: assessment_reply(delivery, status="unsupported" if initial == "forged" else "missing"))
-    replies.extend([lambda: prepared_reply(delivery), lambda: assessment_reply(delivery)])
-    saved, _ = submit(delivery, replies)
+    # A forged claim the native facts contradict, or a brief answer whose claim nothing
+    # supports, is corrected from the claim check's findings; an invalid preparation is
+    # corrected before any check.
+    if initial == "forged":
+        reject(delivery, lambda: delivery.forged_claim)
+    elif initial == "brief":
+        reject(delivery, "The source was inspected.", verdict="silent")
+    saved, _ = submit(delivery, [first, lambda: prepared_reply(delivery)])
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures)
     steps = delivery.harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")
     assert steps[1]["task_completeness"]["corrections"] == 1
@@ -491,6 +505,11 @@ def configure_supporting_chunks(delivery, monkeypatch, supporting_document_id=RI
     document_owner = importlib.import_module("functions_documents")
     monkeypatch.setattr(
         document_owner, "cosmos_user_documents_container",
+        delivery.harness.config.cosmos_user_documents_container,
+    )
+    # Revision-family reads use the container through the module that owns them (import layering part C).
+    monkeypatch.setattr(
+        importlib.import_module("functions_document_revisions"), "cosmos_user_documents_container",
         delivery.harness.config.cosmos_user_documents_container,
     )
     supporting_name = delivery.name
@@ -527,8 +546,9 @@ def configure_supporting_chunks(delivery, monkeypatch, supporting_document_id=RI
         search_calls.append(deepcopy(kwargs))
         return iter([deepcopy(chunk)])
 
-    monkeypatch.setattr(document_owner, "CLIENTS", {
-        **document_owner.CLIENTS, "search_client_user": SimpleNamespace(search=search),
+    document_locations = importlib.import_module("functions_document_locations")
+    monkeypatch.setattr(document_locations, "CLIENTS", {
+        **document_locations.CLIENTS, "search_client_user": SimpleNamespace(search=search),
     })
     delivery.supporting_source = SimpleNamespace(
         name=supporting_name, text=supporting_text, search_calls=search_calls,
@@ -580,7 +600,7 @@ def test_native_audit_with_real_supporting_chunk_citation_reaches_saved_answer(
     delivery, name, monkeypatch, supporting_document_id,
 ):
     source = configure_supporting_chunks(delivery, monkeypatch, supporting_document_id)
-    saved, _ = submit(delivery, [lambda: supporting_reply(delivery), lambda: assessment_reply(delivery)])
+    saved, _ = submit(delivery, [lambda: supporting_reply(delivery)])
     answers = delivery.harness.assistant_messages()
     citation = delivery.supporting_citation
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures)
@@ -613,23 +633,13 @@ def test_multi_source_native_correction_restores_available_evidence_without_losi
 ):
     source = configure_supporting_chunks(delivery, monkeypatch)
 
-    def reject_false_missing_source():
-        payload = current_payload(delivery)
-        report = json.loads(assessment_reply(delivery))
-        assert source.text in json.dumps(payload["evidence"]["native_findings"])
-        assert "The supporting file contents are unavailable." in payload["candidate"]
-        for identifier in ("supported_claims", "information_limits"):
-            report["requirements"][identifier].update(
-                status="unsupported", answer_quote="",
-                reason="The supporting content was returned; do not claim it is unavailable.",
-                evidence_refs=["native_findings"],
-            )
-        return json.dumps(report)
-
+    # The supporting content was returned, so the claim that it is unavailable is contradicted.
+    reject(delivery, "The supporting file contents are unavailable.")
     saved, _ = submit(delivery, [
-        lambda: supporting_reply(delivery, missing=True), reject_false_missing_source,
-        lambda: supporting_reply(delivery), lambda: assessment_reply(delivery),
+        lambda: supporting_reply(delivery, missing=True), lambda: supporting_reply(delivery),
     ])
+    asked = json.dumps([call["messages"][-1]["content"] for call in delivery.harness.claim_calls])
+    assert json.dumps(source.text)[1:-1] in asked
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures)
     steps = delivery.harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")
     assert steps[1]["task_completeness"]["corrections"] == 1
@@ -716,7 +726,7 @@ def test_native_validation_correction_receives_specific_rule_without_logging_can
 
     with caplog.at_level("INFO", logger=delivery.state.logger.name):
         saved, _ = submit(delivery, [
-            invalid_reply, corrected_reply, lambda: assessment_reply(delivery),
+            invalid_reply, corrected_reply,
         ])
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures)
     diagnostics = [
@@ -749,6 +759,7 @@ def test_native_preparation_uses_bounded_provider_format_compatibility_without_s
         assert delivery.harness.model_calls[-1].get("response_format") == expected
         return json.dumps({
             "native_claims": {"scope": "all_returned", "fact_set_sha256": contract["fact_set_sha256"]},
+            "cited_facts": [],
             "answer": customer_answer(contract, name),
         })
 
@@ -758,8 +769,8 @@ def test_native_preparation_uses_bounded_provider_format_compatibility_without_s
         ), body={"error": {"param": "response_format", "code": "unsupported_parameter"}})
         for _ in range(rejections)
     ]
-    saved, _ = submit(delivery, [*refusals, compatible_reply, lambda: assessment_reply(delivery)])
-    preparation_calls = delivery.harness.model_calls[2:-1]
+    saved, _ = submit(delivery, [*refusals, compatible_reply])
+    preparation_calls = delivery.harness.model_calls[2:]
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures)
     assert len(preparation_calls) == rejections + 1
     assert preparation_calls[0]["response_format"]["json_schema"]["name"] == "native_audit_answer"
@@ -788,33 +799,19 @@ def test_native_review_corrects_state_and_rendered_coverage_contradictions(deliv
         value["answer"] += f"\n{claim}"
         return json.dumps(value)
 
-    def independent_review():
-        payload = current_payload(delivery)
-        contract = payload["evidence"]["native_audit_contract"]
-        assert contract["evidence_modes"]["rendered_page_comparison"] is False
-        assert claim in payload["candidate"]
-        if name.endswith(".xlsx"):
-            descriptions = [
-                fact for fact in contract["facts"]
-                if fact["field"] == "description" and fact["location"].endswith(("Budget!G2", "Budget!G9"))
-            ]
-            assert len(descriptions) == 2 and all(fact["state"] == "absent" for fact in descriptions)
-            for entry in payload["evidence"].values():
-                if not isinstance(entry, dict) or not isinstance(entry.get("value"), dict):
-                    continue
-                for citation in entry["value"].get("citations", []):
-                    result = citation.get("function_result") or {}
-                    for record in (result.get("excel_inspection", {}).get("page", {}).get("records") or []):
-                        if record.get("inventory_section") == "objects":
-                            assert "alt_text" not in record and "native_fields" not in record
-        assessment = json.loads(assessment_reply(delivery))
-        assessment["requirements"]["supported_claims"].update(status="unsupported", reason=reason)
-        return json.dumps(assessment)
-
-    saved, _ = submit(delivery, [
-        contradicting_reply, independent_review,
-        lambda: prepared_reply(delivery), lambda: assessment_reply(delivery),
-    ])
+    # The claim the native facts contradict is corrected from the claim check's finding.
+    reject(delivery, claim)
+    saved, _ = submit(delivery, [contradicting_reply, lambda: prepared_reply(delivery)])
+    contract = delivery.contract
+    assert contract["evidence_modes"]["rendered_page_comparison"] is False
+    if name.endswith(".xlsx"):
+        descriptions = [
+            fact for fact in contract["facts"]
+            if fact["field"] == "description" and fact["location"].endswith(("Budget!G2", "Budget!G9"))
+        ]
+        assert len(descriptions) == 2 and all(fact["state"] == "absent" for fact in descriptions)
+    steps = delivery.harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")
+    assert steps[1]["task_completeness"]["corrections"] == 1
     text = delivery.harness.assistant_messages()[0]["content"]
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures)
     assert claim not in text and "### What cannot be established" in text
@@ -824,17 +821,19 @@ def test_native_review_corrects_state_and_rendered_coverage_contradictions(deliv
 
 @pytest.mark.parametrize("name", ["SC-C04.pdf"])
 @pytest.mark.parametrize("legacy_checkpoint", [
-    False, True, "native-audit-answer-v2", "native-audit-answer-v3", "native-audit-answer-v4", "invalid_preparation",
+    False, True, "native-audit-answer-v2", "native-audit-answer-v3", "native-audit-answer-v4",
+    "native-audit-answer-v5", "invalid_preparation",
 ])
 def test_explicit_native_check_retry_reuses_gathered_source_without_repeating_reads(delivery, monkeypatch, name, legacy_checkpoint):
     source = configure_supporting_chunks(delivery, monkeypatch) if legacy_checkpoint == "native-audit-answer-v3" else None
     answer = lambda: supporting_reply(delivery) if source else prepared_reply(delivery)
     invalid_preparation = legacy_checkpoint == "invalid_preparation"
+    if not invalid_preparation:
+        # Two replies to the check's first call that are not its report: the check is unavailable.
+        delivery.harness.claim_replies = ["Not a report", "Not a report"]
     original, _ = submit(delivery, [
         "Invalid native envelope 1", "Invalid native envelope 2", "Invalid native envelope 3",
-    ] if invalid_preparation else [
-        answer, '{"requirements":[]}', '{"requirements":[]}',
-    ])
+    ] if invalid_preparation else [answer])
     assert original["status"] == "failed"
     assert original["failure"]["code"] == (
         "completeness_incomplete" if invalid_preparation else "completeness_unavailable"
@@ -870,10 +869,7 @@ def test_explicit_native_check_retry_reuses_gathered_source_without_repeating_re
     before_reads, before_calls = len(delivery.downloads), len(harness.model_calls)
     before_searches = len(source.search_calls) if source else 0
     harness.run_id = child_id
-    harness.replies = [
-        *([answer] if legacy_checkpoint else []),
-        lambda: assessment_reply(delivery),
-    ]
+    harness.replies = [answer] if legacy_checkpoint else []
     response = delivery.runtime.client.post("/api/v2/orchestration/run", json={
         "conversation_id": "conversation-1", "run_id": child_id,
         "expected_version": child_record["edit_version"],
@@ -883,7 +879,8 @@ def test_explicit_native_check_retry_reuses_gathered_source_without_repeating_re
     assert response.status_code == 200, (response.get_json(silent=True), events)
     assert saved["status"] == "completed", (saved.get("failure"), delivery.state.failures, events[-2:])
     assert len(delivery.downloads) == before_reads
-    assert len(harness.model_calls) == before_calls + (2 if legacy_checkpoint else 1)
+    assert len(harness.model_calls) == before_calls + (1 if legacy_checkpoint else 0)
+    assert harness.claim_replies == []
     if source:
         assert len(source.search_calls) == before_searches
         text = harness.assistant_messages()[-1]["content"]
@@ -934,9 +931,7 @@ def test_exhausted_native_format_check_retains_specific_private_reason_without_p
 
 @pytest.mark.parametrize("name", ["SC-C08.xlsx", "SC-C11.xlsx"])
 def test_native_fact_transport_preserves_values_without_relaxing_redaction_or_global_depth(delivery, name):
-    saved, _ = submit(delivery, [
-        lambda: prepared_reply(delivery), lambda: assessment_reply(delivery),
-    ])
+    saved, _ = submit(delivery, [lambda: prepared_reply(delivery)])
     assert saved["status"] == "completed"
     sanitizer = importlib.import_module("semantic_kernel_plugins.plugin_invocation_logger").sanitize_plugin_invocation_value
     secret = "PRIVATE_NATIVE_SECRET_CANARY"
@@ -1056,16 +1051,18 @@ def test_second_native_read_failure_has_safe_correlated_cursor_diagnostics(deliv
 
 @pytest.mark.parametrize("name", ["SC-C11.xlsx"])
 def test_unrepaired_false_native_claim_is_not_published_as_a_data_gap(delivery, name):
-    saved, _ = submit(delivery, [
-        lambda: prepared_reply(delivery, forged=True),
-        lambda: assessment_reply(delivery, status="unsupported"),
-        lambda: prepared_reply(delivery, forged=True),
-    ])
-    assert saved["status"] == "failed"
-    assert saved["failure"]["code"] == "completeness_incomplete"
-    assert not any(
-        delivery.forged_claim in message["content"] for message in delivery.harness.assistant_messages()
-    )
+    reject(delivery, lambda: delivery.forged_claim)
+    saved, _ = submit(delivery, [lambda: prepared_reply(delivery, forged=True)] * 3)
+    # A false claim the corrections did not remove is delivered with the check's note naming it
+    # as contradicted by a source, never as information the data lacks. Until 1.0.201 the check
+    # made on the whole answer failed the step instead (contradictions are delivered from 1.0.83).
+    assert saved["status"] == "completed", saved.get("failure")
+    steps = delivery.harness.run_store.list_run_steps(saved["id"], "owner", "conversation-1")
+    assert steps[1]["task_completeness"]["delivered_with_gaps"] is True
+    text = delivery.harness.assistant_messages()[0]["content"]
+    note = text[text.index("A final check found where this answer differs"):]
+    assert delivery.forged_claim in note and "a source says otherwise" in note
+    assert "That information is not in the data provided" not in text
 
 
 @pytest.mark.parametrize("name", ["SC-C03.pdf"])
@@ -1077,3 +1074,4 @@ def test_genuine_native_read_failure_is_not_reported_as_missing_source_data(deli
     text = delivery.harness.assistant_messages()[0]["content"]
     assert "could not" in text
     assert "That information is not in the data provided" not in text
+

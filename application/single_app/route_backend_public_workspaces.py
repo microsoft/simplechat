@@ -2,7 +2,14 @@
 
 from urllib.parse import quote
 
+import logging
+from io import BytesIO
+from azure.cosmos import exceptions
+from functions_settings import enabled_required
 from config import *
+import requests
+from datetime import datetime
+from flask import jsonify, request, send_file
 from functions_appinsights import log_event
 from functions_authentication import *
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
@@ -31,6 +38,15 @@ from functions_workspace_branding import (
     prepare_workspace_logo_image_for_storage,
 )
 from functions_route_errors import log_route_exception
+
+
+# Names other modules take from this one, through `from route_backend_public_workspaces import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_public_workspaces",
+]
 
 
 def is_user_in_admins(user_id, admins_list):
