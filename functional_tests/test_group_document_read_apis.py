@@ -951,6 +951,20 @@ def test_standing_views_are_group_relative(environment, place, expected):
     assert {row["id"] for row in response.get_json()["documents"]} == expected
 
 
+@pytest.mark.parametrize("path", ["/api/group_documents", "/api/group_documents/map-file", "/api/group_documents/map-file/versions"])
+def test_the_paths_of_stored_map_features_never_leak(environment, path):
+    environment.source.records["map-file"] = document(
+        "map-file", geo_source_format="Shapefile",
+        geo_features_blob_path=f"{PRIVATE_TEXT}/features.ndjson",
+        geo_features_index_path=f"{PRIVATE_TEXT}/features.index.json.gz",
+    )
+    response = get(environment, path)
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "map-file" in body and "Shapefile" in body
+    assert "geo_features" not in body and PRIVATE_TEXT not in body
+
+
 def test_pending_and_held_content_cannot_leak_through_filters_or_facets(environment):
     held = document(
         "held", title=PRIVATE_TEXT, abstract=PRIVATE_TEXT, tags=[PRIVATE_TEXT],

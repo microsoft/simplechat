@@ -128,6 +128,9 @@ Opening the largest index took 0.5 seconds and 75 MB. These numbers do not inclu
 - PROJ's network access is switched off, so no grid file is downloaded.
 - A coordinate system is named by its EPSG or ESRI code. A PROJ or WKT definition is refused, because one can name a file.
 - Coordinates are left out of the logs, for each call and for an unexpected failure.
+- Where the features are stored is server-only. From 1.0.401, personal, group and public document responses leave out
+  `geo_features_blob_path`, `geo_features_index_path` and `geo_features_version` (`PRIVATE_DOCUMENT_FIELDS` in
+  `content_screening/access.py`).
 
 ## Usage
 

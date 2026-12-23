@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.401)**
+
+#### Bug Fixes
+
+*   **Document Responses No Longer Name Where Map Features Are Stored**
+    *   For an uploaded map file, the personal, group and public document APIs returned the internal storage paths of its kept features. They now leave them out, as they do every other storage path. The paths gave no access to the files.
+    *   A test now fails if a document gains a stored file whose path is not kept out of responses.
+    *   (Ref: `content_screening/access.py`, `functions_documents.py`, `test_public_document_payload_redaction.py`, `test_group_document_read_apis.py`, `test_public_document_read_apis.py`, `test_document_provenance_versions_and_guards.py`)
+
 ### **(v1.0.393)**
 
 #### New Features
