@@ -43,6 +43,7 @@ from functions_knowledge_graph_settings import (
 )
 from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
+    MAX_PAGE_SIZE,
     build_knowledge_graph_scope_key,
     count_cluster_members,
     count_elements,

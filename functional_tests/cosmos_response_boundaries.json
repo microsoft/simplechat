@@ -19192,7 +19192,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e8c97352c024045312bce79b67ae37602be80a2ebe5fd0103f44d16e77112cc5"
+        "module_sha256": "2a42c3151edc5f24ad59ada8195201d20c2fd23066b4cb4ee4147504f7a161ea"
       },
       "classification": "sdk-compatible",
       "contract": "One parameterized query over a workspace's document records that selects only the fields deciding access, plus the file name and title. The rows are plain dictionaries that are read with .get, never changed or written back; only the id, file name and title are copied out. Any SDK error propagates, so a failed read is never an empty list of readable documents.",
