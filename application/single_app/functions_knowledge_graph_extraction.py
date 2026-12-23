@@ -41,6 +41,7 @@ CODE_INVALID_OUTPUT = "invalid_output"
 CODE_INVALID_ONTOLOGY = "invalid_ontology"
 CODE_NO_TEXT = "no_text"
 CODE_TABULAR_UNREADABLE = "tabular_unreadable"
+CODE_EMAIL_UNREADABLE = "email_unreadable"
 
 # Failures that every further call with the same model would repeat.
 MODEL_WIDE_FAILURE_CODES = frozenset({CODE_MODEL_UNAVAILABLE, CODE_STRUCTURED_OUTPUT_REJECTED})
@@ -54,6 +55,7 @@ FAILURE_MESSAGES = {
     CODE_INVALID_ONTOLOGY: "The ontology needs at least one entity type and one relationship type.",
     CODE_NO_TEXT: "There is no text to read.",
     CODE_TABULAR_UNREADABLE: "This spreadsheet is damaged, protected or larger than the reader supports.",
+    CODE_EMAIL_UNREADABLE: "The stored file of this email is damaged or is not an Outlook message.",
 }
 
 ONTOLOGY_INSTRUCTIONS = (

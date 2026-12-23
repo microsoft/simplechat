@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.443)**
+
+#### New Features
+
+*   **Who Wrote to Whom, From the Email Itself**
+    *   A knowledge graph now reads the sender, recipients, date, thread and attachment names of an Outlook email (`.msg`) from the stored file, without a model call. The text of the email is still read by the model.
+    *   A correspondent is one mailbox by address across all emails, and is linked to the person of that name the graph knows from other documents.
+    *   Emails already in a graph gain this once after the upgrade, without paying for the model again.
+    *   This needs the original file, which is stored when enhanced citations are on at upload. An email without it is read from its text, as before.
+    *   (Ref: microsoft/simplechat#2243, `functions_knowledge_graph_email.py`, `functions_knowledge_graph_email_jobs.py`, `functions_knowledge_graph_stored_file.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_store.py`, `test_knowledge_graph_email_structure.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.416)**
 
 #### New Features

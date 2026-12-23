@@ -317,7 +317,7 @@ def _split_extraction_part(base, part):
 def save_extraction_parts(source_type, source_id, source_revision, scope_key, parts):
     """Store the model output of one source revision, replacing an earlier save of it.
 
-    ``parts`` holds one or more ``{extraction_model, ontology_revision, entities,
+    ``parts`` holds one or more ``{extraction_model, ontology_revision, text_revision, entities,
     relationships, tables, token_usage}``. A part over the Cosmos item limit is split further.
     Returns the number of items stored.
     """
@@ -344,6 +344,7 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
             'save_id': save_id,
             'extraction_model': part.get('extraction_model'),
             'ontology_revision': part.get('ontology_revision'),
+            'text_revision': part.get('text_revision'),
             'token_usage': {field: int(usage.get(field) or 0) for field in TOKEN_FIELDS},
             'created_at': created_at,
         }
@@ -371,20 +372,8 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
     return len(items)
 
 
-def get_extraction(source_id, source_revision):
-    """Return one source revision's extraction as a single object, or None.
-
-    None also covers a save that did not finish: its parts are incomplete or come from
-    two different saves.
-    """
-    source_id, source_revision = str(source_id or '').strip(), str(source_revision or '').strip()
-    if not source_id or not source_revision:
-        return None
-    parts = [_clean(item) for item in _query(
-        cosmos_graph_extractions_container, source_id,
-        'SELECT * FROM c WHERE c.source_revision = @revision ORDER BY c.part',
-        (('@revision', source_revision),),
-    )]
+def _join_extraction_parts(parts):
+    """One extraction from its stored parts, or None when a save did not finish."""
     if not parts:
         return None
     first = parts[0]
@@ -402,6 +391,47 @@ def get_extraction(source_id, source_revision):
         field: sum(part['token_usage'][field] for part in parts) for field in TOKEN_FIELDS
     }
     return extraction
+
+
+def get_extraction(source_id, source_revision):
+    """Return one source revision's extraction as a single object, or None.
+
+    None also covers a save that did not finish: its parts are incomplete or come from
+    two different saves.
+    """
+    source_id, source_revision = str(source_id or '').strip(), str(source_revision or '').strip()
+    if not source_id or not source_revision:
+        return None
+    return _join_extraction_parts([_clean(item) for item in _query(
+        cosmos_graph_extractions_container, source_id,
+        'SELECT * FROM c WHERE c.source_revision = @revision ORDER BY c.part',
+        (('@revision', source_revision),),
+    )])
+
+
+def get_extraction_of_text(source_id, text_revision):
+    """Return the stored extraction for which the model read exactly this text, or None.
+
+    A source that is read from its file as well is stored under a revision that also names the
+    file and the reader. ``text_revision`` names the text alone, so what the model found in it
+    can be used again when only the reader changed. An extraction saved before the field existed
+    has the text's revision as its own.
+    """
+    source_id, text_revision = str(source_id or '').strip(), str(text_revision or '').strip()
+    if not source_id or not text_revision:
+        return None
+    by_revision = {}
+    for item in _query(
+        cosmos_graph_extractions_container, source_id,
+        'SELECT * FROM c WHERE c.text_revision = @text_revision ORDER BY c.part',
+        (('@text_revision', text_revision),),
+    ):
+        by_revision.setdefault(item['source_revision'], []).append(_clean(item))
+    for parts in by_revision.values():
+        extraction = _join_extraction_parts(parts)
+        if extraction is not None:
+            return extraction
+    return get_extraction(source_id, text_revision)
 
 
 # --- Graph elements ---------------------------------------------------------------------

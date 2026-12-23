@@ -2,7 +2,7 @@
 # test_knowledge_graph_tabular_build.py
 """
 Functional test for spreadsheets in the workspace knowledge graph.
-Version: 1.0.396
+Version: 1.0.443
 Implemented in: 1.0.394
 
 This test ensures that a stored spreadsheet goes through the same jobs, cache, versions and
@@ -36,6 +36,7 @@ import functions_knowledge_graph_query as graph_query
 import functions_knowledge_graph_queue as queue
 import functions_knowledge_graph_reads as reads
 import functions_knowledge_graph_store as store
+import functions_knowledge_graph_stored_file as stored_file
 import functions_knowledge_graph_tabular as tabular
 import functions_knowledge_graph_tabular_jobs as tabular_jobs
 from test_support.knowledge_graph_world import GROUP, SCOPE, USER, World
@@ -99,7 +100,7 @@ def add_spreadsheets(world, monkeypatch):
         world.stored[file_name] = data.encode('utf-8') if isinstance(data, str) else data
         world.upload(document_id, f'Summary of {file_name}', file_name=file_name, blob_path=file_name, **fields)
 
-    monkeypatch.setattr(tabular_jobs, '_blob_client', blob_client)
+    monkeypatch.setattr(stored_file, '_blob_client', blob_client)
     world.upload_table = upload_table
     world.model.classify = answer({**VENDOR_ROLES, **INVOICE_ROLES})
     return world
