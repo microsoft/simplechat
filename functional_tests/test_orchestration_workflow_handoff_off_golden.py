@@ -2,7 +2,7 @@
 # test_orchestration_workflow_handoff_off_golden.py
 """
 Functional test for the chat orchestration workflow hand-off setting-off golden.
-Version: 1.0.333
+Version: 1.0.413
 Implemented in: 0.261.250
 
 This test ensures that, with ``enable_chat_orchestration_workflow_handoff`` off (absent, False
@@ -364,6 +364,7 @@ from test_orchestration_workflow_setting_off_golden import (
     _Completions,
     _FrozenDatetime,
 )
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.golden_records import golden_log_record
 from test_support.orchestration_research import _definitions as _research_definitions
 from test_support.orchestration_revisions import AtomicMemoryContainer
@@ -1028,7 +1029,7 @@ def _write_golden():
     with offline_app_imports() as environment:
         # Same import order as the shared ``modules`` fixture, which avoids a settings cycle.
         ns = SimpleNamespace(
-            route=importlib.import_module("route_backend_orchestration"),
+            route=attempt_modules(),
             auth=importlib.import_module("functions_authentication"),
             config=importlib.import_module("config"),
             runs=importlib.import_module("functions_orchestration_runs"),
