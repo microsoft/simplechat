@@ -27532,7 +27532,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "177d9f8d465484ccf1de92ea9b173102a218dbe2f8ed645f6f9eb85191d3b178"
+        "module_sha256": "561891a6bbcc8154636c909b26be4e0cdb38fef387c94c6954f7e7cb967209db"
       },
       "classification": "sdk-compatible",
       "contract": "The task request create response is unused. On an idempotent conflict, the SDK point message is compared by Mapping fields; planner input is the newly constructed plain message. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.6: the workflow schedule's time zone is passed to build_planner_context for the planner's calendar facts, computed without any read. No Cosmos call, response consumer or ETag condition is added or changed at this owner. Re-reviewed 1.0.91: the owner's body adds web_search_request, the task's own instructions, to the turn context it returns; its Cosmos calls, their arguments and its response consumers are unchanged. Re-reviewed 1.0.268: the planner context also carries the task's own saved text, taken from the workflow this owner was given. No Cosmos call, response consumer or ETag condition is added or changed at this owner. Re-reviewed 1.0.318: only the module changed: a task with a spreadsheet shared reference runs through chat execution with its spreadsheets as selected documents and tabular_analyze required; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-reviewed 1.0.381: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged. Re-reviewed 1.0.426: the module changed for one follower of every driver's attempts; this owner's body, its storage calls and its response handling are unchanged.",
@@ -27553,7 +27553,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "177d9f8d465484ccf1de92ea9b173102a218dbe2f8ed645f6f9eb85191d3b178"
+        "module_sha256": "561891a6bbcc8154636c909b26be4e0cdb38fef387c94c6954f7e7cb967209db"
       },
       "classification": "normalized-strict",
       "contract": "The saved assistant point response is normalized before workflow_chat_result validates the exact bound assistant document and projects outputs. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-reviewed 1.0.91: the module change adds web_search_request, the task's own instructions, to the turn context a workflow task plans with; no storage call was added. This owner's body, its Cosmos calls and its response consumers are unchanged. Re-reviewed 1.0.318: only the module changed: a task with a spreadsheet shared reference runs through chat execution with its spreadsheets as selected documents and tabular_analyze required; this owner's body, its Cosmos calls and the way their responses are consumed are unchanged. Re-reviewed 1.0.381: the module changed for the waits of workflows and chat runs; this owner's body, its storage calls and its response handling are unchanged. Re-reviewed 1.0.426: the module changed for one follower of every driver's attempts; this owner's body, its storage calls and its response handling are unchanged.",
