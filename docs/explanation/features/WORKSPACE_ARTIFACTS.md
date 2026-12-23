@@ -356,9 +356,10 @@ conversations, and opening one from Documents says that an admin needs to update
 - SimpleChat's backup holds the document entry. The map itself is in the map server's database.
 - `map`, `chart`, `diagram` and `image` aren't reserved words. A file someone tagged `map` also shows under that tag.
 - Renaming or deleting one of these tags in a workspace changes files only. The items keep it.
-- The classic lists have View but not Duplicate. For anything but a map, View opens the modern interface,
-  because the classic one has no editor for it.
-- In the classic chat, someone who chose **Never save** sees no control on a chart, diagram or image.
+- The classic lists have View but not Duplicate. For a chart or diagram, View opens the modern interface,
+  because the classic one has no editor for it. A saved image is listed there without View.
+- In the classic chat, an image has no **Save to workspace**. Someone who chose **Always save** still gets
+  their images saved. Someone who chose **Never save** sees no control on a chart or diagram either.
 - Another open conversation shows an edit when it is next loaded, not at once.
 - Deleting a conversation leaves the files of images edited in it, as it did before.
 - A chart opened from Documents uses the default colors, not colors a conversation set for it.

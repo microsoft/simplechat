@@ -7,13 +7,13 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Save a Generated Image Once and Use It in Many Conversations**
-    *   Generated images now have **Save to workspace**, in both interfaces, and follow the same choice as files, charts and diagrams: always, when asked or never. A saved one is listed in Documents with an `image` tag and opens with **View**.
+    *   Generated images now have **Save to workspace** in the V2 interface, and follow the same choice as files, charts and diagrams: always, when asked or never. A saved one is listed in Documents with an `image` tag and opens with **View**.
     *   Every conversation that shows it shows the same current version, and an edit in one shows in the others. History says who made each version and where, and an earlier one can be restored.
     *   If someone else changed the image first, nothing is stored. The person can look at that version, use it and ask for the change again.
     *   An image from Documents can be shown as a card in another conversation, edited there, and used as a reference for a new image. It can also be shared, duplicated, renamed, downloaded and found by its prompt. If image analysis is on, it can be found by what it shows too.
     *   Group approval, the version limit and deleting work as they do for charts. Uploaded images are not affected.
     *   Saving copies the image's files to the workspace's Blob Storage. Without Blob Storage, an image can't be saved.
-    *   (Ref: `functions_saved_images.py`, `functions_saved_image_files.py`, `route_backend_saved_blocks.py`, `ImageEditor.tsx`, `useSavedImageItem.ts`, `chat-workspace-save.js`, `test_saved_image_artifacts.py`, `test_v2_saved_images.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+    *   (Ref: `functions_saved_images.py`, `functions_saved_image_files.py`, `route_backend_saved_blocks.py`, `ImageEditor.tsx`, `useSavedImageItem.ts`, `test_saved_image_artifacts.py`, `test_v2_saved_images.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 ### **(v1.0.417)**
 
 #### New Features

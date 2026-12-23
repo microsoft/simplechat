@@ -1,7 +1,5 @@
 // chat-inline-image-proposals.js
 
-import { attachImageSaveControl } from './chat-workspace-save.js';
-
 const INLINE_IMAGE_PROPOSAL_LANGUAGE = 'simpleimage';
 const INLINE_IMAGE_PROPOSAL_REGEX = new RegExp(`\`\`\`${INLINE_IMAGE_PROPOSAL_LANGUAGE}\\s*([\\s\\S]*?)\`\`\``, 'gi');
 const INLINE_IMAGE_PROPOSAL_PENDING_REGEX = new RegExp(`\`\`\`${INLINE_IMAGE_PROPOSAL_LANGUAGE}\\b[\\s\\S]*$`, 'i');
@@ -335,7 +333,6 @@ function renderGeneratedImageResult(container, spec, imageResult) {
     }, { once: true });
     resultWrapper.appendChild(image);
     cardBody.appendChild(resultWrapper);
-    attachImageSaveControl(image, normalizedResult.message_id);
 
     if (normalizedResult.model_deployment_name) {
         const modelLabel = createElement('div', 'small text-muted mt-2 sc-inline-image-proposal-model', normalizedResult.model_deployment_name);

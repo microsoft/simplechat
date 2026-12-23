@@ -1,8 +1,8 @@
 // workspace-artifacts.js
 /*
- * Maps, charts, diagrams and generated images in the classic document lists. Each is a record with no file behind it,
- * so it is never downloaded, extracted or read again. A map opens in the shared map viewer. The rest
- * open in the modern interface, which is where they can be changed.
+ * Maps, charts and diagrams in the classic document lists. Each is a record with no file behind it,
+ * so it is never downloaded, extracted or read again. A map opens in the shared map viewer. Charts and
+ * diagrams open in the modern interface, which is where they can be changed.
  */
 
 (function workspaceArtifacts() {
@@ -21,7 +21,6 @@
         map: { label: "Map", icon: "bi-map" },
         chart: { label: "Chart", icon: "bi-bar-chart-line" },
         diagram: { label: "Diagram", icon: "bi-diagram-3" },
-        image: { label: "Image", icon: "bi-image" },
     };
 
     function kind(doc) {
