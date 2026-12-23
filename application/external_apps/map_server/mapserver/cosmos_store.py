@@ -155,5 +155,19 @@ class CosmosMapStore:
     async def list_links(self, scope_key: str) -> List[Dict[str, Any]]:
         return await self._query(self._links, "SELECT * FROM c", [], scope_key)
 
+    async def list_all_maps(self, after_map_id: str, limit: int) -> List[Dict[str, Any]]:
+        top = max(1, min(1000, int(limit)))
+        # No partition key: this is the one query that reads across maps.
+        try:
+            return [
+                _clean(item)
+                async for item in self._maps.query_items(
+                    query=f"SELECT TOP {top} * FROM c WHERE c.type = 'map' AND c.map_id > @after ORDER BY c.map_id ASC",
+                    parameters=[{"name": "@after", "value": after_map_id}],
+                )
+            ]
+        except cosmos_exceptions.CosmosHttpResponseError as exc:
+            raise StoreError(f"Query failed with status {exc.status_code}.") from exc
+
     async def close(self) -> None:
         await self._client.close()

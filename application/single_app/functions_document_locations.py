@@ -10,6 +10,7 @@ import hashlib
 
 from werkzeug.utils import secure_filename
 
+from functions_workspace_artifacts import is_artifact_document
 from config import (
     CLIENTS,
     storage_account_group_documents_container_name,
@@ -71,6 +72,9 @@ def build_current_blob_path(
 
 def get_document_blob_storage_info(document_item, user_id=None, group_id=None, public_workspace_id=None, prefer_archived=False):
     if not document_item:
+        return None, None
+    if is_artifact_document(document_item):
+        # A map has no source file. Without this, its title would name another document's blob.
         return None, None
 
     container_name = document_item.get("blob_container") or _get_blob_container_name(

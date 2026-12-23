@@ -46,6 +46,7 @@ from flask import Blueprint, Flask, jsonify, request
 
 from test_support.app_source import definitions as source_definitions, refusing_module_stub
 from test_support.group_directory_harness import PEOPLE, group_directory_environment, person
+from test_support.workspace_artifacts import workspace_artifact_names
 
 
 GROUP = "group-1"
@@ -124,6 +125,7 @@ def tag_environment():
 
         blueprint = Blueprint("group_tag_writers", __name__)
         namespace = {
+            **workspace_artifact_names(),
             "bp": blueprint,
             "swagger_route": lambda **kwargs: (lambda function: function),
             "get_auth_security": lambda: [{"sessionAuth": []}],

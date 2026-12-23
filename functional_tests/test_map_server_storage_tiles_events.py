@@ -52,7 +52,7 @@ class FakeContainer:
             raise cosmos_exceptions.CosmosResourceNotFoundError(status_code=404, message="Not found")
         return CosmosDict(dict(self.items[(item, partition_key)]), response_headers={})
 
-    def query_items(self, query, parameters, partition_key):
+    def query_items(self, query, parameters, partition_key=None):
         self.queries.append((query, parameters, partition_key))
         results = list(self.query_results)
 
@@ -180,6 +180,14 @@ def test_cosmos_reads_and_queries_are_partitioned_and_parameterized():
     assert links.deletes == [(map_id, "conversation:c1")]
     asyncio.run(store.list_links("group:g1"))
     assert links.queries[-1][2] == "group:g1"
+
+    # The listing for SimpleChat's daily job is the only query that reads across maps, one page at a time.
+    maps.query_results = [{"id": map_id, "map_id": map_id, "type": "map", "_etag": '"e1"', "_rid": "r", "_ts": 1}]
+    listed = asyncio.run(store.list_all_maps("map-0' OR 1=1 --", 5000))
+    assert listed == [{"id": map_id, "map_id": map_id, "type": "map"}] and type(listed[0]) is dict
+    query, parameters, partition_key = maps.queries[-1]
+    assert "SELECT TOP 1000 " in query and "c.type = 'map'" in query and "OR 1=1" not in query
+    assert parameters == [{"name": "@after", "value": "map-0' OR 1=1 --"}] and partition_key is None
     print("  Cosmos reads passed.")
     return True
 

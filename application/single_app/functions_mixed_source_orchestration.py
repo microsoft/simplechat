@@ -8,6 +8,7 @@ import os
 import time
 import uuid
 
+from functions_workspace_artifacts import is_artifact_document
 from content_screening.access import (
     PROVENANCE_FIELD,
     assert_document_available,
@@ -524,6 +525,9 @@ def build_tabular_file_contexts_from_manifest(tabular_sources):
 
 def classify_source_kind(file_name, document_item=None):
     """Classify a resolved source by native capability without reading its content."""
+    if is_artifact_document(document_item):
+        # A map is read through its text summary, whatever its title looks like.
+        return SOURCE_KIND_NARRATIVE
     normalized_file_name = str(file_name or "").strip()
     extension = os.path.splitext(normalized_file_name)[1].lower()
     if extension in TABULAR_SOURCE_EXTENSIONS:

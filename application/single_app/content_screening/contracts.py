@@ -68,6 +68,13 @@ class ScreeningValidationError(ScreeningError, ValueError):
     public_message = "The content screening request is invalid."
 
 
+class DocumentNotAFileError(ScreeningValidationError):
+    """The record is a workspace artifact, such as a map, so it has no source file to read."""
+
+    code = "document_not_a_file"
+    public_message = "This item isn't a file. Open it with View."
+
+
 class ScreeningConfigurationError(ScreeningError):
     code = "screening_configuration_required"
     retryable = False

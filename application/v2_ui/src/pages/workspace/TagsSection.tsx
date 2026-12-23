@@ -449,6 +449,7 @@ function ScopedTagsSection({
             const refreshed = await reload();
             if (!mounted.current) return false;
             if (partial) toast.error(`${title} is incomplete. Review the propagation failures before retrying.`);
+            else if (refreshed && outcome.systemDocumentsKept) toast.info(`${title} confirmed. ${outcome.systemDocumentsKept} ${outcome.systemDocumentsKept === 1 ? 'map keeps' : 'maps keep'} the tag, because SimpleChat uses it to mark maps.`);
             else if (refreshed && outcome.searchSyncPending) toast.info(`${title} confirmed. ${SEARCH_SYNC_PENDING_NOTICE}`);
             else if (refreshed) toast.success(`${title} confirmed.`);
             else toast.error(`${title} was confirmed, but the tag list could not be refreshed. Reload before another change.`);

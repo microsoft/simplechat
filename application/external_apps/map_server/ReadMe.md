@@ -1,7 +1,7 @@
 # SimpleChat Shared Map Server
 
 The shared map server keeps the maps that the Azure Maps action draws when its **Map source** is
-**SimpleChat shared map server**. Each map belongs to one conversation. It persists, grows in phases, keeps every
+**SimpleChat shared map server**. Each map belongs to a person or a group. It persists, grows in phases, keeps every
 version, and the chat shows a change card for each update and a live map panel.
 
 It's a small FastAPI service with a Cosmos DB store, Entra ID app-role authentication and an Azure Maps tile proxy.
@@ -32,6 +32,12 @@ The script builds the image in your registry, registers the map server's API wit
 role for SimpleChat's managed identity, and deploys `deploy/mapServer.bicep`: a container web app on SimpleChat's
 App Service plan, its managed identity, the `mapserver` database in SimpleChat's Cosmos DB account, and Azure Maps
 access for tiles and lookups. The identity needs only **Azure Maps Data Reader**, which covers both.
+
+## Upgrade it
+
+Run the deploy script again, and upgrade the map server before SimpleChat. Version 0.3.0 adds what SimpleChat 1.0.367
+needs to open maps from Documents. With an older map server, maps still work in conversations, and opening one from
+Documents says that the map server needs an update.
 
 ## Turn it on in SimpleChat
 

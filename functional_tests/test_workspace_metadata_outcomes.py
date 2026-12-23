@@ -23,6 +23,7 @@ from azure.cosmos._cosmos_responses import CosmosDict
 
 from test_support.app_source import run_definitions
 from test_support.upload_limits import load_upload_limits
+from test_support.workspace_artifacts import workspace_artifact_names
 from test_m365_cosmos_sdk_contract import cosmos_factory  # noqa: F401
 from test_cosmos_wave5a_document_access_read_switch import (
     FakeCosmosContainer, _load_document_access_index_module, _succeeded_backfill_state,
@@ -89,6 +90,7 @@ def metadata_env(request):
 
     client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=complete)))
     namespace = {
+        **workspace_artifact_names(),
         "is_document_processing_failure": is_document_processing_failure,
         "json": json, "logging": logging, "re": re, "partial": partial,
         "get_settings": lambda: settings, "get_document_metadata": lambda *args, **kwargs: copy.deepcopy(document),

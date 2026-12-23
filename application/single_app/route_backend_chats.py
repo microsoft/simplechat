@@ -733,6 +733,7 @@ from functions_workflow_result_followup import (
 from functions_settings import is_chat_workflow_results_enabled_for_user
 from functions_document_readiness import withhold_unavailable_document_request
 from functions_document_usage import merge_cited_documents_and_record_usage, record_selected_sources
+from functions_map_artifacts import attach_selected_maps
 from functions_simplechat_operations import (
     delete_generated_chat_artifact_for_current_user,
     derive_conversation_title_from_message,
@@ -8035,6 +8036,10 @@ def register_route_backend_chats(bp):
             conversation_item, user_metadata, message_id=user_message_id,
             selected_document_ids=selected_document_ids,
         )
+        attach_selected_maps(
+            conversation_item, user_id, user_metadata, message_id=user_message_id,
+            selected_document_ids=selected_document_ids,
+        )
 
         try:
             document_action_activity_context = {
@@ -10406,6 +10411,7 @@ def register_route_backend_chats(bp):
                     attach_chat_check(user_message_doc, input_check)
                     user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                     record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
+                    attach_selected_maps(conversation_item, user_id, user_metadata, message_id=user_message_id)
 
                     debug_print(f"🔍 Chat API - Read retry user message:")
                     debug_print(f"    thread_id: {user_message_doc.get('metadata', {}).get('thread_info', {}).get('thread_id')}")
@@ -10676,6 +10682,7 @@ def register_route_backend_chats(bp):
                         )
                     )
                 record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
+                attach_selected_maps(conversation_item, user_id, user_metadata, message_id=user_message_id)
 
                 # Log chat activity for real-time tracking
                 try:
@@ -15600,6 +15607,7 @@ def register_route_backend_chats(bp):
                         user_message_id,
                     )
                     record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
+                    attach_selected_maps(conversation_item, user_id, user_metadata, message_id=user_message_id)
                     debug_print(
                         f"[STREAMING] Saved user message {user_message_id} | thread_id={current_user_thread_id} | previous_thread_id={previous_thread_id}"
                     )
