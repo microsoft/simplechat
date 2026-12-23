@@ -31,6 +31,7 @@ from functions_knowledge_graph_settings import (
     is_knowledge_graph_enabled_for_scope,
 )
 from functions_knowledge_graph_store import (
+    EDGE_KIND_RELATIONSHIP,
     build_knowledge_graph_scope_key,
     get_node,
     get_published_graph_key,
@@ -43,8 +44,6 @@ from functions_knowledge_graph_store import (
 # comparison with and without a graph is what should change them.
 SEARCH_MATCHED_ENTITIES = 5
 SEARCH_RELATIONSHIPS_PER_ENTITY = 20
-# An entity's links to its documents are read with its relationships and left out again.
-SEARCH_EDGES_READ = 50
 SEARCH_MAX_REFERENCES = 40
 SEARCH_REFERENCES_PER_ENTITY = 3
 SEARCH_REFERENCES_PER_RELATIONSHIP = 1
@@ -136,16 +135,6 @@ def element_references(element, limit=None):
     return ordered if limit is None else ordered[:limit]
 
 
-def links_entities(edge):
-    """Whether an edge relates two entities, not an entity or document to its document or tag.
-
-    The version build gives an edge the entity type of each end, empty where the end is a
-    document, tag or classification. Such a link says where an entity was read, which its
-    references already do.
-    """
-    return bool(edge.get('source_entity_type') and edge.get('target_entity_type'))
-
-
 def _describe(node):
     return {'id': node['id'], 'name': node.get('name'), 'type': node.get('entity_type') or node.get('node_kind')}
 
@@ -175,9 +164,12 @@ def collect_graph_references(query, query_vector, graph_key):
             continue
         entity_count += 1
         cite(entity, SEARCH_REFERENCES_PER_ENTITY, 'entities', _describe(entity), references)
-        # Heaviest first.
-        edges = query_edges(graph_key, node_id=entity['id'], page_size=SEARCH_EDGES_READ)['items']
-        for edge in list(filter(links_entities, edges))[:SEARCH_RELATIONSHIPS_PER_ENTITY]:
+        # Heaviest first. A link to a document or tag says only where the entity was read, which
+        # its references already do.
+        for edge in query_edges(
+            graph_key, node_id=entity['id'], edge_kind=EDGE_KIND_RELATIONSHIP,
+            page_size=SEARCH_RELATIONSHIPS_PER_ENTITY,
+        )['items']:
             cite(edge, SEARCH_REFERENCES_PER_RELATIONSHIP, 'relationships', {
                 'source': edge['source_node_name'],
                 'type': edge.get('relationship_type'),

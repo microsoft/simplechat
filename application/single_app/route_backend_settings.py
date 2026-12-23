@@ -70,6 +70,7 @@ from functions_cosmos_throughput import (
     set_database_throughput,
 )
 from functions_app_maintenance import get_app_maintenance_status, run_app_maintenance_once
+from functions_knowledge_graph_jobs import queue_entity_index_jobs
 from functions_keyvault_reminders import (
     check_due_key_vault_secret_reminders_once,
     list_key_vault_secret_reminders,
@@ -382,7 +383,7 @@ def run_admin_settings_connection_test(payload):
         return jsonify({'error': str(exc)}), 500
 
 
-# The knowledge graph index is only created on request, so no page checks it by itself.
+# The admin pages check the graph index only while the knowledge graph is turned on.
 SEARCH_INDEX_TYPES = ('user', 'group', 'public', 'graph')
 INVALID_INDEX_TYPE_MESSAGE = 'Invalid indexType. Must be "user", "group", "public", or "graph"'
 
@@ -404,6 +405,25 @@ def _index_configuration_error_response(error):
         "needsReload": error.code == "settings_conflict",
         "needsRecreation": error.code in {"embedding_dimensions_mismatch", "embedding_rebuild_required"},
     }), 409
+
+
+def _queue_graph_reindex(idx_type):
+    """After the graph index is created or gets new fields, have the published graphs put in it.
+
+    The index change is done by then, so a failure here is logged and reported, not raised.
+    """
+    if idx_type != 'graph':
+        return {}
+    try:
+        return {'reindexQueued': queue_entity_index_jobs(
+            get_settings(), requested_by=get_current_user_id(), everything=True,
+        )}
+    except Exception as error:  # noqa: BLE001 - logged; the page then offers to index them
+        log_event(
+            '[KNOWLEDGE_GRAPH] The published graphs could not be queued for the search index.',
+            extra={'error_type': type(error).__name__}, level=logging.ERROR,
+        )
+        return {'reindexQueued': None}
 
 
 def auto_fix_index_fields(
@@ -769,6 +789,7 @@ def register_route_backend_settings(bp):
                                 'fieldsAdded': fix_result.get('added', []),
                                 'indexName': expected['name'],
                                 'settings_etag': fix_result.get('settings_etag'),
+                                **(_queue_graph_reindex(idx_type) if fix_result.get('added') else {}),
                             }), 200
                         elif fix_result.get('code') == 'settings_conflict':
                             return jsonify({
@@ -912,7 +933,7 @@ def register_route_backend_settings(bp):
                 record_embedding_index_schema(updated_index, settings)
 
             added = [f.name for f in new_fields]
-            return jsonify({ 'status': 'success', 'added': added }), 200
+            return jsonify({'status': 'success', 'added': added, **_queue_graph_reindex(idx_type)}), 200
 
         except AIConnectionError as exc:
             return jsonify({'error': exc.public_message, 'code': exc.code, 'needsRecreation': True}), 409
@@ -949,7 +970,10 @@ def register_route_backend_settings(bp):
             # Check if Azure AI Search is configured
             settings = get_settings()
             index_definition = build_embedding_index_schema(index_definition, settings)
-            if not settings.get("azure_ai_search_endpoint"):
+            if not settings.get(
+                "azure_apim_ai_search_endpoint" if settings.get("enable_ai_search_apim")
+                else "azure_ai_search_endpoint"
+            ):
                 return jsonify({
                     'error': 'Azure AI Search not configured. Please configure Azure AI Search endpoint and key in settings.',
                     'needsConfiguration': True
@@ -981,7 +1005,8 @@ def register_route_backend_settings(bp):
                 'status': 'success',
                 'message': f'Successfully created index "{result.name}"',
                 'indexName': result.name,
-                'fieldsCount': len(result.fields)
+                'fieldsCount': len(result.fields),
+                **_queue_graph_reindex(idx_type),
             }), 200
 
         except AIConnectionError as exc:

@@ -55,7 +55,7 @@ SETTINGS = {
     "enable_user_workspace": True, "enable_group_workspaces": True, "enable_public_workspaces": True,
     "enable_knowledge_graph": True, "enable_knowledge_graph_personal": True,
     "enable_knowledge_graph_group": True, "enable_knowledge_graph_public": True,
-    "knowledge_graph_require_workspace_assignment": False,
+    "knowledge_graph_require_workspace_assignment": False, "knowledge_graph_require_user_assignment": False,
 }
 DOCUMENT_QUERY = re.compile(r"SELECT (?P<fields>c\.\w+(?:, c\.\w+)*) FROM c WHERE (?P<where>.+)")
 TEXT = (str, type(None))

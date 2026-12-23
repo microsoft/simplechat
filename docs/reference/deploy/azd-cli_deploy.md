@@ -124,7 +124,7 @@ active cache endpoint or authentication configuration requires a planned cache m
 and is not performed automatically. When no Redis host is output by deployment,
 existing external Redis settings are preserved.
 
-The hook creates missing personal, group, and public Search indexes from the app's
+The hook creates missing personal, group, public, and knowledge graph Search indexes from the app's
 vendored JSON schemas. Existing indexes, including customized schemas and documents,
 are left unchanged. Authorization and service errors stop creation; only a not-found
 response triggers creation. A concurrent creation is accepted only after the index

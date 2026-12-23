@@ -268,7 +268,7 @@ def test_search_uses_app_schemas_and_leaves_existing_indexes_untouched():
     existing = client.indexes["simplechat-user-index"]
     created = MODULE.ensure_search_indexes(client)
     repeated = MODULE.ensure_search_indexes(client)
-    assert created == ["simplechat-group-index", "simplechat-public-index"]
+    assert created == ["simplechat-group-index", "simplechat-public-index", "simplechat-graph-index"]
     assert repeated == []
     assert client.indexes["simplechat-user-index"] is existing
     for index in client.created:
@@ -281,7 +281,9 @@ def test_search_create_race_is_idempotent():
     client = FakeSearch()
     client.race = True
     MODULE.ensure_search_indexes(client)
-    assert set(client.indexes) == {"simplechat-user-index", "simplechat-group-index", "simplechat-public-index"}
+    assert set(client.indexes) == {
+        "simplechat-user-index", "simplechat-group-index", "simplechat-public-index", "simplechat-graph-index",
+    }
 
 
 @pytest.mark.parametrize("status", [401, 403, 429, 500])
@@ -393,7 +395,9 @@ def test_real_postconfig_entrypoint_writes_once_and_initializes_search(monkeypat
     assert world.cosmos.document["redis_service_type"] == "azure_managed_redis"
     assert world.cosmos.document["redis_url"] == "cache.redis.azure.net"
     assert json.loads(world.redis.raw)["document"] == world.cosmos.document
-    assert set(search.indexes) == {"simplechat-user-index", "simplechat-group-index", "simplechat-public-index"}
+    assert set(search.indexes) == {
+        "simplechat-user-index", "simplechat-group-index", "simplechat-public-index", "simplechat-graph-index",
+    }
     cosmos.close.assert_called_once()
 
 

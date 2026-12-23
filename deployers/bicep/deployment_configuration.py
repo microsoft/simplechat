@@ -186,7 +186,7 @@ def persist_settings(container, original, desired, credential, guarded_fields=()
 def ensure_search_indexes(client, schemas_directory=None):
     schemas_directory = schemas_directory or APP_DIRECTORY / "static" / "json"
     created = []
-    for kind in ("user", "group", "public"):
+    for kind in ("user", "group", "public", "graph"):
         schema = json.loads((schemas_directory / f"ai_search-index-{kind}.json").read_text(encoding="utf-8"))
         name = schema["name"]
         try:

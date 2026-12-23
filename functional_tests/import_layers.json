@@ -789,6 +789,7 @@
     "route_backend_group_settings": "routes",
     "route_backend_knowledge_graph": "routes",
     "route_backend_groups": "routes",
+    "route_backend_knowledge_graph_index": "routes",
     "route_backend_knowledge_graph_measure": "routes",
     "route_backend_m365": "routes",
     "route_backend_model_ca_bundles": "routes",

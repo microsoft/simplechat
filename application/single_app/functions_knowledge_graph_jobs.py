@@ -37,7 +37,7 @@ from functions_document_status import is_document_processing_complete
 from functions_embedding_compatibility import active_embedding_profile, read_embedding_settings
 from functions_embeddings import EmbeddingVector
 from functions_group_document_policy import group_document_approval_pending
-from functions_knowledge_graph_build import GraphDraft
+from functions_knowledge_graph_build import GraphDraft, entity_embedding_text
 from functions_knowledge_graph_extraction import (
     CODE_CALL_FAILED,
     CODE_NO_TEXT,
@@ -81,12 +81,16 @@ from functions_knowledge_graph_store import (
     JOB_BUILD_VERSION,
     JOB_EXTRACT_SOURCE,
     JOB_FAILED,
+    JOB_INDEX_VERSION,
     JOB_SUCCEEDED,
     KnowledgeGraphJobLostError,
+    KnowledgeGraphVersionError,
     build_knowledge_graph_scope_key,
     claim_graph_job,
+    count_unfinished_graph_jobs,
     create_proposed_ontology,
     create_version,
+    delete_graph_index_entries,
     delete_graph_job,
     delete_source_extractions,
     delete_version,
@@ -98,7 +102,9 @@ from functions_knowledge_graph_store import (
     has_unfinished_source_jobs,
     index_graph_entities,
     list_due_graph_jobs,
+    list_entity_index_nodes,
     list_entity_nodes,
+    list_published_versions,
     list_source_jobs,
     list_versions,
     publish_version,
@@ -112,6 +118,11 @@ from functions_knowledge_graph_store import (
 )
 from functions_settings import get_settings
 from model_catalog_runtime import catalog_scope
+from utils_cache import (
+    invalidate_group_search_cache,
+    invalidate_personal_search_cache,
+    invalidate_public_workspace_search_cache,
+)
 
 
 CONCURRENT_JOBS = 3
@@ -132,12 +143,14 @@ OUTCOME_EXTRACTED = "extracted"
 OUTCOME_NOT_INCLUDED = "not_included"
 
 FAILED_MESSAGE = "This file could not be read for the knowledge graph. It will be tried again when the file changes."
+INDEX_FAILED_MESSAGE = "This workspace's graph could not be added to the search index."
 INTERRUPTED_MESSAGE = "Reading this file for the knowledge graph was interrupted too many times."
 
 RECONCILED_SETTINGS = (
     "enable_knowledge_graph", "enable_knowledge_graph_personal", "enable_knowledge_graph_group",
     "enable_knowledge_graph_public", "knowledge_graph_require_workspace_assignment",
     "knowledge_graph_allowed_group_ids", "knowledge_graph_allowed_public_workspace_ids",
+    "knowledge_graph_require_user_assignment", "knowledge_graph_allowed_user_ids",
     "knowledge_graph_extraction_model", "knowledge_graph_extraction_model_selection",
     "enable_multi_model_endpoints",
 )
@@ -441,10 +454,12 @@ def _collect_sources(scope, job, documents, draft, lease):
     return failed
 
 
-def _embed_entities(scope, draft, keys, files, lease):
-    """Return ``(profile, vectors)``, one row per key, embedding only text not seen at the last build."""
+def _embed_entities(scope, texts, files, lease, *, keep=True):
+    """Return ``(profile, vectors)``, one row per text, embedding only text not seen at the last build.
+
+    ``keep`` stores the vectors for the next build, in place of those of the last one.
+    """
     profile = active_embedding_profile(read_embedding_settings())
-    texts = [draft.embedding_text(key) for key in keys]
     hashes = [hashlib.sha256(text.encode("utf-8")).hexdigest() for text in texts]
     known = {}
     if files is not None:
@@ -456,7 +471,7 @@ def _embed_entities(scope, draft, keys, files, lease):
                 extra={"error_type": type(error).__name__}, level=logging.WARNING,
             )
     # 32-bit rows: as Python lists the vectors of a large graph would take many times the memory.
-    vectors = numpy.empty((len(keys), profile.dimensions), dtype=numpy.float32)
+    vectors = numpy.empty((len(texts), profile.dimensions), dtype=numpy.float32)
     new = []
     for row, text_hash in enumerate(hashes):
         if text_hash in known:
@@ -478,7 +493,7 @@ def _embed_entities(scope, draft, keys, files, lease):
             workspace_type=scope.type, additional_context={"source": "knowledge_graph", "step": "embed_entities"},
             **scope.workspace_arguments,
         )
-    if files is not None and new:
+    if keep and files is not None and new:
         try:
             files.save_embeddings(scope.key, profile.profile_id, hashes, vectors)
         except (AzureError, OSError) as error:
@@ -530,7 +545,7 @@ def _index_entities(graph_key, nodes, entity_keys, rows, profile, vectors, lease
             lease.keep()
     except ResourceNotFoundError:
         log_event(
-            "[KNOWLEDGE_GRAPH] The graph search index does not exist. The version is published without it.",
+            "[KNOWLEDGE_GRAPH] The graph search index does not exist. The version cannot be searched yet.",
             level=logging.WARNING,
         )
         return False
@@ -609,7 +624,9 @@ def _run_build_version(job, scope, settings, lease):
         files = get_knowledge_graph_files(settings)
         draft.carry_forward(list_entity_nodes(published_key))
         keys = draft.ordered_keys()
-        profile, vectors = _embed_entities(scope, draft, keys, files, lease) if keys else (None, None)
+        profile, vectors = _embed_entities(
+            scope, [draft.embedding_text(key) for key in keys], files, lease,
+        ) if keys else (None, None)
         usage = _merge_entities(scope, draft, keys, vectors, settings, lease) if keys else empty_token_usage()
 
         nodes, edges, entity_keys = draft.build()
@@ -661,6 +678,46 @@ def _run_build_version(job, scope, settings, lease):
     return {"outcome": "published", "version": version}
 
 
+_SEARCH_CACHE_RESETS = {
+    "personal": invalidate_personal_search_cache, "group": invalidate_group_search_cache,
+    "public": invalidate_public_workspace_search_cache,
+}
+
+
+def _run_index_version(job, scope, settings, lease):
+    """Put the published version in the entity index, for one that was built without it.
+
+    Entry ids follow from the version and the node, so running this again changes nothing.
+    """
+    graph_key = get_published_graph_key(scope.key)
+    nodes = list_entity_index_nodes(graph_key)
+    if graph_key is None:
+        return {"outcome": "nothing_to_index"}
+    profile = vectors = None
+    if nodes:
+        # Not kept: the build's own vectors also hold entities that were merged away.
+        profile, vectors = _embed_entities(
+            scope, [
+                entity_embedding_text(node["name"], node["entity_type"], node.get("description") or "")
+                for node in nodes
+            ], get_knowledge_graph_files(settings), lease, keep=False,
+        )
+    if not _index_entities(
+        graph_key, nodes, {node["id"]: node["id"] for node in nodes},
+        {node["id"]: row for row, node in enumerate(nodes)}, profile, vectors, lease,
+    ):
+        return {"outcome": "index_missing"}
+    try:
+        record_version_details(graph_key, entity_index_ready=True)
+    except KnowledgeGraphVersionError:
+        # A newer version was published and this one removed while it was being indexed.
+        delete_graph_index_entries(graph_key, [node["id"] for node in nodes])
+        return {"outcome": "superseded"}
+    # A search kept from before found nothing in this version, which has the same number now.
+    _SEARCH_CACHE_RESETS[scope.type](scope.id)
+    return {"outcome": "indexed"}
+
+
 # ---------------------------------------------------------------------------
 # Running jobs
 # ---------------------------------------------------------------------------
@@ -669,6 +726,7 @@ _RUNNERS = {
     JOB_EXTRACT_SOURCE: _run_extract_source,
     JOB_BACKFILL_SCOPE: _run_backfill_scope,
     JOB_BUILD_VERSION: _run_build_version,
+    JOB_INDEX_VERSION: _run_index_version,
 }
 _ACTIVITY_TYPES = {
     JOB_EXTRACT_SOURCE: "knowledge_graph_extraction", JOB_BUILD_VERSION: "knowledge_graph_version_build",
@@ -683,7 +741,9 @@ def _is_worth_retrying(error):
 
 def _record_failure(job, scope, error):
     message = str(error) if isinstance(error, KnowledgeGraphExtractionError) else FAILED_MESSAGE
-    if job["attempts"] > MAX_ATTEMPTS:
+    if job["job_type"] == JOB_INDEX_VERSION:
+        message = INDEX_FAILED_MESSAGE
+    elif job["attempts"] > MAX_ATTEMPTS:
         message = INTERRUPTED_MESSAGE
     retry_in = None
     if job["attempts"] < MAX_ATTEMPTS and _is_worth_retrying(error):
@@ -773,9 +833,13 @@ def _clean_up_after_lost_job(job, scope):
 
 
 def claim_due_jobs(limit):
-    """Claim up to ``limit`` jobs: documents first, then builds that have nothing left to wait for."""
+    """Claim up to ``limit`` jobs: documents first, then builds that have nothing left to wait for.
+
+    Indexing a finished graph goes ahead of both. It is short, and until it is done search
+    finds nothing in that graph.
+    """
     claimed = []
-    for job_type in (JOB_BACKFILL_SCOPE, JOB_EXTRACT_SOURCE):
+    for job_type in (JOB_INDEX_VERSION, JOB_BACKFILL_SCOPE, JOB_EXTRACT_SOURCE):
         if len(claimed) < limit:
             for job in list_due_graph_jobs(job_type, limit - len(claimed)):
                 claimed.append(claim_graph_job(job, JOB_LEASE_SECONDS))
@@ -831,6 +895,47 @@ def reconcile_changed_settings(settings):
 
 
 # ---------------------------------------------------------------------------
+# The entity index, for administrators
+# ---------------------------------------------------------------------------
+
+def _published_versions_in_use(settings):
+    """The published version of every workspace whose graph is on now."""
+    turned_on = {
+        build_knowledge_graph_scope_key(scope_type, scope_id)
+        for scope_type, scope_id in _scopes_turned_on_by_owners()
+        if is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings)
+    }
+    return [version for version in list_published_versions() if version["scope_key"] in turned_on]
+
+
+def get_entity_index_progress(settings):
+    """Return ``{published, waiting, jobs}``: graphs in use, those not searchable yet, and unfinished jobs."""
+    versions = _published_versions_in_use(settings)
+    return {
+        "published": len(versions),
+        "waiting": sum(not version["entity_index_ready"] for version in versions),
+        "jobs": count_unfinished_graph_jobs(JOB_INDEX_VERSION),
+    }
+
+
+def queue_entity_index_jobs(settings, *, requested_by=None, everything=False):
+    """Queue a job for every graph that is not searchable yet and return how many.
+
+    ``everything`` also takes the graphs recorded as indexed, for an index that was created
+    again or was given new fields and holds nothing of theirs.
+    """
+    versions = [
+        version for version in _published_versions_in_use(settings)
+        if everything or not version["entity_index_ready"]
+    ]
+    for version in versions:
+        if version["entity_index_ready"]:
+            record_version_details(version["graph_key"], entity_index_ready=False)
+        queue_graph_job(version["scope_key"], JOB_INDEX_VERSION, requested_by=requested_by)
+    return len(versions)
+
+
+# ---------------------------------------------------------------------------
 # The loop's side
 # ---------------------------------------------------------------------------
 
@@ -868,4 +973,7 @@ class KnowledgeGraphWorker:
             run_graph_job(job)
 
 
-__all__ = ["KnowledgeGraphWorker", "claim_due_jobs", "reconcile_changed_settings", "run_graph_job"]
+__all__ = [
+    "KnowledgeGraphWorker", "claim_due_jobs", "get_entity_index_progress", "queue_entity_index_jobs",
+    "reconcile_changed_settings", "run_graph_job",
+]

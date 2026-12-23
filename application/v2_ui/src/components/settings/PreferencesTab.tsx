@@ -505,6 +505,19 @@ export function PreferencesTab() {
                         />
                     </SettingsCard>
                 )}
+                {!enabled('enable_knowledge_graph_personal') && settings.knowledge_graph_enabled === true && (
+                    <SettingsCard
+                        title="Knowledge graph"
+                        Icon={Share2}
+                        description="You turned on a knowledge graph for your personal workspace, but an administrator doesn't allow it for you at the moment. It isn't used or updated. Your choice is kept, and the graph comes back if an administrator allows it again."
+                    >
+                        <Toggle
+                            checked
+                            onChange={() => update({ knowledge_graph_enabled: false })}
+                            label="Keep my choice for when it is allowed again"
+                        />
+                    </SettingsCard>
+                )}
             </SettingsGroup>
 
             <SettingsGroup

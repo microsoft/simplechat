@@ -30,7 +30,7 @@
                             <label class="form-check-label ms-2" for="enable_knowledge_graph_personal">
                                 Personal Workspaces
                             </label>
-                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Each user may turn on a knowledge graph for their own workspace."></i>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Users may turn on a knowledge graph for their own workspace. Only the users you assign can, unless you turn that limit off."></i>
                         </div>
                         <div class="form-group form-check form-switch mb-3">
                             <input type="checkbox"
@@ -65,22 +65,47 @@
                             </label>
                             <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="When on, only the workspaces assigned below may use the knowledge graph. With nothing assigned, no group or public workspace can."></i>
                         </div>
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-knowledge-graph-requires="enable_knowledge_graph_group knowledge_graph_require_workspace_assignment">
                             <button type="button" class="btn btn-sm btn-outline-primary" id="manage-knowledge-graph-group-btn" data-bs-toggle="modal" data-bs-target="#knowledgeGraphGroupAssignmentModal">
                                 <i class="bi bi-people me-1"></i>Manage Groups
                             </button>
                             <span class="text-muted small" id="knowledge-graph-group-assignment-summary">No groups assigned.</span>
                         </div>
                         <textarea class="d-none" id="knowledge_graph_allowed_group_ids" name="knowledge_graph_allowed_group_ids">{{ settings.knowledge_graph_allowed_group_ids|default([], true)|tojson }}</textarea>
-                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-knowledge-graph-requires="enable_knowledge_graph_public knowledge_graph_require_workspace_assignment">
                             <button type="button" class="btn btn-sm btn-outline-primary" id="manage-knowledge-graph-public-workspace-btn" data-bs-toggle="modal" data-bs-target="#knowledgeGraphPublicWorkspaceAssignmentModal">
                                 <i class="bi bi-globe me-1"></i>Manage Public Workspaces
                             </button>
                             <span class="text-muted small" id="knowledge-graph-public-workspace-assignment-summary">No public workspaces assigned.</span>
                         </div>
                         <textarea class="d-none" id="knowledge_graph_allowed_public_workspace_ids" name="knowledge_graph_allowed_public_workspace_ids">{{ settings.knowledge_graph_allowed_public_workspace_ids|default([], true)|tojson }}</textarea>
+                        <div class="form-group form-check form-switch mb-2" data-knowledge-graph-requires="enable_knowledge_graph_personal">
+                            <input type="checkbox"
+                                class="form-check-input"
+                                id="knowledge_graph_require_user_assignment"
+                                name="knowledge_graph_require_user_assignment"
+                                {% if settings.knowledge_graph_require_user_assignment|default(true) %}checked{% endif %}>
+                            <label class="form-check-label ms-2" for="knowledge_graph_require_user_assignment">
+                                Only Assigned Users
+                            </label>
+                            <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="When on, only the users assigned below may have a personal knowledge graph. With nobody assigned, no user can."></i>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2" data-knowledge-graph-requires="enable_knowledge_graph_personal knowledge_graph_require_user_assignment">
+                            <button type="button" class="btn btn-sm btn-outline-primary" id="manage-knowledge-graph-user-btn" data-bs-toggle="modal" data-bs-target="#knowledgeGraphUserAssignmentModal">
+                                <i class="bi bi-person me-1"></i>Manage Users
+                            </button>
+                            <span class="text-muted small" id="knowledge-graph-user-assignment-summary">No users assigned.</span>
+                        </div>
+                        <textarea class="d-none" id="knowledge_graph_allowed_user_ids" name="knowledge_graph_allowed_user_ids">{{ settings.knowledge_graph_allowed_user_ids|default([], true)|tojson }}</textarea>
                         <hr>
                         <h6>Building the graph</h6>
+                        <div class="mb-3" id="knowledge-graph-index">
+                            <div class="form-label">Search Index</div>
+                            <div class="alert alert-secondary py-2 mb-2" id="knowledge-graph-index-status" role="status">{% if settings.enable_knowledge_graph %}Checking the search index...{% else %}Save with the knowledge graph turned on, and the search index is checked.{% endif %}</div>
+                            <a href="#index-warning-graph" class="btn btn-sm btn-outline-primary d-none" id="knowledge-graph-index-link">Go to the Knowledge Graph Index Message</a>
+                            <button type="button" class="btn btn-sm btn-outline-primary d-none" id="knowledge-graph-index-reindex-btn">Index Them Now</button>
+                            <div class="form-text">The search index that lets search and answers find what is in a graph. It is created and updated with the other search indexes, at the top of this page.</div>
+                        </div>
                         <div class="mb-3">
                             <label for="knowledge_graph_extraction_model" class="form-label">Extraction Model</label>
                             <select class="form-select" id="knowledge_graph_extraction_model" name="knowledge_graph_extraction_model">
@@ -136,6 +161,54 @@
                                         <tbody id="knowledge-graph-group-assignment-body">
                                             <tr>
                                                 <td colspan="3" class="text-center text-muted py-3">Search for groups to assign.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Done</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal fade" id="knowledgeGraphUserAssignmentModal" tabindex="-1" aria-labelledby="knowledgeGraphUserAssignmentModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <div>
+                                    <h5 class="modal-title mb-0" id="knowledgeGraphUserAssignmentModalLabel">Knowledge Graph User Assignments</h5>
+                                    <small class="text-muted">Choose which users may have a personal knowledge graph.</small>
+                                </div>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row g-2 align-items-end mb-3">
+                                    <div class="col">
+                                        <label for="knowledge-graph-user-assignment-search" class="form-label">Search Users</label>
+                                        <input type="search" class="form-control" id="knowledge-graph-user-assignment-search" placeholder="Search by name or email" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true">
+                                    </div>
+                                    <div class="col-auto">
+                                        <button type="button" class="btn btn-outline-primary" id="knowledge-graph-user-assignment-search-btn">
+                                            <i class="bi bi-search me-1"></i>Search
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="alert alert-danger d-none" id="knowledge-graph-user-assignment-error"></div>
+                                <div class="small text-muted mb-2" id="knowledge-graph-user-assignment-status">Enter at least 2 characters to search.</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">User</th>
+                                                <th scope="col">Email</th>
+                                                <th scope="col" class="text-end">Assignment</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="knowledge-graph-user-assignment-body">
+                                            <tr>
+                                                <td colspan="3" class="text-center text-muted py-3">Search for users to assign.</td>
                                             </tr>
                                         </tbody>
                                     </table>

@@ -58,6 +58,10 @@ GROUPS = {
         lambda row, params: row["source_node_id"] in params["@ids"] or row["target_node_id"] in params["@ids"],
     "EXISTS(SELECT VALUE d FROM d IN c.source_document_ids WHERE NOT ARRAY_CONTAINS(@denied, d))":
         lambda row, params: any(d not in params["@denied"] for d in row["source_document_ids"]),
+    "(c.source_entity_type != '' AND c.target_entity_type != '')":
+        lambda row, params: row["source_entity_type"] != "" and row["target_entity_type"] != "",
+    "(c.source_entity_type = '' OR c.target_entity_type = '')":
+        lambda row, params: row["source_entity_type"] == "" or row["target_entity_type"] == "",
     "ARRAY_CONTAINS(@ids, c.id)": lambda row, params: row["id"] in params["@ids"],
 }
 
@@ -432,6 +436,49 @@ def test_neighborhood_keeps_the_most_connected_nodes(world):
     exact = store.get_neighborhood(key, "hub", limit=6)
     assert len(exact["nodes"]) == 6 and exact["truncated"] is False
     assert store.get_neighborhood(key, "hub", limit=1)["truncated"] is True
+
+
+def linked_graph():
+    """An entity with 30 documents and 2 other entities, one of them two steps away."""
+    related = {"target_entity_type": "person"}
+    return build([
+        node("a", degree=31), node("b", degree=2), node("c", degree=1),
+        *(node(f"doc{n}", node_kind="document", entity_type=None, degree=9) for n in range(30)),
+        edge("a", "b", 3, **related), edge("b", "c", 2, **related),
+        *(edge("a", f"doc{n}", 9, relationship_type="mentioned_in") for n in range(30)),
+    ])["id"]
+
+
+def test_edges_are_read_by_kind(world):
+    key = linked_graph()
+    found = store.query_edges(key, node_id="a", edge_kind=store.EDGE_KIND_RELATIONSHIP)
+    assert ([item["id"] for item in found["items"]], found["total"]) == (["a-b"], 1)
+    links = store.query_edges(key, node_id="a", edge_kind=store.EDGE_KIND_LINK, page_size=5)
+    assert links["total"] == 30 and {item["relationship_type"] for item in links["items"]} == {"mentioned_in"}
+    assert store.query_edges(key, node_id="a")["total"] == 31, "Without a kind every edge is read."
+    both = store.query_edges(key, edge_kind=store.EDGE_KIND_LINK, relationship_type="knows")
+    assert both["total"] == 0, "The kind and the type both apply."
+    with pytest.raises(ValueError):
+        store.query_edges(key, edge_kind="documents")
+
+
+def test_neighborhood_of_one_kind_is_not_crowded_out_by_the_other(world):
+    key = linked_graph()
+    everything = store.get_neighborhood(key, "a", depth=2, limit=5)
+    assert everything["truncated"] and "b" not in {item["id"] for item in everything["nodes"]}
+    entities = store.get_neighborhood(key, "a", depth=2, limit=5, edge_kind=store.EDGE_KIND_RELATIONSHIP)
+    assert [item["id"] for item in entities["nodes"]] == ["a", "b", "c"]
+    assert {item["id"] for item in entities["edges"]} == {"a-b", "b-c"}
+    assert entities["truncated"] is False, "Only edges of the asked kind count towards the limit."
+    links = store.get_neighborhood(key, "b", depth=2, edge_kind=store.EDGE_KIND_LINK)
+    assert [item["id"] for item in links["nodes"]] == ["b"] and not links["edges"]
+    with pytest.raises(ValueError):
+        store.get_neighborhood(key, "a", edge_kind="")
+    typed = store.get_neighborhood(key, "a", depth=2, limit=5, relationship_type="knows")
+    assert ([item["id"] for item in typed["nodes"]], typed["truncated"]) == (["a", "b", "c"], False)
+    assert store.get_neighborhood(key, "a", limit=5, relationship_type="mentioned_in")["truncated"] is True
+    denied = store.get_neighborhood(key, "a", edge_kind=store.EDGE_KIND_RELATIONSHIP, denied_document_ids=["d1"])
+    assert denied["center_node_id"] is None
 
 
 def test_reads_leave_out_elements_of_denied_documents(world):

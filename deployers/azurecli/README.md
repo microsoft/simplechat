@@ -532,7 +532,7 @@ After deployment, you should still complete the manual steps described in [deplo
 - App Service authentication provider setup
 - Entra admin consent for Graph permissions
 - Azure OpenAI model deployment review or existing-endpoint configuration
-- Azure AI Search index deployment
+- Azure AI Search index deployment. The knowledge graph index is needed only when you turn that feature on; Admin Settings then offers to create it, as for the other indexes
 - App settings review in the web UI
 - Security group membership assignment, if used
 

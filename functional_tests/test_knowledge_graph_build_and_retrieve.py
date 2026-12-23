@@ -2,13 +2,14 @@
 # test_knowledge_graph_build_and_retrieve.py
 """
 Functional test for retrieval over a knowledge graph the job system built.
-Version: 1.0.363
+Version: 1.0.373
 Implemented in: 1.0.363
 
 This test ensures that a graph extracted, merged, indexed and published by the real job system is
 what the search merge and the graph query expect: chunk references, the names and types on
 relationships, links to documents and tags, and the published version. It also covers documents that
-become unreadable after the build, and a version published without the entity index.
+become unreadable after the build, a version published without the entity index and indexed later, and
+entities whose documents alone would fill the limit of a graph walk.
 
 The jobs, store, read module, search merge and graph query are the real ones. Cosmos DB, AI Search,
 Blob storage and the model are stand-ins.
@@ -29,6 +30,7 @@ for entry in (ROOT / 'functional_tests', ROOT / 'application' / 'single_app'):
 import functions_document_revisions
 import functions_group
 import functions_knowledge_graph_findings
+import functions_knowledge_graph_jobs as jobs
 import functions_knowledge_graph_query
 import functions_knowledge_graph_reads as reads
 import functions_knowledge_graph_retrieval
@@ -168,6 +170,52 @@ def test_an_entity_of_many_documents_keeps_its_relationships(built):
     assert shown == {'works_for', 'owns'}
 
 
+def crowded(built):
+    """Contoso is in 14 documents, more than the walk limit the tests set."""
+    for number in range(12):
+        built.upload(f'm{number}', 'Contoso | Company | Maker')
+    upload_supply_chain(built)
+    return built.publish()
+
+
+def test_links_to_documents_do_not_use_up_the_walk(built, monkeypatch):
+    case = crowded(built)
+    monkeypatch.setattr(case.query, 'WALK_NODES', 5)
+    near = ask(case, 'neighborhood', entity='Contoso', depth=2)
+    assert names(near['entities']) == ['Ada', 'Contoso', 'Fabrikam'] and not near['has_more']
+    owned = ask(case, 'neighborhood', entity='Contoso', relationship_type='owns')
+    assert names(owned['entities']) == ['Contoso', 'Fabrikam'] and not owned['has_more']
+    path = ask(case, 'path', from_entity='Ada', to_entity='Fabrikam')
+    assert [step['type'] for step in path['paths'][0]['steps']] == ['works_for', 'owns'] and path['findings'] == []
+    assert not ask(case, 'list_relationships')['has_more']
+
+
+def test_an_answer_that_reaches_the_limit_says_so(built, monkeypatch):
+    case = crowded(built)
+    monkeypatch.setattr(case.query, 'WALK_NODES', 5)
+    documents = ask(case, 'neighborhood', entity='Contoso', relationship_type='mentioned_in')
+    assert documents['has_more'], 'Contoso has 14 documents and 5 nodes may be walked.'
+
+    monkeypatch.setattr(case.query, 'WALK_NODES', 2)
+    assert ask(case, 'neighborhood', entity='Contoso')['has_more']
+    finding, = ask(case, 'path', from_entity='Grace', to_entity='Fabrikam')['findings']
+    assert (finding['type'], finding['search_complete']) == ('no_path_found', False)
+
+
+def test_a_path_through_documents_says_whether_relationships_were_all_looked_at(built, monkeypatch):
+    built.upload('d1', 'Ada | Person | A\nBen | Person | B\nCy | Person | C\nDee | Person | D\n'
+                 'Ada > works_for > Cy\nAda > works_for > Dee')
+    case = built.publish()
+    finding, = ask(case, 'path', from_entity='Ada', to_entity='Ben')['findings']
+    assert (finding['type'], finding['search_complete']) == ('connected_only_through_documents', True)
+    around = case.query.get_neighborhood
+    monkeypatch.setattr(case.query, 'get_neighborhood', lambda *args, **kwargs: around(
+        *args, **{**kwargs, 'limit': 2 if kwargs['edge_kind'] else kwargs['limit']},
+    ))
+    finding, = ask(case, 'path', from_entity='Ada', to_entity='Ben')['findings']
+    assert (finding['type'], finding['search_complete']) == ('connected_only_through_documents', False)
+
+
 def test_a_document_removed_after_the_build_takes_its_elements_along(built):
     upload_supply_chain(built)
     case = built.publish()
@@ -199,6 +247,17 @@ def test_without_the_entity_index_search_goes_on_and_exact_names_answer(built):
     assert names(ask(case, 'neighborhood', entity='Contoso')['entities']) == ['Ada', 'Contoso', 'Fabrikam']
     answer = ask(case, 'neighborhood', entity='the maker')
     assert finding_types(answer) == ['similar_names_unavailable', 'entity_not_found']
+
+    # An administrator creates the index, and the same version is put in it.
+    built.world.index.error = None
+    built.world.owners['group'].turned_on = ['g-1']
+    assert jobs.get_entity_index_progress(built.world.settings)['waiting'] == 1
+    assert jobs.queue_entity_index_jobs(built.world.settings) == 1
+    built.world.run()
+    with case.findings.graph_search_report() as findings:
+        case.search.hybrid_search('Contoso', 'reader', **GROUP)
+    assert [(item['status'], item['graph_version']) for item in findings] == [('merged', 1)]
+    assert built.world.cache_resets == [('group', 'g-1')], 'The result kept without the graph is not used again.'
 
 
 if __name__ == '__main__':

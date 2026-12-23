@@ -37,6 +37,9 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { AdminModal } from '../components/admin/AdminModal';
 import { AdminMarkdown } from '../components/admin/AdminMarkdown';
 import { AppRoleRoster } from '../components/admin/AppRoleRoster';
+import { KnowledgeGraphIndexPanel } from '../components/admin/KnowledgeGraphIndexPanel';
+import { SearchIndexesPanel } from '../components/admin/SearchIndexesPanel';
+import { UserAssignmentField } from '../components/admin/UserAssignmentField';
 import { AssignmentPicker } from '../components/admin/AssignmentPicker';
 import { BrandingImageField } from '../components/admin/BrandingImageField';
 import { ChatDefaultModel } from '../components/admin/ChatDefaultModel';
@@ -1174,6 +1177,9 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
     );
 
     /** Read another field's current value, preferring an unsaved edit. */
+    // Counts index changes made in one section, so another that shows an index's state rereads it.
+    const [indexChanges, setIndexChanges] = useState(0);
+
     const readSibling = (key: string, fallback = '') =>
         asString(readFieldValue(READ_ONLY_REF(key), settings, draft), fallback);
 
@@ -1488,6 +1494,19 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                     storedValue={readStoredFieldValue(field, settings)}
                     error={error}
                     warning={warning}
+                    disabled={saving}
+                    onChange={(next) => field.key && setValue(field.key, next)}
+                />
+            );
+        }
+
+        if (field.type === 'id_list' && field.id_kind === 'user') {
+            return (
+                <UserAssignmentField
+                    key={key}
+                    field={field}
+                    value={value}
+                    error={error}
                     disabled={saving}
                     onChange={(next) => field.key && setValue(field.key, next)}
                 />
@@ -1892,6 +1911,17 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                         <UserAgreementPreview
                             key={key}
                             text={readSibling('user_agreement_text')}
+                        />
+                    );
+                case 'knowledge-graph-index':
+                    return <KnowledgeGraphIndexPanel key={key} field={field} indexChanges={indexChanges} onNavigate={goToSection} />;
+                case 'search-indexes':
+                    return (
+                        <SearchIndexesPanel
+                            key={key}
+                            field={field}
+                            includeGraph={settings.enable_knowledge_graph === true}
+                            onChanged={() => setIndexChanges((count) => count + 1)}
                         />
                     );
                 case 'enhanced-citations-storage-test':

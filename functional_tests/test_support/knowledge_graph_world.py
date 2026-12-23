@@ -42,6 +42,22 @@ UNFINISHED_JOBS = (
     "ARRAY_CONTAINS(@job_types, c.job_type) AND ARRAY_CONTAINS(@statuses, c.status)"
 )
 OLDER_EXTRACTIONS = "SELECT VALUE c.id FROM c WHERE c.source_revision != @revision"
+INDEX_NODES = (
+    "SELECT c.id, c.name, c.entity_type, c.description FROM c "
+    "WHERE c.item_type = 'node' AND c.node_kind = 'entity'"
+)
+PUBLISHED_STATES = (
+    "SELECT c.scope_key, c.published_version FROM c "
+    "WHERE c.item_type = 'workspace_state' AND c.published_version > 0"
+)
+PUBLISHED_VERSIONS = (
+    "SELECT c.id, c.scope_key, c.version, c.entity_index_ready FROM c "
+    "WHERE c.item_type = 'version' AND c.status = 'published'"
+)
+JOB_COUNT = (
+    "SELECT VALUE COUNT(1) FROM c WHERE c.item_type = 'job' AND c.job_type = @job_type AND "
+    "(c.status = 'queued' OR c.status = 'running')"
+)
 ENTITY_NODES = (
     "SELECT c.id, c.name, c.entity_type, c.aliases, c.attributes FROM c "
     "WHERE c.item_type = 'node' AND c.node_kind = 'entity'"
@@ -72,13 +88,36 @@ class JobGraphContainer(GraphContainer):
             )]
         elif query == OLDER_EXTRACTIONS:
             answer = [row["id"] for row in rows if row["source_revision"] != params["@revision"]]
+        elif query == INDEX_NODES:
+            answer = [
+                {name: row.get(name) for name in ("id", "name", "entity_type", "description")}
+                for row in rows if row["item_type"] == "node" and row["node_kind"] == "entity"
+            ]
+        elif query == PUBLISHED_STATES:
+            assert enable_cross_partition_query
+            answer = [
+                {name: row[name] for name in ("scope_key", "published_version")} for row in rows
+                if row["item_type"] == "workspace_state" and (row["published_version"] or 0) > 0
+            ]
+        elif query == PUBLISHED_VERSIONS:
+            assert enable_cross_partition_query
+            answer = [
+                {name: row[name] for name in ("id", "scope_key", "version", "entity_index_ready") if name in row}
+                for row in rows if row["item_type"] == "version" and row["status"] == "published"
+            ]
+        elif query == JOB_COUNT:
+            assert enable_cross_partition_query
+            answer = [sum(
+                row["item_type"] == "job" and row["job_type"] == params["@job_type"]
+                and row["status"] in ("queued", "running") for row in rows
+            )]
         elif query == ENTITY_NODES:
             answer = [
                 {name: row.get(name) for name in ("id", "name", "entity_type", "aliases", "attributes")}
                 for row in rows if row["item_type"] == "node" and row["node_kind"] == "entity"
             ]
         else:
-            assert not enable_cross_partition_query, "Only looking for due jobs reads every workspace."
+            assert not enable_cross_partition_query, "Only the job loop and the index status read every workspace."
             return super().query_items(query, parameters, partition_key)
         assert_cosmos_query_supported(query)
         return iter(answer)
@@ -262,6 +301,11 @@ class World:
         monkeypatch.setattr(jobs, "GROUP_RETRY_WAIT_SECONDS", 0)
         monkeypatch.setattr(jobs, "log_token_usage", lambda **fields: self.tokens.append(fields))
         monkeypatch.setattr(jobs, "log_knowledge_graph_activity", lambda *fields: self.activity.append(fields))
+        self.cache_resets = []
+        monkeypatch.setattr(jobs, "_SEARCH_CACHE_RESETS", {
+            scope_type: lambda scope_id, scope_type=scope_type: self.cache_resets.append((scope_type, scope_id))
+            for scope_type in jobs._SEARCH_CACHE_RESETS
+        })
         monkeypatch.setattr(extraction, "_resolve_model", self._resolve_model)
         self.files = files.KnowledgeGraphFiles(self.blob)
 

@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.363 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API, retrieval and the V2 interface)
+Version: 1.0.373 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, the read API, retrieval and the V2 interface)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -34,6 +34,8 @@ Global, in `functions_settings.py` defaults:
 | `knowledge_graph_require_workspace_assignment` | bool | `True` | Only allowlisted group and public workspaces may enable it |
 | `knowledge_graph_allowed_group_ids` | list of str | `[]` | Allowlist |
 | `knowledge_graph_allowed_public_workspace_ids` | list of str | `[]` | Allowlist |
+| `knowledge_graph_require_user_assignment` | bool | `True` | Only allowlisted users may have a personal graph |
+| `knowledge_graph_allowed_user_ids` | list of str | `[]` | Allowlist of user ids. Never sent to non-admin pages |
 | `knowledge_graph_extraction_model` | str | `''` | Deployment name of the chosen model, stored with the selection. While AI Connections are off, the selection is empty and this alone names the model |
 | `knowledge_graph_extraction_model_selection` | object | `{'endpoint_id': '', 'model_id': '', 'provider': ''}` | Same shape and resolver as `metadata_extraction_model_selection` |
 | `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace, 1 to 10 |
@@ -47,7 +49,7 @@ One resolver answers every "is it on" question: `is_knowledge_graph_enabled_for_
 
 The same module also offers:
 
-- `is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None)`: the administrator's part alone, without the owner's toggle. It decides whether the toggle is offered.
+- `is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None)`: the administrator's part alone, without the owner's toggle. It decides whether the toggle is offered. For a personal workspace, `scope_id` is the user the list is checked for.
 - `get_knowledge_graph_extraction_model_selection(settings=None)`: the `model_selection` to pass to the extraction functions. While AI Connections are off, `model_id` is the classic deployment name.
 
 Model catalog: each catalog model gains `graph_extraction_score`, an integer 0 to 5 or `None` when unmeasured. In a catalog record the key is `graphExtractionScore`, and `resolve_model_graph_extraction_score(model)` in `functions_model_capabilities.py` is the only reader. No record has one yet, so every model is unmeasured; adding values also needs the key in the catalog schema.
@@ -114,10 +116,11 @@ version:         id = graph_key, version,
                  document_ids: [],             # every document its nodes and edges come from
                  started_at, published_at,
                  document_count, entity_index_ready, merge_pending_count, snapshot_path
-job:             id, job_type: "extract_source" | "build_version" | "backfill_scope",
+job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version",
                  status: "queued" | "running" | "succeeded" | "failed",
                  source_type, source_id, source_revision, version,
-                 outcome: "extracted" | "not_included" | "published" | "nothing_to_build" | "waiting" | null,
+                 outcome: "extracted" | "not_included" | "published" | "nothing_to_build" | "waiting"
+                          | "indexed" | "nothing_to_index" | "index_missing" | "superseded" | null,
                  attempts, not_before, rerun, requested_by,
                  lease_owner, lease_expires_at, error, created_at, updated_at
 ontology:        id = "{scope_key}:ontology", revision,
@@ -156,9 +159,10 @@ get_denied_document_ids(graph_key, readable_document_ids)     # what the reads b
 query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, sort="name", page=1, page_size=50,
             denied_document_ids=None)
 get_node(graph_key, node_id, *, denied_document_ids=None)
-get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None)
+get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None, edge_kind=None,
+                 relationship_type=None)
 query_edges(graph_key, *, query=None, relationship_type=None, node_id=None, page=1, page_size=50,
-            denied_document_ids=None)
+            denied_document_ids=None, edge_kind=None)
 count_elements(graph_key, item_type, *, type_name=None, denied_document_ids=None)
 get_ontology(scope_key) / save_ontology(scope_key, ontology)
 create_version(scope_key) / delete_version(graph_key)
@@ -167,10 +171,10 @@ list_versions(scope_key)
 measure_graph_size_bytes(scope_key)           # stored elements of the published version
 index_graph_entities(graph_key, documents)    # [{node_id, name, entity_type, description, embedding}]
 search_graph_entities(graph_key, *, search_text=None, vector=None, top=20)
-delete_graph_index_entries(graph_key)         # delete_version calls it
+delete_graph_index_entries(graph_key, node_ids=None)         # delete_version calls it without node_ids
 ```
 
-For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `set_build_progress` and `record_version_details`.
+For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `list_entity_index_nodes`, `list_published_versions`, `count_unfinished_graph_jobs`, `set_build_progress` and `record_version_details`.
 
 ### Queue interface
 
@@ -188,6 +192,7 @@ Rules callers can rely on:
 - `query_nodes`, `query_edges`, `get_node`, `get_neighborhood` and `search_graph_entities` accept `None` as the graph key, which is what `get_published_graph_key` returns for an unpublished workspace, and then return nothing.
 - `query_nodes` and `query_edges` return `{items, page, page_size, total}`, as the read API does. Nodes come by name, or most connected first with `sort="degree"`. Edges come heaviest first.
 - `get_neighborhood` returns `{center_node_id, nodes, edges, truncated}`, the center first. `center_node_id` is `None` when the node is not found. Its `depth` is at most 3 and its `limit` at most 1,000; the read API allows less.
+- `edge_kind` keeps one kind of edge: `EDGE_KIND_RELATIONSHIP` (`"relationship"`) for edges between two entities, `EDGE_KIND_LINK` (`"link"`) for edges that touch a document, tag or classification. It is part of the query, so totals, pages and `limit` count only what was asked for, and a neighborhood follows only those edges. `None`, the default, keeps both. Any other value raises `ValueError`. The two kinds are told apart by the ends' stored entity types, which are empty for a node that is not an entity.
 - With `denied_document_ids`, a read leaves out the nodes and edges that come only from those documents, and `total` counts what is left. Without it nothing is filtered. `search_graph_entities` never filters: check its results with `get_node`.
 - `get_denied_document_ids` takes the documents the caller can read and returns the version's other documents. It raises when the version does not list its documents, so a missing list never opens anything.
 - `write_graph_elements` accepts a version that is `building` or `published`. It fills in `graph_key`, `scope_key`, `version` and the normalized names. It refuses a node or edge without source documents, a node without a name or a known `node_kind`, and an edge without its type, its ends and their names.
@@ -247,11 +252,11 @@ What a graph did for a search is a finding, collected with `graph_search_report(
  stage: "graph_lookup" | "graph_search" | "evidence_read", error_type}      # the last two only when unavailable
 ```
 
-`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) or `list_relationships` (`relationship_type`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`.
+`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) or `list_relationships` (`relationship_type`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`. `no_path_found` and `connected_only_through_documents` carry `search_complete`; it is `false` when the walk limit was reached, so a path or relationship may have been missed. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`.
 
 ### Activity types
 
-`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. The first three carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
+`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_settings_change`. An administrator's change to who may use the graph is an `admin_action` record with the action `knowledge_graph_access_updated`; see Settings and enablement. The first three carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
 
 Token usage is also recorded as `token_usage` activity with `additional_context.source` set to `knowledge_graph` and `step` to `propose_ontology`, `extract`, `merge_entities` or `embed_entities`, for the person whose change queued the work.
 
@@ -381,6 +386,7 @@ Pieces not listed here are completed by the pull requests that build them.
 | `functions_knowledge_graph_jobs.py` | The worker |
 | `functions_knowledge_graph_build.py` | Merging extractions into nodes and edges |
 | `functions_knowledge_graph_files.py` | Blob snapshots and stored embeddings |
+| `route_backend_knowledge_graph_index.py` | How many published graphs are in the search index, and queueing the others |
 | `run_knowledge_graph_job_loop` in `background_tasks.py` | The loop, in the main app and in the standalone scheduler |
 
 ```mermaid
@@ -422,7 +428,19 @@ An entity is asked about once, at its first build. When the model cannot be aske
 
 **Publishing.** A build starts when its workspace has no document left to read. Readers keep the version before until the new one is complete. A failed document is left out, listed in `excluded_document_ids`, and shows `failed` with a reason. A build that stops halfway is deleted and tried again. The first version is not published when no document could be read.
 
-**Search index.** The app does not create `simplechat-graph-index`, because its runtime identity may lack that right. Until an administrator creates it, versions are published with `entity_index_ready: false`. The next build after that fills it.
+**Search index.** `simplechat-graph-index` goes through the same check, create and add-fields process as the other search indexes, and like them is created on an administrator's request. Until an administrator creates it, versions are published with `entity_index_ready: false`. Creating the index, or adding fields to it, queues one `index_version` job for each published version that is in use. The job reads the version's entities, embeds them, reusing stored vectors where the text is unchanged, writes them to the index, removes entries of entities that are gone, marks the version ready, and drops the workspace's cached searches. It never changes the graph, calls no chat model and leaves readers on the version they had. These jobs are claimed before others.
+
+| Outcome | Meaning |
+|---|---|
+| `indexed` | The version can be searched |
+| `nothing_to_index` | The graph is off, or the version is ready already |
+| `index_missing` | The index is not there; the version stays not ready |
+| `superseded` | A newer version was published meanwhile, and it fills the index itself |
+
+| Admin route | Returns |
+|---|---|
+| `GET /api/admin/knowledge-graph/search-index` | `{published, waiting, jobs}`: published graphs in use, those that cannot be searched yet, and unfinished `index_version` jobs |
+| `POST /api/admin/knowledge-graph/search-index/reindex` | `202 {queued}`. Queues the waiting graphs, or every one with the body `{"all": true}` |
 
 **Blob files.** The private container `knowledge-graph` in the Enhanced Citations storage account holds one JSON snapshot for each kept version, and the entity embeddings of the last build. Without a storage account a graph still works; each build then embeds every entity again.
 
@@ -444,10 +462,14 @@ An entity is asked about once, at its first build. When the model cannot be aske
 | V2 admin section `knowledge-graph-section` | `admin_settings_nav.py`, `admin_settings_fields.py`, `ModelPicker.tsx` |
 | Workspace toggle | `functions_group_settings.py`, `functions_public_settings.py` and their policy modules, `WorkspaceSettingsSection.tsx` |
 | Personal toggle | `route_backend_users.py`, `PreferencesTab.tsx` |
-| Activity | `log_knowledge_graph_settings_change` in `functions_activity_logging.py` |
+| Search index controls, shared with the other indexes | `route_backend_settings.py`, the index messages in `admin_settings.html` and `admin_settings.js`, `SearchIndexesPanel.tsx` |
+| Search index status line and re-indexing | `KnowledgeGraphIndexPanel.tsx`, `setupKnowledgeGraphIndexStatus` in `admin_settings.js`, `route_backend_knowledge_graph_index.py` |
+| Activity | `log_knowledge_graph_settings_change` (owners) and `log_knowledge_graph_access_change` (administrators) in `functions_activity_logging.py` |
 
 - The owner's stored choice is kept while administrators disallow a workspace. It has no effect until they allow it again.
-- The V2 bootstrap sends `features.enable_knowledge_graph_personal` as true only when the master switch and the personal switch are both on.
+- The V2 bootstrap sends `features.enable_knowledge_graph_personal` as true only when the master switch and the personal switch are both on and the user is allowed. A user who turned their graph on and is no longer allowed sees that in Preferences, and can withdraw the choice.
+- `POST /api/user/settings` answers 403 when a user who is not allowed turns the graph on.
+- Saving admin settings records what changed about who may use the graph: each switch before and after, and the ids added to and removed from each list. A save that changes none of it adds no record.
 - The extraction score is left out of a model profile's revision, so a new measurement does not invalidate saved orchestration plans.
 - Removing or disabling the chosen model on a connection clears the choice, as it does for the metadata extraction model.
 
@@ -474,7 +496,7 @@ Running `publish_version` again after an interruption finishes the same publish.
 
 **Ontology.** `save_ontology` raises `revision` only when the types change, because extractions are cached against it.
 
-**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. No deployer and no admin page creates or checks the index by itself, so an installation that does not use the feature has no fourth index. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
+**AI Search index.** The schema is `static/json/ai_search-index-graph.json`, with copies in `artifacts/ai_search_index/`, `deployers/terraform/artifacts/` and `deployers/azurecli/`. The admin check, fix and create index actions accept `"indexType": "graph"`. The Bicep deployment creates the index with the others when it is missing. The Terraform and Azure CLI deployers create no index, so there it is created from the admin page, like the others. The admin pages check it with the other indexes while the knowledge graph is on, and the check adds missing fields. When the index is created or gets fields, the answer carries `reindexQueued`: the number of graphs queued, or `null` when queueing failed. Vector writes go through the same write gate and embedding model check as document chunks. The index is on the list that is checked before the embedding model changes: a graph index that holds entries blocks the change, as the document indexes do.
 
 ### Read API
 
@@ -630,37 +652,44 @@ A workspace without a published graph returns what it returned before, with the 
 
 **Graph questions.** The planner is offered `graph_query` only while the feature is on and a workspace of the person has a published graph. That check is kept for one minute per user; each query checks its own workspaces again. The planner decides from the capability's description. There are no keywords or triggers. The step returns the same three outputs as a document search (`evidence`, `sources`, `prepared`), with the graph under `prepared.graph`. Paths follow relationships in either direction, up to 6 steps, and up to 3 paths that share no relationship are returned.
 
-**Links to documents.** A version also links every entity to the documents that mention it, and documents to their tags and classification. Two entities of one document are therefore always two steps apart. Retrieval leaves these links out of a search, a neighborhood, a path and an untyped listing, so they do not crowd out relationships between entities. They are used when the question starts at a document or tag, when `relationship_type` names one, and for a path that no relationship gives; that answer carries `connected_only_through_documents`. `list_entities` lists entities only, the most connected first.
+**Links to documents.** A version also links every entity to the documents that mention it, and documents to their tags and classification. Two entities of one document are therefore always two steps apart. Retrieval leaves these links out of a search, a neighborhood, a path and an untyped listing, so they do not crowd out relationships between entities. The store leaves them out in its queries (`edge_kind`), so an entity with thousands of documents is still answered in full. They are used when the question starts at a document or tag, when `relationship_type` names one, and for a path that no relationship gives; that answer carries `connected_only_through_documents`. At most 1,000 nodes are walked around an entity. When that is reached, `has_more` or `search_complete` says so. `list_entities` lists entities only, the most connected first.
 
-**Without the entity index.** Until an administrator creates `simplechat-graph-index`, a search runs without the graph and reports `index_missing`. Graph questions still answer for exact names and aliases; a name that would need the index gives `similar_names_unavailable`.
+**Without the entity index.** Until an administrator creates `simplechat-graph-index`, a search runs without the graph and reports `index_missing`. Graph questions still answer for exact names and aliases; a name that would need the index gives `similar_names_unavailable`. Creating the index from Admin Settings queues the published versions for indexing; when one is indexed, its workspace's cached searches are dropped, because their cache key names the same version.
 
 **Access.** A graph question first leaves out what comes only from documents that cannot be read in the workspace now, with the same check as the read API. An entity or relationship is then returned only when a chunk it cites was read for the caller through the search filters, and a relationship only with both of its ends. References are tried until one can be read, up to 600 per workspace and query; past that the answer carries `access_check_incomplete`. `documents` on each element lists only documents that were read. A description is written from all of an element's documents, so it can reflect one the caller cannot read; this follows the read API's rule for showing an element.
 
 ## Usage instructions
 
-The feature is off by default. Once it is on for a workspace, its graph is built in the background. Nothing shows or uses a graph until the read API, the graph view and retrieval ship.
+The feature is off by default. Once it is on for a workspace, its graph is built in the background. Once a version is published, searches and graph questions use it.
 
 ### Turn it on (administrators)
 
-1. Open **Admin Settings** > **Knowledge** > **Knowledge Graph** and turn on **Enable the knowledge graph**.
+Everything is on **Admin Settings** > **Knowledge** > **Knowledge Graph**, in both interfaces. The new interface keeps the lists under **Assigned workspaces** and **Assigned users**, and step 4 under **Building the graph**; select a group to open it. Before you start, Azure AI Search must be connected and at least one chat model available.
+
+1. Turn on **Enable the knowledge graph**. The rest of the settings appear.
 2. Choose the kinds of workspace that may use it. Group and public workspaces are on; personal workspaces are off.
-3. Assign the group and public workspaces that may use it. **Only assigned group and public workspaces** is on by default, so with nothing assigned no group or public workspace can turn it on. Turn that switch off to allow all of them.
+3. Say who may use it:
+    - **Group and public workspaces:** **Only assigned group and public workspaces** is on by default. Add the groups and public workspaces to its two lists, or turn the switch off to allow all of them. With nothing on the lists, none can use it.
+    - **Personal workspaces:** once **Personal workspaces** is on, **Only assigned users** appears, on by default. Add the users to its list, or turn the switch off to allow everyone. With nobody on the list, no user can use it.
 4. Choose the **Extraction Model**. The list holds the chat models you have made available, each with its score from 0 to 5 or "not measured". The highest score is suggested.
 5. Save.
-6. Create the search index once, from the browser's developer console on a page of the app. No page offers this yet:
+6. Create the search index where the other search indexes are created:
+    - **New interface:** open **Admin Settings** > **Knowledge** > **Search Index** > **Azure AI Search**. Under **Search indexes**, select **Create index** beside **Knowledge graph**.
+    - **Classic interface:** after the save in step 5, the message **Knowledge graph index** appears at the top of the page. Select **Create graph Index**.
 
-    ```js
-    await (await fetch('/api/admin/settings/create_index', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ indexType: 'graph' }),
-    })).json();
-    ```
+    The Bicep deployment creates the index for you. If creation fails because the app's identity may not create indexes, create it from `ai_search-index-graph.json` in the Azure portal, as for the other indexes. **Search index** in the Knowledge Graph settings says when it is ready.
+7. Tell the owners of those workspaces that they can turn it on. Nothing is built, and no tokens are used, until they do.
+
+Later:
+
+- **An update of the app needs new index fields.** They are added when the indexes are checked, as for the other indexes. If that fails, the same place names the missing fields and offers to add them.
+- **Graphs were built before the index existed.** The app adds them after it creates or updates the index. For an index created outside the app, select **Index them now** in the Knowledge Graph settings. **Index all graphs again** refills an index that lost entries.
+- **You remove a workspace or user from a list.** Its graph stops being used and updated at once. The stored graph and the owner's choice are kept, and both count again when you allow it again.
 
 ### Turn it on for a workspace (owners)
 
 - **Group or public workspace:** the owner opens the workspace's **Settings** in the new interface and turns on **Build a knowledge graph**. The card appears only when an administrator allows that workspace. Admins of the workspace can see the choice but not change it.
-- **Personal workspace:** open **Settings** > **Preferences** > **Memory and data** in the new interface and turn on **Build a knowledge graph for my workspace**. The control appears only when an administrator allows personal workspaces.
+- **Personal workspace:** open **Settings** > **Preferences** > **Memory and data** in the new interface and turn on **Build a knowledge graph for my workspace**. The control appears only when an administrator allows you to have one.
 
 Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
 
@@ -685,6 +714,7 @@ Every workspace then shows the section over that many made-up nodes. Use a large
 Jobs, build and publish:
 
 - `functional_tests/test_knowledge_graph_job_queue.py`: what queues work, one worker per job, takeover, repeats, and that a graph failure never reaches a document operation.
+- `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
 
 Both use in-memory Azure services and a scripted model. The jobs have not been run against live Azure services or a real model.
@@ -694,6 +724,11 @@ Settings and enablement:
 - `functional_tests/test_knowledge_graph_settings_resolver.py`: every combination of switches, allowlist and owner toggle for the three scope types.
 - `functional_tests/test_knowledge_graph_settings_apis.py`: the group and public settings section, and the personal setting.
 - `functional_tests/test_knowledge_graph_admin_settings.py`: defaults, classic and V2 parity, saving, the extraction score, sanitizing and the activity record.
+
+- `functional_tests/test_admin_settings_diagnostics_routes.py`: creating, checking and updating the graph index through the real admin routes.
+- `ui_tests/test_v2_admin_knowledge_graph.py` and `ui_tests/test_admin_knowledge_graph_classic.py`: the graph index beside the other indexes, its status line, and the user list in both admin interfaces, and what Preferences shows.
+
+Creating the index and re-indexing have not been run against a live search service.
 
 Known limits: `include_conversations` is accepted and stored by the API but has no control yet, because conversations are not part of a graph until microsoft/simplechat#2245. Classic workspace pages have no control for the toggle.
 

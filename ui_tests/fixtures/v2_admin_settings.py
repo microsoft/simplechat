@@ -177,7 +177,12 @@ class AdminSettingsFixture:
         self.reject_next_save = False
         # Further APIs a test serves itself, keyed by (method, path). Each handler receives
         # the Playwright route and fulfils it; anything unlisted still fails the test.
-        self.extra_routes = {}
+        self.extra_routes = {
+            # The Azure AI Search section checks its indexes when it is seen.
+            ("POST", "/api/admin/settings/check_index_fields"): lambda route: route.fulfill(
+                json={"indexExists": True, "missingFields": []},
+            ),
+        }
         self.errors = []
         self.unexpected_requests = []
         page.on("pageerror", lambda error: self.errors.append(str(error)))

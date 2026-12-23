@@ -121,9 +121,9 @@ The Deep Research section belongs to the Web & Research tab. Use it with the adj
 
 ### Azure AI Search {#azure-ai-search-section}
 
-Azure AI Search stores searchable document chunks and vectors for personal, group, and public workspaces. The connection here is also used to inspect and maintain those three index schemas. A missing index can be created; missing compatible fields can be added. A vector-dimension mismatch is different and is not repaired by silently changing the embedding model or rebuilding an index.
+Azure AI Search stores searchable document chunks and vectors for personal, group, and public workspaces. The connection here is also used to inspect and maintain those three index schemas, and the knowledge graph's while that feature is on. A missing index can be created; missing compatible fields can be added. A vector-dimension mismatch is different and is not repaired by silently changing the embedding model or rebuilding an index.
 
-In the classic interface, opening Admin Settings checks the three indexes in sequence. Starting in **0.261.125**, unchanged observations do not rewrite settings. A first observation or repair can update embedding metadata, and the page adopts only the revision from its own conditional metadata operation. Saving waits for these checks to settle. Another administrator's edit still requires reviewing the latest settings; copy any unsaved edits before reloading.
+In the new interface, **Search indexes** lists each index with its state, adds missing fields when it checks them, and creates an index that is missing. In the classic interface, opening Admin Settings checks the indexes in sequence. Starting in **0.261.125**, unchanged observations do not rewrite settings. A first observation or repair can update embedding metadata, and the page adopts only the revision from its own conditional metadata operation. Saving waits for these checks to settle. Another administrator's edit still requires reviewing the latest settings; copy any unsaved edits before reloading.
 
 Connection and permission failures stay visible rather than being hidden as if the index were healthy. Configure either the direct Search endpoint and authentication method, or the APIM endpoint and subscription key. Public Azure uses the Search audience `https://search.azure.com`; government and custom-cloud audiences remain separate. See [Admin settings troubleshooting]({{ '/troubleshooting/#admin-settings-saves-and-connection-tests' | relative_url }}).
 
@@ -599,13 +599,21 @@ Three choices have to agree before a workspace has a graph:
    default), **Group workspaces** or **Public workspaces** (both on). While **Only
    assigned group and public workspaces** is on, which is the default, a group or public
    workspace must also be on its list. With nothing on the lists, no group or public
-   workspace can use it.
+   workspace can use it. **Only assigned users** does the same for personal workspaces: it
+   is on by default, and only the users on its list may have a personal graph.
 3. The owner turns it on: a group or public workspace owner in the workspace's
    **Settings**, or a user for their own workspace under **Settings** > **Preferences**,
    both in the new interface.
 
 If you stop allowing a workspace, its owner's choice is kept but has no effect until you
 allow it again.
+
+Searching a graph needs its own search index. It is created and updated with the other
+indexes, under [Azure AI Search](#azure-ai-search-section), while the knowledge graph is on.
+**Search index** here says whether it is ready. Graphs that were built before the index
+existed are added to it in the background, and the page shows how many are left.
+
+Changes to who may use the graph are recorded in the Control Center activity log.
 
 **Extraction Model** lists the chat models you have made available under
 [AI Models]({{ '/admin/ai-models/' | relative_url }}). Each shows how well it extracts a
@@ -621,6 +629,9 @@ measured yet, so there is no suggestion in this version.
 | Only assigned group and public workspaces | Limits groups and public workspaces to the two lists below it. | On | `knowledge_graph_require_workspace_assignment` |
 | Assigned groups | The groups that may use it. | Empty | `knowledge_graph_allowed_group_ids` |
 | Assigned public workspaces | The public workspaces that may use it. | Empty | `knowledge_graph_allowed_public_workspace_ids` |
+| Only assigned users | Limits personal workspaces to the users on the list below it. | On | `knowledge_graph_require_user_assignment` |
+| Assigned users | The users who may have a personal knowledge graph. | Empty | `knowledge_graph_allowed_user_ids` |
+| Search index | Shows whether the search index is ready, and adds graphs to it on request. | N/A (runtime control) | `simplechat-graph-index` |
 | Extraction Model | The model that reads documents to build the graph. | Empty | `knowledge_graph_extraction_model`, `knowledge_graph_extraction_model_selection` |
 | Published versions to keep | How many published versions of its graph each workspace keeps, including the current one, from 1 to 10. | 2 | `knowledge_graph_retained_versions` |
 

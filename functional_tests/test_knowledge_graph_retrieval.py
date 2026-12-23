@@ -93,9 +93,22 @@ class FakeGraph:
     def _readable(items, denied):
         return [item for item in items if set(item['source_document_ids']).difference(denied)]
 
-    def get_neighborhood(self, graph_key, node_id, *, depth=1, limit=200, denied_document_ids=()):
+    @staticmethod
+    def _of_kind(items, edge_kind):
+        assert edge_kind in (None, 'relationship')
+        return [
+            item for item in items
+            if edge_kind is None or (item['source_entity_type'] and item['target_entity_type'])
+        ]
+
+    def get_neighborhood(
+        self, graph_key, node_id, *, depth=1, limit=200, denied_document_ids=(), edge_kind=None, relationship_type=None,
+    ):
         self._read(graph_key)
-        edges = self._readable(self.edges, denied_document_ids)
+        edges = [
+            item for item in self._of_kind(self._readable(self.edges, denied_document_ids), edge_kind)
+            if relationship_type in (None, item['relationship_type'])
+        ]
         reached = [node_id] if node_id in self.nodes else []
         for _step in range(depth):
             frontier = set(reached)
@@ -126,10 +139,11 @@ class FakeGraph:
 
     def query_edges(
         self, graph_key, *, relationship_type=None, node_id=None, page=1, page_size=50, denied_document_ids=(),
+        edge_kind=None,
     ):
         self._read(graph_key)
         items = [
-            item for item in self._readable(self.edges, denied_document_ids)
+            item for item in self._of_kind(self._readable(self.edges, denied_document_ids), edge_kind)
             if relationship_type in (None, item['relationship_type'])
             and node_id in (None, item['source_node_id'], item['target_node_id'])
         ]

@@ -57,6 +57,7 @@ def _personal_sections(settings):
     resolver = {
         "KNOWLEDGE_GRAPH_SCOPE_PERSONAL": "personal", "KNOWLEDGE_GRAPH_SCOPE_GROUP": "group",
         "KNOWLEDGE_GRAPH_SCOPE_TYPES": ("personal", "group", "public"),
+        "functions_settings": SimpleNamespace(normalize_knowledge_graph_allowed_user_ids=lambda ids: ids or []),
     }
     execute_functions("functions_knowledge_graph_settings.py", {
         "_scope_id", "is_knowledge_graph_allowed_for_scope",
@@ -88,6 +89,9 @@ def _personal_sections(settings):
     {}, {"enable_knowledge_graph": None},
     {"enable_knowledge_graph": False, "enable_knowledge_graph_personal": True},
     {"enable_knowledge_graph": True},
+    {"enable_knowledge_graph": True, "enable_knowledge_graph_personal": True},
+    {"enable_knowledge_graph": True, "enable_knowledge_graph_personal": True,
+     "knowledge_graph_allowed_user_ids": ["user-2"]},
 ])
 def test_personal_section_is_not_reported_until_administrators_allow_it(settings):
     sections = _personal_sections({"enable_user_workspace": True, **settings})
@@ -98,6 +102,7 @@ def test_personal_section_is_not_reported_until_administrators_allow_it(settings
 def test_personal_section_is_reported_when_administrators_allow_it():
     sections = _personal_sections({
         "enable_user_workspace": True, "enable_knowledge_graph": True, "enable_knowledge_graph_personal": True,
+        "knowledge_graph_allowed_user_ids": ["user-1"],
     })
     assert sections["graph"] == {"enabled": True, "reason": None, "group": "knowledge"}
 

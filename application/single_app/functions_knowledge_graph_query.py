@@ -23,8 +23,9 @@ from functions_content import generate_embedding
 from functions_embedding_compatibility import active_embedding_profile, read_embedding_settings
 from functions_knowledge_graph_findings import graph_version
 from functions_knowledge_graph_reads import read_readable_graph_documents
-from functions_knowledge_graph_retrieval import element_references, links_entities, published_graph_key_for_scope
+from functions_knowledge_graph_retrieval import element_references, published_graph_key_for_scope
 from functions_knowledge_graph_store import (
+    EDGE_KIND_RELATIONSHIP,
     get_denied_document_ids,
     get_neighborhood,
     get_node,
@@ -52,10 +53,9 @@ REQUIRED_ARGUMENTS = {
 DEFAULT_LIMIT = 25
 MAX_LIMIT = 50
 MAX_DEPTH = 3
-# Read around an entity before links to documents are left out.
+# The most nodes walked around one entity, the store's own maximum. An answer that reaches it
+# says that it may be incomplete.
 WALK_NODES = 1000
-RELATIONSHIP_PAGE_SIZE = 200
-RELATIONSHIP_PAGES = 10
 MAX_PATHS = 3
 # A path whose steps cannot be shown to the caller is looked for again without them.
 MAX_PATH_ATTEMPTS = 10
@@ -204,14 +204,11 @@ class _ScopeQuery:
         if center is None:
             return [], [], [], False
         depth = _bounded(arguments.get('depth'), 1, MAX_DEPTH)
-        found = self._around(center, depth)
         relationship_type = arguments.get('relationship_type')
-        edges = [
-            edge for edge in found['edges']
-            if (edge.get('relationship_type') == relationship_type if relationship_type
-                else links_entities(edge) or not center.get('entity_type'))
-        ]
-        edges.sort(key=lambda edge: edge.get('weight') or 0, reverse=True)
+        # Links to documents answer a question that names their type or starts at a document or tag.
+        related = center.get('entity_type') and not relationship_type
+        found = self._around(center, depth, EDGE_KIND_RELATIONSHIP if related else None, relationship_type)
+        edges = sorted(found['edges'], key=lambda edge: edge.get('weight') or 0, reverse=True)
         reached = _reached(edges, center['id'], depth)
         kept = set(reached[:limit + 1])
         edges = [edge for edge, _rows in self.visible(
@@ -223,9 +220,10 @@ class _ScopeQuery:
         linked = [nodes[key] for key in _reached(edges, center['id'], depth)]
         return linked, edges, [], len(reached) > limit + 1 or found['truncated']
 
-    def _around(self, node, depth):
+    def _around(self, node, depth, edge_kind=None, relationship_type=None):
         return get_neighborhood(
             self.graph_key, node['id'], depth=depth, limit=WALK_NODES, denied_document_ids=self.denied,
+            edge_kind=edge_kind, relationship_type=relationship_type,
         )
 
     def path(self, arguments, limit, page):
@@ -235,23 +233,27 @@ class _ScopeQuery:
             return [], [], [], False
         if start['id'] == end['id']:
             return [start], [], [{'node_ids': [start['id']], 'edge_ids': []}], False
-        around = [self._around(node, MAX_DEPTH) for node in (start, end)]
-        nodes = {node['id']: node for found in around for node in found['nodes']}
-        edges = {edge['id']: edge for found in around for edge in found['edges']}
         # Two entities of one document are always two steps apart through it. That is an
-        # answer only when no relationship connects them.
-        related = {key: edge for key, edge in edges.items() if links_entities(edge)}
-        paths = self._paths(nodes, related, start['id'], end['id'])
-        if not paths:
+        # answer only when no relationship connects them, so links are walked only then.
+        between_entities = bool(start.get('entity_type') and end.get('entity_type'))
+        nodes, edges, paths, search_complete = {}, {}, [], True
+        for edge_kind in (EDGE_KIND_RELATIONSHIP, None) if between_entities else (None,):
+            related_complete = search_complete
+            around = [self._around(node, MAX_DEPTH, edge_kind) for node in (start, end)]
+            nodes.update((node['id'], node) for found in around for node in found['nodes'])
+            edges.update((edge['id'], edge) for found in around for edge in found['edges'])
+            search_complete = search_complete and not any(found['truncated'] for found in around)
             paths = self._paths(nodes, edges, start['id'], end['id'])
-            if paths and start.get('entity_type') and end.get('entity_type'):
-                self.finding(FINDING_DOCUMENT_LINKS_ONLY, from_entity=start.get('name'), to_entity=end.get('name'))
+            if paths:
+                break
+        between = {'from_entity': start.get('name'), 'to_entity': end.get('name')}
         if not paths:
             self.finding(
-                FINDING_NO_PATH, from_entity=start.get('name'), to_entity=end.get('name'),
-                searched_steps=2 * MAX_DEPTH, search_complete=not any(found['truncated'] for found in around),
+                FINDING_NO_PATH, **between, searched_steps=2 * MAX_DEPTH, search_complete=search_complete,
             )
             return [start, end], [], [], False
+        if between_entities and edge_kind is None:
+            self.finding(FINDING_DOCUMENT_LINKS_ONLY, **between, search_complete=related_complete)
         return (
             [nodes[key] for key in dict.fromkeys(key for path in paths for key in path['node_ids'])],
             [edges[key] for path in paths for key in path['edge_ids']], paths, False,
@@ -286,38 +288,19 @@ class _ScopeQuery:
         return found['items'], [], [], page * limit < found['total']
 
     def list_relationships(self, arguments, limit, page):
-        found, has_more = self._relationship_page(arguments.get('relationship_type'), limit, page)
-        edges = [edge for edge, _rows in self.visible(found)]
+        # Without a type, links to documents and tags are left out.
+        relationship_type = arguments.get('relationship_type')
+        found = query_edges(
+            self.graph_key, relationship_type=relationship_type, page=page, page_size=limit,
+            denied_document_ids=self.denied, edge_kind=None if relationship_type else EDGE_KIND_RELATIONSHIP,
+        )
+        edges = [edge for edge, _rows in self.visible(found['items'])]
         ends = dict.fromkeys(edge[end] for edge in edges for end in ('source_node_id', 'target_node_id'))
         nodes = [
             node for node in (get_node(self.graph_key, key, denied_document_ids=self.denied) for key in ends)
             if node is not None
         ]
-        return nodes, edges, [], has_more
-
-    def _relationship_page(self, relationship_type, limit, page):
-        """One page of relationships, heaviest first, and whether there may be more.
-
-        Without a type, links to documents and tags are left out. The store cannot do that in
-        its query, so they are dropped here; they have the lowest weight and come last.
-        """
-        def read(number, size):
-            return query_edges(
-                self.graph_key, relationship_type=relationship_type, page=number, page_size=size,
-                denied_document_ids=self.denied,
-            )
-
-        if relationship_type:
-            found = read(page, limit)
-            return found['items'], page * limit < found['total']
-        related, end, exhausted = [], page * limit, False
-        for number in range(1, RELATIONSHIP_PAGES + 1):
-            found = read(number, RELATIONSHIP_PAGE_SIZE)
-            related.extend(edge for edge in found['items'] if links_entities(edge))
-            exhausted = number * RELATIONSHIP_PAGE_SIZE >= found['total']
-            if exhausted or len(related) > end:
-                break
-        return related[end - limit:end], len(related) > end or not exhausted
+        return nodes, edges, [], page * limit < found['total']
 
 
 def _reached(edges, start, depth):

@@ -52,6 +52,8 @@ CONTRACT_DEFAULTS = {
     "knowledge_graph_require_workspace_assignment": True,
     "knowledge_graph_allowed_group_ids": [],
     "knowledge_graph_allowed_public_workspace_ids": [],
+    "knowledge_graph_require_user_assignment": True,
+    "knowledge_graph_allowed_user_ids": [],
     "knowledge_graph_extraction_model": "",
     "knowledge_graph_retained_versions": 2,
 }
@@ -119,12 +121,16 @@ def test_the_classic_pane_and_the_registry_describe_the_same_settings():
 
 def test_the_classic_script_uses_only_ids_the_pane_has():
     source = (APP_ROOT / "static" / "js" / "admin" / "admin_settings.js").read_text(encoding="utf-8")
-    body = source.split("function setupKnowledgeGraphSettings() {", 1)[1].split("\n}\n", 1)[0]
+    body = "".join(
+        source.split(f"function {name}(", 1)[1].split("\n}\n", 1)[0]
+        for name in ("setupKnowledgeGraphSettings", "setupKnowledgeGraphIndexStatus")
+    )
     source = (APP_ROOT / "static" / "js" / "admin" / "admin_model_endpoints.js").read_text(encoding="utf-8")
     ids = set(re.findall(r"getElementById\('([^']+)'\)", body))
     ids |= {found for found in re.findall(r'getElementById\("([^"]+)"\)', source) if "knowledge" in found}
-    assert len(ids) == 21
-    markup = pane()
+    assert len(ids) == 33
+    # The index message stands with those of the other search indexes, at the top of the page.
+    markup = pane() + (APP_ROOT / "templates" / "admin_settings.html").read_text(encoding="utf-8")
     assert [identifier for identifier in sorted(ids) if f'id="{identifier}"' not in markup] == []
 
 
@@ -138,6 +144,8 @@ def test_the_classic_form_saves_normalized_values():
         "enable_knowledge_graph_group": "on",
         "knowledge_graph_allowed_group_ids": f'["{GROUP}", "not-a-group", "{GROUP}"]',
         "knowledge_graph_allowed_public_workspace_ids": '["public-1", " public-1 ", ""]',
+        "knowledge_graph_require_user_assignment": "on",
+        "knowledge_graph_allowed_user_ids": '["user-1", " user-1 ", "user-2"]',
         "knowledge_graph_extraction_model": '["endpoint-1","model-1"]',
         "knowledge_graph_extraction_model_selection_json":
             '{"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "AOAI"}',
@@ -152,6 +160,8 @@ def test_the_classic_form_saves_normalized_values():
         "knowledge_graph_require_workspace_assignment": False,
         "knowledge_graph_allowed_group_ids": [GROUP],
         "knowledge_graph_allowed_public_workspace_ids": ["public-1"],
+        "knowledge_graph_require_user_assignment": True,
+        "knowledge_graph_allowed_user_ids": ["user-1", "user-2"],
         "knowledge_graph_extraction_model": "gpt-4.1-prod",
         "knowledge_graph_extraction_model_selection":
             {"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "aoai"},
@@ -211,12 +221,14 @@ def test_the_v2_registry_accepts_and_checks_the_same_settings():
     result = registry.normalize_admin_settings_updates({
         "enable_knowledge_graph": True,
         "knowledge_graph_allowed_group_ids": [GROUP, "not-a-group"],
+        "knowledge_graph_allowed_user_ids": ["user-1", " user-1 ", ""],
         "knowledge_graph_extraction_model": "gpt-4.1-prod",
         "knowledge_graph_extraction_model_selection": {"endpoint_id": "endpoint-1", "model_id": "model-1"},
     }, current)
     updates, errors = result[0], result[1]
     assert not errors, errors
     assert updates["knowledge_graph_allowed_group_ids"] == [GROUP]
+    assert updates["knowledge_graph_allowed_user_ids"] == ["user-1"]
     assert updates["knowledge_graph_extraction_model"] == "gpt-4.1-prod"
     assert updates["knowledge_graph_extraction_model_selection"] == {
         "endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "aoai",
@@ -294,7 +306,9 @@ def test_the_settings_survive_sanitizing_without_exposing_secrets():
         "knowledge_graph_retained_versions": 2,
         "model_endpoints": [{"id": "endpoint-1", "provider": "aoai", "auth": {"api_key": "sk-secret"}, "models": []}],
         "azure_openai_gpt_key": "sk-secret",
+        "knowledge_graph_allowed_user_ids": ["user-1"],
     })
+    assert "knowledge_graph_allowed_user_ids" not in sanitized, "Who is on the list is for administrators."
     assert sanitized["enable_knowledge_graph"] is True
     assert "sk-secret" not in repr(sanitized)
 
@@ -338,6 +352,40 @@ def test_the_activity_record_names_the_workspace_and_the_change(monkeypatch, sco
     described = activity_display.describe_activity(record)
     assert described["label"] == "Knowledge graph setting changed"
     assert described["category"] == "data"
+
+
+def test_an_administrators_access_change_is_recorded_with_what_changed(monkeypatch):
+    before = {
+        "enable_knowledge_graph": True, "knowledge_graph_allowed_user_ids": ["user-1", "user-2"],
+        "knowledge_graph_allowed_group_ids": [GROUP],
+    }
+    describe = knowledge_graph.describe_knowledge_graph_access_changes
+    assert describe(before, {}) == {}
+    assert describe(before, {"knowledge_graph_allowed_user_ids": ["user-2", "user-1"], "enable_knowledge_graph": True}) == {}
+    assert describe({}, {"enable_knowledge_graph_group": True, "knowledge_graph_require_user_assignment": True}) == {}
+    changes = describe(before, {
+        "knowledge_graph_allowed_user_ids": ["user-2", "user-3"], "knowledge_graph_require_user_assignment": False,
+    })
+    assert changes == {
+        "knowledge_graph_allowed_user_ids": {"added": ["user-3"], "removed": ["user-1"]},
+        "knowledge_graph_require_user_assignment": {"from": True, "to": False},
+    }
+    container = FakeContainer("cosmos_activity_logs_container", "user_id")
+    monkeypatch.setattr(activity_logging, "cosmos_activity_logs_container", container)
+    monkeypatch.setattr(activity_logging, "log_event", lambda *args, **kwargs: None)
+    assert activity_logging.log_knowledge_graph_access_change("admin-1", "admin@example.com", {}) is False
+    assert not container.records
+    activity_logging.log_knowledge_graph_access_change("admin-1", "admin@example.com", changes)
+    [record] = container.records.values()
+    assert record["activity_type"] == "admin_action" and "knowledge_graph_access_updated" in repr(record)
+    assert "user-3" in repr(record)
+
+
+def test_both_admin_saves_record_an_access_change():
+    for name in ("route_frontend_admin_settings.py", "route_backend_v2.py"):
+        source = (APP_ROOT / name).read_text(encoding="utf-8")
+        assert source.count("= describe_knowledge_graph_access_changes(") == 1, name
+        assert len(re.findall(r"^\s+log_knowledge_graph_access_change\(", source, re.MULTILINE)) == 1, name
 
 
 def test_a_failed_activity_write_does_not_fail_the_change(monkeypatch):

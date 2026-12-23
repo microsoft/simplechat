@@ -170,7 +170,7 @@ class GraphDraft:
 
     def embedding_text(self, key):
         entity = self.entities[key]
-        return f"{entity.name} ({entity.type})\n{entity.description}".strip()
+        return entity_embedding_text(entity.name, entity.type, entity.description)
 
     def _describe(self, key):
         entity = self.entities[key]
@@ -322,6 +322,11 @@ class GraphDraft:
             "relationship_type": relationship_type, "description": description, "weight": weight,
             "source_document_ids": document_ids, "source_refs": refs,
         }
+
+
+def entity_embedding_text(name, entity_type, description):
+    """The text an entity's embedding is made from."""
+    return f"{name} ({entity_type})\n{description}".strip()
 
 
 def _text(value):

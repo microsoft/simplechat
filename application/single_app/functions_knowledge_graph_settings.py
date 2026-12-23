@@ -9,8 +9,10 @@ workspace's stored toggle, to decide enablement. All of these must hold:
 2. the switch for the scope type: ``enable_knowledge_graph_personal``,
    ``enable_knowledge_graph_group`` or ``enable_knowledge_graph_public``;
 3. for a group or public workspace while ``knowledge_graph_require_workspace_assignment``
-   is on (its default), the workspace is on its allowlist. A missing setting counts as on,
-   so an incomplete settings document never opens the feature to every workspace;
+   is on (its default), the workspace is on its allowlist. For a personal workspace while
+   ``knowledge_graph_require_user_assignment`` is on (its default), the user is on
+   ``knowledge_graph_allowed_user_ids``. A missing setting counts as on, so an incomplete
+   settings document never opens the feature to everyone;
 4. the owner's own choice: ``knowledge_graph.enabled`` on the group or public workspace
    record, or ``knowledge_graph_enabled`` in the user's settings.
 
@@ -63,7 +65,13 @@ def is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings=None):
     if not isinstance(source, dict) or not source.get("enable_knowledge_graph", False):
         return False
     if scope_type == KNOWLEDGE_GRAPH_SCOPE_PERSONAL:
-        return bool(source.get("enable_knowledge_graph_personal", False))
+        if not source.get("enable_knowledge_graph_personal", False):
+            return False
+        if not source.get("knowledge_graph_require_user_assignment", True):
+            return True
+        return scope_id in functions_settings.normalize_knowledge_graph_allowed_user_ids(
+            source.get("knowledge_graph_allowed_user_ids")
+        )
     if not source.get(f"enable_knowledge_graph_{scope_type}", True):
         return False
     if not source.get("knowledge_graph_require_workspace_assignment", True):
@@ -256,6 +264,7 @@ def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoi
             "enable_knowledge_graph_group",
             "enable_knowledge_graph_public",
             "knowledge_graph_require_workspace_assignment",
+            "knowledge_graph_require_user_assignment",
         )
     }
     updates.update({
@@ -267,6 +276,9 @@ def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoi
                 form_data.get("knowledge_graph_allowed_public_workspace_ids", "")
             )
         ),
+        "knowledge_graph_allowed_user_ids": functions_settings.normalize_knowledge_graph_allowed_user_ids(
+            form_data.get("knowledge_graph_allowed_user_ids", "")
+        ),
         "knowledge_graph_extraction_model": model_name,
         "knowledge_graph_extraction_model_selection": selection,
         "knowledge_graph_retained_versions": min(
@@ -274,6 +286,43 @@ def parse_knowledge_graph_admin_form(form_data, current, endpoints, multi_endpoi
         ),
     })
     return updates, warnings
+
+
+# ---------------------------------------------------------------------------
+# Recording who may use it
+# ---------------------------------------------------------------------------
+
+_ACCESS_SWITCHES = {
+    "enable_knowledge_graph": False, "enable_knowledge_graph_personal": False,
+    "enable_knowledge_graph_group": True, "enable_knowledge_graph_public": True,
+    "knowledge_graph_require_workspace_assignment": True, "knowledge_graph_require_user_assignment": True,
+}
+
+
+def describe_knowledge_graph_access_changes(before, after):
+    """What a settings save changed about who may use the knowledge graph; empty when nothing.
+
+    ``after`` may hold only the saved keys. A switch is ``{"from", "to"}``, and a list is
+    ``{"added", "removed"}`` with the ids.
+    """
+    changes = {}
+    for key, default in _ACCESS_SWITCHES.items():
+        old, new = bool(before.get(key, default)), bool(after.get(key, before.get(key, default)))
+        if old != new:
+            changes[key] = {"from": old, "to": new}
+    for key, normalize in (
+        ("knowledge_graph_allowed_group_ids", functions_settings.normalize_knowledge_graph_allowed_group_ids),
+        ("knowledge_graph_allowed_public_workspace_ids",
+         functions_settings.normalize_knowledge_graph_allowed_public_workspace_ids),
+        ("knowledge_graph_allowed_user_ids", functions_settings.normalize_knowledge_graph_allowed_user_ids),
+    ):
+        old, new = normalize(before.get(key)), normalize(after.get(key, before.get(key)))
+        if set(old) != set(new):
+            changes[key] = {
+                "added": [item for item in new if item not in old],
+                "removed": [item for item in old if item not in new],
+            }
+    return changes
 
 
 __all__ = [
@@ -287,6 +336,7 @@ __all__ = [
     "KNOWLEDGE_GRAPH_USER_SETTING",
     "KNOWLEDGE_GRAPH_WORKSPACE_FIELDS",
     "build_graph_extraction_model_scores",
+    "describe_knowledge_graph_access_changes",
     "get_knowledge_graph_extraction_model_selection",
     "get_workspace_knowledge_graph_settings",
     "is_knowledge_graph_allowed_for_scope",

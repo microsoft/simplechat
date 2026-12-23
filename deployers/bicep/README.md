@@ -623,6 +623,7 @@ Once logged in to the newly deployed application with admin credentials, review 
         - Click "Create user Index"
         - Click "Create group Index"
         - Click "Create public Index"
+        - The knowledge graph's index is separate and optional: the deployment creates it when it is missing, and while the knowledge graph is on a missing index is shown here with the others
     - Select "Test Azure AI Search Connection"
 
 1. Search & Extract > Document Intelligence - Select "Test Document Intelligence Connection"
