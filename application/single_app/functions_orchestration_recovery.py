@@ -2331,21 +2331,25 @@ _HELD_LINEAGE_LIMIT = 16
 _HELD_ANSWER_FIELDS = frozenset({'conversation_id', 'submission_id', 'expected_version'})
 
 
-def _held_lineage(record, held, user_id, conversation_id, authorize):
+def _held_lineage(record, held, user_id, conversation_id, authorize, *, through_deliveries=False):
     """Prove ``held`` is an earlier attempt of ``record``'s turn, one unbroken line away.
 
     Every link is the attempt its parent names as its next one, in the same turn, and none of
-    them delivered a held answer already (its hold has ended).
+    them delivered a held answer already (its hold has ended). With ``through_deliveries`` one that
+    was to deliver it and failed does not break the line (from 1.0.426).
     """
+    if record['id'] == held['id']:
+        return
     current = record
     for _step in range(_HELD_LINEAGE_LIMIT):
         parent_id = current.get('retry_of_run_id')
-        if not _valid_id(parent_id) or current.get('hold_delivery'):
+        if not _valid_id(parent_id) or (current.get('hold_delivery') and not through_deliveries):
             break
         parent = held if parent_id == held['id'] else _owned(parent_id, user_id, conversation_id, authorize)
         if (
             parent.get('latest_attempt_run_id') != current['id']
-            or parent.get('turn_id') != record.get('turn_id') or parent.get('hold_delivery')
+            or parent.get('turn_id') != record.get('turn_id')
+            or (parent.get('hold_delivery') and not through_deliveries)
         ):
             break
         if parent['id'] == held['id']:
@@ -2374,12 +2378,13 @@ def prepare_held_answer(
 
     ``ended_code`` creates it as an attempt that has already ended, for a delivery that could not be
     prepared to run (from 1.0.426): nothing of the holder is proved or inherited, because nothing
-    runs, and the held answer is published on it as it was retained (``settle_held_answer``).
+    runs, and the held answer is published on it as it was retained (``settle_held_answer``). It may
+    follow the holder itself, and an attempt that was to deliver the answer and failed.
     """
     if (
         not isinstance(data, dict) or set(data) != _HELD_ANSWER_FIELDS
         or not all(_valid_id(data.get(key)) for key in _HELD_ANSWER_FIELDS)
-        or not _valid_id(held_run_id) or held_run_id == run_id
+        or not _valid_id(held_run_id) or (held_run_id == run_id and ended_code is None)
     ):
         raise RecoveryError('Invalid retry request.', code='invalid_request', status_code=400)
     conversation_id = data['conversation_id']
@@ -2392,7 +2397,7 @@ def prepare_held_answer(
         return _owned(submission['run_id'], user_id, conversation_id, authorize)
     if (
         record.get('status') != 'failed' or _live(record) or record.get('latest_attempt_run_id')
-        or record.get('cancellation_requested_at') or record.get('hold_delivery')
+        or record.get('cancellation_requested_at') or (record.get('hold_delivery') and ended_code is None)
         or record.get('recovery_version') != data['expected_version']
     ):
         raise RecoveryError('The recovery state changed. Reload this run.', code='recovery_changed')
@@ -2401,7 +2406,7 @@ def prepare_held_answer(
     held = _owned(held_run_id, user_id, conversation_id, authorize)
     if held.get('status') != 'failed' or held.get('turn_id') != record.get('turn_id') or not answer_held(held):
         raise RecoveryError('No answer of this turn is held.', code='recovery_changed')
-    _held_lineage(record, held, user_id, conversation_id, authorize)
+    _held_lineage(record, held, user_id, conversation_id, authorize, through_deliveries=ended_code is not None)
     inherited = inherited_approval(record) if server_continuation is True else None
     if server_continuation is True and inherited is None:
         raise RecoveryError(
@@ -2481,8 +2486,8 @@ def runs_plan_of(record, other):
 def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authorize, deadline_at, message_container):
     """Save the answer an attempt held as what this ended attempt came to (from 1.0.426).
 
-    ``run_id`` is the turn's last attempt, which failed and is followed by nothing. It is the holder
-    itself, or an attempt that ran, or was to run, the holder's plan. The steps the holder completed
+    ``run_id`` is the turn's last attempt, which failed, is followed by nothing and was to run the
+    holder's plan. It has no reply of its own yet, so the answer changes no message that exists. The steps the holder completed
     and its answer, as it was retained when it was held, become this attempt's. Only its publication
     is left, which is saved as pending: the caller makes it. One that was not made is found by the
     scheduler, or for a workflow's task by the next pass over it. Nothing here runs a step or asks a
@@ -2490,7 +2495,8 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
 
     The reply keeps the time the answer was held, which is where the turn's reply already stands. The
     page and the history a later turn reads place a reply by its time, so an answer given late stands
-    with its own question and not after a newer one.
+    with its own question and not after a newer one. It names the last attempt that has a reply as the one
+    it was tried again after (``replaces_run_id``), which is how every reader leaves that reply out.
 
     Returns the record as saved, or None when there is no answer to settle.
     """
@@ -2525,6 +2531,13 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
     enabled = [row for row in record['plan']['steps'] if row.get('enabled', True)]
     required = [row for row in enabled if not row.get('optional', False)] or enabled
     complete = all(states.get(row['step_id']) == 'completed' for row in required)
+    replaced = record
+    for _step in range(_HELD_LINEAGE_LIMIT):
+        replaced = held if replaced.get('retry_of_run_id') == held['id'] else _owned(
+            replaced.get('retry_of_run_id'), user_id, conversation_id, authorize,
+        ) if replaced.get('retry_of_run_id') else held
+        if replaced['id'] == held['id'] or replaced.get('assistant_message_created_at'):
+            break
     # A step after the answer, as one that writes a file, did not run: the attempt says so.
     failure = build_failure('steps_after_answer_not_run')
     now = _now().isoformat()
@@ -2537,6 +2550,7 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
         # It is the turn's last, for every reader and whoever asks again: also when it stays failed, for
         # a file still to make, or fails at its publication because a source can no longer be read.
         'server_continuation_ended_at': now, 'server_continuation_end_reason': OUTCOME_ANSWER_GIVEN,
+        **({'replaces_run_id': replaced['id']} if replaced['id'] != run_id else {}),
         'assistant_message_created_at': (
             held.get('assistant_message_created_at') or held.get('completed_at') or now
         ),
@@ -2577,6 +2591,7 @@ def _create_attempt(
         # that attempt (from 0.261.554). Inherited, they stamped every later attempt's
         # message with the first failure's time.
         'assistant_message_created_at', 'server_continuation_ended_at', 'server_continuation_end_reason',
+        'replaces_run_id',
         # What was decided about that attempt, and how it was closed (from 1.0.426).
         'follow_claimed_until', 'turn_recorded_at', 'closed_for', 'start_refusal_code', 'scheduler_starts',
         'retry_submission', 'latest_attempt_run_id', 'recovery_blocked_code', 'message_saved',

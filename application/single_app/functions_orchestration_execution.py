@@ -2617,6 +2617,9 @@ class HarnessExecution:
             "orchestration": {
                 "run_id": self.record["id"], "turn_id": self.record.get("turn_id"),
                 "plan_summary": summary, **public, "status": status, "outputs": outputs,
+                # A held answer's attempt follows one that may have no reply. Its reply names the one
+                # a reader still has, which it takes the place of (from 1.0.426).
+                **({"retry_of_run_id": current["replaces_run_id"]} if current.get("replaces_run_id") else {}),
                 **({"generated_images": generated_images} if generated_images else {}),
                 **({"turn_disposition": disposition} if disposition else {}),
             },

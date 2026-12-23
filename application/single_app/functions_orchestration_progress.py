@@ -114,6 +114,7 @@ def within_start_window(timestamp, now=None):
     """Whether the server may still start what it prepared or decided at this moment.
 
     A moment ahead of this worker's clock was saved by a worker whose clock is ahead: it is not late.
+    One further ahead than the window itself is not a moment anybody can wait for.
     """
     try:
         moment = datetime.fromisoformat(str(timestamp))
@@ -121,7 +122,7 @@ def within_start_window(timestamp, now=None):
         return False
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
-    return ((now or datetime.now(timezone.utc)) - moment).total_seconds() <= SERVER_START_WINDOW_SECONDS
+    return abs(((now or datetime.now(timezone.utc)) - moment).total_seconds()) <= SERVER_START_WINDOW_SECONDS
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'

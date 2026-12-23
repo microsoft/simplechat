@@ -209,7 +209,7 @@ from functions_orchestration_collaboration import (
 from collaboration_models import normalize_collaboration_user
 from functions_orchestration_external_configuration_contracts import ExternalConfigurationServiceError
 from functions_orchestration_external_identity_errors import ExternalIdentityServiceError
-from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
+from functions_orchestration_waits import reply_being_written, RUN_PERSON_WAIT_KINDS
 from functions_orchestration_workflow_context import (
     build_workflow_planning_context,
     validated_request_time_zone,
@@ -263,6 +263,7 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_capability_allowlist import CapabilityResolutionError
 from functions_orchestration_runs import (
+    follow_claimed,
     ElicitationStateError,
     cancel_pending_question,
     claim_elicitation_submission,
@@ -2053,11 +2054,17 @@ def _turn_in_progress(conversation_id, user_id, settings, turn_id):
         if not isinstance(run, dict) or run.get('turn_id') == turn_id or _is_workflow_replay_run(run):
             continue
         try:
+            if reply_being_written(run):
+                # A turn whose reply is being written is still being worked on (from 1.0.426).
+                return 'attempt_running'
             if run.get('status') == PLAN_STATUS_RUNNING:
                 if recovery_projection(run).get('reason_code') == 'execution_live':
                     return 'attempt_running'
             elif _server_start_pending(run):
                 return 'attempt_prepared'
+            elif run.get('status') == PLAN_STATUS_FAILED and follow_claimed(run):
+                # Its reply may be written again until what follows it is decided (from 1.0.426).
+                return 'attempt_decided'
             elif (
                 run.get('status') == PLAN_STATUS_FAILED and not run.get('latest_attempt_run_id')
                 and not run.get('server_continuation_ended_at')

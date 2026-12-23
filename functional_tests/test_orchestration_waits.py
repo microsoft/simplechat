@@ -51,9 +51,11 @@ def test_an_ended_run_whose_reply_is_being_written_is_left_to_its_worker(status)
     live = {"token": "t", "expires_at": (NOW + timedelta(seconds=30)).isoformat()}
     ended = child(status=status, finalization_status="pending", execution_lease=live)
     assert verdict(ended).state == waits.NOT_READY
-    # The lease ended, so the reply is this pass's to write. A reply that is written needs nobody.
+    # The lease ended, so the reply is this pass's to write. A completed run whose reply is written
+    # needs nobody, and a failed one is asked about once its worker has let it go.
     assert verdict(ended, now=NOW + timedelta(minutes=1)).state == waits.READY
-    assert verdict({**ended, "finalization_status": "saved"}).state == waits.READY
+    written = verdict({**ended, "finalization_status": "saved"}).state
+    assert written == (waits.READY if status == "completed" else waits.NOT_READY)
 
 
 def test_looks_come_after_5_10_20_and_then_every_30_seconds():

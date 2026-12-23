@@ -73,7 +73,7 @@ from functions_orchestration_progress import (
     CLOSED_START_LATE, CLOSED_START_REFUSED, gather_again_enabled, held_answer_continuation, HELD_ANSWER_KIND,
     held_result,
     HOLD_ENDING_REASONS, is_hold_delivery, log_automatic_continuation, log_continuation_offer,
-    OFFER_PATH_STREAM_END, one_turn_enabled, OUTCOME_NEEDS_APPROVAL, reactive_loop_enabled,
+    OFFER_PATH_STREAM_END, one_turn_enabled, OUTCOME_CLOSED, OUTCOME_NEEDS_APPROVAL, reactive_loop_enabled,
     repeated_correction_finding, round_limit, within_start_window,
 )
 from functions_orchestration_recovery import (
@@ -83,7 +83,7 @@ from functions_orchestration_recovery import (
 )
 from functions_orchestration_runs import (
     claim_run_follow, claim_turn_record, FOLLOW_BUSY, FOLLOW_CLAIMED, get_latest_turn_run, get_orchestration_run,
-    update_orchestration_run,
+    release_run_follow, update_orchestration_run,
 )
 from functions_orchestration_schema import (
     failed_reply_closing, PLAN_STATUS_FAILED, PLAN_STATUS_WAITING, PlanValidationError, turn_disposition,
@@ -844,6 +844,8 @@ def _release_server_continuation(
     )
     if returns and outcome == 'closed':
         parent_id = record['retry_of_run_id']
+        # Claimed again, so a new question waits while the reply is settled.
+        claim_run_follow(parent_id, user_id, conversation_id)
         _mark_turn_not_continued(parent_id, user_id, conversation_id, closed_for)
         _log_turn_summary(parent_id, conversation_id, user_id, settings)
         return False
@@ -861,6 +863,15 @@ def _restated_reply(content, old_closing, new_closing):
     return content + ('\n\n' + new_closing if new_closing else '')
 
 
+def _asked_since(message, conversation_id, user_id):
+    """Whether the person asked something after this reply, whose turn may have read it."""
+    replied = _moment(message.get('timestamp'))
+    return replied is not None and any(
+        (asked := _moment(question.get('timestamp'))) is not None and asked > replied
+        for question in _conversation_source_scopes(conversation_id, user_id)
+    )
+
+
 def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recovery=None, successor_run_id=None):
     """Record on a failed attempt's saved message who acts next, and the attempt that followed it.
 
@@ -875,6 +886,10 @@ def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recover
     the closing it was saved with (an administrator retracted it, or its output check replaced
     it) keeps its text and the change is logged. A message saved without the fact (before
     1.0.190) gets the mark only. Returns whether the message holds both facts.
+
+    Once a newer turn has begun the message stays as it is (from 1.0.426): that turn saved the
+    conversation as it read it, and its answer is refused when a message of it changed. The next
+    attempt's own message names this one, so readers leave it out all the same.
     """
     message_id = orchestration_answer_message_id(run_id)
     for _try in range(4):
@@ -893,6 +908,8 @@ def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recover
         }
         if all(orchestration.get(name) == value for name, value in settled.items()):
             return True
+        if _asked_since(message, conversation_id, user_id):
+            return False
         body = {key: value for key, value in message.items() if not str(key).startswith('_')}
         changed = saved in TURN_DISPOSITIONS and saved != disposition
         restated = None
@@ -1161,7 +1178,7 @@ def start_prepared_attempt(child, conversation_id, user_id, driver):
     """
     settings = driver.read_settings()
     if not driver.starts_next:
-        too_late = _too_late_to_start(child, conversation_id, user_id)
+        too_late = _too_late(child, 'created_at', conversation_id, user_id)
         if too_late is not None:
             if not _release_server_continuation(
                 child, user_id, conversation_id, too_late, driver=driver, settings=settings, closed_for=too_late,
@@ -1179,17 +1196,18 @@ def start_prepared_attempt(child, conversation_id, user_id, driver):
         follow_ended_attempt(child['id'], conversation_id, user_id, driver)
 
 
-def _too_late_to_start(child, conversation_id, user_id):
-    """The closed code for why a prepared attempt is not started any more, or None (from 1.0.426).
+def _too_late(attempt, since, conversation_id, user_id):
+    """The closed code for why a prepared attempt is not started, or a failed one not followed, or None.
 
+    From 1.0.426. ``since`` names when the attempt was prepared, or ended.
     A newer turn is a question the person asked after this turn began, whichever way it was
     answered. A conversation that cannot be read raises: the attempt is looked at again.
     """
-    if not within_start_window(child.get('created_at')):
+    if not within_start_window(attempt.get(since)):
         return CLOSED_START_LATE
-    began = _moment(child.get('turn_started_at'))
+    began = _moment(attempt.get('turn_started_at'))
     questions = _conversation_source_scopes(
-        conversation_id, user_id, exclude_message_id=child.get('user_message_id'),
+        conversation_id, user_id, exclude_message_id=attempt.get('user_message_id'),
     )
     if began is not None and any(
         (asked := _moment(question.get('timestamp'))) is not None and asked > began for question in questions
@@ -1276,8 +1294,16 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
     )
     if claim != FOLLOW_CLAIMED:
         return claim == FOLLOW_BUSY
-    child_id, started, reason, prepared = None, False, None, True
+    child_id, started, reason, prepared, released = None, False, None, True, True
     try:
+        # Nothing is started for a turn the person has moved on from; an answer it holds is given.
+        ended = {} if driver.starts_next else get_orchestration_run(
+            run_id, user_id, conversation_id=conversation_id, strict=True,
+        ) or {}
+        late = _too_late(ended, 'completed_at', conversation_id, user_id) if ended else None
+        if late is not None:
+            reason, prepared = OUTCOME_CLOSED if ended.get('closed_for') else late, False
+            return False
         try:
             child_id, started, reason = _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings)
         except _NotPrepared as exc:
@@ -1285,10 +1311,13 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
             if not driver.person and _end_hold(run_id, conversation_id, user_id, exc.code):
                 child_id, started, reason = _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings)
                 prepared = True
+    except _StillHeld:
+        released = False
+        release_run_follow(run_id, user_id, conversation_id)
     except _NotPrepared as exc:
         reason, prepared = exc.code, False
     finally:
-        if child_id is None:
+        if child_id is None and released:
             # A hold ends for the reasons it always did, and when what should follow cannot be prepared.
             # The person's own stop, or a setting turned off, delivers nothing.
             ends_a_hold = not prepared or reason in (
@@ -1342,6 +1371,10 @@ def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
     an attempt is admitted with. It is published as every saved reply is published again
     (``refresh_harness_delivery``): its sources and its conversation are authorized now, and an
     answer the person may no longer read is not shown.
+
+    The answer is always a message of its own, and no reply that exists is changed: it may be given
+    after the person asked something newer, and that turn saved the conversation as it read it. The
+    answer's message names the reply it takes the place of, so no mark on that reply is needed.
     """
     from functions_orchestration_continuation import claim_run_continuation
     from functions_orchestration_execution import refresh_harness_delivery
@@ -1366,9 +1399,10 @@ def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
                     driver.holder, attempt_needs(holder.get('plan'), {}, run_step_ids=set()),
                 ):
                     return False
-                if not runs_plan_of(record, holder):
-                    # The last attempt gathered again under another plan. The answer goes on an
-                    # attempt of the holder's plan, which is saved as ended.
+                if record.get('assistant_message_created_at') or not runs_plan_of(record, holder):
+                    # The last attempt has a reply of its own, which a newer turn may have read, or
+                    # gathered again under another plan. The answer goes on an attempt of the
+                    # holder's plan, which is saved as ended, with its own message.
                     record = prepare_held_answer(
                         run_id, user_id, {
                             'conversation_id': conversation_id, 'submission_id': uuid.uuid4().hex,
@@ -1420,11 +1454,7 @@ def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
             '[ORCHESTRATION_RUNS] A held answer could not be published.',
             level=logging.ERROR, extra={**facts, **exception_log_fields(error)},
         )
-    if saved is None:
-        return False
-    if one_turn_enabled(settings):
-        _mark_replaced(saved, conversation_id, user_id)
-    return True
+    return saved is not None
 
 
 def _mark_replaced(child, conversation_id, user_id):
@@ -1455,6 +1485,10 @@ def _mark_replaced(child, conversation_id, user_id):
             },
         )
     return False
+
+
+class _StillHeld(Exception):
+    """The failed attempt's worker has not let it go, so what follows cannot be decided yet."""
 
 
 class _NotPrepared(Exception):
@@ -1512,6 +1546,8 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
                 break
             # The attempt is released just after its outcome is saved.
             time.sleep(_CONTINUATION_RELEASE_PAUSE_SECONDS)
+        else:
+            raise _StillHeld()
         released_at = time.monotonic()
         decision, reason = _driver_continuation(record, recovery, user_id, settings, driver)
         turn_ledger = open_turn_ledger(
@@ -1634,7 +1670,7 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
             },
         )
         raise _NotPrepared(exc.code) from exc
-    except _NotPrepared:
+    except (_NotPrepared, _StillHeld):
         raise
     except Exception as exc:
         # Storage that could not be read, or a fault of the server's own. Nothing was saved.

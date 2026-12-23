@@ -242,7 +242,8 @@ def _binding(workflow, run_id, task_id, digest, execution_id):
 def _chat_run_failure(record, **facts):
     """Why the task's chat run did not complete: the code and sentence it was closed with.
 
-    An attempt that could not start keeps the sentence and gives the code it was refused with.
+    An attempt that could not start keeps the sentence and gives the code it was refused with. One that
+    was then given the answer its turn held has a failure of its own.
     """
     failure = record.get("failure") if isinstance(record.get("failure"), dict) else {}
     code = failure.get("code")
@@ -251,7 +252,7 @@ def _chat_run_failure(record, **facts):
     message = failure.get("message")
     return WorkflowChatExecutionError(
         message if isinstance(message, str) and message.strip() else FAILURE_MESSAGES[code],
-        code=record.get("start_refusal_code") or code, **facts,
+        code=(None if record.get("started_at") else record.get("start_refusal_code")) or code, **facts,
     )
 
 
@@ -440,7 +441,9 @@ def execute_workflow_chat_task(
         while True:
             runtime.authorize()
             check_cancelled()
-            if record.get("status") == "failed" and record["id"] not in asked:
+            asking = record.get("status") == "failed" and record["id"] not in asked
+            # A worker that was lost still holds the failed run: it can be asked about once that ends.
+            if asking and runtime.verdict(record).state == READY:
                 # Whether anything follows it, and whether that was decided before this worker, is
                 # read from the attempt. What follows is followed there too, until one completes or waits.
                 asked.add(record["id"])
@@ -449,8 +452,8 @@ def execute_workflow_chat_task(
                 continue
             # A run can end before its reply is written: the publication failed, or its worker was lost.
             # The scheduler makes that publication for a chat run, and here the task's own pass does.
-            publishing = publication_pending(record) and record["id"] not in unpublished
-            if publishing and runtime.verdict(record).state == READY:
+            publishing = asking or (publication_pending(record) and record["id"] not in unpublished)
+            if publishing and not asking and runtime.verdict(record).state == READY:
                 try:
                     record = last_attempt(runtime.advance(record))
                 except Exception as exc:

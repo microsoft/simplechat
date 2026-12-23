@@ -629,6 +629,17 @@ FOLLOW_DECIDED = 'decided'
 FOLLOW_BUSY = 'busy'
 
 
+def follow_claimed(record, now=None):
+    """Whether a worker is deciding what follows this failed attempt, or settling its reply."""
+    try:
+        held_until = datetime.fromisoformat(str((record or {}).get('follow_claimed_until')))
+    except ValueError:
+        return False
+    return held_until > (now or datetime.now(timezone.utc)) and not (
+        record.get('latest_attempt_run_id') or record.get('server_continuation_ended_at')
+    )
+
+
 def _write_once(run_id, user_id, conversation_id, decide):
     """Write what ``decide(record)`` returns, if it returns fields; it is asked again after a lost write."""
     for _ in range(8):
@@ -668,17 +679,18 @@ def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
             return None, None
         if record.get('latest_attempt_run_id') or record.get('server_continuation_ended_at'):
             return FOLLOW_DECIDED, None
-        try:
-            held_until = datetime.fromisoformat(str(record.get('follow_claimed_until')))
-        except ValueError:
-            held_until = None
-        if held_until is not None and held_until > now and not sole_driver:
+        if follow_claimed(record, now) and not sole_driver:
             return FOLLOW_BUSY, None
         return FOLLOW_CLAIMED, {
             'follow_claimed_until': (now + timedelta(seconds=FOLLOW_CLAIM_SECONDS)).isoformat(),
         }
 
     return _write_once(run_id, user_id, conversation_id, decide)
+
+
+def release_run_follow(run_id, user_id, conversation_id):
+    """Give a claim back undecided: whoever asks next about the attempt decides."""
+    _write_once(run_id, user_id, conversation_id, lambda record: (None, {'follow_claimed_until': None}))
 
 
 def claim_turn_record(run_id, user_id, conversation_id):
