@@ -99,6 +99,9 @@ your organization uses legal workspaces and lets you create them. Choose
 - The workspace is on legal hold from the start, and the hold can't be released.
 - For now, nobody can delete the workspace, its documents, prompts or agent
   memory, or the conversations that use its documents. Check what you upload.
+- Your organization can have the workspace keep its own copy of the
+  conversations that use it. Chat then shows a **Case record** line above the
+  message box.
 - The type can't be changed after the workspace is created.
 - Its page shows a **Legal workspace** badge and a notice to every member. The
   directory shows the badge only to members.

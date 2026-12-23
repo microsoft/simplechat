@@ -7718,6 +7718,18 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
         },
         {
+            "key": "enable_legal_case_records",
+            "type": "switch",
+            "role": "capability",
+            "label": "Keep case conversations with the legal workspace",
+            "help": (
+                "A legal workspace keeps its own copy of the conversations that use its documents. "
+                "Nobody can read or delete more than before."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
             "key": "enable_workspace_archive",
             "type": "switch",
             "role": "capability",
@@ -9854,6 +9866,7 @@ V2_ONLY_FIELDS = {
     ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
     "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),

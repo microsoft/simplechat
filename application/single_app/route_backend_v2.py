@@ -189,6 +189,7 @@ from functions_keyvault import (
     validate_secret_name_dynamic,
 )
 from functions_keyvault_errors import KeyVaultSecretStorageError
+from functions_case_record_policy import case_record_setting_errors, keeps_case_record
 from functions_legal_hold import legal_hold_setting_errors
 from functions_legal_workspace_policy import legal_workspace_setting_errors
 from functions_m365_connections import ensure_m365_workflow_encryption_key
@@ -1210,7 +1211,11 @@ def register_route_backend_v2(bp):
             try:
                 user_groups_raw = get_user_groups(user_id) or []
                 groups = [
-                    {"id": group["id"], "name": group.get("name", "Unnamed")}
+                    {
+                        "id": group["id"], "name": group.get("name", "Unnamed"),
+                        # Chat tells people before they write that the workspace keeps the conversation.
+                        **({"keeps_case_record": True} if keeps_case_record(group, settings) else {}),
+                    }
                     for group in user_groups_raw
                 ]
             except Exception as exc:
@@ -2703,6 +2708,7 @@ def register_route_backend_v2_admin(bp):
                 if str(AZURE_ENVIRONMENT).lower() not in ("public", "azurecloud"):
                     if {"web_search_provider", "enable_web_search", "web_iq"} & normalized.keys():
                         errors["web_search_provider"] = "Web IQ is available on Azure Public only."
+            errors.update(case_record_setting_errors(normalized, current_settings))
             errors.update(legal_workspace_setting_errors(normalized, current_settings))
             errors.update(legal_hold_setting_errors(normalized, current_settings))
             for key in ('allow_private_custom_model_endpoints', 'allow_insecure_custom_model_endpoints'):

@@ -149,6 +149,7 @@ from route_backend_legal_hold import register_route_backend_legal_hold
 from route_backend_workspace_archive import register_route_backend_workspace_archive
 from route_backend_conversation_access import register_route_backend_conversation_access
 from route_backend_workspace_conversation_usage import register_route_backend_workspace_conversation_usage
+from functions_case_records import register_case_record_keeping
 from functions_workspace_conversation_usage import register_workspace_usage_recording
 from route_backend_control_center import *
 from route_backend_notifications import *
@@ -256,6 +257,8 @@ Session(app)
 install_merging_session_interface(app)
 
 
+# Runs after the usage recording below: Flask calls these in the reverse of this order.
+register_case_record_keeping(app)
 register_workspace_usage_recording(app)
 
 

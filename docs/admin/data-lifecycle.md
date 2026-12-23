@@ -231,10 +231,16 @@ can delete the workspace, its documents, prompts or agent memory, or the convers
 its documents. That includes administrators and retention. Turning legal workspaces off stops new
 ones; existing ones stay legal and on hold.
 
+**Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
+conversations that use its documents. Members see a line in chat while a workspace keeps the
+conversation. Nobody can read or delete more than before. The copies add writes to Azure Cosmos DB for
+each turn in a legal workspace. Turning this off keeps the copies that exist and stops new ones. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
+
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
+| Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A

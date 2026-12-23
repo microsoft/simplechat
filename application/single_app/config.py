@@ -986,6 +986,22 @@ cosmos_conversation_access_grants_container = cosmos_database.create_container_i
     partition_key=PartitionKey(path="/scope_key")
 )
 
+# The stored copies are never searched by their content, so only the fields around them are indexed.
+CASE_CONVERSATION_RECORDS_INDEXING_POLICY = {
+    "indexingMode": "consistent",
+    "automatic": True,
+    "includedPaths": [{"path": "/*"}],
+    "excludedPaths": [
+        {"path": "/conversation/*"}, {"path": "/message/*"}, {"path": "/thought/*"}, {"path": "/\"_etag\"/?"},
+    ],
+}
+cosmos_case_conversation_records_container_name = "case_conversation_records"
+cosmos_case_conversation_records_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_case_conversation_records_container_name,
+    partition_key=PartitionKey(path="/record_key"),
+    indexing_policy=CASE_CONVERSATION_RECORDS_INDEXING_POLICY,
+)
+
 cosmos_content_screening_container_name = "content_screening"
 # Content Screening is withheld from 1.0: its container is neither created nor
 # opened. The one-time release cleanup reaches an existing one by name.
