@@ -10414,7 +10414,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "A group admin request is replaced on its ETag and the stored item is copied to a plain dict, which routes return as JSON; a failed condition becomes a decision conflict. Other types are upserted and the response is unused. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10435,7 +10435,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "approve_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.366: the decision is written by _save_decision, whose return value replaces the approval. Re-review at 1.0.420: a request to read conversations also saves whether people are told; the reads and _save_decision are used as before.",
@@ -10456,7 +10456,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "auto_deny_expired_approvals: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10482,7 +10482,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "create_approval_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.366: the request types a group Admin decides keep their record (ttl -1); the write and its unused response are the same. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10508,7 +10508,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "create_content_screening_approval: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10529,7 +10529,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "deny_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.366: the decision is written by _save_decision, whose return value replaces the approval. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10550,7 +10550,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "get_approval_by_id: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10571,13 +10571,34 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "get_pending_approvals: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
       "evidence_scope": "sdk-api-and-source-review",
       "tests": [
         "functional_tests/test_m365_cosmos_sdk_contract.py::test_real_sdk_point_documents_are_wrapped_but_nested_json_and_query_rows_are_plain"
+      ]
+    },
+    "application/single_app/functions_approvals.py::list_group_requests": {
+      "boundary": {
+        "sha256": "7c4b78f405e2b9646164954619fe398877af1fdc806b43bc180e518d30b2120b",
+        "points": [],
+        "queries": [
+          {
+            "method": "query_items",
+            "receiver": "cosmos_approvals_container",
+            "response": "consumed"
+          }
+        ],
+        "batches": [],
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
+      },
+      "classification": "sdk-compatible",
+      "contract": "One parameterized query in the group partition, capped by the caller; rows are read as mappings and copied into plain dicts. A pending request past its expiry is returned as auto-denied without being saved.",
+      "evidence_scope": "owner-runtime",
+      "tests": [
+        "functional_tests/test_legal_hold_release.py::test_a_hold_is_released_only_by_two_people"
       ]
     },
     "application/single_app/functions_approvals.py::list_pending_group_requests": {
@@ -10592,7 +10613,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "One parameterized query in the group partition; rows are read as mappings and the newest one that has not expired is returned. Re-review at 1.0.413: the rows can also be matched on their metadata; the query and how its rows are used are the same. Re-review at 1.0.420: moved from find_pending_group_request, which now returns the first of these rows; all pending rows are returned, newest first.",
@@ -10620,7 +10641,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "mark_approval_executed: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10646,7 +10667,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "resolve_content_screening_approval: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -10677,7 +10698,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "c85eabc283b9d17cd721717b077a6ff652dee99a09fceeb60475fa8661b487c3"
+        "module_sha256": "fc177517d9ed75a4aee393def660dce8493e984443fa4f6c9b66cf7753188da7"
       },
       "classification": "sdk-compatible",
       "contract": "withdraw_approval_request: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.216: the boundary's own AST is unchanged; the module gained an explicit __all__ export list (or a direct import above its first star import), which changed only the module fingerprint. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (requests to read conversations, which their own module decides on).",
@@ -37329,16 +37350,16 @@
     "application/single_app/functions_agent_delegation.py::_read_agent": "98b0527a67765b824cd1624b3f71b181664ccb8a0a8d47cb1b5ffa43767c9db0",
     "application/single_app/functions_agent_templates.py::get_agent_template": "a0ffb2a0fa0984b8cbe639155f0382e9e856e7bae86c3ca7b36e7f3030f01063",
     "application/single_app/functions_agent_templates.py::list_agent_templates": "00a847a77585ef3c9812c21129b9902129bc77f8e16688f95fca5e2e5aa91043",
-    "application/single_app/functions_approvals.py::approve_request": "193daef2994b6dd9516b22a0f26ee75df83b83f4ab992fa8bcaf602a82ab57fe",
-    "application/single_app/functions_approvals.py::auto_deny_expired_approvals": "f0567c8cd671bcfa7af5f3a69bda83f6204e7b8613aab7e7e41b41c840a7c3e3",
-    "application/single_app/functions_approvals.py::create_approval_request": "23fcd1cf9c24b8c1d3275ec8846f4b4e78f07915d53ada9bc75dd3894e642ba9",
-    "application/single_app/functions_approvals.py::create_content_screening_approval": "4b3428c006fc4dfc9236a1fffbb1a8d6e1bff81328bd767e59e2d00f25a394ed",
-    "application/single_app/functions_approvals.py::deny_request": "2549e0fc6ee2c35f1c9e2bcb148ae34a39176234fc87e866b49f3f17dbc9a66d",
-    "application/single_app/functions_approvals.py::get_approval_by_id": "2719b68ecee4a0e34a833f4d66365e977c17a000f3e7782e7c6bc8c96a497878",
-    "application/single_app/functions_approvals.py::get_pending_approvals": "7eb9185aac406b18fed17efc23bc0de32a701919c6d76b16bb350954ea7a2a87",
-    "application/single_app/functions_approvals.py::mark_approval_executed": "d1d0250e031381f6a2dfacf07f88323a519dfae47eff4d7ea46143cee4eb9050",
-    "application/single_app/functions_approvals.py::resolve_content_screening_approval": "c8059cfe32ac3f96cae4d0d451645b0b811487bb3d9b134b7b4cc93c65ad6198",
-    "application/single_app/functions_approvals.py::withdraw_approval_request": "4f4836cf171df484525d8ce9dc30a06a2118653945dabad7b28fab473121ae20",
+    "application/single_app/functions_approvals.py::approve_request": "49d1dfe444238830f67854d434e4004989808fde621653f66073fb4863b91ccf",
+    "application/single_app/functions_approvals.py::auto_deny_expired_approvals": "16854932302adb7b692c595763e6e58f3db703f60e7b72c4ee9dd2e3ab73d3c8",
+    "application/single_app/functions_approvals.py::create_approval_request": "ebb7101033d29a693d78182af257f113167ffa2ba991c24f107fc76ad4729f67",
+    "application/single_app/functions_approvals.py::create_content_screening_approval": "03c2691742326e050dd20c4604ddd4d51b4b7926cb246bc6b3947e3acd429323",
+    "application/single_app/functions_approvals.py::deny_request": "7610b1582162fdf2caf0ebfcc25987faae5da9637c9b0ff4611519dbeb1d56db",
+    "application/single_app/functions_approvals.py::get_approval_by_id": "3791d86c936b2f6fcdfb8f9ae86c1caa71ed06cd3005d9b4c895c166f9bfdc6c",
+    "application/single_app/functions_approvals.py::get_pending_approvals": "a358f33fe477df16700e3c87976b15b98397ad5c7c25487bb53c824718554096",
+    "application/single_app/functions_approvals.py::mark_approval_executed": "47ebd4c13db01b9378297cf1b06f3ac457a0cb97456ba0340793c237384c0879",
+    "application/single_app/functions_approvals.py::resolve_content_screening_approval": "813cd5ca122aa918c4fa0283f5eb60d8d9eb159a1c65b3f9f2b3532f576de6e8",
+    "application/single_app/functions_approvals.py::withdraw_approval_request": "fff4fb61e7b83cfc7b16f7474d62a5f1676f223eadfe7bce32cf05223677f944",
     "application/single_app/functions_artifact_publication.py::_authorize_artifact": "07355bab351c7c2d5f2f80ce547d651729b62c4b6399fac35241046d27359b19",
     "application/single_app/functions_artifact_publication.py::_decide_artifact_publication_with_content": "deb2ebf578a6c9d616df9e368c0a44b61db7107c6b8572789913ee3992abe4fd",
     "application/single_app/functions_artifact_publication.py::_destination_document": "60e72efc2b5b6f19f30751a5e61192d54a034324138a08da507e3a0690d8b4d2",
