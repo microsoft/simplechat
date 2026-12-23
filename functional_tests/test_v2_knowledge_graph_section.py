@@ -211,7 +211,7 @@ def test_generator_scales_and_matches_the_contract_fields():
     assert set(graph["nodes"][0]) == contract
     assert set(graph["edges"][0]) == {
         "id", "graph_key", "scope_key", "version", "item_type", "source_node_id", "target_node_id",
-        "relationship_type", "description", "weight", "source_document_ids", "source_refs",
+        "relationship_type", "description", "weight", "source_document_ids", "source_refs", "attributes",
     }
     assert set(graph["status"]) == {
         "enabled", "published_version", "building_version", "node_count", "edge_count", "size_bytes", "updated_at", "build",

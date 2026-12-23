@@ -4138,6 +4138,61 @@ ADMIN_SETTINGS_FIELDS = {
             "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
             "depends_on": {"key": "enable_knowledge_graph", "equals": True},
         },
+        {
+            "key": "knowledge_graph_tabular_max_values_per_column",
+            "type": "number",
+            "label": "Spreadsheets: names per column",
+            "help": (
+                "A spreadsheet column of names, such as customers, enters the graph when it has at "
+                "most this many different ones. A column with more is listed without its names."
+            ),
+            "default": 2000,
+            "min": 1,
+            "max": 20000,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "knowledge_graph_tabular_max_entities_per_file",
+            "type": "number",
+            "label": "Spreadsheets: names per file",
+            "help": (
+                "The most names one spreadsheet file adds to a graph. The columns with the fewest "
+                "different names are taken first."
+            ),
+            "default": 10000,
+            "min": 1,
+            "max": 50000,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "knowledge_graph_tabular_max_pairs_per_relationship",
+            "type": "number",
+            "label": "Spreadsheets: links per relationship",
+            "help": (
+                "Two related columns, such as customer and product, add their links to the graph when "
+                "there are at most this many different pairs."
+            ),
+            "default": 20000,
+            "min": 1,
+            "max": 100000,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
+            "key": "knowledge_graph_tabular_max_tables_per_file",
+            "type": "number",
+            "label": "Spreadsheets: tables per file",
+            "help": (
+                "How many tables of one file are read. Later tables are listed by name only."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 1000,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
     ],
     "permissions-section": [
         {

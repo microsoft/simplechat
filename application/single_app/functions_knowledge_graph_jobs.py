@@ -67,6 +67,7 @@ from functions_knowledge_graph_queue import (
     get_document_container,
     get_document_scope,
     is_graph_document_type,
+    is_graph_tabular_type,
     queue_document_extraction,
     queue_graph_build,
     set_document_graph_status,
@@ -116,6 +117,11 @@ from functions_knowledge_graph_store import (
     set_build_progress,
     write_graph_elements,
 )
+from functions_knowledge_graph_tabular_jobs import (
+    get_tabular_source_revision,
+    is_tabular_without_file,
+    read_tabular_document,
+)
 from functions_settings import get_settings
 from model_catalog_runtime import catalog_scope
 from utils_cache import (
@@ -153,6 +159,8 @@ RECONCILED_SETTINGS = (
     "knowledge_graph_require_user_assignment", "knowledge_graph_allowed_user_ids",
     "knowledge_graph_extraction_model", "knowledge_graph_extraction_model_selection",
     "enable_multi_model_endpoints",
+    "knowledge_graph_tabular_max_values_per_column", "knowledge_graph_tabular_max_entities_per_file",
+    "knowledge_graph_tabular_max_pairs_per_relationship", "knowledge_graph_tabular_max_tables_per_file",
 )
 
 # Two documents of a new workspace must not both propose its types. The store settles it
@@ -238,7 +246,10 @@ def _list_own_documents(scope):
 
 def _belongs_in_graph(document):
     """Whether a current document is of a kind, and in a state, that the graph holds."""
-    return is_graph_document_type(document.get("file_name")) and not group_document_approval_pending(document)
+    return (
+        is_graph_document_type(document.get("file_name")) and not is_tabular_without_file(document)
+        and not group_document_approval_pending(document)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -376,21 +387,28 @@ def _run_extract_source(job, scope, settings, lease):
 
     selection = get_knowledge_graph_extraction_model_selection(settings)
     ontology = _get_or_propose_ontology(scope, document_id, text_units, selection, settings, lease)
-    revision = _source_revision(text_units)
+    tabular = is_graph_tabular_type(document.get("file_name"))
+    revision = (
+        get_tabular_source_revision(document, text_units, settings) if tabular else _source_revision(text_units)
+    )
     cached = get_extraction(document_id, revision)
     if cached is None or cached["ontology_revision"] != ontology["revision"]:
-        usage = Counter(empty_token_usage())
+        usage, tables = Counter(empty_token_usage()), []
+        model_arguments = {
+            "model_selection": selection, "settings": settings, "identity_context": {"user_id": scope.user_id},
+        }
         try:
-            entities, relationships = _read_all_groups(
-                text_units, ontology, lease, usage, model_selection=selection, settings=settings,
-                identity_context={"user_id": scope.user_id},
-            )
+            if tabular:
+                read = read_tabular_document(document, text_units, ontology, lease, usage, **model_arguments)
+                entities, relationships, tables = read["entities"], read["relationships"], read["tables"]
+            else:
+                entities, relationships = _read_all_groups(text_units, ontology, lease, usage, **model_arguments)
         finally:
             _log_tokens(scope, "extract", usage, selection, document_id=document_id)
         renew_graph_job(job, JOB_LEASE_SECONDS)
         save_extraction_parts("document", document_id, revision, scope.key, [{
             "extraction_model": selection["model_id"], "ontology_revision": ontology["revision"],
-            "entities": entities, "relationships": relationships, "token_usage": dict(usage),
+            "entities": entities, "relationships": relationships, "tables": tables, "token_usage": dict(usage),
         }])
         delete_source_extractions(document_id, keep_revision=revision)
         log_knowledge_graph_activity(
@@ -411,7 +429,7 @@ def _run_extract_source(job, scope, settings, lease):
 def _run_backfill_scope(job, scope, _settings, lease):
     """Queue the workspace's documents. Those read before cost no model call."""
     for document in select_current_documents(_list_own_documents(scope)):
-        if not is_graph_document_type(document.get("file_name")):
+        if not is_graph_document_type(document.get("file_name")) or is_tabular_without_file(document):
             set_document_graph_status(scope.type, document["id"], GRAPH_STATUS_NOT_INCLUDED)
         elif _belongs_in_graph(document) and is_document_processing_complete(document.get("status")):
             queue_document_extraction(
@@ -623,6 +641,7 @@ def _run_build_version(job, scope, settings, lease):
         })
         files = get_knowledge_graph_files(settings)
         draft.carry_forward(list_entity_nodes(published_key))
+        draft.merge_aliases()
         keys = draft.ordered_keys()
         profile, vectors = _embed_entities(
             scope, [draft.embedding_text(key) for key in keys], files, lease,

@@ -584,8 +584,16 @@ which uses tokens. It is off by default.
 
 These settings decide which workspaces may have one. Once a workspace's owner turns it on,
 its documents are read in the background and the graph is published, then kept up to date
-as documents change. Nothing in the app shows or uses the graph yet. Spreadsheets, CSV
-files, images, audio, video and XSD files are not read.
+as documents change. Images, audio, video and XSD files
+are not read.
+
+Spreadsheets and CSV files are read when their original file is stored, which needs
+[enhanced citations]({{ '/admin/chat/#enhanced-citations-section' | relative_url }}) to be on when they are uploaded. The model sees
+a summary of each column and says which hold names, such as customers or sites. Those names
+and the links between them join the same names from other documents, and the graph remembers
+the file, table and column of each. The four **Spreadsheets** settings limit how much one
+file can add. A column or relationship over its limit is listed without its values, never with
+some of them. Only people who can open a spreadsheet see where in it something was found.
 
 Once a workspace has a published graph, there is nothing more to choose. Every search of that
 workspace also returns the passages the graph points at, in chat, agents and workflows, and
@@ -634,6 +642,10 @@ measured yet, so there is no suggestion in this version.
 | Search index | Shows whether the search index is ready, and adds graphs to it on request. | N/A (runtime control) | `simplechat-graph-index` |
 | Extraction Model | The model that reads documents to build the graph. | Empty | `knowledge_graph_extraction_model`, `knowledge_graph_extraction_model_selection` |
 | Published versions to keep | How many published versions of its graph each workspace keeps, including the current one, from 1 to 10. | 2 | `knowledge_graph_retained_versions` |
+| Spreadsheets: names per column | The most different names a spreadsheet column may hold to enter the graph, from 1 to 20,000. | 2000 | `knowledge_graph_tabular_max_values_per_column` |
+| Spreadsheets: names per file | The most names one file adds, from 1 to 50,000. Columns with the fewest different names are taken first. | 10000 | `knowledge_graph_tabular_max_entities_per_file` |
+| Spreadsheets: links per relationship | The most different pairs two related columns may hold to add their links, from 1 to 100,000. | 20000 | `knowledge_graph_tabular_max_pairs_per_relationship` |
+| Spreadsheets: tables per file | How many tables of one file are read, from 1 to 1,000. Later tables are listed by name only. | 100 | `knowledge_graph_tabular_max_tables_per_file` |
 
 ## Common tasks
 

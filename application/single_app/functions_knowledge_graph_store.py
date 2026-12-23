@@ -82,7 +82,8 @@ MAX_WRITE_ATTEMPTS = 8
 
 GRAPH_SEARCH_CLIENT = 'search_client_graph'
 GRAPH_SEARCH_SELECT = ['node_id', 'name', 'entity_type', 'description']
-EXTRACTION_LISTS = ('entities', 'relationships')
+# ``tables`` is only filled for a tabular file.
+EXTRACTION_LISTS = ('entities', 'relationships', 'tables')
 TOKEN_FIELDS = ('prompt_tokens', 'completion_tokens')
 
 
@@ -256,18 +257,20 @@ def get_published_graph_key(scope_key):
 
 
 def _split_extraction_part(base, part):
-    """Split one part's entities and relationships so that each stored item fits in Cosmos."""
-    empty = {**base, 'entities': [], 'relationships': []}
+    """Split one part's lists so that each stored item fits in Cosmos."""
+    def new_piece():
+        return {**base, **{field: [] for field in EXTRACTION_LISTS}}
+
     # Digits of part and part_count are the only fields that change size later.
-    empty_bytes = _wire_bytes(empty) + 32
-    split, used = [{**empty, 'entities': [], 'relationships': []}], empty_bytes
+    empty_bytes = _wire_bytes(new_piece()) + 32
+    split, used = [new_piece()], empty_bytes
     for field in EXTRACTION_LISTS:
         for entry in part.get(field) or []:
             size = _wire_bytes(entry) + 1
             if empty_bytes + size > MAX_ITEM_BYTES:
                 raise KnowledgeGraphItemTooLargeError('One extracted entry is too large to store.')
             if used + size > MAX_ITEM_BYTES:
-                split.append({**empty, 'entities': [], 'relationships': []})
+                split.append(new_piece())
                 used = empty_bytes
             split[-1][field].append(entry)
             used += size
@@ -278,7 +281,7 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
     """Store the model output of one source revision, replacing an earlier save of it.
 
     ``parts`` holds one or more ``{extraction_model, ontology_revision, entities,
-    relationships, token_usage}``. A part over the Cosmos item limit is split further.
+    relationships, tables, token_usage}``. A part over the Cosmos item limit is split further.
     Returns the number of items stored.
     """
     if source_type not in SOURCE_TYPES:
@@ -354,7 +357,8 @@ def get_extraction(source_id, source_revision):
 
     extraction = {key: value for key, value in first.items() if key not in ('id', 'part', 'save_id')}
     for field in EXTRACTION_LISTS:
-        extraction[field] = [entry for part in parts for entry in part[field]]
+        # An extraction saved before a list was added to the contract does not have it.
+        extraction[field] = [entry for part in parts for entry in part.get(field) or []]
     extraction['token_usage'] = {
         field: sum(part['token_usage'][field] for part in parts) for field in TOKEN_FIELDS
     }
