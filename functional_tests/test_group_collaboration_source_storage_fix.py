@@ -355,7 +355,7 @@ class ConversionHarness:
         self.group_helpers = load_source_members(
             str(APP_ROOT / 'functions_group.py'),
             {'get_user_role_in_group', 'assert_group_role', 'check_group_status_allows_operation'},
-            namespace={'Iterable': Iterable, 'find_group_by_id': self.find_group},
+            namespace={'Iterable': Iterable, 'find_group_by_id': self.find_group, 'require_workspace_agreement': lambda *args: None},
         )
         namespace = {
             **MODEL_HELPERS,
