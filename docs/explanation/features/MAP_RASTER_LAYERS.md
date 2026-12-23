@@ -20,9 +20,9 @@ basemap and its features. The feature is built in steps:
 | The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
 | Agent functions that add, change and remove layers | Built in 1.0.385 |
 | The layers drawer, and layers on maps, in V2 | Built in 1.0.407 |
-| Layers in the classic interface | Not built yet |
 
-**The classic interface doesn't draw layers yet.** With the setting on, people who use it see the map without its imagery.
+**Layers are drawn in the V2 interface only.** The classic interface isn't supported: people who use it see the map
+without its imagery.
 
 ## How a layer is described
 

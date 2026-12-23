@@ -7,7 +7,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Imagery and a Layers Drawer on Maps**
-    *   Maps in the V2 interface now draw the satellite imagery agents add to them, both shared maps and maps inside an answer. The classic interface doesn't yet.
+    *   Maps in the V2 interface now draw the satellite imagery agents add to them, both shared maps and maps inside an answer. The classic interface isn't supported.
     *   A **Layers** button on every map opens a drawer. Switch the background between road, satellite and none, show or hide each imagery layer, set its opacity, zoom to it, and read its date and legend.
     *   What you change in the drawer is only how you see the map. On a shared map your browser remembers it, and **Reset to map defaults** clears it.
     *   A shared map's phases and legend moved from the **Map** tab into the drawer.

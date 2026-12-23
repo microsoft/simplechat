@@ -370,7 +370,7 @@ its layers while the action that added them is on.
 
 With it on, agents can also add imagery layers to maps (since **1.0.385**).
 The V2 interface draws them, with a **Layers** button on each map (since
-**1.0.407**). The classic interface doesn't draw them yet.
+**1.0.407**). The classic interface isn't supported.
 
 #### Settings
 
