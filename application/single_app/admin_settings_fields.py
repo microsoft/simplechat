@@ -7692,6 +7692,19 @@ ADMIN_SETTINGS_FIELDS = {
             "notice_level": "info",
         },
         {
+            "key": "enable_workspace_archive",
+            "type": "switch",
+            "role": "capability",
+            "label": "Archive packages of group workspaces",
+            "help": (
+                "A Control Center administrator can copy a group's documents, prompts, agent memory "
+                "and the conversations that used its documents into one package, with a hash of "
+                "every file. Packages are kept in the backup storage account set in Data Management."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+        },
+        {
             "key": "enable_workspace_conversation_access_requests",
             "type": "switch",
             "role": "capability",
@@ -9809,6 +9822,7 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
     "enable_document_version_hashes": (
         "Added with the version list in the documents list, which the server-rendered pages do not have."
     ),

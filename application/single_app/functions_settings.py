@@ -2458,6 +2458,7 @@ def get_settings(use_cosmos=False, include_source=False):
 
         # Legal hold on group workspaces. Needs the index above to know what is held.
         'enable_legal_hold': False,
+        'enable_workspace_archive': False,
 
         # Reading a conversation that used a group's documents, after a second person approved it.
         # Needs the group conversation list above, which is where conversations are found.
