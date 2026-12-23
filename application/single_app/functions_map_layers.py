@@ -54,7 +54,6 @@ from planetary_computer_settings import (
 )
 
 
-MAP_LAYER_TILE_ROUTE = "/api/map-layers/tile"
 TOKEN_VERSION = 1
 TOKEN_SECONDS = 30 * 60
 TOKEN_MAX_CHARACTERS = 3800
