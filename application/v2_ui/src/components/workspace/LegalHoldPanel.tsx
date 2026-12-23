@@ -3,7 +3,6 @@
 // release it, with the history of both. The group's Legal hold section, and a Control Center tab.
 
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Clock, Loader2, Lock } from 'lucide-react';
 import { ApiError } from '../../lib/apiClient';
 import {
@@ -13,7 +12,7 @@ import {
 import { toast } from '../../stores/toastStore';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { GlassButton, GlassPanel } from '../ui/primitives';
-import { approvalLink } from './AskToDeleteHeldItem';
+import { OpenRequestLink } from './AskToDeleteHeldItem';
 import { LegalHoldHistory } from './LegalHoldHistory';
 import { Pill } from './primitives';
 import { errorMessage } from './useSectionResource';
@@ -161,7 +160,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                         <p className="break-words">{request.reason}</p>
                         <p className="text-xs text-text-3">A different person has to approve it by {when(request.expires_at)}. The hold stays until then.</p>
                     </div>
-                    <Link className="text-accent underline" to={approvalLink(request.id, groupId)}>Open the request</Link>
+                    <OpenRequestLink requestId={request.id} groupId={groupId} />
                 </GlassPanel>
             ) : null}
             {state ? <LegalHoldHistory groupId={groupId} controlCenter={controlCenter} state={state} /> : null}

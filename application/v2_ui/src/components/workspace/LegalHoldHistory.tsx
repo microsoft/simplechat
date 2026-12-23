@@ -3,11 +3,10 @@
 // or to delete an item, with who asked and who decided.
 
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Ban, Clock, Lock, LockOpen, Trash2 } from 'lucide-react';
 import { readLegalHoldHistory, type HoldHistoryEntry, type LegalHoldSource, type LegalHoldState } from '../../lib/legalHold';
 import { GlassButton, GlassPanel } from '../ui/primitives';
-import { approvalLink } from './AskToDeleteHeldItem';
+import { OpenRequestLink } from './AskToDeleteHeldItem';
 import { errorMessage } from './useSectionResource';
 
 /** Requests are stored in UTC without saying so. */
@@ -87,7 +86,7 @@ export function LegalHoldHistory({ groupId, controlCenter, state }: LegalHoldSou
                                         {detail ? <p className="break-words text-text-3">{detail}</p> : null}
                                         {entry.reason ? <p className="whitespace-pre-wrap break-words text-text-3">{entry.reason}</p> : null}
                                         {entry.status === 'waiting' ? (
-                                            <Link className="text-accent underline" to={approvalLink(entry.id, groupId)}>Open the request</Link>
+                                            <OpenRequestLink requestId={entry.id} groupId={groupId} />
                                         ) : null}
                                     </div>
                                     <span className="shrink-0 text-xs text-text-3">{day(entry.at)}</span>

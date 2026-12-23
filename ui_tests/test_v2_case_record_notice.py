@@ -1,8 +1,8 @@
 # test_v2_case_record_notice.py
 """
 Browser test for the notices about a legal workspace's case record.
-Version: 1.0.423
-Implemented in: 1.0.423
+Version: 1.0.425
+Implemented in: 1.0.425
 
 This test ensures that chat says a legal workspace keeps the conversation as soon as the workspace is
 chosen and before anything is sent, that the line can't be dismissed and goes when the workspace is no

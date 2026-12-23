@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.423)**
+### **(v1.0.425)**
 
 #### New Features
 
@@ -71,6 +71,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A record of the item, who asked, who approved and why is kept in the activity log.
     *   It works in a legal workspace too. Asking is through the API in this version.
     *   (Ref: `functions_held_item_delete.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `functions_approvals.py`)
+### **(v1.0.412)**
+
+#### Bug Fixes
+
+*   **Seven CodeQL Notes On Development Are Cleared**
+    *   Two application modules no longer import a name they do not use, a third imports it from the module that defines it, and one functional test no longer assigns a variable it never reads.
+    *   Four browser tests keep the pytest fixture they import and now reference it in `IMPORTED_FIXTURES`, the form other browser tests use.
+    *   Two tests no longer expect admin troubleshooting rows about releases before 0.261.x, which the documentation removed on purpose.
+    *   No behavior changes.
+    *   (Ref: `functions_workflow_runner.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_workflows.py`, `test_orchestration_existing_workflow_answer.py`, `ui_tests/`, `test_orchestration_agent_document_type_fix.py`, `test_orchestration_seeded_agent_preference_fix.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
 ### **(v1.0.410)**
 
 #### New Features
