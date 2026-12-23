@@ -6097,7 +6097,7 @@
     },
     "functional_tests/test_support/conversation_access_harness.py::Container": {
       "boundary": {
-        "sha256": "7f9bf0d61d4bf0bb52ac1bfed8908ba45656c03c6f19c4f12344499857eaae62",
+        "sha256": "3f62d901678f2355846ce2b4086611976f938e9ed4d31e05afed1ce41cbe10c2",
         "methods": [
           "create_item",
           "read_item",
@@ -6108,7 +6108,7 @@
         "imports_sha256": "186cc82a34baa51ed550cdce7ca113c374298f046728bbcefd97aced573450aa"
       },
       "classification": "sdk-default",
-      "contract": "read_item, create_item and replace_item return a CosmosDict and query rows are plain JSON, as the SDK does. A missing item, an existing id and a stale ETag raise the SDK errors, and any call can be made to fail.",
+      "contract": "read_item, create_item and replace_item return a CosmosDict and query rows are plain JSON, as the SDK does. A missing item, an existing id and a stale ETag raise the SDK errors, and any call can be made to fail. Reviewed at 1.0.440: missing, existing and changed items now raise the SDK errors with their 404, 409 and 412 status, as the service does.",
       "tests": [
         "functional_tests/test_conversation_access_check.py",
         "functional_tests/test_conversation_access_view.py",
@@ -11214,10 +11214,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "A plain body is created, or replaced on the ETag of the copy that was read; both responses are unused. After a conflict the item is read again, and an older source never replaces a newer one.",
+      "contract": "A plain body is created, or replaced on the ETag of the copy that was read; both responses are unused. After a conflict the item is read again, and an older source never replaces a newer one. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_mask_reaches_the_copy_and_the_first_version_stays_traceable",
@@ -11236,10 +11236,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "One patch sets the sync state of an existing header from a plain dict; the response is unused. An error is logged and never raised.",
+      "contract": "One patch sets the sync state of an existing header from a plain dict; the response is unused. An error is logged and never raised. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_failed_copy_is_noted_and_tried_again_later"
@@ -11257,10 +11257,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "sdk-compatible",
-      "contract": "Every query of the module: one partition, or across partitions when none is given. Rows are plain JSON, read by key or copied into the record.",
+      "contract": "Every query of the module: one partition, or across partitions when none is given. Rows are plain JSON, read by key or copied into the record. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_the_record_starts_at_the_turn_that_first_used_the_case",
@@ -11279,10 +11279,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "sdk-compatible",
-      "contract": "The point read is copied to a plain dict. A missing item is None and any other error reaches the caller.",
+      "contract": "The point read is copied to a plain dict. A missing item is None and any other error reaches the caller. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_turn_in_no_case_costs_one_read",
@@ -11306,10 +11306,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "sdk-compatible",
-      "contract": "The created or replaced header is copied to a plain dict, which carries the new ETag to the next save. After a conflict the progress of both headers is merged.",
+      "contract": "The created or replaced header is copied to a plain dict, which carries the new ETag to the next save. After a conflict the progress of both headers is merged. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_two_copies_at_once_keep_the_newer_version_and_both_ones_progress"
@@ -11332,10 +11332,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "A plain pointer is created, or replaced on its ETag with one record added; both responses are unused. After a conflict it is read again.",
+      "contract": "A plain pointer is created, or replaced on its ETag with one record added; both responses are unused. After a conflict it is read again. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_conversation_in_two_cases_is_kept_by_both_from_its_first_use_of_each"
@@ -11353,10 +11353,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a82ff38e5ae7925b2b3a495412a25dda4c0bfb2f8af067da8525716f3c46a493"
+        "module_sha256": "031b7889e5c3288df087b7a72621d9d9f83172c5dd66780dd2054c996f337daf"
       },
       "classification": "response-unused",
-      "contract": "The state of the background pass is upserted as a plain item in settings; the response is unused.",
+      "contract": "The state of the background pass is upserted as a plain item in settings; the response is unused. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the list of legal workspaces imports its container by name).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_case_records.py::test_a_pass_that_runs_out_of_time_carries_on",
@@ -13660,10 +13660,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "One partition is queried and the rows are plain JSON. The reader and the approver are checked again on each row. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (reading and listing the group's grants, and shared checks of a request's terms).",
+      "contract": "One partition is queried and the rows are plain JSON. The reader and the approver are checked again on each row. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (reading and listing the group's grants, and shared checks of a request's terms). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_check.py::test_a_grant_is_for_the_person_it_names",
@@ -13672,7 +13672,7 @@
     },
     "application/single_app/functions_conversation_access.py::_resolve": {
       "boundary": {
-        "sha256": "e32cb0aa16e982368bce6b8c96c7c09449178800b9a51cfb52b1fb6164384ec5",
+        "sha256": "de53fd30f97bc917ecc22dae6ba504d5a1786141c302ccc67fe17891e358ac6a",
         "points": [
           {
             "method": "read_item",
@@ -13682,10 +13682,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "The usage item's point read is copied to a plain dict and read by key. A missing item is a 404 and any other failure refuses the read. Re-review at 1.0.420: only the names of helpers it calls changed; the point read and its use are the same.",
+      "contract": "The usage item's point read is copied to a plain dict and read by key. A missing item is a 404 and any other failure refuses the read. Re-review at 1.0.420: only the names of helpers it calls changed; the point read and its use are the same. Reviewed at 1.0.440: the reader must also have accepted the group's current agreement, checked before the usage entry is read. Its Cosmos calls and its use of each response are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_check.py::test_an_approved_reader_gets_the_grant_and_when_it_ends",
@@ -13709,10 +13709,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "The point read is copied to a plain dict, changed and replaced on its ETag; the replace response is unused. A change in between is read again. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (reading and listing the group's grants, and shared checks of a request's terms).",
+      "contract": "The point read is copied to a plain dict, changed and replaced on its ETag; the replace response is unused. A change in between is read again. Re-review at 1.0.420: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (reading and listing the group's grants, and shared checks of a request's terms). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_check.py::test_a_revoked_grant_stops_at_once_and_keeps_who_and_why",
@@ -13731,10 +13731,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "One partition is queried for the ids it lists; the rows are plain strings put in a set. Re-review at 1.0.420: renamed from _checked_coverage and given the group instead of its partition key; the query and its use are the same.",
+      "contract": "One partition is queried for the ids it lists; the rows are plain strings put in a set. Re-review at 1.0.420: renamed from _checked_coverage and given the group instead of its partition key; the query and its use are the same. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_check.py::test_an_approval_creates_one_grant",
@@ -13759,10 +13759,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "A new plain document is created and the response is unused. When it already exists, the point read is copied to a plain dict and returned. Re-review at 1.0.420: the terms are checked by a shared function and the grant also keeps whose conversations it covers; the create and the point read are used as before.",
+      "contract": "A new plain document is created and the response is unused. When it already exists, the point read is copied to a plain dict and returned. Re-review at 1.0.420: the terms are checked by a shared function and the grant also keeps whose conversations it covers; the create and the point read are used as before. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_check.py::test_an_approval_creates_one_grant"
@@ -13780,10 +13780,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "The point read is copied to a plain dict and read by key. A missing item, or one that is not a grant, is None.",
+      "contract": "The point read is copied to a plain dict and read by key. A missing item, or one that is not a grant, is None. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_requests.py::test_access_needs_two_people_and_can_be_ended"
@@ -13801,10 +13801,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "821f90daff51fa5bb3dcdf7edd892d5605fa2845f754a950bbc1d0ab13a82954"
+        "module_sha256": "1a535a4827d7d55dab7d450c207151c7d5211b13b6d06d83b7757125bac10897"
       },
       "classification": "sdk-compatible",
-      "contract": "One partition is queried, newest first with a limit; the rows are plain JSON grants.",
+      "contract": "One partition is queried, newest first with a limit; the rows are plain JSON grants. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_requests.py::test_access_needs_two_people_and_can_be_ended"
@@ -13822,10 +13822,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "22b8fcd5fe38437e829eb63c8e0f7baa302fe668ae9d0a2ce47783a88f4b3f17"
+        "module_sha256": "f251810e525caff054fa204bf910cd43e1f3c6a4f4f9ea77b2fed62bee679a30"
       },
       "classification": "sdk-compatible",
-      "contract": "One partition is queried for named fields; the rows are plain JSON and read by key, and rows a grant would not open are left out.",
+      "contract": "One partition is queried for named fields; the rows are plain JSON and read by key, and rows a grant would not open are left out. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_requests.py::test_access_needs_two_people_and_can_be_ended"
@@ -13843,10 +13843,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "22b8fcd5fe38437e829eb63c8e0f7baa302fe668ae9d0a2ce47783a88f4b3f17"
+        "module_sha256": "f251810e525caff054fa204bf910cd43e1f3c6a4f4f9ea77b2fed62bee679a30"
       },
       "classification": "sdk-compatible",
-      "contract": "A query across partitions returns one plain list of participant ids for each shared conversation; they are added to a set.",
+      "contract": "A query across partitions returns one plain list of participant ids for each shared conversation; they are added to a set. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_conversation_access_requests.py::test_access_needs_two_people_and_can_be_ended"

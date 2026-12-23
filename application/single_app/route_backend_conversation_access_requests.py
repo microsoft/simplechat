@@ -4,8 +4,8 @@
 - ``GET /api/workspaces/<scope_type>/<scope_id>/conversation-access`` lists the requests that wait and
   the access given, for the group's Owner and Admins.
 - ``POST .../conversation-access/requests`` asks for access. It gives none: a different person
-  approves the request through the approvals API.
-- ``POST .../conversation-access/grants/<grant_id>/end`` ends access.
+  approves the request through the approvals API. The group's agreement has to be accepted first.
+- ``POST .../conversation-access/grants/<grant_id>/end`` ends access. It never needs the agreement.
 
 Reading is in ``route_backend_conversation_access``.
 """
@@ -21,6 +21,7 @@ from functions_conversation_access import (
     ConversationAccessUnavailableError,
 )
 from functions_conversation_access_requests import describe_group_access, end_access, request_access
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from public_errors import PublicValueError
 from swagger_wrapper import swagger_route, get_auth_security
 
@@ -47,6 +48,8 @@ def _answer(scope_type, scope_id, work, success=200):
         response, status = jsonify(work()), success
     except PublicValueError as error:
         response, status = jsonify({'error': error.public_message, 'code': 'invalid_request'}), 400
+    except WorkspaceAgreementError as error:
+        response, status = jsonify(error.payload()), error.status_code
     except ConversationAccessError as error:
         response, status = jsonify({'error': error.public_message, 'code': error.code}), error.status_code
     except Exception as error:

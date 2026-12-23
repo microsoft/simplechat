@@ -34,6 +34,7 @@ The check runs on the server beside the membership check, through `agreement=` o
 
 - Every read of a group document's content passes `content_screening/access.py`, which asks for `open`. That covers the viewer, citations, downloads, analysis and workflows.
 - Search asks for `chat` before it uses its cache.
+- Asking to read a member's conversation, and every read through approved access, asks for `open` (`functions_conversation_access.py`). Deciding a request, seeing who has access and ending it don't.
 - `test_workspace_agreement.py` lists every membership check that doesn't ask, with the reason, and fails when a new one is not recorded.
 
 Members, Settings, the usage list, legal hold and the setup of agents, actions and connections don't ask. An Owner has to be able to correct a text, and anyone has to be able to leave.
@@ -91,6 +92,7 @@ There is one, "The Owner and Admins of this workspace can read conversations tha
 ## Testing and validation
 
 - `functional_tests/test_workspace_agreement.py`: who writes, reads and accepts it, versions, the legal rules, chat requests, and the list of checks
+- `functional_tests/test_conversation_access_routes.py`, `functional_tests/test_conversation_access_requests.py`: reading and asking to read members' conversations
 - `ui_tests/test_v2_workspace_agreement.py`: accepting, a changed text, and the Owner's two steps
 
 ### Limitations

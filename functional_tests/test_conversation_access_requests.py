@@ -2,15 +2,15 @@
 # test_conversation_access_requests.py
 """
 Functional test for asking to read a group's conversations, approving it and ending the access.
-Version: 1.0.420
+Version: 1.0.440
 Implemented in: 1.0.420
 
 This test ensures that only a group's Owner or Admin can ask, that a different person approves under
 the setting that says who may, that a person whose own conversation is in the request neither sees nor
 decides it nor sees the access, that one approval gives one read-only grant, that people are told when
 the setting or the approver says so and in the words the approver read, that a waiting request says
-which conversations it covers, that a request can't open more than it named, and that access can
-be ended by the people who may. The application modules and routes run offline in a new process with
+which conversations it covers, that a request can't open more than it named, that access can be ended
+by the people who may, and that asking waits for the group's agreement while deciding and ending don't. The application modules and routes run offline in a new process with
 in-memory storage.
 """
 
@@ -79,11 +79,13 @@ with offline_app_imports(), ExitStack() as stack:
                 "enable_group_workspace_conversation_visibility": True,
                 "enable_workspace_conversation_access_requests": True, "conversation_access_max_days": 45}
     group_rows, approval_rows, activity = Rows(), Rows("group_id"), Rows("user_id")
+    agreements = Rows("group_id")
     usage, grants, shared, notice_rows = Rows("scope_key"), Rows("scope_key"), Rows(), Notices("user_id")
     for target, values in (
         (config, {"cosmos_workspace_conversation_usage_container": usage,
                   "cosmos_conversation_access_grants_container": grants,
-                  "cosmos_collaboration_conversations_container": shared}),
+                  "cosmos_collaboration_conversations_container": shared,
+                  "cosmos_workspace_agreements_container": agreements}),
         (groups, {"cosmos_groups_container": group_rows, "bump_chat_bootstrap_global_cache_version": Mock()}),
         (approvals, {"cosmos_approvals_container": approval_rows, "delete_notifications_by_metadata": Mock()}),
         (notifications, {"cosmos_notifications_container": notice_rows}),
@@ -349,9 +351,55 @@ CARRYING_OUT = r'''
     print("CARRYING_OUT_OK")
 '''
 
+AGREEMENT = r'''
+    import functions_workspace_agreement as agreement
+    import functions_workspace_agreement_policy as policy
+    settings["enable_group_workspace_agreements"] = True
 
-@pytest.mark.parametrize("name, scenario", [("ASKING", ASKING), ("DECIDING", DECIDING), ("CARRYING_OUT", CARRYING_OUT)],
-                         ids=["asking", "deciding", "carrying-out"])
+    def set_text(version):
+        group_rows.upsert_item({**group_rows.read_item("case", "case"), "workspace_agreement": {
+            "enabled": True, "version": version, "text": f"Words {version}.", "ask_on": ["open"]}})
+    def accept(person):
+        group = group_rows.read_item("case", "case")
+        agreement.record_acceptance(group, person, policy.current_agreement(group, settings))
+    def refused(answer, status=403, code="workspace_agreement_required"):
+        body = answer.get_json()
+        check(answer.status_code == status and body.get("error_code") == code and body["group_id"] == "case", str(body))
+        check("secret" not in str(body) and answer.headers["Cache-Control"] == "no-store", str(body))
+
+    # Asking waits for the agreement of the person who asks, and a refused request is not stored.
+    set_text(1)
+    accept("ada")
+    as_user("olga")
+    refused(ask("c1"))
+    check(not approval_rows.items, "A refused request was stored.")
+    accept("olga")
+    request_id = asked("c1")
+
+    # Deciding does not: Adam never accepted, and the text changed since Olga asked.
+    set_text(2)
+    as_user("adam")
+    check(decide(request_id).status_code == 200, "The approval waited for an agreement.")
+    as_user("olga")
+    refused(ask("c3"))
+
+    # Without accepting, the group's Owner and Admins still see the access, and any of them can end it.
+    row = next(row for row in overview()["grants"] if row["id"] == f"approval:{request_id}")
+    check((row["status"], row["can_end"]) == ("active", True), str(row))
+    ended = client.post(f"{BASE}/grants/{row['id']}/end", json={})
+    check(ended.status_code == 200 and ended.get_json()["grant"]["status"] == "revoked", ended.get_data(as_text=True))
+
+    # A check that can't be completed is a refusal, and an administrator turning agreements off ends the asking.
+    with patch.object(agreements, "read_item", side_effect=RuntimeError("AccountKey=secret")):
+        refused(ask("c3"), 503, "workspace_agreement_unavailable")
+        settings["enable_group_workspace_agreements"] = False
+        check(ask("c3").status_code == 201, "A group without an agreement was refused.")
+    print("AGREEMENT_OK")
+'''
+
+
+@pytest.mark.parametrize("name, scenario", [("ASKING", ASKING), ("DECIDING", DECIDING), ("CARRYING_OUT", CARRYING_OUT), ("AGREEMENT", AGREEMENT)],
+                         ids=["asking", "deciding", "carrying-out", "agreement"])
 def test_access_needs_two_people_and_can_be_ended(name, scenario):
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(APP), str(ROOT / "functional_tests")])}
     result = subprocess.run(
