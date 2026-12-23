@@ -2,7 +2,7 @@
 # test_knowledge_graph_tabular_build.py
 """
 Functional test for spreadsheets in the workspace knowledge graph.
-Version: 1.0.394
+Version: 1.0.396
 Implemented in: 1.0.394
 
 This test ensures that a stored spreadsheet goes through the same jobs, cache, versions and
@@ -33,12 +33,14 @@ for entry in (ROOT / 'functional_tests', ROOT / 'application' / 'single_app'):
 import functions_knowledge_graph_build as build
 import functions_knowledge_graph_extraction as extraction
 import functions_knowledge_graph_query as graph_query
+import functions_knowledge_graph_queue as queue
 import functions_knowledge_graph_reads as reads
 import functions_knowledge_graph_store as store
 import functions_knowledge_graph_tabular as tabular
 import functions_knowledge_graph_tabular_jobs as tabular_jobs
-from test_support.knowledge_graph_world import SCOPE, World
+from test_support.knowledge_graph_world import GROUP, SCOPE, USER, World
 
+NO_STORED_FILE = 'The original of this spreadsheet is not stored, so the graph cannot read it.'
 ONTOLOGY = {
     'entity_types': [{'name': 'Person', 'description': ''}, {'name': 'Company', 'description': ''}],
     'relationship_types': [{'name': 'works_for', 'description': ''}, {'name': 'owns', 'description': ''}],
@@ -226,7 +228,19 @@ def test_a_spreadsheet_without_a_stored_file_is_not_included(world):
     world.upload('rows', 'Ada | Person | A row chunk', file_name='rows.csv')
     world.run()
     assert world.document('rows')['graph_status'] == 'not_included'
+    assert world.document('rows')['graph_reason'] == NO_STORED_FILE
     assert world.model.calls == []
+
+
+def test_the_reason_for_a_missing_file_survives_a_backfill_and_its_build(world):
+    world.upload('contract', 'Ada | Person | Signed it')
+    world.upload('rows', 'Ada | Person | A row chunk', file_name='rows.csv')
+    world.run()
+    queue.notify_scope_enabled('group', GROUP, USER)
+    world.run()
+    assert world.document('contract')['graph_status'] == 'in_graph'
+    assert world.document('rows')['graph_status'] == 'not_included'
+    assert world.document('rows')['graph_reason'] == NO_STORED_FILE
 
 
 def test_a_damaged_workbook_fails_once_and_the_rest_is_published(world):

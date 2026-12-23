@@ -584,8 +584,9 @@ which uses tokens. It is off by default.
 
 These settings decide which workspaces may have one. Once a workspace's owner turns it on,
 its documents are read in the background and the graph is published, then kept up to date
-as documents change. Images, audio, video and XSD files
-are not read.
+as documents change. Images, audio and video are read from the text,
+description or transcript made at upload. A file that is not in the graph says why in its
+details.
 
 Spreadsheets and CSV files are read when their original file is stored, which needs
 [enhanced citations]({{ '/admin/chat/#enhanced-citations-section' | relative_url }}) to be on when they are uploaded. The model sees

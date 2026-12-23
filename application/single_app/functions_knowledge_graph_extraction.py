@@ -6,8 +6,8 @@ section of docs/explanation/features/KNOWLEDGE_GRAPH.md. Every model reply is he
 JSON schema built from the workspace ontology, so a reply is either usable as it is or a typed
 failure. A reply is never repaired or searched for words.
 
-``functions_documents`` is imported inside the functions that need it: it loads the app's
-configuration and clients, which grouping, schema and shape code never needs.
+``functions_documents`` and ``functions_knowledge_graph_sources`` are imported inside the function
+that needs them: they load the app's configuration and clients, which grouping, schema and shape code never needs.
 """
 
 import json
@@ -101,23 +101,29 @@ def empty_token_usage():
 # Text units
 # ---------------------------------------------------------------------------
 
-def load_document_text_units(document_id, *, scope_type, scope_id, user_id=None):
+def load_document_text_units(document_id, *, scope_type, scope_id, user_id=None, file_name=None):
     """Return a document's indexed chunks as text units, in reading order.
 
     The chunks come from the scope's own AI Search index through the same access and screening
     checks as any other read. ``user_id`` is the person reading; a personal scope reads as its
-    owner. Nothing is extracted from the file again.
+    owner. Nothing is extracted from the file again. ``file_name`` tells a video, whose units also
+    hold the text shown on screen and ``start_seconds``.
     """
     if scope_type not in SCOPE_TYPES:
         raise ValueError("Unknown workspace type.")
     from functions_documents import get_ordered_document_chunks
+    from functions_knowledge_graph_sources import VIDEO_CHUNK_FIELDS, build_video_text_unit, is_video_file
 
+    video = is_video_file(file_name)
     chunks = get_ordered_document_chunks(
         document_id,
         scope_id if scope_type == "personal" else user_id,
         group_id=scope_id if scope_type == "group" else None,
         public_workspace_id=scope_id if scope_type == "public" else None,
+        **({"extra_fields": VIDEO_CHUNK_FIELDS} if video else {}),
     )
+    if video:
+        return [unit for unit in map(build_video_text_unit, chunks) if unit["text"]]
     return [
         {"chunk_id": chunk["id"], "page_number": chunk.get("page_number"), "text": chunk["chunk_text"]}
         for chunk in chunks
@@ -374,7 +380,10 @@ def _source_refs(source_units, group):
         if 1 <= number <= len(group) and number not in seen:
             seen.add(number)
             unit = group[number - 1]
-            refs.append({"chunk_id": unit["chunk_id"], "page_number": unit.get("page_number")})
+            ref = {"chunk_id": unit["chunk_id"], "page_number": unit.get("page_number")}
+            if "start_seconds" in unit:
+                ref["start_seconds"] = unit["start_seconds"]
+            refs.append(ref)
     return refs
 
 

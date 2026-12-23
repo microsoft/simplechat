@@ -330,6 +330,7 @@
     "functions_knowledge_graph_reads": "services",
     "functions_knowledge_graph_retrieval": "services",
     "functions_knowledge_graph_settings": "services",
+    "functions_knowledge_graph_sources": "services",
     "functions_knowledge_graph_store": "services",
     "functions_knowledge_graph_tabular": "base",
     "functions_knowledge_graph_tabular_jobs": "services",

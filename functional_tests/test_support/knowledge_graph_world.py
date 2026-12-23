@@ -318,7 +318,7 @@ class World:
             raise extraction.KnowledgeGraphExtractionError(extraction.CODE_MODEL_UNAVAILABLE)
         return self.model, selection["model_id"]
 
-    def _text_units(self, document_id, *, scope_type, scope_id, user_id):
+    def _text_units(self, document_id, *, scope_type, scope_id, user_id, file_name=None):
         return [
             {"chunk_id": f"{document_id}_{number}", "page_number": number, "text": text}
             for number, text in enumerate(self.chunks.get(document_id, []), start=1)

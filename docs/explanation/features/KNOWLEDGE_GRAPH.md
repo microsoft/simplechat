@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.394 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, the read API, retrieval and the V2 interface)
+Version: 1.0.396 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, the read API, retrieval and the V2 interface)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -143,6 +143,7 @@ One index, `simplechat-graph-index`: `id`, `node_id`, `scope_key`, `graph_versio
 | `graph_status` | `not_included`, `queued`, `extracting`, `extracted`, `in_graph`, `failed` |
 | `graph_version` | The published version the document is in, or `None` |
 | `graph_error` | Short safe message when `failed` |
+| `graph_reason` | Short safe message when `not_included` and there is a reason to give; every other status clears it |
 | `graph_updated_at` | ISO timestamp |
 
 ### Store interface
@@ -265,7 +266,7 @@ Token usage is also recorded as `token_usage` activity with `additional_context.
 
 Design and evidence: [KNOWLEDGE_GRAPH_TABULAR.md](KNOWLEDGE_GRAPH_TABULAR.md). Built in 1.0.394. It adds to the shapes above and changes none of them.
 
-A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included`. Text extraction never reads a tabular document. Spreadsheets are not chunked like other files: with the original stored, the search index holds a summary of the file's tables, not its rows. The rows are read from the stored file.
+A tabular document (CSV, XLSX, XLS, XLSM) joins the graph only when its original file is stored (`source_file_available` on the document). Otherwise its `graph_status` is `not_included` and `graph_reason` says that the original is not stored. Text extraction never reads a tabular document. Spreadsheets are not chunked like other files: with the original stored, the search index holds a summary of the file's tables, not its rows. The rows are read from the stored file.
 
 Additions to existing shapes:
 
@@ -367,6 +368,30 @@ functions_knowledge_graph_tabular_jobs.py            # fetches the file for the 
         -> {entities, relationships, tables}
 ```
 
+### Media and XML schema sources (#2243)
+
+All additions; no existing name, shape or default changes.
+
+- **Document field** `graph_reason`: why a file is `not_included`.
+- **`source_refs` items** of a video carry `start_seconds`, the whole second where that stretch starts. No other file type has it. It is on the cached extraction, on nodes and on edges.
+- **Text units** of a video carry `start_seconds` too, and their text holds what was shown on screen. `load_document_text_units` takes an optional `file_name`, which is how it knows a video.
+- **`graph_extractions` entities** read from structure carry `structural: true` and `identity`, the exact key that decides whether two of them are the same. Their items have `extraction_model: null` and `ontology_revision: null`, because no model and no ontology was used.
+- **Entity `attributes`:** `structural: true` on a node read from structure. The build never asks the model whether such a node is the same as another.
+- **`/schema`** also lists the reserved types below when the published graph holds any, after the workspace's own types. They are not part of the stored ontology.
+
+Reserved `entity_type` values: `XML schema`, `XML element`, `XML type`, `XML namespace`.
+
+Reserved `relationship_type` values, all from an `XML schema` entity and with weight 1:
+
+| Type | To |
+|---|---|
+| `declares_element` | `XML element` |
+| `declares_type` | `XML type` |
+| `has_target_namespace`, `imports_namespace` | `XML namespace` |
+| `imports`, `includes` | `XML schema` |
+
+An element or type is the same in two files when its namespace and its exact spelling are the same. A schema is identified by its path in the workspace.
+
 ### Extraction interface
 
 `functions_knowledge_graph_extraction.py` holds the model step as functions with no storage of their own:
@@ -429,7 +454,35 @@ flowchart LR
 
 **Jobs.** A job's id follows from its workspace, type and document, so asking twice is one job. The loop holds a lock only while it finds and claims jobs, and runs up to 3 at a time in each process. A running job renews a 5-minute lease every minute; when its process stops, another takes the job once the lease has passed. A job is tried 3 times, 1 and then 10 minutes apart. A refused model or a reply that stays unusable is not tried again.
 
-**Reading a document.** The text comes from the chunks in AI Search. The revision is a hash of the chunks, so an unchanged document is never paid for twice, not even after the graph was turned off and on. A failed part of a document is read again up to 2 times before the document fails. Included types are text, Word, PowerPoint, PDF, HTML, Markdown, JSON, XML, YAML, email, OneNote and Visio files, and spreadsheets whose original file is stored. Every other type is `not_included`, as are old revisions, documents that wait for approval and documents shared in from elsewhere.
+**Reading a document.** The text comes from the chunks in AI Search. The revision is a hash of the chunks, so an unchanged document is never paid for twice, not even after the graph was turned off and on. A failed part of a document is read again up to 2 times before the document fails. [File types](#file-types) lists what is included. Every other type is `not_included`, as are old revisions, documents that wait for approval and documents shared in from elsewhere.
+
+### File types
+
+Every file except a spreadsheet is read from the text and details the upload already stored, never from the original file again.
+
+| Extensions | What the graph reads | How | Left out when |
+|---|---|---|---|
+| `txt`, `md`, `html`, `log`, `doc`, `docm`, `docx`, `dotx`, `pdf`, `ppt`, `pptx`, `potx` | The indexed text | Model | No text was indexed |
+| `msg` | The indexed text of the email | Model | No text was indexed |
+| `one`, `onepkg`, `vsdx` | The indexed text. OneNote gives typed text only | Model | No text was indexed |
+| `json`, `xml`, `yaml`, `yml` | The indexed text | Model | No text was indexed |
+| `jpg`, `jpeg`, `png`, `bmp`, `tiff`, `tif`, `heif`, `heic` | Text read from the image, and the description from vision analysis when an administrator has turned that on | Model | The image has no text and no description |
+| Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript | Model | No speech was found |
+| Video (`VIDEO_EXTENSIONS` in `config.py`) | For each 30 seconds: the transcript, on-screen text, and the people, places, topics, keywords and objects Video Indexer named | Model | Nothing was found in the video |
+| `xsd` | Global elements and types, namespaces, and the schemas it includes and imports, from the document record | Structure, no model call | The schema declares no global elements or types and refers to no other schema |
+| `csv`, `xlsx`, `xls`, `xlsm` | The stored file: its tables and columns, and the names and links in them. See **Reading a spreadsheet** below | Model for what each column holds, then the file itself | The original file is not stored, because enhanced citations were off at upload |
+| Anything else | Nothing | | Always |
+
+A file that is left out has the status `not_included`, and `graph_reason` says why.
+
+Limits of what the upload stores:
+
+- **Audio** evidence has the number of the transcript part, not a time, because the upload keeps none. It keeps no speakers either.
+- **Video** speakers are not kept. People, places and topics are kept only inside the text, so the model reads them there; they are not nodes of their own accord.
+- **XSD** names come from the document record, which holds the first 100 elements, 100 types and 100 references. Local elements, attributes, annotations and the type of an element are not kept, so they are not in the graph.
+- **Email, JSON, XML and YAML** are read as text. Senders, recipients, keys and references are not read from structure.
+
+Workspaces whose graph was on before 1.0.394 are read again once at the upgrade, which brings in their existing files of every type above. One that already ran 1.0.394 reads its existing images, audio, video and XSD files the next time an administrator changes a graph setting that has every workspace read again, such as who may use the graph or the model, or its owner turns the graph off and on. New uploads are read at once.
 
 **Reading a spreadsheet.** The job downloads the stored file, reads it row by row for the counts and samples of every column, has the model say what each column holds, and reads the file again for the names and links. The model never sees all rows. The revision is a hash of the stored file's version, its summary and the limits, so changing a limit reads the workspaces' spreadsheets again. Workspaces whose graph was on before 1.0.394 get their spreadsheets the same way, without anyone asking. A process reads one spreadsheet at a time. A damaged or protected file fails and is not tried again.
 
@@ -739,7 +792,9 @@ Jobs, build and publish:
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
 
-Both use in-memory Azure services and a scripted model. The jobs have not been run against live Azure services or a real model.
+- `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the video's times, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
+
+These use in-memory Azure services and a scripted model. No image, recording, video or schema has gone through a deployed installation. The jobs have not been run against live Azure services or a real model.
 
 Settings and enablement:
 
