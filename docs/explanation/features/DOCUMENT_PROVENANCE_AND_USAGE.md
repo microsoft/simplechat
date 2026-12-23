@@ -90,7 +90,10 @@ From **1.0.367**, a map in Documents has two more uses:
 | `shown` | A person selects the map as a source, so the conversation shows it. |
 | `edited` | An agent creates or changes the map in the conversation. |
 
-A duplicated map also names the map it was copied from, under **Duplicated from**. See
+From **1.0.380**, a saved chart or diagram has the same two: `shown` when it is saved from a conversation
+or selected as a source there, and `edited` when it is changed from there.
+
+A duplicated map, chart or diagram also names the item it was copied from, under **Duplicated from**. See
 [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
 
 - Documents that the server adds, such as an agent's assigned knowledge, are not recorded as

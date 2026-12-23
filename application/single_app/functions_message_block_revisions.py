@@ -41,6 +41,11 @@ The revision list is append-only. Restoring an older revision moves a pointer ra
 discarding the newer ones, because the reader asked to *see the history* and an undo that
 destroyed history would contradict that.
 
+A block saved to a workspace no longer keeps its versions here (from 1.0.380). Its entry is then a
+*reference*: the saved item it stands for, and the version this message last showed. The current
+version is put in its place when messages are read (``functions_saved_blocks``). Any reader that
+missed that step still shows the version last shown, never a wrong one.
+
 Everything arriving here is untrusted. Sources are length-capped, and a source containing a
 line that would close the enclosing fence is refused outright: accepting one would let an edit
 break out of its own code block and inject arbitrary markdown into someone else's message.
@@ -261,6 +266,14 @@ def read_block_entry(message_doc, block_kind, block_index, source_hash=''):
     return entry
 
 
+def saved_block_reference(entry):
+    """The saved item a stored entry stands for, or None for a block that keeps its own versions."""
+    artifact = entry.get('artifact') if isinstance(entry, dict) else None
+    if not isinstance(artifact, dict) or 'revisions' in entry or not artifact.get('document_id'):
+        return None
+    return artifact
+
+
 def resolve_block_source(entry):
     """Return the source the current revision holds, or None when the original still applies.
 
@@ -269,6 +282,11 @@ def resolve_block_source(entry):
     """
     if not isinstance(entry, dict):
         return None
+
+    if saved_block_reference(entry) is not None:
+        shown = entry.get('shown')
+        source = shown.get('source') if isinstance(shown, dict) else None
+        return source if isinstance(source, str) and source else None
 
     revisions = entry.get('revisions')
     if not isinstance(revisions, list) or not revisions:
@@ -485,6 +503,9 @@ def _prune_revisions(entry):
     """
     revisions = entry['revisions']
     current = entry.get('current', 0)
+    # A saved block's own store trims it, to the administrator's limit.
+    if entry.get('artifact'):
+        return
 
     while len(revisions) > MAX_REVISIONS:
         del revisions[1]
@@ -718,3 +739,28 @@ def remove_block_entry(message_doc, block_kind, block_index):
     kind = validate_block_kind(block_kind)
     index = validate_block_index(block_index)
     return _write_entry(message_doc, kind, index, None)
+
+
+def set_block_entry(message_doc, block_kind, block_index, entry):
+    """Put a whole entry in place of a block's stored one, returning the resulting map."""
+    return _write_entry(message_doc, validate_block_kind(block_kind), validate_block_index(block_index), entry)
+
+
+def find_block_source(message_doc, block_kind, block_index, source_hash, original_source=''):
+    """Return a block's original source as its message holds it, or '' when it isn't there.
+
+    The scanner here misses fences nested in lists and quotes, which the client numbers correctly. For
+    those the client's own copy is accepted, but only when it matches the fingerprint and its text is
+    in the message.
+    """
+    content = message_doc.get('content') if isinstance(message_doc, dict) else None
+    if not isinstance(content, str) or not source_hash:
+        return ''
+    fence = _locate_fence(scan_markdown_fences(content), block_kind, block_index, source_hash)
+    if fence is not None:
+        return fence['body'].strip(_JS_TRIM_CHARS)
+    candidate = str(original_source or '').replace('\r\n', '\n').strip(_JS_TRIM_CHARS)
+    if not candidate or fingerprint_source(candidate) != source_hash:
+        return ''
+    flattened = _WHITESPACE_RUN_PATTERN.sub(' ', re.sub(r'^[ \t>]+', '', content, flags=re.MULTILINE))
+    return candidate if _WHITESPACE_RUN_PATTERN.sub(' ', candidate) in flattened else ''

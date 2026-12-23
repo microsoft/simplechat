@@ -2643,6 +2643,13 @@ class HarnessExecution:
                     stage=_AFTER_PUBLISH_CONVERSATION_TOUCH,
                 )
             try:
+                # Its owner reaches the publication services, which a run otherwise never loads.
+                from functions_saved_blocks import reply_saved
+
+                reply_saved(self.record["user_id"], saved)
+            except Exception as exc:
+                _log_failure("A saved answer's charts were not checked for saving.", self.record, exc)
+            try:
                 self._mirror_to_shared_thread(saved)
             except Exception as exc:
                 _log_failure(

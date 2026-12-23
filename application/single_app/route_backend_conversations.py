@@ -44,6 +44,7 @@ from functions_collaboration import (
     list_personal_collaboration_conversations_for_user,
     serialize_collaboration_conversation,
 )
+from functions_saved_blocks import hydrate_saved_blocks
 from functions_settings import *
 from functions_conversation_feed import (
     CONVERSATION_FEED_SOURCE_COLLABORATION,
@@ -1638,6 +1639,7 @@ def register_route_backend_conversations(bp):
                     'code': 'output_status_unavailable',
                 }), 503
 
+            all_items = hydrate_saved_blocks(all_items, user_id, remember=True)
             messages = hydrate_image_messages(
                 all_items,
                 image_url_builder=lambda image_id: f"/api/image/{image_id}",

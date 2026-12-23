@@ -15,6 +15,7 @@ from functions_artifact_publication_readiness import PUBLICATION_BINDING
 from functions_group_document_access import is_current_group_document
 from functions_group_document_policy import GROUP_DOCUMENT_MANAGER_ROLES, group_document_approval_pending
 from functions_group_document_projection_fence import GROUP_DOCUMENT_COLLABORATION_OPERATION
+from functions_workspace_artifacts import is_artifact_document
 
 
 def _text_or_none(value):
@@ -40,10 +41,32 @@ def _approval_available(document):
         return False
 
 
+def _artifact_request_view(document, user_id, group_id, role, supported):
+    """A chart or diagram that waited for approval. Its record is the request, with no file behind it."""
+    status = document.get("generated_artifact_promotion_status")
+    requester = _text_or_none(document.get("generated_artifact_requested_by_user_id"))
+    actions = set()
+    if status == "pending_approval" and document.get("group_id") == group_id:
+        if role in GROUP_DOCUMENT_MANAGER_ROLES:
+            actions |= {"approve_artifact", "reject_artifact"}
+        if requester == user_id:
+            actions.add("cancel_artifact")
+    return {
+        "status": status,
+        "is_requester": requester == user_id,
+        "requested_by_user_id": requester,
+        "requested_by_display_name": _text_or_none(document.get("generated_artifact_requested_by_display_name")),
+        "requested_at": _text_or_none(document.get("generated_artifact_requested_at")),
+        "actions": [action for action in supported if action in actions],
+    }
+
+
 def group_publication_view(document, user_id, group_id, *, context):
     if not _has_publication(document):
         return None
     _group, role, _settings, supported = context
+    if is_artifact_document(document):
+        return _artifact_request_view(document, user_id, group_id, role, supported)
     status = "pending_approval" if group_document_approval_pending(document) else document.get("generated_artifact_promotion_status")
     if status not in {"pending_approval", "approved", "approval_failed", "rejected", "cancelled"}:
         status = "unavailable"

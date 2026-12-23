@@ -124,6 +124,11 @@ from functions_rate_limit import (
     build_rate_limit_message,
 )
 from functions_service_health_defaults import get_default_service_health
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    ARTIFACT_REVISION_LIMIT_SETTING,
+    validate_artifact_revision_limit,
+)
 from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from legacy_action_validation import validate_legacy_plugin_settings_update
@@ -2086,6 +2091,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workflow_plan_replay': False,
         # How many workflows created from chat one user may hold.
         'chat_orchestration_max_workflows_per_user': CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
+        # Versions a saved chart or diagram keeps, its original and current one always among them.
+        'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
         # Planner model binding. Unset falls back to the deployment's default chat model,
@@ -3061,6 +3068,13 @@ def update_settings(new_settings, *, expected_etag=None):
                 validate_chat_orchestration_max_workflow_handoffs_per_day(
                     new_settings['chat_orchestration_max_workflow_handoffs_per_day']
                 )
+            ),
+        }
+    if isinstance(new_settings, dict) and ARTIFACT_REVISION_LIMIT_SETTING in new_settings:
+        new_settings = {
+            **new_settings,
+            ARTIFACT_REVISION_LIMIT_SETTING: validate_artifact_revision_limit(
+                new_settings[ARTIFACT_REVISION_LIMIT_SETTING]
             ),
         }
     if isinstance(new_settings, dict) and 'chat_orchestration_max_workflows_per_user' in new_settings:

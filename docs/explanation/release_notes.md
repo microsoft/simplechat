@@ -2,6 +2,21 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.380)**
+
+#### New Features
+
+*   **Save a Chart or Diagram Once and Use It in Many Conversations**
+    *   Charts and diagrams in a reply now have **Save to workspace**, in both interfaces, and follow each person's choice to save always, when asked or never. A saved one is listed in Documents with its own icon and a `chart` or `diagram` tag.
+    *   Every conversation that shows it shows the same current version, and an edit in one shows in the others. All earlier versions move with it, and History says who made each one and where. A conversation the reader can't open is not named.
+    *   If two people change it at once, the second one is told who changed it and keeps their draft. They can look at the other version, then save theirs as the newest or use the other.
+    *   It can be selected as a source or opened with **Chat**, shared, duplicated, renamed, and found by search. A chart the model revises is offered as a new version of the saved one and is never added by itself.
+    *   A group member's save waits for approval, and the approval is for the version the approver saw. Owners, Admins and Document Managers save directly.
+    *   Deleting it, or losing access to it, leaves each conversation the version it last showed.
+    *   New admin setting **Versions Kept Per Saved Item**, from 20 to 50, 30 by default. A new Cosmos DB container, `workspace_artifact_content`, is created at start-up. Existing charts and diagrams stay as they are until someone saves them.
+    *   Charts and diagrams can't be saved to a public workspace. Editing one from the classic interface opens the modern one.
+    *   (Ref: `functions_saved_blocks.py`, `functions_artifact_content.py`, `functions_saved_block_jobs.py`, `route_backend_saved_blocks.py`, `SaveBlockControl.tsx`, `SavedBlockView.tsx`, `chat-workspace-save.js`, `test_saved_block_artifacts.py`, `test_artifact_content_store.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
 ### **(v1.0.372)**
 
 #### New Features

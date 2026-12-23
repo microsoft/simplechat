@@ -77,6 +77,7 @@ from functions_legacy_document_upgrade import upgrade_legacy_scope_documents
 from functions_appinsights import log_event
 from functions_artifact_publication import decide_artifact_publication
 from functions_group_save_requests import list_group_save_requests
+from functions_saved_blocks import decide_block_request, is_block_record, read_block_record
 from functions_file_sync import (
     FILE_SYNC_SCOPE_GROUP,
     apply_synced_document_delete_action,
@@ -2185,6 +2186,11 @@ def register_route_backend_group_documents(bp):
             if not document_item:
                 return jsonify({'error': 'Document not found or access denied'}), 404
 
+            if is_block_record(document_item):
+                result = decide_block_request(user_id, read_block_record(document_id, f'group:{active_group_id}'), 'approved')
+                invalidate_group_search_cache(active_group_id)
+                return jsonify(result), 200
+
             if document_item.get('generated_artifact_publication_binding'):
                 result = decide_artifact_publication(user_id, document_item, 'approved')
                 _cleanup_group_generated_artifact_notifications(document_id, active_group_id)
@@ -2307,6 +2313,11 @@ def register_route_backend_group_documents(bp):
             if not document_item:
                 return jsonify({'error': 'Document not found or access denied'}), 404
 
+            if is_block_record(document_item):
+                result = decide_block_request(user_id, read_block_record(document_id, f'group:{active_group_id}'), 'rejected')
+                invalidate_group_search_cache(active_group_id)
+                return jsonify(result), 200
+
             if document_item.get('generated_artifact_publication_binding'):
                 result = decide_artifact_publication(user_id, document_item, 'rejected')
                 _cleanup_group_generated_artifact_notifications(document_id, active_group_id)
@@ -2392,6 +2403,11 @@ def register_route_backend_group_documents(bp):
             )
             if not document_item:
                 return jsonify({'error': 'Document not found or access denied'}), 404
+
+            if is_block_record(document_item):
+                result = decide_block_request(user_id, read_block_record(document_id, f'group:{active_group_id}'), 'cancelled')
+                invalidate_group_search_cache(active_group_id)
+                return jsonify(result), 200
 
             if document_item.get('generated_artifact_publication_binding'):
                 result = decide_artifact_publication(user_id, document_item, 'cancelled')

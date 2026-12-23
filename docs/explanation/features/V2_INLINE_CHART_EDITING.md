@@ -29,6 +29,9 @@ only the version currently on screen is ever sent to the model.
 <!-- Developed as 0.261.059, renumbered to 0.261.061 when merged, since the base branch had
      reached 0.261.060 in the meantime. -->
 
+> Since version **1.0.380** a chart can be saved to a workspace. Its versions then belong to the saved
+> item, which other conversations can show and edit: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
+
 ### Dependencies
 
 None added. Chart.js is already vendored under `application/v2_ui/public/vendor/` and loaded on

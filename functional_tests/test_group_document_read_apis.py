@@ -354,6 +354,10 @@ def environment(monkeypatch):
                     "build_synced_document_delete_guard": Mock(return_value=None),
                 },
                 "functions_notifications": {"create_notification": Mock(), "delete_notifications_by_metadata": Mock()},
+                # None of these documents is a saved chart or diagram.
+                "functions_saved_blocks": {
+                    "decide_block_request": Mock(), "is_block_record": lambda document: False, "read_block_record": Mock(),
+                },
                 "functions_simplechat_operations": {
                     "download_blob_content": Mock(), "queue_generated_document_processing": Mock(),
                 },
