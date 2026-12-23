@@ -564,6 +564,7 @@ DATA_MANAGEMENT_COSMOS_EDITOR_CONTAINER_DEFINITIONS = [
     ("document_access_index", "cosmos_document_access_index_container", "cosmos_document_access_index_container_name", "/scope_key", "documents"),
     ("workspace_conversation_usage", "cosmos_workspace_conversation_usage_container", "cosmos_workspace_conversation_usage_container_name", "/scope_key", "conversations"),
     ("conversation_access_grants", "cosmos_conversation_access_grants_container", "cosmos_conversation_access_grants_container_name", "/scope_key", "conversations"),
+    ("group_follow_ups", "cosmos_group_follow_ups_container", "cosmos_group_follow_ups_container_name", "/group_id", "workspaces"),
     ("personal_file_sync_sources", "cosmos_personal_file_sync_sources_container", "cosmos_personal_file_sync_sources_container_name", "/user_id", "file_sync"),
     ("group_file_sync_sources", "cosmos_group_file_sync_sources_container", "cosmos_group_file_sync_sources_container_name", "/group_id", "file_sync"),
     ("public_file_sync_sources", "cosmos_public_file_sync_sources_container", "cosmos_public_file_sync_sources_container_name", "/public_workspace_id", "file_sync"),

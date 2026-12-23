@@ -24,7 +24,7 @@ import {
 } from '../lib/publicWorkspaceNavigation';
 import { PUBLIC_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { usePublicWorkspaceLabels } from '../lib/publicWorkspaceLabels';
-import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
 import { PUBLIC_WORKSPACES } from '../lib/workspaces';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { usePublicWorkspaceStore, PublicWorkspaceRequestSuperseded } from '../stores/publicWorkspaceStore';
@@ -163,7 +163,7 @@ export function PublicWorkspacePage() {
         return { id, label, icon, group, blurb: PUBLIC_SECTION_BLURBS[id] };
     }), []);
     const resolved = useMemo(() => resolveWorkspaceSections(
-        withoutUnreportedConversations([...sections, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS], context), context,
+        withoutUnreportedSections([...sections, ...PUBLIC_SHARING_SECTIONS, ...PUBLIC_MANAGE_SECTIONS], context), context,
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where the document list's Create link goes, offered only to the workspace's owner and admins.

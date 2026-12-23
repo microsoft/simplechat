@@ -216,8 +216,8 @@ recorded in the activity log. While a list is on, people see a notice on the wor
 in chat that says who can list their conversations.
 
 **Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
-administrator, put a group on hold. The group, its documents, prompts and agent memory, and the
-conversations that used its documents then can't be deleted by people, by retention or by file
+administrator, put a group on hold. The group, its documents, prompts, agent memory and
+follow-ups, and the conversations that used its documents then can't be deleted by people, by retention or by file
 sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
@@ -247,7 +247,7 @@ show **Not recorded**. See
 
 **Archive packages of group workspaces** (`enable_workspace_archive`, off by default) lets a
 Control Center administrator copy a group's documents with every version, its prompts, its agent
-memory and the conversations that used its documents into one package, with a hash of every file.
+memory, its follow-ups and the conversations that used its documents into one package, with a hash of every file.
 Before you turn it on:
 
 - Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.

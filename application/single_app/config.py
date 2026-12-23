@@ -980,6 +980,12 @@ cosmos_workspace_conversation_usage_container = cosmos_database.create_container
     partition_key=PartitionKey(path="/scope_key")
 )
 
+cosmos_group_follow_ups_container_name = "group_follow_ups"
+cosmos_group_follow_ups_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_group_follow_ups_container_name,
+    partition_key=PartitionKey(path="/group_id")
+)
+
 cosmos_conversation_access_grants_container_name = "conversation_access_grants"
 cosmos_conversation_access_grants_container = cosmos_database.create_container_if_not_exists(
     id=cosmos_conversation_access_grants_container_name,

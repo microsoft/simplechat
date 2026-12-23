@@ -110,6 +110,7 @@ class World:
         self.group_held = False
         self.after_documents = lambda: None
         self.deleted_groups = []
+        self.follow_ups_deleted, self.follow_ups_removed = [], True
         self.logged = []
 
         namespace = {
@@ -121,6 +122,7 @@ class World:
             "delete_document": self.delete_document,
             "delete_document_chunks": self.delete_document_chunks,
             "delete_group": lambda group_id, expected_etag=None: self.deleted_groups.append((group_id, expected_etag)),
+            "delete_group_follow_ups": self.delete_follow_ups,
             "invalidate_group_search_cache": lambda group_id: self.after_documents(),
             "cosmos_collaboration_conversations_container": self.shared,
             "assert_group_data_deletable": self.assert_group,
@@ -176,6 +178,11 @@ class World:
             raise RuntimeError("search unavailable")
         self.search_entries.pop(document_id, None)
 
+    def delete_follow_ups(self, group_id):
+        assert self.deleted_groups, "follow-ups go only after the group itself is gone"
+        self.follow_ups_deleted.append(group_id)
+        return self.follow_ups_removed
+
     def record(self, record_type):
         rows = [row for row in self.activity.items.values() if row["type"] == record_type]
         assert len(rows) == 1
@@ -185,6 +192,15 @@ class World:
 @pytest.fixture
 def world():
     return World()
+
+
+@pytest.mark.parametrize("removed", [True, False])
+def test_deleting_a_group_removes_its_follow_ups_and_reports_any_left(world, removed):
+    world.follow_ups_removed = removed
+    result = world.run_group()
+    assert world.follow_ups_deleted == [GROUP]
+    assert result["success"] is removed
+    assert ("Follow-ups: some could not be deleted." in result["message"]) is not removed
 
 
 def test_the_real_delete_document_returns_nothing():

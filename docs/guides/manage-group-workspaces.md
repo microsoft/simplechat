@@ -162,6 +162,25 @@ publish into the group waits for an owner-side decision, and reviewers approve,
 reject or cancel it without leaving the workspace. Group-specific saved views
 and content previews remain deferred.
 
+### Keep track of what is missing
+
+When your administrator has turned on **Follow-ups**, choose it to see what the
+team is still waiting on or looking for, such as a signed copy or a missing
+receipt.
+
+- **Add a follow-up** with a title. The detail, a due date and tags are
+  optional. Every member can add one.
+- **Add a note** when you learn something. Every member can write notes.
+- **Edit** and **Close** are for the Owner, Admins and the person it is
+  assigned to. You can also edit one you added while it is open. Owners and
+  Admins choose who it is assigned to.
+- Closing asks for a reason. A closed follow-up keeps its history and can be
+  reopened. Nobody can delete one, so close a mistake as **Added by mistake**.
+
+**Mine** lists the open ones assigned to you. The history shows every change
+with who made it, when, and the earlier values. If someone else changes a
+follow-up while you edit it, your text stays in the form and you can save again.
+
 ### Prompts, actions, and agents
 
 These sections use the same editors as My Workspace. Each one reads and saves

@@ -2,8 +2,9 @@
 
 import type { WorkspaceAvailability } from './types';
 import {
-    GROUP_MANAGE_SECTION_IDS, GROUP_WORKSPACE_SECTION_IDS, WORKSPACE_SHARING_SECTION_IDS, requireWorkspaceId,
-    workspaceBasePath, type GroupManageSectionId, type GroupWorkspaceContext, type GroupWorkspaceSectionId,
+    GROUP_MANAGE_SECTION_IDS, GROUP_OPTIONAL_SECTION_IDS, GROUP_WORKSPACE_SECTION_IDS, WORKSPACE_SHARING_SECTION_IDS,
+    requireWorkspaceId, workspaceBasePath, type GroupManageSectionId, type GroupOptionalSectionId,
+    type GroupWorkspaceContext, type GroupWorkspaceSectionId,
     type WorkspaceSharingSectionId,
 } from './workspaceContext';
 
@@ -23,6 +24,10 @@ export function isGroupWorkspaceSection(value: string | undefined): value is Gro
     return GROUP_WORKSPACE_SECTION_IDS.some((id) => id === value);
 }
 
+export function isGroupOptionalSection(value: string | undefined): value is GroupOptionalSectionId {
+    return GROUP_OPTIONAL_SECTION_IDS.some((id) => id === value);
+}
+
 export function isGroupManageSection(value: string | undefined): value is GroupManageSectionId {
     return GROUP_MANAGE_SECTION_IDS.some((id) => id === value);
 }
@@ -33,7 +38,8 @@ export function isWorkspaceSharingSection(value: string | undefined): value is W
 
 export function groupWorkspacePath(groupId: string, section?: string): string {
     const base = workspaceBasePath({ kind: 'group', id: groupId });
-    return isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section)
+    return isGroupWorkspaceSection(section) || isGroupOptionalSection(section) || isGroupManageSection(section)
+        || isWorkspaceSharingSection(section)
         ? `${base}/${section}` : base;
 }
 

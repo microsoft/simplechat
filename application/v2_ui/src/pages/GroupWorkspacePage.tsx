@@ -14,10 +14,11 @@ import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
     GROUP_SECTION_BLURBS, GROUP_STATUS_LABELS, groupRoleLabel, groupWorkspaceNavigationAvailability,
-    groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
+    groupWorkspacePath, isGroupManageSection, isGroupOptionalSection, isGroupWorkspaceSection, isWorkspaceSharingSection,
+    readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
-import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
+import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -36,6 +37,9 @@ import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
 import { ConversationsSection } from './workspace/ConversationsSection';
 import { GROUP_MANAGE_SECTIONS } from './workspace/groupManageSections';
 import { GROUP_SHARING_SECTIONS } from './workspace/sharingSections';
+import { GROUP_OPTIONAL_SECTIONS } from './workspace/groupOptionalSections';
+import { FollowUpsSection } from './workspace/FollowUpsSection';
+import { FOLLOW_UPS_SECTION_ID } from '../lib/followUps';
 import { LinksSection } from './workspace/LinksSection';
 import { ActionsSection } from './workspace/ActionsSection';
 import { ActionEditorPage } from './workspace/ActionEditorPage';
@@ -184,7 +188,7 @@ export function GroupWorkspacePage() {
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
     const resolved = useMemo(() => resolveWorkspaceSections(
-        withoutUnreportedConversations([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
+        withoutUnreportedSections([...sections, ...GROUP_OPTIONAL_SECTIONS, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
     ), [sections, context]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
@@ -217,6 +221,7 @@ export function GroupWorkspacePage() {
     // Workflows lays out its own workbench and its editor page, and manages their scrolling, so it
     // is full-bleed whenever the section is available, as the agent and action editors are.
     const nativeWorkflows = Boolean(ready && section === 'workflows' && selected?.enabled);
+    const followUps = Boolean(ready && section === FOLLOW_UPS_SECTION_ID && !resourceId && selected?.enabled);
     const groupAgentAdapter = useMemo(
         () => context?.sections.agents.enabled
             ? createGroupAgentWorkbench({ kind: 'group', id: context.scope.id, name: context.workspace.name }, context.agent_management, groupActionAdapter)
@@ -294,7 +299,8 @@ export function GroupWorkspacePage() {
     // section (or its lock) shows instead.
     useEffect(() => {
         if (!context || !groupId || !section || !resourceId
-            || !(isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section))) return;
+            || !(isGroupWorkspaceSection(section) || isGroupOptionalSection(section) || isGroupManageSection(section)
+                || isWorkspaceSharingSection(section))) return;
         if (section === 'actions' && context.sections.actions.enabled) return;
         if (section === 'agents' && context.sections.agents.enabled) return;
         if (section === 'workflows' && context.sections.workflows.enabled) return;
@@ -408,7 +414,7 @@ export function GroupWorkspacePage() {
 
     const error = notice || state.error;
     return (
-        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows}>
+        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || followUps}>
             {error ? <div role="alert" className="mb-4 space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
                 <p>{error}</p>
                 {state.needsReconciliation ? <GlassButton size="sm" disabled={state.loading || state.activating} onClick={() => void recover()}>Refresh workspace selection</GlassButton>
@@ -438,7 +444,7 @@ export function GroupWorkspacePage() {
                         <Compass size={14} />Browse the group directory</GlassButton>} />
             ) : ready ? (
                 <div key={`${context.scope.id}:${section ?? 'overview'}`}
-                    className={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
+                    className={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || followUps ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
                     {!section ? (
                         <>
                             <dl className="space-y-2 text-sm text-text-2">
@@ -519,6 +525,9 @@ export function GroupWorkspacePage() {
                                         linksPath={groupLinksPath} /></div>
                                 ) : section === 'prompts' && !resourceId ? (
                                     <GroupPromptsSection context={context} />
+                                ) : followUps ? (
+                                    <FollowUpsSection groupId={context.scope.id} interactionDisabled={accessUnconfirmed}
+                                        onDirtyChange={reportDocumentDirty} onBusyChange={reportDocumentBusy} />
                                 ) : section === 'identities' && !resourceId && groupIdentityAdapter ? (
                                     <GroupIdentitiesSection adapter={groupIdentityAdapter}
                                         syncEnabled={context.sections.sync.enabled}

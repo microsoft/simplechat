@@ -2,7 +2,7 @@
 
 ## Overview
 
-A workspace archive package is one folder with a copy of what a group workspace holds: its documents with every version, its prompts, its agent memory, and every conversation that used its documents. A manifest lists every file with its SHA-256, so the package can be checked later, with or without SimpleChat.
+A workspace archive package is one folder with a copy of what a group workspace holds: its documents with every version, its prompts, its agent memory, its follow-ups, and every conversation that used its documents. A manifest lists every file with its SHA-256, so the package can be checked later, with or without SimpleChat.
 
 **Version implemented: 1.0.392**
 
@@ -14,7 +14,7 @@ A workspace archive package is one folder with a copy of what a group workspace 
 
 A package is built by a `workspace_archive` job on the Data Management engine. The job has the engine's lease, recovery, cancel and retry. It is not a backup: backup retention does not remove packages, and backups do not contain them.
 
-The work is one saved item per document version and per conversation, plus one each for the group record, prompts and agent memory. A job that stops carries on from the last finished item.
+The work is one saved item per document version and per conversation, plus one each for the group record, prompts, agent memory and follow-ups. A job that stops carries on from the last finished item.
 
 1. **Plan:** list what the group holds and save one item for each part.
 2. **Items:** copy each part and hash the bytes as they are sent.
@@ -32,6 +32,7 @@ The work is one saved item per document version and per conversation, plus one e
   documents/<family id>/<version id>/record.json, original.<ext>
   prompts/prompts.json
   agent_memory/facts.json
+  follow_ups/follow_ups.json, notes.jsonl  every follow-up, open and closed, and their history
   conversations/index.json
   conversations/<id>/usage.json           which of the group's documents it used
   conversations/<id>/<store>/conversation.json, messages.jsonl

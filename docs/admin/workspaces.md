@@ -88,6 +88,7 @@ about a setting still resolves to the same words.
 | Allow Users to Create Groups | Off freezes the group list without disabling existing groups, and overrides the role requirement below. | On | `enable_group_creation`; the classic page renders this inverted, as "Disable Group Creation" |
 | Require CreateGroups App Role | Narrows group creation to holders of the `CreateGroups` role. | Off | `require_member_of_create_group` |
 | Require Owner to Manage Group Agents, Actions and Workflows | Restricts changing a group's agents, actions and workflows to the Owner; Admins keep read access. | Off | `require_owner_for_group_agent_management` |
+| Follow-ups | Gives each group a list of what it is still waiting on or looking for. Every member can add one and write notes; nobody can delete one. New interface only. | Off | `enable_workspace_follow_ups`; capability toggle |
 | Enable Public Workspaces | Adds a workspace type signed-in app users can read without being a member. | Off | `enable_public_workspaces`; capability toggle |
 | End-user display name | Renames the type for end users only, up to 32 characters. Admin settings keep saying Public Workspace. | Empty | `public_workspace_display_name` |
 | Require CreatePublicWorkspaces App Role | Narrows public workspace creation to holders of the `CreatePublicWorkspaces` role. | Off | `require_member_of_create_public_workspace` |

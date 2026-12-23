@@ -4298,6 +4298,19 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
         },
+        {
+            "key": "enable_workspace_follow_ups",
+            "type": "switch",
+            "role": "capability",
+            "label": "Follow-ups",
+            "help": (
+                "Gives each group a list of what it is still waiting on or looking for. Every member "
+                "can add one and write notes. The Owner, Admins and the person it is assigned to "
+                "close them. Follow-ups are closed, never deleted, and keep their history."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspaces", "equals": True},
+        },
     ],
     "public-workspaces-section": [
         {
@@ -7697,9 +7710,9 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Archive packages of group workspaces",
             "help": (
-                "A Control Center administrator can copy a group's documents, prompts, agent memory "
-                "and the conversations that used its documents into one package, with a hash of "
-                "every file. Packages are kept in the backup storage account set in Data Management."
+                "A Control Center administrator can copy a group's documents, prompts, agent memory, "
+                "follow-ups and the conversations that used its documents into one package, with a "
+                "hash of every file. Packages are kept in the backup storage account set in Data Management."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
@@ -9822,6 +9835,7 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workspace_follow_ups": "Added with Follow-ups, which the server-rendered pages do not have.",
     "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
     "enable_document_version_hashes": (
         "Added with the version list in the documents list, which the server-rendered pages do not have."

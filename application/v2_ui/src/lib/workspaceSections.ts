@@ -94,17 +94,19 @@ export function resolveWorkspaceSections<T extends WorkspaceSectionDescriptor>(
     });
 }
 
+const REPORTED_ONLY_WHEN_ON = ['conversations', 'follow-ups'];
+
 /**
- * Drop the Conversations section unless the server reports it.
+ * Drop Conversations and Follow-ups unless the server reports them.
  *
- * The server reports it only while an administrator has turned the conversation list on. Every
- * other section stays on the overview with its reason; this one is not mentioned until then.
+ * The server reports each only while an administrator has turned it on. Every other section stays
+ * on the overview with its reason; these are not mentioned until then.
  */
-export function withoutUnreportedConversations<T extends WorkspaceSectionDescriptor>(
+export function withoutUnreportedSections<T extends WorkspaceSectionDescriptor>(
     descriptors: readonly T[],
     availability: WorkspaceAvailability | null | undefined,
 ): T[] {
-    return descriptors.filter((section) => section.id !== 'conversations' || availability?.sections?.conversations);
+    return descriptors.filter((section) => !REPORTED_ONLY_WHEN_ON.includes(section.id) || availability?.sections?.[section.id]);
 }
 
 /**

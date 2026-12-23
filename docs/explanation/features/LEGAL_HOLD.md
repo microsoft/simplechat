@@ -2,9 +2,9 @@
 
 ## Overview
 
-A legal hold on a group workspace keeps the group, its documents, prompts and agent memory, and the conversations that used its documents. While it is active, people, retention and file sync can't delete them.
+A legal hold on a group workspace keeps the group, its documents, prompts, agent memory and follow-ups, and the conversations that used its documents. While it is active, people, retention and file sync can't delete them.
 
-**Version implemented: 1.0.357.** Documents, prompts, agent memory and the group added in 1.0.361. Releasing a hold added in 1.0.366.
+**Version implemented: 1.0.357.** Documents, prompts, agent memory and the group added in 1.0.361. Releasing a hold added in 1.0.366. Follow-ups added in 1.0.392.
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -22,7 +22,7 @@ A document is held, with all its versions, when any of these is true:
 - it is shared with a held group, even though another group owns it
 - it was uploaded in a held conversation, whichever workspace it was saved to
 
-A held group's prompts, its agent memory and the group itself are also held.
+A held group's prompts, its agent memory, its follow-ups and the group itself are also held. Nobody can delete a single follow-up, on hold or not, so what a hold prevents is deleting them with the group.
 
 ### What is refused
 
@@ -91,6 +91,7 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 - `route_backend_conversations.py`, `functions_collaboration.py`, `route_backend_collaboration.py`, `functions_retention_policy.py`: the conversation deletes that check it
 - `functions_documents.py`, `functions_file_sync.py`, `functions_prompts.py`, `semantic_kernel_fact_memory_store.py`, `functions_artifact_publication.py`, `functions_group_document_publication.py`, `content_screening/document_scans.py`: the document, prompt and memory deletes that check it
 - `route_backend_groups.py`, `route_backend_control_center.py`: deleting a group or all its documents
+- `functions_follow_ups.py`: removing a deleted group's follow-ups
 
 ## Usage
 
@@ -110,7 +111,7 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 ### Limitations
 
 - A document in a personal workspace, a public workspace or another group is not held because a held conversation used it. It is held only when it is shared with the held group or was uploaded in the conversation.
-- Editing a document's details, a prompt or an agent memory is not blocked, and neither is ending a share.
+- Editing a document's details, a prompt or an agent memory is not blocked, and neither is ending a share. An edited follow-up keeps its earlier values in its history.
 - A single held item can't be deleted while the hold is active. Release the hold first.
 - Placing a hold and asking for its release are through the API.
 - Changing or hiding a message is not blocked.
