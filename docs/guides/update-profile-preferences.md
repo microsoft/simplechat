@@ -50,8 +50,9 @@ Profile preferences are for personal comfort and control: font size, navigation 
                       title="Update profile preferences step 5"
                       capture="Capture the update profile preferences task at this step in SimpleChat with realistic sample data and redact secrets." %}
 
-6. If shown, configure **Desktop Conversation Notifications**, **Fact Memory**, retention settings, microphone permission, or text-to-speech settings.
-7. In **Workflow Alert Sounds**, choose whether workflow alerts can play sounds in this browser. The switch takes effect at once and applies only to this browser, so a shared operations screen and your own laptop can differ. See [Alerts that need acknowledgment]({{ '/guides/manage-notifications/#alerts-that-need-acknowledgment' | relative_url }}).
+6. In **Files from Conversations**, choose whether files a conversation makes are saved to the workspace always, when you ask, or never. The choice is saved at once. See [Reuse a generated file]({{ '/guides/reuse-generated-files/' | relative_url }}).
+7. If shown, configure **Desktop Conversation Notifications**, **Fact Memory**, retention settings, microphone permission, or text-to-speech settings.
+8. In **Workflow Alert Sounds**, choose whether workflow alerts can play sounds in this browser. The switch takes effect at once and applies only to this browser, so a shared operations screen and your own laptop can differ. See [Alerts that need acknowledgment]({{ '/guides/manage-notifications/#alerts-that-need-acknowledgment' | relative_url }}).
 
 ## In the new interface
 
@@ -79,7 +80,7 @@ at its top. The rail stays collapsed until you expand it again, on any device.
 Each tab is laid out as cards. On wide screens an **On this page** index on the right
 lists them, so you can jump straight to a card. Preferences are grouped under
 **Appearance**, **Chat**, **Voice and audio**, **Notifications and alerts**, **Help and
-guidance**, **Memory and data**, **Connected accounts**, and **Diagrams and charts**. Most changes save as soon as you make them.
+guidance**, **Memory and data**, **Connected accounts**, **Files from conversations**, and **Diagrams and charts**. Most changes save as soon as you make them.
 
 ### Return to your custom colors
 

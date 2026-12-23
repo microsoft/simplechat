@@ -1,7 +1,7 @@
 # Map Ask AI and history
 
-Implemented in version: **1.0.383** (the typed operations and the shared map server's part), **1.0.384** (history, undo and
-restore), **1.0.389** (Ask AI on shared maps) and **1.0.390** (maps inside an answer).
+Implemented in version: **1.0.431** (the typed operations and the shared map server's part), **1.0.434** (history, undo and
+restore), **1.0.438** (Ask AI on shared maps) and **1.0.439** (maps inside an answer).
 
 GitHub issues: [#2276](https://github.com/microsoft/simplechat/issues/2276), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -18,10 +18,10 @@ feature is built in steps:
 
 | Part | State |
 |---|---|
-| The typed operations, and applying a list of them as one change | Built in 1.0.383 |
-| Undoing a change and restoring a version, with the History tab | Built in 1.0.384 |
-| Ask AI on shared maps | Built in 1.0.389 |
-| Ask AI and history on maps inside an answer | Built in 1.0.390 |
+| The typed operations, and applying a list of them as one change | Built in 1.0.431 |
+| Undoing a change and restoring a version, with the History tab | Built in 1.0.434 |
+| Ask AI on shared maps | Built in 1.0.438 |
+| Ask AI and history on maps inside an answer | Built in 1.0.439 |
 
 ## Ask AI
 

@@ -22,6 +22,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from test_onenote_workspace_ingestion import APP_ROOT, chunk_tests, onenote
+from functions_coordinate_systems import DocumentWaitingError
 from document_chunk_counts import begin_chunk_tracking, end_chunk_tracking
 from test_support.upload_limits import load_upload_limits
 
@@ -82,6 +83,7 @@ class OneNoteUploadDispatchTests(unittest.TestCase):
             "PUBLICATION_BINDING": "generated_artifact_publication_binding",
             "document_requires_screening": lambda document, settings: False,
             "current_extraction": lambda document_id: None,
+            "DocumentWaitingError": DocumentWaitingError,
             "process_onenote": processor,
             "_run_final_metadata_extraction": lambda *args, **kwargs: "disabled",
             "sync_chat_upload_workspace_attachment_status": lambda value: None,

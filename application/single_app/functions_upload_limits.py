@@ -31,6 +31,7 @@ from config import (
     TABULAR_EXTENSIONS,
     VIDEO_EXTENSIONS,
 )
+from functions_geotiff import TIFF_EXTENSIONS, has_geotiff_tags
 from functions_onenote import ONENOTE_MAX_INPUT_BYTES
 from functions_settings import (
     DEFAULT_MAX_FILE_SIZE_MB,
@@ -38,6 +39,7 @@ from functions_settings import (
     UPLOAD_CATEGORY_LIMIT_DEFAULTS,
     get_max_file_size_bytes,
     get_max_file_size_mb,
+    is_geotiff_processing_enabled,
     normalize_upload_limit_mb,
 )
 
@@ -96,6 +98,19 @@ _CATEGORY_BY_EXTENSION = {
     extension: category for category in UPLOAD_SIZE_CATEGORIES for extension in category.extensions
 }
 
+# A georeferenced TIFF is read by its header and never decoded whole, so it isn't held to the
+# picture limit. Its name doesn't tell it from a picture: until the bytes have been looked at, a
+# TIFF may be as large as either allows.
+RASTER_CATEGORY = UploadSizeCategory(
+    "raster", "GeoTIFF files", frozenset(TIFF_EXTENSIONS),
+    "upload_limit_raster_mb", UPLOAD_CATEGORY_LIMIT_DEFAULTS["upload_limit_raster_mb"],
+    MAX_FILE_SIZE_MB_CEILING, "are over the limit set for this application",
+)
+ALL_UPLOAD_SIZE_CATEGORIES = (*UPLOAD_SIZE_CATEGORIES, RASTER_CATEGORY)
+
+# The chat upload reads a TIFF as a picture whether or not it is georeferenced.
+CHAT_UPLOAD_RULE = "/upload"
+
 # Every route that receives a document, and whether its request carries exactly one file. With one
 # file, Content-Length alone shows the file is over the general limit. A workspace request may
 # carry several files whose total is legitimately larger, so each file is measured as it arrives.
@@ -137,7 +152,7 @@ def normalize_upload_limit_settings(submitted, current):
     limits = [("max_file_size_mb", DEFAULT_MAX_FILE_SIZE_MB, MAX_FILE_SIZE_MB_CEILING)]
     limits += [
         (category.setting, category.default_mb, category.max_mb)
-        for category in UPLOAD_SIZE_CATEGORIES if category.setting
+        for category in ALL_UPLOAD_SIZE_CATEGORIES if category.setting
     ]
     return {
         key: normalize_upload_limit_mb(
@@ -147,21 +162,27 @@ def normalize_upload_limit_settings(submitted, current):
     }
 
 
-def _category_for_extension(extension, settings):
+def _category_for_extension(extension, settings, georeferenced=None):
+    if extension in TIFF_EXTENSIONS and georeferenced is not False and is_geotiff_processing_enabled(settings):
+        picture = _CATEGORY_BY_EXTENSION[extension]
+        if georeferenced or _category_limit_mb(RASTER_CATEGORY, settings) > _category_limit_mb(picture, settings):
+            return RASTER_CATEGORY
+        return picture
     # With enhanced citations on, a PDF over the extraction limit is split into parts that fit.
     if extension == "pdf" and (settings or {}).get("enable_enhanced_citations", False):
         return None
     return _CATEGORY_BY_EXTENSION.get(extension)
 
 
-def effective_upload_limit(file_name, settings):
+def effective_upload_limit(file_name, settings, georeferenced=None):
     """The limit for one file: the lower of the general limit and its category's ceiling.
 
-    ``category`` is None when the general limit is the one that applies.
+    ``category`` is None when the general limit is the one that applies. ``georeferenced`` says
+    what the bytes of a TIFF showed; None means they haven't been looked at.
     """
     general_bytes = get_max_file_size_bytes(settings)
     extension = os.path.splitext(str(file_name or ""))[1].lstrip(".").lower()
-    category = _category_for_extension(extension, settings)
+    category = _category_for_extension(extension, settings, georeferenced)
     if category is not None:
         category_bytes = _category_limit_mb(category, settings) * BYTES_PER_MB
         if category_bytes < general_bytes:
@@ -184,19 +205,26 @@ def build_upload_refusal(file_name, limit, size_bytes=None):
     return f'"{file_name}" {size_text}. {limit.category.label} over {limit_text} {limit.category.reason}.'
 
 
-def upload_size_refusal(file_name, size_bytes, settings):
+def upload_size_refusal(file_name, size_bytes, settings, georeferenced=None):
     """The refusal message for a file of known size, or None when it is within its limit."""
-    limit = effective_upload_limit(file_name, settings)
+    limit = effective_upload_limit(file_name, settings, georeferenced)
     return build_upload_refusal(file_name, limit, size_bytes) if size_bytes > limit.max_bytes else None
 
 
 def build_upload_size_limits(settings):
-    """The limits as the browser needs them: numbers, extensions and wording, nothing else."""
+    """The limits as the browser needs them: numbers, extensions and wording, nothing else.
+
+    A TIFF is listed twice when a georeferenced one may be larger: first under the category that
+    applies in a workspace, then under pictures, which a chat uses.
+    """
     categories = []
-    for category in UPLOAD_SIZE_CATEGORIES:
+    for category in (RASTER_CATEGORY, *UPLOAD_SIZE_CATEGORIES):
         extensions = sorted(
             extension for extension in category.extensions
-            if _category_for_extension(extension, settings) is category
+            if category in (
+                _category_for_extension(extension, settings),
+                _category_for_extension(extension, settings, georeferenced=False),
+            )
         )
         categories.append({
             "id": category.id,
@@ -204,6 +232,7 @@ def build_upload_size_limits(settings):
             "extensions": extensions,
             "limit_mb": _category_limit_mb(category, settings),
             "reason": category.reason,
+            "workspace_only": category is RASTER_CATEGORY,
         })
     return {"max_file_size_mb": get_max_file_size_mb(settings), "categories": categories}
 
@@ -223,15 +252,15 @@ class SizeCappedFile(SpooledTemporaryFile):
 
     def __init__(self, file_name, limit):
         super().__init__(max_size=_SPOOL_BYTES, mode="rb+")
-        self._file_name = file_name
+        self.upload_name = file_name
+        self.received_bytes = 0
         self._limit = limit
-        self._received = 0
 
     def write(self, data):
-        self._received += len(data)
-        if self._received > self._limit.max_bytes:
+        self.received_bytes += len(data)
+        if self.received_bytes > self._limit.max_bytes:
             self.close()
-            raise UploadTooLarge(build_upload_refusal(self._file_name, self._limit), self._limit.max_bytes)
+            raise UploadTooLarge(build_upload_refusal(self.upload_name, self._limit), self._limit.max_bytes)
         return super().write(data)
 
 
@@ -256,10 +285,28 @@ class UploadLimitedRequest(Request):
                         f"The upload limit is {format_megabytes(limit.max_bytes)}.",
                         limit.max_bytes,
                     )
+        already_parsed = "files" in self.__dict__
         super()._load_form_data()
+        if not already_parsed:
+            self._refuse_oversized_pictures()
+
+    def _refuse_oversized_pictures(self):
+        """Hold a TIFF that turned out not to be georeferenced to the picture limit."""
+        for _name, file in self.files.items(multi=True):
+            stream = file.stream
+            if not isinstance(stream, SizeCappedFile):
+                continue
+            limit = effective_upload_limit(stream.upload_name, self._upload_settings(), georeferenced=False)
+            if stream.received_bytes > limit.max_bytes and not has_geotiff_tags(stream):
+                for _other, received in self.files.items(multi=True):
+                    received.close()
+                raise UploadTooLarge(
+                    build_upload_refusal(stream.upload_name, limit, stream.received_bytes), limit.max_bytes,
+                )
 
     def _get_file_stream(self, total_content_length, content_type, filename=None, content_length=None):
         settings = self._upload_settings() if filename else None
         if settings is None:
             return super()._get_file_stream(total_content_length, content_type, filename, content_length)
-        return SizeCappedFile(filename, effective_upload_limit(filename, settings))
+        georeferenced = False if self.url_rule.rule == CHAT_UPLOAD_RULE else None
+        return SizeCappedFile(filename, effective_upload_limit(filename, settings, georeferenced))

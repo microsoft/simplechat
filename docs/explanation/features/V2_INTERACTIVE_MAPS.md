@@ -176,7 +176,7 @@ To give points photos and facts, have the agent pass them in `locations_json`, f
 
 ## Editing a map
 
-From version **1.0.390**, a map in an answer has an **Edit** button when an admin allows Ask AI on maps. A change is described
+From version **1.0.439**, a map in an answer has an **Edit** button when an admin allows Ask AI on maps. A change is described
 in words and kept as a new version of that map. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 
 ## Testing and Validation

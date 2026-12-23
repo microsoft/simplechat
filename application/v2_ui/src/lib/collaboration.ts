@@ -300,6 +300,7 @@ export const setCollaborationMessageVisualStyle = (
         block_kind: string;
         block_index: number;
         source_hash: string;
+        expected_version?: number;
         style: { palette: string; background: string; colors: Record<string, string> } | null;
         height?: number | null;
     },
@@ -331,6 +332,7 @@ export const addCollaborationBlockRevision = (
         block_kind: string;
         block_index: number;
         source_hash: string;
+        expected_version?: number;
         source: string;
         original_source: string;
         origin?: 'manual' | 'control';
@@ -350,6 +352,7 @@ export const setCollaborationBlockRevision = (
         block_kind: string;
         block_index: number;
         source_hash: string;
+        expected_version?: number;
         revision_id: string;
     },
 ) =>
@@ -366,6 +369,7 @@ export const assistCollaborationBlockRevision = (
         block_kind: string;
         block_index: number;
         source_hash: string;
+        expected_version?: number;
         instruction: string;
         original_source: string;
         expected_revision_count?: number;

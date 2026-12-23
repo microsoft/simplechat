@@ -2,8 +2,8 @@
 # test_inline_map_editor.py
 """
 Functional test for editing a map inside an answer.
-Version: 1.0.390
-Implemented in: 1.0.390
+Version: 1.0.439
+Implemented in: 1.0.439
 
 This test ensures that a described change becomes a new version of the answer's map without touching the answer's own
 record or adding a message, that every reader of the conversation gets the version that is kept, that going back keeps

@@ -89,6 +89,8 @@ class McpUserSettingsIngestionTests(unittest.TestCase):
             "update_active_public_workspace_for_user": self.update_public_workspace,
             "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion",
             "AI_NOTICE_USER_SETTINGS_KEY": "aiNoticeDismissal",
+            "ARTIFACT_SAVE_MODE_SETTING": "artifactSaveMode",
+            "is_artifact_save_mode": lambda value: value in ("always", "ask", "never"),
             "TABULAR_GENERATION_BACKEND_SETTING_KEYS": frozenset(),
             "get_public_workspace_label_context": lambda settings: {"singular": "Workspace"},
         }

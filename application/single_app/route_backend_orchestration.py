@@ -2438,14 +2438,17 @@ def _record_turn_sources(conversation, scope_record, message_id):
     if scope_record.get('state') != 'stated':
         return
     selection = (scope_record.get('request') or {}).get('document_source_selection') or {}
-    record_document_usage(
-        conversation,
-        [
-            source.get('id') for source in selection.get('sources') or []
-            if isinstance(source, dict) and source.get('kind') == 'document'
-        ],
-        USE_KIND_SELECTED, message_id=message_id,
-    )
+    document_ids = [
+        source.get('id') for source in selection.get('sources') or []
+        if isinstance(source, dict) and source.get('kind') == 'document'
+    ]
+    record_document_usage(conversation, document_ids, USE_KIND_SELECTED, message_id=message_id)
+    if document_ids:
+        from functions_saved_blocks import attach_selected_blocks
+
+        attach_selected_blocks(
+            conversation, conversation.get('user_id'), None, message_id=message_id, selected_document_ids=document_ids,
+        )
 
 
 def _save_turn_message(

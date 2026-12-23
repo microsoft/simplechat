@@ -576,6 +576,20 @@ def test_lists_carry_at_most_the_origin_kind(read_client):
     assert "origin" not in item and "origin_summary" not in item
 
 
+@pytest.mark.parametrize("path", ["/document", "/documents"])
+def test_a_personal_read_never_carries_the_paths_of_stored_map_features(read_client, path):
+    document = stored_document(
+        geo_source_format="Shapefile",
+        geo_features_blob_path="user-1/geo-features/doc-1/features.ndjson",
+        geo_features_index_path="user-1/geo-features/doc-1/features.index.json.gz",
+    )
+    response = read_client.build(document=document).get(path)
+    body = response.get_data(as_text=True)
+    assert response.status_code == 200
+    assert "Shapefile" in body
+    assert "geo_features" not in body and "geo-features" not in body
+
+
 def test_the_external_api_never_attaches_a_summary(read_client):
     payload = read_client.build(attach_origin_summary=False).get("/document?origin_summary=1").get_json()
     assert payload["origin_kind"] == "workflow"

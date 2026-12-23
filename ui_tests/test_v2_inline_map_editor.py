@@ -1,8 +1,8 @@
 # test_v2_inline_map_editor.py
 """
 UI test for editing a map inside an answer in the V2 chat.
-Version: 1.0.390
-Implemented in: 1.0.390
+Version: 1.0.439
+Implemented in: 1.0.439
 
 This test ensures that a map in an answer can be changed by describing the change, that the card in the chat then shows
 the changed map, that its versions are listed and can be gone back to, that nothing is offered when Ask AI on maps is
