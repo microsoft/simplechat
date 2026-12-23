@@ -680,6 +680,7 @@ This page includes the latest release notes inline. Older release sections are s
     *   A legal workspace always has an agreement and always asks. Until its Owner writes one, a standard text applies. Members of an existing legal workspace accept it the next time they open the workspace.
     *   A changed text asks everyone again. Before saving, the Owner sees what changes and who has to accept.
     *   The server checks acceptance wherever the group's documents, prompts, conversations, chats, agents and workflows are used. If the acceptance can't be read, access is refused and the person can try again.
+    *   An Owner or Admin has to accept before asking to read a member's conversation and before each read. Ending access never needs it.
     *   Nothing accepts for a person. A scheduled workflow or File Sync whose person hasn't accepted stops, and that person gets a notification with a link.
     *   Each acceptance is stored with the person, the time, the version and the words, in a new Azure Cosmos DB container, `workspace_agreements`, which the Bicep and Terraform deployments create.
     *   Administrators allow agreements in ordinary groups with **Workspace agreements** in the workspace settings. It is off by default. Accepting is in the React interface only.

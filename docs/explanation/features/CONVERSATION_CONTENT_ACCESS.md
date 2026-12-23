@@ -18,7 +18,7 @@ A request is an approval of type `view_workspace_conversations`. It names what i
 
 | Rule | Detail |
 | --- | --- |
-| Who can ask | The group's Owner or an Admin |
+| Who can ask | The group's Owner or an Admin who has accepted the group's current [workspace agreement](WORKSPACE_AGREEMENTS.md), if it asks before opening |
 | What for | Up to 200 chosen conversations, or every conversation listed when the request is made. The server sets that time |
 | Who can approve | A different Owner or Admin of the group, or a platform administrator, by `conversation_access_second_approver`. With `group`, a platform administrator can approve when nobody in the group can |
 | Who never sees or decides it | A person whose own conversation it covers: the owner, anyone who asked in it and used the group's documents, and anyone taking part in a shared one. This holds whatever roles they have, and covers the request, its notification and the access it leads to |
@@ -31,7 +31,7 @@ Approving creates one grant. Before that, the application checks again that the 
 
 **Telling people.** `conversation_access_notify_owner` decides whether everyone in the conversations gets a notification that an Owner or Admin was approved to read, and until when. It doesn't name the reader. With `approver_decides`, the approver has to choose **Tell them** or **Don't tell them** before approving in the new interface, and reads the exact notification. A request approved outside the new interface, where there is no choice, tells people. With `always` or `never`, one line says so instead. When the only person in the conversations is the one asking, there is nobody to tell.
 
-**Ending access.** The reader, the approver, the group's Owner and Admins, and platform administrators can end it. It works while the feature is off.
+**Ending access.** The reader, the approver, the group's Owner and Admins, and platform administrators can end it. It works while the feature is off, and without accepting the group's agreement. A changed agreement pauses reading until the reader accepts it, and the grant keeps running.
 
 **The screens.** Each conversation in the group's list says what the person can do with it: **Ask to read**, **Waiting for approval** with a link to their request, **Read** with the time left, or why it can't be read. **Ask to read** puts it in **Your request**, beside the list or below it where there is no room. Another person's waiting request is listed there too, and doesn't stop someone from asking for the same conversation. **Who can read** lists the access given, with its reason and approver.
 
@@ -45,6 +45,7 @@ The approval's page says who wants to read how many conversations and why, until
 | --- | --- |
 | The workspace is a group, and all three settings are on | 404 |
 | The reader is the group's Owner or an Admin now | 403 |
+| The reader has accepted the group's current agreement, if it asks before opening | 403 `workspace_agreement_required` |
 | The usage index lists the conversation for the group | 404 |
 | The reader has an active grant that covers the conversation, approved by someone else, that has not ended | 403 |
 | The conversation has not been deleted | 410 |
@@ -147,8 +148,8 @@ Turning the first setting off stops all reading at once. Grants keep running and
 
 - `functional_tests/test_conversation_access_check.py`: each condition, ending, revoking and creating a grant
 - `functional_tests/test_conversation_access_view.py`: what is shown and what is not
-- `functional_tests/test_conversation_access_routes.py`: recording, refusals, and that nothing else uses a grant
-- `functional_tests/test_conversation_access_requests.py`: asking, who sees and decides a request, carrying it out, telling people and ending access
+- `functional_tests/test_conversation_access_routes.py`: recording, refusals, the group's agreement, and that nothing else uses a grant
+- `functional_tests/test_conversation_access_requests.py`: asking, who sees and decides a request, carrying it out, telling people, ending access, and where the group's agreement is asked
 - `functional_tests/test_v2_conversation_access_logic.mjs`: where reading is offered, how long is left and what the notices say
 - `ui_tests/test_v2_conversation_access_viewer.py`: the screen, including that it edits, downloads and loads nothing
 - `ui_tests/test_v2_conversation_access_requests.py`: choosing, asking, approving and ending in the new interface

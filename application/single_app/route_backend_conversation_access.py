@@ -7,7 +7,8 @@
   returns one conversation.
 
 Only group workspaces have this. Every read goes through ``resolve_conversation_content_access`` and
-is written to the activity log before it is returned; a read that can't be recorded is refused.
+is written to the activity log before it is returned; a read that can't be recorded is refused. A
+reader who has not accepted the group's current agreement is refused as everywhere else.
 There is no route here, and must be none, that changes a conversation.
 """
 
@@ -25,12 +26,15 @@ from functions_conversation_access import (
     resolve_conversation_content_access,
 )
 from functions_conversation_access_view import read_granted_conversation
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from swagger_wrapper import swagger_route, get_auth_security
 
 
 def _answer(read, scope_id):
     try:
         response, status = jsonify(read()), 200
+    except WorkspaceAgreementError as error:
+        response, status = jsonify(error.payload()), error.status_code
     except ConversationAccessError as error:
         response, status = jsonify({'error': error.public_message, 'code': error.code}), error.status_code
     except Exception as error:

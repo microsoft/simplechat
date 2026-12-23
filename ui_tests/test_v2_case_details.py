@@ -26,7 +26,10 @@ def open_case(ui, **options):
 
 def edit_card(section, title):
     section.get_by_role("button", name=f"Edit {title}", exact=True).click()
-    return section.get_by_role("region", name=title)
+    card = section.get_by_role("region", name=title)
+    # The page moves the focus here in the next frame. Text typed before that goes to this field.
+    expect(card.locator("input, textarea, select").first).to_be_focused()
+    return card
 
 
 @pytest.mark.parametrize("theme,width,height", [("light", 1280, 900), ("dark", 390, 844)])
