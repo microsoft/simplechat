@@ -124,6 +124,7 @@ exclude:
   - vendor/ruby/
   - explanation/features/
   - explanation/fixes/
+  - assessments/
   - explanation/release_notes.md
   - README-THEME.md
   - theme-documentation.md

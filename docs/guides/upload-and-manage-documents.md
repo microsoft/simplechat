@@ -99,7 +99,7 @@ in blob storage and indexes a schema preview plus native-inspection evidence, no
 every worksheet row; calculations still use the tabular tools. Modern
 `.xlsx`/`.xlsm` and legacy `.xls` report their inspection limitations explicitly.
 Re-upload existing workbooks to extract the new evidence.
-See [Document accessibility and structure extraction](../explanation/features/DOCUMENT_ACCESSIBILITY_AND_STRUCTURE_EXTRACTION.md#excel-native-inspection-0261399)
+See [Document accessibility and structure extraction](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_ACCESSIBILITY_AND_STRUCTURE_EXTRACTION.md#excel-native-inspection-0261399)
 for supported objects, saved-state limitations and evidence storage.
 
 **OneNote Notes** (from version **0.261.142** on the React v2 branch, workspace uploads only):
@@ -162,7 +162,7 @@ the **Upload** command, the file picker or drag files onto the document list.
 
 Files that SimpleChat refuses before sending, such as an unsupported type or a file over the size limit,
 do not show the agreement because they are never uploaded. See
-[V2 user agreement gate](../explanation/features/V2_USER_AGREEMENT_GATE.md) for how the gate works.
+[V2 user agreement gate](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/V2_USER_AGREEMENT_GATE.md) for how the gate works.
 
 ### Processing Status Indicators
 

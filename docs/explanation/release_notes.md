@@ -20,6 +20,42 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   These tasks can take longer, because they try again before they end.
     *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_attempt_inputs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_attempt_follow_drivers.py`, `test_orchestration_follow_without_a_person.py`, `test_workflow_policy_failures.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
 
+### **(v1.0.410)**
+
+#### New Features
+
+*   **Scenarios Start From A Goal And Walk Through It**
+    *   Twelve scenario pages answer "I want to get this done; how?": cited answers from your own documents, a team library, HR, IT and service desk answers, numbers from spreadsheets, research with the web, an assistant for one job, database questions, email and calendar, a finished file, a weekly briefing, a pilot rollout, and content checks.
+    *   Each page says what you end up with, what an admin sets up and what you do, the steps with links to the guides, and prompts to try. A diagram drawn in the site's own style shows how the parts connect, left to right on a wide screen and top to bottom on a phone.
+    *   The Scenarios page lists 18 goals in three groups: find answers, get work done, and run SimpleChat. The sample database and procedure pages now list their files and link to the scenario that uses them.
+    *   (Ref: `docs/scenarios/`, `docs/scenarios/_map.html`, `docs/_data/scenarios.yml`, `docs/_data/nav/scenarios.yml`, `docs/explanation/scenarios/`)
+
+*   **FAQ Answers What SimpleChat Can Do And Who Sets It Up**
+    *   A new FAQ topic, "What SimpleChat can do for you", has ten questions about goals, each pointing to its scenario. Five new rollout questions cover what works right after deployment, who sets up what, piloting with app roles, who can build agents, and what a public workspace is.
+    *   The questions also appear on the scenario and guide pages they are about. Twelve video spots and six screenshots for the scenarios are listed on the media status page.
+    *   (Ref: `docs/_data/faq/goals.yml`, `docs/_data/faq/rollout.yml`, `docs/_data/faq_topics.yml`, `docs/start/faqs.md`, `docs/_data/video_slots.yml`)
+
+*   **Documentation Adds Six End-To-End Guides For Users And Admins**
+    *   Three guides for users: research across documents and the web, share documents with your team, and pick up an earlier conversation.
+    *   Three guides for admins: set up a team workspace, pilot a capability with a small group, and help someone who can't get in.
+    *   Each guide says who it is for and what you need, follows one task from start to finish, and ends with a table of what can go wrong. The pilot guide covers the Orchestrate and Microsoft 365 app roles.
+    *   The FAQ gains questions on access, uploads and search, and workspaces and conversations, shown on the pages they are about.
+    *   (Ref: `docs/guides/research-across-documents-and-web.md`, `docs/guides/share-documents-with-your-team.md`, `docs/guides/pick-up-an-earlier-conversation.md`, `docs/guides/admin-set-up-a-team-workspace.md`, `docs/guides/admin-pilot-a-capability.md`, `docs/guides/admin-help-with-access.md`, `docs/_data/faq/`, `docs/_data/nav/use.yml`, `docs/_data/nav/administer.yml`)
+
+*   **Documentation: An Actions Catalog, And How Orchestrate And Workflows Work**
+    *   The actions reference is now a catalog grouped by purpose, with one line for each action saying what it does and when to choose it. Every action page has the same parts: what it does, when to use it and when not, an example request, what an admin sets up, and where it's used. A new page covers the built-in agent tools.
+    *   New guides, How Orchestrate works and How workflows work, follow one orchestrated turn and one workflow run from start to result, each with a drawn diagram. They cover the plan and its approval, the sources a plan may read, questions during a run, the answer check, files and limits, and for workflows the triggers, the task builder's steps, waits for a person and where results go.
+    *   The Orchestration and Workflow admin pages map each step of a turn or run to the settings that shape it, and list the answer-check and recovery settings with their defaults and ranges.
+    *   New FAQ topics for agents and actions, Orchestrate, and workflows, with navigation entries and planned video spots.
+    *   (Ref: `docs/reference/actions/index.md`, `docs/reference/actions/built-in-agent-tools.md`, `docs/guides/how-orchestrate-works.md`, `docs/guides/how-workflows-work.md`, `docs/_includes/orchestrate-turn-diagram.html`, `docs/_includes/workflow-run-diagram.html`, `docs/admin/orchestration.md`, `docs/admin/workflow.md`, `docs/_data/faq/`)
+
+#### Bug Fixes
+
+*   **Documentation Links To Feature And Fix Write-Ups No Longer Lead To Missing Pages**
+    *   Seventeen links on eleven pages pointed at feature and fix write-ups that the site does not publish. They now open the file on GitHub.
+    *   An internal assessment plan is no longer published as a page.
+    *   (Ref: `docs/_config.yml`, `docs/admin/appearance.md`, `docs/admin/orchestration.md`, `docs/admin/workflow.md`, `docs/guides/`, `test_docs_published_references.py`)
+
 ### **(v1.0.407)**
 
 #### New Features

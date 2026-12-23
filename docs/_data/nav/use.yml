@@ -3,6 +3,10 @@ groups:
   - title: Chat
     summary: Ask questions and get answers grounded in your sources.
     links:
+      - title: Research across your documents and the web
+        url: /guides/research-across-documents-and-web/
+      - title: Pick up an earlier conversation
+        url: /guides/pick-up-an-earlier-conversation/
       - title: Use prompts in chat
         url: /guides/use-prompts-in-chat/
       - title: Use web search
@@ -31,6 +35,8 @@ groups:
   - title: Documents and workspaces
     summary: Add documents, organize them, and choose what chat searches.
     links:
+      - title: Share documents with your team
+        url: /guides/share-documents-with-your-team/
       - title: Upload and manage documents
         url: /guides/upload-and-manage-documents/
       - title: Add documents
@@ -77,6 +83,8 @@ groups:
         url: /guides/create-an-agent/
       - title: Design agents that work
         url: /guides/create-agents/
+      - title: Find the right action
+        url: /reference/actions/
       - title: Create an action
         url: /guides/create-an-action/
       - title: Create an agent with actions
@@ -95,6 +103,8 @@ groups:
   - title: Orchestrate
     summary: Describe the result you want, approve the plan, and let it run.
     links:
+      - title: How Orchestrate works
+        url: /guides/how-orchestrate-works/
       - title: Review and edit orchestration plans
         url: /guides/review-and-edit-orchestration-plans/
       - title: Create files with orchestration
@@ -107,6 +117,8 @@ groups:
   - title: Workflows
     summary: Save work once and run it again on a schedule or on demand.
     links:
+      - title: How workflows work
+        url: /guides/how-workflows-work/
       - title: Create a workflow
         url: /guides/create-a-workflow/
       - title: Trigger a workflow

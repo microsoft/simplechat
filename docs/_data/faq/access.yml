@@ -14,6 +14,7 @@
     - { title: "Troubleshooting", url: /troubleshooting/ }
   pages:
     - /guides/admin-deploy-simplechat/
+    - /guides/admin-help-with-access/
     - /troubleshooting/
 
 - id: fetch-models-cross-tenant
@@ -33,3 +34,86 @@
   pages:
     - /admin/ai-models/
     - /guides/configure-ai-connections/
+
+- id: signed-in-but-no-access
+  q: Why does someone sign in but see only a message telling them to ask for access?
+  a: |-
+    They signed in, but their account holds neither the `User` nor the `Admin` app role, so
+    SimpleChat shows your **Access Denied Message** instead of opening.
+
+    1. In SimpleChat's Enterprise App, open **Users and groups** and assign them, or a group
+       they belong to, the `User` role.
+    2. Have them sign out and back in, because app roles arrive with sign-in.
+
+    You set the message itself in **Admin Settings**, **Security**, **Access & Roles**. Say who
+    to contact and what to ask for.
+  links:
+    - { title: "Help someone who can't sign in or can't see a workspace", url: /guides/admin-help-with-access/ }
+    - { title: "Security settings", url: /admin/security/ }
+  pages:
+    - /guides/admin-help-with-access/
+    - /admin/security/
+
+- id: access-restricted
+  q: What does "Access restricted" mean, and how do I give access back?
+  a: |-
+    An administrator denied that person's access in the Control Center. With an expiry, the
+    page says access is temporarily suspended and shows when it returns. Without one, it says
+    access has been blocked.
+
+    To restore it, open **Control Center**, **Users**, open the person, and select **Allow**
+    next to **Access**. If the restriction came from a safety review, check with the reviewer
+    first. Accounts with the `Admin` app role are never restricted this way.
+  links:
+    - { title: "Help someone who can't sign in or can't see a workspace", url: /guides/admin-help-with-access/ }
+    - { title: "Use the Control Center", url: /guides/v2-control-center/ }
+  pages:
+    - /guides/admin-help-with-access/
+    - /guides/v2-control-center/
+
+- id: capability-for-some-people
+  q: Can I turn a capability on for only some people first?
+  a: |-
+    For some capabilities, yes. Deep research, Read URLs, personal workflows, uploading files
+    into chat, personal file sync, and creating group or public workspaces each have a
+    **Require … App Role** setting: only people assigned that Entra app role get them. Group
+    workflows, group file sync and group downloads can instead be limited to assigned group
+    workspaces.
+
+    Other capabilities, such as Orchestrate and web search, have no such setting: once on,
+    they are on for everyone who can reach them. Orchestrate, actions, and workflows are off by
+    default, so each organization's admins manage their own rollout.
+  links:
+    - { title: "Pilot a capability with a group of people", url: /guides/admin-pilot-a-capability/ }
+    - { title: "Enable a capability safely", url: /guides/admin-enable-a-capability/ }
+  pages:
+    - /guides/admin-pilot-a-capability/
+    - /guides/admin-enable-a-capability/
+
+- id: role-assigned-but-nothing-changed
+  q: I assigned someone an app role. Why don't they have it yet?
+  a: |-
+    App roles are read when someone signs in, so they need to sign out and back in. If they
+    still don't have it, compare the role value in the app registration's **App roles** with
+    the one the setting names, including case, and check that you assigned it in SimpleChat's
+    own Enterprise App.
+  links:
+    - { title: "Pilot a capability with a group of people", url: /guides/admin-pilot-a-capability/ }
+  pages:
+    - /guides/admin-pilot-a-capability/
+    - /guides/admin-help-with-access/
+    - /guides/admin-set-up-a-team-workspace/
+
+- id: admin-cannot-create-group
+  q: Why can't I create a group even though I'm an admin?
+  a: |-
+    While **Require CreateGroups App Role** is on, creating a group needs the `CreateGroups` app
+    role, and the `Admin` role doesn't stand in for it. Assign yourself `CreateGroups` and sign
+    in again, or have the team's lead create the group. Also check that **Allow Users to Create
+    Groups** is on under **Workspaces**, **Workspace Types**.
+  links:
+    - { title: "Set up a group workspace for a new team", url: /guides/admin-set-up-a-team-workspace/ }
+    - { title: "Workspaces settings", url: /admin/workspaces/ }
+  pages:
+    - /guides/admin-set-up-a-team-workspace/
+    - /admin/workspaces/
