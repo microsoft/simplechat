@@ -10,8 +10,10 @@ awaiting publication: 0.261.183
 The workspace Chat action starts a brand-new conversation instead of reusing the open one: 0.261.226
 Workspace chat deep-link launch and creation: 0.261.473
 Whole-workspace launch and reasoning roundtrip: 0.261.474
+The picker opener waits for the composer to render before choosing its path: 1.0.336
 Links are created in the workspaces' Links sections, not from the chat: 0.261.523
 Shared-editor upload lifecycle stabilization: 0.261.484
+Updated for the current composer (Documents gated on documents_available; adopted upload conversation reads its history): 1.0.336
 
 The real Composer, DocumentExplorer, stores, router, and request builders run in the
 existing Playwright harness. The shared connection fixture supports a configured Azure
@@ -40,9 +42,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestra
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import harness_build as hb  # noqa: E402
-from playwright_connection import connect_options  # noqa: E402,F401
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from playwright_connection import connect_options  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from ui_tests.fixtures.public_documents import chat_list  # noqa: E402
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui
@@ -117,6 +122,8 @@ class ContextApi:
         self.expected_resource_errors = set()
         self.chat_link_creations = []
         self.chat_stream_bodies = []
+        # Tag names per workspace kind; a test may give two workspaces the same tag name.
+        self.tags = dict(TAGS)
 
     def handle(self, route: Route):
         request = route.request
@@ -216,21 +223,10 @@ class ContextApi:
         if request.method == "GET" and path == "/api/v2/orchestration/runs":
             route.fulfill(json={"runs": []})
             return
-        if request.method == "GET" and path == "/api/v2/orchestration/questions":
-            route.fulfill(json={"questions": [], "csrf_token": "synthetic-csrf"})
-            return
-        if request.method == "GET" and path == "/api/v2/user-input/pending":
-            route.fulfill(json={"requests": [], "csrf_token": "synthetic-csrf"})
-            return
         if request.method == "GET" and path.startswith("/api/chat/stream/status/"):
             route.fulfill(json={"active": False, "pending": False, "reattachable": False})
             return
-        if is_pending_actions_list(request.method, path):
-            # The open conversation's saved outgoing actions: none here.
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"success": True, "requests": []})
+        if answer_background_poll(route):
             return
         if request.method == "GET" and path == "/api/action-recovery/context":
             route.fulfill(json={"csrf_token": "synthetic-csrf"})
@@ -301,7 +297,7 @@ class ContextApi:
                     name_match = bool(query and query in scope["name"].casefold())
                     matching = [
                         document for document in documents if not query or name_match
-                        or query in f"{document.get('title', '')} {document.get('file_name', '')} {TAGS[kind]}".casefold()
+                        or query in f"{document.get('title', '')} {document.get('file_name', '')} {self.tags[kind]}".casefold()
                     ]
                     summary = {**scope, "key": f"{kind}:{scope['id'] or ''}",
                                "document_count": len(matching),
@@ -311,7 +307,7 @@ class ContextApi:
                         if not workspace or workspace == summary["key"]:
                             result_documents.extend({"scope": summary, "document": document} for document in matching)
                 browsed = next((scope for scope in all_scopes if scope["key"] == workspace), None)
-                tags = [TAGS[browsed["kind"]]] if browsed else []
+                tags = [self.tags[browsed["kind"]]] if browsed else []
                 route.fulfill(json={
                     "workspaces": all_scopes, "eligible_workspace_count": len(scopes),
                     "matching_workspace_count": len(all_scopes), "workspace_next": None,
@@ -428,6 +424,8 @@ def mount_workflow(page: Page, entry="/chat", *, strict_mode=False, orchestratio
                         enable_user_workspace: true,
                         enable_group_workspaces: true,
                         enable_public_workspaces: true,
+                        // Documents is offered only when the deployment reports it ready.
+                        documents_available: true,
                         enable_chat_orchestration: spec.orchestration,
                     },
                     orchestration: {
@@ -657,12 +655,16 @@ def test_chat_link_supports_whole_personal_workspace_and_reasoning(context_page)
 
 def open_picker(page: Page):
     toolbar = page.get_by_title(re.compile(r"^Documents(?: · .+)?$"))
+    mobile = page.get_by_role("button", name="Chat tools", exact=True)
+    manual = page.get_by_title("Manual controls", exact=True)
+    # Which of the three the composer shows depends on the layout; wait for it to render first.
+    expect(toolbar.or_(mobile).or_(manual).first).to_be_visible()
     if not toolbar.is_visible():
-        mobile = page.get_by_role("button", name="Chat tools", exact=True)
         if mobile.is_visible() and mobile.get_attribute("aria-expanded") == "false":
             mobile.click()
+            expect(toolbar.or_(manual).first).to_be_visible()
         if not toolbar.is_visible():
-            page.get_by_title("Manual controls", exact=True).click()
+            manual.click()
     toolbar.click()
     expect(page.get_by_role("searchbox", name="Search documents", exact=True)).to_be_visible()
 
@@ -1400,6 +1402,8 @@ def test_shared_editor_new_chat_upload_batches_share_the_returned_conversation(c
             route.fulfill(json={"conversation_id": created, "file_message_id": "created_file_2"})
 
     page.route("**/upload", upload)
+    # Adopting the conversation the upload created reads its (empty) history.
+    page.route("**/api/get_messages?*", lambda route: route.fulfill(json={"messages": []}))
     file_input = page.locator('[data-composer-editor="composer-input"] input[type="file"]')
     with page.expect_request(lambda request: urlsplit(request.url).path == "/upload"):
         file_input.set_input_files({"name": "first.txt", "mimeType": "text/plain", "buffer": b"first"})

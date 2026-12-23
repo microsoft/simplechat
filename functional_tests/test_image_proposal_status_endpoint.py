@@ -32,9 +32,11 @@ import re
 import sys
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = REPO_ROOT / "application" / "single_app"
-CHAT_ROUTES = APP_DIR / "route_backend_chats.py"
+CHAT_ROUTES = CHAT_SOURCES
 
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 

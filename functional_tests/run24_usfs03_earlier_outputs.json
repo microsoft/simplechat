@@ -1,0 +1,71 @@
+{
+  "description": "USFS-03 (run 24 and run 23, build 1.0.217): each turn's saved plan (step ids, capabilities, typed arguments, input bindings, declared outputs) and the typed results of the map action's calls, read read-only from the saved runs on 2026-12-14. Ids, user text and task text are replaced; the action reference is a placeholder. A binding to an earlier result is written '@<turn>.<step_id>.<output_name>' and resolved by the test to the alias that result is offered as. The saved alias of run 23 turn 4 cannot be read back to its producer (the read routes return no result references): 'run23_turn4_binding' lists both results it can be.",
+  "action_ref": "action-maps",
+  "run24": [
+    {
+      "turn": 1,
+      "steps": [
+        {"step_id": "analyze_exercise_materials", "capability_id": "document_analyze", "arguments": {"document_ids": ["doc-brief", "doc-geometry"]}, "inputs": {}, "outputs": [["findings", "records-v1"], ["coverage", "structured-v1"]]},
+        {"step_id": "compose_track_sketch", "capability_id": "compose", "arguments": {}, "inputs": {"exercise_findings": "analyze_exercise_materials.findings"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    },
+    {
+      "turn": 2,
+      "steps": [
+        {"step_id": "compose_track_sketch", "capability_id": "compose", "arguments": {}, "inputs": {"source_findings": "@1.analyze_exercise_materials.findings"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    },
+    {
+      "turn": 3,
+      "steps": [
+        {"step_id": "extract_geometry", "capability_id": "document_analyze", "arguments": {"document_ids": ["doc-brief", "doc-geometry"]}, "inputs": {}, "outputs": [["findings", "records-v1"], ["coverage", "structured-v1"], ["report", "markdown-v1"]]},
+        {"step_id": "render_azure_map", "capability_id": "action_invoke", "arguments": {"action_ref": "action-maps", "execution_intent": "operate", "task": "Draw the exercise geometry."}, "inputs": {"geometry_report": "extract_geometry.report"}, "outputs": [["prepared", "structured-v1"]],
+         "map_call": {"render_type": "azure_maps_openlayers", "areas": 2, "markers": 3, "paths": 1}},
+        {"step_id": "draft_response", "capability_id": "compose", "arguments": {}, "inputs": {"map_result": "render_azure_map.prepared"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    },
+    {
+      "turn": 4,
+      "steps": [
+        {"step_id": "apply_exercise_label", "capability_id": "action_invoke", "arguments": {"action_ref": "action-maps", "execution_intent": "operate", "task": "Label the existing plan."}, "inputs": {}, "outputs": [["prepared", "structured-v1"]],
+         "map_call": {"render_type": "azure_maps_openlayers", "areas": 0, "markers": 1, "paths": 0}},
+        {"step_id": "report_labeling_outcome", "capability_id": "compose", "arguments": {}, "inputs": {"azure_maps_result": "apply_exercise_label.prepared"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    }
+  ],
+  "run23": [
+    {
+      "turn": 1,
+      "steps": [
+        {"step_id": "analyze_exercise_geometry", "capability_id": "document_analyze", "arguments": {"document_ids": ["doc-brief", "doc-geometry"]}, "inputs": {}, "outputs": [["findings", "records-v1"], ["coverage", "structured-v1"]]},
+        {"step_id": "draft_tracks", "capability_id": "compose", "arguments": {}, "inputs": {"exercise_coverage": "analyze_exercise_geometry.coverage", "exercise_findings": "analyze_exercise_geometry.findings"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    },
+    {
+      "turn": 2,
+      "steps": [
+        {"step_id": "sketch_tracks", "capability_id": "compose", "arguments": {}, "inputs": {"prior_track_analysis": "@1.analyze_exercise_geometry.findings"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    },
+    {
+      "turn": 3,
+      "steps": [
+        {"step_id": "display_azure_map", "capability_id": "action_invoke", "arguments": {"action_ref": "action-maps", "execution_intent": "operate", "task": "Draw the established geometry."}, "inputs": {"established_geometry": "@1.analyze_exercise_geometry.findings"}, "outputs": [["prepared", "structured-v1"]],
+         "map_call": {"render_type": "azure_maps_openlayers", "areas": 2, "markers": 3, "paths": 2}},
+        {"step_id": "report_map_display", "capability_id": "compose", "arguments": {}, "inputs": {"map_result": "display_azure_map.prepared"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    },
+    {
+      "turn": 4,
+      "steps": [
+        {"step_id": "label_azure_maps_display", "capability_id": "action_invoke", "arguments": {"action_ref": "action-maps", "execution_intent": "operate", "task": "Label the existing display."}, "inputs": {"existing_map_context": "@RUN23_TURN4_BINDING"}, "outputs": [["prepared", "structured-v1"]],
+         "map_call": {"render_type": "azure_maps_openlayers", "areas": 2, "markers": 3, "paths": 2}},
+        {"step_id": "report_label_update", "capability_id": "compose", "arguments": {}, "inputs": {"update_outcome": "label_azure_maps_display.prepared"}, "outputs": [["answer", "markdown-v1"]]}
+      ]
+    }
+  ],
+  "run23_turn4_binding": {
+    "likely": "@3.display_azure_map.prepared",
+    "other": "@2.sketch_tracks.answer"
+  }
+}

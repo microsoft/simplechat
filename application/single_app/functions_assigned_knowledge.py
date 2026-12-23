@@ -15,12 +15,9 @@ from functions_document_access_index import (
     DOCUMENT_ACCESS_SOURCE_BATCH_SIZE,
     query_document_access_index_ids,
 )
-from functions_documents import (
-    get_document_record,
-    sanitize_tags_for_filter,
-    select_current_documents,
-    sort_documents,
-)
+from functions_documents import get_document_record, sort_documents
+from functions_document_revisions import select_current_documents
+from functions_document_tag_filters import sanitize_tags_for_filter
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_public_workspaces import (
     find_public_workspace_by_id,

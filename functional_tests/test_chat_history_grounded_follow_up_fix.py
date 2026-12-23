@@ -14,11 +14,12 @@ Deep Research turns bypass the history-grounded document fallback.
 import ast
 import os
 import re
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 METADATA_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'functions_conversation_metadata.py')
 CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
 FIX_DOC = os.path.join(
@@ -33,6 +34,7 @@ ROUTE_TARGET_FUNCTIONS = {
     '_normalize_prior_grounded_document_refs',
     'build_prior_grounded_document_search_parameters',
     'build_history_only_assessment_messages',
+    '_build_prior_source_read_facts_message',
     'build_history_grounding_system_message',
     '_is_explicit_external_retrieval_requested',
     '_merge_prior_grounded_sources_with_current_context',
@@ -61,7 +63,7 @@ def read_config_version():
 
 
 def load_route_helpers():
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
     parsed = ast.parse(source, filename=ROUTE_FILE)
     selected_nodes = [
         node for node in parsed.body

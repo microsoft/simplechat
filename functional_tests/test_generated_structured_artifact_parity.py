@@ -72,7 +72,7 @@ def named(function_name='list_parameter_history'):
         'plugin_name': NAMED_ACTION_RESULT_PLUGIN_NAME,
         'function_name': NAMED_ACTION_RESULT_FUNCTION_NAME,
         'success': True,
-        'function_result': json.dumps({'selected': True, 'function_name': function_name, 'plugin_name': ''}),
+        'function_result': json.dumps({'selected': True, 'results': [{'function_name': function_name}]}),
     }
 
 

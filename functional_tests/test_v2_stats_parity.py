@@ -138,7 +138,7 @@ def test_lifetime_totals_read_the_cached_metrics_block():
     # The block itself is produced and cached by the control-center metrics pass, which is
     # where its group and field names are actually decided; the settings route only hands
     # back what was stored.
-    producer = _read(APP_DIR / "route_backend_control_center.py")
+    producer = _read(APP_DIR / "functions_control_center_metrics.py")
     stats_lib = _read(V2_SRC / "lib" / "userStats.ts")
     tab = _read(V2_SRC / "components" / "settings" / "StatsTab.tsx")
 

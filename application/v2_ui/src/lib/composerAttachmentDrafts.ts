@@ -1,7 +1,7 @@
 // composerAttachmentDrafts.ts
 // Attachment selections live in this tab, separately from the composer's text/preferences.
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createComposerDraft, type ComposerDraft } from './composerDraft';
 
 type AttachmentFields = Pick<
@@ -18,6 +18,11 @@ export interface ComposerAttachmentOwner {
 
 export interface ComposerAttachmentSnapshot extends AttachmentFields {
     documentSearch: boolean;
+    /**
+     * The person removed every source this chat had. The next orchestrated request says so,
+     * so the server does not continue the chat's earlier sources. Adding a source resets it.
+     */
+    sourcesCleared: boolean;
     uploadConversationId: string | null;
     initialized: boolean;
     revision: number;
@@ -31,7 +36,7 @@ interface RetainedAttachments {
 function emptyAttachments(): ComposerAttachmentSnapshot {
     return {
         contextItems: [], uploads: [], imageReferences: [], conversationReferences: [],
-        documentSearch: false, uploadConversationId: null, initialized: false, revision: 0,
+        documentSearch: false, sourcesCleared: false, uploadConversationId: null, initialized: false, revision: 0,
     };
 }
 
@@ -104,8 +109,10 @@ export class ComposerAttachmentDrafts {
     ): boolean {
         const retained = this.drafts.get(owner.key);
         if (this.accountId !== owner.accountId || !retained || retained.epoch !== owner.epoch) return false;
-        const next = change(retained.snapshot);
-        if (next === retained.snapshot) return false;
+        const changed = change(retained.snapshot);
+        if (changed === retained.snapshot) return false;
+        const next = changed.sourcesCleared && (changed.contextItems.length > 0 || changed.documentSearch)
+            ? { ...changed, sourcesCleared: false } : changed;
         retained.snapshot = { ...next, revision: retained.snapshot.revision + 1 };
         this.publish();
         return true;
@@ -115,6 +122,12 @@ export class ComposerAttachmentDrafts {
         this.update(owner, (current) => current.initialized ? current : {
             ...current, contextItems, documentSearch, initialized: true,
         });
+    }
+
+    /** Record that the person's own action removed every source this chat had. */
+    markSourcesCleared(owner: ComposerAttachmentOwner): void {
+        this.update(owner, (current) => current.sourcesCleared || current.contextItems.length > 0
+            || current.documentSearch ? current : { ...current, sourcesCleared: true });
     }
 
     adoptConversation(owner: ComposerAttachmentOwner, conversationId: string): void {
@@ -142,6 +155,44 @@ export class ComposerAttachmentDrafts {
     canSubmit(owner: ComposerAttachmentOwner, current: ComposerAttachmentOwner, revision: number): boolean {
         return owner.epoch === current.epoch && this.sameDraft(owner, current)
             && this.read(owner).revision === revision;
+    }
+
+    /**
+     * Move what was added after Send into the new chat being opened, along with its text.
+     *
+     * The draft left behind keeps only the files already uploaded into the chat being created:
+     * they are saved there and cannot move. Returns how many stayed.
+     */
+    moveToNewChat(from: ComposerAttachmentOwner, to: ComposerAttachmentOwner): number {
+        const retained = this.drafts.get(from.key);
+        if (this.accountId !== from.accountId || !retained || from.key === to.key) return 0;
+        const current = retained.snapshot;
+        const stays = (upload: ComposerDraft['uploads'][number]) =>
+            Boolean(from.conversationId) && upload.conversationId === from.conversationId;
+        const staying = current.uploads.filter(stays);
+        const moving = current.uploads.filter((upload) => !stays(upload));
+        if (moving.length || current.contextItems.length || current.imageReferences?.length
+            || current.conversationReferences?.length || current.documentSearch || current.sourcesCleared) {
+            const moved: RetainedAttachments = {
+                epoch: to.epoch,
+                snapshot: {
+                    ...current, uploads: moving, initialized: true, revision: 1,
+                    uploadConversationId: current.uploadConversationId === from.conversationId
+                        ? null : current.uploadConversationId,
+                },
+            };
+            if (moved.snapshot.uploadConversationId) {
+                this.drafts.set(composerAttachmentOwner(
+                    from.accountId, moved.snapshot.uploadConversationId, 'personal', to.epoch,
+                ).key, moved);
+            }
+            this.drafts.set(to.key, moved);
+            retained.snapshot = {
+                ...emptyAttachments(), uploads: staying, initialized: true, revision: current.revision + 1,
+            };
+            this.publish();
+        }
+        return staying.length;
     }
 
     /** Recovery may follow a return to the same chat, but never a subsequent draft edit. */
@@ -237,8 +288,25 @@ export function useComposerAttachmentDraft(
             setLocalDraft(sentDraft);
         }
     }, [owner, readOwner]);
+    const mounted = useRef(false);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
+    /** Put a first message back only while its own chat's composer is still open and untouched. */
+    const restoreUntouchedDraft = useCallback((sentDraft: ComposerDraft, revision: number): boolean => {
+        const activeOwner = readOwner();
+        const { draft: current, owner: shown } = live.current;
+        if (!mounted.current || current.text || current.attachedPrompt
+            || activeOwner.epoch !== owner.epoch || shown.epoch !== owner.epoch
+            || !composerAttachmentDrafts.sameDraft(owner, activeOwner)
+            || !composerAttachmentDrafts.recover(owner, revision, sentDraft)) return false;
+        live.current.draft = sentDraft;
+        setLocalDraft(sentDraft);
+        return true;
+    }, [owner, readOwner]);
     return {
         owner, attachments, draft: withAttachments(localDraft, attachments),
-        setDraft, setDocumentSearch, recoverDraft,
+        setDraft, setDocumentSearch, recoverDraft, restoreUntouchedDraft,
     };
 }

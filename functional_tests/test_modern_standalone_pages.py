@@ -1038,8 +1038,13 @@ def test_the_chooser_stays_free_of_the_settings_and_cosmos_stack():
     imported = set(re.findall(r"^(?:from|import)\s+([\w.]+)", source, re.MULTILINE))
     # Standard-library imports (the throttle for the bundle warning) are fine; anything that is
     # not Flask or the mode seam would drag the application stack into the 429 page's import.
-    # The V2 route module and the logger are imported inside the functions that need them.
-    assert imported - set(sys.stdlib_module_names) == {"flask", "functions_ui_mode"}, imported
+    # functions_v2_bundle only knows where the compiled bundle is, and imports only the standard
+    # library. The logger is imported inside the function that needs it.
+    standard = set(sys.stdlib_module_names)
+    assert imported - standard == {"flask", "functions_ui_mode", "functions_v2_bundle"}, imported
+    bundle_source = (APP_ROOT / "functions_v2_bundle.py").read_text(encoding="utf-8")
+    bundle_imports = set(re.findall(r"^\s*(?:from|import)\s+([\w.]+)", bundle_source, re.MULTILINE))
+    assert bundle_imports <= standard, bundle_imports
 
 
 if __name__ == "__main__":

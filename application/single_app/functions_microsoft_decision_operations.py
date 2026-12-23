@@ -5,6 +5,8 @@ import re
 from typing import Any, Dict
 from urllib.parse import urlparse
 
+from functions_action_manifest import SettingError
+
 
 MICROSOFT_DECISION_PLUGIN_TYPE = "microsoft_decision"
 MICROSOFT_DECISION_PATH = "/openai/v1/responses"
@@ -119,25 +121,29 @@ def validate_microsoft_decision_manifest(manifest: Dict[str, Any]) -> list[str]:
     try:
         additional_fields = normalize_microsoft_decision_additional_fields(additional_fields)
     except ValueError as exc:
-        return [str(exc)]
+        return [SettingError(str(exc), "additionalFields.api_key_header")]
 
     if auth_type not in MICROSOFT_DECISION_AUTH_TYPES:
-        errors.append("Microsoft Decision actions support auth.type values 'key' or 'identity'.")
+        errors.append(SettingError("Microsoft Decision actions support auth.type values 'key' or 'identity'.", "auth.type"))
     if auth_type == "key" and not auth.get("key"):
-        errors.append("Microsoft Decision API-key authentication requires auth.key.")
+        errors.append(SettingError("Microsoft Decision API-key authentication requires auth.key.", "auth.key"))
     if auth_type == "identity" and not (auth.get("identity") or manifest.get("identity_id")):
-        errors.append("Microsoft Decision managed identity authentication requires auth.identity or identity_id.")
+        errors.append(SettingError(
+            "Microsoft Decision managed identity authentication requires auth.identity or identity_id.",
+            "auth.identity",
+        ))
     if not additional_fields["deployment_name"]:
-        errors.append("Microsoft Decision actions require additionalFields.deployment_name.")
+        errors.append(SettingError("Microsoft Decision actions require additionalFields.deployment_name.", "additionalFields.deployment_name"))
     try:
         normalized_endpoint = normalize_microsoft_decision_endpoint(
             manifest.get("endpoint"), additional_fields["url_mode"]
         )
     except ValueError as exc:
-        errors.append(str(exc))
+        errors.append(SettingError(str(exc), "endpoint"))
     else:
         if auth_type == "identity" and not _is_trusted_identity_endpoint(normalized_endpoint):
-            errors.append(
-                "Microsoft Decision managed identity authentication requires a trusted Azure Foundry or Azure API Management endpoint."
-            )
+            errors.append(SettingError(
+                "Microsoft Decision managed identity authentication requires a trusted Azure Foundry or Azure API Management endpoint.",
+                "endpoint",
+            ))
     return errors

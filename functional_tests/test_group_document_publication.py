@@ -1,7 +1,8 @@
 # test_group_document_publication.py
 """
 Functional tests for scoped generated-artifact publication decisions.
-Version: 0.261.131
+Version: 1.0.236
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.131
 
 Real Flask routes, publication adapters, canonical durable receipt functions and
@@ -9,6 +10,11 @@ revision cleanup run against conditional local stores and exact source bytes.
 The shared management fixture blocks sockets and restores bootstrap seams.
 No Azure, model, provider or filesystem-based artifact processing is performed.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 from copy import deepcopy
 import hashlib
@@ -112,13 +118,12 @@ def publication(publication_modules):
     # Retain the real personal-conversation authorization without importing
     # unrelated collaboration storage/bootstrap dependencies.
     conversation_helpers = {"COLLABORATION_SOURCE_KIND": "collaboration_source"}
-    execute_functions("functions_collaboration.py", {
+    execute_functions("functions_collaboration_participation.py", {
         "is_collaboration_source_conversation", "get_collaboration_conversation_for_source",
         "build_conversation_participation_context",
     }, conversation_helpers)
-    patch.setitem(sys.modules, "functions_collaboration", module_stub(
-        "functions_collaboration", **conversation_helpers,
-    ))
+    for holder in ("functions_collaboration", "functions_collaboration_participation"):
+        patch.setitem(sys.modules, holder, module_stub(holder, **conversation_helpers))
     isolate_unused_rendering_and_model_dependencies(patch)
     saved = load_real_module(patch, "functions_saved_analysis")
     sources = load_real_module(patch, "functions_generated_artifact_sources")
@@ -274,6 +279,7 @@ def publication(publication_modules):
     patch.setattr(canonical, "CosmosHttpResponseError", StoreFailure)
     for module in (env.collaboration, env.group_publication):
         patch.setattr(module, "cosmos_group_documents_container", env.source)
+    patch.setattr(env.group_publication_view, "publication", canonical)
     patch.setattr(env.group_publication, "publication", canonical)
     patch.setattr(env.group_publication, "delete_document_revision", docs.delete_document_revision)
     patch.setattr(env.group_publication, "delete_notifications_by_metadata", cleanup_notices)

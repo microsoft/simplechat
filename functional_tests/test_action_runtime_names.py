@@ -170,7 +170,7 @@ def test_real_logged_loader_returns_unique_runtime_outcomes(monkeypatch):
 @pytest.mark.parametrize("reverse", [False, True])
 def test_contract_and_recovery_cold_imports_are_bootstrap_free(optimized, reverse):
     root = Path(__file__).resolve().parents[1] / "application" / "single_app"
-    modules = ["action_runtime_contracts", "functions_action_recovery"]
+    modules = ["action_runtime_contracts", "functions_action_recovery_decision", "functions_action_recovery"]
     if reverse:
         modules.reverse()
     probe = f"""

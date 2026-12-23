@@ -1,7 +1,7 @@
 # test_ai_connection_embedding_consumers.py
 """
 Functional coverage for embedding consumer wiring and persistence boundaries.
-Version: 0.261.511
+Version: 1.0.304
 Implemented in: 0.261.106
 
 Load the actual consumer functions/classes against isolated collaborators to
@@ -141,7 +141,7 @@ class EmbeddingConsumerTests(unittest.TestCase):
             # A non-group write holds no projection fence: `nullcontext(None)` stands in for it.
             "nullcontext": nullcontext,
         }
-        load_nodes("functions_documents.py", {"_execute_document_search_write", "_search_indexing_results_succeeded"}, namespace)
+        load_nodes("functions_document_revisions.py", {"_execute_document_search_write", "_search_indexing_results_succeeded"}, namespace)
         namespace["_execute_document_search_write"](client, "upload_documents", documents=[{"id": "chunk", "embedding": self.vector}])
         self.assertEqual(events, ["slot", "profile", "write", "release"])
         prepare.side_effect = AIConnectionError("Profile changed")
@@ -159,7 +159,7 @@ class EmbeddingConsumerTests(unittest.TestCase):
             "_build_archived_scope_value": lambda value: f"archived:{value}",
             "_execute_document_search_write": execute,
         }
-        load_nodes("functions_documents.py", {"set_document_chunk_visibility"}, namespace)
+        load_nodes("functions_document_revisions.py", {"set_document_chunk_visibility"}, namespace)
         count = namespace["set_document_chunk_visibility"]({"id": "document", "user_id": "owner"}, active=False)
         self.assertEqual(count, 1)
         self.assertEqual(execute.call_args.args[1], "merge_documents")

@@ -25,7 +25,7 @@ def test_yaml_with_inline_schemas():
         from swagger_wrapper import extract_route_info, _swagger_cache
         
         # Create a mock Flask app for testing
-        from flask import Flask
+        from flask import Flask, request
         app = Flask(__name__)
         app.config['VERSION'] = '0.230.042'
         

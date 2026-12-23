@@ -652,7 +652,7 @@ def test_compose_without_visual_flags_or_markdown_gets_no_visual_guidance(harnes
     records = compose_step(outputs=[{"name": "rows", "kind": "records-v1", "columns": [
         {"name": "State", "value_type": "string", "nullable": False},
         {"name": "Capital", "value_type": "string", "nullable": False},
-    ]}])
+    ], "enumerates": {"rows": "authored"}}])
     records["arguments"].update(knowledge_basis="general_knowledge", visuals=["chart"])
     table = render_step("capitals", "csv", output="rows")
     table["arguments"]["options"] = {"columns": ["State", "Capital"]}
@@ -765,7 +765,8 @@ def test_web_search_failures_are_classified_without_provider_text():
     schema = importlib.import_module("functions_orchestration_schema")
     cases = [
         ({"status": "agent_not_configured"}, "provider_not_configured", False),
-        ({"status": "unexpected_error", "provider_status": 429}, "provider_http_error", True),
+        # A 429 is a request limit under the one provider-condition policy (1.0.162).
+        ({"status": "unexpected_error", "provider_status": 429}, "provider_rate_limited", True),
         ({"status": "unexpected_error", "provider_status": 400}, "provider_http_error", False),
         ({"status": "unexpected_error", "provider_timeout": True}, "provider_timeout", True),
         ({"status": "unexpected_error", "provider_connection": True}, "connection_failed", True),

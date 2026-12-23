@@ -91,7 +91,8 @@ export function CheckStageList({ value, showOptionalSkip = true }: { value: unkn
                 <li key={stage.id} data-check-stage={stage.id} data-check-status={stage.status}>
                     {stage.id === 'prepare' && stage.status === 'completed' ? 'Answer prepared' : stage.label}
                     {' — '}{stage.status === 'completed' ? 'Completed'
-                        : stage.status === 'failed' ? report?.status === 'incomplete' ? 'Needs revision' : "Couldn't finish"
+                        : stage.status === 'failed' ? report?.status !== 'incomplete' ? "Couldn't finish"
+                            : report.delivered_with_gaps === true ? 'Some points not confirmed' : 'Needs revision'
                         : stage.status === 'skipped' ? 'Skipped'
                         : stage.status === 'running' ? 'In progress' : 'Pending'}
                 </li>

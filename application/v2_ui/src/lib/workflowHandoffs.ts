@@ -39,10 +39,18 @@ export interface WorkflowHandoffTask {
     agent_name: string;
 }
 
+/** A file the run will make (from 1.0.210): the plan's description and a format label. */
+export interface WorkflowHandoffDeliverable {
+    description: string;
+    format_label: string;
+}
+
 export interface WorkflowHandoffSummary {
     name: string;
     description: string;
     tasks: WorkflowHandoffTask[];
+    /** The files the run makes after its report; empty when it makes none. */
+    deliverables: WorkflowHandoffDeliverable[];
     /** The workflow sends a notification after every run, at severity Info. */
     alerts_every_run: boolean;
     /** Each run saves checkpoints and can resume after an interruption. */
@@ -171,14 +179,22 @@ function taskOf(value: unknown): WorkflowHandoffTask {
     };
 }
 
+function deliverableOf(value: unknown): WorkflowHandoffDeliverable {
+    if (!isRecord(value)) invalid();
+    return { description: textOf(value.description), format_label: textOf(value.format_label) };
+}
+
 function summaryOf(value: unknown): WorkflowHandoffSummary | null {
     if (value === null || value === undefined) return null;
     if (!isRecord(value) || !Array.isArray(value.tasks)) invalid();
+    if (value.deliverables !== undefined && !Array.isArray(value.deliverables)) invalid();
     const alerts = value.alerts;
     return {
         name: textOf(value.name),
         description: textOf(value.description),
         tasks: value.tasks.map(taskOf),
+        // A card saved before 1.0.210 has no deliverables: its run makes no files.
+        deliverables: Array.isArray(value.deliverables) ? value.deliverables.map(deliverableOf) : [],
         // The card states only what the server said, so anything else leaves its line off.
         alerts_every_run: isRecord(alerts) && alerts.mode === 'every_run' && alerts.severity === 'info',
         durable: value.durable === true,
@@ -374,6 +390,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
     workflow_shared_conversation: 'Workflow hand-off is available only in your own private chats.',
     handoff_results_off: 'Workflow hand-off needs workflow results in chat, which is turned off.',
     handoff_access_lost: 'You no longer have access to a document, workspace or agent this workflow uses.',
+    handoff_m365_role_required: 'The workflow uses Microsoft 365, and your administrator has not given you access to Microsoft 365.',
     run_not_found: 'Run not found.',
     handoff_not_found: 'Workflow hand-off not found.',
     handoff_unavailable: 'This workflow hand-off is no longer available.',
@@ -414,6 +431,7 @@ const REASON_TEXT: Readonly<Record<string, string>> = {
     handoff_unavailable: 'Handing work off to a workflow isn\'t available with this deployment\'s workflow settings.',
     handoff_sources_unavailable: 'A document, workspace or agent the hand-off named is no longer available to you. Ask again in a new message.',
     handoff_prepare_failed: 'The hand-off couldn\'t be prepared. Ask again in a new message.',
+    handoff_work_fits_chat: 'This work fits in this chat, so it was not handed off to a workflow. Ask for a workflow when you want it to run later or without you.',
     workflow_handoff_disabled: 'Handing work off to a workflow is turned off, so this hand-off is not available.',
     workflow_results_disabled: 'Workflow results in chat are turned off, so this hand-off is not available.',
     workflow_role_required: 'You need workflow access to use this hand-off.',
@@ -507,10 +525,13 @@ const RUN_STATUS_LABELS: Readonly<Record<string, string>> = {
     running: 'Running',
     ready_to_resume: 'Running',
     resuming: 'Running',
-    waiting_recovery: 'Running',
+    // A failed task waits on the person's decision; every card names it as the status row's
+    // WORKFLOW_NEEDS_DECISION_LABEL does (from 1.0.194).
+    waiting_recovery: 'Needs your decision',
     cancelling: 'Running',
     waiting_approval: 'Needs you',
-    waiting_output: 'Needs you',
+    // The run waits on its own work; the tracked row says when a person has to act (from 1.0.381).
+    waiting_output: 'Running',
     paused: 'Needs you',
     awaiting_approval: 'Needs you',
     awaiting_sharing_approval: 'Needs you',

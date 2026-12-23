@@ -3,6 +3,11 @@
 Version: 1.0.132
 Fixed in: 1.0.132
 
+> **Partly superseded in 1.0.145.** The gap kinds stand. The rule that held an information gap
+> only while something was left unread (`gather_again_new`, `nothing_new_to_gather`,
+> `gather_reads_nothing_new`) was removed: the planner now decides whether another gather can
+> fill a gap. See [The Planner Decides Whether Another Gather Can Fill a Gap](ORCHESTRATION_GAP_LOOP_FIX.md).
+
 ## Issue
 
 Test run 20 ran 100 cases on build 1.0.105 with "Gather again when the answer states a gap" on.

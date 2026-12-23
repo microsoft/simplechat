@@ -1,7 +1,7 @@
 # group_file_source_harness.py
 """Shared, isolated harness for the native group file source endpoint tests (M5B).
 
-Version: 0.261.172
+Version: 1.0.309
 Implemented in: 0.261.147
 Real tag validator (fixed tags deduplicated as the server does): 0.261.171
 Real Azure endpoint validator (Azure Blob sources can be saved): 0.261.172
@@ -344,7 +344,9 @@ def environment(monkeypatch):
         # --- functions_file_sync leaf-dependency seams -------------------
         # The real tag validator, so fixed tags are deduplicated and checked as the server does them.
         documents_namespace = {"re": __import__("re")}
-        execute_functions("functions_documents.py", {"normalize_tag", "validate_tags"}, documents_namespace)
+        # normalize_tag lives below functions_documents (import layering part C).
+        execute_functions("functions_document_tag_filters.py", {"normalize_tag"}, documents_namespace)
+        execute_functions("functions_documents.py", {"validate_tags"}, documents_namespace)
         scoped.setitem(sys.modules, "functions_documents", module_stub(
             "functions_documents",
             allowed_file=Mock(return_value=True),
@@ -352,9 +354,13 @@ def environment(monkeypatch):
             delete_document_revision=Mock(),
             get_document_metadata=Mock(),
             get_or_create_tag_definition=Mock(),
-            process_document_upload_background=Mock(),
             update_document=Mock(),
             validate_tags=documents_namespace["validate_tags"],
+        ))
+        # The upload worker and the screened upload gate moved above functions_documents
+        # (import layering part C).
+        scoped.setitem(sys.modules, "functions_document_intake", module_stub(
+            "functions_document_intake", process_document_upload_background=Mock(),
         ))
         scoped.setitem(sys.modules, "functions_public_workspaces", module_stub(
             "functions_public_workspaces",
@@ -377,10 +383,10 @@ def environment(monkeypatch):
         ))
         content_screening = module_stub("content_screening")
         content_screening.__path__ = []
-        content_screening_service = module_stub("content_screening.service", prepare_document_upload=Mock())
-        content_screening.service = content_screening_service
+        content_screening_scans = module_stub("content_screening.document_scans", prepare_document_upload=Mock())
+        content_screening.document_scans = content_screening_scans
         scoped.setitem(sys.modules, "content_screening", content_screening)
-        scoped.setitem(sys.modules, "content_screening.service", content_screening_service)
+        scoped.setitem(sys.modules, "content_screening.document_scans", content_screening_scans)
 
         # --- authentication seam (real decorators + graph mocks) ---------
         auth_namespace = {

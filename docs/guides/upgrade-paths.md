@@ -152,14 +152,12 @@ If your App Service is already configured to pull its image from Azure Container
 
 For the Azure CLI deployer specifically, the repo now includes `deployers/azurecli/upgrade-simplechat.ps1` for that path. It performs the code-only rollout in PowerShell by building the image in ACR and updating the existing App Service container configuration.
 
-The repo already contains an image publish workflow:
-
-- [.github/workflows/docker_image_publish.yml](https://github.com/microsoft/simplechat/blob/main/.github/workflows/docker_image_publish.yml)
-
-That workflow publishes:
+If you build the image in your own pipeline instead, publish two tags:
 
 1. A timestamped image tag for rollback-friendly releases.
 2. A `latest` tag for the current build.
+
+The repo's [.github/workflows/docker_image_publish_dev.yml](https://github.com/microsoft/simplechat/blob/main/.github/workflows/docker_image_publish_dev.yml) is an example of building and tagging the image this way. It runs for the project's own Development and Staging branches. No image is published from `main`.
 
 Use this path when your operations model is:
 

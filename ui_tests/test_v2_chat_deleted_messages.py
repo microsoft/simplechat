@@ -1,7 +1,7 @@
 # test_v2_chat_deleted_messages.py
 """
 UI test for deleted messages in the V2 chat.
-Version: 0.261.257
+Version: 1.0.257
 Implemented in: 0.261.257
 
 With conversation archiving enabled, deleting a message keeps its stored document with
@@ -36,7 +36,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -99,8 +99,7 @@ class DeletedMessagesApi:
         if path == "/favicon.ico":
             route.fulfill(status=204)
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         if path == "/api/get_messages":
             self.reads += 1

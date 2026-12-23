@@ -2,7 +2,7 @@
 # test_orchestration_revise_failed_plan_step.py
 """
 Functional test for the server step that asks the planner to revise a failed plan.
-Version: 1.0.96
+Version: 1.0.145
 Implemented in: 1.0.3
 
 This test ensures that the step saves an accepted plan on the failed attempt, saves a
@@ -30,9 +30,6 @@ class _Successor:
     kept = {"find"}
     # What the checked plan adds to the approved one: nothing, in these cases.
     wider = {}
-    # No answer of the failed attempt is held, so no new gather step is required.
-    held = []
-    new_gather = None
 
     def __init__(self, checked):
         self.checked = checked
@@ -45,11 +42,8 @@ class _Successor:
             raise self.checked
         return self.checked
 
-    def require_gather(self, plan):
-        return None
 
-
-def _revise(route, monkeypatch, *, checked, ready=True, save_fails=False):
+def _revise(route, monkeypatch, *, checked, ready=True, save_fails=False, turn_context=None):
     record = {
         "id": "run-1", "conversation_id": "c", "turn_id": "turn-1", "attempt_index": 1,
         "seeds": {}, "plan": {"steps": []},
@@ -64,7 +58,9 @@ def _revise(route, monkeypatch, *, checked, ready=True, save_fails=False):
     monkeypatch.setattr(route, "revision_basis", lambda record: ([], {"find"}))
     monkeypatch.setattr(route, "PlanRevision", lambda *args, **options: _Successor(checked))
     monkeypatch.setattr(route, "_step_findings", lambda *args: {})
-    monkeypatch.setattr(route, "build_plan_edit_outcome", lambda *args, **options: {"document": {"steps": []}})
+    monkeypatch.setattr(route, "build_plan_edit_outcome", lambda *args, **options: {
+        "document": {"steps": []}, **({"turn_context": turn_context} if turn_context else {}),
+    })
     for name in (
         "_request_identity", "_conversation_context_for_run", "_authorize_context_conversation",
         "_load_ledger", "_result_alias_facts",
@@ -95,7 +91,13 @@ def test_the_server_step_saves_an_accepted_plan_or_a_refusal_and_never_raises(mo
     assert accepted is True and len(saved) == 1
     assert saved[0]["plan_revision"]["status"] == "accepted" and saved[0]["plan_revision"]["plan"] == plan
     # A plan inside the approved one is saved with nothing to approve.
-    assert "wider" not in saved[0]["plan_revision"]
+    assert "wider" not in saved[0]["plan_revision"] and "workflow_planning" not in saved[0]
+    # A workflow limit counted again while planning is saved with the plan (from 1.0.377).
+    counted = {"limits": {"quota_used": 20, "quota_limit": 20}, "quota_reached": True}
+    _accepted, limited, _entries = _revise(
+        route, monkeypatch, checked=plan, turn_context={"workflow_planning": counted},
+    )
+    assert limited[0]["workflow_planning"] == counted
     kinds = [(scope[2], facts.get("outcome")) for scope, facts in entries]
     # The planner is told how the attempt ended, and the outcome of asking is recorded.
     assert kinds == [("observation", None), ("recovery", "accepted")]

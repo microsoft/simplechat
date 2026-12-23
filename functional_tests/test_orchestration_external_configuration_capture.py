@@ -60,7 +60,7 @@ def gather_modules():
             monkeypatch.setattr(asyncio, "run", offline.loop.run_until_complete)
             modules = SimpleNamespace(
                 adapters=importlib.import_module("functions_orchestration_adapters"),
-                web=importlib.import_module("route_backend_chats"),
+                web=importlib.import_module("functions_chat_web_search"),
                 review=importlib.import_module("functions_source_review"),
                 foundry=importlib.import_module("foundry_agent_runtime"),
                 configuration=importlib.import_module("functions_orchestration_external_configuration"),

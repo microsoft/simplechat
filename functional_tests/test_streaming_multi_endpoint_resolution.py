@@ -17,7 +17,6 @@ that agent requests can use only the endpoint/model pair in the stored agent.
 
 import ast
 import copy
-import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -29,6 +28,7 @@ from functions_context_usage import resolve_context_limits
 from functions_model_endpoint_urls import normalize_model_endpoint_routing, resolve_model_endpoint_route
 from functions_model_endpoint_types import get_model_endpoint_api_type, resolve_model_endpoint_request_model
 from model_endpoint_clients import ModelEndpointBehavior, infer_model_endpoint_protocol
+from test_support.chat_sources import CHAT_SOURCES
 
 
 def read_file_text(file_path):
@@ -38,10 +38,9 @@ def read_file_text(file_path):
 
 def test_streaming_multi_endpoint_resolution_wiring():
     """Verify the streaming route resolves selected models from endpoint metadata."""
-    repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-    chat_path = os.path.join(repo_root, 'application', 'single_app', 'route_backend_chats.py')
+    chat_path = CHAT_SOURCES
 
-    content = read_file_text(chat_path)
+    content = chat_path.read_text(encoding="utf-8")
 
     assert "frontend_model_id = data.get('model_id')" in content, (
         'Expected streaming payload parsing to capture model_id.'
@@ -93,7 +92,7 @@ def test_streaming_multi_endpoint_resolution_wiring():
 
 
 def test_schema_v2_streaming_uses_model_route_and_validates_agent_binding():
-    source = ast.parse((APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8"))
+    source = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8"))
     resolver = next(
         node for node in source.body
         if isinstance(node, ast.FunctionDef) and node.name == "resolve_streaming_multi_endpoint_gpt_config"
@@ -272,7 +271,7 @@ def test_schema_v2_streaming_uses_model_route_and_validates_agent_binding():
 
 
 def test_group_endpoint_candidates_recheck_membership_before_read():
-    source = ast.parse((APP_ROOT / "route_backend_chats.py").read_text(encoding="utf-8"))
+    source = ast.parse(CHAT_SOURCES.read_text(encoding="utf-8"))
     candidate_loader = next(
         node for node in source.body
         if isinstance(node, ast.FunctionDef) and node.name == "get_streaming_model_endpoint_candidates"

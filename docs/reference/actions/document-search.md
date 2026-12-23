@@ -4,7 +4,7 @@ title: "Document Search"
 description: "Reference for the Document Search SimpleChat action."
 section: "Reference"
 audience: user
-version: "0.261.444"
+version: "1.0.160"
 ---
 
 <!-- action-slug: document-search -->
@@ -18,6 +18,32 @@ Searches accessible SimpleChat documents, retrieves chunks, and summarizes docum
 ## Why and when to use it
 
 Use it when an agent should reason over workspace documents as a tool. Use the normal grounded-search panel for one-off user searches.
+
+## When an agent with this action is asked in chat
+
+Implemented in version: **1.0.160** (`application/single_app/config.py`).
+
+When a chat turn is sent to an agent that has this action, and the chat's own
+search gave the agent no documents, SimpleChat runs this action's
+`search_documents` once for your request before the agent answers. That is the
+case when you selected no documents and the agent has no assigned knowledge
+results for the request.
+
+- The search uses the action's own settings (allowed scopes, default scope and
+  result limit), as if the agent had called it with your request as the query.
+- Its results are the first thing the agent sees, and they are cited with the
+  reply like any call the agent makes.
+- The agent can still call the action again with its own query.
+- A search that fails reaches the agent as the action's result, so the agent can
+  say the documents could not be read.
+
+The search does not run when you selected documents, when the agent's assigned
+knowledge gave results, when the agent continues after you answer its questions,
+for an agent another agent calls, or for an Orchestrate step.
+
+Before 1.0.160 the agent was told that it had not searched yet, and it had to
+search on its own. An agent whose instructions say to search only selected
+documents did not, and asked you for the document instead.
 
 ## Before you start
 
@@ -156,6 +182,18 @@ stored native value stays unchanged. Prose, fenced examples and table delimiters
 are not globally rewritten. Older checked preparations are revalidated under the
 new contract during an explicitly admitted retry; this does not authorize
 repeating source acquisition or outgoing effects.
+
+From **1.0.180**, preparation uses `native-audit-answer-v6`: the model returns
+`cited_facts`, the ids of at most 40 facts its answer relies on. After the answer
+the server writes a summary per file (records reviewed, coverage, and facts by
+state) and a table of only the cited facts, with values written by type (text in
+quotation marks, yes/no, lists, `name: value` members) rather than as JSON. Every
+inspected record is kept with the answer as the step's `records-v1` output
+`native_evidence` (fact id, file, location, field, state, reason, readable value,
+exact value JSON and its SHA-256). It is not a file. When the user asks for the
+evidence as a file, the plan binds a normal `render_file` step to
+`native_evidence`, in the same plan or from a later turn's retained results. A
+check saved under the earlier answer contract has its answer written again.
 
 Fixed/Implemented in version: **0.261.426**
 (`application/single_app/config.py`).

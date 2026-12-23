@@ -2,8 +2,9 @@
 # test_workflow_chat_delivery_status_route.py
 """
 Functional test for the workflow chat delivery status route.
-Version: 0.261.227
+Version: 1.0.381
 Implemented in: 0.261.227
+A failed task's recovery gate reads as waiting on the person, with the gate's choices, from: 1.0.194
 
 This test ensures that the workflow-run status payload and Flask route stay owner-scoped, bounded
 and safe: queries are single-partition projections, global and conversation modes include exactly
@@ -35,6 +36,7 @@ from werkzeug.test import Client  # noqa: E402
 from werkzeug.wrappers import Response  # noqa: E402
 
 import functions_workflow_chat_delivery_status as status  # noqa: E402
+import functions_person_wait as person_wait  # noqa: E402
 from functions_m365_workflow_binding import M365_WAITING_STATES  # noqa: E402
 from functions_workflow_alert_safety import sanitize_workflow_alert_record  # noqa: E402
 from functions_workflow_chat_delivery import (  # noqa: E402
@@ -92,6 +94,7 @@ ALLOWED_PROJECTION_PATHS = {
     "workflow_id",
     "workflow_name",
     "status",
+    "error_code",
     "started_at",
     "completed_at",
     "progress",
@@ -110,11 +113,14 @@ ALLOWED_PROJECTION_PATHS = {
     "runtime.limits.deadline_at",
     "runtime.gate.id",
     "runtime.gate.reason_code",
+    "runtime.gate.wait.waits_on",
+    "runtime.gate.publication.state",
     "chat_delivery.status",
     "chat_delivery.generation",
     "chat_delivery.message_id",
     "chat_delivery.delivered_at",
     "chat_delivery.outcome_reason",
+    "file_counts",
 }
 
 
@@ -377,8 +383,10 @@ def test_global_query_includes_only_active_open_or_recent_owner_runs():
     ("waiting_approval", "waiting", "needs_you", "approval", status.WAITING_ACTION_APPROVE),
     ("awaiting_sign_in", "waiting", "needs_you", "microsoft_365_reconnect", status.WAITING_ACTION_RECONNECT),
     (sorted(M365_WAITING_STATES - {"awaiting_sign_in"})[0], "waiting", "needs_you", "microsoft_365_approval", status.WAITING_ACTION_OPEN_RUN),
-    ("waiting_output", "waiting", "needs_you", "output_review", status.WAITING_ACTION_OPEN_RUN),
-    ("waiting_recovery", "running", "running", "recovery", status.WAITING_ACTION_OPEN_RUN),
+    # A run waiting on its own work is running (from 1.0.381; it read as an output to review).
+    ("waiting_output", "running", "running", None, None),
+    # A failed task's recovery gate waits on the person's decision (from 1.0.194; it read as running).
+    ("waiting_recovery", "waiting", "needs_you", "recovery", status.WAITING_ACTION_DECIDE),
     ("paused", "waiting", "needs_you", "paused", status.WAITING_ACTION_OPEN_RUN),
     ("cancelling", "running", "running", None, None),
 ])
@@ -411,7 +419,48 @@ def test_status_phase_waiting_and_action_mappings(runtime_state, expected_status
         require(row["waiting"]["reason"] == waiting_reason, f"{runtime_state} waiting reason mismatch")
         require(row["waiting"]["action"] == waiting_action, f"{runtime_state} waiting action mismatch")
         require(row["waiting"]["gate_id"] == "gate-1", "waiting gate id should be carried")
+        # The stored projection keeps no gate choices, so the row offers its kind of wait's choices.
+        kind = person_wait.WORKFLOW_STATE_KINDS[runtime_state]
+        expected_choices = list(person_wait.PERSON_WAIT_CHOICES[kind])
+        if runtime_state == "waiting_recovery":
+            require(expected_choices == ["retry", "cancel"], "a recovery decision offers retry and cancel")
+        require(row["waiting"]["choices"] == expected_choices, f"{runtime_state} choices mismatch: {row['waiting']}")
         require(row["actions"]["approve"] == (waiting_action == status.WAITING_ACTION_APPROVE), "approve rule mismatch")
+
+
+def test_a_run_waiting_on_its_own_work_is_running_and_says_on_what():
+    """From 1.0.381. Only a publication that awaits approval waits on the person."""
+    def row(gate):
+        return row_for(run_doc(RUN_ID, state="waiting_output", runtime={
+            "version": 3, "state": "waiting_output", "can_resume": False, "gate": {"id": "gate-1", **gate},
+        }))[0]
+
+    waiting = row({"wait": {"waits_on": "calculation"}})
+    require(waiting["status"] == "running" and waiting["waiting_on"] == "calculation", f"not running: {waiting}")
+    require(waiting["waiting"] is None and waiting["actions"]["approve"] is False, "nobody has to act")
+    review = row({"wait": {"waits_on": "publication"}, "publication": {"state": "waiting_approval"}})
+    require(review["status"] == "waiting" and review["waiting"]["reason"] == "output_review", f"no review: {review}")
+    require(review["waiting_on"] is None, "a wait on the person is not a wait on the run's own work")
+    require(row({"wait": {"waits_on": "luck"}})["waiting_on"] is None, "an unknown value is dropped")
+
+
+def test_a_failed_run_states_the_cause_its_record_carries():
+    """From 1.0.381 the harness's codes have their sentence; the row's code stays one pages know."""
+    failed = row_for(run_doc(RUN_ID, state="failed", error_code="run_timeout"))[0]
+    require(failed["error"] == "The run reached its total time limit before all work could finish.", f"no cause: {failed}")
+    require(failed["error_code"] == "failed", "an older page must still be able to read the row")
+
+
+def test_a_finished_run_says_how_many_of_its_files_were_made():
+    """From 1.0.211 a terminal row carries the run record's file counts; others carry none."""
+    partial = row_for(run_doc(RUN_ID, state="completed_partial",
+                              file_counts={"delivered": 3, "not_delivered": 1}))[0]
+    require(partial["files"] == {"delivered": 3, "not_delivered": 1}, f"file counts missing: {partial}")
+    require(row_for(run_doc(RUN_ID, state="completed"))[0]["files"] is None, "a run without files has no counts")
+    running = row_for(run_doc(RUN_ID, state="running", file_counts={"delivered": 0, "not_delivered": 1}))[0]
+    require(running["files"] is None, "a run still going has no counts")
+    malformed = row_for(run_doc(RUN_ID, state="completed", file_counts={"delivered": -1, "not_delivered": "1"}))[0]
+    require(malformed["files"] is None, "malformed counts are dropped")
 
 
 def test_unknown_runtime_state_falls_back_to_stored_status_then_reads_as_running():
@@ -519,6 +568,23 @@ def test_failed_unknown_gate_reason_maps_to_generic_failure_sentence():
     require(row["error"] == expected_error, f"generic failure sentence mismatch: {row}")
 
 
+@pytest.mark.parametrize("stored_code,expected", [
+    ("provider_quota_exceeded", "provider_quota_exceeded"),
+    ("provider_rate_limited", "provider_rate_limited"),
+    ("provider_failure", "failed"),
+])
+def test_a_failed_run_names_a_token_quota_or_request_limit(stored_code, expected):
+    runtime = {"version": 6, "state": "failed", "can_resume": False}
+    row, _harness = row_for(run_doc(
+        RUN_ID, state="failed", runtime=runtime, completed_at=NOW, error_code=stored_code,
+        last_run_error="PRIVATE run error text",
+    ))
+    text = failure_reason_text(expected)
+    require(row["error_code"] == expected, f"limit code not projected: {row}")
+    require(row["error"] == f"{text[:1].upper()}{text[1:]}.", f"limit sentence mismatch: {row}")
+    require("PRIVATE" not in json.dumps(row), f"run error text leaked: {row}")
+
+
 def test_live_reads_are_capped_fallback_safe_and_use_editor_workflow():
     workflows = [with_revision(make_workflow(_etag="etag-secret", _ts=123, active_run_id=""))]
     projections = {
@@ -546,6 +612,26 @@ def test_live_reads_are_capped_fallback_safe_and_use_editor_workflow():
     require(rows["run-00"]["live"] is False and rows["run-01"]["live"] is False, "rows beyond live cap should use stored values")
     require(all(call["reader_user_id"] == USER for call in live.calls), "live reads need reader_user_id")
     require(all("_etag" not in call["workflow"] and "_ts" not in call["workflow"] for call in live.calls), "live workflow must be editor form")
+
+
+def test_a_live_recovery_gate_is_a_decision_with_its_own_choices():
+    """Run 23's TRIB-10 shape: a failed task's recovery gate, read live (from 1.0.194)."""
+    workflows = [with_revision(make_workflow(active_run_id=""))]
+    projections = {"run-recovery": {
+        "version": 7, "state": "waiting_recovery", "phase": "recovery", "can_resume": False,
+        "gate": {"id": "gate-recovery", "reason_code": "task_failed", "choices": ["retry", "cancel", "repeat_step"]},
+        "progress": {"completed": 1, "total": 3},
+    }}
+    payload, _harness = payload_for(
+        [run_doc("run-recovery", state="running")], workflows, live=LiveRecorder(projections),
+    )
+    row = payload["runs"][0]
+    require((row["status"], row["phase"]) == ("waiting", "needs_you"), f"recovery should wait on the person: {row}")
+    require(row["waiting"] == {
+        "reason": "recovery", "action": status.WAITING_ACTION_DECIDE, "gate_id": "gate-recovery",
+        "choices": ["retry", "cancel"],
+    }, f"the decision offers the gate's own choices the page offers: {row['waiting']}")
+    require(row["actions"]["cancel"] is True and row["actions"]["approve"] is False, f"actions: {row['actions']}")
 
 
 def test_workflow_reads_are_cached_and_capped_for_retry_projection():
@@ -880,8 +966,8 @@ FEATURE_DOC = ROOT / "docs" / "explanation" / "features" / "CHAT_WORKFLOW_RESULT
 ROW_KEYS = {
     "workflow_id", "workflow_scope", "run_id", "workflow_name", "conversation_id", "orchestration_run_id",
     "step_id", "requested_at", "status", "phase", "runtime_version", "step_index", "step_count", "step_label",
-    "started_at", "completed_at", "elapsed_seconds", "waiting", "delivery", "error", "error_code",
-    "retry_blocked", "actions", "live",
+    "started_at", "completed_at", "elapsed_seconds", "waiting", "waiting_on", "delivery", "error", "error_code",
+    "files", "retry_blocked", "actions", "live",
 }
 DELIVERY_KEYS = {"status", "generation", "message_id", "delivered_at", "reason"}
 ACTION_KEYS = {"cancel", "retry", "approve", "open_run"}

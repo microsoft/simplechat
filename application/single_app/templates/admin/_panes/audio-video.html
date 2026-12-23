@@ -459,6 +459,17 @@
                             <strong>Managed identity roles:</strong> Start with <strong>Cognitive Services Speech User</strong>. If fast transcription or other write-style speech operations still return authorization errors, add <strong>Cognitive Services Speech Contributor</strong>. Managed identity also requires a custom-domain endpoint.
                         </div>
 
+                        <div class="mt-3" id="live_dictation_test">
+                            <label class="form-label fw-bold mb-1">Live dictation connection</label>
+                            <div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="live_dictation_test_btn">
+                                    <i class="bi bi-plug me-1"></i><span>Test live dictation</span>
+                                </button>
+                            </div>
+                            <div class="form-text">Opens a WebSocket from this browser to SimpleChat, the way users' dictation does, so a gateway in front of SimpleChat is part of the test. Uses saved settings.</div>
+                            <div class="alert mt-2 mb-0 d-none" id="live_dictation_test_result" role="status"></div>
+                        </div>
+
                     </div>
                     <p class="mt-2 mb-0">
                         <small class="text-muted">

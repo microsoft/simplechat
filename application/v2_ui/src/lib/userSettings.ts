@@ -48,6 +48,10 @@ export interface UserSettings {
     tutorialVisibility?: Record<string, boolean>;
     desktopNotificationsEnabled?: boolean;
     conversationContentsDrawerEnabled?: boolean;
+    /** Suggested next questions under the latest answer. Absent means on. */
+    suggestedFollowUpsEnabled?: boolean;
+    /** Offers to save details from a chat to memory. Absent means on; nothing saves without Save. */
+    memorySuggestionsEnabled?: boolean;
     /**
      * Whether the conversation list labels group, public and shared conversations.
      *
@@ -177,6 +181,8 @@ export interface UserSettings {
     ttsVoice?: string;
     ttsSpeed?: number;
     ttsAutoplay?: boolean;
+    /** Spoken-reply quality: 'hd' (DragonHD voices, the default) or 'sd' (standard neural). */
+    ttsQuality?: 'hd' | 'sd';
 
     /** The version the user hid the Latest Features shortcut for; the route accepts only the current one. */
     latestFeaturesHiddenVersion?: string | null;
@@ -231,6 +237,9 @@ export const WRITABLE_USER_SETTING_KEYS = [
     'latestFeaturesHiddenVersion',
     'desktopNotificationsEnabled',
     'conversationContentsDrawerEnabled',
+    // Suggestions after each answer: follow-up questions and memory offers.
+    'suggestedFollowUpsEnabled',
+    'memorySuggestionsEnabled',
     'showConversationWorkspaceTags',
     'v2RailCollapsed',
     'v2ChatWidth',
@@ -285,6 +294,7 @@ export const WRITABLE_USER_SETTING_KEYS = [
     'ttsVoice',
     'ttsSpeed',
     'ttsAutoplay',
+    'ttsQuality',
     // Written by dismissAiNotice() rather than the preferences store, but listed here so
     // the whitelist test still proves the route will accept it.
     'aiNoticeDismissal',

@@ -2,7 +2,7 @@
 
 Implemented in version: **0.241.046**
 
-Updated through version: **0.261.127**
+Updated through version: **1.0.371**
 
 ## Overview
 
@@ -24,6 +24,7 @@ The feature supports large spreadsheet-driven analysis, including workbooks that
 ### Architecture
 
 - Chat and workflow tabular generated-output requests continue to use the existing inline path for smaller exports.
+- From 1.0.371, a chat question that asks for an analysis and no file is answered in the reply up to the inline row and batch limits. Past them a run is queued, and its status follows the reply. See [Agent Table Answer Kept Fix](../fixes/AGENT_TABLE_ANSWER_KEPT_FIX.md).
 - Oversized structured exports are queued with `queue_tabular_generated_output_run(...)`.
 - Version-pinned CSV sources are replayed into bounded per-batch input checkpoints without model pagination.
 - Each completed model batch is checkpointed as an output blob.
@@ -58,7 +59,7 @@ orchestration work in [#1509](https://github.com/microsoft/simplechat/issues/150
 It does not by itself enable orchestration routing or change existing chat and
 workflow publication.
 
-`functions_tabular_analysis.build_native_tabular_compute_callback(...)` binds an
+`functions_native_tabular_compute_callback.build_native_tabular_compute_callback(...)` binds an
 initialized native engine to a server-owned user, conversation, producer, source
 manifest, and selected model. It does not import a Flask route or construct an
 application to execute a query. The producer contains `user_id`,
@@ -371,6 +372,7 @@ Phase 8 applies the configured acceleration settings only to new runs whose dete
 - `application/single_app/functions_tabular_analysis.py`
 - `application/single_app/functions_tabular_orchestration.py`
 - `application/single_app/route_backend_chats.py`
+- `application/single_app/functions_tabular_generated_outputs.py` (from 1.0.256, the generated-output functions the chat route held)
 - `application/single_app/background_tasks.py`
 - `application/single_app/functions_simplechat_operations.py`
 - `application/single_app/static/js/chat/chat-messages.js`

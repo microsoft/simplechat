@@ -54,10 +54,9 @@ from functions_message_image_revisions import (  # noqa: E402
     serialize_image_revisions,
     set_current_image_revision,
 )
+from functions_image_edit_capability import ImageEditError, image_api_version_supports_edit  # noqa: E402
 from functions_image_edit import (  # noqa: E402
-    ImageEditError,
     compose_edit_prompt,
-    image_api_version_supports_edit,
     normalize_mask,
     prepare_source_image,
     resolve_image_edit_capability,

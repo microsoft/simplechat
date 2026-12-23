@@ -219,6 +219,8 @@ tying up worker capacity:
 | Disconnected Stream Grace Period | How long an in-flight stream continues after browser disconnect to allow `/reattach` before auto-cancelling (`0` cancels immediately; 0 to 300 seconds). | 60 seconds | `stream_disconnect_grace_seconds` |
 | Model Call Max Retries | Automatic SDK retry attempts per model call on transient connection or rate-limit errors (0 to 3 retries). | 1 retry | `model_call_max_retries` |
 
+After the SDK's own retries, every outside call (model requests, agents' model requests and web searches) waits out a request limit or an outage by one rule: the wait the provider asks for, or a minute for a limit, for up to three minutes per call site. A turn's web searches share one three-minute budget. When a call still fails, the reply states the cause, for example that the service is busy, instead of a generic error.
+
 ## Cosmos {#cosmos}
 
 ### DAI Metrics {#document-access-index-section}
@@ -466,6 +468,7 @@ so saving a page that was loaded before a scale cannot reset a container's inter
 | A save is refused because an interval is shorter than the metrics window | The metrics window was raised past a scale interval. | Lengthen the interval or shorten the window. |
 | Scale up is unavailable with a message about 10,000 RU/s | The target is at or above SimpleChat's ceiling. | Change capacity in the Azure portal. |
 | A container has no policy to edit | It shares database throughput, is monitored only above 10,000 RU/s, or the global policy is enforced. | Use the database policy, the Azure portal, or turn off enforcement. |
+| Microsoft 365 answers or steps report that Microsoft 365 throttled the request | Microsoft Graph's limits were reached. SharePoint and OneDrive share one budget per app per tenant, so it grows with use, not users. | SimpleChat waits out waits of 10 seconds or less on reads. To size a rollout, count App Insights traces with the message "Microsoft Graph throttled a request" by `resource` and `reason` (the throttle scope). |
 | Cosmos scaling changes too often | Thresholds or intervals are too aggressive. | Widen the gap between Scale Up At and Scale Down At, or lengthen the intervals. |
 
 ## Related

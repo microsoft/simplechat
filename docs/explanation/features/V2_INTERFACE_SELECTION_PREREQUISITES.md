@@ -33,7 +33,8 @@ classic. Direct V2 URLs also return to classic when classic-only is enforced.
 - `application/single_app/ui_route_map.json` and `ui_routing.py`: the page registry and its
   resolvers (`V2_CLASSIC_PAGE_PARITY.md`). The redirect and the V2 links are built on them.
 - `application/single_app/functions_ui_pages.py`: `has_app_user_role` and the shared bundle test.
-- `application/single_app/route_frontend_v2.py`: `is_v2_bundle_available`, and the V2 shell routes.
+- `application/single_app/functions_v2_bundle.py`: `is_v2_bundle_available`.
+- `application/single_app/route_frontend_v2.py`: the V2 shell routes.
 - `application/single_app/functions_custom_pages.py`: which custom pages V2 can host
   (`V2_CUSTOM_PAGES.md`).
 - The original prerequisites introduced no packages or settings. The

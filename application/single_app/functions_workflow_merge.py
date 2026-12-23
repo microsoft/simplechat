@@ -12,10 +12,15 @@ or the files a File Sync run changed), ordered by file name. This module authori
 file again through the source manifest and reads each original through the screening-aware
 byte reader. Spreadsheet rows are appended by the tabular merge engine and rendered as one
 CSV or Excel file by the shared generated-file export framework; PDFs and workbooks are
-assembled by the document merge engine. The file is attached to the run's conversation.
-No model is called. A resumed run repeats the merge from its first file; merging is
-deterministic, so the resulting file is the same, and the artifact idempotency key keeps
-one copy.
+assembled by the document merge engine. No model is called.
+
+The merged file is published by the one workflow file publisher
+(``functions_workflow_artifacts.materialize_workflow_merged_file``, from 1.0.213): it is uploaded
+into the run's conversation with a run binding, and the result carries the same typed
+``file_output`` a file task has (``delivered`` with the file's card, or ``not_needed`` when nothing
+matched). A refusal raises ``WorkflowMergeError`` or ``WorkflowMergeAccessError`` with a closed
+``code``. A resumed run repeats the merge from its first file; merging is deterministic, so the
+resulting file is the same, and the binding's key keeps one copy.
 """
 
 import hashlib
@@ -89,12 +94,35 @@ _OFFICE_FAILURES = {
 }
 
 
+# Closed codes of the merge's own refusals (from 1.0.213). Engine refusals keep the engine's code.
+MERGE_KIND_UNAVAILABLE = "merge_kind_unavailable"
+OUTPUT_FORMAT_INVALID = "output_format_invalid"
+NO_FILES_SELECTED = "no_files_selected"
+TOO_MANY_FILES = "too_many_files"
+FILES_UNAUTHORIZED = "files_unauthorized"
+SELECTED_FILE_UNAVAILABLE = "selected_file_unavailable"
+WRONG_FILE_TYPE = "wrong_file_type"
+MERGED_FILE_FAILED = "merged_file_failed"
+# The typed outcome of a merge task's file, in the file task's vocabulary.
+FILE_OUTPUT_DELIVERED = "delivered"
+FILE_OUTPUT_NOT_NEEDED = "not_needed"
+NOTHING_TO_MERGE = "nothing_to_merge"
+
+
 class WorkflowMergeError(ValueError):
-    """A merge task that cannot run; the message is shown on the failed task."""
+    """A merge task that cannot run; the message is shown on the failed task, ``code`` is closed."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
 
 
 class WorkflowMergeAccessError(PermissionError):
     """A file the merge needs is not available to the workflow's owner; the message is fixed text."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
 
 
 class WorkflowMergeCancelled(RuntimeError):
@@ -142,7 +170,8 @@ def _nothing_to_merge_result(target_mode):
         "token_usage": {},
         "model_deployment_name": None,
         "provider": None,
-        "merge_summary": {"status": "nothing_to_merge", "files": 0, "rows": 0},
+        "merge_summary": {"status": NOTHING_TO_MERGE, "files": 0, "rows": 0},
+        "file_output": {"state": FILE_OUTPUT_NOT_NEEDED, "reason": NOTHING_TO_MERGE},
     }
 
 
@@ -221,19 +250,24 @@ def execute_workflow_merge(
     ``collect_documents(action_config, extensions, max_documents)`` returns document ids, in
     merge order, for files found at run time. ``resolve_manifest`` authorizes ids again.
     ``render_file(source, request, max_output_bytes)`` renders spreadsheet rows through the
-    shared export framework, and ``publish_file(...)`` attaches the file; both are injected so
-    the merge stays testable. Document kinds are assembled by the document merge engine.
+    shared export framework. ``publish_file(**fields)`` is the workflow file publisher
+    (``materialize_workflow_merged_file`` bound to the run) and returns the uploaded file's
+    address; both are injected so the merge stays testable. Document kinds are assembled by the
+    document merge engine.
     """
     action_config = action_config if isinstance(action_config, dict) else {}
     kind = action_config.get("merge_kind") or MERGE_KIND_TABULAR
     if kind not in MERGE_KINDS_AVAILABLE:
-        raise WorkflowMergeError(f"Merging {MERGE_KIND_LABELS.get(kind, kind)} files is not available yet.")
+        raise WorkflowMergeError(
+            f"Merging {MERGE_KIND_LABELS.get(kind, kind)} files is not available yet.", MERGE_KIND_UNAVAILABLE,
+        )
     target_mode = action_config.get("target_mode") or DOCUMENT_ACTION_TARGET_MODE_SELECTED
     output_formats = MERGE_KIND_OUTPUT_FORMATS[kind]
     output_format = action_config.get("output_format") or output_formats[0]
     if output_format not in output_formats:
         raise WorkflowMergeError(
-            f"A {MERGE_KIND_LABELS[kind]} merge creates {' or '.join(value.upper() for value in output_formats)} files."
+            f"A {MERGE_KIND_LABELS[kind]} merge creates {' or '.join(value.upper() for value in output_formats)} files.",
+            OUTPUT_FORMAT_INVALID,
         )
     limits = tabular_merge_limits(settings, execution_context=DOCUMENT_ACTION_CONTEXT_WORKFLOW)
     extensions = MERGE_KIND_EXTENSIONS[kind]
@@ -250,12 +284,13 @@ def execute_workflow_merge(
         document_ids = list(action_config.get("document_ids") or [])
     if not document_ids:
         if selected:
-            raise WorkflowMergeError("Select at least two files to merge.")
+            raise WorkflowMergeError("Select at least two files to merge.", NO_FILES_SELECTED)
         return _nothing_to_merge_result(target_mode)
     if len(document_ids) > limits.max_sources:
         raise WorkflowMergeError(
             f"{len(document_ids)} files match this merge; at most {limits.max_sources} can be merged in one "
-            "workflow run. Narrow the files or ask an administrator to raise the Merge workflow file limit."
+            "workflow run. Narrow the files or ask an administrator to raise the Merge workflow file limit.",
+            TOO_MANY_FILES,
         )
 
     check_cancel()
@@ -270,14 +305,15 @@ def execute_workflow_merge(
         not isinstance(manifest, list)
         or [source.get("document_id") for source in manifest if isinstance(source, dict)] != document_ids
     ):
-        raise WorkflowMergeAccessError("The files in this merge could not be authorized.")
+        raise WorkflowMergeAccessError("The files in this merge could not be authorized.", FILES_UNAUTHORIZED)
     unavailable = [
         str(source.get("file_name") or source.get("document_id")) for source in manifest
         if source.get("authorization_status") != AUTHORIZATION_STATUS_AUTHORIZED
     ]
     if unavailable and selected:
         raise WorkflowMergeAccessError(
-            "A file selected for this merge is no longer available to the workflow's owner."
+            "A file selected for this merge is no longer available to the workflow's owner.",
+            SELECTED_FILE_UNAVAILABLE,
         )
 
     usable = []
@@ -292,7 +328,8 @@ def execute_workflow_merge(
             skipped.append(str(source.get("file_name") or source.get("document_id")))
     if skipped and selected:
         raise WorkflowMergeError(
-            f"{_listed(skipped, 5)} isn't a {_KIND_FILE_DESCRIPTIONS[kind]}, so it can't be merged."
+            f"{_listed(skipped, 5)} isn't a {_KIND_FILE_DESCRIPTIONS[kind]}, so it can't be merged.",
+            WRONG_FILE_TYPE,
         )
     if not usable:
         return _nothing_to_merge_result(target_mode)
@@ -329,9 +366,22 @@ def execute_workflow_merge(
     return result
 
 
-def _idempotency_key(run, content_sha256):
-    # A replay of the same merge reuses its file; one over files that changed since gets its own.
-    return f"workflow-merge:{run['run_id']}:{run['task_id'] or 'task'}:{content_sha256}"
+def _publish(run, publish_file, rendered, *, row_count, summary, profile=None):
+    """Publish the merged bytes through the workflow file publisher and build the file's card."""
+    # The card builder reads the generated-file export module; it loads only when a file is made.
+    from functions_workflow_file_card import workflow_file_card
+
+    artifact = publish_file(
+        task_id=run["task_id"], conversation_id=run["conversation_id"], merge_kind=run["kind"],
+        documents=run["usable"], file_name=run["file_name"], output_format=run["output_format"],
+        file_content=rendered.file_content, size_bytes=rendered.size_bytes,
+        content_sha256=str(getattr(rendered, "content_sha256", "") or ""),
+        capability=WORKFLOW_MERGE_CAPABILITY, summary=summary,
+    )
+    return workflow_file_card(
+        artifact, run["conversation_id"], capability=WORKFLOW_MERGE_CAPABILITY,
+        output_format=run["output_format"], summary=summary, row_count=row_count, profile=profile,
+    )
 
 
 def _merge_rows(run, action_config, settings, limits, *, render_file, publish_file, byte_reader, cancel_requested,
@@ -351,27 +401,27 @@ def _merge_rows(run, action_config, settings, limits, *, render_file, publish_fi
             request = GeneratedFileExportRequest(output_format, _EXPORT_PROFILES[output_format])
             with render_file(_MergedRecordsSource(merged), request, _max_artifact_bytes(settings)) as rendered:
                 check_cancel()
-                artifact = publish_file(
-                    user_id=run["user_id"], conversation_id=run["conversation_id"], file_name=run["file_name"],
-                    output_format=output_format, rendered=rendered, row_count=merged.row_count,
+                artifact = _publish(
+                    run, publish_file, rendered, row_count=merged.row_count, profile=request.profile,
                     summary=f"Merged {merged.row_count:,} row(s) from {report['totals']['sources']} file(s).",
-                    idempotency_key=_idempotency_key(run, str(getattr(rendered, "content_sha256", "") or "")),
                 )
     except TabularMergeCancelled as exc:
         raise WorkflowMergeCancelled("The merge was cancelled.") from exc
     except TabularMergeError as exc:
         # The owner's own file and column names make the failure actionable on the task.
-        raise WorkflowMergeError(exc.message) from exc
+        raise WorkflowMergeError(exc.message, exc.code) from exc
     except GeneratedFileExportError as exc:
         raise WorkflowMergeError(
-            _EXPORT_FAILURES.get(exc.code, "The merged file couldn't be created.")
+            _EXPORT_FAILURES.get(exc.code, "The merged file couldn't be created."), exc.code,
         ) from exc
     except ValueError as exc:
         # Office renderer failures carry a stable code; the module loads only when rendering.
         if type(exc).__name__ != "OfficeRenderError":
             raise
+        code = getattr(exc, "code", None)
         raise WorkflowMergeError(
-            _OFFICE_FAILURES.get(getattr(exc, "code", None), "The merged Excel file couldn't be created.")
+            _OFFICE_FAILURES.get(code, "The merged Excel file couldn't be created."),
+            code if isinstance(code, str) and code else MERGED_FILE_FAILED,
         ) from exc
 
     file_name = artifact.get("file_name") or run["file_name"]
@@ -381,6 +431,7 @@ def _merge_rows(run, action_config, settings, limits, *, render_file, publish_fi
         ),
         "generated_analysis_artifacts": [artifact],
         "generated_tabular_outputs": [artifact] if output_format == "csv" else [],
+        "file_output": {"state": FILE_OUTPUT_DELIVERED, "card": artifact},
         "token_usage": {},
         "model_deployment_name": None,
         "provider": None,
@@ -459,18 +510,16 @@ def _merge_files(run, action_config, settings, *, publish_file, byte_reader, can
         raise WorkflowMergeCancelled("The merge was cancelled.") from exc
     except DocumentMergeError as exc:
         # The owner's own file names make the failure actionable on the task.
-        raise WorkflowMergeError(exc.message) from exc
+        raise WorkflowMergeError(exc.message, exc.code) from exc
 
     with result:
         check_cancel()
         report = result.report
         merged_file = _MergedFile(result)
         merged = [entry for entry in report.get("parts") or [] if entry.get("status") == "merged"]
-        artifact = publish_file(
-            user_id=run["user_id"], conversation_id=run["conversation_id"], file_name=run["file_name"],
-            output_format=run["output_format"], rendered=merged_file, row_count=None,
+        artifact = _publish(
+            run, publish_file, merged_file, row_count=None,
             summary=f"Merged {len(merged)} file(s) into one {MERGE_KIND_LABELS[kind]} file.",
-            idempotency_key=_idempotency_key(run, merged_file.content_sha256),
         )
 
     file_name = artifact.get("file_name") or run["file_name"]
@@ -481,6 +530,7 @@ def _merge_files(run, action_config, settings, *, publish_file, byte_reader, can
         ),
         "generated_analysis_artifacts": [artifact],
         "generated_tabular_outputs": [],
+        "file_output": {"state": FILE_OUTPUT_DELIVERED, "card": artifact},
         "token_usage": {},
         "model_deployment_name": None,
         "provider": None,
@@ -554,13 +604,25 @@ def collect_merge_candidates(documents, extensions, max_documents):
     if len(matches) > max_documents:
         raise WorkflowMergeError(
             f"More than {max_documents} files match this merge; at most {max_documents} can be merged in one "
-            "workflow run. Narrow the files or ask an administrator to raise the Merge workflow file limit."
+            "workflow run. Narrow the files or ask an administrator to raise the Merge workflow file limit.",
+            TOO_MANY_FILES,
         )
     return [document_id for _, _, document_id in sorted(matches.values())]
 
 
 __all__ = [
+    "FILES_UNAUTHORIZED",
+    "FILE_OUTPUT_DELIVERED",
+    "FILE_OUTPUT_NOT_NEEDED",
+    "MERGED_FILE_FAILED",
+    "MERGE_KIND_UNAVAILABLE",
+    "NOTHING_TO_MERGE",
+    "NO_FILES_SELECTED",
+    "OUTPUT_FORMAT_INVALID",
+    "SELECTED_FILE_UNAVAILABLE",
+    "TOO_MANY_FILES",
     "WORKFLOW_MERGE_CAPABILITY",
+    "WRONG_FILE_TYPE",
     "WorkflowMergeAccessError",
     "WorkflowMergeCancelled",
     "WorkflowMergeError",

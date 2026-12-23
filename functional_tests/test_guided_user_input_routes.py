@@ -1,8 +1,9 @@
 # test_guided_user_input_routes.py
 """Functional tests for actor-private question routes and conditional continuation.
 
-Version: 1.0.59
+Version: 1.0.194
 Implemented in: 0.261.411
+The turn's typed wait ends with its continuation, and the wait's alert with the claim, from: 1.0.194
 Real route/state owners use SDK-default conditional documents; providers are local.
 """
 
@@ -71,9 +72,14 @@ def routes(input_runtime, monkeypatch):
         sys.modules["swagger_wrapper"] = module(
             "swagger_wrapper", swagger_route=lambda **kwargs: lambda function: function, get_auth_security=lambda: [],
         )
+        ended_waits = []
         sys.modules["route_backend_action_credentials"] = module(
             "route_backend_action_credentials", _csrf_token=csrf,
             _orchestration_continue=lambda *args: (_ for _ in ()).throw(AssertionError("Not an orchestration request.")),
+            # The chat turn's typed wait is moved to how its continuation ended (from 1.0.194).
+            finish_chat_turn_wait=lambda item, user_id, end_state, event=None: ended_waits.append(
+                (item["id"], end_state, (event or {}).get("type"))
+            ) or [],
         )
         sys.modules.pop("route_backend_user_input", None)
         owner = importlib.import_module("route_backend_user_input")
@@ -86,6 +92,8 @@ def routes(input_runtime, monkeypatch):
             return Response('data: {"done":true}\n\n', mimetype="text/event-stream")
 
         monkeypatch.setattr(owner, "_chat_continue", continue_chat)
+        closed_alerts = []
+        monkeypatch.setattr(owner, "close_person_wait_alerts", lambda **kwargs: closed_alerts.append(kwargs) or 0)
         app = Flask("user-input-test")
         app.secret_key = "local-test-only"
         bp = Blueprint("input-test", __name__)
@@ -94,7 +102,7 @@ def routes(input_runtime, monkeypatch):
         client = app.test_client()
         yield SimpleNamespace(
             env=env, client=client, calls=calls, request=stopped.value.input_request, store=store,
-            owner=owner, real_continue=real_continue,
+            owner=owner, real_continue=real_continue, ended_waits=ended_waits, closed_alerts=closed_alerts,
         )
 
 
@@ -137,9 +145,29 @@ def test_routes_authorize_claim_and_do_not_replay_identical_continue(routes):
     retry = env.client.post(path + "/continue", json=body, headers=headers)
     assert retry.status_code == 200
     assert env.calls == [request["id"]]
+    # The claim removes the wait's alert once; the replayed continue claims nothing new.
+    assert env.closed_alerts == [{"request_id": request["id"]}]
     sign_in(env.client, "peer")
     foreign = env.client.post(path + "/answer", json=answer_body(), headers=headers)
     assert foreign.status_code == 404
+
+
+def test_a_refused_value_is_explained_in_the_servers_own_words(routes, monkeypatch):
+    """A form the server wrote says what its field takes (from 1.0.268); other refusals say no more."""
+    sign_in(routes.client)
+    path = f"/api/v2/user-input/{routes.request['id']}/answer"
+    headers = {"X-CSRFToken": "fixture-token"}
+
+    def refuse(error):
+        def answer(*_args):
+            raise error
+        monkeypatch.setattr(routes.owner, "answer_request", answer)
+        return routes.client.post(path, json=answer_body(), headers=headers)
+
+    explained = refuse(routes.env.owner.FieldAnswerError("Enter each person as one email address."))
+    assert (explained.status_code, explained.json["error"]) == (400, "Enter each person as one email address.")
+    plain = refuse(routes.env.owner.UserInputError("input_changed"))
+    assert plain.json["error"] == "This question changed or could not continue. Refresh the conversation."
 
 
 def test_failed_or_live_continuations_are_not_restarted(routes):
@@ -250,6 +278,7 @@ def test_real_chat_route_reconstructs_and_continues_the_retained_sk_thread(route
         assert routes.env.effects == ["completed-before-question"] and not persisted
         current = routes.env.owner.read_request("actor", routes.request["id"])
         assert current["status"] == "cancelled"
+        assert routes.ended_waits == [(routes.request["id"], "interrupted", None)]
         return
     assert '"done": true' in frames and '"error"' not in frames
     assert routes.env.effects == ["completed-before-question", "after-answers"]
@@ -258,6 +287,9 @@ def test_real_chat_route_reconstructs_and_continues_the_retained_sk_thread(route
     assert persisted[0]["metadata"]["token_usage"]["total_tokens"] >= 3
     assert len(finalized) == 1 and finalized[0]["conversation_id"] == persisted[0]["conversation_id"]
     assert persisted[0]["content"] == finalized[0]["reply"]
+    # The turn's queued outputs travel with the continuation to the reply (from 1.0.194).
+    assert "turn_outputs" in finalized[0]
+    assert routes.ended_waits == [(routes.request["id"], "completed", None)]
     assert persisted[0]["metadata"]["agent_reply_outcome"] == {"file_created": False}
     repeated = routes.client.post(path + "/continue", json={"submission_id": "answer-once"}, headers=headers)
     assert repeated.status_code == 200

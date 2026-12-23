@@ -2,8 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test for group workflow save round-trip preservation.
-Version: 0.261.373
+Version: 1.0.228
 Implemented in: 0.261.141
+1.0.228: the document analysis limits are read from functions_document_action_defaults.py.
 Chat delivery contract loaded by the harness in: 0.261.234
 
 This test ensures that existing group workflow definitions survive load, edit and save. A group
@@ -174,13 +175,20 @@ def _document_analysis_seams():
         ("VALID_SEARCH_SCOPES", "normalize_search_scope", "normalize_search_id_list"),
         {},
     )
+    limits = _compiled(
+        APP_ROOT / "functions_document_action_defaults.py",
+        ("CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS", "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS"),
+        {},
+    )
     analysis = _compiled(
         APP_ROOT / "functions_document_analysis.py",
         (
-            "DEFAULT_WINDOW_UNIT", "DEFAULT_MAX_RETRIES_PER_WINDOW", "CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS",
-            "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS", "_coerce_int", "normalize_document_analysis_targets",
+            "DEFAULT_WINDOW_UNIT", "DEFAULT_MAX_RETRIES_PER_WINDOW",
+            "_coerce_int", "normalize_document_analysis_targets",
         ),
         {
+            "CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS": limits["CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS"],
+            "WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS": limits["WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS"],
             "normalize_search_scope": search["normalize_search_scope"],
             "normalize_search_id_list": search["normalize_search_id_list"],
         },

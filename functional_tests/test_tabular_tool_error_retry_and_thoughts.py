@@ -26,12 +26,13 @@ from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion, AzureChat
 from semantic_kernel.contents.chat_history import ChatHistory
 from semantic_kernel.filters import FilterTypes
 from semantic_kernel.functions import kernel_function
+from test_support.chat_sources import CHAT_SOURCES
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
 sys.path.append(os.path.join(ROOT_DIR, 'application', 'single_app'))
 
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 PLUGIN_FILE = os.path.join(
     ROOT_DIR,
     'application',
@@ -79,7 +80,7 @@ def load_tabular_plugin_constants():
 
 def load_tabular_route_helpers():
     """Load selected helper functions from the chat route source."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         route_content = file_handle.read()
 
     parsed = ast.parse(route_content, filename=ROUTE_FILE)

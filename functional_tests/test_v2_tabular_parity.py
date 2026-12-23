@@ -47,6 +47,7 @@ V2_SRC = V2_DIR / "src"
 
 sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 
+from test_support.chat_sources import CHAT_SOURCES  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 CHATS_ROUTE = APP_DIR / "route_backend_chats.py"
@@ -114,7 +115,7 @@ def test_the_client_reads_the_metadata_keys_the_server_writes():
     """A key the server writes and the client never reads is a silently unreachable file."""
     print("Testing generated-artifact metadata contract...")
 
-    chats = _read(CHATS_ROUTE)
+    chats = CHAT_SOURCES.read_text()
     artifacts = _read(ARTIFACTS_TS)
 
     for key in ("generated_analysis_artifacts", "generated_tabular_outputs"):
@@ -147,7 +148,7 @@ def test_the_dedupe_key_matches_the_server():
     """The two collections overlap, so both sides must agree on what makes an artifact one."""
     print("Testing artifact de-duplication parity...")
 
-    chats = _read(CHATS_ROUTE)
+    chats = CHAT_SOURCES.read_text()
     artifacts = _read(ARTIFACTS_TS)
 
     # The server's dedupe_key in _build_generated_analysis_metadata.
@@ -252,7 +253,7 @@ def test_the_thought_frame_fields_are_carried():
     """A dropped activity payload is the difference between progress and a wall of text."""
     print("Testing thought payload contract...")
 
-    chats = _read(CHATS_ROUTE)
+    chats = CHAT_SOURCES.read_text()
     store = _read(CHAT_STORE_TS)
     types = _read(TYPES_TS)
     lanes = _read(LANES_TS)

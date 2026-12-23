@@ -1,7 +1,7 @@
 # test_group_agent_fixture_parity.py
 """
 Per-route shape parity between the M4C group agent UI fixture and the real routes.
-Version: 0.261.496
+Version: 1.0.304
 Implemented in: 0.261.161
 Group agents keep group knowledge only (agentWorkbench.ts knowledgeScopes): 0.261.164
 
@@ -327,7 +327,7 @@ def real_catalog_builder(env, documents):
         # No document access index: the catalogue reads the seeded container directly.
         "query_document_access_index_ids": lambda source_scope, **scope_arguments: {"success": False},
     }
-    execute_functions("functions_documents.py", {"normalize_tag", "sanitize_tags_for_filter"}, namespace)
+    execute_functions("functions_document_tag_filters.py", {"normalize_tag", "sanitize_tags_for_filter"}, namespace)
     execute_functions("functions_assigned_knowledge.py", {
         "build_assigned_knowledge_catalog", "_serialize_catalog_document", "_append_tag_counts",
         "_get_personal_catalog_documents", "_get_group_catalog_documents",
@@ -364,7 +364,7 @@ def real_option_endpoints():
             "get_user_settings": settings_module.get_user_settings,
             "filter_governed_model_endpoints": lambda _user_id, records, _feature: records,
         }
-        execute_functions("route_backend_agents.py", {"collect_agent_model_endpoints"}, namespace)
+        execute_functions("functions_agent_model_endpoints.py", {"collect_agent_model_endpoints"}, namespace)
         combined = namespace["collect_agent_model_endpoints"](endpoint_env.settings, "owner", group_id=GROUP_A)
         projected = settings_module.sanitize_settings_for_user({"model_endpoints": combined})["model_endpoints"]
         return json.loads(json.dumps(ai_connections.filter_model_endpoints_by_capability(projected, preserve_empty=True)))
@@ -376,7 +376,7 @@ def modelled(environment, agent_payload, real_option_endpoints, monkeypatch):  #
     environment.settings.update(MODELLED_SETTINGS)
     environment.routes["_prepare_group_agent_payload"] = closer_prepare(agent_payload)
     monkeypatch.setattr(
-        sys.modules["route_backend_agents"], "collect_agent_model_endpoints",
+        sys.modules["functions_agent_model_endpoints"], "collect_agent_model_endpoints",
         lambda settings, user_id, group_id=None: deepcopy(real_option_endpoints),
     )
     environment.agent_payload = agent_payload

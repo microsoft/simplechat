@@ -2,9 +2,9 @@
 # test_docs_site_quality.py
 """
 Functional test for documentation site quality and URL contracts.
-Version: 1.0.134
+Version: 1.0.406
 Implemented in: 0.250.230
-Updated in: 1.0.134
+Updated in: 1.0.406
 
 This test protects the documentation site redesign from regressing:
 

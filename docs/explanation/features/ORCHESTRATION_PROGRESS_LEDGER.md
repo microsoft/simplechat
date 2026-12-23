@@ -87,8 +87,20 @@ these hold:
 - no confirmation is required, and no step that would run again can act outside the plan
   (`external_effects` in the capability registry);
 - the attempt number is within the recovery limit;
-- the attempt did not fail the same steps for the same reasons as the attempt before it
-  (a stall). History that cannot be read counts as a stall.
+- the attempt did not fail the same way as the attempt before it (a stall). From 1.0.189
+  this is compared by what failed (`failure_signature`: capability, code, cause, the
+  engine's code and a digest of what was refused), not by step name, so a revised plan that
+  renamed its steps and failed the same way is a stall. History that cannot be read counts
+  as a stall. From 1.0.221 a tabular engine that stopped gives the failure its own code
+  (`engine_fault`) and an observation naming its code, stage, operation and tables, so two
+  tables that fail are two signatures, and the planner's revision is told when a request
+  failed the same way twice in the turn and may not ask for it again. From 1.0.248 an answer
+  step refused for what its inputs are has an observation too (`answer_preparation_refused`),
+  and a revision that would meet the same condition is refused after one such failure. See
+  [RUN25_TABLE_REACH_FIX.md](../fixes/RUN25_TABLE_REACH_FIX.md);
+- no failed step says the same inputs fail again (`repeats_on_retry`, set where the failure
+  is made from 1.0.189). Such an attempt is followed by the planner's revision, not the same
+  plan. See [RUN23_FAILURE_KINDS_FIX.md](../fixes/RUN23_FAILURE_KINDS_FIX.md).
 
 How it runs:
 

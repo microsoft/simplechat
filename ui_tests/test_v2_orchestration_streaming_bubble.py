@@ -4,6 +4,10 @@ Browser regression for the V2 orchestration streaming bubble.
 Version: 0.261.318
 Implemented in: 0.261.204
 Agent and tabular cards removed in: 0.261.318
+Updated for the current plan card: 1.0.336 (the running card is a collapsed "quiet activity"
+disclosure holding Run details and a per-step list in place of the step counter, and its status
+line uses the step's purpose: "Reading evidence", "Preparing answer"; the card's own momentary
+"Thinking" between steps is not the bubble's and is not counted).
 
 An orchestrated turn shows one progress indicator at a time.
 
@@ -43,7 +47,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -90,34 +94,44 @@ INSTALL_STREAMS = r"""
 }
 """
 
-# Records every activity label that reaches the DOM, including one drawn for a single frame and
-# replaced before a locator could see it, so a test can prove a label never appeared at all.
+# Records every activity label the streaming bubble draws, including one drawn for a single frame
+# and replaced before a locator could see it, so a test can prove a label never appeared at all.
+# The running plan card's own status line is not the bubble: between two steps it may say
+# "Thinking" for a moment, so labels drawn inside the card (data-testid="quiet-activity") are
+# not recorded.
 WATCH_ACTIVITY_LABELS = r"""
 () => {
     window.__activityLabels = [];
-    const record = (text) => {
+    const inCard = (node) => {
+        const element = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
+        return Boolean(element && element.closest('[data-testid="quiet-activity"]'));
+    };
+    const record = (text, context) => {
         const value = (text || '').trim();
-        if (value === 'Thinking' || value === 'Planning') {
+        if ((value === 'Thinking' || value === 'Planning') && !inCard(context)) {
             window.__activityLabels.push(value);
         }
     };
-    const visit = (node) => {
+    const visit = (node, parent) => {
         if (node.nodeType === Node.TEXT_NODE) {
-            record(node.data);
+            record(node.data, node.parentElement || parent);
+            return;
+        }
+        if (inCard(node) || inCard(parent)) {
             return;
         }
         const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
         while (walker.nextNode()) {
-            record(walker.currentNode.data);
+            record(walker.currentNode.data, walker.currentNode);
         }
     };
-    visit(document.body);
+    visit(document.body, null);
     new MutationObserver((mutations) => {
         for (const mutation of mutations) {
             if (mutation.type === 'characterData') {
-                record(mutation.target.data);
+                record(mutation.target.data, mutation.target.parentElement || mutation.target);
             }
-            mutation.addedNodes.forEach(visit);
+            mutation.addedNodes.forEach((node) => visit(node, mutation.target));
         }
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
 }
@@ -187,8 +201,7 @@ class BubbleApi:
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         if path == "/favicon.ico":
             route.fulfill(status=204)
@@ -288,7 +301,11 @@ def expect_run_status(page, text):
 
 def expect_only_the_run_card(page):
     """While a plan runs, the card is drawn and the streaming bubble is not."""
-    expect(page.get_by_role("button", name="Review the running plan")).to_be_visible()
+    # The running card is a one-line disclosure; its step list and Run details button sit
+    # inside it, collapsed until the reader opens it.
+    expect(page.get_by_test_id("quiet-activity")).to_be_visible()
+    expect(page.get_by_test_id("quiet-activity").get_by_role("status")).to_be_visible()
+    expect(page.locator('[aria-label="Review the running plan"]')).to_have_count(1)
     expect(page.get_by_text("Thinking", exact=True)).to_have_count(0)
     expect(page.get_by_text("Planning", exact=True)).to_have_count(0)
     # The bubble's animated dots, and its live reasoning toggle, are the bubble.
@@ -365,7 +382,7 @@ def test_a_run_shows_only_the_plan_card_and_its_answer_keeps_the_notice(bubble_u
     expect_run_status(page, "Starting")
 
     emit(page, RUN, step_frame("read", "running"))
-    expect_run_status(page, "Gathering: Read quarterly reports")
+    expect_run_status(page, "Reading evidence: Read quarterly reports")
 
     # A run notice is a reasoning step. It no longer opens a live toggle beside the card.
     emit(page, RUN, planning_thought(MEMORY_NOTICE))
@@ -375,11 +392,16 @@ def test_a_run_shows_only_the_plan_card_and_its_answer_keeps_the_notice(bubble_u
 
     emit(page, RUN, step_frame("read", "completed"))
     emit(page, RUN, step_frame("research", "running"))
-    expect_run_status(page, "Gathering: Investigate context")
+    expect_run_status(page, "Reading evidence: Investigate context")
     emit(page, RUN, step_frame("research", "completed"))
     emit(page, RUN, step_frame("answer", "running"))
-    expect_run_status(page, "Reasoning: Write the comparison")
-    expect(page.get_by_text("2/3", exact=True)).to_be_visible()
+    expect_run_status(page, "Preparing answer: Write the comparison")
+    # The card's collapsed step list says which steps are done and which one is running.
+    expect(page.locator('ol[aria-label="Plan activity"] > li')).to_have_text([
+        re.compile(r"^Read quarterly reports\s*Done"),
+        re.compile(r"^Investigate context\s*Done"),
+        re.compile(r"^Write the comparison\s*In progress"),
+    ])
 
     # The answer arrives in one piece after every step settles; the wait before it is named.
     emit(page, RUN, step_frame("answer", "completed"))
@@ -390,7 +412,7 @@ def test_a_run_shows_only_the_plan_card_and_its_answer_keeps_the_notice(bubble_u
     emit(page, RUN, run_done(plan, turn))
     page.evaluate("(path) => window.endStream(path)", RUN)
     expect(page.get_by_text(ANSWER, exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Review the running plan")).to_have_count(0)
+    expect(page.locator('[aria-label="Review the running plan"]')).to_have_count(0)
 
     saved = toggle(page, 1)
     expect(saved).to_be_visible()
@@ -423,7 +445,7 @@ def test_an_auto_approved_plan_goes_from_planning_straight_to_the_run_card(bubbl
     emit(page, RUN, run_done(plan, turn))
     page.evaluate("(path) => window.endStream(path)", RUN)
     expect(page.get_by_text(ANSWER, exact=True)).to_be_visible()
-    expect(page.get_by_role("button", name="Review the running plan")).to_have_count(0)
+    expect(page.locator('[aria-label="Review the running plan"]')).to_have_count(0)
 
     labels = activity_labels(page)
     assert "Planning" in labels, labels
@@ -436,7 +458,7 @@ def test_a_stream_that_is_not_the_run_still_shows_thinking_beside_its_card(bubbl
     plan = finish_plan(page, turn)
     page.get_by_role("button", name="Approve and run the plan").first.click()
     wait_for_stream(page, RUN)
-    review = page.get_by_role("button", name="Review the running plan")
+    review = page.get_by_test_id("quiet-activity")
     thinking = page.get_by_text("Thinking", exact=True)
     expect_only_the_run_card(page)
 

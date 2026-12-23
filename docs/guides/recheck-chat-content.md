@@ -17,12 +17,14 @@ Use this queue to close gaps caused by service outages, missing scanner configur
 
 ## Choose where checking applies
 
+Content Screening is withheld from 1.0, so in 1.0 only Content Safety checks chat; the Content Screening switches below describe the capability for when it returns.
+
 Under **Admin Settings > Security**, Content Screening provides separate switches for workspace uploads, submitted chat messages, and AI replies. Chat reuses the global PII/regex/literal/optional AI baseline. Content Safety separately selects submitted-message and AI-reply checks.
 
 Both scanners use **Content Screening > Chat check behavior (both scanners)**:
 
 - **Stream first, then remove flagged replies** keeps the live typing experience. A confirmed finding replaces the answer after checking.
-- **Check before displaying the reply** holds the answer while the check runs.
+- **Check before displaying the reply** holds the answer while the check runs. An agent's question to you is checked the same way before it is shown (from 1.0.195).
 - **Allow quietly and mark not checked for admins** is the default failure action. Choose **Stop messages or remove unchecked replies** if the application should not continue without a completed check.
 
 Holding the answer and handling checker failures are separate choices. With allow-through selected, a failed check can still release a held answer.

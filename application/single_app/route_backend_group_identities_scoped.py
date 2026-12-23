@@ -33,6 +33,15 @@ from functions_settings import enabled_required
 from swagger_wrapper import get_auth_security, swagger_route
 
 
+# Names other modules take from this one, through `from route_backend_group_identities_scoped import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_group_identities_scoped",
+]
+
+
 def _group_identity_boundary(function):
     @wraps(function)
     def guarded(*args, **kwargs):

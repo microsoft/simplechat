@@ -11,6 +11,7 @@ from datetime import timedelta
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
+from functions_call_outcomes import failed_result, not_found_result
 from functions_azure_endpoint_validation import (
     validate_azure_entra_authority_host,
     validate_azure_monitor_query_endpoint,
@@ -27,6 +28,11 @@ except ImportError:
     DefaultAzureCredential = None
 
 class LogAnalyticsPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_all_table_schemas", "list_tables", "get_table_schema", "run_query", "summarize_results",
+        "get_query_history", "validate_query",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         self.manifest = manifest or {}
         # Ensure required manifest/additionalFields paths are present
@@ -291,10 +297,10 @@ class LogAnalyticsPlugin(BasePlugin):
             response = self._client.query_workspace(workspace_id=self.workspace_id, query=query, timespan=timedelta(days=365))
         except Exception as ex:
             # If the exception is a dict from get_valid_access_token, propagate it
-            if isinstance(ex.args[0], dict):
-                return ex.args[0]
+            if ex.args and isinstance(ex.args[0], dict):
+                return failed_result({"error_type": "access_token_unavailable", **ex.args[0]})
             msg = str(ex)
-            return {"error": msg}
+            return failed_result({"error": msg, "error_type": "query_failed"})
         try:
             logging.debug("[LA] list_tables raw response: %s", repr(response))
         except Exception as e:
@@ -451,10 +457,10 @@ class LogAnalyticsPlugin(BasePlugin):
             response = self._client.query_workspace(**query_args)
         except Exception as ex:
             # If the exception is a dict from get_valid_access_token, propagate it
-            if isinstance(ex.args[0], dict):
-                return ex.args[0]
+            if ex.args and isinstance(ex.args[0], dict):
+                return failed_result({"error_type": "access_token_unavailable", **ex.args[0]})
             msg = str(ex)
-            return {"error": msg}
+            return failed_result({"error": msg, "error_type": "query_failed"})
         results = []
         try:
             if response.tables:
@@ -497,13 +503,18 @@ class LogAnalyticsPlugin(BasePlugin):
             # Handle unexpected result types
             if not isinstance(results, list) or (results and not isinstance(results[0], dict)):
                 logging.warning(f"[LA] run_query returned unexpected value: {repr(results)}")
-                return {"error": "No rows found for the query and timeframe."}
+                return failed_result({
+                    "error": "No rows found for the query and timeframe.",
+                    "error_type": "result_unreadable",
+                })
             if not results:
-                return {"error": "No rows found for the query and timeframe."}
+                # The query ran and matched nothing: the service's answer, not a failed call
+                # (typed so from 1.0.316).
+                return not_found_result("No rows found for the query and timeframe.")
             return results
         except Exception as e:
             logging.error(f"[LA] Error processing query results: {e}")
-            return {"error": "Failed to process query results."}
+            return failed_result({"error": "Failed to process query results.", "error_type": "result_unreadable"})
         finally:
             history_user_id = self._get_authenticated_history_user_id()
             if history_user_id:

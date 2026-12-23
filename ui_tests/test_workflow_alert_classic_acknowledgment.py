@@ -3,6 +3,7 @@
 UI test for classic workflow alert acknowledgment.
 Version: 0.261.235
 Implemented in: 0.261.235
+A modal opened and closed at once waits for Bootstrap to finish showing it, so the Close is not ignored: 1.0.336
 
 This test runs the real classic workflow alert JavaScript against a minimal
 offline page and validates must-acknowledge modal, banner, sizing, sound, and
@@ -15,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import pytest
+from ui_tests.fixtures.bootstrap_modal import wait_for_modal_shown
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -554,6 +556,7 @@ def test_a_closed_alert_stays_in_the_banner_until_review_or_reload():
 
         page.locator("#workflow-alert-ack-banner-review-btn").click()
         expect(page.locator("#workflowAlertModal")).to_be_visible()
+        wait_for_modal_shown(page.locator("#workflowAlertModal"))
         page.locator("#workflowAlertModal .btn-close").click()
 
         page.reload(wait_until="networkidle")

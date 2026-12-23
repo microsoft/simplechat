@@ -1,8 +1,9 @@
 # test_log_analytics_plugin_user_scope_enforcement.py
 """
 Functional test for Log Analytics plugin user-scope enforcement.
-Version: 0.261.516
+Version: 1.0.233
 Implemented in: 0.241.012; 0.241.022
+1.0.233: the copied settings helpers reach their hooks through platform_hook.
 
 This test ensures the Log Analytics plugin no longer exposes a caller-controlled
 `user_id` parameter, query history binds to the authenticated user on the
@@ -15,6 +16,7 @@ import logging
 import os
 import sys
 import types
+from platform_hooks import platform_hook
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -28,6 +30,7 @@ LOG_ANALYTICS_FILE = os.path.join(
 )
 SETTINGS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "functions_settings.py")
 CONTROL_CENTER_FILE = os.path.join(ROOT_DIR, "application", "single_app", "route_backend_control_center.py")
+CONTROL_CENTER_METRICS_FILE = os.path.join(ROOT_DIR, "application", "single_app", "functions_control_center_metrics.py")
 CONFIG_FILE = os.path.join(ROOT_DIR, "application", "single_app", "config.py")
 FIX_DOC = os.path.join(
     ROOT_DIR,
@@ -121,6 +124,7 @@ def test_user_settings_helpers_deny_cross_user_access_without_bypass():
                 "has_request_context": lambda: True,
                 "log_event": lambda *args, **kwargs: None,
                 "logging": logging,
+                "platform_hook": platform_hook,
             },
         )
 
@@ -160,7 +164,7 @@ def test_control_center_cross_user_updates_opt_into_bypass():
     """Verify the reviewed admin routes explicitly opt into cross-user settings writes."""
     print("🔍 Testing Control Center admin bypass call sites...")
 
-    source = read_file_text(CONTROL_CENTER_FILE)
+    source = read_file_text(CONTROL_CENTER_FILE) + read_file_text(CONTROL_CENTER_METRICS_FILE)
 
     required_snippets = [
         "update_user_settings(user.get('id'), settings_update, allow_cross_user=True)",

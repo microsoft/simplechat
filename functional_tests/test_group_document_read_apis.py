@@ -1,7 +1,8 @@
 # test_group_document_read_apis.py
 """
 Functional tests for explicitly scoped group document browsing.
-Version: 0.261.407
+Version: 1.0.309
+Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.128
 
 The real group read module, route registrar, group membership helpers, document
@@ -10,6 +11,11 @@ app. Existing functions_documents definitions execute unchanged without its
 unrelated ingestion imports. Cosmos, authentication configuration, and telemetry
 are local test seams; network access and source writes are prohibited.
 """
+
+from test_support.screening_gate import activate_screening_for_module  # noqa: E402
+
+# Content Screening is withheld from 1.0; these tests describe it active.
+setUpModule, tearDownModule = activate_screening_for_module()
 
 import ast
 from collections import Counter
@@ -37,6 +43,11 @@ from test_support.agent_delegation import APP_ROOT, execute_functions, module_st
 from test_support.documents_ready import documents_ready_settings
 from test_support.document_search_sync import load_document_search_sync_definitions
 from test_support.versioning import assert_app_version_at_least
+
+# Loaded by name so the Cosmos doubles in this file keep their reviewed import digest.
+_document_owners = importlib.import_module("test_support.document_owners")
+execute_document_functions = _document_owners.execute_document_functions
+lower_document_module_stubs = _document_owners.lower_document_module_stubs
 
 
 READ_PATHS = (
@@ -241,19 +252,21 @@ def environment(monkeypatch):
             tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
             constant_names = {
                 "NUMERIC_DOCUMENT_SORT_FIELDS", "TEXT_DOCUMENT_SORT_FIELDS", "ALLOWED_DOCUMENT_SORT_FIELDS",
-                "DEFAULT_DOCUMENT_SORT_FIELD", "ARCHIVED_REVISION_BLOB_PATH_MODE", "TAG_COLOR_PATTERN",
+                "DEFAULT_DOCUMENT_SORT_FIELD", "TAG_COLOR_PATTERN",
             }
             constants = [
                 node for node in tree.body if isinstance(node, ast.Assign)
                 and any(isinstance(target, ast.Name) and target.id in constant_names for target in node.targets)
             ]
             exec(compile(ast.Module(body=constants, type_ignores=[]), "functions_documents.py", "exec"), document_namespace)
+            # DocumentMutationPropagationError moved below functions_documents (import layering part C).
+            tree.body += ast.parse((APP_ROOT / "functions_document_revisions.py").read_text(encoding="utf-8")).body
             error_classes = [
                 node for node in tree.body if isinstance(node, ast.ClassDef)
                 and node.name in {"DocumentMutationPropagationError", "DocumentRevisionDeleteError"}
             ]
             exec(compile(ast.Module(body=error_classes, type_ignores=[]), "functions_documents.py", "exec"), document_namespace)
-            execute_functions("functions_documents.py", {
+            execute_document_functions({
                 "_safe_int", "_safe_float", "_get_document_family_key", "_document_revision_sort_key",
                 "_choose_current_document", "select_current_documents", "sort_documents",
                 "_has_persisted_blob_reference", "_normalize_document_enhanced_citations",
@@ -261,9 +274,12 @@ def environment(monkeypatch):
                 "get_default_tag_color", "get_workspace_tag_definitions", "build_workspace_tags_from_counts",
                 "get_workspace_tags", "validate_tags", "validate_tag_color",
                 "is_pdf_file_name", "is_pdf_or_image_file_name",
+                "_document_with_current_bookkeeping",
+            }, document_namespace)
+            document_namespace["ARCHIVED_REVISION_BLOB_PATH_MODE"] = "archived_revision"
+            execute_functions("functions_document_locations.py", {
                 "_get_document_scope_id", "_get_blob_container_name", "build_current_blob_path",
                 "get_document_blob_storage_info",
-                "_document_with_current_bookkeeping",
             }, document_namespace)
             document_namespace.update({
                 "document_is_available": lambda document: "content_screening" not in document,
@@ -283,6 +299,13 @@ def environment(monkeypatch):
             # an in-memory settings container, queued work is only recorded, and Search still refuses.
             load_document_search_sync_definitions(document_namespace)
             scoped.setitem(sys.modules, "functions_documents", module_stub("functions_documents", **document_namespace))
+            for module_name, stub in lower_document_module_stubs(document_namespace).items():
+                scoped.setitem(sys.modules, module_name, stub)
+            scoped.setitem(sys.modules, "functions_document_locations", module_stub(
+                "functions_document_locations", **{name: document_namespace[name] for name in (
+                    "get_document_blob_storage_info", "_get_search_client",
+                )},
+            ))
             # Resolve screening only after replacing application bootstrap dependencies.
             from content_screening import access
             from content_screening.contracts import (
@@ -311,7 +334,14 @@ def environment(monkeypatch):
                 }
 
             stubs = {
-                "content_screening.service": {"prepare_document_upload": Mock()},
+                # The screened upload gate and the upload workers moved above functions_documents
+                # (import layering part C); the workers keep the read-only refusal.
+                "content_screening.document_scans": {"prepare_document_upload": Mock()},
+                "functions_document_intake": {
+                    name: document_namespace[name] for name in (
+                        "process_document_upload_background", "process_document_reprocess_extraction_background",
+                    )
+                },
                 "agent_execution_context": {"execution_user_id": lambda: None},
                 "functions_artifact_publication": {"decide_artifact_publication": Mock()},
                 "functions_file_sync": {
@@ -339,6 +369,7 @@ def environment(monkeypatch):
             group_access = load_real_module(scoped, "functions_group_document_access")
             management = load_real_module(scoped, "functions_group_document_management")
             load_real_module(scoped, "functions_group_document_projection_fence")
+            group_publication_view = load_real_module(scoped, "functions_group_document_publication_view")
             collaboration = load_real_module(scoped, "functions_group_document_collaboration")
             group_publication = load_real_module(scoped, "functions_group_document_publication")
             helper = load_real_module(scoped, "functions_group_document_reads")
@@ -361,6 +392,7 @@ def environment(monkeypatch):
             env.management = management
             env.collaboration = collaboration
             env.group_publication = group_publication
+            env.group_publication_view = group_publication_view
             env.config = config
             env.scoped_monkeypatch = scoped
             env.access = access

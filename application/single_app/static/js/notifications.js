@@ -61,6 +61,10 @@
     // the banner rather than popping it up on every poll; a reload shows it again.
     const shownMustAcknowledgeIds = new Set();
     let suppressAckBannerOnce = false;
+    // Bootstrap ignores hide() while the modal is still animating open, so an alert retired in
+    // that window has its hide held here and carried out once the modal reports it is shown.
+    let workflowAlertModalShowing = false;
+    let heldHideWorkflowAlertId = null;
     const workflowAlertBroadcastChannel = typeof BroadcastChannel !== 'undefined'
         ? new BroadcastChannel('simplechat.workflowAlerts')
         : null;
@@ -693,10 +697,30 @@
 
         workflowAlertQueue = workflowAlertQueue.filter(notification => !ids.has(notification.id));
         if (shouldHideActiveModal && workflowAlertModal) {
-            suppressAckBannerOnce = true;
-            workflowAlertModal.hide();
+            if (workflowAlertModalShowing) {
+                heldHideWorkflowAlertId = activeWorkflowAlert.id;
+            } else {
+                suppressAckBannerOnce = true;
+                workflowAlertModal.hide();
+            }
         }
         updateWorkflowAlertAckBanner();
+    }
+
+    function runHeldWorkflowAlertHide() {
+        const heldId = heldHideWorkflowAlertId;
+        heldHideWorkflowAlertId = null;
+        // Hide only if the modal still shows the retired alert and nothing has made it pending again.
+        if (
+            !heldId
+            || !workflowAlertModal
+            || activeWorkflowAlert?.id !== heldId
+            || pendingMustAcknowledgeAlerts.has(heldId)
+        ) {
+            return;
+        }
+        suppressAckBannerOnce = true;
+        workflowAlertModal.hide();
     }
 
     function retireMissingMustAcknowledgeAlerts(notifications) {
@@ -1583,7 +1607,18 @@
             updateWorkflowAlertAckBanner();
         });
 
+        workflowAlertModalEl.addEventListener('show.bs.modal', function() {
+            workflowAlertModalShowing = true;
+        });
+
+        workflowAlertModalEl.addEventListener('shown.bs.modal', function() {
+            workflowAlertModalShowing = false;
+            runHeldWorkflowAlertHide();
+        });
+
         workflowAlertModalEl.addEventListener('hidden.bs.modal', function() {
+            workflowAlertModalShowing = false;
+            heldHideWorkflowAlertId = null;
             if (
                 activeWorkflowAlert
                 && isMustAcknowledgeWorkflowAlert(activeWorkflowAlert)

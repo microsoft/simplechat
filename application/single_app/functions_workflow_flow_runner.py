@@ -4,7 +4,7 @@
 import json
 from copy import deepcopy
 
-from functions_workflow_bindings import WorkflowInputError
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_analysis_access import (
     ANALYSIS_UNAVAILABLE_CONTAINER,
     ANALYSIS_UNAVAILABLE_SAVED_RESULT,
@@ -17,9 +17,8 @@ from functions_workflow_identity import canonical_digest, workflow_execution_id,
 from functions_workflow_node_results import (
     authorize_workflow_node_result_read, load_workflow_node_input, open_workflow_record_input,
 )
-from functions_workflow_results import (
-    WorkflowResultNotReadyError, _build_task_result, persist_workflow_task_result, workflow_result_summary,
-)
+from functions_workflow_results import _build_task_result, persist_workflow_task_result, workflow_result_summary
+from functions_workflow_result_sections import WorkflowResultNotReadyError
 
 
 # Pause reasons for a loop item that could not be read, by AnalysisResultUnavailable.family.
@@ -51,6 +50,8 @@ class WorkflowFlowRunner:
         self.final_outputs = []
         self.partial = False
         self.failed = False
+        # File-branch task nodes that failed or were skipped for it: they cost only files (1.0.211).
+        self.contained = set()
         self.finished = False
         self.control_receipts = []
         self.loop_frames = []
@@ -87,7 +88,8 @@ class WorkflowFlowRunner:
         if source.get("kind", "node_output") != "repeat_state":
             return self.producer(source["node_id"])
         from functions_workflow_node_results import load_node_result
-        from functions_workflow_repeat_state import current_repeat_state, repeat_node
+        from functions_workflow_repeat_state import current_repeat_state
+        from functions_workflow_repeat_proofs import repeat_node
 
         slot, receipt = current_repeat_state(
             self.workflow, self.run_id, self.execution.iteration_path, source,
@@ -146,7 +148,7 @@ class WorkflowFlowRunner:
                 "control": True}
 
     def resolve(self, bindings, *, condition=None, stream_collections=False, metadata_only=False):
-        from functions_workflow_results import _require_completed_result
+        from functions_workflow_result_sections import _require_completed_result
 
         inputs, receipts, values, record_inputs = [], [], {}, []
         for binding in bindings:
@@ -326,6 +328,16 @@ class WorkflowFlowRunner:
             )
         return choice
 
+    def _reads_contained(self, bindings):
+        """Whether a binding reads a file-branch node that failed or was skipped for that reason."""
+        for binding in bindings:
+            source = binding["source"]
+            if source.get("kind", "node_output") == "node_output" and source["node_id"] in self.contained and (
+                binding["required"] or (self.completed.get(source["node_id"]) or {}).get("state") != "skipped"
+            ):
+                return True
+        return False
+
     def _skip(self, node, region_id, reason):
         self.execution.set_node(node, region_id)
         self._admit_control(node)
@@ -400,9 +412,8 @@ class WorkflowFlowRunner:
             )
 
     def _for_each(self, node, region_id):
-        from functions_workflow_iterations import (
-            freeze_workflow_loop, frozen_item_receipt, read_frozen_item,
-        )
+        from functions_workflow_iterations import freeze_workflow_loop
+        from functions_workflow_loop_proofs import frozen_item_receipt, read_frozen_item
         from functions_workflow_loop_inputs import WorkflowLoopInputError
 
         parent_path = deepcopy(self.execution.iteration_path)
@@ -530,7 +541,7 @@ class WorkflowFlowRunner:
 
     def _collect(self, node, region_id):
         from functions_workflow_collect import collect_workflow_loop
-        from functions_workflow_iterations import load_frozen_loop, loop_execution_identity
+        from functions_workflow_loop_proofs import load_frozen_loop, loop_execution_identity
 
         loop_node = self.compiled["nodes"][node["source"]["loop_id"]]["node"]
         identity = loop_execution_identity(
@@ -589,6 +600,13 @@ class WorkflowFlowRunner:
                 self._collect(node, region["id"])
             elif node["kind"] == "task":
                 task = deepcopy(self.catalogue[node["task_id"]])
+                on_file_branch = node["id"] in self.compiled["file_branch"]
+                if on_file_branch and self._reads_contained(task["inputs"]):
+                    # What this task reads was not produced; skip it without starting it.
+                    self._skip(node, region["id"], "source_not_produced")
+                    self.contained.add(node["id"])
+                    index += 1
+                    continue
                 if "run_when" in node:
                     inputs = self.resolve(task["inputs"], condition=self._predicate_names(node["run_when"]))
                     choice = self._decision(node, inputs, lambda: {
@@ -627,7 +645,13 @@ class WorkflowFlowRunner:
                 else:
                     self._remember(node["id"], {"state": "failed"})
                     self.execution.finish_node(state="failed", attempt=max(1, checkpoint.get("attempt_count", 1)), reason_code="task_failed")
-                self.failed |= state not in {"succeeded", "completed"}
+                if state not in {"succeeded", "completed"}:
+                    if on_file_branch:
+                        # A file-branch failure leaves the run's other work whole; its files are
+                        # named as not delivered and the run ends partly complete.
+                        self.contained.add(node["id"])
+                    else:
+                        self.failed = True
             else:
                 inputs = self.resolve(node["inputs"], condition=self._predicate_names(node["condition"]))
                 choice = self._decision(node, inputs, lambda: (

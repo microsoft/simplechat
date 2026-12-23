@@ -22,6 +22,7 @@ from functions_orchestration_registry import resolve_available_capability_ids
 from functions_orchestration_result_contracts import ResultContractError
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import decoded_frames, input_binding, render_step
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 PROFILE = "document_transform_v1"
@@ -280,6 +281,7 @@ def test_replanning_persists_fresh_reference_candidates_when_old_seeds_are_empty
             settings=harness.settings, contract_version=2,
             seeds=options["seeds"], composition_profiles=options["composition_profiles"],
             available_capability_ids=available,
+            workflow_step_preparers=workflow_step_preparers(),
         )
         checked["revised_request"] = message
         return "plan", checked

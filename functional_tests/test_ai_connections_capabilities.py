@@ -1080,7 +1080,12 @@ class ProjectionAndSelectionTests(IsolatedConnectionsTestCase):
 
 class CapabilityExtensionTests(IsolatedConnectionsTestCase):
     def test_only_implemented_capabilities_and_no_clients_ship_in_the_leaf_registry(self):
-        self.assertEqual(set(self.connections.CAPABILITY_DEFINITIONS), {self.chat, self.images, self.embeddings})
+        # Spoken replies and dictation transcription joined in 1.0.300; their runtime clients
+        # live in the services-band functions_speech_connections.py, so none ship here.
+        self.assertEqual(
+            set(self.connections.CAPABILITY_DEFINITIONS),
+            {self.chat, self.images, self.embeddings, "text_to_speech", "transcription"},
+        )
         self.assertEqual(self.connections._CLIENT_FACTORIES, {})
 
     def test_dummy_future_capability_reuses_catalog_binding_and_client_contracts(self):

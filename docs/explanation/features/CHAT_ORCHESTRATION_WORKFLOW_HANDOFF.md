@@ -1,7 +1,10 @@
 # Chat orchestration workflow hand-off
 
 Implemented in version: **0.261.250**. The V2 hand-off card was added in
-version **0.261.295**.
+version **0.261.295**. Files a hand-off makes were added in version
+**1.0.210** ([Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md)); a file
+that cannot be made ends the run partly complete from version **1.0.211**, and
+PowerPoint decks are among the files from version **1.0.212**.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -45,8 +48,10 @@ What this version adds:
   the workspaces the conversation may search, and the requester's agents, all
   by handle. The planner never sees an id.
 - **Plan limits in the planner prompt.** When hand-off is offered, the prompt
-  lists the budgets the plan checks enforce, and a plan over them fails with a
-  new `plan_budget_exceeded` code whose repair message names hand-off.
+  lists the budgets the plan checks enforce, and a plan over the plan-wide step
+  budget fails with a new `plan_budget_exceeded` code whose repair message names
+  hand-off. From **1.0.208** a per-step limit never names hand-off, and a
+  hand-off is admitted only on typed facts (see [Admission](#admission-from-1-0-192)).
 - **A dry-run step.** The step builds the workflow without saving it, keeps a
   card for the user and a server-only sidecar, and the answer says nothing runs
   until the user approves the card.
@@ -93,15 +98,18 @@ flowchart TD
     C --> D[Planner: Plan limits and one workflow_handoff step with a static blueprint]
     D --> E{Passes plan checks?}
     E -- after one repair, no --> F[Drop the step: workflow_handoff_notes record why]
-    E -- yes --> G[Approval floor: the plan waits for the user]
+    E -- yes --> AD{Admitted? delivery later_or_unattended, documents over chat limits, or step budget passed this turn}
+    AD -- no --> FC[Refused with the counts: plan it in chat]
+    AD -- yes --> G[Approval floor: the plan waits for the user]
     G --> H[The step dry-runs: a card result and a server-only sidecar]
-    H --> I[Answer note: nothing runs until the card is approved]
+    H --> I[Answer note: what it reviews, one written report, the files it makes, nothing runs until approved]
     I --> J[Requester accepts as proposed or edited]
     J --> K[Re-authorize, rebuild, daily limit, claim]
     K --> L[Create the disabled one-time workflow under a deterministic id]
     L --> M[Queue exactly one durable run]
     M --> N[For each document: Analyze, then Collect, then the report]
-    N --> O[one_time_status recorded and delivery posts the report]
+    N --> NF[Each declared file: a file task renders it in the run's conversation]
+    NF --> O[one_time_status recorded and delivery posts the report, file cards and Not delivered lines]
 ```
 
 ### When hand-offs are offered
@@ -209,15 +217,52 @@ workflow_run step, or remove the workflow_handoff step." A blueprint failure
 lists the draft errors as "The workflow_handoff blueprint breaks these rules:"
 followed by each code, path and message.
 
-When the request offered hand-off, a plan over its budget fails with
-`plan_budget_exceeded`:
+When the request offered hand-off, a plan over the plan-wide step budget fails
+with `plan_budget_exceeded`:
 
 | Rule | Message |
 | --- | --- |
 | `plan_step_budget` | "The complete plan exceeds the available step budget. Reduce the plan, or hand the work off with one workflow_handoff step." |
-| `plan_document_budget` | "The complete source selection exceeds the document limit. Reduce the plan, or hand the work off with one workflow_handoff step." |
 
-When it didn't, the budget checks keep their old codes and messages.
+When it didn't, the budget checks keep their old codes and messages. Until
+**1.0.208** a step over its own document limit also failed with
+`plan_budget_exceeded` (`plan_document_budget`) and named hand-off as the way
+out. From 1.0.208 a per-step limit is refused as `document_limit_exceeded` with
+its measure, never naming hand-off: more steps of the same plan can share the
+documents, and a calculation has no document count at all.
+
+### Admission (from 1.0.208)
+
+A `workflow_handoff` step is accepted only on a typed fact:
+
+- the plan's `intent.delivery` is `later_or_unattended`: the person asks for the
+  work to run later, in the background or without them (the planner states it on
+  every plan, `now` otherwise);
+- the documents named are more than one chat plan can read by the server's own
+  limits: narrative documents over `document_analyze`'s per-step limit times the
+  plan's step budget (24 by default from 1.0.209), or a workspace search bound over the 15 candidates a plan is
+  offered (tables have no count bound, so they never count here); or
+- a plan earlier in the same turn passed the plan-wide step budget.
+
+`intent.delivery` holds only `now` or `later_or_unattended` (anything else is
+refused as `plan_intent_invalid` / `delivery_invalid`; a plan that states none
+reads as `now`). A plan that says `later_or_unattended` must hold a
+`workflow_handoff`, `workflow_propose` or `workflow_run` step
+(`delivery_inconsistent`), and a revised plan keeps the approved plan's value
+(`delivery_changed`), so a failed chat attempt can't turn itself into an
+unattended run. With `now`, only the two limit facts admit a hand-off.
+
+Otherwise the step is refused as `workflow_handoff_invalid` with rule
+`handoff_work_fits_chat`, and the planner is given the facts: the delivery, the
+documents named, how many are tables and how many narrative, and the chat
+capacity. A plan that does not repair it drops the step with the reason "This
+work fits in this chat, so it was not handed off to a workflow."
+
+In run 23 (TRIB-10) a request for a council PDF, a Word memo, a CSV and an
+agenda over 19 selected documents (17 tables) was handed off because one
+calculation was refused above 10 tables. A hand-off returns one written report
+and makes no files, so none of the four were made. The same plan is now refused
+at admission and planned in chat.
 
 The planner gets one repair round for `workflow_handoff_invalid` and
 `plan_budget_exceeded`, and the repair message names hand-off. A
@@ -240,8 +285,11 @@ When hand-off is offered, the planner's instructions say to hand off only work
 beyond the plan limits, never work one plan can do, and never repeated or
 scheduled work. The planner plans at most one hand-off step, never with a
 proposal or run step, with nothing that consumes it, and never says the work
-was done, started or scheduled. For a request that's only a hand-off, the plan
-declares no deliverables and no `final_response`. If the plan is refused for a
+was done, started or scheduled. The hand-off itself is not a deliverable, but
+each file the request asks it to make is (from 1.0.210): the plan declares the
+file deliverable, adds an output for it to the blueprint and lists it in the
+step's `delivers`. For a request that's only a hand-off, the plan declares only
+those files and no `final_response`. If the plan is refused for a
 missing `final_response`, the repair adds "This plan hands work off: remove the
 answer deliverable, and do not answer the handed-off part now."
 
@@ -289,6 +337,31 @@ schema `urn:simplechat:workflow-handoff-blueprint:1`:
   - `tags` (up to 100, each up to 256 characters) and `content` (up to 4,000
     characters, matched as keywords) narrow the query.
 - The blueprint names handles only, never ids, models, endpoints or URLs.
+- `outputs` (from 1.0.210) is optional: up to 12 files the run makes after
+  its report. Each is `{"deliverable", "output_format", "profile"}` with
+  `title`, `sheet_name` or `columns` where the profile takes them, and
+  `instructions` where the file is written. See
+  [Workflow file deliverables](WORKFLOW_FILE_DELIVERABLES.md).
+
+```json
+"outputs": [
+  {"deliverable": "tracker", "output_format": "csv", "profile": "exact_tabular_records_v1"},
+  {"deliverable": "memo", "output_format": "docx", "profile": "prepared_report_v1",
+   "title": "Renewals memo", "instructions": "Write a memo of the renewals, one section per contract."},
+  {"deliverable": "deck", "output_format": "pptx", "profile": "prepared_slide_deck_v1",
+   "instructions": "Make a briefing deck of the renewals: one slide per quarter, then the risks."}
+]
+```
+
+  The chat plan checks each output against its file deliverables: an output
+  that names no planned file is `handoff_output_undeclared`, one whose format
+  differs is `handoff_output_format_mismatch`, and a planned file no step makes
+  is `missing_deliverable_producer`. The draft service refuses a profile a
+  hand-off cannot make (`handoff_output_profile_unsupported`, naming the
+  profiles it can), a profile option it does not take (`handoff_output_invalid`),
+  a written file without instructions or a records file with them
+  (`handoff_output_instructions`), and outputs that need more tasks than the
+  administrator's task limit (`handoff_output_limit`).
 
 The draft service also refuses a hand-off when the administrator's task limit
 is below two (`handoff_unavailable`), when document analysis is off
@@ -310,16 +383,31 @@ The builder makes a `definition_version` 3 workflow:
   result.
 - A report task (`report-node`) that runs the second task over the saved
   records and returns text. The flow's one output is `report`.
+- For each blueprint output (from 1.0.210), a file task (`output-N-file`) that
+  renders one node output into the file. A file whose profile reads records is
+  made from the Collect's records directly. A text file (Word, PDF, Markdown,
+  text) is written first by its own content task (`output-N-content`), a
+  saved-record report over the Collect like the report task. A structured
+  value (JSON, YAML, XML) or a PowerPoint deck is written from the report by
+  a content task whose JSON output is written for its file (`prepared_for`,
+  from 1.0.212): it is given the profile's own schema and held to the file's
+  checks, with the differences returned to its model for correction. Files
+  come after the report, so a file never holds up the report.
 
 Every hand-off workflow is durable, manual and turned off. It halts on the first
-error with no retries, has a 24-hour deadline, sends bell alerts on every run at
-info, and uses no Microsoft 365 actions, Run as or chat capabilities.
+error with no retries, except on its file branch: from 1.0.211 a content or file
+task that fails costs only its file, and the run ends **Partly completed** with
+its report and the other files ([A file that cannot be made never stops the
+run](WORKFLOW_FILE_DELIVERABLES.md#a-file-that-cannot-be-made-never-stops-the-run)).
+It has a 24-hour deadline, sends bell alerts on every run at info, and uses no
+Microsoft 365 actions, Run as or chat capabilities.
 
 The loop limit is the administrator's **Workflow Loop Item Limit**
 (`workflow_max_loop_items`, default 500), never above 2,000. Each document costs
 two execution admissions, its loop item and its task, plus three for the For
-each, the Collect and the report, and a reserve of 997, so the largest
-hand-off fits a run's 5,000 admissions.
+each, the Collect and the report, up to 24 for files (two per output, at most
+12 outputs), and a reserve of 973, so the largest hand-off fits a run's 5,000
+admissions.
 
 The disclosure says what the run covers, in counts and names, never ids:
 
@@ -382,8 +470,13 @@ as planned." with the reason:
 Each completed hand-off step adds a line to the answer:
 
 ```text
-Prepared a one-time workflow for this request. Nothing runs until you approve it on the hand-off card.
+Prepared a one-time workflow for this request. It reviews 19 documents. Once you approve it, it runs on its own and posts one written report in this chat when it finishes. It does not make files. Nothing runs until you approve it on the hand-off card.
 ```
+
+When the blueprint has outputs (from 1.0.210), the delivery sentence names
+them by format: "…posts one written report in this chat when it finishes,
+with 2 files: a CSV file and a Word document." The card lists them under
+**This run will deliver**.
 
 A hand-off that can't be accepted says "No workflow was handed off." followed by
 its reason, and so does each entry in `workflow_handoff_notes`. Lines are
@@ -926,7 +1019,8 @@ See [Orchestration settings](../../admin/orchestration.md).
 | `functional_tests/test_orchestration_workflow_handoff_planner.py` | The instructions, Plan limits matching the validator, the catalog, one repair then drop or fail, the server's notes, and the approval floor. |
 | `functional_tests/test_orchestration_workflow_handoff_adapter.py` | The dry run, the card and the sidecar, refusals before any write, recovery, and the sidecar kept out of streams, records, replies and later plans. |
 | `functional_tests/test_orchestration_workflow_handoff_routes.py` | Every access check, the claim, creating and queueing exactly once through the real queue, edits, the disclosed bound, the daily limit, and the Phase 4 and Phase 5 boundaries. |
-| `functional_tests/test_orchestration_workflow_handoff_imports.py` | The new modules load in fresh normal and optimized interpreters in the application's import orders, with no network. |
+| `functional_tests/test_orchestration_workflow_handoff_imports.py` | The new modules load in fresh normal interpreters in the application's import orders, with no network, and the static import checks hold. |
+| `functional_tests/test_orchestration_workflow_handoff_imports_optimized.py` | The same import orders load in fresh optimized (`-O`) interpreters. Split from the file above in 1.0.311 so each stays within the runner's per-file limit. |
 | `functional_tests/test_workflow_handoff_builder.py` | The v3 For each, the disclosure, every refusal, ids that never match a proposal's, creating at most once, and edited payloads building what a save builds. |
 | `functional_tests/test_workflow_handoff_origin.py` | `origin.one_time` as a server-only field on every client path, and hand-off and proposal creates never adopting each other's workflow. |
 | `functional_tests/test_workflow_handoff_lifecycle.py` | `one_time_status` on every terminal transition, the over-limit pause, and cancelled and expired hand-offs in chat. |
@@ -973,7 +1067,14 @@ document; the 200-document read makes 1,409.
   hand-off still counts toward the daily limit.
 - Only personal workflows, from a private conversation. No group workflows,
   Microsoft 365 actions, Run as or schedules, and only local agents.
-- One hand-off per plan, with exactly one review task and one report task.
+- One hand-off per plan, with exactly one review task and one report task,
+  plus the file tasks its outputs add.
+- A file that reads workspace documents (merge and transform profiles) is not
+  offered. Every other registry format and profile is, PowerPoint decks
+  included from 1.0.212; a hand-off deck places no generated images.
+- A file that cannot be made is left out and named with a reason, and the run
+  ends partly complete (from 1.0.211). That one file cannot be retried on its
+  own after the run ends.
 - A plan refused at run time for losing its approval floor shows Phase 5's text
   about starting a saved workflow.
 - When a gate fails, the capability is left out without a reason, so the

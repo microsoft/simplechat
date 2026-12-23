@@ -23,7 +23,27 @@ if sys.platform == 'win32':
 
 import app_settings_cache
 from chat_link_contract import chat_link_reference_from_path
+import re
+from functions_appinsights import log_event
 from config import *
+# Registers the settings and Key Vault platform hooks before any request runs.
+from platform_hook_registration import require_registered_platform_hooks
+
+require_registered_platform_hooks()
+import markdown2
+from flask import (
+    Flask,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from flask_executor import Executor
+from flask_session import Session
+from markupsafe import Markup
 from semantic_kernel import Kernel
 from semantic_kernel_loader import initialize_semantic_kernel
 
@@ -150,6 +170,7 @@ from route_backend_enterprise_connections import register_route_backend_enterpri
 from route_backend_user_agreement import register_route_backend_user_agreement
 from route_backend_conversation_export import register_route_backend_conversation_export
 from route_backend_thoughts import register_route_backend_thoughts
+from route_backend_follow_through import register_route_backend_follow_through
 from route_backend_speech import register_route_backend_speech
 from route_backend_tts import register_route_backend_tts
 from route_backend_collaboration import register_route_backend_collaboration
@@ -262,15 +283,15 @@ register_route_blueprint('backend_speech', register_route_backend_speech, user_r
 register_route_blueprint('backend_tts', register_route_backend_tts, user_required_blueprint)
 
 # Register Swagger documentation routes
-from swagger_wrapper import register_swagger_routes
+from swagger_wrapper import get_auth_security, register_swagger_routes, swagger_route
 register_swagger_routes(app)
 
-from flask_session import Session
 import functions_redis_client
 from functions_settings import get_settings
 from functions_ai_connection_migration import initialize_ai_connections
 from functions_authentication import get_current_user_id
 from functions_global_agents import ensure_default_global_agent_exists
+from functions_live_dictation import classic_bundle_url
 from background_tasks import start_background_task_threads
 
 from route_external_health import *
@@ -655,7 +676,8 @@ def inject_settings():
         model_endpoint_routing_api_types=get_model_endpoint_provider_ui_options(routing_schema_version=2),
         model_endpoint_library=get_model_endpoint_library_options(),
         model_endpoint_profiles=get_custom_endpoint_profile_options(),
-        mcp_ui_enabled=is_mcp_ui_enabled()
+        mcp_ui_enabled=is_mcp_ui_enabled(),
+        live_dictation_bundle_url=classic_bundle_url(app.static_folder, url_for, VERSION),
     )
 
 @app.template_filter('to_datetime')
@@ -684,6 +706,9 @@ def reload_kernel_if_needed():
 UNSAFE_STATE_CHANGING_METHODS = {'POST', 'PUT', 'PATCH', 'DELETE'}
 GET_STATE_CHANGING_PATH_PREFIXES = (
     '/api/chat/stream/reattach/',
+    # Live dictation WebSocket handshakes are GETs; only this site may open one.
+    '/api/speech/live',
+    '/api/admin/speech/live-probe',
 )
 SAME_ORIGIN_FETCH_SITE_VALUES = {'same-origin', 'same-site', 'none'}
 
@@ -794,6 +819,52 @@ def _build_allowed_request_origins():
     return allowed_origins
 
 
+def _is_websocket_handshake():
+    return request.headers.get('Upgrade', '').strip().lower() == 'websocket'
+
+
+def _websocket_site_scheme():
+    """
+    The scheme this site is really served at, for a WebSocket handshake.
+
+    App Service ends HTTPS before the request reaches the app, so the app sees itself on http.
+    The front end's X-Forwarded-Proto says what the browser used; when it is missing, a site
+    running on App Service (WEBSITE_HOSTNAME is set) is taken to be https. Elsewhere, such as
+    local development, the request's own scheme is used.
+    """
+    forwarded = _first_forwarded_header_value('X-Forwarded-Proto').lower()
+    forwarded = {'wss': 'https', 'ws': 'http'}.get(forwarded, forwarded)
+    if forwarded in ('http', 'https'):
+        return forwarded
+    if os.getenv('WEBSITE_HOSTNAME'):
+        return 'https'
+    return request.scheme
+
+
+def _websocket_allowed_origins():
+    """
+    The origins a WebSocket handshake may come from: this site's own hosts at the scheme it is
+    really served at, plus the configured trusted origins. When the site is served over https,
+    an http origin on its own host is not accepted, so a downgraded page cannot open a socket.
+    """
+    site_scheme = _websocket_site_scheme()
+    own_hosts = {request.host}
+    forwarded_host = (
+        _first_forwarded_header_value('X-Forwarded-Host')
+        or _first_forwarded_header_value('X-Original-Host')
+    )
+    if forwarded_host:
+        own_hosts.add(forwarded_host)
+    allowed_origins = set(_build_allowed_request_origins())
+    for host in own_hosts:
+        for scheme in ('http', 'https'):
+            own_origin = _normalize_origin_from_url(f'{scheme}://{host}')
+            if scheme != site_scheme:
+                allowed_origins.discard(own_origin)
+        _add_allowed_origin(allowed_origins, f'{site_scheme}://{host}')
+    return allowed_origins
+
+
 def _state_changing_request_has_same_origin_boundary():
     fetch_site = request.headers.get('Sec-Fetch-Site', '').strip().lower()
     origin_header = request.headers.get('Origin', '').strip()
@@ -822,6 +893,12 @@ def _state_changing_request_has_same_origin_boundary():
     allowed_origins = _build_allowed_request_origins()
     if origin_header:
         request_origin = _normalize_origin_from_url(origin_header)
+        if _is_websocket_handshake():
+            # Browsers send no fetch metadata on WebSocket handshakes, so this comparison is
+            # the one that decides them; it uses the scheme the site is really served at.
+            if request_origin and _origin_matches_any_allowed_origin(request_origin, _websocket_allowed_origins()):
+                return True, 'websocket origin matched'
+            return False, 'origin mismatch'
         if request_origin and _origin_matches_any_allowed_origin(request_origin, allowed_origins):
             return True, 'origin matched'
         return False, 'origin mismatch'
@@ -901,6 +978,13 @@ def enforce_same_origin_for_state_changing_requests():
             'origin_present': bool(request.headers.get('Origin')),
             'referer_present': bool(request.headers.get('Referer')),
             'sec_fetch_site': request.headers.get('Sec-Fetch-Site', ''),
+            # What the comparison saw, so a proxy that changes the scheme or host shows itself.
+            'websocket_handshake': _is_websocket_handshake(),
+            'origin': _normalize_origin_from_url(request.headers.get('Origin', '')),
+            'allowed_origins': sorted(
+                _websocket_allowed_origins() if _is_websocket_handshake() else _build_allowed_request_origins()
+            ),
+            'forwarded_proto': _first_forwarded_header_value('X-Forwarded-Proto'),
         },
         level=logging.WARNING,
     )
@@ -1132,7 +1216,7 @@ def enforce_idle_session_timeout():
                     remember_pending_chat_link_path(request.path, now=now_epoch)
 
                 log_event(
-                    f"Session expired due to {idle_timeout_minutes} minute inactivity timeout for user {user_id or 'unknown'}.",
+                    "Session expired due to inactivity timeout", extra={"idle_timeout_minutes": idle_timeout_minutes, "user_id": user_id},
                     level=logging.INFO
                 )
 
@@ -1438,7 +1522,9 @@ debug_admin_bp.before_request(admin_required_blueprint())
 @admin_required
 def list_semantic_kernel_plugins():
     """Test endpoint: List loaded Semantic Kernel plugins and their functions."""
-    global kernel
+    # The loader stores the global-mode kernel on builtins; app.py never binds a
+    # module-level `kernel`, so read it from where the loader puts it.
+    kernel = getattr(builtins, 'kernel', None)
     if not kernel:
         return {"error": "Kernel not initialized"}, 500
     plugins = {}
@@ -1706,6 +1792,9 @@ register_route_blueprint('backend_user_agreement', register_route_backend_user_a
 
 # ------------------- API Thoughts Routes ----------------
 register_route_blueprint('backend_thoughts', register_route_backend_thoughts, user_required_blueprint)
+
+# ------------------- API Follow-Through Routes ----------
+register_route_blueprint('backend_follow_through', register_route_backend_follow_through, user_required_blueprint)
 
 # ------------------- Inbound MCP Routes -----------------
 register_route_blueprint('inbound_mcp', register_route_inbound_mcp, inbound_mcp_required_blueprint)

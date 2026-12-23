@@ -4,12 +4,20 @@ import logging
 
 from content_screening.access import register_document_api_guards
 from content_screening.contracts import ScreeningError
+from content_screening.document_scans import prepare_document_upload
+import tempfile
+import os
+from functions_document_access_index import validate_document_access_index_shadow
+from functions_document_intake import process_document_upload_background
+from functions_document_revisions import select_current_documents
 from config import *
+import uuid
+from flask import jsonify, request
+from werkzeug.utils import secure_filename
 from functions_authentication import *
 from functions_settings import *
 from functions_public_workspaces import *
 from functions_documents import *
-from content_screening.service import prepare_document_upload
 from functions_document_access_index import (
     DOCUMENT_ACCESS_SCOPE_PUBLIC,
     is_document_access_shadow_validation_enabled,

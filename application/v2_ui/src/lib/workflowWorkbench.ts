@@ -45,7 +45,9 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
     queued: 'Queued',
     pending: 'Queued',
     cancelling: 'Cancelling',
-    waiting_recovery: 'Waiting for recovery',
+    // A failed task waits on the person's decision; every card names it as the status row's
+    // WORKFLOW_NEEDS_DECISION_LABEL does (from 1.0.194).
+    waiting_recovery: 'Needs your decision',
     waiting_approval: 'Waiting for approval',
     waiting_output: 'Waiting for output',
     paused: 'Paused',
@@ -68,6 +70,11 @@ export function workflowStatusLabel(status: unknown): string {
 const IN_PROGRESS_STATUSES = ['running', 'queued', 'pending', 'in_progress', 'started', 'cancelling'];
 /** A run paused until a person acts on it: an approval, a sign-in, a decision. */
 const WAITING_STATUS = /^(?:(?:awaiting|waiting)_|paused$)/;
+
+/** A run parked until a person acts on it: an approval, a sign-in, a decision, a pause. */
+export function workflowRunIsWaiting(status: unknown): boolean {
+    return WAITING_STATUS.test(normalizedStatus(status));
+}
 
 /** Known active run states, including waits that may be resolved in another browser. */
 export function workflowRunIsActive(status: unknown): boolean {

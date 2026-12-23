@@ -102,6 +102,25 @@ app handles them all.
 For supported deployment choices, start with
 [Choose a deployment path]({{ '/start/deployment-options/' | relative_url }}).
 
+#### Module layering
+
+The backend's Python modules sit in five bands, lowest first. A module imports
+only from its own band or a lower one, and the imports form no cycle.
+
+| Band (highest first) | What it holds | May import |
+|---|---|---|
+| app | `app.py`, `gunicorn.conf.py` | every band |
+| routes | the `route_*` modules | routes, services, platform, base |
+| services | documents, groups, search, agents, workflows, orchestration | services, platform, base |
+| platform | `config`, settings, authentication, Key Vault, MCP server configuration | platform, base |
+| base | contracts, policies, telemetry and pure helpers that never reach `config` | base |
+
+Since version
+1.0.214 a functional test reads every import from the source, including imports
+inside functions, and fails a pull request whose imports point upward or close a
+cycle. The imports that break the rule today are on an allow-list that may only
+shrink. See the [import layering guard](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/IMPORT_LAYERING_GUARD.md).
+
 ### Data layer
 
 | Component | Responsibility | Important boundary |

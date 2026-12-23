@@ -2,8 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test for the admin limits on workflows created from chat.
-Version: 0.261.512
+Version: 1.0.233
 Implemented in: 0.261.202
+1.0.233: the copied update_settings reaches its hooks through platform_hook.
 Shared schedule policy and legacy retirement coverage implemented in: 0.261.317
 
 The chat workflow count cap stays independent, but all workflow origins use the general
@@ -38,6 +39,7 @@ APP_ROOT = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_ROOT))
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
+from platform_hooks import platform_hook
 # Configure local paths before importing the production leaf modules.
 from app_settings_store import AppSettingsStore, COSMOS_METADATA_FIELDS, SETTINGS_REVISION_FIELD  # noqa: E402
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision  # noqa: E402
@@ -125,6 +127,7 @@ def _settings_writer(storage):
         "AIConnectionError": ClosedError,
         "EMBEDDING_SELECTION_KEY": "embedding_model_selection",
         "log_event": lambda *_args, **_kwargs: None,
+        "platform_hook": platform_hook,
     }
     for name in (
         "normalize_group_workflow_assignment_settings",

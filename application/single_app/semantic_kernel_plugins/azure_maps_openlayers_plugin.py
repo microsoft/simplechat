@@ -17,6 +17,7 @@ from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_azure_maps import (
     AZURE_MAPS_DEFAULT_TILESET_ID,
     AZURE_MAPS_DEFAULT_LANGUAGE,
@@ -47,6 +48,12 @@ DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
 
 
 class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
+    # A map is drawn in the reply from the places given. The other functions change the
+    # conversation's shared map, which is saved.
+    READ_ONLY_FUNCTIONS = frozenset({
+        "create_map_visualization", "get_map_summary", "show_map",
+    })
+
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
         self.manifest = manifest or {}
@@ -527,20 +534,20 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, BasePlugin):
                 "map_payload": map_payload,
             }
         except ValueError as exc:
-            return {
+            return failed_result({
                 "success": False,
                 "error": str(exc),
                 "error_type": "validation",
-            }
+            })
         except Exception as exc:
             log_event(
                 f"[AZURE_MAPS_PLUGIN] Failed to build Azure Maps visualization: {exc}",
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
-            return {
+            return failed_result({
                 "success": False,
                 "error": "Failed to build Azure Maps visualization.",
                 "error_type": "unexpected",
                 "details": str(exc),
-            }
+            })

@@ -41,6 +41,8 @@ SimpleChat narrows a capability in one of two ways. Which one you use depends on
 | Deep research | People | **Require DeepResearchUser App Role** | Knowledge, Web & Research |
 | Read URLs (URL access) | People | **Require UrlAccessUser App Role** | Knowledge, Web & Research |
 | Personal workflows | People | **Require WorkflowUser App Role** | Workflow |
+| Orchestrate | People | **Require OrchestrationUser App Role** | Orchestration |
+| Microsoft 365 sources | People | **Require M365User App Role** | Enterprise Connections |
 | Uploading files into chat | People | **Require ChatFileUploadUser App Role** | Chat, Chat Experience |
 | Personal workspace file sync | People | **Require the PersonalFileSyncUser app role** | Knowledge, File Sync |
 | Creating group workspaces | People | **Require CreateGroups App Role** | Workspaces, Workspace Types |
@@ -52,7 +54,7 @@ SimpleChat narrows a capability in one of two ways. Which one you use depends on
 **Security**, **Access & Roles**, **App Role Requirements** lists every role requirement in one
 place, so you can read the whole access policy before and after the pilot.
 
-Anything not in this table, such as Orchestrate, web search and agents, has no setting that
+Anything not in this table, such as web search and agents, has no setting that
 limits it to some people: once it's on, it's on for everyone who can reach it. For those, try it
 first in a separate test deployment, then turn it on for everyone with the steps in
 [Enable a capability safely]({{ '/guides/admin-enable-a-capability/' | relative_url }}).

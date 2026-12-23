@@ -105,7 +105,9 @@ from functions_group import (
     list_groups_for_admin_directory,
 )
 from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids
-from functions_image_edit import resolve_image_edit_capability
+from functions_image_edit_capability import resolve_image_edit_capability
+from functions_speech_capabilities import AZURE_SPEECH_PROVIDER, TEXT_TO_SPEECH_SELECTION_KEY
+from functions_speech_connections import reresolve_speech_selections
 from functions_ai_connections import (
     AIConnectionError,
     CAPABILITY_DEFINITIONS,
@@ -149,7 +151,6 @@ from functions_model_persona import (
     validate_model_persona_settings_document,
 )
 from functions_settings import (
-    ADMIN_SETTINGS_SECRET_REDACTED_VALUE,
     build_migrated_model_endpoints_from_legacy,
     enabled_required,
     get_admin_settings_api_secret_fields,
@@ -161,6 +162,7 @@ from functions_settings import (
     is_admin_settings_redacted_secret,
     is_agent_assistant_enabled,
     is_chat_file_upload_enabled_for_user,
+    is_chat_orchestration_enabled_for_user,
     is_chat_workflow_results_enabled_for_user,
     is_content_understanding_supported_environment,
     is_user_workflows_enabled_for_user,
@@ -607,7 +609,17 @@ def _build_capabilities(settings):
     authentication, provider payloads and internal model-routing paths never reach the browser.
     """
     capability = resolve_image_edit_capability(settings)
+    # Spoken replies have HD and SD only on Azure Speech (its settings, or a MAI voice); an
+    # OpenAI text-to-speech deployment has one quality, so the player shows no HD/SD choice.
+    spoken_selection = settings.get(TEXT_TO_SPEECH_SELECTION_KEY)
+    spoken_provider = (
+        str(spoken_selection.get("provider") or "").strip().lower()
+        if isinstance(spoken_selection, dict) and spoken_selection.get("endpoint_id") else ""
+    )
     return {
+        "spoken_replies": {
+            "supports_quality": spoken_provider in ("", AZURE_SPEECH_PROVIDER),
+        },
         "image_edit": {
             key: capability[key]
             for key in (
@@ -619,7 +631,7 @@ def _build_capabilities(settings):
     }
 
 
-def _build_orchestration(settings, public_settings):
+def _build_orchestration(settings, public_settings, enabled_for_user=None):
     """Describe the chat orchestration surface the SPA has to render.
 
     ``features`` forwards every ``enable_*`` boolean, so ``enable_chat_orchestration``
@@ -635,6 +647,10 @@ def _build_orchestration(settings, public_settings):
     classes so the plan card can name a step it did not choose.
     """
     enabled = bool(public_settings.get('enable_chat_orchestration'))
+    # The caller's answer, when the bootstrap has it: the OrchestrationUser app role may
+    # narrow a deployment-wide switch to a named audience.
+    if enabled_for_user is not None:
+        enabled = enabled and bool(enabled_for_user)
 
     # Resolved from raw settings: the document action gate reads a nested record that
     # sanitization leaves alone but which the public view is not guaranteed to carry.
@@ -1155,6 +1171,13 @@ def register_route_backend_v2(bp):
                     settings,
                     user_roles=current_user_roles,
                 ),
+                # Hides the Orchestrate mode; every orchestration route re-checks the role.
+                "enable_chat_orchestration": measure(
+                    "chat_orchestration",
+                    is_chat_orchestration_enabled_for_user,
+                    settings,
+                    user_roles=current_user_roles,
+                ),
                 "enable_workflow_alert_sounds": (
                     settings.get("enable_workflow_alert_sounds", True) is not False
                 ),
@@ -1314,7 +1337,11 @@ def register_route_backend_v2(bp):
             timer.mark("capabilities")
             control_center = get_control_center_capabilities(session_user, settings)
             timer.mark("control_center")
-            orchestration = _build_orchestration(settings, public_settings)
+            orchestration = _build_orchestration(
+                settings,
+                public_settings,
+                enabled_for_user=per_user_overrides.get("enable_chat_orchestration"),
+            )
             timer.mark("orchestration")
             notices = _build_notices(public_settings, user_settings_dict)
             timer.mark("notices")
@@ -1761,6 +1788,17 @@ def _persist_global_model_endpoints(
             notices = dict(settings.get("ai_connection_default_notices") or {})
             notices["image_generation"] = image_reason or "The image default was cleared."
             updates["ai_connection_default_notices"] = notices
+
+    # Spoken-replies and dictation models follow the saved connections like the image default.
+    speech_updates, speech_notices = reresolve_speech_selections(settings, saved_endpoints)
+    if speech_updates:
+        updates.update(speech_updates)
+        notices = dict(
+            updates.get("ai_connection_default_notices")
+            or settings.get("ai_connection_default_notices") or {}
+        )
+        notices.update(speech_notices)
+        updates["ai_connection_default_notices"] = notices
 
     if embedding_settings_use_connections(settings):
         resolved_embedding, embedding_reason = resolve_capability_model_selection(
@@ -3090,7 +3128,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Created model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Created model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return _model_endpoint_response(saved, endpoint_id, 201)
@@ -3179,7 +3217,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Updated model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Updated model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return _model_endpoint_response(saved, current.get("id"), 200)
@@ -3233,7 +3271,7 @@ def register_route_backend_v2_admin(bp):
                 expected_etag=settings_snapshot.get("_etag"),
             )
             log_event(
-                f"[V2_ADMIN_ENDPOINTS] Deleted model endpoint {endpoint_id}",
+                "[V2_ADMIN_ENDPOINTS] Deleted model endpoint", extra={"endpoint_id": endpoint_id},
                 level=logging.INFO,
             )
             return jsonify({"success": True}), 200
@@ -3374,9 +3412,12 @@ def register_route_backend_v2_admin(bp):
             "choices": choices,
             "reason": reason or notices.get(capability),
             "enabled": enabled,
-            "migration": settings.get(
-                EMBEDDING_MIGRATION_NOTICE_KEY
-                if capability == EMBEDDINGS_CAPABILITY else MIGRATION_NOTICE_KEY
+            # Only image generation and embeddings were migrated into AI Connections; other
+            # capabilities (chat, spoken replies, transcription) carry no migration notice.
+            "migration": (
+                settings.get(EMBEDDING_MIGRATION_NOTICE_KEY) if capability == EMBEDDINGS_CAPABILITY
+                else settings.get(MIGRATION_NOTICE_KEY) if capability == "image_generation"
+                else None
             ),
         }
         if capability == EMBEDDINGS_CAPABILITY:
@@ -3632,8 +3673,7 @@ def register_route_backend_v2_admin(bp):
                 return jsonify({"error": "Failed to store the default model"}), 500
 
             log_event(
-                "[V2_ADMIN_DEFAULT_MODEL] Default model set to "
-                f"{resolved['endpoint_id'] or 'none'}/{resolved['model_id'] or 'none'}",
+                "[V2_ADMIN_DEFAULT_MODEL] Default model set", extra={"endpoint_id": resolved['endpoint_id'] or None, "model_id": resolved['model_id'] or None},
                 level=logging.INFO,
             )
             return jsonify({"selection": resolved}), 200

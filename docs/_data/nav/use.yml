@@ -29,6 +29,8 @@ groups:
         url: /guides/use-tags-on-conversations/
       - title: Export a conversation
         url: /guides/export-a-conversation/
+      - title: Listen to replies
+        url: /guides/listen-to-replies/
 
   - title: Documents and workspaces
     summary: Add documents, organize them, and choose what chat searches.

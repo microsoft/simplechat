@@ -15,11 +15,12 @@ import ast
 import copy
 import os
 import sys
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 CONFIG_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'config.py')
 FIX_DOC = os.path.join(
     ROOT_DIR,
@@ -135,7 +136,7 @@ def extract_function_source(source_text, function_name):
 
 def load_helpers():
     """Load the selected-document resolver without importing the full Flask app."""
-    source = read_file_text(ROUTE_FILE)
+    source = ROUTE_FILE.read_text(encoding="utf-8")
     parsed = ast.parse(source, filename=ROUTE_FILE)
     selected_nodes = []
 

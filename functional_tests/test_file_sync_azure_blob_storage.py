@@ -37,6 +37,7 @@ sys.path.insert(0, str(REPO_ROOT / "application" / "single_app"))
 from functions_azure_endpoint_validation import (  # noqa: E402  Imported after sys.path setup.
     azure_storage_endpoint_suffix_for_hostname,
 )
+from test_support.public_error_names import add_public_error_names
 
 
 def read_text(relative_path):
@@ -89,6 +90,7 @@ def load_functions(relative_path, names, additional_globals=None):
         "azure_storage_endpoint_suffix_for_hostname": azure_storage_endpoint_suffix_for_hostname,
     }
     namespace.update(additional_globals or {})
+    add_public_error_names(namespace)
     exec(compile(module, relative_path, "exec"), namespace)
     return namespace
 

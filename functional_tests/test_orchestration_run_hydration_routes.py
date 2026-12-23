@@ -1,11 +1,12 @@
 # test_orchestration_run_hydration_routes.py
 """
 Functional test for the orchestration run hydration endpoints and their projections.
-Version: 0.261.139
+Version: 1.0.381
 Implemented in: 0.261.099
 Content-review projection helpers included in: 0.261.131
 Single plan contract projections: 0.261.139
 Who a waiting run waits on (``waiting_on``): 1.0.82
+The typed wait of a run waiting on the person (``waiting``): 1.0.194
 
 Orchestration runs have always been persisted, but nothing in the browser read them back, so a
 conversation opened after a reload or on another device showed no history for work that plainly
@@ -37,6 +38,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.orchestration_research import _definitions  # noqa: E402
 from test_support.app_stubs import stubbed_config  # noqa: E402
 from test_support.orchestration_revisions import AtomicMemoryContainer  # noqa: E402
+from functions_person_wait import build_person_wait  # noqa: E402
 
 
 IMPLEMENTED_IN = "0.261.099"
@@ -96,9 +98,9 @@ def _load_projections():
     tree = ast.parse(source)
     wanted = {
         "_text", "_coerce_int", "_run_summary_row", "_run_detail_row",
-        "_run_response_removed", "_hide_removed_step_summaries", "_run_waiting_on",
+        "_run_response_removed", "_hide_removed_step_summaries", "_run_waiting_on", "_run_person_wait",
     }
-    constants = {"_PERSON_WAIT_KINDS"}
+    constants = set()
     picked = [
         node
         for node in tree.body
@@ -120,6 +122,7 @@ def _load_projections():
     ):
         from functions_orchestration_recovery import public_execution_fields
         from functions_orchestration_schema import is_legacy_plan, plan_contract_version, safe_failure
+        from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
 
     completed = [
         {"output_id": output_id, "state": "completed", "available": True}
@@ -153,6 +156,10 @@ def _load_projections():
         "cosmos_messages_container": UncheckedReplyMessages(),
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "reply_is_retracted": lambda message: False,
+        "build_person_wait": build_person_wait,
+        "RUN_PERSON_WAIT_KINDS": RUN_PERSON_WAIT_KINDS,
+        # No run here waits on a form of its own (from 1.0.268).
+        "form_choices": lambda record, request_id: None,
     }
     exec(compile(ast.Module(body=picked, type_ignores=[]), str(ROUTE_FILE), "exec"), namespace)
     return namespace
@@ -427,10 +434,15 @@ def test_waiting_run_says_who_it_waits_on():
         )
         assert row(record)["waiting_on"] == "person", kind
         assert helpers["_run_detail_row"](record)["waiting_on"] == "person", kind
+        # The typed wait, as every other reader of a wait reports it (from 1.0.194).
+        assert row(record)["waiting"] == build_person_wait(
+            kind, subject_type="orchestration_run", subject_id=STORED_RUN["id"], request_id="request-1",
+        ), kind
 
     for kind in ("native_tabular_compute", "orchestration_output"):
         record = waiting({"step_id": "s1", "status": "waiting", "wait": {"kind": kind}})
         assert row(record)["waiting_on"] == "work", kind
+        assert "waiting" not in row(record), kind
     # Unfinished steps and nothing waiting on the person: the next continuation is the server's.
     assert row(waiting({"step_id": "s1", "status": "pending"}))["waiting_on"] == "work"
     # A step that waited on the person and has since finished no longer holds the run.

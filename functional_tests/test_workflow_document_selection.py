@@ -1,7 +1,7 @@
 # test_workflow_document_selection.py
 """
 Functional tests for rolling per-task document selection and contextual Ask AI.
-Version: 0.261.497
+Version: 1.0.235
 Implemented in: 0.261.332
 
 Exercises typed filters, real paged/authorized catalog reads, normalization and
@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / 'application' / 'single_app'))
 sys.path.insert(0, str(ROOT / 'functional_tests'))
 
 import functions_workflow_document_selection as selection
+from functions_workflow_loop_inputs import iter_workflow_loop_documents
 import test_workflow_loop_inputs as loop_tests
 from test_support import workflow_assist as wa
 from test_workflow_document_picker_recent_targets import document_actions_over_stubs
@@ -169,6 +170,7 @@ def catalog():
 def resolve(catalog, config=None, limit=10):
     return selection.resolve_document_selection(
         catalog.workflow, config or action(), catalog.settings, actor_user_id='owner', limit=limit,
+        iter_documents=iter_workflow_loop_documents,
     )
 
 

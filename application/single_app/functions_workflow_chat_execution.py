@@ -13,14 +13,25 @@ import uuid
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, replace
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
+from functions_orchestration_failures import FAILURE_MESSAGES
+from functions_orchestration_result_contracts import ResultRef
+from functions_orchestration_waits import (
+    KIND_CHILD_RUN, READY, STUCK, WAIT_LIMIT_CODE, WaitVerdict, child_run_wait, look_seconds,
+)
+from functions_workflow_alert_records import retained_record_sets
+from functions_workflow_chat_cancellation import WorkflowChatExecutionError
+from functions_workflow_execution import WorkflowWaitEnded
+from functions_workflow_readiness import workflow_child_verdict
 from public_source_policy import current_public_source_policy
 
 
-class WorkflowChatExecutionError(ValueError):
-    """A safe workflow failure; never replace required tools with a plain answer."""
+_ENDED = frozenset({"completed", "failed", "cancelled"})
+# How long a workflow without saved checkpoints waits for a task's chat run.
+UNSAVED_WAIT_SECONDS = 600
 
 
 def child_execution_id(workflow_run_id, task_id):
@@ -99,12 +110,31 @@ def build_workflow_chat_seeds(workflow, configuration):
             ),
         )
     model = {key: value for key, value in model_values.items() if value}
+    document_ids = list(action.get("document_ids") or [])
+    document_labels = {}
+    active_group_ids = list(action.get("active_group_ids") or ([group_id] if group_id and scope in {"all", "group"} else []))
+    active_public_workspace_ids = list(action.get("active_public_workspace_id") or [])
+    # Spreadsheet references the task reads in full (from 1.0.318): selected documents, as a person
+    # picks files in the composer, each in its own authorized workspace.
+    for spreadsheet in workflow.get("workflow_spreadsheet_documents") or []:
+        document_id = spreadsheet["document_id"]
+        if document_id not in document_ids:
+            document_ids.append(document_id)
+        if spreadsheet.get("file_name"):
+            document_labels[document_id] = spreadsheet["file_name"]
+        scope_type = spreadsheet["scope_type"]
+        if scope_type == "group" and spreadsheet["scope_id"] not in active_group_ids:
+            active_group_ids.append(spreadsheet["scope_id"])
+        if scope_type == "public" and spreadsheet["scope_id"] not in active_public_workspace_ids:
+            active_public_workspace_ids.append(spreadsheet["scope_id"])
+        if scope_type != scope:
+            scope = "all"
     return {
-        "document_ids": list(action.get("document_ids") or []),
-        "document_labels": {},
+        "document_ids": document_ids,
+        "document_labels": document_labels,
         "doc_scope": scope,
-        "active_group_ids": list(action.get("active_group_ids") or ([group_id] if group_id and scope in {"all", "group"} else [])),
-        "active_public_workspace_ids": list(action.get("active_public_workspace_id") or []),
+        "active_group_ids": active_group_ids,
+        "active_public_workspace_ids": active_public_workspace_ids,
         "public_workspace_selection": None,
         "public_source_policy": workflow.get(
             "public_source_policy", current_public_source_policy(workflow.get("user_id")),
@@ -155,6 +185,9 @@ class WorkflowChatRuntime:
     start: Callable[[dict], dict]
     advance: Callable[[dict], dict]
     read_message: Callable[[str | None], dict | None]
+    # What to do now about the run as saved, and closing it with a code (from 1.0.381).
+    verdict: Callable[[dict], WaitVerdict]
+    stop: Callable[[dict, str], dict]
 
 
 def _request_digest(workflow, configuration):
@@ -196,9 +229,21 @@ def _binding(workflow, run_id, task_id, digest, execution_id):
     }
 
 
+def _chat_run_failure(record):
+    """Why the task's chat run did not complete: the code and sentence it was closed with."""
+    failure = record.get("failure") if isinstance(record.get("failure"), dict) else {}
+    code = failure.get("code")
+    if code not in FAILURE_MESSAGES:
+        return WorkflowChatExecutionError("The required chat capability execution did not complete.")
+    message = failure.get("message")
+    return WorkflowChatExecutionError(
+        message if isinstance(message, str) and message.strip() else FAILURE_MESSAGES[code], code=code,
+    )
+
+
 def workflow_chat_result(record, answer):
     if record.get("status") != "completed" or record.get("outcome") != "completed":
-        raise WorkflowChatExecutionError("The required chat capability execution did not complete.")
+        raise _chat_run_failure(record)
     if record.get("message_saved") is not True or record.get("finalization_status") != "saved":
         raise WorkflowChatExecutionError("The task outcome has not been saved.")
     if (
@@ -219,47 +264,40 @@ def workflow_chat_result(record, answer):
         "orchestration_run_id": record["id"],
         "orchestration_message_id": answer["id"],
         "token_usage": deepcopy(record.get("token_usage") or {}),
+        # References to the records its calculations retained, for this run's alert rules (from 1.0.333).
+        "retained_records": retained_record_sets(record),
         "execution_status": "succeeded",
         "chat_execution_enabled": True,
     }
 
 
-def cancel_workflow_chat_executions(workflow, run_id, conversation_id):
-    """Fence only this workflow run's children through the existing cancellation owner."""
-    import config
-    from functions_orchestration_bootstrap import read_owned_conversation
-    from functions_orchestration_recovery import fence_publication, request_cancellation
-    from functions_orchestration_runs import get_orchestration_run
+def build_workflow_alert_records_reader(workflow, settings):
+    """Return ``read(reference, field) -> values`` for a finished run's retained records.
 
-    user_id = workflow["user_id"]
+    Opening a result authorizes its producer and every source it was made from now. The records
+    are read whole: their count, digest and access are verified before any value is returned.
+    """
+    # Resolved only when a rule reads records, after application bootstrap.
+    from functions_orchestration_bootstrap import build_orchestration_services
 
-    def authorize():
-        conversation = read_owned_conversation(user_id, conversation_id)
-        if conversation.get("workflow_id") != workflow["id"]:
-            raise PermissionError("The workflow conversation is unavailable.")
-        return conversation
+    owner_id = workflow['user_id']
+    columns_read = {}
 
-    authorize()
-    selectors = config.cosmos_orchestration_runs_container.query_items(
-        query=(
-            "SELECT c.id FROM c WHERE c.user_id = @user_id "
-            "AND c.workflow_execution.workflow_id = @workflow_id "
-            "AND c.workflow_execution.workflow_run_id = @workflow_run_id"
-        ),
-        parameters=[
-            {"name": "@user_id", "value": user_id},
-            {"name": "@workflow_id", "value": workflow["id"]},
-            {"name": "@workflow_run_id", "value": run_id},
-        ],
-        partition_key=conversation_id,
-    )
-    for selector in selectors:
-        record = get_orchestration_run(selector["id"], user_id, conversation_id, strict=True)
-        binding = (record or {}).get("workflow_execution") or {}
-        if binding.get("workflow_id") != workflow["id"] or binding.get("workflow_run_id") != run_id:
-            raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
-        record = request_cancellation(record["id"], user_id, conversation_id, authorize)
-        fence_publication(record, config.cosmos_messages_container)
+    def read(reference, field):
+        if type(reference) is not ResultRef or reference.producer.user_id != owner_id:
+            raise PermissionError('The records do not belong to this workflow.')
+        key = (reference.manifest_sha256, reference.output_name, field)
+        if key not in columns_read:
+            conversation_id = reference.producer.conversation_id
+            with workflow_chat_identity(workflow, conversation_id):
+                results = build_orchestration_services(owner_id, conversation_id, settings=settings).results
+                with results.read_operation():
+                    reader = results.open_result(reference, require_current_sources=True)
+                    values = [record[field] for record in reader.iter_records()]
+            columns_read[key] = values
+        return columns_read[key]
+
+    return read
 
 
 def execute_workflow_chat_task(
@@ -298,23 +336,52 @@ def execute_workflow_chat_task(
             or record.get("workflow_execution") not in (binding, legacy_binding)
         ):
             raise WorkflowChatExecutionError("The saved chat execution does not match this task.")
-        deadline = clock() + 600
+        started, opened, waiting_for = clock(), None, None
         while True:
             runtime.authorize()
             check_cancelled()
-            if record.get("status") in {"completed", "failed", "cancelled"}:
+            if record.get("status") in _ENDED:
                 return workflow_chat_result(record, runtime.read_message(record.get("assistant_message_id")))
-            record = runtime.start(record) if not record.get("started_at") else runtime.advance(record)
-            if record.get("status") in {"completed", "failed", "cancelled"}:
+            if not record.get("started_at"):
+                record = runtime.start(record)
+            elif runtime.verdict(record).state == READY:
+                record = runtime.advance(record)
+            if record.get("status") in _ENDED:
                 continue
+            verdict = runtime.verdict(record)
+            if verdict.state == STUCK:
+                record = _stop_chat_run(runtime, record, verdict.code)
+                continue
+            waits_on, awaited = child_run_wait(record)
             if execution is not None:
-                execution.wait_for_output(f"task:{task_id}", [{
-                    "kind": "workflow_orchestration", "run_id": child_id,
-                    "workflow_run_id": run_id, "task_id": task_id,
-                }])
-            if clock() >= deadline:
-                raise WorkflowChatExecutionError("The task is still waiting for its required chat output.")
-            sleep(0.5)
+                try:
+                    execution.wait_for_output(f"task:{task_id}", [{
+                        "kind": "workflow_orchestration", "run_id": child_id,
+                        "workflow_run_id": run_id, "task_id": task_id,
+                    }], kind=KIND_CHILD_RUN, waits_on=waits_on, awaited=awaited)
+                except WorkflowWaitEnded:
+                    record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
+                    continue
+            # A run without saved checkpoints holds its worker while it waits, so it waits less long.
+            moment = clock()
+            if moment - started >= UNSAVED_WAIT_SECONDS:
+                record = _stop_chat_run(runtime, record, WAIT_LIMIT_CODE)
+                continue
+            if awaited != waiting_for:
+                # The looks start when the run starts to wait, not when it starts to work.
+                opened, waiting_for = moment, awaited
+            now = datetime.now(timezone.utc)
+            sleep(look_seconds(now - timedelta(seconds=moment - opened), now))
+            record = runtime.read(child_id) or record
+
+
+def _stop_chat_run(runtime, record, code):
+    """Close the task's chat run with why its wait ended, so nothing of it is left waiting."""
+    stopped = runtime.stop(record, code)
+    if stopped.get("status") not in _ENDED:
+        # Another worker still holds it. The task ends with the same cause.
+        raise WorkflowChatExecutionError(FAILURE_MESSAGES[code], code=code)
+    return stopped
 
 
 def _application_runtime(workflow, settings, conversation_id, run_id, check_cancelled):
@@ -345,7 +412,7 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
     )
     from functions_orchestration_services import composition_profiles
     from functions_appinsights import log_event
-    from functions_workflow_runtime import _authorize_execution
+    from functions_workflow_execution_access import _authorize_execution
     from functions_workflow_configuration import WORKFLOW_CAPABILITY_IDS
 
     user_id = workflow["user_id"]
@@ -411,6 +478,11 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
             # The schedule's zone, the one this run's turn records below.
             time_zone=(workflow.get("schedule") or {}).get("timezone"),
         )
+        # What the person saved for this task. The request above also carries the server's own lines and
+        # an earlier task's output, which are not the person's words (from 1.0.268).
+        context["person_words"] = {
+            "request": str(workflow.get("task_search_query") or workflow.get("task_prompt") or ""),
+        }
         if services.document_transform_candidate_reader is not None:
             references = services.document_transform_candidate_reader([item["document_id"] for item in candidates])
             context["document_transform_references"] = seeds["document_transform_references"] = references
@@ -489,4 +561,8 @@ def _application_runtime(workflow, settings, conversation_id, run_id, check_canc
         authorize, plan, read, create, start,
         lambda record: continue_workflow_orchestration_once(record, resources=resources, authorize=authorize),
         read_message,
+        lambda record: workflow_child_verdict(workflow, record),
+        lambda record, code: continue_workflow_orchestration_once(
+            record, resources=resources, authorize=authorize, stop_code=code,
+        ),
     )

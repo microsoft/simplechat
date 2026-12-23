@@ -18,6 +18,7 @@ import pytest
 
 from test_support.app_stubs import stubbed_config
 from test_support.orchestration_research import document_action_policy_module
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 SETTINGS = {
@@ -139,6 +140,7 @@ def test_normalized_plan_identifies_action_safely_with_server_owned_roles(module
         raw_plan(), 'conversation', 'actor', settings=SETTINGS,
         available_capability_ids=['action_invoke', 'compose'],
         actions=[{**ACTION, 'auth': {'api_key': 'PRIVATE_CONFIG'}, 'endpoint': 'PRIVATE_HOST'}],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert [step['role'] for step in plan['steps']] == ['gather', 'reason']
     assert plan['steps'][1]['depends_on'] == ['lookup']
@@ -154,6 +156,7 @@ def test_unoffered_actions_are_refused_rather_than_dropped(modules, actions, ref
         modules.schema.normalize_plan(
             raw_plan(ref), 'conversation', 'actor', settings=SETTINGS, actions=actions,
             available_capability_ids=['action_invoke', 'compose'],
+            workflow_step_preparers=workflow_step_preparers(),
         )
 
 
@@ -183,12 +186,16 @@ def test_planner_passes_both_action_and_agent_catalogs_to_validation(modules, mo
 
 
 def test_elicitation_retry_keeps_request_gates(modules, monkeypatch):
-    replies = iter([json.dumps({'kind': 'elicitation'}), json.dumps(raw_plan())])
-    supplied = []
+    # From 1.0.158 a plan that names a capability the request does not offer goes back to the
+    # planner like any other refusal. The gate holds on every call: the capability is never
+    # offered, the corrected plan is checked the same way, and the same plan again ends planning.
+    replies = iter([json.dumps({'kind': 'elicitation'}), json.dumps(raw_plan()), json.dumps(raw_plan())])
+    supplied, corrections = [], []
 
     def complete(_client, _deployment, messages, *args, **kwargs):
         assert kwargs['require_complete_response'] is True
         supplied.append(json.loads(messages[1]['content']))
+        corrections.append(messages[-1]['content'])
         return next(replies), None
 
     monkeypatch.setattr(modules.planner, 'resolve_planner_client', lambda settings: (None, 'planner'))
@@ -199,13 +206,19 @@ def test_elicitation_retry_keeps_request_gates(modules, monkeypatch):
 
     monkeypatch.setattr(modules.planner, 'normalize_elicitation', reject)
     context = modules.context.build_planner_context('Look up ticket 42.', actions=[ACTION])
-    with pytest.raises(modules.planner.PlannerError):
+    with pytest.raises(modules.planner.PlannerError) as caught:
         modules.planner.plan_request(
             'Look up ticket 42.', context, 'conversation', 'actor', settings=SETTINGS,
             request_context=bound(action_catalog=[]),
         )
-    assert len(supplied) == 2
+    assert caught.value.code == 'capability_unavailable'
+    assert len(supplied) == 3
     assert all('action_invoke' not in item['capability_availability']['available'] for item in supplied)
+    # The planner was told which capability it named and which the request offers.
+    assert '"capability_the_step_names": "action_invoke"' in corrections[2]
+    assert '"capabilities_this_request_offers"' in corrections[2] and 'action_invoke' not in (
+        corrections[2].split('"capabilities_this_request_offers": ', 1)[1].split(']', 1)[0]
+    )
 
 
 def test_done_frame_carries_tool_citations_and_artifacts_in_existing_channels():

@@ -62,6 +62,7 @@ APPROVED_KERNEL_SCOPE_HELPERS = {
     '_get_authenticated_history_user_id',
 }
 PERSONAL_CONVERSATION_ROUTE_FILES = {
+    'application/single_app/functions_personal_conversation_access.py',
     'application/single_app/route_backend_chats.py',
     'application/single_app/route_backend_conversations.py',
     'application/single_app/route_backend_documents.py',

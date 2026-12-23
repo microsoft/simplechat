@@ -13,11 +13,12 @@ later reattached consumer.
 
 import sys
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ROUTE_FILE = ROOT / "application" / "single_app" / "route_backend_chats.py"
+ROUTE_FILE = CHAT_SOURCES
 CONFIG_FILE = ROOT / "application" / "single_app" / "config.py"
 FIX_DOC_FILE = ROOT / "docs" / "explanation" / "fixes" / "v0.241.001" / "CHAT_STREAM_BACKGROUND_EXECUTION_FIX.md"
 

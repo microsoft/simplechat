@@ -34,6 +34,8 @@ Web Search lets chat ground a single message in current public results. Existing
 
 Only the user's current chat message is sent to the agent. Conversation history, workspace documents, attached file contents, and system prompts are never included in the outbound query. Decide your rollout policy on that basis, and use the notice settings below if you want users reminded of it in the composer.
 
+When the search provider is busy or failing, chat waits it out by the same rule it uses for every outside service (from 1.0.162): the wait the provider asks for, or a minute for a request limit, for up to three minutes across a turn's searches. The user sees a progress note before each wait and can stop it. If the search still fails, the reply says why, for example "The web search service is busy right now. Try again in a minute." The provider's own error text is never shown or passed to the model.
+
 For Foundry, an agent ID is required. For Web IQ, configure an API key or an app-only Entra service principal bound to the Web IQ portal AppID. The AppID is distinct from the Entra client ID and is used only with Entra authentication. The service endpoint is fixed at `https://api.microsoft.ai/v3`. Billing-resource deployment alone does not finish portal onboarding.
 
 Web IQ can additionally discover News, Images, and Videos. These types default off and are not called for every search. News supplies textual passages. Images and Videos can supply descriptions and source-page citations in **Text-only** mode, or selected answer previews in **With media** mode. These controls do not affect uploaded or generated images. Captions and video summaries are provider metadata, not proof that SimpleChat viewed or transcribed the media; discovery also grants no reuse rights.
@@ -142,6 +144,8 @@ Both settings are edited in the V2 admin settings, in the **Search result cache*
 ## Document Extraction {#extraction}
 
 ### Content screening before publication
+
+> **Withheld from 1.0:** Content Screening is not part of the 1.0 release and does nothing in it. Upgrading to 1.0 released every document held for screening and emptied screening's data, and content review is not available. This section describes the capability for when it returns.
 
 When [Content Screening]({{ '/admin/security/#content-screening-section' | relative_url }}) is enabled, extracted pages, text, and native table data are staged privately before they become usable knowledge. The required policy applies to the complete document, not just the first batch of chunks.
 
@@ -372,12 +376,59 @@ first and the capabilities follow:
 
 - **Audio file upload and transcription** transcribes and indexes uploaded recordings, so
   meetings, interviews and lectures become searchable.
-- **Voice input** lets users record up to 90 seconds in the chat box instead of typing.
+- **Voice input** lets users dictate in the chat box, Ask AI and text fields. Words appear
+  as they speak and stay editable while they talk.
 - **Voice responses** adds a speaker button to each message that reads the response aloud.
 
 Configure the Speech resource once and turn on whichever of the three you need. Key
 authentication needs only the key; managed identity needs the resource id, which can be
 built from the subscription, resource group and resource name rather than typed by hand.
+
+Voice input is live: the browser streams the microphone to SimpleChat over a WebSocket, and
+SimpleChat recognizes it with the Speech resource configured here, using the same key or
+managed identity as everything else. The browser never connects to the Speech resource, so
+live dictation works when Speech is reachable only on a private network.
+
+Live dictation needs no App Service setting: App Service on Linux always accepts WebSockets. If
+SimpleChat is behind Application Gateway, Front Door or API Management, allow WebSockets there:
+API Management needs a WebSocket API, and Application Gateway supports WebSockets by default.
+Where they can't connect, voice input records and uploads each clip instead, and words appear
+after each pause.
+
+To check, select **Test live dictation** in the Voice section. It opens a WebSocket from your
+browser to SimpleChat the way users' dictation does, so a gateway in front of SimpleChat is part
+of the test, and reports one of:
+
+- **Connected**: live dictation is available.
+- **Blocked**: the WebSocket was refused or never opened, so voice input records and uploads.
+  The result lists the steps above; fix them and select **Test again**.
+- **Not configured**: voice input is off or there is no Speech endpoint. The test uses saved
+  settings, so save first.
+
+Live sessions last at most three minutes, and a user can run two at once. They don't tie up
+request threads: each worker process runs all of its sessions on one thread, up to 64 per
+process (128 per instance with the default two workers). Set
+`SIMPLECHAT_LIVE_DICTATION_MAX_SESSIONS` to change the per-process limit. A user over a limit
+records and uploads instead.
+
+#### Choose the speech models
+
+By default, replies are read and dictation is transcribed by the Speech resource above. You can
+choose other models from [AI Connections]({{ '/guides/configure-ai-connections/#spoken-replies-and-dictation' | relative_url }})
+instead, each independently:
+
+- **Spoken replies model**: a MAI voice on an Azure Speech connection, or a text-to-speech
+  deployment such as `gpt-4o-mini-tts` on an Azure OpenAI or Foundry connection. MAI voices
+  keep the HD and SD choice (HD reads with MAI-Voice 2.1, SD with its Flash model); an OpenAI
+  voice has one quality, so users see no HD or SD choice.
+- **Dictation transcription model**: MAI-Transcribe on an Azure Speech connection, or a
+  transcription deployment such as `gpt-4o-transcribe`. Live dictation runs only on the Speech
+  resource above, so with a model chosen here voice input records and uploads each clip to that
+  model. **Test live dictation** reports this.
+
+Leave either on **Azure Speech settings above** to keep the Speech resource. SimpleChat makes
+every call, so the browser still talks only to SimpleChat. Audio file transcription keeps using
+the Speech resource above.
 
 How many audio formats can be accepted depends on whether FFmpeg is present in the
 deployment. The tab reports what the current runtime supports; without FFmpeg, only formats
@@ -403,7 +454,7 @@ resource, so it lives with the other notification settings under
 | ARM API Version | Default for : | Not specified in defaults | `video_indexer_arm_api_version` |
 | Timeout (seconds) | Defines a capacity or timing boundary that keeps the feature inside supported limits. | 600 | `video_index_timeout` |
 | Enable Audio File Upload & Processing | Allows users to upload audio files for transcription through the configured Speech service. | Off | `enable_audio_file_support`; capability toggle |
-| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and sends captured speech to the configured Speech service. | Off | `enable_speech_to_text_input`; capability toggle |
+| Enable Voice Input (Speech-to-Text) | Shows voice input controls in chat and text fields. Dictation is live when a WebSocket can reach SimpleChat and records and uploads otherwise. | Off | `enable_speech_to_text_input`; capability toggle |
 | Enable Voice Responses (Text-to-Speech) | Allows voice responses from chat output through the configured Speech service. | Off | `enable_text_to_speech`; capability toggle |
 | Endpoint | Use the resource-specific custom-domain endpoint when selecting Managed Identity. | Empty | `speech_service_endpoint` |
 | Location | Required for speech recognition locale defaults and for text-to-speech when using Managed Identity. | Empty | `speech_service_location` |
@@ -414,6 +465,8 @@ resource, so it lives with the other notification settings under
 | Locale | Defines behavior for the related admin workflow; verify the affected feature after saving. | en-US | `speech_service_locale` |
 | Authentication Type | Chooses whether SimpleChat authenticates to this service with a key, managed identity, or another supported method. | key | `speech_service_authentication_type` |
 | API Key | Provides the secret credential used when the selected authentication mode requires one. | Empty | `speech_service_key` |
+| Spoken replies model | Reads replies aloud with a model from AI Connections instead of the Speech settings. Saves immediately. | Azure Speech settings | `text_to_speech_model_selection`; new interface only |
+| Dictation transcription model | Transcribes recorded dictation with a model from AI Connections instead of the Speech settings; live dictation is not used while one is chosen. Saves immediately. | Azure Speech settings | `transcription_model_selection`; new interface only |
 
 ## File Sync {#file-sync}
 
@@ -523,6 +576,7 @@ are stored in Key Vault; otherwise they are stored with the source itself.
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | A synced file is not searchable | The source ran but extraction or indexing failed later. | Check sync state, extraction settings, and Azure AI Search before rerunning. |
+| A reply ends with "Web search returned no results for this reply. The web search service is busy right now." | The search provider stayed over its request limit through the turn's three minutes of waits. | Retry the message after a minute. If it recurs, raise the Foundry agent's model deployment quota or spread heavy search use over time. |
 | A repeated question still returns the old sources after a change made directly in Azure AI Search | The search result cache is reusing results from before the change, which it cannot detect. | Wait for the cache lifetime to pass. To check the change sooner, rephrase the question, because different wording is a separate cache entry. |
 
 ## Related

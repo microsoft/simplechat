@@ -1,7 +1,7 @@
 # group_workspace.py
 """
 Closed HTTP fixtures for the real V2 group workspace shell.
-Version: 0.261.310
+Version: 1.0.304
 Implemented in: 0.261.127
 Members section in the group context (M7B): 0.261.155
 File source credential identifiers modelled as `_prepare_auth_payload` stores them: 0.261.156
@@ -145,7 +145,9 @@ def _file_sync_rules():
         "re": re, "json": json, "hashlib": hashlib, "quote": quote,
         "Any": Any, "Dict": Dict, "List": List, "Optional": Optional,
     }
-    _app_functions("functions_documents.py", {"normalize_tag", "validate_tags"}, namespace)
+    # normalize_tag lives below functions_documents (import layering part C).
+    _app_functions("functions_document_tag_filters.py", {"normalize_tag"}, namespace)
+    _app_functions("functions_documents.py", {"validate_tags"}, namespace)
     _app_functions("functions_file_sync.py", {
         "parse_file_sync_list", "_normalize_text", "_normalize_selected_path", "_normalize_selected_paths",
         "_normalize_patterns", "_normalize_extensions", "_safe_tag_from_text", "_normalize_tags",

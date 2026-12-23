@@ -3,6 +3,7 @@
 UI coverage for v2 direct Image mode reference-image generation.
 Version: 0.261.368
 Implemented in: 0.261.192
+Updated for the current composer (Documents gated on documents_available): 1.0.336
 
 This test ensures reference uploads, "Use as reference", sent thumbnails, and capability
 gating are wired through the real v2 composer and message list.
@@ -23,7 +24,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -52,11 +53,7 @@ class ImageReferenceApi:
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path == "/api/action-credentials/pending":
-            route.fulfill(json={"requests": []})
+        if answer_background_poll(route):
             return
         self.requests.append({"method": request.method, "path": path})
         if request.method == "POST" and path == "/upload":
@@ -145,6 +142,8 @@ def mount_prompt_experience(page, capability=None, messages=None):
                 branding: { app_title: 'SimpleChat' },
                 features: {
                     enable_user_workspace: true,
+                    // Documents is offered only when the deployment reports it ready.
+                    documents_available: true,
                     enable_chat_file_uploads: true,
                     enable_image_generation: true,
                 },

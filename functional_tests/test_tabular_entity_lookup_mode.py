@@ -18,6 +18,7 @@ import os
 import sys
 from types import SimpleNamespace
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.module_imports import load_module_imports  # noqa: E402
 
 
@@ -25,7 +26,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(ROOT_DIR)
 sys.path.append(os.path.join(ROOT_DIR, 'application', 'single_app'))
 
-ROUTE_FILE = os.path.join(ROOT_DIR, 'application', 'single_app', 'route_backend_chats.py')
+ROUTE_FILE = CHAT_SOURCES
 TARGET_FUNCTIONS = {
     'is_tabular_schema_summary_question',
     'is_tabular_entity_lookup_question',
@@ -49,7 +50,7 @@ TARGET_FUNCTIONS = {
 
 def load_tabular_route_helpers():
     """Load selected helpers from the chat route source."""
-    with open(ROUTE_FILE, 'r', encoding='utf-8') as file_handle:
+    with ROUTE_FILE.open('r', encoding='utf-8') as file_handle:
         route_content = file_handle.read()
 
     parsed = ast.parse(route_content, filename=ROUTE_FILE)
@@ -69,7 +70,7 @@ def load_tabular_route_helpers():
         're': __import__('re'),
     }
     # Module-level names the copied helpers read (imports and constants).
-    load_module_imports('route_backend_chats.py', selected_nodes, namespace, assignments=True)
+    load_module_imports(CHAT_SOURCES, selected_nodes, namespace, assignments=True)
     exec(compile(module, ROUTE_FILE, 'exec'), namespace)
     return namespace, route_content
 
@@ -326,8 +327,8 @@ def test_entity_lookup_missing_sheet_feedback_generates_concrete_examples():
     print('🔍 Testing concrete call example generation for entity-lookup retry...')
 
     try:
-        route_src = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app', 'route_backend_chats.py')
-        with open(route_src, encoding='utf-8') as fh:
+        route_src = CHAT_SOURCES
+        with route_src.open(encoding='utf-8') as fh:
             route_content = fh.read()
 
         # Simulate the missing_sheet_feedback generation logic extracted from build_system_prompt

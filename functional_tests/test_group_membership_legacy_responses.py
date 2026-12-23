@@ -310,7 +310,7 @@ def test_classic_leave(env):
         "description": "Member max.member@example.test left group Team",
     }]
     assert [(message, level) for message, level, _extra in env.logs] == [
-        ("Group member deleted: Max Member (max.member@example.test) removed from Team", 20),
+        ("Group member deleted", 20),
     ]
 
 

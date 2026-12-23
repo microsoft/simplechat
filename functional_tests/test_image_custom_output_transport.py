@@ -26,7 +26,7 @@ sys.path.insert(0, str(APP_ROOT))
 
 # Runtime imports use the repository's existing service-isolation seam.
 from test_support.app_stubs import import_app_module  # noqa: E402
-import functions_image_edit as image_edit  # noqa: E402
+import functions_image_edit_capability as image_edit_capability  # noqa: E402
 
 
 generation = import_app_module("functions_image_generation")
@@ -115,7 +115,7 @@ class CustomImageOutputTransportTests(unittest.TestCase):
         self.assertNotIn("169.254", str(raised.exception))
 
     def test_download_is_bounded_before_decoding_pixels(self):
-        with patch.object(image_edit, "MAX_SOURCE_IMAGE_BYTES", 32):
+        with patch.object(image_edit_capability, "MAX_SOURCE_IMAGE_BYTES", 32):
             with self.assertRaises(generation.ImageGenerationError) as raised:
                 generation.resolve_generated_image_bytes(
                     "https://output.example.test/image.png", settings=custom_settings(),
