@@ -72,7 +72,7 @@ required calculations, and complete-only transformations keep their stricter rul
 | Maximum Answer Corrections | Bound the shared format, visual and completeness repair allowance per composition. | 2 | `chat_orchestration_completeness_max_corrections`; 0-5, zero means check-only. |
 
 Since **1.0.201** the answer is always checked claim by claim
-([the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md)). The
+([the claim check](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/ORCHESTRATION_CLAIM_CHECK.md)). The
 **Check Answers Claim By Claim** switch was removed with the check its off position
 chose, which checked the whole answer in one call; a saved value is dropped when the
 settings load.

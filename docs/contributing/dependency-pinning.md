@@ -32,7 +32,7 @@ resolves current packages and writes the same record into the lock. The audit
 skips only the age rule for these entries; digest, URL and checksum checks still
 apply. Drop the record at the next ordinary refresh, once the release is 14 days
 old. See the
-[WinterChimes fix](../explanation/fixes/WINTERCHIMES_AZURE_LINUX_IMAGE_REFRESH_FIX.md)
+[WinterChimes fix](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/WINTERCHIMES_AZURE_LINUX_IMAGE_REFRESH_FIX.md)
 for the first use.
 
 Only SimpleChat's own application image in its Azure Container Registry may
@@ -127,7 +127,7 @@ the audit and both image builds, and opens a pull request against Development.
 It never moves a newer pin back, and it removes a `security_exception` once the
 release is 14 days old. Preview it with
 `python scripts/refresh_azurelinux_base_images.py --dry-run`; see
-[Azure Linux Base Image Refresh](../explanation/features/AZURE_LINUX_BASE_IMAGE_REFRESH.md).
+[Azure Linux Base Image Refresh](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/AZURE_LINUX_BASE_IMAGE_REFRESH.md).
 
 The devcontainer base and Databricks customization use Ubuntu/Debian snapshots
 at `20261104T000000Z`. Only expired snapshot `Valid-Until` checks are disabled;

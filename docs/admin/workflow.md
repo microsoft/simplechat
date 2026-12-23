@@ -47,7 +47,7 @@ asks the task's evidence about each claim. A finding goes back to the task's own
 which writes the answer again from the task's instruction, its evidence and the findings.
 Before 1.0.201 the whole answer was checked in one model call and rewritten from the
 requirements it missed. The claim check makes more model calls for each checked answer;
-see [the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md).
+see [the claim check](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/ORCHESTRATION_CLAIM_CHECK.md).
 
 Each correction is checked again. Since **1.0.273**, when the allowance is spent and findings
 are left, the answer is delivered and the run completes, with a note below the answer that states
