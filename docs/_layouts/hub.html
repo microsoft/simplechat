@@ -1,0 +1,71 @@
+---
+layout: wide
+---
+{%- comment -%}
+hub.html: a section's landing page. Set `nav_section: <id>` in the page's front
+matter. The page lists the section's groups and links from _data/nav/<id>.yml,
+so a page added to the navigation shows up here too, with the description from
+that page's front matter. The page body follows the groups, or comes first when
+the page sets `body_first: true`.
+{%- endcomment -%}
+{%- assign hub_section = site.data.nav_sections | where: 'id', page.nav_section | first -%}
+{%- assign hub_nav = site.data.nav[page.nav_section] -%}
+{%- assign hub_body = content | strip -%}
+
+<div class="docs-hub">
+    <nav class="docs-crumbs" aria-label="Breadcrumb">
+        <a href="{{ '/' | relative_url }}">Docs</a>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+        <span aria-current="page">{{ hub_section.title }}</span>
+    </nav>
+
+    <header class="docs-hub-head">
+        <h1>{{ page.title }}</h1>
+        <p class="docs-lede">{{ page.description | default: hub_section.summary }}</p>
+    </header>
+
+    {% include page-videos.html %}
+
+    {%- if page.body_first -%}
+    {%- if hub_body != '' -%}
+    <div class="docs-hub-body{% if page.wide_body %} docs-hub-body--wide{% endif %}">
+        <article class="docs-prose">
+            {{ content }}
+            {% include page-faq.html %}
+        </article>
+    </div>
+    {%- endif -%}
+    {%- endif -%}
+
+    <div class="docs-hub-groups{% if hub_nav.groups.size == 1 %} docs-hub-groups--single{% endif %}">
+        {%- for group in hub_nav.groups -%}
+        <section class="docs-hub-group" aria-labelledby="hub-{{ group.title | slugify }}">
+            <h2 id="hub-{{ group.title | slugify }}">{{ group.title }}</h2>
+            {%- if group.summary -%}<p>{{ group.summary }}</p>{%- endif -%}
+            <ul>
+                {%- for link in group.links -%}
+                    {%- unless link.url == page.url -%}
+                    {%- assign link_page = site.pages | where: 'url', link.url | first -%}
+                    {%- assign link_text = link.summary | default: link_page.description -%}
+                    <li>
+                        <a href="{{ link.url | relative_url }}">{{ link.title }}</a>
+                        {%- if link_text -%}<span class="docs-hub-desc">{{ link_text | strip_html | replace: 'Simple Chat', 'SimpleChat' }}</span>{%- endif -%}
+                    </li>
+                    {%- endunless -%}
+                {%- endfor -%}
+            </ul>
+        </section>
+        {%- endfor -%}
+    </div>
+
+    {%- unless page.body_first -%}
+    {%- if hub_body != '' -%}
+    <div class="docs-hub-body{% if page.wide_body %} docs-hub-body--wide{% endif %}">
+        <article class="docs-prose">
+            {{ content }}
+            {% include page-faq.html %}
+        </article>
+    </div>
+    {%- endif -%}
+    {%- endunless -%}
+</div>

@@ -7,9 +7,6 @@ audience: admin
 admin_tab: scale
 ---
 
-
-# Scale settings
-
 ## What this group controls
 
 Scale covers the services that keep SimpleChat fast and affordable as usage grows: Redis, the
@@ -29,8 +26,6 @@ keeps falling back to source queries, or a database pinned at its maximum RU/s a
 before users report them.
 
 {% include media.html src="admin-settings/scale.png" alt="Screenshot of the Scale group in Admin Settings." title="Scale settings" %}
-
-{% include media.html type="video" title="Scale settings walkthrough" poster="video-posters/admin-scale.png" capture="Recording planned. Walk through each tab in the Scale group and explain when to change each setting." %}
 
 ## Before you change anything
 

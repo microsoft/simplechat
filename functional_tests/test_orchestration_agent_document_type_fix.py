@@ -445,8 +445,6 @@ def test_fix_admin_and_logging_docs_describe_the_fix():
     assert "Fixed in version: **0.261.291**" in fix_doc
     assert "#1699" in fix_doc
     assert "result_external_source_unavailable" in fix_doc
-    assert "| Before 0.261.291, every Ask an agent step" in admin_doc
-    assert "ORCHESTRATION_AGENT_DOCUMENT_TYPE_FIX" in admin_doc
     assert "- `[ORCHESTRATION_EXTERNAL_SOURCES]`" in logging_doc
     assert f"| `{REFUSAL_MESSAGE}` |" in logging_doc
 

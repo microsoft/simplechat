@@ -1,0 +1,15 @@
+{%- comment -%}
+architecture-figure.html: the system diagram with its legend. The Architecture
+page names it as its lead_figure. main.js scales the diagram to fit the figure.
+{%- endcomment -%}
+<figure class="docs-diagram">
+    <div class="docs-diagram-scroll" data-docs-diagram-fit="true">
+        {% include arch-diagram.html %}
+    </div>
+    <figcaption class="docs-legend">
+        <span><i class="docs-sw" aria-hidden="true"></i>Needed to run SimpleChat</span>
+        <span><i class="docs-sw docs-sw--opt" aria-hidden="true"></i>Optional, used when its capability is on</span>
+        <span><i class="docs-sw-step" aria-hidden="true">1</i>Steps of an answer that cites your documents, described below</span>
+        <span class="docs-legend-note">A logical view. The network layout is in <a href="{{ '/guides/enterprise-networking/' | relative_url }}">Enterprise networking</a>.</span>
+    </figcaption>
+</figure>
