@@ -403,6 +403,8 @@ def check_control_center_auto_refresh_once():
                 'failed_users': result.get('failed_users', 0) if result else 0,
                 'refreshed_groups': result.get('refreshed_groups', 0) if result else 0,
                 'failed_groups': result.get('failed_groups', 0) if result else 0,
+                'refreshed_public_workspaces': result.get('refreshed_public_workspaces', 0) if result else 0,
+                'failed_public_workspaces': result.get('failed_public_workspaces', 0) if result else 0,
             },
             level=logging.INFO,
         )

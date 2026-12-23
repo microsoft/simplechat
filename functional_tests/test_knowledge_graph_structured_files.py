@@ -2,8 +2,8 @@
 # test_knowledge_graph_structured_files.py
 """
 Functional test for JSON, XML and YAML files read as records in the knowledge graph.
-Version: 1.0.444
-Implemented in: 1.0.444
+Version: 1.0.451
+Implemented in: 1.0.451
 
 This test ensures that the arrays, repeated elements and nested objects of a stored JSON, XML or
 YAML file become tables and columns, that the model is asked what the columns hold and reads only

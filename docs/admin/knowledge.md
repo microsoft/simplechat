@@ -614,7 +614,11 @@ Three choices have to agree before a workspace has a graph:
    both in the new interface.
 
 If you stop allowing a workspace, its owner's choice is kept but has no effect until you
-allow it again.
+allow it again. Its files stop showing a graph status. The stored graph is kept too.
+
+When a graph cannot be built, the workspace's **Knowledge graph** page and its details in
+Control Center say why and when it is tried
+again. After you correct what the message names, select **Build again** in either place.
 
 Searching a graph needs its own search index. It is created and updated with the other
 indexes, under [Azure AI Search](#azure-ai-search-section), while the knowledge graph is on.

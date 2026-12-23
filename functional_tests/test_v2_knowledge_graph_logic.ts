@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { GraphStatusBadge } from '../application/v2_ui/src/components/documents/documentPresentation';
 import {
     DOCUMENT_GRAPH_STATUSES, KNOWLEDGE_GRAPH_NODE_KINDS, createKnowledgeGraphClient, documentGraphStatusView,
-    knowledgeGraphSourceSummary, readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNode, readKnowledgeGraphNodeDetail,
+    knowledgeGraphProgress, knowledgeGraphSourceSummary, readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNode, readKnowledgeGraphNodeDetail,
     readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
     isDocumentGraphStatusMoving, isKnowledgeGraphWorking, type KnowledgeGraphNeighborhood, type KnowledgeGraphNode,
 } from '../application/v2_ui/src/lib/knowledgeGraph';
@@ -92,6 +92,35 @@ check('page size is held to the server limit', async () => {
     assert.match(await requested(EMPTY_PAGE, () => createKnowledgeGraphClient(SCOPE).nodes({ pageSize: 5000 })), /page_size=200$/);
 });
 
+// --- Progress ---
+
+check('progress counts the files that were read, then the steps of the build', () => {
+    const reading = (documents: number[], other: number[] | null) => knowledgeGraphProgress({
+        building_version: null, build: null, reading: {
+            documents: { total: documents[0], completed: documents[1], failed: documents[2] },
+            other: other && { total: other[0], completed: other[1], failed: other[2] },
+        },
+    });
+    assert.deepEqual(reading([40, 11, 1], null), { label: 'Reading files', detail: 'Reading files: 12 of 40 read, 1 failed.', percent: 30 });
+    assert.deepEqual(reading([4, 0, 0], [6, 5, 0]), {
+        label: 'Reading files and conversations', detail: 'Reading files and conversations: 5 of 10 read.', percent: 50,
+    });
+    assert.equal(reading([4, 0, 0], null)!.percent, 0, 'It starts at nothing, not at everything.');
+    const files = { total_documents: 4, completed_documents: 4, failed_documents: 0 };
+    const building = (phase: string | null, number: number | null, completed: number | null = null, total: number | null = null) =>
+        knowledgeGraphProgress({
+            building_version: 5, reading: null,
+            build: { ...files, phase, phase_number: number, phase_count: number && 5, phase_completed: completed, phase_total: total },
+        })!;
+    assert.equal(building(null, null).percent, 0);
+    assert.deepEqual(building('writing', 3, 500, 1000), {
+        label: 'Building version 5', detail: 'Building version 5: storing the graph, step 3 of 5, 500 of 1,000.', percent: 50,
+    });
+    assert.equal(building('a_later_step', 4).detail, 'Building version 5: step 4 of 5.');
+    assert.equal(building('publishing', 5).percent, 80, 'It is not done before it is published.');
+    assert.equal(knowledgeGraphProgress({ building_version: null, build: null, reading: null }), null);
+});
+
 // --- Validators ---
 
 check('a graph that is not turned on is a status, not an error', () => {
@@ -122,6 +151,11 @@ check('malformed envelopes are refused rather than read as empty', () => {
         ['status negative count', () => readKnowledgeGraphStatus({ ...good.status, node_count: -1 })],
         ['status version zero', () => readKnowledgeGraphStatus({ ...good.status, published_version: 0 })],
         ['status bad build', () => readKnowledgeGraphStatus({ ...good.status, build: { total_documents: 'x' } })],
+        ['status bad build step', () => readKnowledgeGraphStatus({ ...good.status, build: {
+            total_documents: 1, completed_documents: 1, failed_documents: 0, phase_number: 'x',
+        } })],
+        ['status bad reading', () => readKnowledgeGraphStatus({ ...good.status, reading: { documents: { total: 1 }, other: null } })],
+        ['status failure without a code', () => readKnowledgeGraphStatus({ ...good.status, failure: { message: 'x' } })],
         ['status unknown source', () => readKnowledgeGraphStatus({ ...good.status, sources: [{ source_type: 'planet', count: 1 }] })],
         ['schema types not a list', () => readKnowledgeGraphSchema({ ...good.schema, entity_types: {} })],
         ['schema unknown origin', () => readKnowledgeGraphSchema({ ...good.schema, origin: 'guessed' })],
