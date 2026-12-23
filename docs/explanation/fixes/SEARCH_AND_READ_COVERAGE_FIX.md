@@ -1,7 +1,7 @@
 # What Was Searched Is Recorded, and "Nothing Found" Needs a Search
 
-Version: 1.0.397
-Fixed in: 1.0.397
+Version: 1.0.405
+Fixed in: 1.0.405
 
 ## Issue
 
@@ -100,7 +100,9 @@ and that record said `arg_0`, so a corrected call was still listed as failed.
 
 A workflow task counts its failed calls once, where each call's result is known: when its result is
 built. The references saved with the result hold no call's result. Counting them again failed a
-task whose refused call had been corrected.
+task whose refused call had been corrected. A call is known there by its plugin and function. Before,
+its display label was compared too, and that can name the call's file, title or person, so a refused
+upload and its correction were taken for two different functions.
 
 ### What a model reads
 
@@ -268,6 +270,11 @@ correct calls of the real MCP plugin, in an action step and through the kernel a
   has no search step, so "No updates were found." is not a finding: there is no record to read.
 - An operation is known by the name the call gives. A refused call corrected under another spelling
   of the same operation is still counted as not done.
+- The OpenAPI plugin raises an error for an operation it does not have, where the MCP plugin returns a
+  typed refusal. In an action step the error ends the step. In an agent's or a workflow task's calls,
+  only the same call made again corrects it.
+- A call's record names its plugin type and function, not which action it was. Two actions of the same
+  type are not told apart when a later call is compared with a failed one.
 - A refused name does not say what the call would have done. When the only later call through the same
   function is a read, the refused call counts as made good, and a change it was to make is not named
   as not done.

@@ -927,7 +927,7 @@ def plugin_function_logger(plugin_name: str):
             """The call's arguments by the function's own parameter names, however they were given.
 
             A record names its arguments the same way for a call through the kernel and for one a
-            plugin makes of its own function (from 1.0.397). Before, a positional argument was
+            plugin makes of its own function (from 1.0.405). Before, a positional argument was
             ``arg_0``, so the record of an MCP tool's own function did not say which tool it ran.
             Only what no parameter names keeps its position.
             """

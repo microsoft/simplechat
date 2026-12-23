@@ -1,7 +1,7 @@
 # test_v2_stream_citation_delivery.py
 """
 UI regressions for live tool/web evidence and recorded tool outcomes.
-Version: 1.0.397
+Version: 1.0.405
 Implemented in: 0.261.365
 Word comment inspection fixed in: 0.261.422
 Stream timing integration covered in: 0.261.472

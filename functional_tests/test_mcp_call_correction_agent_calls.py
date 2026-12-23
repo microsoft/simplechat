@@ -2,8 +2,8 @@
 # test_mcp_call_correction_agent_calls.py
 """
 Functional test for an agent whose MCP tool call was refused and then corrected.
-Version: 1.0.397
-Implemented in: 1.0.397
+Version: 1.0.405
+Implemented in: 1.0.405
 
 This test ensures that, with the real MCP plugin, a call refused for the tool it named is made good
 by the corrected call, that a call refused for its arguments is made good only by the same tool,
@@ -11,11 +11,13 @@ and that the record of a call names the tool whichever way the call was made.
 """
 
 import asyncio
+import importlib
 import os
 import sys
 
 import pytest
 from semantic_kernel import Kernel
+from semantic_kernel.exceptions import KernelInvokeException
 from semantic_kernel.functions import KernelArguments
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -27,11 +29,11 @@ from test_support.mcp_tickets import CLOSED, MANIFEST, UNCHECKED, connected  # n
 # The agent step and a workflow's task, through the kernel -------------------------------
 
 
-def _through_the_kernel(app, monkeypatch, *calls, manifest=MANIFEST):  # noqa: F811
+def _through_the_kernel(app, monkeypatch, *calls, manifest=MANIFEST, plugin=None):  # noqa: F811
     """Make each call as a chat agent does, and return the records every route reads."""
     monkeypatch.setattr(app.logger, "get_current_user_id", lambda: "owner")
     kernel = Kernel()
-    kernel.add_plugin(app.McpPlugin(manifest).get_kernel_plugin("tickets"))
+    kernel.add_plugin((plugin or app.McpPlugin(manifest)).get_kernel_plugin("tickets"))
     budget = app.DelegationBudget()
     frame = app.AgentExecutionFrame(
         identity=app.ExecutionIdentity(user_id="owner", conversation_id="conversation-1"), caller={}, budget=budget,
@@ -39,7 +41,12 @@ def _through_the_kernel(app, monkeypatch, *calls, manifest=MANIFEST):  # noqa: F
 
     async def make():
         for function, arguments in calls:
-            await kernel.invoke(plugin_name="tickets", function_name=function, arguments=KernelArguments(**arguments))
+            try:
+                await kernel.invoke(
+                    plugin_name="tickets", function_name=function, arguments=KernelArguments(**arguments),
+                )
+            except KernelInvokeException:
+                pass  # The model is told the call failed, and goes on.
 
     with app.agent_execution(frame):
         asyncio.run(make())
@@ -80,6 +87,24 @@ def test_a_refused_tool_name_is_corrected_on_the_agent_and_workflow_routes(app, 
         manifest=UNCHECKED,
     )
     assert _left(app, invocations, root_id) == ([], 0)
+
+
+def test_an_unknown_openapi_operation_is_an_error_and_not_a_refusal(app, monkeypatch):  # noqa: F811
+    """The OpenAPI plugin raises for an operation it does not have. Its record holds no result, so nothing
+    says the call did nothing, and only the same call made again corrects it, as before 1.0.405."""
+    openapi = importlib.import_module("semantic_kernel_plugins.openapi_plugin")
+    monkeypatch.setattr(openapi.OpenApiPlugin, "_call_api_operation", lambda *args, **kwargs: {"id": 7})
+    plugin = openapi.OpenApiPlugin(base_url="https://tickets.example.test", openapi_spec_content={
+        "openapi": "3.0.0", "info": {"title": "Tickets", "version": "1"},
+        "paths": {"/ticket": {"get": {"operationId": "readTicket", "responses": {}}}},
+    })
+    invocations, root_id = _through_the_kernel(
+        app, monkeypatch, ("call_operation", {"operation_id": "fetchInvoice", "kwargs": {}}),
+        ("call_operation", {"operation_id": "readTicket", "kwargs": {}}), plugin=plugin,
+    )
+    assert [(call.success, call.result) for call in invocations] == [(False, None), (True, {"id": 7})]
+    left, count = _left(app, invocations, root_id)
+    assert (len(left), count) == (1, 1) and not left[0]["refused"] and not left[0]["name_refused"]
 
 
 def test_only_the_refusal_of_the_name_itself_is_corrected_by_any_call(app):  # noqa: F811

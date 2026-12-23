@@ -28,7 +28,7 @@ agent step, a chat agent and a saved workflow read the logger's flag, so the sam
 Log Analytics error was a failed call in one route and an answer in the other three. The logger
 now sets that flag from ``call_outcome``, so every route reads one rule.
 
-From 1.0.397 the module also owns the record of what each search and call covered
+From 1.0.405 the module also owns the record of what each search and call covered
 (``request_record``), which results count as read for an answer (``answer_reads``) and the lines a
 person reads about them (``coverage_lines``). An outcome is still only what its producer states:
 ``returned_count`` counts a result that is a list, and never changes what the call came to.
@@ -51,7 +51,7 @@ NOT_FOUND_HTTP_STATUSES = frozenset({404, 410})
 
 # The words a person reads for each outcome, in an exported conversation (from 1.0.330). The
 # browser's are in ``static/js/tool-call-outcome.js`` and V2's ``lib/toolCallOutcome.ts``. From
-# 1.0.397 ``not_found`` says what was done, not that nothing is there: it was "Nothing found".
+# 1.0.405 ``not_found`` says what was done, not that nothing is there: it was "Nothing found".
 CALL_OUTCOME_LABELS = {
     CALL_RETURNED: 'Tool call succeeded',
     CALL_NOT_FOUND: 'Searched: nothing returned',
@@ -182,7 +182,7 @@ _OPERATION_ARGUMENTS = {'call_operation': 'operation_id', 'call_tool': 'tool_nam
 
 
 def called_operation(function, arguments):
-    """What a call ran, as its function and the operation it names (from 1.0.397).
+    """What a call ran, as its function and the operation it names (from 1.0.405).
 
     The operation is ``None`` for a function that is its own operation. The whole is ``None`` when
     the function can run any operation and the arguments do not say which. The name is compared as
@@ -198,7 +198,7 @@ def called_operation(function, arguments):
 
 
 def refused_operation_name(function, value):
-    """Whether a call was refused for the operation it named, so it ran none (from 1.0.397).
+    """Whether a call was refused for the operation it named, so it ran none (from 1.0.405).
 
     Read from the refusal's own ``argument`` (``functions_argument_refusal``): the name the call
     gave is not an operation of the action, or is not one it may run.
@@ -215,11 +215,11 @@ def made_good(records, position):
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made
-    good by the same call made again and answered, with data or with "not there" (from 1.0.397).
+    good by the same call made again and answered, with data or with "not there" (from 1.0.405).
     When it was refused for what it asked and so did nothing, it is also made good by a later call
     of the same operation that returned: that is the corrected request. The operation is the
     function, or for one that runs any operation of its action the one it was told to run
-    (``called_operation``; from 1.0.397). Before, a refused write was made good by any later call
+    (``called_operation``; from 1.0.405). Before, a refused write was made good by any later call
     through the same function. That still holds for a call refused for the operation it named
     (``name_refused``, see ``refused_operation_name``): it ran none, so its corrected request
     names another, and the refusal does not say which. A record whose ``arguments`` are not an object states ``called``
@@ -251,7 +251,7 @@ def made_good(records, position):
 
 
 # --------------------------------------------------------------------------------------
-# What one search or call covered (from 1.0.397)
+# What one search or call covered (from 1.0.405)
 # --------------------------------------------------------------------------------------
 #
 # A result alone does not say what was asked for it. An empty web search, a search that was
@@ -264,7 +264,7 @@ def made_good(records, position):
 
 # Nothing was sent: the search is turned off, or there was nothing to send.
 CALL_NOT_ASKED = 'not_asked'
-# A result with no record: made before 1.0.397, or by a step that is not one search or call. It
+# A result with no record: made before 1.0.405, or by a step that is not one search or call. It
 # is never read as unchecked.
 COVERAGE_NOT_RECORDED = 'not_recorded'
 COVERAGE_OUTCOMES = (CALL_RETURNED, CALL_NOT_FOUND, CALL_NOT_ASKED, CALL_FAILED)
@@ -333,7 +333,7 @@ def _bounded_request(request):
 def request_digest(request):
     """A digest of a request as it was sent, whole, so the same request is known again.
 
-    Written from 1.0.397 for the next part of this work, which refuses a plan that repeats a
+    Written from 1.0.405 for the next part of this work, which refuses a plan that repeats a
     request the provider refused; ``provider_signal`` is kept for the same. Nothing reads them yet.
     """
     text = json.dumps(request or {}, ensure_ascii=False, sort_keys=True, default=str, separators=(',', ':'))
@@ -615,7 +615,7 @@ def unchecked_inputs(inputs):
 
 
 def answer_inputs(steps, step_id, coverage, *, held=()):
-    """What an answer step was to read and what each came to (from 1.0.397).
+    """What an answer step was to read and what each came to (from 1.0.405).
 
     ``steps`` are the plan's and ``coverage`` each step's record by step ID. A gather step states
     its own record. An answer written from other answers read what those read, so a compose step is

@@ -1878,7 +1878,7 @@ async def invoke_action(
                 'observation': observation if any(
                     record['outcome'] != CALL_RETURNED and not record.get('corrected') for record in call_records
                 ) else None,
-                # Every call with what it came to, for the step's coverage (from 1.0.397).
+                # Every call with what it came to, for the step's coverage (from 1.0.405).
                 'call_records': call_records,
             }
         except Exception as error:

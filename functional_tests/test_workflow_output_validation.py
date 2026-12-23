@@ -16,6 +16,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 
 # Import after the worktree module path is established.
+from functions_message_artifacts import build_agent_citation_tool_label
 from functions_workflow_results import build_workflow_task_result
 from functions_workflow_validation import (
     failed_workflow_tool_citation_count,
@@ -221,6 +222,37 @@ def test_a_refused_call_that_was_corrected_is_counted_once_where_its_result_is_k
     report = validate_workflow_task_output(envelope)
     assert (envelope["execution"]["status"], report["eligible"]) == (status, eligible), report
     assert ("tool_invocation_failed" in report["reason_codes"]) is not eligible
+
+
+def test_a_corrected_call_is_known_by_its_function_and_not_by_the_label_a_person_reads():
+    """The label names the call's file, title or person, so the refused call and its correction differ in it."""
+    def call(arguments, result, succeeded):
+        return {
+            "plugin_name": "SimpleChatPlugin", "function_name": "upload_word_document",
+            "tool_name": build_agent_citation_tool_label("SimpleChatPlugin", "upload_word_document", arguments, result),
+            "function_arguments": arguments, "function_result": result, "success": succeeded,
+        }
+
+    refused = call({"file_name": ""}, {"error": "x", "error_type": "invalid_argument", "argument": "file_name"}, False)
+    corrected = call({"file_name": "plan.docx"}, {"file_name": "plan.docx"}, True)
+    assert refused["tool_name"] != corrected["tool_name"]
+    assert failed_workflow_tool_citation_count([refused, corrected]) == 0
+    assert failed_workflow_tool_citation_count([refused, {**corrected, "function_name": "create_group"}]) == 1
+
+
+@pytest.mark.parametrize("result", [
+    {"agent_citations": True}, {"agent_citations": True, "execution_status": "succeeded"},
+    {"agent_citations": True, "analysis_coverage": {"progress_meta": {"status": "completed"}}},
+], ids=["nothing_stated", "stated_succeeded", "coverage_completed"])
+def test_a_task_with_a_failed_call_is_never_marked_succeeded(result):
+    """Validation counts no saved reference of a succeeded producer, so none may have a failed call."""
+    failed = {"plugin_name": "Reports", "function_name": "read", "function_arguments": {}, "success": False}
+    envelope = build_workflow_task_result(
+        {"reply": "Read.", **result, "agent_citations": [failed]},
+        workflow={"id": "wf-1"}, run_id="run-1", task={"id": "task-1"},
+    )
+    assert envelope["execution"]["status"] == "failed"
+    assert "tool_invocation_failed" in validate_workflow_task_output(envelope)["reason_codes"]
 
 
 def test_failed_tool_citation_invalidates_task_even_when_model_fabricates_schema_json():

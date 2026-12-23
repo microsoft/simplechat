@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.397
+Version: 1.0.405
 Implemented in: 0.261.555
 The planner decides about the gap while the answer step waits in: 1.0.145
 The answer checked claim by claim, its calls answered by the claim check stand-in: 1.0.201
@@ -74,7 +74,7 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
     off = completeness.completeness_policy({}, "chat_orchestration")
     on = completeness.completeness_policy({"enable_chat_orchestration_gather_again": True}, "chat_orchestration")
     assert completeness.STATED_GAPS_POLICY_KEY not in off and on[completeness.STATED_GAPS_POLICY_KEY] is True
-    # A workflow's check always says it, whatever the chat setting (from 1.0.397).
+    # A workflow's check always says it, whatever the chat setting (from 1.0.405).
     for settings in ({}, {"enable_chat_orchestration_gather_again": False}):
         assert completeness.completeness_policy(settings, "workflow")[completeness.STATED_GAPS_POLICY_KEY] is True
     for value in ("true", 1, None):

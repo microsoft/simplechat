@@ -683,7 +683,7 @@ Analytics query with no rows. An error that any action returns, such as a
 failed upload or query, is a failed call in the same places; a later call that answers the
 same request, or a corrected one after a call refused for its arguments, makes it good. Since
 **1.0.330**, an answer's sources show a "not found" call in a state of its own, labeled
-**Searched: nothing returned** since **1.0.397**. Since **0.261.300**, file evidence that can't be saved or read for the
+**Searched: nothing returned** since **1.0.405**. Since **0.261.300**, file evidence that can't be saved or read for the
 conversation also stops the step, with "SharePoint or OneDrive file evidence couldn't be
 saved or read". An answer that used Microsoft 365 keeps the tool calls in its sources,
 so sharing the conversation later asks the user to approve Microsoft 365 history, as it

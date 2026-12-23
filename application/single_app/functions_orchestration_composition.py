@@ -645,7 +645,7 @@ def _missing_optional_inputs(step, context):
 
 
 def _gathered_for_answer(step, context, inputs, evidence=()):
-    """The results this answer was to read, with what each covered (from 1.0.397).
+    """The results this answer was to read, with what each covered (from 1.0.405).
 
     ``inputs`` are those it holds. An earlier turn's result states its own record. ``evidence`` names
     what the answer was given beside them; ``functions_call_outcomes.answer_reads`` says which count.
@@ -1570,7 +1570,7 @@ def _model_inputs(inputs, charts):
     The server places every chart drawn upstream from the exact retrieved rows at its token, so
     the model is sent the token instead of a second copy of the chart's data. Every other value,
     including the retrieved rows, is sent in full. What a step's searches and calls came to is sent
-    as the reader's copy of it (``functions_call_outcomes.coverage_for_reader``; from 1.0.397).
+    as the reader's copy of it (``functions_call_outcomes.coverage_for_reader``; from 1.0.405).
     """
     inputs = {name: {**entry, 'value': value_for_reader(entry['value'])} for name, entry in inputs.items()}
     if not charts:

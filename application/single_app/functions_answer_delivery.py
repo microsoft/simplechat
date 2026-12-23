@@ -84,7 +84,7 @@ def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
 
 
 def without_absence_notes(reports):
-    """``reports`` without the line of an absence nothing was checked for (from 1.0.397).
+    """``reports`` without the line of an absence nothing was checked for (from 1.0.405).
 
     For the chat run of a saved workflow's task, whose whole reply is the task's output: the task
     states the finding, once, below the workflow's reply (``absence_reports``).
@@ -138,7 +138,7 @@ def final_answer_inputs(plan, execution_steps):
     """What a run's final answer was to read and what each came to, by the run's own records.
 
     A saved workflow's task takes these from the chat run that did its work, so its check and its
-    lines know what was searched (from 1.0.397).
+    lines know what was searched (from 1.0.405).
     """
     plan = plan if isinstance(plan, dict) else {}
     steps = [step for step in plan.get('steps') or () if isinstance(step, dict)]
@@ -156,7 +156,7 @@ def final_answer_inputs(plan, execution_steps):
 
 
 def answer_coverage_note(plan, execution_steps):
-    """What was checked for a delivered answer, by the server's records of it (from 1.0.397).
+    """What was checked for a delivered answer, by the server's records of it (from 1.0.405).
 
     One line for each search or read the answer was to use that returned nothing, was not made or
     failed, and for each source that states how current its data is. Deterministic, model-free.

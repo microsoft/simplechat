@@ -101,7 +101,7 @@ def _citation_outcome(citation):
 
 
 def workflow_answer_inputs(result):
-    """What a task's answer was to read and what each came to (from 1.0.397).
+    """What a task's answer was to read and what each came to (from 1.0.405).
 
     ``result`` is the task's execution result. A task a chat run did, and one that read links,
     states its inputs (``answer_inputs``). An agent task's are the calls it made itself.
@@ -177,9 +177,13 @@ def failed_workflow_tool_citation_count(citations):
             continue
         result = item.get("function_result")
         called = called_operation(function_name, result_object(item.get("function_arguments")))
+        # ``tool_name`` is the label a person reads. It can name the file, title or person of the
+        # call, so a refused call and its correction may differ in it: it stands for the function
+        # only in a citation that has none (from 1.0.405).
+        function = (plugin_name, function_name or tool_name)
         records.append({
-            "function": (plugin_name, function_name, tool_name), "arguments": arguments_key,
-            "called": called and (plugin_name, tool_name, *called),
+            "function": function, "arguments": arguments_key,
+            "called": called and (*function, *called),
             "outcome": outcome,
             "refused": failed_call and is_refused_result(result),
             "name_refused": failed_call and refused_operation_name(function_name, result),

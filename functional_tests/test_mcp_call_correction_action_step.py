@@ -2,8 +2,8 @@
 # test_mcp_call_correction_action_step.py
 """
 Functional test for an action step whose MCP tool call was refused and then corrected.
-Version: 1.0.397
-Implemented in: 1.0.397
+Version: 1.0.405
+Implemented in: 1.0.405
 
 This test ensures that, with the real MCP plugin in the real action step, a call refused for the
 tool it named is made good by the corrected call, and that a call refused for its arguments is made
@@ -18,7 +18,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from test_orchestration_action_not_found_result import modules, turn  # noqa: E402,F401 (fixtures)
+from test_orchestration_action_not_found_result import Reply, modules, turn  # noqa: E402,F401 (fixtures)
 from test_support.mcp_tickets import CLOSED, MANIFEST, UNCHECKED, connected  # noqa: E402,F401 (fixture)
 
 
@@ -58,6 +58,17 @@ def test_a_step_whose_call_was_refused_for_its_arguments_is_corrected_by_the_sam
     )
     assert connected == [tool]
     assert step["status"] == status, step
+
+
+def test_an_openapi_call_that_named_no_operation_ends_the_step(turn):  # noqa: F811
+    """The OpenAPI plugin raises for an operation it does not have, and a raise ends the step, as before 1.0.405."""
+    turn.in_kwargs, turn.calls, turn.replies = False, 2, [Reply(200)]
+    turn.operations = ["call_operation", "call_operation"]
+    turn.arguments = [{"operation_id": "fetchInvoice", "kwargs": {}}, {"operation_id": "countReports", "kwargs": {}}]
+    step = turn.run().rows[0]
+    assert step["status"] == "failed", step
+    assert [call["code"] for call in step["request_coverage"]["requests"]] == ["function_raised"]
+    assert turn.requests == []
 
 
 if __name__ == "__main__":
