@@ -66,11 +66,11 @@ def open_history(ui):
     return dialog, history
 
 
-def picture(ui, name):
+def picture(ui, name, height=470):
     if SCREENSHOTS:
         ui.page.wait_for_timeout(600)
         # The panel and the part of the map beside it, so the text is readable on a page.
-        ui.page.screenshot(path=str(Path(SCREENSHOTS) / f"{name}.png"), clip={"x": 440, "y": 118, "width": 984, "height": 470})
+        ui.page.screenshot(path=str(Path(SCREENSHOTS) / f"{name}.png"), clip={"x": 440, "y": 118, "width": 984, "height": height})
 
 
 def test_history_lists_every_change_and_shows_an_earlier_version(ui):

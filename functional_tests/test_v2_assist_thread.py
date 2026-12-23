@@ -56,6 +56,7 @@ EDITORS = {
     "chart": CHAT_COMPONENTS / "ChartEditor.tsx",
     "image": CHAT_COMPONENTS / "ImageEditor.tsx",
     "plan": CHAT_COMPONENTS / "OrchestrationPlanEditor.tsx",
+    "map": CHAT_COMPONENTS / "MapAssistPanel.tsx",
 }
 
 # Where each client limit comes from, and the server constant it must not exceed.
@@ -123,7 +124,7 @@ def test_every_revision_editor_uses_the_shared_thread():
         # The input used to be local state that was only cleared once the server answered.
         assert "setInstruction(" not in source, f"the {kind} editor still keeps its own instruction"
 
-    print("  ok  all four editors send through the shared assist thread")
+    print("  ok  all five editors send through the shared assist thread")
 
 
 def test_sending_does_not_wait_for_the_server():

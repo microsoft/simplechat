@@ -45,6 +45,7 @@ class WritePlan:
     labels: List[str] = field(default_factory=list)
     note: str = ""
     origin: str = ""
+    request_id: str = ""
     # Which restore or undo a change belongs to. Only those two have it.
     rewind: Dict[str, Any] = field(default_factory=dict)
     no_op: bool = False

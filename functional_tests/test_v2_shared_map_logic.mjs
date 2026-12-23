@@ -207,8 +207,8 @@ check('a map opened from its document names the document and the workspace, neve
 
 check('a snapshot says whether the map is still live, and why not in words', () => {
     const read = (extra) => readSharedMapSnapshot({ ...snapshot(), ...extra }).access;
-    assert.deepEqual(read({}), { live: true, canWrite: false, canRestore: false, notice: '' });
-    assert.deepEqual(read({ access: { live: true, can_write: true } }), { live: true, canWrite: true, canRestore: false, notice: '' });
+    assert.deepEqual(read({}), { live: true, canWrite: false, canRestore: false, canAsk: false, notice: '' });
+    assert.deepEqual(read({ access: { live: true, can_write: true } }), { live: true, canWrite: true, canRestore: false, canAsk: false, notice: '' });
     const deleted = read({ access: { live: false, can_write: true, frozen_reason: 'deleted' } });
     assert.deepEqual([deleted.live, deleted.canWrite], [false, false]);
     assert.match(deleted.notice, /no longer in the workspace/);

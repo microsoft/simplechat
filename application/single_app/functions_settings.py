@@ -1942,6 +1942,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'shared_map_server_audience': '',
         # Restoring a version of a shared map and undoing a change to it (functions_map_history.py).
         'enable_map_restore': True,
+        # Ask AI on shared maps (functions_map_assist.py). It sends what is on the map to a model, so it starts off.
+        'enable_map_ask_ai': False,
         # Azure Maps location lookups (functions_azure_maps_lookup_action.py). Each one is billed, so they start off.
         'enable_azure_maps_lookups': False,
         'azure_maps_lookup_limit_per_user': 60,

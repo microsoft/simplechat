@@ -884,7 +884,7 @@ function describeBlockRevisionError(error: unknown, fallback: string): string {
  * Empty while an agent is selected or no model is, and the server then uses the default model,
  * as it would for a chat request that names none.
  */
-function composerModelIdentity(): ModelIdentity {
+export function composerModelIdentity(): ModelIdentity {
     const selectionKey = useContextUsageStore.getState().selectedModel?.selectionKey;
     if (!selectionKey) {
         return {};

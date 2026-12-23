@@ -1,11 +1,11 @@
 # shared_map_history.py
 """
-A shared map with a history, for browser tests of the History tab and the classic viewer.
+A shared map with a history, for browser tests of the History and Ask AI tabs and the classic viewer.
 Version: 1.0.384
 Implemented in: 1.0.384
 
 It keeps one map the way SimpleChat's shared-map routes answer for it: a snapshot of any version, the change log,
-restore and undo. Everything is synthetic, and every write is recorded for the test to check.
+restore, undo and Ask AI. What Ask AI answers is set by the test. Everything is synthetic, and every write is recorded for the test to check.
 """
 
 import copy
@@ -45,6 +45,10 @@ AVERY = {"display_name": "Avery Stone"}
 class SharedMapHistoryServer:
     def __init__(self, *, can_restore=True, parts=1):
         self.can_restore = can_restore
+        self.can_ask = False
+        self.can_write = True
+        # The next answers of Ask AI: (status, body, the places on the map after it or None).
+        self.answers = []
         # How many calls a restore takes. More than one stands for a map too large for one batch.
         self.parts = parts
         self.restoring = None
@@ -93,7 +97,7 @@ class SharedMapHistoryServer:
             "paths": [], "areas": [], "layers": [],
             "phases": [{"id": "P1", "name": "Survey", "color": "#0d6efd", "status": "open", "feature_count": len(self.states[shown])}],
             "archived": False, "restoring": copy.deepcopy(self.restoring), "version": self.version, "as_of_version": shown,
-            "access": {"via": "document", "live": True, "can_write": True, "can_restore": self.can_restore, "frozen_reason": ""},
+            "access": {"via": "document", "live": True, "can_write": self.can_write, "can_restore": self.can_restore, "can_ask": self.can_ask, "frozen_reason": ""},
         }
 
     def _rewind(self, action, to_version, undoes=None):
@@ -129,6 +133,16 @@ class SharedMapHistoryServer:
         if method != "POST":
             return None
         self.writes.append({"path": rest, "query": query, "body": body})
+        if rest == "assist":
+            status, answer, places = self.answers.pop(0)
+            if places is not None:
+                version = self._add(places, {
+                    "action": "apply_operations", "origin": "ask_ai", "note": body["instruction"], "actor": AVERY,
+                    "added": [place for place in places if place not in self.states[self.version]],
+                    "labels": [PLACES[place][0] for place in places if place not in self.states[self.version]],
+                })
+                answer = {**answer, "version": version, "change_id": f"C-{version:06d}"}
+            return status, answer
         if not self.can_restore:
             return 403, {"error": "Only the map's owner can do that.", "error_code": "restore_not_allowed"}
         if rest == "restore":

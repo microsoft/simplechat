@@ -1,14 +1,14 @@
 # route_backend_shared_maps.py
 """Routes for shared maps: the maps linked to a conversation, a map's snapshot, its changes, their events
-and its tiles, and going back to an earlier version.
+and its tiles, going back to an earlier version, and Ask AI on a map.
 
 The browser only ever talks to SimpleChat. A map is opened through a conversation the signed-in person
 can open, or through the map's record in Documents. ``functions_map_artifacts.resolve_map_access``
 checks either one and works out the scope from what is stored, and the route proxies the read to the
 map server with SimpleChat's identity. The map server then refuses a map outside that scope, so a map
-ID alone opens nothing. Agents write to maps through the Azure Maps action. The two routes here that
-write, restore and undo, put back what a map already held (``functions_map_history``). Duplicating a map
-is in ``route_backend_map_artifacts``.
+ID alone opens nothing. Agents write to maps through the Azure Maps action. Three routes here write:
+restore and undo put back what a map already held (``functions_map_history``), and assist makes the
+changes a person described (``functions_map_assist``). Duplicating a map is in ``route_backend_map_artifacts``.
 """
 
 import logging
@@ -17,14 +17,20 @@ import re
 from flask import Response, jsonify, request, stream_with_context
 
 from functions_appinsights import log_event
+from functions_assist_submissions import SubmissionIdError, normalize_submission_id
 from functions_authentication import get_current_user_id, get_current_user_info, login_required, user_required
+from functions_azure_maps_services import LocationLookupError
+from functions_block_revision_assist import BlockAssistError
 from functions_map_artifacts import (
     MapAccess,
     list_attached_maps,
     note_map_shown,
     resolve_map_access,
 )
+from functions_map_assist import ask_about_map, may_ask
 from functions_map_history import may_restore, restore_map_version, undo_map_change
+from functions_model_connection_requests import MODEL_UNAVAILABLE_MESSAGE, read_model_selection
+from functions_settings import get_settings
 from functions_shared_maps import (
     MAP_ID_PATTERN,
     TILESET_PATTERN,
@@ -35,7 +41,6 @@ from functions_shared_maps import (
     require_shared_map_server_config,
     resolve_map_actor,
 )
-from functions_settings import get_settings
 from swagger_wrapper import get_auth_security, swagger_route
 
 
@@ -46,6 +51,12 @@ PHASES_PATTERN = re.compile(r"^(P\d{1,3})(,P\d{1,3}){0,49}$")
 MAX_TILE_ZOOM = 22
 MAX_CHANGES_PAGE = 500
 MAX_VERSION = 10_000_000
+# What a person reads when Ask AI fails. The error's own text stays in the log.
+ASSIST_FAILURES = {
+    "invalid_request": "Say what you want to know or change.",
+    "model_unavailable": MODEL_UNAVAILABLE_MESSAGE,
+    "reply_truncated": "The answer was too long to finish. Try asking for less at once.",
+}
 
 
 def _error(exc: SharedMapError):
@@ -150,6 +161,7 @@ def register_route_backend_shared_maps(bp):
             snapshot["access"] = {
                 **access.public_view(),
                 "can_restore": not snapshot.get("archived") and may_restore(access, client, get_settings()),
+                "can_ask": not snapshot.get("archived") and may_ask(access, client, get_settings()),
             }
             return jsonify(snapshot), 200
         except SharedMapError as exc:
@@ -203,6 +215,37 @@ def register_route_backend_shared_maps(bp):
             client = MapServerClient(require_shared_map_server_config())
             access = _requested_access(map_id, display_name=_person_name())
             return jsonify(undo_map_change(client, access, map_id, change_id, get_settings())), 200
+        except SharedMapError as exc:
+            return _error(exc)
+
+    @bp.route("/api/shared-maps/<map_id>/assist", methods=["POST"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def shared_map_assist_api(map_id):
+        """Answer a question about the map or make the change the person described, as that person.
+
+        Nothing is written to the conversation. A request sent again with the same ``submission_id`` never makes
+        its change twice.
+        """
+        try:
+            client = MapServerClient(require_shared_map_server_config())
+            access = _requested_access(map_id, display_name=_person_name())
+            body = request.get_json(silent=True)
+            answer = ask_about_map(
+                client, access, map_id, body, get_settings(),
+                request_id=normalize_submission_id((body or {}).get("submission_id") if isinstance(body, dict) else None) or "",
+                model_selection=read_model_selection(body),
+            )
+            return jsonify(answer), 200
+        except SubmissionIdError:
+            return _bad_request("submission_id is not valid.")
+        except BlockAssistError as exc:
+            log_event("[MAP_ASK_AI] The model request failed.", extra=exc.log_fields(), level=logging.WARNING)
+            message = ASSIST_FAILURES.get(exc.code, "The map assistant couldn't answer. Try again.")
+            return jsonify({"error": message, "error_code": exc.code}), exc.http_status
+        except LocationLookupError as exc:
+            return jsonify({"error": exc.message, "error_code": exc.code}), 502
         except SharedMapError as exc:
             return _error(exc)
 

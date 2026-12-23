@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.386)**
+
+#### New Features
+
+*   **Ask AI on Shared Maps**
+    *   A shared map's side panel can have an **Ask AI** tab. Describe a change, such as "add the ferry terminal at 801 Alaskan Way" or "draw a line from the pier to the lighthouse", and it is made on the map for everyone. Or ask a question, such as how far apart two places are. A feature's popup has **Ask AI about this**.
+    *   A place is never put on the map from what the model remembers. Its position comes from a place lookup, something already on the map, or a longitude and latitude you type. If more than one place could be meant, it lists them and asks.
+    *   Each instruction is one change in the map's **History**, with your name and what you asked, and can be undone there. Nothing is added to the conversation.
+    *   People who can view a map but not change it can ask questions about it.
+    *   It is off by default. An admin turns on **Allow Ask AI on Maps** in **Admin Settings > Actions > Shared Map Server**. Finding places by name also needs **Allow Location Lookups**.
+    *   This needs shared map server version 0.7.0. Until you deploy the map server again, the tab isn't shown.
+    *   (Ref: `functions_map_assist.py`, `map_assist_geometry.py`, `route_backend_shared_maps.py`, `MapAssistPanel.tsx`, `mapPopup.ts`, `mapserver/engine.py`, `test_map_assist.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
 ### **(v1.0.384)**
 
 #### New Features

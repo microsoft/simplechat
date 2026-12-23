@@ -340,6 +340,11 @@
                         </div>
                     </div>
                     <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_ask_ai" name="enable_map_ask_ai" aria-describedby="enable_map_ask_ai_help" {% if settings.enable_map_ask_ai %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_ask_ai">Allow Ask AI on Maps</label>
+                        <div class="form-text" id="enable_map_ask_ai_help">Lets people ask about a shared map, or change it by describing the change, in the map's own panel. What is on the map goes to the person's chat model. Finding places by name also needs <strong>Allow Location Lookups</strong>.</div>
+                    </div>
+                    <div class="form-check form-switch mt-3">
                         <input class="form-check-input" type="checkbox" role="switch" id="enable_map_restore" name="enable_map_restore" aria-describedby="enable_map_restore_help" {% if settings.enable_map_restore is not defined or settings.enable_map_restore %}checked{% endif %}>
                         <label class="form-check-label ms-2" for="enable_map_restore">Allow Restoring Map Versions</label>
                         <div class="form-text" id="enable_map_restore_help">Lets a map's owner, or an Owner or Admin of its group, put a shared map back to an earlier version or undo one change. Everyone who can open the map sees its history either way.</div>

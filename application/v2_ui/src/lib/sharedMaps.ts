@@ -271,6 +271,8 @@ export interface SharedMapViewerAccess {
     canWrite: boolean;
     /** Whether to offer restoring a version and undoing a change. */
     canRestore: boolean;
+    /** Whether to offer Ask AI. Someone who can't change the map can still ask about it. */
+    canAsk: boolean;
     /** Why the map stopped, in words, or empty while it is live. */
     notice: string;
 }
@@ -289,6 +291,7 @@ function readViewerAccess(raw: UnknownRecord): SharedMapViewerAccess {
         live: live && !archived,
         canWrite: live && !archived && access.can_write === true,
         canRestore: live && !archived && access.can_restore === true,
+        canAsk: live && !archived && access.can_ask === true,
         notice: !live
             ? FROZEN_NOTICES[text(access.frozen_reason)] ?? FROZEN_NOTICES.deleted
             : archived ? ARCHIVED_NOTICE : '',
