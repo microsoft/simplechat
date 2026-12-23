@@ -13170,12 +13170,15 @@ def _execute_workflow_task_sequence(
                             actor_user_id=actor_id, run_id=run_id,
                         )
                     except WorkflowOutputUnavailable as exc:
-                        durable.store.wait(durable.lease.token, state='paused', gate={
-                            'id': uuid.uuid4().hex, 'kind': 'pause', 'unit_id': task_unit_key,
-                            'input_digest': (durable.check().get('units') or {}).get(task_unit_key, {}).get('input_digest', ''),
-                            'reason': str(exc), 'choices': ['cancel'],
-                        })
-                        raise WorkflowSuspended('paused') from exc
+                        # Nothing a person decides brings the output back, so the task fails with the
+                        # cause. Before 1.0.421 it paused, and all the person could do was cancel.
+                        log_event(
+                            '[WORKFLOW_RUNNER] A background output gave no result to use',
+                            extra={'run_id': run_id, 'task_id': task_id, 'error_code': exc.code, 'detail': str(exc)},
+                            level=logging.WARNING,
+                        )
+                        durable.invalidate_task(task_unit_key)
+                        raise
                     if refreshed is None:
                         envelope['context_budget'] = context_budget
                         envelope['consumed_inputs'] = consumed_inputs

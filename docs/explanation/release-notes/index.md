@@ -657,6 +657,7 @@ This page includes the latest release notes inline. Older release sections are s
     *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
     *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
     *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
     *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
     *   Queued workflows are no longer held back by waiting ones.
     *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)

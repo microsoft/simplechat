@@ -7,15 +7,28 @@ from datetime import datetime, timezone
 from action_credential_deadline import execution_deadline
 from functions_analysis_access import authorize_analysis_sources
 from functions_native_analysis_results import adapt_native_analysis_result
+from functions_orchestration_failures import FAILURE_MESSAGES
 from functions_orchestration_field_requests import person_wait_open, run_needs
 from functions_orchestration_waits import HOLDS_WORKFLOW_PRINCIPAL, NOT_READY, child_run_verdict
+from functions_workflow_policy_errors import WorkflowStatedFailure
 
 
 _ENDED_OUTPUT_STATES = frozenset({"completed", "failed", "cancelled", "canceled"})
 
 
-class WorkflowOutputUnavailable(ValueError):
-    """A child cannot supply the required final representation without new work."""
+OUTPUT_UNREADABLE_CODE = "background_output_unreadable"
+OUTPUT_FAILED_CODE = "background_output_failed"
+
+
+class WorkflowOutputUnavailable(WorkflowStatedFailure):
+    """A child cannot supply the required final representation without new work.
+
+    It states the task's failure by a closed code (from 1.0.421). ``detail`` is for the log.
+    """
+
+    def __init__(self, detail, *, code=OUTPUT_UNREADABLE_CODE):
+        super().__init__(FAILURE_MESSAGES[code], code=code)
+        self.args = (detail,)
 
 
 def pending_workflow_output_references(result):
@@ -175,7 +188,9 @@ def reconcile_workflow_pending_output(workflow, result, *, conversation_id, acto
     if any(status.get("status") not in _ENDED_OUTPUT_STATES for _, status in statuses):
         return None
     if any(status.get("status") != "completed" for _, status in statuses):
-        raise WorkflowOutputUnavailable("A required background output failed or was cancelled.")
+        raise WorkflowOutputUnavailable(
+            "A required background output failed or was cancelled.", code=OUTPUT_FAILED_CODE,
+        )
     analysis = result.get("analysis_result") or {}
     deferred = result.get("deferred_composition") or analysis.get("deferred_composition") or {}
     sources = analysis.get("analysis_sources") or analysis.get("mixed_source_manifest") or []

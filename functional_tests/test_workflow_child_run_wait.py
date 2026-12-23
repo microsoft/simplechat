@@ -311,8 +311,8 @@ class WaitingChild(ChildRuntime):
     """A chat run that waits, with the real verdict over the record it saved."""
 
     def __init__(self, *, failure="run_timeout", **run):
-        super().__init__()
-        self.pending, self.run, self.ended, self.stops, self.advances = True, run, False, [], 0
+        super().__init__(pending=True)
+        self.run, self.ended, self.stops, self.advances = run, False, [], 0
         for name, function in (("verdict", self.verdict), ("stop", self.stop)):
             object.__setattr__(self.runtime, name, function)
 
@@ -470,6 +470,54 @@ def test_a_background_output_that_never_ends_fails_its_task_with_the_waits_own_c
     assert (item["status"], item["error_code"], item["error"]) == ("failed", "wait_limit", FAILURE_MESSAGES["wait_limit"])
     assert len(requests) == 1
     assert services["load_workflow"]()["active_run_id"] == ""
+
+
+@pytest.mark.parametrize("status,code", [
+    (None, "background_output_unreadable"),
+    ({"run_id": "native-run", "status": "completed", "conversation_id": "conversation-inventory"},
+     "background_output_unreadable"),
+    ({"run_id": "native-run", "status": "failed"}, "background_output_failed"),
+])
+def test_a_background_output_that_gives_no_result_fails_its_task_and_says_why(  # noqa: F811
+    integration, monkeypatch, status, code,
+):
+    """From 1.0.421. Gone, without a final result, or failed: it paused with only cancel to choose."""
+    workflow, runner, services, make_store, clock, requests = integration
+    build, output, saved_items = runner["build_workflow_task_result"], {"status": {
+        "run_id": "native-run", "status": "running",
+    }}, []
+
+    def unfinished(result, **kwargs):
+        result["generated_tabular_outputs"] = [{"export_run_id": "native-run"}]
+        envelope = build(result, **kwargs)
+        envelope["execution"]["status"] = "pending"
+        return envelope
+
+    save_item = runner["_save_workflow_run_item_record"]
+    runner.update({
+        "build_workflow_task_result": unfinished,
+        "_save_workflow_run_item_record": lambda wf, item: (
+            saved_items.append(copy.deepcopy(item)), save_item(wf, item),
+        )[1],
+    })
+    monkeypatch.setitem(sys.modules, "functions_tabular_generated_exports", SimpleNamespace(
+        get_tabular_generated_output_run_status=lambda _user_id, _run_id: output["status"],
+    ))
+    run_id = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")["run"]["id"]
+    worker.continue_durable_workflow_run(workflow, run_id)
+    waiting = make_store(workflow, run_id).read()
+    assert waiting["state"] == "waiting_output" and len(requests) == 1
+
+    output["status"] = status
+    make_store(workflow, run_id).requeue_output(expected_version=waiting["version"], gate_id=waiting["gate"]["id"])
+    worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
+    record = services["runs"].read_item(item=run_id, partition_key="owner")
+    assert (record["status"], record["error_code"], record["error"]) == ("failed", code, FAILURE_MESSAGES[code])
+    item = saved_items[-1]
+    assert (item["status"], item["error_code"], item["error"]) == ("failed", code, FAILURE_MESSAGES[code])
+    assert len(requests) == 1 and services["load_workflow"]()["active_run_id"] == ""
+    # The chat's line is the same cause.
+    assert failure_reason_text(code) != failure_reason_text("failed")
 
 
 # --- the tick that continues the chat run -------------------------------------------------

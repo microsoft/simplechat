@@ -136,6 +136,8 @@ calculation**.
 - The wait ends at the limit of what it waits on, or after 24 hours when that states
   none. A definition version 3 run keeps its deadline. The task then fails with the
   code `wait_limit`.
+- A background output that cannot be read, or that failed, fails its task at once with
+  `background_output_unreadable` or `background_output_failed`.
 - A task whose chat run needs the person's answer or session fails with the code
   `person_needed_in_workflow`, because a workflow has no page to ask on.
 - A definition version 3 run that waits on its person is looked at every 10 minutes and at

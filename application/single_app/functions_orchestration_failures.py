@@ -63,6 +63,12 @@ _FAILURE_CLAUSES = {
     ),
     # A workflow's wait on its own work that reached its end (from 1.0.421).
     'wait_limit': 'the work this step waited for did not finish in time, so the wait was ended.',
+    # The output a workflow task waited for, when it ended without a result to use (from 1.0.421).
+    'background_output_unreadable': (
+        'the background output this step waited for could not be read as its final result. Nothing was '
+        'used in its place.'
+    ),
+    'background_output_failed': 'the background output this step waited for failed or was cancelled.',
     # A workflow task that can only go on with its person, from 1.0.421: a workflow has no page
     # to ask on, so it is told now instead of at the time limit.
     'person_needed_in_workflow': (

@@ -57,11 +57,11 @@ class BoundedReadContainer(AtomicMemoryContainer):
 class ChildRuntime:
     """Domain-level boundary double; no Cosmos response is represented here."""
 
-    def __init__(self):
+    def __init__(self, *, pending=False):
         self.records = {}
         self.search_calls = 0
         self.plan_calls = 0
-        self.pending = False
+        self.pending = pending
         self.authorize = Mock()
         self.answer = {
             "id": "answer", "conversation_id": "conversation", "role": "assistant",

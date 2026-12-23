@@ -44,6 +44,12 @@ once, for chat runs and workflows.
   that states none. A definition version 3 run keeps its deadline. A wait on the person gets no new
   end.
 
+### An output that gives no result
+
+A background output that is gone, has no final result to read, or failed ends its task with a code:
+`background_output_unreadable` or `background_output_failed`. Before, the workflow paused without a
+code, and in definition versions 1 and 2 without an end. Its only choice was to cancel.
+
 ### Who may continue a paused run
 
 What a run needs is compared with what the caller holds.
@@ -135,8 +141,8 @@ more than 240 of them the time between two looks grows past 10 minutes.
   | With the comparison (after) | The next look continues it. The agent's result is read again and the run completes. |
   | With an action step left to run | It is closed with `person_needed_in_workflow`, and the action does not run. |
   | The kept result opened without the workflow's identity | Refused. |
-- Also there, a background output that never ends fails its task with the wait's own cause, through
-  the real runner.
+- Also there, through the real runner: a background output that never ends, that can no longer be read
+  or that failed, fails its task with that cause.
 - `test_orchestration_waits.py`: the look times, the ends, and the comparison.
 
 ## Limitations
@@ -145,8 +151,6 @@ more than 240 of them the time between two looks grows past 10 minutes.
   are not yet available to workflows.
 - A workflow without saved checkpoints waits up to ten minutes, as before, because it holds its worker.
 
-- A background output that can no longer be read pauses the workflow at once, with the reason and
-  the choice to cancel, as before. It carries no failure code.
 
 ## Related
 
