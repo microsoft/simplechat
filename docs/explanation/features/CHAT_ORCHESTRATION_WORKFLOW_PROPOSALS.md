@@ -123,7 +123,9 @@ flowchart TD
     A[V2 plan request with the browser time zone] --> B{Workflow proposals offered?}
     B -- no --> P[Plan exactly as before]
     B -- yes --> C[Workflow planning context: handles and limits, stored with the turn]
-    C --> Q{Schedule missing?}
+    C --> L0{Planner's reply is about a new workflow, and the limit is reached when counted again?}
+    L0 -- yes --> F0[The workflow deliverable is unavailable, with the count and the limit]
+    L0 -- no --> Q{Schedule missing?}
     Q -- yes --> S[Schedule question: fields written by the server from the trigger schema]
     S --> D
     Q -- no --> D[Planner: answer selected as final_response + workflow_propose step + workflow deliverable]
@@ -158,7 +160,6 @@ A request can propose a workflow only when all of these hold:
 - The conversation is private to the requester. A shared, collaborative or
   multi-user conversation, or one converted to a collaboration, would put the
   requester's workflows in front of other people.
-- The requester is below the per-user cap on workflows created from chat.
 - The planning context could be read.
 
 Otherwise the capability is unavailable for that request, with one closed
@@ -169,8 +170,11 @@ reason, and the plan goes ahead without it:
 | `workflow_proposals_disabled` | The setting, personal workflows or the capability allowlist is off. |
 | `workflow_role_required` | The requester lacks the `WorkflowUser` role that personal workflows require. |
 | `workflow_shared_conversation` | The conversation isn't private to the requester. |
-| `workflow_quota_reached` | The requester has as many workflows created from chat as the cap allows. |
 | `workflow_context_unavailable` | The planning context couldn't be built, for example because a catalog or quota read failed. It fails closed. |
+
+The per-user cap isn't one of these reasons from 1.0.377: it refuses creating a workflow,
+which the plan check decides for the step a plan has (see [Limits](#limits)). A
+request to change a workflow is answered the same way at the cap as below it.
 
 With the setting off, nothing is read and every context builder is called with
 exactly the arguments it had before. A golden test captured on the unmodified
@@ -291,7 +295,8 @@ retries always name the same proposal. A proposal expires 14 days after it was
 created. When a proposal can't be created as planned, the sidecar keeps one
 closed reason, such as `quota_reached`, `no_suitable_agent`,
 `file_sync_source_unavailable` or `cadence_below_minimum`, which the card maps to
-fixed text.
+fixed text. For `quota_reached` the sidecar also keeps the typed finding with its
+numbers, and the card shows the server's own sentence for it (from 1.0.377).
 
 "Runs per month" on the card uses a 30-day month (22 weekdays). For File Sync
 it's the number of checks, and the workflow runs only when a check finds changes.
@@ -373,7 +378,36 @@ unavailable agents, documents or sources, and 400 otherwise.
 
 - One proposal per plan, and at most five tasks.
 - **Workflows Created From Chat Per User** (`chat_orchestration_max_workflows_per_user`,
-  default 20). At the cap, proposals aren't offered, and an accept checks again.
+  default 20). It refuses creating a workflow and nothing else. From 1.0.377, at
+  the cap:
+
+  | Operation | At the cap |
+  | --- | --- |
+  | Create (a new proposal, or one that `replaces` a pending proposal) | Refused |
+  | Change a workflow this conversation created (`revises`) | Allowed |
+  | Run a saved workflow, or read its results | Allowed |
+  | Hand off work | Allowed; it has its own daily limit |
+
+  One function decides it, `workflow_operation_findings` in
+  `functions_orchestration_workflow_availability.py`, and returns a typed
+  finding:
+
+  ```json
+  {"kind": "workflow_operation", "operation": "create", "code": "workflow_quota_reached",
+   "facts": {"quota_used": 20, "quota_limit": 20}, "remedies": ["delete_workflow", "ask_admin"]}
+  ```
+
+  The planner, the plan's unavailable workflow, the answer's note, the card and
+  a refused save all read that finding, and one sentence states it: "The limit
+  on workflows created from chat is reached: 20 of 20 used. Delete one in
+  Workflows to make room, or ask an administrator to raise the limit. Saved
+  workflows can still be changed and run."
+
+  The count is read when planning starts, and again when the planner's reply asks
+  about a workflow's schedule, asks whether to create one, or plans a proposal, so
+  no one answers a question about a workflow that can't be created. The step and
+  the accept check once more. If the cap is reached only when the step runs, the
+  card carries the finding and the plan isn't revised.
 - **Workflow Minimum Schedule Interval** (`workflow_min_schedule_interval_seconds`,
   default 1 second) applies to new or changed interval schedules regardless of
   origin. Calendar schedules always pass. The former chat-only setting is retired
