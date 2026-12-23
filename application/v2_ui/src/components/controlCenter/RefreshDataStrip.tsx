@@ -138,7 +138,7 @@ export function RefreshDataStrip({ onRefreshed }: { onRefreshed: () => void }) {
                     size="sm"
                     aria-disabled={busy || undefined}
                     aria-busy={busy || undefined}
-                    title="Recalculates the stored activity figures for every user and group."
+                    title="Recalculates the stored activity figures for every user, group and public workspace."
                     className={clsx(busy && 'cursor-progress opacity-70')}
                     onClick={() => void refresh()}
                 >

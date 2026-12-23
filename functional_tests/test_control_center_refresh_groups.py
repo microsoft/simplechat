@@ -7,6 +7,7 @@ Implemented in: 0.230.049
 
 This test ensures that the refresh data functionality refreshes both users and groups,
 and that groups cache their metrics in the groups container like users cache in user_settings.
+The refresh itself is run by test_control_center_refresh_public_workspaces.py.
 """
 
 import sys
@@ -15,65 +16,6 @@ import os
 # Add the parent directory to the path to access the app modules
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'application', 'single_app'))
-
-def test_refresh_endpoint_structure():
-    """Test that the refresh endpoint includes group refresh logic."""
-    print("🧪 Testing Refresh Endpoint Structure...")
-    
-    try:
-        # Check the backend refresh endpoint file
-        backend_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'application', 'single_app', 'route_backend_control_center.py'
-        )
-        
-        if os.path.exists(backend_path):
-            with open(backend_path, 'r', encoding='utf-8') as f:
-                content = f.read()
-            
-            # Check for group refresh logic in the refresh endpoint
-            expected_elements = [
-                'enhance_group_with_activity',
-                'groups_refreshed_count',
-                'cosmos_groups_container',
-                'Starting group refresh',
-                'refreshed_groups',
-                'failed_groups'
-            ]
-            
-            missing_elements = []
-            for element in expected_elements:
-                if element not in content:
-                    missing_elements.append(element)
-            
-            if missing_elements:
-                print(f"   ❌ Missing expected refresh elements: {missing_elements}")
-                return False
-            else:
-                print("   ✅ All expected group refresh elements found")
-                
-                # Check that groups are queried from cosmos_groups_container
-                if 'cosmos_groups_container.query_items' in content:
-                    print("   ✅ Groups are properly queried from cosmos_groups_container")
-                else:
-                    print("   ❌ Groups query not found in refresh endpoint")
-                    return False
-                
-                # Check that force_refresh=True is used for groups
-                if 'enhance_group_with_activity(group, force_refresh=True)' in content:
-                    print("   ✅ Groups use force_refresh=True for cache invalidation")
-                else:
-                    print("   ❌ Group force_refresh not found")
-                    return False
-                
-                return True
-        else:
-            print(f"   ❌ Backend file not found: {backend_path}")
-            return False
-            
-    except Exception as e:
-        print(f"   ❌ Error testing refresh endpoint structure: {e}")
-        return False
 
 def test_group_caching_structure():
     """Test that groups cache metrics in the groups container."""
@@ -144,7 +86,7 @@ def test_frontend_refresh_message():
             # Check for updated success message
             expected_message_elements = [
                 'result.refreshed_groups',
-                'users and',
+                'refreshed_public_workspaces',
                 'groupsMsg'
             ]
             
@@ -167,64 +109,14 @@ def test_frontend_refresh_message():
         print(f"   ❌ Error testing frontend refresh message: {e}")
         return False
 
-def test_refresh_api_response_structure():
-    """Test that the refresh API response includes group information."""
-    print("🧪 Testing Refresh API Response Structure...")
-    
-    try:
-        # Check the backend refresh endpoint response
-        backend_path = os.path.join(
-            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'application', 'single_app', 'route_backend_control_center.py'
-        )
-        
-        if os.path.exists(backend_path):
-            with open(backend_path, 'r', encoding='utf-8') as f:
-                content = f.read()
-            
-            # Check for group fields in API response
-            expected_response_fields = [
-                "'refreshed_groups': groups_refreshed_count",
-                "'failed_groups': groups_failed_count"
-            ]
-            
-            missing_fields = []
-            for field in expected_response_fields:
-                if field not in content:
-                    missing_fields.append(field)
-            
-            if missing_fields:
-                print(f"   ❌ Missing API response fields: {missing_fields}")
-                return False
-            else:
-                print("   ✅ API response includes group refresh statistics")
-                
-                # Check that success message mentions both users and groups
-                if 'Users:' in content and 'Groups:' in content and 'refreshed' in content:
-                    print("   ✅ Logging includes both user and group statistics")
-                else:
-                    print("   ❌ Logging doesn't include both user and group statistics")
-                    return False
-                
-                return True
-        else:
-            print(f"   ❌ Backend file not found: {backend_path}")
-            return False
-            
-    except Exception as e:
-        print(f"   ❌ Error testing API response structure: {e}")
-        return False
-
 def run_all_tests():
     """Run all refresh functionality tests."""
     print("🎯 Testing Control Center Refresh Functionality with Groups")
     print("=" * 65)
     
     tests = [
-        ("Refresh Endpoint Structure", test_refresh_endpoint_structure),
         ("Group Caching Structure", test_group_caching_structure),
         ("Frontend Refresh Message", test_frontend_refresh_message),
-        ("Refresh API Response Structure", test_refresh_api_response_structure),
     ]
     
     results = []

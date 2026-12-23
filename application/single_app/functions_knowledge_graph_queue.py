@@ -37,6 +37,7 @@ from functions_knowledge_graph_store import (
     JOB_BACKFILL_SCOPE,
     JOB_BUILD_VERSION,
     JOB_EXTRACT_SOURCE,
+    JOB_RELEASE_SCOPE,
     JOB_SCAN_SOURCES,
     SOURCE_CONVERSATION,
     SOURCE_GENERATED_FILE,
@@ -46,6 +47,8 @@ from functions_knowledge_graph_store import (
     delete_content_extractions,
     delete_graph_job,
     delete_source_extractions,
+    is_document_source,
+    list_failed_graph_jobs,
     list_source_jobs,
     queue_graph_job,
 )
@@ -138,6 +141,14 @@ def mark_document_not_held(scope_type, document_id, reason=REASON_TYPE_NOT_HELD)
     )
 
 
+def clear_document_graph_status(scope_type, document_id):
+    """Have a file say nothing about a graph, as in a workspace that never had one.
+
+    ``graph_updated_at`` stays, and tells that something may have been read from the file.
+    """
+    set_document_graph_status(scope_type, document_id, None, graph_version=None)
+
+
 def _never_fails(function):
     @functools.wraps(function)
     def call(*args, **kwargs):
@@ -169,6 +180,34 @@ def queue_document_extraction(scope_type, scope_id, document_id, requested_by=No
     set_document_graph_status(scope_type, document_id, GRAPH_STATUS_QUEUED)
 
 
+def queue_scope_backfill(scope_key, requested_by=None):
+    """Queue the documents a workspace already has. Clearing their status must not follow it."""
+    delete_graph_job(scope_key, JOB_RELEASE_SCOPE)
+    return queue_graph_job(scope_key, JOB_BACKFILL_SCOPE, requested_by=requested_by)
+
+
+def request_graph_rebuild(scope_type, scope_id, requested_by=None):
+    """Read again what could not be read and build a new version now. Returns how many files that is.
+
+    Without ``requested_by`` each job keeps the person it ran for. An application administrator
+    asks that way, because a file is read as that person and an administrator may not open it.
+    """
+    scope_key, documents = build_knowledge_graph_scope_key(scope_type, scope_id), 0
+    for job in list_failed_graph_jobs(scope_key):
+        if job["job_type"] in (JOB_BACKFILL_SCOPE, JOB_SCAN_SOURCES):
+            queue_graph_job(scope_key, job["job_type"], requested_by=requested_by)
+        elif job["job_type"] == JOB_EXTRACT_SOURCE and is_document_source(job["source_id"]):
+            queue_document_extraction(scope_type, scope_id, job["source_id"], requested_by=requested_by)
+            documents += 1
+        elif job["job_type"] == JOB_EXTRACT_SOURCE:
+            # Read as its owner, whoever asks.
+            queue_graph_job(
+                scope_key, JOB_EXTRACT_SOURCE, source_type=job["source_type"], source_id=job["source_id"],
+            )
+    queue_graph_build(scope_key, requested_by, delay_seconds=0)
+    return documents
+
+
 @_never_fails
 def notify_document_ready(document_id, user_id, *, file_name, group_id=None, public_workspace_id=None):
     """A document's chunks were written: a new upload, a new revision, or an extraction again.
@@ -196,7 +235,8 @@ def notify_document_deleted(document, user_id=None):
     document's content.
     """
     scope_type, scope_id = get_document_scope(document)
-    if not document.get("graph_status") or not scope_type:
+    # Not graph_status: that is cleared while the graph is off, and what was read is still stored.
+    if not document.get("graph_updated_at") or not scope_type:
         return
     scope_key = build_knowledge_graph_scope_key(scope_type, scope_id)
     # The job goes first: a worker that loses its job deletes what it saved after this.
@@ -222,9 +262,18 @@ def notify_document_metadata_changed(before, after, user_id=None):
 def notify_scope_enabled(scope_type, scope_id, user_id=None):
     """A workspace's graph was turned on: queue the documents it already has."""
     if is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
-        queue_graph_job(
-            build_knowledge_graph_scope_key(scope_type, scope_id), JOB_BACKFILL_SCOPE, requested_by=user_id,
-        )
+        queue_scope_backfill(build_knowledge_graph_scope_key(scope_type, scope_id), requested_by=user_id)
+
+
+@_never_fails
+def notify_scope_disabled(scope_type, scope_id, user_id=None):
+    """A workspace's graph was turned off: its files must stop saying that they are in one.
+
+    The graph itself is kept, so turning it on again reads only what changed.
+    """
+    queue_graph_job(
+        build_knowledge_graph_scope_key(scope_type, scope_id), JOB_RELEASE_SCOPE, requested_by=user_id,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -298,10 +347,11 @@ def queue_source_scan(scope_key, requested_by=None):
 __all__ = [
     "BUILD_DELAY_SECONDS", "GRAPH_DOCUMENT_EXTENSIONS", "GRAPH_METADATA_FIELDS",
     "GRAPH_STATUS_EXTRACTED", "GRAPH_STATUS_EXTRACTING", "GRAPH_STATUS_FAILED", "GRAPH_STATUS_IN_GRAPH",
-    "GRAPH_STATUS_NOT_INCLUDED", "GRAPH_STATUS_QUEUED",
+    "GRAPH_STATUS_NOT_INCLUDED", "GRAPH_STATUS_QUEUED", "clear_document_graph_status",
     "get_document_container", "get_document_scope", "is_graph_document_type", "is_graph_tabular_type",
     "mark_document_not_held", "notify_conversation_deleted", "notify_conversation_text_removed",
     "notify_document_deleted", "notify_document_metadata_changed", "notify_document_ready",
-    "notify_memory_deleted", "notify_scope_enabled", "notify_sources_changed", "queue_document_extraction",
-    "queue_graph_build", "queue_source_scan", "set_document_graph_status",
+    "notify_memory_deleted", "notify_scope_disabled", "notify_scope_enabled", "notify_sources_changed",
+    "queue_document_extraction", "queue_graph_build", "queue_scope_backfill", "queue_source_scan",
+    "request_graph_rebuild", "set_document_graph_status",
 ]

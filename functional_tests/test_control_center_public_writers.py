@@ -62,8 +62,9 @@ WORKSPACES_FILE = "functions_public_workspaces.py"
 REGISTER = "register_route_backend_control_center"
 WS = "public-1"
 
+METRICS_FILE = "functions_control_center_metrics.py"
 MODULE_LEVEL = {
-    "enhance_public_workspace_with_activity", "_PublicChangeAnswer",
+    "_PublicChangeAnswer",
     "PUBLIC_OWNERSHIP_CHANGED_MESSAGE", "PUBLIC_NO_LONGER_EXISTS_MESSAGE",
     "PUBLIC_APPROVAL_CONFLICT_MESSAGE",
 }
@@ -125,7 +126,7 @@ def _raw_upsert_owners(filename):
 
 
 CONVERTED = {
-    "enhance_public_workspace_with_activity", "api_update_public_workspace_status",
+    "api_update_public_workspace_status",
     "api_bulk_public_workspace_action", "api_admin_add_workspace_member",
     "api_admin_add_workspace_member_single", "_execute_take_workspace_ownership",
     "_execute_transfer_workspace_ownership",
@@ -136,10 +137,14 @@ def test_every_converted_writer_uses_the_public_guard():
     owners = set(_owners_of_call(SOURCE, "update_public_workspace_document_with_etag_guard"))
     for writer in CONVERTED:
         assert writer in owners, f"{writer} does not write through the public etag guard"
+    assert _owners_of_call(METRICS_FILE, "update_public_workspace_document_with_etag_guard") == [
+        "enhance_public_workspace_with_activity",
+    ]
 
 
 def test_no_converted_writer_keeps_a_raw_container_upsert():
     assert set(_raw_upsert_owners(SOURCE)) & CONVERTED == set()
+    assert _raw_upsert_owners(METRICS_FILE) == []
 
 
 # --------------------------------------------------------------------------- #
@@ -246,6 +251,9 @@ def _build_env():
     }
     exec(compile(source_definitions(SOURCE, MODULE_LEVEL, register=REGISTER, nested=NESTED),
                  SOURCE, "exec"), route_ns)
+    route_ns["config"] = SimpleNamespace(cosmos_public_documents_container=documents, CLIENTS={})
+    exec(compile(source_definitions(METRICS_FILE, {"enhance_public_workspace_with_activity"}),
+                 METRICS_FILE, "exec"), route_ns)
 
     return SimpleNamespace(
         workspaces=workspaces, activity_logs=activity_logs, user_settings=user_settings,

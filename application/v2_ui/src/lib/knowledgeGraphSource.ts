@@ -37,6 +37,7 @@ function createDevClient(scope: KnowledgeGraphScope, nodes: number): KnowledgeGr
         neighborhood: async (nodeId, options, signal) => (await loaded).neighborhood(nodeId, options, signal),
         edges: async (query, signal) => (await loaded).edges(query, signal),
         versions: async (signal) => (await loaded).versions(signal),
+        rebuild: async () => (await loaded).rebuild(),
         sourceItems: async (query, signal) => (await loaded).sourceItems(query, signal),
         setSourceIncluded: async (sourceId, included) => (await loaded).setSourceIncluded(sourceId, included),
     };

@@ -2,7 +2,7 @@
 # test_knowledge_graph_tabular_build.py
 """
 Functional test for spreadsheets in the workspace knowledge graph.
-Version: 1.0.443
+Version: 1.0.450
 Implemented in: 1.0.394
 
 This test ensures that a stored spreadsheet goes through the same jobs, cache, versions and

@@ -210,7 +210,8 @@ class _EnhanceCalls(ast.NodeVisitor):
 def test_every_metrics_write_goes_through_enhance_group_with_activity():
     """Every caller that can cache metrics reaches the one guarded write.
 
-    Both refreshes force it, and the Control Center groups list (and its export) does
+    Both refreshes force it through ``refresh_control_center_metrics``, which
+    test_control_center_refresh_public_workspaces.py runs. The Control Center groups list (and its export) does
     too when asked with ``?force_refresh=true``; the shipped page asks for ``false``.
     The detail view never writes.
     """
@@ -224,12 +225,10 @@ def test_every_metrics_write_goes_through_enhance_group_with_activity():
         if visitor.calls:
             found[path.relative_to(APP_ROOT).as_posix()] = visitor.calls
     assert found == {
-        "functions_control_center.py": [("execute_control_center_refresh", "True")],
         "route_backend_control_center.py": [
             ("api_get_all_groups", "force_refresh"),
             ("api_get_all_groups", "force_refresh"),
             ("api_get_group_details_admin", None),
-            ("api_refresh_control_center_data", "True"),
         ],
     }
 

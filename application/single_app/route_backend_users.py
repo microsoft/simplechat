@@ -938,11 +938,17 @@ def register_route_backend_users(bp):
                 if success:
                     if knowledge_graph_change and knowledge_graph_change[0] != knowledge_graph_change[1]:
                         from functions_activity_logging import log_knowledge_graph_settings_change
-                        from functions_knowledge_graph_queue import notify_scope_enabled, notify_sources_changed
+                        from functions_knowledge_graph_queue import (
+                            notify_scope_disabled,
+                            notify_scope_enabled,
+                            notify_sources_changed,
+                        )
 
                         log_knowledge_graph_settings_change(user_id, "personal", user_id, *knowledge_graph_change)
                         if knowledge_graph_change[1]["enabled"] and not knowledge_graph_change[0]["enabled"]:
                             notify_scope_enabled("personal", user_id, user_id)
+                        elif knowledge_graph_change[0]["enabled"] and not knowledge_graph_change[1]["enabled"]:
+                            notify_scope_disabled("personal", user_id, user_id)
                         else:
                             notify_sources_changed("personal", user_id, user_id)
                     return jsonify({"message": "User settings updated successfully"}), 200

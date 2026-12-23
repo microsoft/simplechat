@@ -2,8 +2,8 @@
 # test_knowledge_graph_email_structure.py
 """
 Functional test for emails read from their stored file in the knowledge graph.
-Version: 1.0.443
-Implemented in: 1.0.443
+Version: 1.0.450
+Implemented in: 1.0.450
 
 This test ensures that the sender, recipients, thread and attachments of an Outlook message are
 read from the file itself and become nodes and edges without a model call, that a correspondent
