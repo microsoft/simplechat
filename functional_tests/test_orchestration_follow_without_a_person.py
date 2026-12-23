@@ -656,6 +656,43 @@ def test_the_scheduler_gives_the_held_answer_when_every_start_is_refused(
         native.__exit__(None, None, None)
 
 
+@pytest.mark.parametrize("fault", ["refused", "not_prepared"])
+def test_a_signed_in_request_gives_the_held_answer_too(
+    harness, follow, gathers, monkeypatch, fault,  # noqa: F811
+):
+    """The next attempt's saved context changed. The attempt that delivers the answer cannot run either."""
+    native, _tick, holder, prepared = paused_run_the_tick_holds(harness, follow, gathers, monkeypatch)
+    try:
+        inputs = importlib.import_module("functions_orchestration_attempt_inputs")
+        recovery = importlib.import_module("functions_orchestration_recovery")
+        monkeypatch.setattr(follow, "get_settings", lambda *args, **options: harness.settings)
+        monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+        asked, real, calls = [], follow.prepare_held_answer, len(harness.model_calls)
+
+        def admit(data, *args):
+            asked.append(data["run_id"])
+            raise inputs.AttemptRefused({
+                "error": "Refused.", "code": "recovery_unavailable",
+                "reason_code": "recovery_changed" if len(asked) == 1 else "not_now",
+            }, 409)
+
+        def prepare(*args, **options):
+            if fault == "not_prepared" and options.get("ended_code") is None:
+                raise recovery.RecoveryError("The saved steps changed.", code="recovery_unavailable")
+            return real(*args, **options)
+
+        monkeypatch.setattr(follow, "_admit_attempt", admit)
+        monkeypatch.setattr(follow, "prepare_held_answer", prepare)
+        follow.start_prepared_attempt(prepared, CONVERSATION, "owner", follow.request_driver())
+        last = attempts(harness, "run-1")[-1]
+        assert last["status"] == "completed" and "37 rows" in reply_of(harness, last)["content"], last.get("failure")
+        assert asked == [prepared["id"], last["id"]][:2 if fault == "refused" else 1]
+        assert len(harness.model_calls) == calls
+        assert reply_of(harness, holder)["metadata"]["orchestration"]["superseded_by_run_id"] == last["id"]
+    finally:
+        native.__exit__(None, None, None)
+
+
 def test_a_held_answer_whose_publication_was_lost_is_published_by_a_later_tick(
     harness, follow, gathers, monkeypatch,  # noqa: F811
 ):
