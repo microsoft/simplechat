@@ -11,7 +11,7 @@ on purpose.
 - A document from another workspace is not named, in the citations or in the citation markers
   inside an answer.
 - A tool call shows its name and result status, not what was sent or returned.
-- Text that was masked stays masked.
+- Text that was masked stays masked. A marker shows where it was.
 
 ``config``, and the modules that open storage when they are imported, are loaded inside functions.
 """
@@ -28,7 +28,6 @@ from functions_citation_tracking import (
 from functions_conversation_access import ConversationAccessDeletedError, ConversationAccessNotFoundError
 from functions_message_block_revisions import resolve_block_sources_in_content
 from functions_message_deletion import exclude_soft_deleted_messages
-from functions_message_masking import remove_masked_content
 from functions_orchestration_attempts import exclude_superseded_orchestration_attempts
 from functions_workspace_conversation_usage import USAGE_KIND_COLLABORATION
 
@@ -41,6 +40,8 @@ OTHER_WORKSPACE_LABEL = 'A document from another workspace'
 M365_LABEL = 'A Microsoft 365 item'
 BLOCKED_MESSAGE = 'This message was blocked by content safety.'
 UNAVAILABLE_MESSAGE = 'This message is not available.'
+# Stands where masked text was, so a reader can tell that text is hidden.
+MASKED_MARKER = '\u27e6masked\u27e7'
 _SHOWN_ROLES = ('user', 'assistant', 'file', 'image', 'safety')
 
 # The markers an answer carries for its citations, as v2_ui/src/lib/citations.ts reads them. Here the
@@ -157,6 +158,36 @@ def _checked_messages(messages, owner_user_id):
     return sanitize_saved_analysis_messages(checked, owner_user_id)
 
 
+def _mask(content, ranges):
+    """Replace each masked passage with a marker, or return ``None`` when a range can't be read.
+
+    A passage that cuts into a citation marker takes the whole marker with it: half of one is no
+    longer recognized as naming a document from another workspace.
+    """
+    try:
+        spans = [
+            (max(0, int(entry['start'])), min(len(content), int(entry['end'])))
+            for entry in ranges
+        ]
+    except (KeyError, TypeError, ValueError):
+        return None
+    spans = [span for span in spans if span[0] < span[1]]
+    markers = [
+        match.span() for pattern in (_SOURCE_MARKER, _BARE_SOURCE_MARKER, _ID_MARKER, _RAW_ID_MARKER)
+        for match in pattern.finditer(content)
+    ]
+    spans.extend([
+        marker for marker in markers
+        if any(start < marker[1] and marker[0] < end for start, end in spans)
+    ])
+    parts, position = [], 0
+    for start, end in sorted(spans):
+        if start >= position:
+            parts.extend((content[position:start], MASKED_MARKER))
+        position = max(position, end)
+    return ''.join((*parts, content[position:]))
+
+
 def _hide_other_workspaces(content, citations, documents):
     """Replace the citation markers in an answer that name something outside the workspace."""
     shown_ids, shown_names = set(), set()
@@ -263,7 +294,9 @@ def _public_message(message, owner_name, documents):
     ranges = metadata.get('masked_ranges')
     if isinstance(ranges, list) and ranges:
         # Before anything else changes the text: the ranges are positions in the stored text.
-        content = remove_masked_content(content, ranges)
+        content = _mask(content, ranges)
+        if content is None:
+            return {**shown, 'content': '', 'masked': 'all'}
         shown['masked'] = 'part'
     content = resolve_block_sources_in_content(message, content)
     if role == 'assistant':

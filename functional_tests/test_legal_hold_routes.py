@@ -69,6 +69,9 @@ def world(monkeypatch):
 
     module("functions_appinsights", log_event=lambda *args, **kwargs: None)
     module("functions_activity_logging", log_legal_hold_placed=lambda **fields: state.recorded.append(fields))
+    # test_legal_hold_release.py runs the real approvals.
+    module("functions_approvals", TYPE_RELEASE_LEGAL_HOLD="release_legal_hold", create_approval_request=None,
+           find_pending_group_request=lambda group_id, request_type: None)
     module("functions_authentication", login_required=passthrough, user_required=passthrough,
            get_current_user_id=lambda: state.user, control_center_required=control_center_required)
     module("functions_group", assert_group_role=assert_group_role, update_group_document_with_etag_guard=update_group,
@@ -109,7 +112,9 @@ def test_control_center_is_for_its_administrators(world):
 
 
 def test_a_hold_is_placed_once_and_recorded(world):
-    assert world.client.get(GROUP).get_json() == {"hold": None, "past_conversations_read": False}
+    assert world.client.get(GROUP).get_json() == {
+        "hold": None, "release_request": None, "past_conversations_read": False,
+    }
     world.backfill = {"full_completed_at": "2026-12-20T02:09:00Z"}
     placed = world.client.post(GROUP, json={"reason": "Audit", "case_number": "24-1"})
     assert placed.status_code == 201 and placed.get_json()["past_conversations_read"] is True

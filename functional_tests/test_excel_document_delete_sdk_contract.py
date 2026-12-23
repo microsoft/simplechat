@@ -42,6 +42,7 @@ def load_delete(container, calls):
         "SCREENING_FIELD": "content_screening", "EXCEL_INVENTORY_FIELD": "excel_native_inventory",
         "screening_active": __import__("content_screening.contracts", fromlist=["screening_active"]).screening_active,
         "ScreeningConflictError": ScreeningConflictError,
+        "assert_document_deletable": lambda _document: None,
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError, "MatchConditions": MatchConditions,
         "subject_from_document": subject_from_document,
         "prepare_document_deletion": lambda document, actor: calls.append(("private_cleanup", document, actor)),

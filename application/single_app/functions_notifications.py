@@ -683,6 +683,7 @@ def create_notification(
                 'roles': ['Admin', 'ControlCenterAdmin'],  # Users with these roles see notification
                 'personal_workspace_owner_id': 'user123',   # Personal workspace owner
                 'group_owner_id': 'user456',                # Group owner
+                'user_ids': ['user789'],                    # Named people
                 'public_workspace_owner_id': 'user789'      # Public workspace owner
             }
             If any role matches or any owner ID matches user's ID, notification is visible.
@@ -1235,6 +1236,8 @@ def get_user_notifications(
                 if assignment.get('personal_workspace_owner_id') == user_id:
                     user_matches = True
                 elif assignment.get('group_owner_id') == user_id:
+                    user_matches = True
+                elif user_id in (assignment.get('user_ids') or []):
                     user_matches = True
                 elif assignment.get('public_workspace_owner_id') == user_id:
                     user_matches = True

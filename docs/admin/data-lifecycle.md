@@ -216,11 +216,13 @@ recorded in the activity log. While a list is on, people see a notice on the wor
 in chat that says who can list their conversations.
 
 **Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
-administrator, put a group on hold. Conversations that used the group's documents then can't be
-deleted, by people or by retention, whatever the retention periods say. It needs conversation
+administrator, put a group on hold. The group, its documents, prompts and agent memory, and the
+conversations that used its documents then can't be deleted by people, by retention or by file
+sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
-finish before relying on a hold for older conversations. Placing a hold is through the API in this
-version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
+and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
+Placing a hold and asking to end it are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person

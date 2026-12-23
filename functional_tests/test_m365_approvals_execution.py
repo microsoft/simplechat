@@ -70,7 +70,8 @@ def load_real_legacy_approvals(container):
             create_m365_approval_notification=lambda approval: {"id": approval["id"]},
             mark_notification_read=unexpected_safety_callback,
         ),
-        "functions_group": _module("functions_group", find_group_by_id=lambda value: None),
+        "functions_group": _module("functions_group", find_group_by_id=lambda value: None,
+                                   get_user_role_in_group=lambda group, user_id: None),
         "functions_settings": _module(
             "functions_settings", get_settings=lambda: {},
             get_user_settings=unexpected_safety_callback, update_user_settings=unexpected_safety_callback,

@@ -2,8 +2,8 @@
 # test_conversation_access_routes.py
 """
 Functional test for the routes that read a conversation through approved access.
-Version: 1.0.357
-Implemented in: 1.0.357
+Version: 1.0.375
+Implemented in: 1.0.375
 
 This test ensures that the routes only read, that each read is recorded before it is returned and
 refused when it can't be, that Control Center shows the record, that a storage error is not shown,

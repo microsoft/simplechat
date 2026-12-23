@@ -1,12 +1,15 @@
 # test_chat_follow_up_prompt_actions.py
 """
 Functional test for chat follow-up prompt actions.
-Version: 0.261.550
+Version: 1.0.344
 Implemented in: 0.241.050
+Updated in 1.0.344: follow-ups come from the server's follow-through pass
 
-This test ensures assistant next-step suggestions are rendered as prompt actions
-that stage text in the chat input with a cancelable send countdown, without
-duplicating the source suggestion text in the rendered assistant message.
+This test ensures the classic chat renders follow-up pills from the assistant
+message's metadata.follow_through.follow_ups (not from regex parsing of the
+answer text), sends a clicked pill immediately with no countdown, keeps pills
+under the last assistant message only, and posts memory decisions to the
+memory-changes endpoint.
 """
 
 import sys
@@ -14,63 +17,150 @@ from pathlib import Path
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-CHAT_MESSAGES_JS = REPO_ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-messages.js"
+CHAT_JS_DIR = REPO_ROOT / "application" / "single_app" / "static" / "js" / "chat"
+CHAT_MESSAGES_JS = CHAT_JS_DIR / "chat-messages.js"
+CHAT_STREAMING_JS = CHAT_JS_DIR / "chat-streaming.js"
+CHATS_CSS = REPO_ROOT / "application" / "single_app" / "static" / "css" / "chats.css"
 
 
-def test_chat_follow_up_prompt_actions_are_available():
-    """Validate the chat UI includes safe follow-up action helpers."""
-    print("Testing chat follow-up prompt action helpers...")
+def _function_body(source, signature):
+    """Return the source of one top-level function, from its signature to the next one."""
+    start = source.index(signature)
+    next_function = source.find("\nfunction ", start + len(signature))
+    next_export = source.find("\nexport function ", start + len(signature))
+    ends = [index for index in (next_function, next_export) if index >= 0]
+    return source[start:min(ends) if ends else len(source)]
+
+
+def test_text_parsed_follow_ups_and_countdown_are_gone():
+    """Validate the regex extraction, tail stripping and countdown were removed."""
+    print("Testing that text-parsed follow-ups are removed...")
+
+    source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
+    removed_names = [
+        "extractSuggestedFollowUpPrompts",
+        "buildFollowUpRenderModel",
+        "stripSuggestedFollowUpSourceText",
+        "findTrailingFollowUpTriggerLineIndex",
+        "extractFollowUpSuggestionCandidates",
+        "extractQuestionFollowUpCandidates",
+        "normalizeFollowUpQuestionCandidate",
+        "MAX_SUGGESTED_FOLLOW_UP_ACTIONS",
+        "FOLLOW_UP_TRIGGER_PATTERNS",
+        "renderSuggestedFollowUpButtons",
+        "stageFollowUpPrompt",
+        "startFollowUpAutoSendCountdown",
+        "clearFollowUpAutoSendCountdown",
+        "followUpAutoSendCancel",
+        "followUpSuggestions",
+    ]
+    for name in removed_names:
+        assert name not in source, f"{name} should be removed from chat-messages.js"
+
+    # The answer text is rendered as written.
+    assert "const parsedMath = parseMath(String(messageContent || ''));" in source
+    assert "do\\s+you\\s+want\\s+me\\s+to" not in source
+
+    css_source = CHATS_CSS.read_text(encoding="utf-8")
+    assert "follow-up-send-progress" not in css_source
+    assert "follow-up-auto-send-active" not in css_source
+    assert ".assistant-follow-up-action {" in css_source
+
+
+def test_follow_ups_come_from_follow_through_metadata():
+    """Validate pills are built from metadata.follow_through.follow_ups."""
+    print("Testing follow-ups from follow-through metadata...")
 
     source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
 
-    assert "function extractSuggestedFollowUpPrompts" in source
-    assert "function extractFollowUpSuggestionCandidates" in source
-    assert "function extractQuestionFollowUpCandidates" in source
-    assert "function normalizeFollowUpQuestionCandidate" in source
-    assert "const MAX_SUGGESTED_FOLLOW_UP_ACTIONS = 3" in source
-    assert "function buildFollowUpRenderModel" in source
-    assert "function stripSuggestedFollowUpSourceText" in source
-    assert "function findTrailingFollowUpTriggerLineIndex" in source
-    assert "function renderSuggestedFollowUpButtons" in source
-    assert "function stageFollowUpPrompt" in source
-    assert "function startFollowUpAutoSendCountdown" in source
-    assert "followUpSuggestions: followUpRenderModel.suggestions" in source
-    assert "visibleMarkdown: stripSuggestedFollowUpSourceText(rawText)" in source
-    assert "button.textContent = suggestion.label" in source
-    assert "button.addEventListener('click'" in source
-    assert "sendBtn.addEventListener('click', followUpAutoSendCancel, true)" in source
-    assert "sendMessage();" in source
-    assert "innerHTML = suggestion" not in source
+    assert "followThrough?.follow_ups" in source
+    assert "fullMessageObject?.metadata?.follow_through" in source
+
+    pills = _function_body(source, "function renderFollowUpPills(")
+    assert "button.className = 'btn btn-sm btn-outline-primary assistant-follow-up-action'" in pills
+    assert "followUp.basis === 'memory'" in pills
+    assert "'bi-bookmark'" in pills and "'bi-arrow-return-right'" in pills
+    assert "'Suggested from your saved memories'" in pills
+    assert "document.createTextNode(followUpText)" in pills
+    assert "innerHTML" not in pills
+    assert "button.disabled = isStreaming" in pills
+
+    send = _function_body(source, "function sendFollowUpPrompt(")
+    assert "userInput.value = followUpText" in send
+    assert "sendMessage();" in send
+    assert "isAssistantResponseStreaming()" in send
+    assert "requestAnimationFrame" not in send and "setTimeout" not in send
 
 
-def test_chat_follow_up_question_prompts_are_recognized():
-    """Validate closing follow-up questions are recognized as button candidates."""
-    print("Testing chat follow-up question prompt recognition...")
-
-    source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
-
-    assert "do\\s+you\\s+want\\s+me\\s+to" in source
-    assert "would\\s+you\\s+like\\b" in source
-    assert "suggested\\s+(?:follow" in source
-    assert "normalizeFollowUpPromptPerspective" in source
-    assert "give me" in source
-    assert "formatSuggestedPromptLabel" in source
-
-
-def test_chat_follow_up_prompt_buttons_render_after_message_text():
-    """Validate follow-up actions are attached to completed assistant messages."""
-    print("Testing chat follow-up prompt action rendering hook...")
+def test_pills_only_show_under_last_assistant_message():
+    """Validate pills are cleared on every append and rendered only on the last message."""
+    print("Testing pills only under the last assistant message...")
 
     source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
-    # The buttons are rendered once the AI message is in the chatbox. Later
-    # commits render more message parts in between (reasoning adjustments
-    # cd708b4a2, M365 pending actions 8c681de51, interruption status 55168baef),
-    # so require only that order, with no other message appended in between.
+
+    append_message = _function_body(source, "export function appendMessage(")
+    guard = 'if (!chatbox || sender === "System") return;'
+    assert guard in append_message
+    assert "clearFollowUpPills();" in append_message
+    assert append_message.index("clearFollowUpPills();") < append_message.index("document.createElement(\"div\")")
+
+    pills = _function_body(source, "function renderFollowUpPills(")
+    assert "getMostRecentRenderedMessage() !== messageDiv" in pills
+
+    # The follow-through renders once the AI message is in the chatbox, with no
+    # other message appended in between.
     append_call = "chatbox.appendChild(messageDiv); // Append AI message"
-    render_call = "renderSuggestedFollowUpButtons(messageDiv, renderedAiContent.followUpSuggestions);"
-    assert append_call in source and render_call in source
-    between = source[source.index(append_call) + len(append_call):source.index(render_call)]
+    render_call = "renderAssistantFollowThrough("
+    assert append_call in source and render_call in append_message
+    between = source[source.index(append_call) + len(append_call):source.index(render_call, source.index(append_call))]
     assert "appendChild(messageDiv)" not in between and "function " not in between, between
+
+    streaming_source = CHAT_STREAMING_JS.read_text(encoding="utf-8")
+    assert "renderAssistantFollowThrough(existingFinalMessage, finalData.metadata.follow_through" in streaming_source
+
+
+def test_memory_lines_use_decision_endpoint_and_safe_dom():
+    """Validate memory lines post decisions to the memory-changes endpoint and use textContent."""
+    print("Testing memory change lines...")
+
+    source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
+
+    assert "/memory-changes/${encodeURIComponent(changeId)}" in source
+    assert "/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}" in source
+
+    post = _function_body(source, "async function postMemoryChangeDecision(")
+    assert "method: 'POST'" in post
+    assert "const requestBody = { decision };" in post
+    assert "requestBody.value = value;" in post
+    assert "responseData.follow_through" in post
+    assert "renderMemoryChangeLines(messageDiv, messageDiv.followThroughState)" in post
+
+    line = _function_body(source, "function buildMemoryChangeLine(")
+    for wording in ('`Remember "${value}"?`', '`Update memory "${previousValue}" → "${value}"?`',
+                    '`Forget "${previousValue}"?`', "'Memory change undone.'"):
+        assert wording in line, wording
+    for decision in ("'save'", "'dismiss'", "'undo'"):
+        assert decision in line, decision
+    assert "status === 'dismissed'" in line
+    assert "innerHTML" not in line
+
+    assert "Saved to memory: " in source and "Updated memory: " in source and "Removed from memory: " in source
+    assert "text-danger" in _function_body(source, "function showMemoryChangeError(")
+
+
+def test_suggestions_can_be_turned_off_from_the_chat():
+    """Validate rendering follows the switches and the in-chat turn-off saves the person's setting."""
+    source = CHAT_MESSAGES_JS.read_text(encoding="utf-8")
+
+    pills = _function_body(source, "function renderFollowUpPills(")
+    assert "!isChatSuggestionOn('followUps')" in pills
+    assert "turnOffChatSuggestion('followUps', 'suggestedFollowUpsEnabled'" in pills
+    line = _function_body(source, "function buildMemoryChangeLine(")
+    assert "!isChatSuggestionOn('memoryOffers') && entry.requested !== true" in line
+    assert "turnOffChatSuggestion('memoryOffers', 'memorySuggestionsEnabled'" in line
+    turn_off = _function_body(source, "async function turnOffChatSuggestion(")
+    assert "await saveUserSetting({ [settingKey]: false })" in turn_off
+    assert "[kind]: true" in turn_off, "a failed save brings the suggestions back"
 
 
 def test_chat_inline_export_prompt_variants_are_recognized():
@@ -86,9 +176,11 @@ def test_chat_inline_export_prompt_variants_are_recognized():
 
 if __name__ == "__main__":
     tests = [
-        test_chat_follow_up_prompt_actions_are_available,
-        test_chat_follow_up_question_prompts_are_recognized,
-        test_chat_follow_up_prompt_buttons_render_after_message_text,
+        test_text_parsed_follow_ups_and_countdown_are_gone,
+        test_follow_ups_come_from_follow_through_metadata,
+        test_pills_only_show_under_last_assistant_message,
+        test_memory_lines_use_decision_endpoint_and_safe_dom,
+        test_suggestions_can_be_turned_off_from_the_chat,
         test_chat_inline_export_prompt_variants_are_recognized,
     ]
     results = []

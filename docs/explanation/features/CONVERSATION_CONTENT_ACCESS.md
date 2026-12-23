@@ -6,7 +6,7 @@ In a group workspace, an Owner or Admin can be given approved access to read a c
 
 This version has the access record, the check and the read API. Asking for access, approving it and the screens are not part of it yet, so nobody can be given access.
 
-**Version implemented: 1.0.357**
+**Version implemented: 1.0.375**
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)) with the group conversation list turned on, Azure Cosmos DB.
 
@@ -42,7 +42,7 @@ Grants are kept in the `conversation_access_grants` container, partitioned by wo
 | Content | Shown |
 | --- | --- |
 | Messages | The text, who wrote it and when |
-| Masked text | Not shown. The message says it is masked |
+| Masked text | Not shown. A marker stands where the text was, and the message says text is masked |
 | Attached files and images | The name of an upload. Never the content |
 | Citations to the group's documents | Title, file name and place in the file |
 | Citations to documents from other workspaces | "A document from another workspace", in the citation list and in the answer's citation markers |
