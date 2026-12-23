@@ -148,6 +148,8 @@ CANCELLATION_FUNCTIONS = {
     '_can_cancel_run',
     'cancel_tabular_generated_output_run',
 }
+# Who stopped a run, and what its record says of it (from 1.0.381).
+CANCELLATION_CONSTANTS = {'CANCELED_BY_USER', 'CANCELED_BY_RUN_END', '_CANCELED_MESSAGES'}
 SUMMARY_FUNCTIONS = {
     '_build_generated_batch_summary',
     '_build_compact_post_run_summary',
@@ -1011,9 +1013,10 @@ def _load_cancellation_helpers(initial_run):
     selected_nodes = [
         node
         for node in module_tree.body
-        if isinstance(node, ast.FunctionDef) and node.name in CANCELLATION_FUNCTIONS
+        if (isinstance(node, ast.FunctionDef) and node.name in CANCELLATION_FUNCTIONS)
+        or (isinstance(node, ast.Assign) and node.targets[0].id in CANCELLATION_CONSTANTS)
     ]
-    if len(selected_nodes) != len(CANCELLATION_FUNCTIONS):
+    if len(selected_nodes) != len(CANCELLATION_FUNCTIONS) + len(CANCELLATION_CONSTANTS):
         raise AssertionError('Missing durable export cancellation helpers')
 
     def read_run(user_id, run_id):

@@ -10,13 +10,26 @@ audience: user
 
 {% include media.html src="reference/actions-text-configuration.png" alt="Text action setup or assignment UI." title="Text action" capture="Capture the Text action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Provides Semantic Kernel text functions with invocation logging.
 
-## Why and when to use it
+## When to use it
 
-Use it for simple text transformations inside agent workflows; plain prompting is enough for many cases.
+- **Choose it when** an agent's workflow needs a deterministic text change.
+- **Choose something else when** rewriting or summarizing is needed: the model does that without a tool.
+
+## Example request
+
+> Convert this list of product codes to uppercase and remove the extra spaces.
+
+## What an admin sets up
+
+- **Enable Text Action** under Built-in Actions, on by default.
+
+## Where it's used
+
+- **Every local agent**, while its switch is on, in chat and in workflows that run an agent.
 
 ## Before you start
 

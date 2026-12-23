@@ -1,0 +1,61 @@
+{%- comment -%} The top bar: brand, the seven sections, search, GitHub, and the color theme. {%- endcomment -%}
+<header class="docs-topbar">
+    <div class="docs-topbar-inner">
+        <button type="button" class="docs-icon-button docs-mobile-nav-toggle" id="docs-mobile-menu-toggle" aria-label="Open the documentation menu" aria-controls="sidebar-nav" aria-expanded="false">
+            <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+
+        <a class="docs-brand" href="{{ '/' | relative_url }}" aria-label="SimpleChat documentation home">
+            <img src="{{ site.logo.light_url | relative_url }}" alt="SimpleChat" class="docs-brand-logo d-light-mode-only" width="140" height="64" />
+            <img src="{{ site.logo.dark_url | relative_url }}" alt="SimpleChat" class="docs-brand-logo d-dark-mode-only" width="140" height="64" />
+            <span class="docs-brand-label">Docs</span>
+        </a>
+
+        <nav class="docs-topbar-nav" aria-label="Documentation sections">
+            {%- for section in site.data.nav_sections -%}
+                {%- assign is_current = false -%}
+                {%- if nav_section and nav_section.id == section.id and page.url != '/' -%}{%- assign is_current = true -%}{%- endif -%}
+                <a class="docs-topbar-link{% if is_current %} active{% endif %}" href="{{ section.url | relative_url }}"{% if is_current %} aria-current="page"{% endif %}>{{ section.title }}</a>
+            {%- endfor -%}
+        </nav>
+
+        <div class="docs-topbar-actions">
+            {%- unless include.hide_search -%}
+            <form class="docs-search docs-topbar-search" role="search" autocomplete="off" action="{{ '/search/' | relative_url }}">
+                <label class="visually-hidden" for="docs-topbar-search-input">Search the docs</label>
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input id="docs-topbar-search-input" class="docs-search-input" type="search" name="q" placeholder="Search the docs" data-docs-search="true" />
+                <kbd class="docs-kbd" aria-hidden="true">/</kbd>
+                <div class="docs-search-results d-none" data-docs-search-results="true" role="listbox" aria-label="Search results"></div>
+            </form>
+            {%- endunless -%}
+            <button type="button" class="docs-icon-button docs-mobile-search-toggle" id="docs-mobile-search-toggle" aria-label="Search the docs" aria-controls="docs-search-sheet" aria-expanded="false">
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+            {%- if site.github.repository_url -%}
+            <a class="docs-icon-button" href="{{ site.github.repository_url }}" target="_blank" rel="noopener noreferrer" aria-label="SimpleChat on GitHub">
+                <i class="bi bi-github" aria-hidden="true"></i>
+            </a>
+            {%- endif -%}
+            <button type="button" class="docs-icon-button dark-mode-toggle" aria-label="Switch between light and dark">
+                <i class="bi bi-moon d-light-mode-only" aria-hidden="true"></i>
+                <i class="bi bi-sun d-dark-mode-only" aria-hidden="true"></i>
+            </button>
+        </div>
+    </div>
+</header>
+
+{%- comment -%} Full-screen search for small screens, where the top bar search is hidden. {%- endcomment -%}
+<div class="docs-search-sheet d-none" id="docs-search-sheet" role="dialog" aria-modal="true" aria-label="Search the docs">
+    <div class="docs-search-sheet-header">
+        <label class="visually-hidden" for="docs-search-sheet-input">Search the docs</label>
+        <div class="docs-search-sheet-field">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input id="docs-search-sheet-input" class="docs-search-sheet-input" type="search" placeholder="Search the docs" data-docs-search="true" />
+        </div>
+        <button type="button" class="docs-search-sheet-close" data-docs-search-sheet-close="true" aria-label="Close search">
+            <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+    </div>
+    <div class="docs-search-sheet-results" data-docs-search-results="true" role="listbox" aria-label="Search results"></div>
+</div>

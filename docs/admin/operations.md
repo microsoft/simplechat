@@ -10,9 +10,6 @@ redirect_from:
   - /admin/logging/
 ---
 
-
-# Operations settings
-
 ## What this group controls
 
 Operations decides how SimpleChat is watched while it runs and how it is diagnosed when
@@ -35,8 +32,6 @@ will run, who will be able to open the Control Center, and whether a restart is 
 {% include media.html src="admin-settings/control-center.png" alt="Screenshot of the Operations group in Admin Settings." title="Operations settings" %}
 
 {% include media.html src="admin-settings/logging.png" alt="Screenshot of the Operations group in Admin Settings." title="Operations settings" %}
-
-{% include media.html type="video" title="Operations settings walkthrough" poster="video-posters/admin-operations.png" capture="Recording planned. Walk through each tab in the Operations group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -162,13 +157,11 @@ Service starts; on the V2 page, a **Running state** line says whether the runnin
 matches what is saved, so a change that still needs a restart is not mistaken for one that
 did not work.
 
-{% include media.html id="slide-logging" %}
-
-The slide shows a monitoring pattern, not an automatically connected set of
-services. Application Insights needs a working connection and exporter;
-routing diagnostics into Azure monitoring or a SIEM requires its own
-configuration. Verify an event reaches the intended destination and apply
-that destination's access and retention policy.
+None of these destinations connect themselves. Application Insights needs a
+working connection and exporter, and routing diagnostics into Azure monitoring
+or a SIEM needs its own configuration. Check that an event reaches the
+destination you intended, and apply that destination's access and retention
+policy.
 
 ### Application Insights {#application-insights-section}
 

@@ -9,7 +9,7 @@ version: "0.261.321"
 
 <!-- action-slug: m365-calendar -->
 
-## What this action does
+## What it does
 
 Microsoft 365 Calendar gives an agent calendar events, mailbox time zone, and
 invitation capabilities without also granting it Email, OneDrive, or SharePoint
@@ -19,6 +19,26 @@ Use it to discuss past or upcoming meetings, find a meeting by topic or
 attendee, or prepare an invitation. Calendar writes
 keep their configured manual, delayed, or automatic delivery behavior; permission
 to share calendar context does not replace invitation approval.
+
+## When to use it
+
+- **Choose it when** people want to find meetings, check their schedule, or prepare an invitation in chat.
+- **Choose something else when** an app-wide account should send invitations on its own: the action works only with the asking person's own access.
+
+## Example request
+
+> What meetings do I have with the finance team next week, and when is everyone free for an hour?
+
+## What an admin sets up
+
+- Microsoft 365 turned on under Admin Settings > Enterprise Connections, with the delegated Microsoft Graph permissions the chosen capabilities need.
+- An invitation delivery mode: manual review keeps people in control of what's sent.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+- **Workflows** with a Microsoft 365 **Run as** account, which run as that person after they approve.
 
 ## Configure and use
 
@@ -129,7 +149,6 @@ The time span is in the reader's browser time zone, an all-day event shows
 "All day", and the location and organizer parts are left out when they are empty.
 Direct-answer guidance avoids routine provenance introductions without removing
 meeting locations, organizers, citations or incomplete-coverage disclosures.
-See [Microsoft 365 Source Citations](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/M365_SOURCE_CITATIONS.md).
 
 ## Workflow identity
 
@@ -168,13 +187,13 @@ Send button. Older unbound pending invitations remain visible and cancellable,
 but need to be prepared again for safe confirmation.
 
 
-## V2 action configuration
+## Modern interface action configuration
 
-The V2 editor registers this as a native Microsoft 365 action instead of relying on the legacy Microsoft Graph action. Capability switches come from the action catalogue and are stored under `additionalFields.m365_capabilities`, so owners can expose only the calendar, email, file, or site operations this action needs.
+The Modern interface editor registers this as a native Microsoft 365 action instead of relying on the legacy Microsoft Graph action. Capability switches come from the action catalogue and are stored under `additionalFields.m365_capabilities`, so owners can expose only the calendar, email, file, or site operations this action needs.
 
 The Microsoft Graph endpoint is read-only and derived from the deployment cloud: commercial deployments use `graph.microsoft.com`, and US Government deployments use `graph.microsoft.us`. Custom cloud endpoint behavior follows the deployment's configured Microsoft 365 runtime instead of being edited per action.
 
-Connection testing appears in **Authentication**, after the delegated or workflow identity choice. The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
+Connection testing appears in **Authentication**, after the delegated or workflow identity choice. The Modern interface editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 ## Related
 
