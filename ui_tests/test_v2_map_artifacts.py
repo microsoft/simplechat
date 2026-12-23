@@ -126,15 +126,12 @@ def test_view_opens_the_live_map_through_the_document(maps_ui):
     open_map_details(ui).get_by_role("button", name="View", exact=True).click()
     dialog = ui.page.get_by_role("dialog", name=TITLE)
     expect(dialog).to_be_visible()
-    dialog.get_by_role("button", name="Layers").click()
+    dialog.get_by_role("tab", name="Layers").click()
     expect(dialog).to_contain_text("First visit")
     assert ui.snapshot_reads and all(
         query["document_id"] == ["map-doc"] and query["workspace"] == ["personal"] and "conversation_id" not in query
         for query in ui.snapshot_reads
     ), ui.snapshot_reads
-    # The first Escape closes the drawer, the second the map.
-    ui.page.keyboard.press("Escape")
-    expect(dialog.get_by_role("region", name="Layers", exact=True)).to_have_count(0)
     ui.page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)
 

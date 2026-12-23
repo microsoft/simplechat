@@ -31,7 +31,7 @@ import {
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
 import { layerDate, NO_BASEMAP } from '../../lib/mapLayers';
 import { createMapImagery, layerCredits, layerExtent } from './mapImagery';
-import { MapLayersButton, MapLayersDrawer } from './MapLayersDrawer';
+import { InlineMapLayers, MapLayersButton } from './MapLayersPanel';
 import { useMapLayers } from './useMapLayers';
 import { createPopup, openedImage, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { loadOpenLayers } from '../../lib/vendorAssets';
@@ -289,7 +289,7 @@ function MapContentsList({ map, onOpenImage }: { map: InlineMap; onOpenImage: Op
 
 /**
  * One map, drawn. `onEdit` adds the Edit button. `onReadAgain` reads the map again when its imagery's tokens run
- * out; without it the drawer says to reload the page.
+ * out; without it the layer says to reload the page.
  */
 export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; onEdit?: () => void; onReadAgain?: () => void }) {
     const targetRef = useRef<HTMLDivElement>(null);
@@ -400,27 +400,27 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                         {credits}
                     </p>
                 )}
-                {layersOpen && (
-                    <MapLayersDrawer
-                        id={`${fieldId}-layers`}
-                        basemaps={basemaps}
-                        basemap={imagery.basemap}
-                        onBasemap={imagery.onBasemap}
-                        layers={imagery.shown}
-                        problems={imagery.problems}
-                        zoom={zoom}
-                        onLayer={imagery.onLayer}
-                        onZoomTo={(layer) => drawing.current?.zoomToLayer(layer)}
-                        onRetry={(layer) => drawing.current?.retryLayer(layer.id)}
-                        changed={imagery.changed}
-                        onReset={imagery.reset}
-                        onClose={() => {
-                            setLayersOpen(false);
-                            layersButton.current?.focus();
-                        }}
-                    />
-                )}
             </div>
+            {layersOpen && (
+                <InlineMapLayers
+                    id={`${fieldId}-layers`}
+                    basemaps={basemaps}
+                    basemap={imagery.basemap}
+                    onBasemap={imagery.onBasemap}
+                    layers={imagery.shown}
+                    problems={imagery.problems}
+                    zoom={zoom}
+                    onLayer={imagery.onLayer}
+                    onZoomTo={(layer) => drawing.current?.zoomToLayer(layer)}
+                    onRetry={(layer) => drawing.current?.retryLayer(layer.id)}
+                    changed={imagery.changed}
+                    onReset={imagery.reset}
+                    onClose={() => {
+                        setLayersOpen(false);
+                        layersButton.current?.focus();
+                    }}
+                />
+            )}
             <MapContentsList map={map} onOpenImage={setOpened} />
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-edge px-3 py-1.5 text-[11px] text-text-3">
                 <span>{map.provider}</span>

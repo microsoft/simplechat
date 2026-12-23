@@ -1,5 +1,6 @@
-// MapLayersDrawer.tsx
-// The layers drawer: a map's background, imagery, phases and legend, for a shared map or a map in an answer.
+// MapLayersPanel.tsx
+// A map's background, imagery, phases and legend: the Layers tab of a shared map, and the Layers section under a
+// map in an answer. Neither covers the map.
 //
 // What a reader sets here is how they see the map. It changes nothing on the map and nobody else sees it.
 // Every title, name and attribution is action output, so React only ever renders it as text.
@@ -17,10 +18,7 @@ import { SharedMapPhaseChip } from './SharedMapChangeCard';
 const OPEN_CLASSES = 12;
 const NO_TOKEN = 'Imagery layers are turned off, so this one is not drawn.';
 
-export interface MapLayersDrawerProps {
-    id: string;
-    /** Beside the map rather than over it. */
-    beside?: boolean;
+export interface MapLayersPanelProps {
     basemaps: ReadonlyArray<{ id: string; label: string }>;
     basemap: string;
     onBasemap: (id: string) => void;
@@ -40,7 +38,6 @@ export interface MapLayersDrawerProps {
     /** Whether anything here differs from the map. */
     changed: boolean;
     onReset: () => void;
-    onClose: () => void;
 }
 
 function Section({ label, children }: { label: string; children: ReactNode }) {
@@ -90,7 +87,7 @@ function LegendKey({ legend, titles }: { legend: LayerLegend; titles: string[] }
 function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
     layer: ShownLayer;
     problem: string;
-} & Pick<MapLayersDrawerProps, 'zoom' | 'onLayer' | 'onZoomTo' | 'onRetry'>) {
+} & Pick<MapLayersPanelProps, 'zoom' | 'onLayer' | 'onZoomTo' | 'onRetry'>) {
     const fieldId = useId();
     const date = layerDate(layer);
     const drawn = Boolean(layer.tileToken);
@@ -156,48 +153,17 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
     );
 }
 
-export function MapLayersDrawer({
-    id, beside = false, basemaps, basemap, onBasemap, layers, problems, zoom, onLayer, onZoomTo, onRetry,
-    phases = [], hiddenPhases, onTogglePhase, categories = [], changed, onReset, onClose,
-}: MapLayersDrawerProps) {
+/** What the Layers tab holds. It fills a flex column and scrolls inside it. */
+export function MapLayersPanel({
+    basemaps, basemap, onBasemap, layers, problems, zoom, onLayer, onZoomTo, onRetry,
+    phases = [], hiddenPhases, onTogglePhase, categories = [], changed, onReset,
+}: MapLayersPanelProps) {
     const fieldId = useId();
-    const closeRef = useRef<HTMLButtonElement>(null);
-    useEffect(() => closeRef.current?.focus({ preventScroll: true }), []);
-
-    // Escape closes the drawer and stops there, so it doesn't also close the map around it.
-    const onKeyDown = (event: ReactKeyboardEvent) => {
-        if (event.key === 'Escape') {
-            event.stopPropagation();
-            onClose();
-        }
-    };
     const visible = layers.filter((layer) => layer.shown && layer.tileToken);
     const legends = layerLegends([...visible].reverse());
 
     return (
-        <section
-            id={id}
-            aria-label="Layers"
-            onKeyDown={onKeyDown}
-            className={clsx(
-                'glass-solid z-10 flex w-72 max-w-full flex-col border-l border-edge',
-                beside ? 'shrink-0' : 'absolute inset-y-0 right-0 shadow-lg',
-            )}
-        >
-            <div className="flex shrink-0 items-center gap-2 border-b border-edge px-3 py-1.5">
-                <Layers size={14} className="text-accent" aria-hidden="true" />
-                <h2 className="flex-1 text-xs font-semibold text-text-1">Layers</h2>
-                <button
-                    ref={closeRef}
-                    type="button"
-                    onClick={onClose}
-                    aria-label="Close layers"
-                    title="Close"
-                    className="rounded p-1 text-text-3 hover:bg-surface-2 hover:text-text-1"
-                >
-                    <X size={14} aria-hidden="true" />
-                </button>
-            </div>
+        <>
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <Section label="Background">
                     <div role="radiogroup" aria-label="Background" className="flex flex-wrap gap-x-3 gap-y-1">
@@ -291,11 +257,48 @@ export function MapLayersDrawer({
                     </button>
                 )}
             </div>
+        </>
+    );
+}
+
+/** The Layers section of a map in an answer, which has no side column: it opens under the map. */
+export function InlineMapLayers({ id, onClose, ...panel }: MapLayersPanelProps & { id: string; onClose: () => void }) {
+    const sectionRef = useRef<HTMLElement>(null);
+    const closeRef = useRef<HTMLButtonElement>(null);
+    useEffect(() => {
+        closeRef.current?.focus({ preventScroll: true });
+        sectionRef.current?.scrollIntoView({ block: 'nearest' });
+    }, []);
+
+    // Escape closes the section and stops there, so it doesn't also close an editor around the map.
+    const onKeyDown = (event: ReactKeyboardEvent) => {
+        if (event.key === 'Escape') {
+            event.stopPropagation();
+            onClose();
+        }
+    };
+    return (
+        <section ref={sectionRef} id={id} aria-label="Layers" onKeyDown={onKeyDown} className="flex max-h-80 flex-col border-t border-edge">
+            <div className="flex shrink-0 items-center gap-2 border-b border-edge px-3 py-1.5">
+                <Layers size={14} className="text-accent" aria-hidden="true" />
+                <h2 className="flex-1 text-xs font-semibold text-text-1">Layers</h2>
+                <button
+                    ref={closeRef}
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close layers"
+                    title="Close"
+                    className="rounded p-1 text-text-3 hover:bg-surface-2 hover:text-text-1"
+                >
+                    <X size={14} aria-hidden="true" />
+                </button>
+            </div>
+            <MapLayersPanel {...panel} />
         </section>
     );
 }
 
-/** The button that opens the drawer. It names how many layers the map has, in words and as a badge. */
+/** The button that opens the section under a map in an answer. It names how many layers the map has, in words and as a badge. */
 export function MapLayersButton({ buttonRef, open, controls, count, onClick }: {
     buttonRef: RefObject<HTMLButtonElement>;
     open: boolean;

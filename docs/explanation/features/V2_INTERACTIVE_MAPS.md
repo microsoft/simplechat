@@ -182,7 +182,7 @@ in words and kept as a new version of that map. See [Map Ask AI and history](MAP
 ## Imagery and background
 
 From version **1.0.407**, a map in an answer draws its imagery layers under its features, and a map can be imagery alone. The
-**Layers** button in its header opens a drawer with the background, each layer's opacity and the legends. See
+**Layers** button in its header opens the background, each layer's opacity and the legends under the map. See
 [Map raster layers](MAP_RASTER_LAYERS.md).
 
 ## Testing and Validation

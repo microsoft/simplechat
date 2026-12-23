@@ -4,8 +4,8 @@ UI test for imagery layers on a map inside an answer in the V2 chat.
 Version: 1.0.407
 Implemented in: 1.0.407
 
-This test ensures that a map made of imagery alone is drawn, that its layers and legend are in the same drawer a shared
-map has, that another background comes from SimpleChat's own tile proxy, and that an expired tile token is renewed by
+This test ensures that a map made of imagery alone is drawn, that its layers and legend open under it, never over it,
+that another background comes from SimpleChat's own tile proxy, and that an expired tile token is renewed by
 reading the stored map again. The real message list, map card and OpenLayers build run in Chromium. Only HTTP answers
 are synthetic.
 
@@ -107,16 +107,20 @@ def test_imagery_alone_is_a_map_with_its_layers(chat):
     until(page, lambda: api.layer_tiles.asked, "the imagery loads")
 
     card.get_by_role("button", name="Layers, 1 of imagery").click()
-    drawer = card.get_by_role("region", name="Layers", exact=True)
-    expect(drawer.get_by_role("img", name="Colors from -0.2 NDVI to 0.8 NDVI")).to_be_visible()
+    section = card.get_by_role("region", name="Layers", exact=True)
+    expect(section.get_by_role("img", name="Colors from -0.2 NDVI to 0.8 NDVI")).to_be_visible()
     if SCREENSHOTS:
         page.wait_for_timeout(700)
         card.screenshot(path=str(Path(SCREENSHOTS) / "inline-map-layers.png"))
-    drawer.get_by_role("radio", name="Satellite").check()
+    section.get_by_role("radio", name="Satellite").check()
     until(page, lambda: any("tilesetId=microsoft.imagery" in url for url in api.tiles), "the satellite background loads")
     assert all(re.search(r"token=ui-test", url) for url in api.tiles)
-    drawer.press("Escape")
-    expect(drawer).to_have_count(0)
+    # It opens under the map, never over it.
+    area = card.get_by_role("region", name=re.compile("^Interactive map:")).bounding_box()
+    assert section.bounding_box()["y"] >= area["y"] + area["height"] - 1
+    section.press("Escape")
+    expect(section).to_have_count(0)
+    expect(card.get_by_role("button", name="Layers, 1 of imagery")).to_be_focused()
 
 
 def test_an_expired_token_reads_the_stored_map_again(chat):

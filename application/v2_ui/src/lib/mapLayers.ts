@@ -1,5 +1,5 @@
 // mapLayers.ts
-// Reading imagery layers, and what the layers drawer needs to know about them.
+// Reading imagery layers, and what the Layers tab needs to know about them.
 //
 // `readRasterLayer` is the browser's copy of the layer contract in map_layer_contract.py, and both are
 // checked against functional_tests/test_support/map_layer_contract_cases.json. A layer names an action, a

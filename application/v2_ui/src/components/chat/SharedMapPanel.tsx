@@ -8,7 +8,7 @@
 // The view draws a snapshot of the map from SimpleChat's shared-map routes, which proxy the
 // map server with the signed-in person's access. Following the map live,
 // it listens to the map's change events and redraws each new version, outlining what changed for
-// a few seconds. The timeline replays the map as it stood at any earlier version. The layers drawer has the
+// a few seconds. The timeline replays the map as it stood at any earlier version. The Layers tab has the
 // background, the imagery with its legends, and the phases, set for this reader alone.
 //
 // Every label, description, category and field is action output: React renders the panel's text,
@@ -47,7 +47,7 @@ import { ImageLightbox } from './ImageLightbox';
 import { MapAssistPanel, type MapAssistSubject } from './MapAssistPanel';
 import { MapHistoryPanel, MapRestoringNotice } from './MapHistoryPanel';
 import { createMapImagery, layerCredits, layerExtent, type MapImagery } from './mapImagery';
-import { MapLayersButton, MapLayersDrawer } from './MapLayersDrawer';
+import { MapLayersPanel } from './MapLayersPanel';
 import { createPopup, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { useMapLayers } from './useMapLayers';
 
@@ -340,15 +340,18 @@ function FeatureList({ features, snapshot }: { features: SharedMapFeature[]; sna
     );
 }
 
-type SideTab = 'map' | 'ask' | 'history';
+type SideTab = 'map' | 'layers' | 'ask' | 'history';
 const SIDE_TABS: ReadonlyArray<{ id: SideTab; label: string }> = [
     { id: 'map', label: 'Map' },
+    { id: 'layers', label: 'Layers' },
     { id: 'ask', label: 'Ask AI' },
     { id: 'history', label: 'History' },
 ];
 
-function SideTabs({ tabs, tab, onTab, panelId }: {
+function SideTabs({ tabs, layerCount, tab, onTab, panelId }: {
     tabs: typeof SIDE_TABS;
+    /** How many imagery layers the map has, in words and as a badge on the Layers tab. */
+    layerCount: number;
     tab: SideTab;
     onTab: (tab: SideTab) => void;
     panelId: string;
@@ -370,6 +373,7 @@ function SideTabs({ tabs, tab, onTab, panelId }: {
                     role="tab"
                     data-tab={item.id}
                     aria-selected={tab === item.id}
+                    aria-label={item.id === 'layers' && layerCount ? `Layers, ${layerCount} of imagery` : undefined}
                     aria-controls={panelId}
                     tabIndex={tab === item.id ? 0 : -1}
                     onClick={() => onTab(item.id)}
@@ -379,6 +383,11 @@ function SideTabs({ tabs, tab, onTab, panelId }: {
                     )}
                 >
                     {item.label}
+                    {item.id === 'layers' && layerCount > 0 && (
+                        <span aria-hidden="true" className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-on-accent">
+                            {layerCount}
+                        </span>
+                    )}
                 </button>
             ))}
         </div>
@@ -441,13 +450,7 @@ export function SharedMapView({
     const imagery = useMapLayers(
         snapshot?.layers ?? NO_LAYERS, snapshot?.basemaps ?? NO_BASEMAPS, snapshot?.basemap ?? '', { userId, mapId },
     );
-    const [layersOpen, setLayersOpen] = useState(false);
     const [zoom, setZoom] = useState(0);
-    const layersButton = useRef<HTMLButtonElement>(null);
-    const closeLayers = () => {
-        setLayersOpen(false);
-        layersButton.current?.focus();
-    };
     // Tile tokens run out while a map is open. Reading it again brings new ones.
     const readAgain = useCallback(() => {
         setReloadToken((token) => token + 1);
@@ -641,15 +644,6 @@ export function SharedMapView({
                     <Radio size={11} aria-hidden="true" />
                     {notice ? 'No longer updated' : !live ? 'Replay' : liveState === 'live' ? 'Live' : liveState === 'reconnecting' ? 'Reconnecting' : 'Connecting'}
                 </span>
-                {snapshot && (
-                    <MapLayersButton
-                        buttonRef={layersButton}
-                        open={layersOpen}
-                        controls={`${fieldId}-layers`}
-                        count={snapshot.layers.length}
-                        onClick={() => setLayersOpen((open) => !open)}
-                    />
-                )}
                 {onFullScreenChange && <button
                     type="button"
                     onClick={() => onFullScreenChange(!fullScreen)}
@@ -693,61 +687,63 @@ export function SharedMapView({
             )}
 
             <div className={clsx('flex min-h-0 flex-1', fullScreen ? 'flex-row' : layout === 'dialog' ? 'flex-col lg:flex-row' : 'flex-col')}>
-                <div className="relative flex min-h-[16rem] min-w-0 flex-1">
-                    <div className="relative min-w-0 flex-1">
-                        <div
-                            ref={targetRef}
-                            tabIndex={0}
-                            role="region"
-                            aria-label={`Shared map: ${snapshot?.title ?? 'loading'}. Arrow keys pan, plus and minus zoom, Escape closes details.`}
-                            className="absolute inset-0 bg-black outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                        />
-                        {(status !== 'ready' || mapStatus !== 'ready') && (
-                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-white/70">
-                                {status === 'failed'
-                                    ? error
-                                    : mapStatus === 'failed'
-                                        ? 'This map could not be drawn in this browser. Everything it shows is listed below.'
-                                        : 'Loading map…'}
-                            </div>
-                        )}
-                        {credits && (
-                            <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
-                                {credits}
-                            </p>
-                        )}
-                    </div>
-                    {layersOpen && snapshot && (
-                        <MapLayersDrawer
-                            id={`${fieldId}-layers`}
-                            beside={fullScreen}
-                            basemaps={snapshot.basemaps}
-                            basemap={imagery.basemap}
-                            onBasemap={imagery.onBasemap}
-                            layers={imagery.shown}
-                            problems={imagery.problems}
-                            zoom={zoom}
-                            onLayer={imagery.onLayer}
-                            onZoomTo={(layer) => viewRef.current?.zoomToLayer(layer)}
-                            onRetry={(layer) => viewRef.current?.retryLayer(layer.id)}
-                            phases={snapshot.phases}
-                            hiddenPhases={hiddenPhases}
-                            onTogglePhase={togglePhase}
-                            categories={sharedMapCategories(visible)}
-                            changed={imagery.changed || hiddenPhases.size > 0}
-                            onReset={() => {
-                                imagery.reset();
-                                setHiddenPhases(new Set());
-                            }}
-                            onClose={closeLayers}
-                        />
+                <div className="relative min-h-[16rem] min-w-0 flex-1">
+                    <div
+                        ref={targetRef}
+                        tabIndex={0}
+                        role="region"
+                        aria-label={`Shared map: ${snapshot?.title ?? 'loading'}. Arrow keys pan, plus and minus zoom, Escape closes details.`}
+                        className="absolute inset-0 bg-black outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    />
+                    {(status !== 'ready' || mapStatus !== 'ready') && (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-white/70">
+                            {status === 'failed'
+                                ? error
+                                : mapStatus === 'failed'
+                                    ? 'This map could not be drawn in this browser. Everything it shows is listed below.'
+                                    : 'Loading map…'}
+                        </div>
+                    )}
+                    {credits && (
+                        <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+                            {credits}
+                        </p>
                     )}
                 </div>
 
                 {snapshot && (
                     <div className={sideColumn}>
-                        <SideTabs tabs={SIDE_TABS.filter((item) => item.id !== 'ask' || canAsk)} tab={tab} onTab={setTab} panelId={`${fieldId}-side`} />
-                        {tab === 'history' ? (
+                        <SideTabs
+                            tabs={SIDE_TABS.filter((item) => item.id !== 'ask' || canAsk)}
+                            layerCount={snapshot.layers.length}
+                            tab={tab}
+                            onTab={setTab}
+                            panelId={`${fieldId}-side`}
+                        />
+                        {tab === 'layers' ? (
+                            <div role="tabpanel" id={`${fieldId}-side`} aria-label="Layers" className="flex min-h-0 flex-1 flex-col">
+                                <MapLayersPanel
+                                    basemaps={snapshot.basemaps}
+                                    basemap={imagery.basemap}
+                                    onBasemap={imagery.onBasemap}
+                                    layers={imagery.shown}
+                                    problems={imagery.problems}
+                                    zoom={zoom}
+                                    onLayer={imagery.onLayer}
+                                    onZoomTo={(layer) => viewRef.current?.zoomToLayer(layer)}
+                                    onRetry={(layer) => viewRef.current?.retryLayer(layer.id)}
+                                    phases={snapshot.phases}
+                                    hiddenPhases={hiddenPhases}
+                                    onTogglePhase={togglePhase}
+                                    categories={sharedMapCategories(visible)}
+                                    changed={imagery.changed || hiddenPhases.size > 0}
+                                    onReset={() => {
+                                        imagery.reset();
+                                        setHiddenPhases(new Set());
+                                    }}
+                                />
+                            </div>
+                        ) : tab === 'history' ? (
                             <div role="tabpanel" id={`${fieldId}-side`} aria-label="History">
                                 <MapHistoryPanel
                                     mapId={mapId}

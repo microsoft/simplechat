@@ -348,9 +348,9 @@ Nothing else a browser can call changes a map. Agents link maps to conversations
 - **Live map panel** (`SharedMapPanel.tsx`). A docked panel, with a full-screen operations view, showing the
   conversation's linked map.
   - It renders with the vendored OpenLayers that `loadOpenLayers` already loads.
-  - A **Layers** drawer has the background, imagery, phases and legends, set for one reader
+  - A **Layers** tab has the background, imagery, phases and legends, set for one reader
     ([Map raster layers](MAP_RASTER_LAYERS.md)).
-  - Each phase has its own toggle and color, in the drawer from 1.0.407. You can show one phase, every phase up to one, or what one
+  - Each phase has its own toggle and color, in the **Layers** tab from 1.0.407. You can show one phase, every phase up to one, or what one
     phase added compared with the one before.
   - A legend lists the categories.
   - A timeline replays the map by version or by time observed.

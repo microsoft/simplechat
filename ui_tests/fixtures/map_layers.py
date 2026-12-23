@@ -1,6 +1,6 @@
 # map_layers.py
 """
-Synthetic imagery layers for browser tests of the layers drawer.
+Synthetic imagery layers for browser tests of the Layers tab.
 Version: 1.0.407
 Implemented in: 1.0.407
 
