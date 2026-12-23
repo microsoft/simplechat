@@ -141,6 +141,8 @@ export interface CollaborationEventHandlers {
         imageUrl: string,
         updatedByUserId: string | undefined,
     ) => void;
+    /** A participant changed a map in an answer. The map is read again by its artifact. */
+    onMapRevised?: (artifactId: string, updatedByUserId: string | undefined) => void;
     onMessageVisualStyleUpdated?: (
         message: CollaborationMessage,
         updatedByUserId: string | undefined,
@@ -324,6 +326,12 @@ export function dispatchCollaborationEvent(
                     (payload.block_revisions ?? {}) as Record<string, unknown>,
                     payload.updated_by_user_id,
                 );
+            }
+            return;
+
+        case 'collaboration.message.map_revised':
+            if (typeof payload.artifact_id === 'string') {
+                handlers.onMapRevised?.(payload.artifact_id, payload.updated_by_user_id);
             }
             return;
 

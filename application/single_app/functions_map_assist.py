@@ -177,13 +177,16 @@ class MapAssist:
 
     def __init__(
         self, client: MapServerClient, access: MapAccess, map_id: str, *, instruction: str, turns: List[Dict[str, str]],
-        settings: Mapping[str, Any], ask: Ask, subject_id: str = "", request_id: str = "",
+        settings: Mapping[str, Any], ask: Ask, subject_id: str = "", request_id: str = "", guidance: str = "",
+        lookup_client: Optional[MapServerClient] = None, on_changed: Optional[Callable[[int], None]] = None,
     ):
         self._client, self._access, self._map_id = client, access, map_id
         self._instruction, self._turns = instruction, turns
         self._settings, self._ask = settings, ask
         self._subject_id = subject_id if FEATURE_ID_PATTERN.fullmatch(subject_id or "") else ""
         self._request_id = request_id
+        # What the model is told about this kind of map, where places are looked up, and what follows a change.
+        self._guidance, self._lookup_client, self._on_changed = guidance, lookup_client, on_changed
         self._features: Dict[str, Optional[Dict[str, Any]]] = {}
         self._lookups = self._reads = 0
         self.stats: Dict[str, Any] = {"model_calls": 0, "corrections": 0, "operations": {}, "outcome": ""}
@@ -259,7 +262,7 @@ class MapAssist:
 
     @property
     def _can_look_up(self) -> bool:
-        return self._settings.get("enable_azure_maps_lookups") is True
+        return self._lookup_client is not None and self._settings.get("enable_azure_maps_lookups") is True
 
     # --- What the model may look up -------------------------------------------------------------------
 
@@ -273,7 +276,7 @@ class MapAssist:
         build_lookup_limiter(self._settings).count_lookup(actor.user_id, actor.conversation_id)
         self._lookups += 1
         result = run_lookup(
-            MapServerLookupTransport(self._client), OPERATION_GEOCODE, body, lambda answer: normalize_places(answer, options),
+            MapServerLookupTransport(self._lookup_client), OPERATION_GEOCODE, body, lambda answer: normalize_places(answer, options),
         )
         key = self._sources.add_lookup(result)
         return {
@@ -407,6 +410,8 @@ class MapAssist:
             self._feature, self._map_layers, [turn["content"] for turn in self._turns if turn["role"] == "assistant"],
         )
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        if self._guidance:
+            messages.append({"role": "system", "content": self._guidance})
         if not self._access.can_write:
             messages.append({"role": "system", "content": READ_ONLY_PROMPT})
         messages.extend(self._turns)
@@ -462,7 +467,8 @@ class MapAssist:
             self.stats["outcome"] = "unchanged"
             return self._answer(reply, "The map already looks like that.", view=self._view(answer.get("view")))
         self.stats["outcome"] = "changed"
-        note_map_changed(self._access.actor, self._map_id, int(result["version"]))
+        if self._on_changed:
+            self._on_changed(int(result["version"]))
         return self._answer(
             reply, describe_result(result), version=result["version"], change_id=result["change_id"], view=self._view(answer.get("view")),
         )
@@ -510,6 +516,37 @@ def _model(binding: Any, usage: Dict[str, int]) -> Ask:
     return ask
 
 
+def run_map_request(
+    client: Any, access: Any, map_id: str, body: Any, settings: Mapping[str, Any], *, map_kind: str,
+    request_id: str = "", model_selection: Optional[Mapping[str, Any]] = None, **options: Any,
+) -> Dict[str, Any]:
+    """Run one Ask AI request on a map the caller has already checked this person may ask about."""
+    body = body if isinstance(body, dict) else {}
+    instruction = normalize_instruction(body.get("instruction"))
+    started, usage = time.monotonic(), {}
+    binding = resolve_assist_model(settings, user_id=access.actor.user_id, model_selection=model_selection)
+    status, assist = "failed", None
+    try:
+        assist = MapAssist(
+            client, access, map_id, instruction=instruction, turns=read_turns(body.get("turns")), settings=settings,
+            ask=_model(binding, usage), subject_id=str(body.get("subject_feature_id") or ""), request_id=request_id, **options,
+        )
+        answer = assist.run()
+        status = "ok"
+        return answer
+    finally:
+        binding.close()
+        # What happened, never what was asked, answered, looked up or placed.
+        log_event(
+            "[MAP_ASK_AI] A request finished.",
+            extra={
+                "map_id": map_id, "map_kind": map_kind, "status": status, "can_write": access.can_write,
+                **(assist.stats if assist else {}), **usage, "duration_ms": int((time.monotonic() - started) * 1000),
+            },
+            level=logging.INFO if status == "ok" else logging.WARNING,
+        )
+
+
 def ask_about_map(
     client: MapServerClient, access: MapAccess, map_id: str, body: Any, settings: Mapping[str, Any], *,
     request_id: str = "", model_selection: Optional[Mapping[str, Any]] = None,
@@ -521,27 +558,7 @@ def ask_about_map(
         raise SharedMapError(409, "map_frozen", "This map is no longer updated here, so there's nothing to ask it.")
     if not client.supports_ask_ai():
         raise SharedMapError(503, "map_server_outdated", "Ask AI needs a newer shared map server. An admin can update it.")
-    body = body if isinstance(body, dict) else {}
-    instruction = normalize_instruction(body.get("instruction"))
-    started, usage = time.monotonic(), {}
-    binding = resolve_assist_model(settings, user_id=access.actor.user_id, model_selection=model_selection)
-    status, assist = "failed", None
-    try:
-        assist = MapAssist(
-            client, access, map_id, instruction=instruction, turns=read_turns(body.get("turns")), settings=settings,
-            ask=_model(binding, usage), subject_id=str(body.get("subject_feature_id") or ""), request_id=request_id,
-        )
-        answer = assist.run()
-        status = "ok"
-        return answer
-    finally:
-        binding.close()
-        # What happened, never what was asked, answered, looked up or placed.
-        log_event(
-            "[MAP_ASK_AI] A request finished.",
-            extra={
-                "map_id": map_id, "status": status, "can_write": access.can_write, **(assist.stats if assist else {}), **usage,
-                "duration_ms": int((time.monotonic() - started) * 1000),
-            },
-            level=logging.INFO if status == "ok" else logging.WARNING,
-        )
+    return run_map_request(
+        client, access, map_id, body, settings, map_kind="shared", request_id=request_id, model_selection=model_selection,
+        lookup_client=client, on_changed=lambda version: note_map_changed(access.actor, map_id, version),
+    )

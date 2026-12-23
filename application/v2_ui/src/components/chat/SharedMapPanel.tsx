@@ -35,7 +35,7 @@ import {
     type SharedMapListItem,
     type SharedMapSnapshot,
 } from '../../lib/sharedMaps';
-import type { MapViewTarget } from '../../lib/sharedMapAssist';
+import { mapThreadKey, sharedMapAssistPath, type MapViewTarget } from '../../lib/sharedMapAssist';
 import { loadOpenLayers } from '../../lib/vendorAssets';
 import type { OlFeature, OlMap, OlVectorSource, OlView, OpenLayersStatic } from '../../lib/vendor';
 import { useChatStore } from '../../stores/chatStore';
@@ -661,9 +661,13 @@ export function SharedMapView({
                         ) : tab === 'ask' ? (
                             <div role="tabpanel" id={`${fieldId}-side`} aria-label="Ask AI" className="flex min-h-0 flex-1 flex-col">
                                 <MapAssistPanel
-                                    mapId={mapId}
-                                    access={access}
-                                    snapshot={snapshot}
+                                    path={sharedMapAssistPath(mapId, access)}
+                                    threadKey={mapThreadKey(mapId, access)}
+                                    conversationId={'conversationId' in access ? access.conversationId : null}
+                                    canWrite={snapshot.access.canWrite}
+                                    emptyState={snapshot.access.canWrite
+                                        ? 'Ask a question, or describe a change and it is made for everyone who sees this map. Changes are listed in History with what you asked. Nothing here is added to the conversation.'
+                                        : "You can ask questions about this map. You can't change it."}
                                     subject={subject}
                                     onClearSubject={() => setSubject(null)}
                                     onMoveView={(view) => viewRef.current?.moveTo(view)}

@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MapPin, Route, Square } from 'lucide-react';
+import { MapPin, Pencil, Route, Square } from 'lucide-react';
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { fetchAgentCitation } from '../../lib/endpoints';
 import { resolveImageSource } from '../../lib/images';
@@ -27,7 +27,10 @@ import {
 import { createPopup, openedImage, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { loadOpenLayers } from '../../lib/vendorAssets';
 import type { OlFeature, OpenLayersStatic } from '../../lib/vendor';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
+import { useInlineMapStore } from '../../stores/inlineMapStore';
 import { ImageLightbox } from './ImageLightbox';
+import { InlineMapEditor } from './InlineMapEditor';
 
 /**
  * Tiles carry the session cookie. Same-origin requests send it in `anonymous` mode; a split
@@ -242,7 +245,8 @@ function MapContentsList({ map, onOpenImage }: { map: InlineMap; onOpenImage: Op
     );
 }
 
-export function InlineMapCard({ map }: { map: InlineMap }) {
+/** One map, drawn. `onEdit` adds the Edit button. */
+export function InlineMapFigure({ map, onEdit }: { map: InlineMap; onEdit?: () => void }) {
     const targetRef = useRef<HTMLDivElement>(null);
     const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
     const [opened, setOpened] = useState<OpenedImage | null>(null);
@@ -288,6 +292,17 @@ export function InlineMapCard({ map }: { map: InlineMap }) {
                     {map.summary && <span className="mt-0.5 block text-xs text-text-2">{map.summary}</span>}
                 </span>
                 <span className="shrink-0 pt-0.5 text-[11px] text-text-3">{describeMapContents(map).join(' \u00b7 ')}</span>
+                {onEdit && (
+                    <button
+                        type="button"
+                        onClick={onEdit}
+                        aria-label={`Edit map: ${map.title}`}
+                        title="Edit"
+                        className="shrink-0 rounded-md p-1 text-text-3 hover:bg-surface-2 hover:text-text-1"
+                    >
+                        <Pencil size={13} />
+                    </button>
+                )}
             </figcaption>
             <div className="relative">
                 <div
@@ -336,36 +351,54 @@ export function InlineMapCard({ map }: { map: InlineMap }) {
     );
 }
 
+/** A map in an answer, with its editor when it can be edited. */
+export function InlineMapCard({ map, conversationId, artifactId }: { map: InlineMap; conversationId: string; artifactId: string | null }) {
+    const [editing, setEditing] = useState(false);
+    const editable = useBootstrapStore((state) => Boolean(state.data?.features?.enable_map_ask_ai)) && Boolean(conversationId && artifactId);
+    return (
+        <>
+            <InlineMapFigure map={map} onEdit={editable ? () => setEditing(true) : undefined} />
+            {editing && artifactId && (
+                <InlineMapEditor map={map} conversationId={conversationId} artifactId={artifactId} onClose={() => setEditing(false)} />
+            )}
+        </>
+    );
+}
+
 /**
  * Every map attached to a message, drawn under the reply.
  *
- * A map stored as a compact citation is fetched once, by artifact, before it is drawn.
+ * A map stored as a compact citation is fetched once, by artifact, before it is drawn. A map that has
+ * changed since the message was loaded is fetched again, and the server answers with the version kept.
  */
 export function InlineMapCards({ citations, conversationId }: { citations: unknown; conversationId: string }) {
     const entries = useMemo(() => collectMapCitations(citations), [citations]);
     const [stored, setStored] = useState<Record<string, InlineMap | null>>({});
-    const requested = useRef(new Set<string>());
+    const changes = useInlineMapStore((state) => state.changes);
+    const requested = useRef(new Map<string, number>());
 
     useEffect(() => {
         if (!conversationId) {
             return;
         }
         for (const entry of entries) {
-            const artifactId = entry.artifactId;
-            if (!artifactId || requested.current.has(artifactId)) {
+            const { artifactId } = entry;
+            const changed = artifactId ? changes[artifactId] ?? 0 : 0;
+            if (!artifactId || (entry.map && !changed) || requested.current.get(artifactId) === changed) {
                 continue;
             }
-            requested.current.add(artifactId);
+            requested.current.set(artifactId, changed);
             fetchAgentCitation(conversationId, artifactId)
                 .then((response) => readInlineMap(response?.citation))
                 .catch(() => null)
-                .then((map) => setStored((current) => ({ ...current, [artifactId]: map })));
+                // A read that failed leaves the map that is showing.
+                .then((map) => setStored((current) => (map ? { ...current, [artifactId]: map } : current)));
         }
-    }, [entries, conversationId]);
+    }, [entries, conversationId, changes]);
 
     const maps = entries.flatMap((entry) => {
-        const map = entry.map ?? (entry.artifactId ? stored[entry.artifactId] : null);
-        return map ? [{ key: entry.key, map }] : [];
+        const map = (entry.artifactId ? stored[entry.artifactId] : null) ?? entry.map;
+        return map ? [{ key: entry.key, map, artifactId: entry.artifactId ?? null }] : [];
     });
     if (maps.length === 0) {
         return null;
@@ -373,8 +406,8 @@ export function InlineMapCards({ citations, conversationId }: { citations: unkno
 
     return (
         <div className="mt-3 flex flex-col gap-3">
-            {maps.map(({ key, map }) => (
-                <InlineMapCard key={key} map={map} />
+            {maps.map(({ key, map, artifactId }) => (
+                <InlineMapCard key={key} map={map} conversationId={conversationId} artifactId={artifactId} />
             ))}
         </div>
     );
