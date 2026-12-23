@@ -131,7 +131,8 @@ if you save yours.
 
 An image has no draft, so nothing is saved. Look at their version, use it, then ask for your change again.
 
-The classic interface can save charts, diagrams and images. Editing one opens in the modern interface.
+The classic interface can save charts and diagrams. Editing one opens in the modern interface. To save an
+image, use the modern interface.
 
 ### Approve files members saved to your group
 

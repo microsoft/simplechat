@@ -1,5 +1,5 @@
 // chat-workspace-save.js
-// The Save to workspace control on a file, chart, diagram or image a conversation made.
+// The Save to workspace control on a file, chart or diagram a conversation made.
 //
 // The control saves to the workspace the conversation belongs to, without a dialog; another workspace
 // is chosen from the menu beside it. How far a file got comes from the server, which records each save
@@ -19,7 +19,6 @@ const REASONS = {
     file_type_not_allowed: 'This type of file cannot be added to a workspace.',
     workspace_uploads_closed: 'The group is not accepting files at the moment.',
     no_workspace: 'You have no workspace this file can be saved to.',
-    no_file_storage: 'Images cannot be saved yet, because file storage is not set up. Ask an administrator.',
 };
 
 const ANSWER_STATES = {
@@ -83,7 +82,7 @@ async function readBlockSaves(conversationId, controls) {
             });
             batch.forEach(control => control.receive(answer));
         } catch (error) {
-            console.warn('The saved state of charts, diagrams and images could not be read.', error);
+            console.warn('The saved state of charts and diagrams could not be read.', error);
         }
     }
 }
@@ -349,7 +348,7 @@ class WorkspaceSaveControl {
 }
 
 /**
- * The same control for a chart or diagram inside a reply, or for a generated image.
+ * The same control for a chart or diagram inside a reply.
  *
  * It saves only to the conversation's own workspace. A saved one is changed in the modern interface,
  * so its link opens it there.
@@ -409,42 +408,29 @@ class BlockSaveControl extends WorkspaceSaveControl {
     }
 }
 
-const BLOCK_NAMES = { mermaid: 'diagram', simplechart: 'chart' };
-
-function placeBlockControl(figure, messageId, block, name) {
-    const control = new BlockSaveControl(messageId, block, name);
-    if (!control.conversationId || !control.messageId) {
-        return;
-    }
-    const previous = figure.nextElementSibling;
-    if (previous?.classList.contains('sc-block-save-control')) {
-        previous.remove();
-    }
-    figure.after(control.element);
-    requestState(control);
-}
-
-/** Put the control under a generated image, which is a message of its own wherever it is drawn. */
-export function attachImageSaveControl(image, messageId) {
-    placeBlockControl(image, messageId, { block_kind: 'image', block_index: 0, source_hash: 'image' }, 'image');
-}
-
-/** Put the control under every chart and diagram of one stored reply, or under the image a message is. */
+/** Put the control under every chart and diagram of one stored reply. */
 export function attachBlockSaveControls(messageElement) {
     const messageId = text(messageElement?.dataset?.messageId);
     if (!messageId) {
         return;
     }
-    messageElement.querySelectorAll('img[data-save-message-id]').forEach(image => {
-        attachImageSaveControl(image, image.dataset.saveMessageId);
-    });
     messageElement.querySelectorAll('[data-block-kind][data-source-hash]').forEach(figure => {
-        const index = Number(figure.dataset.blockIndex);
-        placeBlockControl(figure, messageId, {
-            block_kind: figure.dataset.blockKind,
-            block_index: index,
+        const kind = figure.dataset.blockKind;
+        const name = kind === 'mermaid' ? 'diagram' : 'chart';
+        const control = new BlockSaveControl(messageId, {
+            block_kind: kind,
+            block_index: Number(figure.dataset.blockIndex),
             source_hash: figure.dataset.sourceHash,
-        }, `${BLOCK_NAMES[figure.dataset.blockKind] || 'item'} ${index + 1}`);
+        }, `${name} ${Number(figure.dataset.blockIndex) + 1}`);
+        if (!control.conversationId) {
+            return;
+        }
+        const previous = figure.nextElementSibling;
+        if (previous?.classList.contains('sc-block-save-control')) {
+            previous.remove();
+        }
+        figure.after(control.element);
+        requestState(control);
     });
 }
 
