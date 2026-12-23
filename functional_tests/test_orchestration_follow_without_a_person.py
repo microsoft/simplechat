@@ -35,7 +35,7 @@ from functions_workflow_execution import DurableWorkflowExecution
 from functions_workflow_execution_context import workflow_execution_scope
 from functions_workflow_policy_errors import workflow_policy_failure
 from test_orchestration_attempt_follow_drivers import (  # noqa: F401 (fixtures)
-    ANY_TASK, CONVERSATION, SAVED_SEARCH_TASK, UNREADABLE_CHECK, attempts, follow, plan_reply, run_task, workflow_harness,
+    CONVERSATION, SAVED_SEARCH_TASK, UNREADABLE_CHECK, attempts, follow, plan_reply, run_task, workflow_harness,
 )
 from test_orchestration_gather_again import _revision_reply
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401 (fixtures)
