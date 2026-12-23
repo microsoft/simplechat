@@ -342,4 +342,4 @@
 - id: scenario-content-checks
   page: /scenarios/content-checks/
   topic: Keep content checked and review what's flagged
-  show: Add a starter screening rule pack, send a test message with made-up personal details, and act on the finding in the Review center.
+  show: Turn on Content Safety, send a test message that should be flagged, and act on the finding in the Review center.
