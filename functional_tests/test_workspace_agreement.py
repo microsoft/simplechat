@@ -281,6 +281,13 @@ def test_code_can_tell_whether_a_person_was_told_something(env, monkeypatch):
     saved = save(env, CASE, text="Changed.").get_json()["agreement"]
     assert saved["text"] == f"Changed.\n\n{sentence}" and saved["disclosures"] == [code]
     assert env.stored_group("case-1")["workspace_agreement"]["disclosures"] == [code]
+    # Accepting the changed text later doesn't move the time the person was first told.
+    first = agreement.told_at("case-1", "member-1", code)
+    env.as_user("member-1")
+    accept(env, CASE)
+    assert len([row for row in env.agreements.records.values() if row["user_id"] == "member-1"]) == 3
+    assert agreement.told_at("case-1", "member-1", code) == first
+    env.as_user("owner-1")
     # A standard group's agreement never says it: nobody can read conversations there.
     standard = {"id": "g", "workspace_agreement": {"enabled": True, "version": 1, "text": "Words."}}
     assert policy.current_agreement(standard, {policy.WORKSPACE_AGREEMENTS_ENABLED_SETTING: True})["text"] == "Words."
