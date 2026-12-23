@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Azure Speech Managed Identity Setup"
+title: "Azure Speech managed identity setup"
 permalink: /guides/azure-speech-managed-identity-setup/
-menubar: docs_menu
-accent: blue
-eyebrow: "How-To Guide"
 description: "Configure Azure Speech for managed identity correctly by using the resource-specific endpoint, the right RBAC roles, and the matching Admin Settings fields."
-hero_icons:
-  - bi-mic
-  - bi-person-badge
-  - bi-globe2
-hero_pills:
-  - Custom subdomain required
-  - Regional endpoint fails with MI
-  - Speech User role first
-hero_links:
-  - label: "Managed identity guide"
-    url: /guides/use-managed-identity/
-    style: primary
-  - label: "Admin configuration"
-    url: /reference/admin_configuration/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/azure_speech_managed_identity_manul_setup/
@@ -41,7 +23,7 @@ and text-to-speech synthesis rather than inferring a public-cloud endpoint from
 the region. Government/custom chat dictation continues to use the Speech SDK,
 not Fast Transcription. Service failures and incomplete recognition timeouts
 return an error rather than accepting partial text as a successful transcription.
-See the [Government Speech fix](../explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md)
+See the [Government Speech fix](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md)
 for the offline verification scope and deployment limitations.
 
 <section class="latest-release-card-grid">

@@ -7,6 +7,7 @@ category: Version History
 ---
 
 - [Knowledge Graph Build Recovery Fix](KNOWLEDGE_GRAPH_BUILD_RECOVERY_FIX.md)
+- [The Answer Check Reads What Each Step Did Fix](ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md)
 - [Agent Table Answer Kept Fix](AGENT_TABLE_ANSWER_KEPT_FIX.md)
 - [V2 New Chat First Message Fix](V2_NEW_CHAT_FIRST_MESSAGE_FIX.md)
 - ["Run It Now" Wait Gaps Fix](RUN_NOW_WAIT_GAPS_FIX.md)

@@ -21,6 +21,7 @@ Run-level count of answers delivered with points to confirm: 1.0.320
 """
 
 from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
+from functions_orchestration_run_record import record_step, run_record
 from functions_task_completeness import answer_deliverable_with_gaps
 
 # The run's start and time zone on a run's prepared workflow copy. Never part of a definition.
@@ -58,18 +59,14 @@ def task_run_record(task, earlier=(), reads=()):
     the answer is read after the run has ended, when a state of "not run" would be wrong.
     """
     def entry(value, state, **more):
-        name = value.get("name")
-        return {
-            "step_id": str(value.get("id") or ""),
-            **({"title": name} if isinstance(name, str) and name else {}), "state": state, **more,
-        }
+        return record_step(str(value.get("id") or ""), state, title=value.get("name"), **more)
 
     steps = [
         entry(item["task"], "completed" if item["completed"] else "failed")
         for item in earlier if str(item["task"].get("id") or "") != str(task.get("id") or "")
     ]
     steps.append(entry(task, "this_step", **({"reads": list(reads)} if reads else {})))
-    return {"record": _RUN_RECORD_TEXT, "steps": steps, "files": []}
+    return run_record(_RUN_RECORD_TEXT, steps)
 
 
 def mark_delivered(state, report):
