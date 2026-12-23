@@ -7695,14 +7695,18 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "enable_workspace_archive",
             "type": "switch",
             "role": "capability",
-            "label": "Archive packages of group workspaces",
+            "label": "Archiving of group workspaces",
             "help": (
-                "A Control Center administrator can copy a group's documents, prompts, agent memory "
-                "and the conversations that used its documents into one package, with a hash of "
-                "every file. Packages are kept in the backup storage account set in Data Management."
+                "A group's Owner or Admin, or a Control Center administrator, can ask to archive the "
+                "group. After a different person approves, the group becomes read-only and its "
+                "documents, prompts, agent memory and the conversations that used its documents are "
+                "copied into one package, with a hash of every file. Packages are kept in the backup "
+                "storage account set in Data Management."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+            "notice": "This and conversation recording can't be turned off while a group is being archived.",
+            "notice_level": "info",
         },
         {
             "key": "enable_workspace_conversation_access_requests",

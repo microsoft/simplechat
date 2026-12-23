@@ -81,7 +81,9 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 
 ### Configuration
 
-`enable_legal_hold`, off by default. It needs `enable_workspace_conversation_usage_index`. Neither can be turned off while a group is on hold. While legal hold is off, deletes do no extra reads.
+`enable_legal_hold`, off by default. It needs `enable_workspace_conversation_usage_index`. Neither can be turned off while a group is on hold. While legal hold and archiving are both off, deletes do no extra reads.
+
+Archiving a group places a hold on it when it is approved, if legal hold is on. The same checks also refuse to delete a group, its documents, prompts and agent memory, and the conversations that used its documents while its archive is unfinished, even with legal hold off. See [WORKSPACE_ARCHIVE_PACKAGE.md](WORKSPACE_ARCHIVE_PACKAGE.md).
 
 ### Files
 

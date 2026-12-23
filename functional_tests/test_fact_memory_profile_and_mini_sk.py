@@ -74,6 +74,7 @@ def load_store_class():
         'UNSET': object(),
         'generate_embedding': lambda value: ([float(len(str(value or ''))), 1.0], {'model_deployment_name': 'test-embedding-model'}),
         'assert_group_data_deletable': lambda _group_id: None,
+        'assert_group_editable': lambda _group_id: None,
         'persist_fact_with_embedding': lambda container, item, vector: container.upsert_item(item),
         'log_event': lambda *args, **kwargs: None,
         'exceptions': types.SimpleNamespace(CosmosResourceNotFoundError=FakeCosmosResourceNotFoundError),

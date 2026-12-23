@@ -2257,7 +2257,7 @@ def log_workspace_archive_event(
     Record a step in the life of a group's archive package.
 
     Args:
-        event (str): 'requested', 'sealed', 'failed', 'retried' or 'canceled'
+        event (str): 'requested', 'approved', 'sealed', 'archived', 'failed', 'retried' or 'canceled'
         group_id (str): ID of the group
         archive_id (str): ID of the package, which is also the ID of its job
         user_id (str): User ID of the person who acted, or who asked for the package

@@ -8,7 +8,8 @@ Implemented in: 1.0.392
 This test ensures that a package holds every document version, prompt, group memory and used
 conversation, that nothing which is missing or failed is presented as complete, that a stopped or
 failed job carries on without copying finished items again, that a package is sealed only after
-every file was read back and matched, and that starting one is refused when the result could not be trusted.
+every file was read back and matched, that starting one is refused when the result could not be trusted,
+and that the group is read-only while its package is built and is archived or reopened when it ends.
 """
 
 import copy
@@ -35,12 +36,13 @@ from functions_message_masking import apply_message_mask_action
 from test_support.cosmos_query_guard import assert_cosmos_query_supported
 
 LOADED = (
-    "functions_data_management", "functions_workspace_archive", "functions_workspace_archive_package",
+    "functions_data_management", "functions_workspace_archive", "functions_workspace_archive_approval",
+    "functions_workspace_archive_package", "functions_workspace_archive_state", "functions_legal_hold",
     "functions_workspace_conversation_usage", "public_errors",
 )
 CONTAINERS = {
     "cosmos_data_management_jobs_container": "id", "cosmos_data_management_job_items_container": "job_id",
-    "cosmos_settings_container": "id", "cosmos_activity_logs_container": "user_id",
+    "cosmos_approvals_container": "group_id", "cosmos_settings_container": "id", "cosmos_activity_logs_container": "user_id",
     "cosmos_group_documents_container": "id", "cosmos_group_prompts_container": "id",
     "cosmos_agent_facts_container": "scope_id", "cosmos_workspace_conversation_usage_container": "scope_key",
     "cosmos_conversations_container": "id", "cosmos_messages_container": "conversation_id",
@@ -118,6 +120,33 @@ class Cosmos:
         return iter([copy.deepcopy(row[value.group(1)] if value else row) for row in rows])
 
 
+class Groups:
+    """The one group, as the approval code finds, changes and searches for it."""
+
+    def __init__(self, state):
+        self.state = state
+
+    def find(self, group_id):
+        return copy.deepcopy(self.state.group) if group_id == self.state.group["id"] else None
+
+    def change(self, group_id, apply, *, cache_reason):
+        group = self.find(group_id)
+        if group is not None:
+            self.state.group = apply(group)
+        return self.find(group_id)
+
+    def query_items(self, query, parameters, enable_cross_partition_query):
+        assert_cosmos_query_supported(query, ())
+        assert "c.lifecycle.archive.state = @state" in query
+        marker = marked(self.state)
+        return iter([copy.deepcopy(self.state.group)] if marker and marker["state"] == parameters[0]["value"] else [])
+
+
+def marked(world):
+    """The group's archive marker."""
+    return (world.group.get("lifecycle") or {}).get("archive")
+
+
 class Blobs:
     """One storage account: containers of blobs with metadata."""
 
@@ -186,10 +215,11 @@ def world(monkeypatch):
     state = types.SimpleNamespace(
         settings={"enable_workspace_archive": True, "enable_workspace_conversation_usage_index": True},
         backfill={"full_completed_at": "2026-12-01", "counts": {"conversations": {"failed": 0}}},
-        activity=[], documents=Blobs(), archives=Blobs(),
+        activity=[], notices=[], documents=Blobs(), archives=Blobs(),
         group={"id": "g1", "name": "Case 7", "workspace_type": "legal", "owner": {"id": "olga"}, "users": [{"userId": "uma"}],
                "model_endpoints": [{"auth": {"api_key": "SECRET"}}], "_etag": "1"},
     )
+    groups = Groups(state)
     state.cosmos = {name: Cosmos(partition) for name, partition in CONTAINERS.items()}
 
     def module(name, **values):
@@ -198,10 +228,16 @@ def world(monkeypatch):
         monkeypatch.setitem(sys.modules, name, stub)
 
     module("config", CLIENTS={"storage_account_office_docs_client": state.documents}, VERSION="1.0.test",
-           storage_account_group_documents_container_name="group-documents", **state.cosmos)
+           storage_account_group_documents_container_name="group-documents",
+           cosmos_groups_container=groups, **state.cosmos)
     module("functions_appinsights", log_event=lambda *args, **kwargs: None)
-    module("functions_activity_logging", log_workspace_archive_event=lambda event, **fields: state.activity.append((event, fields)))
-    module("functions_group", find_group_by_id=lambda group_id: state.group if group_id == "g1" else None)
+    module("functions_activity_logging", log_workspace_archive_event=lambda event, **fields: state.activity.append((event, fields)),
+           log_group_status_change=lambda **fields: state.activity.append((fields["new_status"], fields)),
+           log_legal_hold_placed=lambda **fields: state.activity.append(("held", fields)))
+    module("functions_approvals", TYPE_ARCHIVE_WORKSPACE="archive_workspace", create_approval_request=None,
+           find_pending_group_request=None)
+    module("functions_notifications", create_notification=lambda **fields: state.notices.append((fields["user_id"], fields["title"])))
+    module("functions_group", find_group_by_id=groups.find, update_group_document_with_etag_guard=groups.change)
     module("functions_settings", get_settings=lambda: state.settings)
     module("functions_workspace_conversation_usage_backfill", get_usage_backfill_status=lambda: state.backfill)
     module("functions_cosmos_throughput", CosmosThroughputError=type("CosmosThroughputError", (Exception,), {}),
@@ -210,7 +246,9 @@ def world(monkeypatch):
         monkeypatch.delitem(sys.modules, name, raising=False)
     import functions_data_management
     import functions_workspace_archive
+    import functions_workspace_archive_approval
     state.engine, state.archive = functions_data_management, functions_workspace_archive
+    state.approval = functions_workspace_archive_approval
     monkeypatch.setattr(state.engine, "build_backup_storage_client", lambda settings: state.archives)
     # Saves at every step, so a stop can be placed anywhere.
     monkeypatch.setattr(state.archive, "HEARTBEAT_SECONDS", 0)
@@ -270,13 +308,31 @@ def fill(world):
     use(world, "run1", conversation_kind="workflow_run")
 
 
-def start(world):
-    plan = world.archive.plan_workspace_archive(
-        "g1", user_id="ada", user_email="ada@example.com", user_name="Ada", reason="Case closed", case_number="7",
+def approved(world, archive_id="a1", legal_hold="turned_off", **fields):
+    """The stored request, as it is once Olga has approved what Ada asked for."""
+    approval = {
+        "id": f"approval-{archive_id}", "group_id": "g1", "request_type": "archive_workspace", "status": "approved",
+        "requester_id": "ada", "requester_email": "ada@example.com", "requester_name": "Ada", "reason": "Case closed",
+        "approved_by_id": "olga", "approved_by_email": "olga@example.com", "approved_by_name": "Olga", "approved_at": "today",
+        "metadata": {"archive_id": archive_id, "case_number": "7", "legal_hold": legal_hold}, **fields,
+    }
+    world.cosmos["cosmos_approvals_container"].add(approval)
+    return approval
+
+
+def queue(world):
+    return lambda plan, archive_id: world.engine.queue_data_management_job(
+        "workspace_archive", requested_by="ada", requested_by_email="ada@example.com",
+        options={"archive_plan": plan}, occurrence_id=archive_id,
     )
-    return world.engine.queue_data_management_job(
-        "workspace_archive", requested_by="ada", requested_by_email="ada@example.com", options={"archive_plan": plan},
-    )["id"]
+
+
+def start(world, **request):
+    return world.approval.start_approved_archive(approved(world, **request), queue(world))["id"]
+
+
+def events(world):
+    return [event for event, _ in world.activity]
 
 
 def run(world, archive_id=None):
@@ -330,13 +386,17 @@ def test_the_indexes_and_the_manifest_say_what_is_in_the_package(world):
     manifest = json.loads(files["manifest.json"])
     assert {entry["path"] for entry in manifest["files"]} == set(files) - {"manifest.json", "manifest.sha256"}
     assert "chat_attachment_files" in manifest["not_included"]
-    assert manifest["notes"] == ["group_was_writable_while_building"]
+    assert manifest["notes"] == ["group_was_read_only_while_building", "group_documents_could_be_used_in_chat_while_building"]
     assert manifest["archive"]["case_number"] == "7" and manifest["archive"]["requested_by"]["user_id"] == "ada"
     assert archive["manifest_sha256"] in files["manifest.sha256"].decode()
     # The seal is the last thing written.
     assert world.archives.writes[-1].endswith("manifest.sha256")
-    assert [event for event, _ in world.activity] == ["sealed"]
-    assert world.activity[0][1]["details"]["manifest_sha256"] == archive["manifest_sha256"]
+    assert events(world) == ["locked", "approved", "sealed", "archived"]
+    assert world.activity[-1][1]["details"]["manifest_sha256"] == archive["manifest_sha256"]
+    # The group says where it went, and stays read-only.
+    assert (world.group["status"], marked(world)["state"]) == ("locked", "archived")
+    assert marked(world)["manifest_sha256"] == archive["manifest_sha256"]
+    assert manifest["archive"]["approved_by"]["user_id"] == "olga" and manifest["archive"]["approval_id"] == "approval-a1"
 
 
 @pytest.mark.parametrize("break_it, reason", [
@@ -453,10 +513,9 @@ def test_masked_text_is_in_the_package_with_its_mask(world):
 def test_archiving_a_held_group_keeps_the_hold(world):
     hold = {"active": True, "reason": "Litigation", "case_number": "7"}
     world.group["lifecycle"] = {"hold": hold}
-    before = copy.deepcopy(world.group)
     archive_id, archive = run(world)
-    assert archive["ready"] is True and world.group == before
-    assert json.loads(package(world, archive_id)["workspace/group.json"])["lifecycle"] == {"hold": hold}
+    assert archive["ready"] is True and world.group["lifecycle"]["hold"] == hold
+    assert json.loads(package(world, archive_id)["workspace/group.json"])["lifecycle"]["hold"] == hold
 
 
 def test_a_file_that_was_never_kept_is_absent_not_a_gap(world):
@@ -473,7 +532,10 @@ def test_a_failed_item_leaves_the_package_unsealed_and_a_retry_finishes_it(world
     archive_id, archive = run(world)
     assert archive["status"] == "failed" and archive["ready"] is False and archive["manifest_sha256"] is None
     assert not {"manifest.json", "manifest.sha256"} & set(package(world, archive_id))
-    assert [event for event, _ in world.activity] == ["failed"]
+    assert events(world) == ["locked", "approved", "failed"]
+    # It stays read-only for the retry, and both people are told.
+    assert (world.group["status"], marked(world)["state"]) == ("locked", "archiving")
+    assert sorted(world.notices) == [("ada", "Archive not finished"), ("olga", "Archive not finished")]
 
     world.cosmos["cosmos_messages_container"].fail = None
     copied = len([name for name in world.archives.writes if name.endswith("original.pdf")])
@@ -530,7 +592,7 @@ def test_a_package_that_does_not_match_is_never_sealed_and_can_be_repaired(world
     assert package(world, archive_id)["documents/v1/v2/original.pdf"] == b"second version"
 
 
-def test_a_canceled_archive_stops_unsealed_and_can_carry_on(world):
+def test_a_canceled_archive_stops_unsealed_and_reopens_the_group(world):
     jobs = world.cosmos["cosmos_data_management_jobs_container"]
 
     def cancel(name):
@@ -542,10 +604,14 @@ def test_a_canceled_archive_stops_unsealed_and_can_carry_on(world):
     # Stopping is not a failure of the item that was being written.
     items = world.cosmos["cosmos_data_management_job_items_container"].rows.values()
     assert not [item for item in items if item.get("outcome") == "failed"]
-    assert world.activity == []
+    assert events(world) == ["locked", "approved", "active"]
+    assert world.group["status"] == "active" and marked(world) is None
+    assert [entry["outcome"] for entry in world.group["lifecycle"]["archive_history"]] == ["stopped"]
+    # The group can change again, so this package can't carry on. A new one needs a new request.
     world.archives.on_write = None
-    world.engine.retry_data_management_workspace_archive_job(archive_id)
-    assert run(world, archive_id)[1]["ready"] is True
+    with pytest.raises(world.engine.DataManagementSettingsValidationError):
+        world.engine.retry_data_management_workspace_archive_job(archive_id)
+    assert run(world, start(world, archive_id="a2"))[1]["ready"] is True
 
 
 def test_a_stop_during_the_check_leaves_no_seal(world):
@@ -558,9 +624,7 @@ def test_a_stop_during_the_check_leaves_no_seal(world):
     archive_id, archive = run(world)
     assert archive["status"] == "canceled" and archive["phase"] == "verify" and archive["ready"] is False
     assert "manifest.json" in package(world, archive_id) and "manifest.sha256" not in package(world, archive_id)
-    world.archives.on_read = None
-    world.engine.retry_data_management_workspace_archive_job(archive_id)
-    assert run(world, archive_id)[1]["ready"] is True
+    assert world.group["status"] == "active"
 
 
 def test_a_worker_that_lost_the_job_writes_nothing_more(world):
@@ -644,7 +708,7 @@ def test_a_public_container_is_refused(world):
     (lambda w: w.settings.update(enable_workspace_conversation_usage_index=False), "PublicPermissionError"),
     # Until past conversations have been read, the list of conversations is known to be short.
     (lambda w: w.backfill.clear(), "WorkspaceArchiveConflictError"),
-    (lambda w: start(w), "WorkspaceArchiveConflictError"),
+    (lambda w: start(w, archive_id="a0"), "WorkspaceArchiveConflictError"),
 ])
 def test_an_archive_that_could_not_be_trusted_is_not_started(world, change, error):
     change(world)
@@ -668,6 +732,131 @@ def test_past_conversations_that_could_not_be_read_are_a_warning(world):
     archive_id, archive = run(world)
     assert archive["status"] == "completed_with_warnings"
     assert "some_past_conversations_could_not_be_read" in json.loads(package(world, archive_id)["manifest.json"])["notes"]
+
+
+def test_nothing_is_built_without_an_approved_request(world):
+    """Every way of running the job: queued by hand, for another package, and by one person alone."""
+    plan = {**world.archive.plan_workspace_archive("g1", user_id="ada", user_email="", user_name="", reason="x"), "approval_id": None}
+    alone = queue(world)(plan, "alone")["id"]
+    assert run(world, alone)[1]["status"] == "failed"
+    archive_id = start(world)
+    job = world.cosmos["cosmos_data_management_jobs_container"].rows[(archive_id, archive_id)]
+    other = queue(world)(copy.deepcopy(job["archive_plan"]), "other")["id"]
+    assert run(world, other)[1]["status"] == "failed"
+    request = world.cosmos["cosmos_approvals_container"].rows[("g1", "approval-a1")]
+    for broken in ({"approved_by_id": "ada"}, {"status": "pending"}, {"status": "denied"}, {"request_type": "delete_group"}):
+        kept = copy.deepcopy(request)
+        request.update(broken)
+        assert run(world, archive_id)[1]["status"] == "failed", broken
+        with pytest.raises(world.engine.DataManagementSettingsValidationError):
+            world.engine.retry_data_management_workspace_archive_job(archive_id)
+        request.clear()
+        request.update(kept)
+        job = world.cosmos["cosmos_data_management_jobs_container"].rows[(archive_id, archive_id)]
+        job["status"] = "queued"
+    assert world.archives.writes == [] and marked(world)["archive_id"] == archive_id
+    assert run(world, archive_id)[1]["ready"] is True
+
+
+def test_a_group_that_was_opened_again_is_not_packaged(world):
+    archive_id = start(world)
+    world.group["status"] = "active"
+    assert run(world, archive_id)[1]["status"] == "failed" and world.archives.writes == []
+
+
+@pytest.mark.parametrize("broken", [{"approved_by_id": "ada"}, {"approved_by_id": ""}, {"status": "pending"}, {"request_type": "delete_group"}])
+def test_an_archive_starts_only_with_two_people(world, broken):
+    before = copy.deepcopy(world.group)
+    with pytest.raises(PermissionError):
+        world.approval.start_approved_archive(approved(world, **broken), queue(world))
+    assert world.group == before and not world.cosmos["cosmos_data_management_jobs_container"].rows
+
+
+def test_a_start_that_fails_leaves_the_group_open(world):
+    def no_storage(_plan, _archive_id):
+        raise ValueError("down")
+    with pytest.raises(ValueError):
+        world.approval.start_approved_archive(approved(world), no_storage)
+    assert world.group["status"] == "active" and marked(world) is None
+    # A worker that died between the two writes is noticed later, and not at once.
+    start(world, archive_id="a2")
+    world.cosmos["cosmos_data_management_jobs_container"].rows.clear()
+    world.approval.settle_open_archives()
+    assert marked(world)["archive_id"] == "a2"
+    marked(world)["started_at"] = "2020-01-01T00:00:00+00:00"
+    world.approval.settle_open_archives()
+    assert world.group["status"] == "active" and marked(world) is None
+
+
+@pytest.mark.parametrize("status, during", [("active", "locked"), ("upload_disabled", "locked"), ("locked", "locked"), ("inactive", "inactive")])
+def test_the_group_gets_its_own_status_back(world, status, during):
+    world.group["status"] = status
+    archive_id = start(world)
+    assert world.group["status"] == during
+    person = {"user_id": "olga", "user_email": "", "user_name": "Olga"}
+    world.approval.stop_group_archive("g1", archive_id, **person, cancel_job=world.engine.request_data_management_job_cancellation)
+    assert world.group["status"] == status and marked(world) is None
+    assert run(world, archive_id)[1]["status"] == "canceled" and world.archives.writes == []
+
+
+def test_a_failed_archive_can_be_stopped(world):
+    world.cosmos["cosmos_messages_container"].fail = RuntimeError("down")
+    archive_id, _ = run(world)
+    person = {"user_id": "olga", "user_email": "", "user_name": "Olga"}
+    for wrong in ("another", None):
+        with pytest.raises(world.archive.WorkspaceArchiveConflictError):
+            world.approval.stop_group_archive("g1", wrong, **person, cancel_job=None)
+    world.approval.stop_group_archive("g1", archive_id, **person, cancel_job=None)
+    assert world.group["status"] == "active" and world.group["lifecycle"]["archive_history"][0]["closed_by"]["user_id"] == "olga"
+    with pytest.raises(world.engine.DataManagementSettingsValidationError):
+        world.engine.retry_data_management_workspace_archive_job(archive_id)
+
+
+def test_gaps_are_accepted_by_someone_other_than_the_requester(world):
+    world.documents.data.pop(("group-documents", "g1/v1/v1/report.pdf"))
+    archive_id, _ = run(world)
+    assert (world.group["status"], marked(world)["state"], marked(world)["gap_count"]) == ("locked", "gaps", 1)
+    assert "archived" not in events(world)
+    with pytest.raises(PermissionError):
+        world.approval.accept_archive_gaps("g1", archive_id, user_id="ada", user_email="", user_name="Ada")
+    assert marked(world)["state"] == "gaps"
+    world.approval.accept_archive_gaps("g1", archive_id, user_id="olga", user_email="", user_name="Olga")
+    assert marked(world)["state"] == "archived" and marked(world)["gaps_accepted_by"]["user_id"] == "olga"
+    assert events(world)[-1] == "archived"
+
+
+def test_the_hold_is_placed_with_the_lock_when_legal_hold_is_on(world):
+    world.settings["enable_legal_hold"] = True
+    archive_id = start(world, legal_hold="will_be_placed")
+    hold = world.group["lifecycle"]["hold"]
+    assert hold["active"] is True and hold["case_number"] == "7" and hold["placed_by"]["user_id"] == "ada"
+    # Stopping the archive does not release it.
+    person = {"user_id": "olga", "user_email": "", "user_name": "Olga"}
+    world.approval.stop_group_archive("g1", archive_id, **person, cancel_job=world.engine.request_data_management_job_cancellation)
+    assert world.group["lifecycle"]["hold"] == hold and events(world).count("held") == 1
+
+
+def test_a_promised_hold_that_can_no_longer_be_placed_stops_the_start(world):
+    before = copy.deepcopy(world.group)
+    with pytest.raises(world.archive.WorkspaceArchiveConflictError):
+        start(world, legal_hold="will_be_placed")
+    assert world.group == before
+
+
+def test_an_archive_that_ended_while_its_worker_stopped_is_settled_later(world):
+    settle, world.approval.after_archive_job = world.approval.settle_open_archives, lambda job: None
+    archive_id, archive = run(world)
+    assert archive["ready"] is True and marked(world)["state"] == "archiving"
+    settle()
+    assert marked(world)["state"] == "archived"
+    settle()
+    assert events(world).count("archived") == 1
+
+
+def test_a_document_still_being_processed_is_a_gap(world):
+    world.cosmos["cosmos_group_documents_container"].rows[("v1", "v1")].update(blob_path=None, status="Processing page 3 of 9")
+    _, archive = run(world)
+    assert [gap["reason"] for gap in archive["gaps"]] == ["original_not_stored_yet"]
 
 
 def test_a_group_lists_its_own_packages(world):

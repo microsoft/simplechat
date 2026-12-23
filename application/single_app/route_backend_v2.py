@@ -190,6 +190,7 @@ from functions_keyvault import (
 )
 from functions_keyvault_errors import KeyVaultSecretStorageError
 from functions_legal_hold import legal_hold_setting_errors
+from functions_workspace_archive_approval import workspace_archive_setting_errors
 from functions_m365_connections import ensure_m365_workflow_encryption_key
 from functions_safety_remediation import count_pending_safety_warnings
 from functions_source_review import (
@@ -2702,7 +2703,10 @@ def register_route_backend_v2_admin(bp):
                 if str(AZURE_ENVIRONMENT).lower() not in ("public", "azurecloud"):
                     if {"web_search_provider", "enable_web_search", "web_iq"} & normalized.keys():
                         errors["web_search_provider"] = "Web IQ is available on Azure Public only."
-            errors.update(legal_hold_setting_errors(normalized, current_settings))
+            errors.update({
+                **workspace_archive_setting_errors(normalized, current_settings),
+                **legal_hold_setting_errors(normalized, current_settings),
+            })
             for key in ('allow_private_custom_model_endpoints', 'allow_insecure_custom_model_endpoints'):
                 if key in updates and not isinstance(updates[key], bool):
                     errors[key] = "Custom network permissions must be true or false."

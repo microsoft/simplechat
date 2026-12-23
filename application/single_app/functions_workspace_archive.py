@@ -35,6 +35,7 @@ from content_screening.contracts import SCREENING_FIELD
 from cosmos_document_utils import normalize_cosmos_document
 from functions_activity_logging import log_workspace_archive_event
 from functions_appinsights import log_event
+from functions_document_status import is_document_being_processed
 from functions_document_version_receipt import VERSION_RECEIPT_FIELD
 from functions_group import find_group_by_id
 from functions_m365_data_lifecycle import strip_m365_runtime_references
@@ -44,15 +45,15 @@ from functions_workspace_archive_package import (
     SEALABLE_OUTCOMES, SEAL_PATH, WORKSPACE_ARCHIVE_OPERATION, build_manifest, count_outcomes, file_entry, hash_chunks,
     json_bytes, json_line, safe_segment, seal_line, stored_file_name, verify_package,
 )
+from functions_workspace_archive_state import workspace_archive_enabled
 from functions_workspace_conversation_usage import (
-    USAGE_INDEX_ENABLED_SETTING, USAGE_KIND_WORKFLOW_RUN, USAGE_STATE_ACTIVE, USAGE_STATE_DELETED,
+    USAGE_KIND_WORKFLOW_RUN, USAGE_STATE_ACTIVE, USAGE_STATE_DELETED,
     USAGE_STATE_RETENTION_DELETED, usage_item_id, usage_scope_key,
 )
 from functions_workspace_conversation_usage_backfill import get_usage_backfill_status
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
 
-WORKSPACE_ARCHIVE_ENABLED_SETTING = 'enable_workspace_archive'
 WORKSPACE_ARCHIVE_CONTAINER_NAME = 'simplechat-workspace-archives'
 ARCHIVE_ITEM_TYPE = 'workspace_archive_item'
 ARCHIVE_REASON_MAX_LENGTH = 1000
@@ -72,7 +73,8 @@ NOT_INCLUDED = (
     'conversation_access_records', 'documents_shared_from_other_groups', 'extracted_text', 'membership_history',
     'readable_transcripts', 'workflow_definitions', 'workflow_run_steps',
 )
-NOTE_GROUP_WAS_WRITABLE = 'group_was_writable_while_building'
+NOTE_GROUP_WAS_READ_ONLY = 'group_was_read_only_while_building'
+NOTE_CHAT_STAYED_OPEN = 'group_documents_could_be_used_in_chat_while_building'
 NOTE_PAST_CONVERSATIONS_FAILED = 'some_past_conversations_could_not_be_read'
 
 PHASE_PLAN = 'plan'
@@ -136,14 +138,6 @@ def _container(name):
     return getattr(config, name)
 
 
-def workspace_archive_enabled(settings):
-    settings = settings or {}
-    return (
-        settings.get(WORKSPACE_ARCHIVE_ENABLED_SETTING) is True
-        and settings.get(USAGE_INDEX_ENABLED_SETTING) is True
-    )
-
-
 # ---------------------------------------------------------------------------
 # Starting and reading a package
 # ---------------------------------------------------------------------------
@@ -193,6 +187,12 @@ def plan_workspace_archive(group_id, *, user_id, user_email, user_name, reason, 
     }
 
 
+def archive_job_is_ready(job):
+    """Whether the package was sealed, read back and matched. Only then can a person rely on it."""
+    state = job.get('archive_state') or {}
+    return state.get('phase') == PHASE_DONE and (state.get('verification') or {}).get('verified') is True
+
+
 def public_workspace_archive(job):
     """What an administrator sees of one package, field by field."""
     plan, state = job.get('archive_plan') or {}, job.get('archive_state') or {}
@@ -205,8 +205,7 @@ def public_workspace_archive(job):
         'progress': job.get('progress') or {}, 'phase': state.get('phase'),
         'cancel_requested': bool(job.get('cancel_requested_at')),
         'item_counts': state.get('item_counts') or {},
-        # Only a package that was read back and matched is one a person can rely on.
-        'ready': state.get('phase') == PHASE_DONE and verification.get('verified') is True,
+        'ready': archive_job_is_ready(job),
         'completeness': state.get('completeness'), 'gaps': state.get('gaps') or [],
         'gap_count': state.get('gap_count') or 0,
         'sealed_at': state.get('sealed_at'), 'manifest_sha256': state.get('manifest_sha256'),
@@ -482,6 +481,8 @@ def _write_document(item, plan, files, source_blobs):
             return OUTCOME_GAP, 'original_held_by_screening'
         if document.get('source_file_available') is True:
             return OUTCOME_GAP, 'original_location_missing'
+        if is_document_being_processed(document.get('status')):
+            return OUTCOME_GAP, 'original_not_stored_yet'
         return OUTCOME_ABSENT, 'original_not_kept_at_upload'
     client = source_blobs()
     if client is None:
@@ -673,12 +674,15 @@ def _write_manifest(archive_id, plan, items, destination, progress):
     manifest = build_manifest(
         archive={
             'id': archive_id, 'manifest_written_at': _now(), 'planned_at': progress.state['planned_at'],
-            **{name: plan[name] for name in ('reason', 'case_number', 'requested_by', 'requested_at', 'past_conversations')},
+            **{name: plan[name] for name in (
+                'reason', 'case_number', 'requested_by', 'requested_at', 'approval_id', 'approved_by', 'approved_at',
+                'past_conversations',
+            )},
         },
         group={'id': plan['group_id'], 'name': plan['group_name']},
         sections=ITEM_KINDS, items=items, files=files,
         built_with={'application': 'SimpleChat', 'version': VERSION},
-        notes=[NOTE_GROUP_WAS_WRITABLE, *([NOTE_PAST_CONVERSATIONS_FAILED] if plan['past_conversations']['failed'] else [])],
+        notes=[NOTE_GROUP_WAS_READ_ONLY, NOTE_CHAT_STAYED_OPEN, *([NOTE_PAST_CONVERSATIONS_FAILED] if plan['past_conversations']['failed'] else [])],
     )
     manifest['not_included'] = list(NOT_INCLUDED)
     # An attempt that failed can have left files that the finished item did not write again.

@@ -30,6 +30,7 @@ import { GroupIdentitiesSection } from './workspace/GroupIdentitiesSection';
 import { GroupEndpointsSection } from './workspace/GroupEndpointsSection';
 import { GroupFileSourcesSection } from './workspace/GroupFileSourcesSection';
 import { GroupMembersSection } from './workspace/GroupMembersSection';
+import { ARCHIVE_ROLES } from '../lib/workspaceArchive';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
@@ -529,6 +530,7 @@ export function GroupWorkspacePage() {
                                     <GroupFileSourcesSection adapter={groupFileSourceAdapter} />
                                 ) : section === 'settings' && !resourceId && groupSettingsAdapter ? (
                                     <GroupSettingsSection adapter={groupSettingsAdapter} management={context.settings_management}
+                                        archiveGroupId={ARCHIVE_ROLES.includes(context.role) ? context.scope.id : null}
                                         interactionDisabled={accessUnconfirmed}
                                         onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty}
                                         onAccessChanged={revalidate} onSaved={refreshContextNow}

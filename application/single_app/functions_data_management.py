@@ -8945,12 +8945,7 @@ def queue_data_management_job(operation, backup_type=None, requested_by=None, re
         )
     elif normalized_operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
         archive_plan = normalized_options.pop("archive_plan")
-        try:
-            build_backup_storage_client(get_data_management_settings())
-        except ValueError as exc:
-            raise DataManagementSettingsValidationError(
-                "Set up backup storage in Data Management first. Archive packages are kept there."
-            ) from exc
+        require_workspace_archive_storage()
     job = {
         "id": job_id,
         "type": DATA_MANAGEMENT_JOB_TYPE,
@@ -10038,6 +10033,38 @@ def get_data_management_job(job_id):
     return job if job.get("type") == DATA_MANAGEMENT_JOB_TYPE else None
 
 
+def require_workspace_archive_storage():
+    """Refuse an archive while there is nowhere to keep its package."""
+    try:
+        build_backup_storage_client(get_data_management_settings())
+    except ValueError as exc:
+        raise DataManagementSettingsValidationError(
+            "Set up backup storage in Data Management first. Archive packages are kept there."
+        ) from exc
+
+
+def _after_workspace_archive(job):
+    """Bring the group in line with an archive job that has stopped."""
+    if job.get("operation") == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+        # Loaded when an archive stops, so the engine does not need the group modules for its other work.
+        from functions_workspace_archive_approval import after_archive_job
+        after_archive_job(job)
+
+
+def _settle_open_workspace_archives():
+    """Finish groups whose archive job ended while its worker was stopping."""
+    try:
+        from functions_workspace_archive_approval import settle_open_archives
+        settle_open_archives()
+    except Exception as exc:
+        log_event(
+            "[DATA_MANAGEMENT] Groups being archived could not be checked.",
+            {"error_type": type(exc).__name__},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+
+
 def request_data_management_job_cancellation(
     job_id,
     requested_by=None,
@@ -10167,6 +10194,8 @@ def request_data_management_job_cancellation(
             "has_reason": bool(safe_reason),
         },
     )
+    if saved_job.get("status") == DATA_MANAGEMENT_STATUS_CANCELED:
+        _after_workspace_archive(saved_job)
     return saved_job
 
 
@@ -10460,6 +10489,13 @@ def retry_data_management_workspace_archive_job(job_id):
         raise DataManagementSettingsValidationError(
             "Only failed, canceled, or stale archives can be retried."
         )
+    # Loaded when an archive is retried, so the engine does not need the group modules for its other work.
+    from functions_workspace_archive_approval import assert_archive_approved
+    from public_errors import PublicError
+    try:
+        assert_archive_approved(job)
+    except PublicError as exc:
+        raise DataManagementSettingsValidationError(exc.public_message) from exc
     job.update({
         "status": DATA_MANAGEMENT_STATUS_QUEUED,
         "updated_at": _now_iso(),
@@ -19132,6 +19168,10 @@ def execute_workspace_archive_job(job, settings):
         ArchiveDestination,
         run_workspace_archive,
     )
+    from functions_workspace_archive_approval import assert_archive_approved
+
+    # Every way of starting or repeating this job comes through here.
+    assert_archive_approved(job)
 
     def checkpoint(state, message, completed, total, event):
         _assert_workspace_archive_job_lease(job)
@@ -19267,6 +19307,7 @@ def process_data_management_job(job_id):
             message=message,
             details={"warnings": warnings, "result": result},
         )
+        _after_workspace_archive(saved_job)
         return saved_job
     except DataManagementBackupCanceledError:
         now = _now_iso()
@@ -19419,6 +19460,7 @@ def process_data_management_job(job_id):
             saved_job.get("id"), "archive-canceled", saved_job,
             status=DATA_MANAGEMENT_STATUS_CANCELED, message=saved_job.get("last_message"),
         )
+        _after_workspace_archive(saved_job)
         return saved_job
     except DataManagementArchiveLeaseLostError as exc:
         log_event(
@@ -19475,6 +19517,7 @@ def process_data_management_job(job_id):
             message="Data Management job failed",
             details={"error": str(exc)},
         )
+        _after_workspace_archive(saved_job)
         return saved_job
     finally:
         if release_backup_source_lock:
@@ -19520,6 +19563,7 @@ def check_due_data_management_jobs_once(app=None):
         settings=settings,
         current_time=current_time,
     )
+    _settle_open_workspace_archives()
     if not settings.get("enabled"):
         return recovery_results
 
