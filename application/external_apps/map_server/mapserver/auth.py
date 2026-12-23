@@ -24,6 +24,8 @@ TOKEN_LEEWAY_SECONDS = 60
 LOCAL_DEV_CALLER_ID = "local-dev"
 ID_PATTERN = r"^[A-Za-z0-9._:@-]{1,128}$"
 OPTIONAL_ID_PATTERN = r"^[A-Za-z0-9._:@-]{0,128}$"
+# How SimpleChat reached the map. A shared document and a background job may only read, whatever access is sent.
+READ_ONLY_VIA = frozenset({"share", "system"})
 SCOPE_PATTERN = r"^(user|group):[A-Za-z0-9._-]{1,128}$"
 
 
@@ -52,6 +54,7 @@ class Actor(BaseModel):
     display_name: str = Field(default="", max_length=120)
     scope: str = Field(pattern=SCOPE_PATTERN)
     access: Literal["read", "write"]
+    via: Literal["conversation", "document", "share", "system"] = "conversation"
     conversation_id: str = Field(default="", pattern=OPTIONAL_ID_PATTERN)
     message_id: str = Field(default="", pattern=OPTIONAL_ID_PATTERN)
     run_id: str = Field(default="", pattern=OPTIONAL_ID_PATTERN)
@@ -59,7 +62,7 @@ class Actor(BaseModel):
 
     @property
     def can_write(self) -> bool:
-        return self.access == "write"
+        return self.access == "write" and self.via not in READ_ONLY_VIA
 
     def summary(self) -> Dict[str, Any]:
         """What the map records about who made a change."""

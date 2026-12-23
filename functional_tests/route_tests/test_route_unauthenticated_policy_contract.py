@@ -82,7 +82,7 @@ LOGIN_ONLY_PATH_PREFIXES = (
 USER_SESSION_PATH_PREFIXES = (
     "/l/",
     "/bitbucket/",
-    # The classic shared map viewer; the map data comes from /api/shared-maps, which checks the conversation.
+    # The classic shared map viewer; the map data comes from /api/shared-maps, which checks the conversation or document.
     "/maps/",
     "/conversation/",
     "/content-review",

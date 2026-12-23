@@ -7,6 +7,7 @@ generated-artifact eligibility.
 """
 
 from content_screening.contracts import SCREENING_FIELD
+from functions_workspace_artifacts import without_file_operations
 from functions_artifact_publication_readiness import PUBLICATION_BINDING
 
 
@@ -160,4 +161,6 @@ def public_document_actions(
                 allowed.add("extract_metadata")
             if source_available and reprocess_supported and not marker.get("sanitized"):
                 allowed.add("reprocess")
-    return [operation for operation in operations if operation in allowed]
+    return without_file_operations(
+        document, [operation for operation in operations if operation in allowed],
+    )

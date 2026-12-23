@@ -70,6 +70,8 @@ const USE_KIND_LABELS: Record<DocumentUseKind, string> = {
     cited: 'Cited in an answer',
     selected: 'Selected as a source',
     attached: 'Attached',
+    shown: 'Shown',
+    edited: 'Edited',
 };
 const SAFE_CONVERSATION_HREF = /^\/chat\?conversationId=[^&#\s]+$/;
 
@@ -117,7 +119,9 @@ export function usageEntryDetail(entry: DocumentUsageEntry): string {
  * never checked against this reader.
  */
 export function uploadOriginText(document: WorkspaceDocument, uploadedAt: Date | null): string {
-    const label = document.created_from_chat_upload ? 'Uploaded through chat' : 'Uploaded';
+    // A map is never uploaded. One with no recorded chat, such as a duplicate, was added here.
+    const label = document.document_kind === 'artifact' ? 'Added'
+        : document.created_from_chat_upload ? 'Uploaded through chat' : 'Uploaded';
     return uploadedAt ? `${label} \u00b7 ${uploadedAt.toLocaleString()}` : label;
 }
 

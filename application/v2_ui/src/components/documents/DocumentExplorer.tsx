@@ -54,6 +54,7 @@ import {
     clearAllFilters,
     clearFilterChip,
     describeActiveFilters,
+    documentDisplayName,
     documentId,
     documentStatus,
     moveSelection,
@@ -65,6 +66,7 @@ import {
     type SelectionIntent,
     type SelectionState,
 } from '../../lib/documentExplorer';
+import { canViewMap, documentMapAccess, documentMapId, duplicateMap } from '../../lib/mapArtifacts';
 import {
     applySavedView,
     createSavedView,
@@ -94,6 +96,7 @@ import {
 import { DEFAULT_DOCUMENT_COLUMNS, DocumentTable } from './DocumentTable';
 import { DocumentTiles } from './DocumentTiles';
 import { DocumentDetailsPane } from './DocumentDetailsPane';
+import { MapViewDialog } from './MapViewDialog';
 import { DocumentCollaborationDialog } from './DocumentCollaborationDialog';
 import { LegacyUpgradeBanner } from './LegacyUpgradeBanner';
 import {
@@ -138,6 +141,7 @@ type ActiveDialog =
     | { kind: 'tag'; documents: WorkspaceDocument[] }
     | { kind: 'metadata'; document: WorkspaceDocument }
     | { kind: 'share'; document: WorkspaceDocument }
+    | { kind: 'map'; document: WorkspaceDocument; mapId: string }
     | { kind: 'delete'; documents: WorkspaceDocument[]; blocked: DocumentOperationError[] }
     | { kind: 'collaboration'; document: WorkspaceDocument | null; id: string }
     | null;
@@ -874,7 +878,7 @@ function ScopedDocumentExplorer({
     /* Actions                                                                 */
     /* ---------------------------------------------------------------------- */
 
-    const openDialog = useCallback((value: Exclude<NonNullable<ActiveDialog>, { kind: 'collaboration' }>) => {
+    const openDialog = useCallback((value: Exclude<NonNullable<ActiveDialog>, { kind: 'collaboration' | 'map' }>) => {
         const targets = value.kind === 'metadata' || value.kind === 'share' ? [value.document] : value.documents;
         const allowed = value.kind === 'share' ? requirePersonalFeature()
             : operationTargets(value.kind === 'metadata' ? 'edit_metadata' : value.kind === 'tag' ? 'tag_documents' : 'delete', targets);
@@ -1204,6 +1208,31 @@ function ScopedDocumentExplorer({
         },
         [navigate, reader, isPersonal, query.tags, availability.chat, chatSelectionReason],
     );
+
+    const onViewMap = useCallback((document: WorkspaceDocument) => {
+        const mapId = documentMapId(document);
+        if (!mapId || !canViewMap(document) || interactionDisabled || mutationBusy.current || collaborationBusyRef.current) {
+            toast.error('This map cannot be opened right now. Refresh the document and try again.');
+            return;
+        }
+        setDetailsOpen(false);
+        setDialog({ kind: 'map', document, mapId });
+    }, [interactionDisabled]);
+
+    const onDuplicate = useCallback(async (document: WorkspaceDocument) => {
+        if (interactionDisabled || mutationBusy.current || collaborationBusyRef.current) return;
+        beginMutation('Duplicating map', 1);
+        try {
+            const copy = await duplicateMap(reader.scope, document);
+            if (!mounted.current) return;
+            toast.success(`Copying to "${copy.title}". It fills in over the next moments.`);
+            await refreshAll();
+        } catch (cause) {
+            if (mounted.current) toast.error(errorMessage(cause, 'Could not duplicate the map.'));
+        } finally {
+            finishMutation();
+        }
+    }, [reader, interactionDisabled, beginMutation, finishMutation, refreshAll]);
 
     const onExtractMetadata = useCallback(
         async (targets: WorkspaceDocument[]) => {
@@ -1541,6 +1570,8 @@ function ScopedDocumentExplorer({
             onReextract: (targets, mode) => void onReextract(targets, mode),
             onShare: (target) => openDialog({ kind: 'share', document: target }),
             onReview: collaboration ? (target) => openCollaboration(target) : undefined,
+            onViewMap,
+            onDuplicate: (target) => void onDuplicate(target),
             onManageTags: (targets) => openDialog({ kind: 'tag', documents: targets }),
             onDelete: (targets) => openDialog({ kind: 'delete', documents: targets, blocked: [] }),
             onSelectTag: (tag) => changeQuery({ tags: [tag] }),
@@ -1782,6 +1813,11 @@ function ScopedDocumentExplorer({
                     onClose={closeDialog}
                     onSave={(draft) => void onSaveMetadata(dialog.document, draft)}
                 />
+            ) : null}
+
+            {dialog?.kind === 'map' ? (
+                <MapViewDialog mapId={dialog.mapId} access={documentMapAccess(reader.scope, dialog.document)}
+                    title={documentDisplayName(dialog.document).primary} onClose={() => setDialog(null)} />
             ) : null}
 
             {isPersonal && dialog?.kind === 'share' ? (

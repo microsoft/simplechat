@@ -56,6 +56,9 @@ class MapStore(Protocol):
     async def list_links(self, scope_key: str) -> List[Dict[str, Any]]:
         """Index rows for a scope or conversation."""
 
+    async def list_all_maps(self, after_map_id: str, limit: int) -> List[Dict[str, Any]]:
+        """Map documents of every scope with an ID after after_map_id, in ID order."""
+
     async def close(self) -> None:
         """Release connections."""
 
@@ -156,6 +159,11 @@ class InMemoryMapStore:
     async def list_links(self, scope_key: str) -> List[Dict[str, Any]]:
         with self._lock:
             return copy.deepcopy(list(self._links.get(scope_key, {}).values()))
+
+    async def list_all_maps(self, after_map_id: str, limit: int) -> List[Dict[str, Any]]:
+        with self._lock:
+            ids = sorted(map_id for map_id in self._partitions if map_id > after_map_id)[:limit]
+            return copy.deepcopy([self._partitions[map_id][map_id] for map_id in ids])
 
     async def close(self) -> None:
         return None

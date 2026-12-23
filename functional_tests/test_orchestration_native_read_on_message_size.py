@@ -38,6 +38,7 @@ from azure.cosmos import exceptions
 
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.versioning import assert_app_version_at_least
+from test_support.workspace_artifacts import workspace_artifact_names
 
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -115,6 +116,7 @@ def payload_reader(monkeypatch):
         return built
 
     namespace = {
+        **workspace_artifact_names(),
         "PROVENANCE_FIELD": "provenance",
         "resolve_document_context": lambda **kwargs: {
             "document": deepcopy(document), "scope": "personal", "group_id": None, "public_workspace_id": None,
