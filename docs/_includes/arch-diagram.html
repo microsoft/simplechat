@@ -1,0 +1,126 @@
+{%- comment -%}
+arch-diagram.html: the SimpleChat system diagram, written once and styled
+by assets/css/main.scss. HTML nodes sit over an SVG wire layer in a
+1000 by 700 frame. Hooks: data-layer, is-req and is-opt, the .step markers,
+and a no-steps class on a wrapper to hide the step numbers.
+{%- endcomment -%}
+<div class="arch" data-diagram="system">
+  <svg class="arch-wires" viewBox="0 0 1000 700" width="1000" height="700" aria-hidden="true" focusable="false">
+    <defs>
+      <marker id="arch-arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+      </marker>
+    </defs>
+    <rect class="zone zone-azure" x="1" y="88" width="998" height="472" rx="18"/>
+    <rect class="zone zone-out" x="1" y="584" width="998" height="114" rx="18"/>
+    <path class="wire w-ask" d="M476 72 V185" marker-end="url(#arch-arrow)"/>
+    <path class="wire w-answer" d="M524 188 V75" marker-end="url(#arch-arrow)"/>
+    <path class="wire w-signin" d="M627 36 H701" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+    <path class="wire w-cosmos" d="M373 226 H299" marker-start="url(#arch-arrow)" marker-end="url(#arch-arrow)"/>
+    <path class="wire wire-opt w-search" d="M376 320 H299" marker-end="url(#arch-arrow)"/>
+    <path class="wire wire-opt w-storage" d="M376 414 H299" marker-end="url(#arch-arrow)"/>
+    <path class="wire w-model-out" d="M624 210 H701" marker-end="url(#arch-arrow)"/>
+    <path class="wire w-model-back" d="M704 238 H627" marker-end="url(#arch-arrow)"/>
+    <path class="wire wire-opt w-docintel" d="M624 298 H701" marker-end="url(#arch-arrow)"/>
+    <path class="wire wire-opt w-media" d="M624 362 H701" marker-end="url(#arch-arrow)"/>
+    <path class="wire wire-opt w-safety" d="M624 426 H701" marker-end="url(#arch-arrow)"/>
+    <path class="wire wire-opt w-connect" d="M500 452 V581" marker-end="url(#arch-arrow)"/>
+  </svg>
+
+  <span class="zone-label" style="left:18px;top:100px">Your Azure subscription</span>
+  <span class="zone-label" style="left:18px;top:594px">Connections that agents, actions, and workflows can call</span>
+  <span class="wire-label" style="left:664px;top:10px;transform:translateX(-50%)">Sign in</span>
+  <span class="wire-label" style="left:512px;top:506px">Agents, actions, workflows</span>
+
+  <div class="node is-req" data-layer="people" data-node="people" style="left:376px;top:0;width:248px;height:72px">
+    <i class="bi bi-people" aria-hidden="true"></i>
+    <div class="node-text"><b>People</b><span>Users and admins, in a browser or on a phone</span></div>
+  </div>
+  <div class="node is-req" data-layer="access" data-node="entra" style="left:704px;top:0;width:280px;height:72px">
+    <i class="bi bi-shield-lock" aria-hidden="true"></i>
+    <div class="node-text"><b>Microsoft Entra ID</b><span>Sign-in and app roles</span></div>
+  </div>
+  <div class="node is-opt" data-layer="access" data-node="frontdoor" style="left:376px;top:102px;width:248px;height:58px">
+    <i class="bi bi-globe2" aria-hidden="true"></i>
+    <div class="node-text"><b>Azure Front Door</b><span>Optional edge and firewall</span></div>
+  </div>
+
+  <div class="node node-app is-req" data-layer="app" data-node="app" style="left:376px;top:188px;width:248px;height:264px">
+    <span class="brand-dot" aria-hidden="true"></span>
+    <div class="node-text">
+      <b>SimpleChat web app</b><span>Azure App Service</span>
+      <ul>
+        <li>Chat and citations</li>
+        <li>Workspaces and documents</li>
+        <li>Agents, actions, Orchestrate</li>
+        <li>Workflows</li>
+        <li>Admin settings</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="node is-req" data-layer="data" data-node="cosmos" style="left:16px;top:188px;width:280px;height:76px">
+    <i class="bi bi-database" aria-hidden="true"></i>
+    <div class="node-text"><b>Azure Cosmos DB</b><span>Conversations, document records, settings</span></div>
+  </div>
+  <div class="node is-opt" data-layer="data" data-node="search" style="left:16px;top:282px;width:280px;height:76px">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <div class="node-text"><b>Azure AI Search</b><span>Indexes for personal, group, and public workspaces</span></div>
+  </div>
+  <div class="node is-opt" data-layer="data" data-node="storage" style="left:16px;top:376px;width:280px;height:76px">
+    <i class="bi bi-files" aria-hidden="true"></i>
+    <div class="node-text"><b>Azure Storage</b><span>Source files for citations, generated files</span></div>
+  </div>
+
+  <div class="node is-req" data-layer="ai" data-node="models" style="left:704px;top:188px;width:280px;height:72px">
+    <i class="bi bi-cpu" aria-hidden="true"></i>
+    <div class="node-text"><b>Model endpoints</b><span>Chat model required; embeddings and images optional</span></div>
+  </div>
+  <div class="node is-opt" data-layer="ai" data-node="docintel" style="left:704px;top:272px;width:280px;height:52px">
+    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+    <div class="node-text"><b>Document Intelligence</b><span>Text from PDFs and images</span></div>
+  </div>
+  <div class="node is-opt" data-layer="ai" data-node="media" style="left:704px;top:336px;width:280px;height:52px">
+    <i class="bi bi-soundwave" aria-hidden="true"></i>
+    <div class="node-text"><b>Speech and Video Indexer</b><span>Transcripts from audio and video</span></div>
+  </div>
+  <div class="node is-opt" data-layer="ai" data-node="safety" style="left:704px;top:400px;width:280px;height:52px">
+    <i class="bi bi-shield-check" aria-hidden="true"></i>
+    <div class="node-text"><b>Content Safety</b><span>Configured content checks</span></div>
+  </div>
+
+  <div class="node sm is-opt" data-layer="ops" data-node="monitoring" style="left:16px;top:484px;width:132px;height:64px">
+    <div class="node-text"><b>Monitoring</b><span>App Insights, Log Analytics</span></div>
+  </div>
+  <div class="node sm is-opt" data-layer="ops" data-node="redis" style="left:164px;top:484px;width:132px;height:64px">
+    <div class="node-text"><b>Redis cache</b><span>Sessions for scale&#8209;out</span></div>
+  </div>
+  <div class="node sm is-opt" data-layer="ops" data-node="keyvault" style="left:704px;top:484px;width:132px;height:64px">
+    <div class="node-text"><b>Key Vault</b><span>Secrets the app manages</span></div>
+  </div>
+  <div class="node sm is-req" data-layer="ops" data-node="registry" style="left:852px;top:484px;width:132px;height:64px">
+    <div class="node-text"><b>Registry</b><span>The app's container image</span></div>
+  </div>
+
+  <div class="node is-opt" data-layer="connect" data-node="m365" style="left:16px;top:618px;width:280px;height:72px">
+    <i class="bi bi-microsoft" aria-hidden="true"></i>
+    <div class="node-text"><b>Microsoft 365</b><span>Mail, calendar, and files through Microsoft Graph</span></div>
+  </div>
+  <div class="node is-opt" data-layer="connect" data-node="apis" style="left:376px;top:618px;width:248px;height:72px">
+    <i class="bi bi-plug" aria-hidden="true"></i>
+    <div class="node-text"><b>APIs and MCP servers</b><span>OpenAPI actions and MCP tools</span></div>
+  </div>
+  <div class="node is-opt" data-layer="connect" data-node="web" style="left:704px;top:618px;width:280px;height:72px">
+    <i class="bi bi-globe" aria-hidden="true"></i>
+    <div class="node-text"><b>Web</b><span>Web search and URL access</span></div>
+  </div>
+
+  <span class="step" style="left:476px;top:174px" title="Submit the question">1</span>
+  <span class="step" style="left:336px;top:320px" title="Retrieve workspace evidence">2</span>
+  <span class="step" style="left:336px;top:226px" title="Assemble the model context">3</span>
+  <span class="step" style="left:664px;top:426px" title="Apply configured content checks">4</span>
+  <span class="step" style="left:984px;top:188px" title="Provider monitoring and retention">5</span>
+  <span class="step" style="left:664px;top:210px" title="Execute the model request">6</span>
+  <span class="step" style="left:664px;top:238px" title="Return the model response">7</span>
+  <span class="step" style="left:524px;top:174px" title="Present the answer with citations">8</span>
+</div>

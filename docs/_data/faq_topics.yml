@@ -1,0 +1,44 @@
+# faq_topics.yml
+#
+# The FAQ's topics, in the order the FAQ page shows them. Each topic's
+# questions live in _data/faq/<id>.yml, so adding questions to one topic never
+# edits another topic's file.
+#
+# A question also shows at the end of every page in its `pages` list, under
+# "Questions about this", so the FAQ and the guides answer it the same way.
+
+- id: rollout
+  anchor: rollout-and-defaults
+  title: Rolling out capabilities
+  intro: What is on after a deployment, and what an admin turns on.
+
+- id: networking
+  anchor: networking-and-firewalls
+  title: Firewalls and private endpoints
+  intro: >-
+    These issues usually show up after the app moves behind network controls
+    that allow only part of the browser or outbound traffic.
+
+- id: access
+  anchor: authentication-and-access
+  title: Sign-in and access
+  intro: >-
+    When sign-in or model management fails, confirm the identity setup before
+    you assume the app itself is broken.
+
+- id: admin-ui
+  anchor: admin-ui-and-support
+  title: Branding, support, and API documentation
+  intro: Where admins change the parts of SimpleChat people notice first.
+
+- id: uploads-search
+  anchor: uploads-and-search
+  title: Uploads and search
+  intro: >-
+    These problems usually come from permission gaps, failed indexing, or a
+    missing embeddings or extraction setup.
+
+- id: models
+  anchor: model-configuration
+  title: Models and endpoints
+  intro: When the app loads but its AI capabilities don't behave as expected.

@@ -1,11 +1,8 @@
 ---
 layout: showcase-page
-title: "Configure Branding, Home Page, and Support Settings"
+title: "Configure branding, home page, and support settings"
 permalink: /guides/configure-branding-and-support-settings/
-menubar: docs_menu
-accent: teal
-eyebrow: "Admin How-To"
-description: "Use Admin Settings to brand Simple Chat, customize the home page, expose support links, enable health checks, and publish API documentation for operators and integrators."
+description: "Use Admin Settings to brand SimpleChat, customize the home page, expose support links, enable health checks, and publish API documentation for operators and integrators."
 version: "0.241.134"
 keywords:
   - branding
@@ -21,21 +18,6 @@ keywords:
   - send feedback
   - external links
   - system settings
-hero_icons:
-  - bi-palette
-  - bi-house-gear
-  - bi-life-preserver
-hero_pills:
-  - Branding and home page copy
-  - Health checks and Swagger
-  - Support and external navigation
-hero_links:
-  - label: "Admin configuration overview"
-    url: /admin_configuration/
-    style: primary
-  - label: "API reference"
-    url: /reference/api_reference/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/admin_ui_settings/
@@ -169,7 +151,7 @@ Use **General > Support** when users should have a predictable place for help, f
 | **Enable Send Feedback Destination** | Lets users prepare a feedback email from the app. |
 | **Support Recipient Email** | Sets the internal recipient for user feedback drafts. |
 | **Enable Latest Features Destination** | Shows user-facing Latest Features under Support. |
-| **Show Simple Chat Documentation Guide Links** | Adds public documentation buttons to Latest Features cards. |
+| **Show SimpleChat Documentation Guide Links** | Adds public documentation buttons to Latest Features cards. |
 | **User-Facing Latest Features** | Lets admins choose which feature announcements are visible to end users. |
 
 If **Send Feedback** is enabled, provide a real recipient address before saving. If the recipient is blank or invalid, the app disables the feedback destination and warns the admin.

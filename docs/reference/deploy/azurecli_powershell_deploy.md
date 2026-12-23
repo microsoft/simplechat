@@ -1,32 +1,14 @@
 ---
 layout: showcase-page
-title: "Azure CLI with PowerShell Deployment"
+title: "Azure CLI with PowerShell deployment"
 permalink: /reference/deploy/azurecli_powershell_deploy/
-menubar: docs_menu
-accent: blue
-eyebrow: "Deployment Reference"
 description: "Use the script-driven Azure CLI and PowerShell deployer when you want more sequencing control than the default AZD flow."
-hero_icons:
-  - bi-terminal
-  - bi-cloud-check
-  - bi-arrow-repeat
-hero_pills:
-  - Script-driven rollout
-  - Container App Service model
-  - Direct sequencing control
-hero_links:
-  - label: "Deployment reference"
-    url: /reference/deploy/
-    style: primary
-  - label: "Upgrade paths"
-    url: /guides/upgrade-paths/
-    style: secondary
 nav_links:
   prev:
     title: "Azure Developer CLI"
     url: /reference/deploy/azd-cli_deploy/
   next:
-    title: "Bicep Deployment"
+    title: "Bicep deployment"
     url: /reference/deploy/bicep_deploy/
 show_nav: true
 ---

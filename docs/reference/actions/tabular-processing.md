@@ -14,12 +14,9 @@ audience: user
 
 Tabular Processing analyzes CSV, XLSX, XLS, and XLSM files stored in workspace or chat-upload blob containers. It can list files, describe schemas and previews, look up values, return distinct values, count rows, aggregate columns, filter/search rows, run pandas query expressions, relate values across sheets, and group by columns or datetime components.
 
-{% include media.html id="slide-tabular-analysis" %}
-
-The slide's rows and chart are illustrative. Inspect the intended sheet and
-columns, then compute over the authorized underlying records; a schema
-preview or planning sample is not a complete dataset. Check reported coverage
-and limits before treating a total or export as complete.
+Check which sheet and columns a result came from before relying on it. A
+schema preview or planning sample isn't the complete dataset, so check the
+reported coverage and limits before treating a total or an export as complete.
 
 ## Why and when to use it
 

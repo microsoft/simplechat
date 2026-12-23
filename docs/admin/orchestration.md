@@ -8,9 +8,6 @@ admin_tab: orchestration
 version: "0.261.418"
 ---
 
-
-# Orchestration settings
-
 ## What this group controls
 
 Ordinarily a user assembles their own request before asking it. They decide whether to

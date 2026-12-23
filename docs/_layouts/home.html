@@ -1,0 +1,176 @@
+---
+layout: wide
+---
+{%- comment -%}
+home.html: the documentation home page.
+
+The search is drawn as the product's own composer, with chips that limit
+results to one section. Below it: the four main paths, what is new in 1.0,
+outcomes from _data/scenarios.yml, and three panels for the first deployment,
+the architecture, and the latest community call from _data/videos.yml.
+{%- endcomment -%}
+{%- assign start_section = site.data.nav_sections | where: 'id', 'start' | first -%}
+{%- assign community_calls = site.data.videos | where: 'kind', 'community-call' | sort: 'date' | reverse -%}
+{%- assign latest_call = community_calls | first -%}
+{%- assign overview_video = site.data.videos | where_exp: "video", "video.pages contains '/'" | first -%}
+
+<div class="docs-home">
+    <section class="docs-home-hero" aria-labelledby="home-title">
+        <h1 id="home-title">Deploy, configure, and use SimpleChat</h1>
+        <p class="docs-lede">{{ page.description }}</p>
+
+        <form class="docs-search docs-composer" role="search" autocomplete="off" action="{{ '/search/' | relative_url }}">
+            <label class="visually-hidden" for="docs-home-search-input">Search the documentation</label>
+            <input id="docs-home-search-input" class="docs-composer-input" type="search" name="q" placeholder="Search guides, settings, and APIs" data-docs-search="true" />
+            <input type="hidden" name="section" value="" disabled />
+            <div class="docs-composer-bar">
+                <div class="docs-chips" role="group" aria-label="Search in" data-docs-search-scopes="true">
+                    <button class="docs-chip is-on" type="button" aria-pressed="true" data-docs-search-scope="">All docs</button>
+                    {%- for section in site.data.nav_sections -%}
+                        {%- if section.id == 'use' or section.id == 'administer' or section.id == 'deploy' or section.id == 'reference' -%}
+                        <button class="docs-chip" type="button" aria-pressed="false" data-docs-search-scope="{{ section.title }}"><i class="bi {{ section.icon }}" aria-hidden="true"></i>{{ section.title }}</button>
+                        {%- endif -%}
+                    {%- endfor -%}
+                </div>
+                <kbd class="docs-kbd" aria-hidden="true">Ctrl K</kbd>
+                <button class="docs-composer-send" type="submit" aria-label="Search"><i class="bi bi-search" aria-hidden="true"></i></button>
+            </div>
+            <div class="docs-search-results d-none" data-docs-search-results="true" role="listbox" aria-label="Search results"></div>
+        </form>
+
+        <p class="docs-popular">Often looked up:
+            <a href="{{ '/reference/deploy/azd-cli_deploy/' | relative_url }}">Deploy with azd</a>,
+            <a href="{{ '/guides/configure-ai-connections/' | relative_url }}">Connect AI models</a>,
+            <a href="{{ '/guides/review-and-edit-orchestration-plans/' | relative_url }}">Review a plan</a>,
+            <a href="{{ '/guides/create-a-workflow/' | relative_url }}">Create a workflow</a></p>
+    </section>
+
+    <section class="docs-paths" aria-label="Where to start">
+        <div class="docs-path">
+            <div class="docs-path-icon" aria-hidden="true"><i class="bi bi-chat-square-text"></i></div>
+            <h2><a href="{{ '/use/' | relative_url }}">Use SimpleChat</a></h2>
+            <p>Ask questions, work with your documents, and run agents, plans, and workflows.</p>
+            <ul>
+                <li><a href="{{ '/guides/upload-and-manage-documents/' | relative_url }}">Upload and manage documents</a></li>
+                <li><a href="{{ '/guides/create-your-first-agent/' | relative_url }}">Create your first agent</a></li>
+                <li><a href="{{ '/guides/review-and-edit-orchestration-plans/' | relative_url }}">Review and edit a plan</a></li>
+                <li><a href="{{ '/guides/create-a-workflow/' | relative_url }}">Create a workflow</a></li>
+            </ul>
+        </div>
+        <div class="docs-path">
+            <div class="docs-path-icon" aria-hidden="true"><i class="bi bi-sliders"></i></div>
+            <h2><a href="{{ '/admin/' | relative_url }}">Administer</a></h2>
+            <p>Connect models, set up workspaces and sign-in, and decide what people can do.</p>
+            <ul>
+                <li><a href="{{ '/guides/admin-first-configuration/' | relative_url }}">Configure SimpleChat for the first time</a></li>
+                <li><a href="{{ '/guides/configure-ai-connections/' | relative_url }}">Configure AI connections</a></li>
+                <li><a href="{{ '/guides/admin-enable-a-capability/' | relative_url }}">Turn on a capability safely</a></li>
+                <li><a href="{{ '/guides/admin-review-center/' | relative_url }}">Use the Review center</a></li>
+            </ul>
+        </div>
+        <div class="docs-path">
+            <div class="docs-path-icon" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i></div>
+            <h2><a href="{{ '/deploy/' | relative_url }}">Deploy and operate</a></h2>
+            <p>Run SimpleChat in your Azure subscription and keep it healthy.</p>
+            <ul>
+                <li><a href="{{ '/start/deployment-options/' | relative_url }}">Choose a deployment path</a></li>
+                <li><a href="{{ '/reference/deploy/azd-cli_deploy/' | relative_url }}">Deploy with the Azure Developer CLI</a></li>
+                <li><a href="{{ '/guides/enterprise-networking/' | relative_url }}">Set up private networking</a></li>
+                <li><a href="{{ '/guides/admin-update-simplechat/' | relative_url }}">Update a deployment</a></li>
+            </ul>
+        </div>
+        <div class="docs-path">
+            <div class="docs-path-icon" aria-hidden="true"><i class="bi bi-braces"></i></div>
+            <h2><a href="{{ '/reference/' | relative_url }}">Build and extend</a></h2>
+            <p>Connect SimpleChat to your systems and look up exact details.</p>
+            <ul>
+                <li><a href="{{ '/guides/create-an-action/' | relative_url }}">Create an action</a></li>
+                <li><a href="{{ '/reference/actions/' | relative_url }}">Actions reference</a></li>
+                <li><a href="{{ '/reference/api_reference/' | relative_url }}">REST API</a></li>
+                <li><a href="{{ '/contributing/' | relative_url }}">Contribute to SimpleChat</a></li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="docs-home-release" aria-labelledby="home-new">
+        <div class="docs-home-release-copy">
+            <h2 id="home-new">New in 1.0</h2>
+            <p>Describe the result you need. SimpleChat writes a plan, waits for your approval, then does the work across your documents, agents, Microsoft 365, and the web, and names its sources.</p>
+            <dl>
+                <dt>Orchestrate</dt>
+                <dd>Ask in plain words, review the plan, and approve it before it runs.</dd>
+                <dt>Workflows from chat</dt>
+                <dd>Ask for something that repeats, and SimpleChat proposes a workflow for the runs to come.</dd>
+                <dt>Microsoft 365 in plans</dt>
+                <dd>Plans and workflows can read your mail, calendar, and files, and cite each one they used.</dd>
+                <dt>The Modern interface</dt>
+                <dd>Chat, workspaces, agents, and settings in one app that works on your phone.</dd>
+            </dl>
+            <p class="docs-rollout"><i class="bi bi-toggle-off" aria-hidden="true"></i><span>Orchestrate, actions, and workflows are off by default, so each organization's admins manage their own rollout.</span></p>
+            <div class="docs-actions">
+                <a class="docs-button" href="{{ '/latest-release/' | relative_url }}">Everything new in 1.0</a>
+                {%- if overview_video -%}
+                <a class="docs-button docs-button--quiet" href="https://www.youtube.com/watch?v={{ overview_video.id }}" target="_blank" rel="noopener noreferrer"><i class="bi bi-play-circle" aria-hidden="true"></i>Watch the overview ({{ overview_video.length }})<span class="visually-hidden"> on YouTube, opens in a new tab</span></a>
+                {%- endif -%}
+            </div>
+        </div>
+        <figure class="docs-figure docs-media">
+            <button type="button" class="docs-media-zoom d-light-mode-only" data-docs-media-zoom="true" data-docs-media-src="{{ '/images/readme/simplechat-1-0-cited-answer-light.png' | relative_url }}" data-docs-media-alt="A SimpleChat answer in the Modern interface, with numbered citations that link to the source documents." aria-label="Enlarge image: a cited answer in the Modern interface">
+                <img class="docs-media-image" src="{{ '/images/readme/simplechat-1-0-cited-answer-light.png' | relative_url }}" alt="A SimpleChat answer in the Modern interface, with numbered citations that link to the source documents." loading="lazy" decoding="async" />
+            </button>
+            <button type="button" class="docs-media-zoom d-dark-mode-only" data-docs-media-zoom="true" data-docs-media-src="{{ '/images/readme/simplechat-1-0-cited-answer-dark.png' | relative_url }}" data-docs-media-alt="A SimpleChat answer in the Modern interface, with numbered citations that link to the source documents." aria-label="Enlarge image: a cited answer in the Modern interface">
+                <img class="docs-media-image" src="{{ '/images/readme/simplechat-1-0-cited-answer-dark.png' | relative_url }}" alt="A SimpleChat answer in the Modern interface, with numbered citations that link to the source documents." loading="lazy" decoding="async" />
+            </button>
+            <figcaption>Answers name their sources, and each citation opens the passage it came from.</figcaption>
+        </figure>
+    </section>
+
+    <section class="docs-home-scenarios" aria-labelledby="home-scenarios">
+        <div class="docs-home-section-head">
+            <h2 id="home-scenarios">Start from what you want to get done</h2>
+            <a href="{{ '/scenarios/' | relative_url }}">All scenarios</a>
+        </div>
+        <div class="docs-tile-grid">
+            {%- for scenario in site.data.scenarios -%}
+                {%- if scenario.home -%}
+                <a class="docs-tile" href="{{ scenario.url | relative_url }}">
+                    <span class="docs-tile-icon" aria-hidden="true"><i class="bi {{ scenario.icon }}"></i></span>
+                    <span class="docs-tile-title">{{ scenario.goal }}</span>
+                    <span class="docs-tile-text">{{ scenario.summary }}</span>
+                </a>
+                {%- endif -%}
+            {%- endfor -%}
+        </div>
+    </section>
+
+    <section class="docs-home-lower">
+        <section aria-labelledby="home-first-deployment">
+            <h2 id="home-first-deployment">Your first deployment</h2>
+            <ol class="docs-seq">
+                <li><strong>Choose a deployment path</strong>Azure Developer CLI, Bicep, Terraform, Azure CLI, or a manual setup.</li>
+                <li><strong>Run the deployment</strong><code>azd up</code> creates the Azure resources and deploys the app.</li>
+                <li><strong>Finish setup in Admin Settings</strong>Connect models, confirm sign-in roles, and turn on the workspaces you need.</li>
+            </ol>
+            <a class="docs-button docs-button--quiet" href="{{ '/guides/admin-deploy-simplechat/' | relative_url }}">Open the deployment guide</a>
+        </section>
+        <section aria-labelledby="home-architecture">
+            <h2 id="home-architecture">How it fits together</h2>
+            <a class="docs-thumb no-steps" href="{{ '/explanation/architecture/' | relative_url }}" aria-label="Open the architecture page" tabindex="-1">
+                {% include arch-diagram.html %}
+            </a>
+            <p>One App Service app runs the interface and the API. Entra ID signs people in, Cosmos DB keeps conversations and settings, and AI Search finds passages in your documents.</p>
+            <a href="{{ '/explanation/architecture/' | relative_url }}">Read the architecture</a>
+        </section>
+        <section aria-labelledby="home-community">
+            <h2 id="home-community">Community calls</h2>
+            <p>Join the maintainers for demos of what's new, the roadmap, and questions from people running SimpleChat.</p>
+            {%- if latest_call -%}
+                {%- include video-card.html video=latest_call layout="tile" -%}
+            {%- endif -%}
+            <p class="docs-home-community-links">
+                <a href="{{ site.community_call.register_url }}" target="_blank" rel="noopener noreferrer">Register for the next call</a>
+                <a href="{{ '/community/calls/' | relative_url }}">All recordings</a>
+            </p>
+        </section>
+    </section>
+</div>
