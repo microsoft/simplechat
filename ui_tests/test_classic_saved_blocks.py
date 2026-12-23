@@ -1,8 +1,8 @@
 # test_classic_saved_blocks.py
 """
 Browser test for the Save to workspace control on charts and diagrams in the classic chat.
-Version: 1.0.380
-Implemented in: 1.0.380
+Version: 1.0.408
+Implemented in: 1.0.408
 
 Loads the real diagram and save modules on a bare page and answers their requests. It ensures that each
 diagram of a reply gets one control however often the reply is drawn, that saving names the block by its

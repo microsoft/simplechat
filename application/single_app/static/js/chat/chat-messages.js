@@ -173,7 +173,7 @@ function isChatWorkspaceDocumentComplete(doc) {
   const statusText = String(doc?.status || '').toLowerCase();
   return getChatWorkspaceProgressValue(doc?.percentage_complete) >= 100
     || window.DocumentStatus.isComplete(statusText)
-    || window.DocumentStatus.isFailure(statusText);
+    || window.DocumentStatus.isStopped(statusText);
 }
 
 function isChatWorkspaceDocumentFailure(doc) {

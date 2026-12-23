@@ -41,7 +41,7 @@ The revision list is append-only. Restoring an older revision moves a pointer ra
 discarding the newer ones, because the reader asked to *see the history* and an undo that
 destroyed history would contradict that.
 
-A block saved to a workspace no longer keeps its versions here (from 1.0.380). Its entry is then a
+A block saved to a workspace no longer keeps its versions here (from 1.0.408). Its entry is then a
 *reference*: the saved item it stands for, and the version this message last showed. The current
 version is put in its place when messages are read (``functions_saved_blocks``). Any reader that
 missed that step still shows the version last shown, never a wrong one.

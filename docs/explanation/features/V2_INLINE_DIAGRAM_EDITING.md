@@ -39,7 +39,7 @@ Per-line text alignment is likewise not a Mermaid concept. Bold and italic are a
 labels through Mermaid's markdown strings; richer HTML labels are not, because the renderer runs
 with `htmlLabels: false`.
 
-> Since version **1.0.380** a diagram can be saved to a workspace. Its versions then belong to the saved
+> Since version **1.0.408** a diagram can be saved to a workspace. Its versions then belong to the saved
 > item, which other conversations can show and edit: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
 
 ### Dependencies

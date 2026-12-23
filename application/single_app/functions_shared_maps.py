@@ -35,6 +35,7 @@ from functions_collaboration import (
 )
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
+from map_layer_contract import LAYER_ID_PATTERN, LayerContractError, normalize_layer, normalize_layer_changes
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 
 
@@ -332,6 +333,9 @@ class MapServerClient:
     def _feature(self, feature_id: str) -> str:
         return self._segment(feature_id, FEATURE_ID_PATTERN, "invalid_feature_id", "Feature IDs look like F-0001.")
 
+    def _layer(self, layer_id: str) -> str:
+        return self._segment(layer_id, LAYER_ID_PATTERN, "invalid_layer_id", "Layer IDs look like L-0001.")
+
     @staticmethod
     def _error_from(response: Any) -> SharedMapError:
         try:
@@ -446,6 +450,34 @@ class MapServerClient:
         return self.request(
             "POST", f"/v1/maps/{self._map(map_id)}/features/{self._feature(feature_id)}:retract", actor,
             write=True, body=body,
+        )
+
+    # Imagery layers need map server 0.4.0. The layer is checked here as well, so one that breaks the contract is
+    # never sent.
+
+    def add_layer(self, actor: MapActor, map_id: str, layer: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            body = {"layer": normalize_layer(layer)}
+        except LayerContractError as exc:
+            raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+        return self.request("POST", f"/v1/maps/{self._map(map_id)}/layers", actor, write=True, body=body)
+
+    def list_layers(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
+        return self.request("GET", f"/v1/maps/{self._map(map_id)}/layers", actor)
+
+    def update_layer(self, actor: MapActor, map_id: str, layer_id: str, changes: Dict[str, Any]) -> Dict[str, Any]:
+        try:
+            body = {"changes": normalize_layer_changes(changes)}
+        except LayerContractError as exc:
+            raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+        return self.request(
+            "PATCH", f"/v1/maps/{self._map(map_id)}/layers/{self._layer(layer_id)}", actor, write=True, body=body,
+        )
+
+    def remove_layer(self, actor: MapActor, map_id: str, layer_id: str, reason: str) -> Dict[str, Any]:
+        return self.request(
+            "POST", f"/v1/maps/{self._map(map_id)}/layers/{self._layer(layer_id)}:remove", actor,
+            write=True, body={"reason": reason},
         )
 
     def list_changes(self, actor: MapActor, map_id: str, *, since_version: int = 0, limit: int = 100) -> Dict[str, Any]:

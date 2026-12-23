@@ -1121,7 +1121,7 @@ def register_route_frontend_chats(bp):
         
         file.seek(0, os.SEEK_END)
         file_length = file.tell()
-        size_refusal = upload_size_refusal(file.filename, file_length, settings)
+        size_refusal = upload_size_refusal(file.filename, file_length, settings, georeferenced=False)
         if size_refusal:
             return jsonify({'error': size_refusal}), 413
         file.seek(0)

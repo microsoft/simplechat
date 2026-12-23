@@ -2,8 +2,8 @@
 # test_saved_block_artifacts.py
 """
 Functional test for charts and diagrams saved to a workspace as one item with one history.
-Version: 1.0.380
-Implemented in: 1.0.380
+Version: 1.0.408
+Implemented in: 1.0.408
 
 This test ensures that saving moves every version and leaves a reference on each copy of the message,
 that an edit from a second conversation shows in the first and says who made it, that two editors never

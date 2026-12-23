@@ -1575,6 +1575,7 @@ function ScopedDocumentExplorer({
             onReview: collaboration ? (target) => openCollaboration(target) : undefined,
             onViewArtifact,
             onDuplicate: (target) => void onDuplicate(target),
+            onCoordinateSystemChosen: () => void refreshAll(),
             onManageTags: (targets) => openDialog({ kind: 'tag', documents: targets }),
             onDelete: (targets) => openDialog({ kind: 'delete', documents: targets, blocked: [] }),
             onSelectTag: (tag) => changeQuery({ tags: [tag] }),

@@ -49,6 +49,7 @@ ACTIONS_SECTIONS = (
     "plugin-feature-toggles",
     "core-plugin-toggles",
     "actions-config",
+    "geospatial-card",
     "planetary-computer-card",
     "shared-map-server-card",
     "azure-maps-lookups-card",

@@ -115,14 +115,19 @@ for attachment processing and retry controls.
 - `.gpx` - GPS waypoints, routes and tracks
 - `.gpkg` - GeoPackage feature layers
 - `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
+  If a map file doesn't name its coordinate system, you
+  [choose it after the upload](add-documents.md#choosing-a-coordinate-system) (from version **1.0.399**).
   See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
+
+To let agents search a map file and measure its features, turn on Enhanced Citations before you upload it. See the
+[Geospatial action](../reference/actions/geospatial.md#read-an-uploaded-map-file).
 
 **Maps an agent made** (from version **1.0.367**, when your admins have set up shared maps): these aren't uploads.
 A map an agent makes in a chat appears in Documents by itself, with a map icon and the `map` tag. Open its details
 to **View** the live map, chat with it, share it or **Duplicate** it. People you share it with can view it but
 not change it. Deleting it stops the map; chats that used it keep showing it.
 
-**Charts and diagrams you saved** (from version **1.0.380**): these aren't uploads either. They have their own
+**Charts and diagrams you saved** (from version **1.0.408**): these aren't uploads either. They have their own
 icons and the `chart` or `diagram` tag. **View** opens one to look at, edit or see its history, and every chat that
 shows it follows. Share, **Chat** and **Duplicate** work as for maps. Deleting one leaves each chat the version it
 last showed. See [Save a chart or diagram]({{ '/guides/reuse-generated-files/#save-a-chart-or-diagram' | relative_url }}).
@@ -156,7 +161,8 @@ for the enabled extraction paths and their dependencies.
 **Images** (with OCR):
 - `.jpg, .jpeg` - JPEG images
 - `.png` - PNG images
-- `.bmp, .tiff, .tif` - Other image formats
+- `.bmp, .tiff, .tif` - Other image formats. A TIFF with map coordinates is read as
+  [map data](../explanation/features/GEOTIFF_SUPPORT.md) in a workspace
 - `.heif` - High efficiency image format
 
 **Multimedia** (requires additional configuration):

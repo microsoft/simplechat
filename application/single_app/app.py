@@ -179,6 +179,7 @@ from route_backend_thoughts import register_route_backend_thoughts
 from route_backend_speech import register_route_backend_speech
 from route_backend_tts import register_route_backend_tts
 from route_backend_collaboration import register_route_backend_collaboration
+from route_backend_coordinate_systems import register_route_backend_coordinate_systems
 from route_backend_map_artifacts import register_route_backend_map_artifacts
 from route_backend_saved_blocks import register_route_backend_saved_blocks
 from route_backend_shared_maps import register_route_backend_shared_maps
@@ -1657,6 +1658,7 @@ register_route_blueprint('backend_collaboration', register_route_backend_collabo
 register_route_blueprint('backend_shared_maps', register_route_backend_shared_maps, user_required_blueprint)
 register_route_blueprint('backend_map_artifacts', register_route_backend_map_artifacts, user_required_blueprint)
 register_route_blueprint('backend_saved_blocks', register_route_backend_saved_blocks, user_required_blueprint)
+register_route_blueprint('backend_coordinate_systems', register_route_backend_coordinate_systems, user_required_blueprint)
 
 # ------------------- API MS Graph Pending Action Routes -
 register_route_blueprint('backend_msgraph_pending_actions', register_route_backend_msgraph_pending_actions, user_required_blueprint)

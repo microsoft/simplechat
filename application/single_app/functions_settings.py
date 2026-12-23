@@ -1876,6 +1876,7 @@ UPLOAD_CATEGORY_LIMIT_DEFAULTS = {
     'upload_limit_picture_mb': 64,
     'upload_limit_tabular_mb': 250,
     'upload_limit_geospatial_mb': 100,
+    'upload_limit_raster_mb': 5000,
     'upload_limit_audio_mb': 300,
     'upload_limit_video_mb': 2000,
 }
@@ -1888,6 +1889,11 @@ def normalize_upload_limit_mb(value, default, maximum):
     except (TypeError, ValueError, OverflowError):
         megabytes = 0
     return min(megabytes if megabytes > 0 else default, maximum)
+
+
+def is_geotiff_processing_enabled(settings):
+    """Whether a georeferenced TIFF is read as map data. Off, every TIFF is a picture."""
+    return bool((settings or {}).get('enable_geotiff_processing', True))
 
 
 def get_max_file_size_mb(settings):
@@ -1952,6 +1958,10 @@ def get_settings(use_cosmos=False, include_source=False):
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
+        # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
+        'enable_geospatial_action': True,
+        'geospatial_max_vertices': 20000,
+        'geospatial_max_features_returned': 500,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,
@@ -2648,6 +2658,7 @@ def get_settings(use_cosmos=False, include_source=False):
         # Other
         'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
         **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
+        'enable_geotiff_processing': True,
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,

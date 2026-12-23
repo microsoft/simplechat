@@ -73,7 +73,7 @@ def workspace_saves_payload():
 
 
 # The same question for a reply's charts and diagrams, and the ones from Documents that the open
-# conversation shows (1.0.380). A conversation without any reads as one that shows none.
+# conversation shows (1.0.408). A conversation without any reads as one that shows none.
 BLOCK_SAVES_PATH = "/api/saved-blocks/state"
 
 

@@ -1,8 +1,8 @@
 # test_v2_saved_blocks.py
 """
 Browser tests for charts and diagrams saved to a workspace, in the V2 interface.
-Version: 1.0.380
-Implemented in: 1.0.380
+Version: 1.0.408
+Implemented in: 1.0.408
 
 Exercises the real message list, charts, diagrams, editors, save control and View dialog, bundled by
 fixtures/saved_blocks. A small server in this file answers their requests the way
@@ -186,7 +186,7 @@ class Server:
         self.page.evaluate("""(seed) => {
             const H = window.SavedBlocksHarness;
             H.bootstrap.setState({loading: false, error: null, data: {
-                version: '1.0.380', user: {id: 'user-1', display_name: 'Riley Chen', roles: []},
+                version: '1.0.408', user: {id: 'user-1', display_name: 'Riley Chen', roles: []},
                 features: {enable_user_workspace: true}, branding: {app_title: 'Contoso Chat'}, settings: {},
                 scope: {groups: [], public_workspaces: []}, catalogs: {models: [], agents: [], prompts: []},
             }});

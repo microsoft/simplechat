@@ -2,8 +2,8 @@
 # test_artifact_content_store.py
 """
 Functional test for the versions of a saved chart or diagram, and how many are kept.
-Version: 1.0.380
-Implemented in: 1.0.380
+Version: 1.0.408
+Implemented in: 1.0.408
 
 This test ensures that a change is stored whole or not at all, that a change made on an older version is
 refused with what is stored now, that trimming keeps the original and the current version at every

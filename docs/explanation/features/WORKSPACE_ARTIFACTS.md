@@ -1,6 +1,6 @@
 # Workspace Artifacts: Maps, Charts and Diagrams in Documents
 
-Implemented in version: **1.0.367** for maps, which need shared map server **0.3.0**, and **1.0.380** for
+Implemented in version: **1.0.367** for maps, which need shared map server **0.3.0**, and **1.0.408** for
 charts and diagrams.
 
 Application version tracking: `application\single_app\config.py`.
@@ -127,7 +127,7 @@ the document routes.
 
 - **Search text.** Rebuilt once a changed map has been quiet for 30 seconds, so many edits in a row
   cost one rebuild. It holds up to 300 places and 12,000 characters, then says how many more there are.
-- **Duplicate.** Copies the places in the map as it is now, phase by phase. If the process stops, it
+- **Duplicate.** Copies the places in the map as it is now, phase by phase, then its imagery layers. If the process stops, it
   continues where it left off. The copy starts its own history.
 - **Older maps.** Once the map server is on 0.3.0, maps made before this version get their entries.
   Each group's Owner and Admins get one notification for all of them. The check repeats daily.

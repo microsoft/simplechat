@@ -109,6 +109,7 @@ export function getTypeIcon(type) {
     if (t.includes("snowflake")) return "bi-snow2";
     if (t.includes("tableau")) return "bi-bar-chart";
     if (t === "planetary_computer") return "bi-globe-americas";
+    if (t === "geospatial") return "bi-rulers";
     if (t.includes("yamcs")) return "bi-broadcast-pin";
     if (t.includes("http") || t.includes("smart_http")) return "bi-cloud-arrow-up";
     if (t.includes("azure_function")) return "bi-lightning";
