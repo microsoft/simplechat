@@ -20,6 +20,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from azure.core.exceptions import AzureError, ResourceNotFoundError
 from werkzeug.utils import secure_filename
 
+from functions_workspace_artifacts import is_artifact_document
 from content_screening.access import (
     assert_blob_available,
     assert_current_request_sources_available,
@@ -28,7 +29,7 @@ from content_screening.access import (
     get_available_blob_reference,
     read_available_document_bytes,
 )
-from content_screening.contracts import ScreeningError
+from content_screening.contracts import DocumentNotAFileError, ScreeningError
 from excel_workbook_reader import build_excel_table_preview
 from functions_authentication import login_required, user_required, get_current_user_id, get_current_user_info
 from functions_appinsights import log_event
@@ -307,6 +308,9 @@ def register_enhanced_citations_routes(bp):
                 "version": raw_doc.get("version"),
                 "is_current_version": raw_doc.get("is_current_version"),
                 "enhanced_citations": bool(raw_doc.get("enhanced_citations", False)),
+                # A map has no file to show, so the citation opens the live map instead.
+                **({key: raw_doc.get(key) for key in ("document_kind", "artifact_type", "artifact_ref")}
+                   if is_artifact_document(raw_doc) else {}),
             }), 200
 
         except Exception as e:
@@ -1155,6 +1159,8 @@ def get_blob_name(raw_doc, workspace_type):
     """
     Determine the correct blob name based on workspace type
     """
+    if is_artifact_document(raw_doc):
+        raise DocumentNotAFileError()
     _, blob_name = get_document_blob_storage_info(raw_doc)
     if blob_name:
         _log_enhanced_citations_debug(

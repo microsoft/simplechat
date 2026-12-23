@@ -81,6 +81,7 @@ from test_group_document_publication import (  # noqa: E402,F401
 from test_group_document_read_apis import environment  # noqa: E402,F401
 from test_support.agent_delegation import execute_functions  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 # Loaded by name: this file's imports are recorded for its Cosmos doubles.
 _screening_bindings = __import__("test_support.screening_bindings", fromlist=["patch_bound"])
 
@@ -227,6 +228,7 @@ def screening_on(monkeypatch):
 def intake(screening_on):
     stores = {scope: DocumentStore() for scope in SCOPES}
     namespace = {
+        **workspace_artifact_names(),
         "datetime": datetime, "timezone": timezone, "logging": logging, "re": re,
         "SCREENING_FIELD": SCREENING_FIELD,
         "SCREENING_EXEMPTION_FIELD": getattr(contracts, "SCREENING_EXEMPTION_FIELD", "screening_exemption"),
@@ -362,6 +364,7 @@ def test_upload_dispatch_processes_a_generated_document_without_screening(intake
     generated = intake.create("group", "generated", screening_exemption=generated_exemption())
     calls = []
     namespace = {
+        **workspace_artifact_names(),
         "partial": __import__("functools").partial,
         "get_document_metadata": lambda *args, **kwargs: deepcopy(generated),
         "get_settings": lambda: intake.screening.settings,

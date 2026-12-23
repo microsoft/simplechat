@@ -1,8 +1,12 @@
 // SharedMapPanel.tsx
-// The live shared map: one map for the conversation, docked beside the chat or full screen.
+// The live shared map: docked beside the chat or full screen, or in the View dialog in Documents.
 //
-// The panel draws a snapshot of the map from SimpleChat's shared-map routes, which proxy the
-// map server with the signed-in person's access to this conversation. Following the map live,
+// SharedMapView draws one map for whoever renders it. It is told how the reader reaches the map
+// (MapAccessRef) and reads nothing about the chat, so a map opened from Documents works the same.
+// SharedMapPanel is the chat's wrapper: it feeds the view from the chat and shared-map stores.
+//
+// The view draws a snapshot of the map from SimpleChat's shared-map routes, which proxy the
+// map server with the signed-in person's access. Following the map live,
 // it listens to the map's change events and redraws each new version, outlining what changed for
 // a few seconds. The timeline replays the map as it stood at any earlier version, and each phase
 // can be shown or hidden.
@@ -11,13 +15,14 @@
 // and the map's popup is the same text-only popup inline maps use (mapPopup.ts). Tiles come only
 // from SimpleChat's own tile route, and the map is drawn on black where a tile is missing.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
 import { Eye, EyeOff, Layers, Map as MapIcon, Maximize2, Minimize2, Radio, X } from 'lucide-react';
 import { api, API_BASE, apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { resolveImageSource } from '../../lib/images';
 import {
+    mapAccessKey,
     readSharedMapSnapshot,
     sharedMapCategories,
     sharedMapEventsPath,
@@ -25,7 +30,9 @@ import {
     sharedMapFeaturesChangedSince,
     sharedMapSnapshotPath,
     visibleSharedMapFeatures,
+    type MapAccessRef,
     type SharedMapFeature,
+    type SharedMapListItem,
     type SharedMapSnapshot,
 } from '../../lib/sharedMaps';
 import { loadOpenLayers } from '../../lib/vendorAssets';
@@ -49,7 +56,7 @@ const HIGHLIGHT_COLOR = '#ffd43b';
 /* The OpenLayers map                                                         */
 /* -------------------------------------------------------------------------- */
 
-interface SharedMapView {
+interface MapDrawing {
     draw(features: SharedMapFeature[], highlighted: ReadonlySet<string>, fit: boolean): void;
     dispose(): void;
 }
@@ -65,14 +72,14 @@ function featureDetails(feature: SharedMapFeature, phaseNames: Map<string, strin
     return { label: shape.label, description: shape.description, image: null, fields: context };
 }
 
-function createSharedMapView(
+function createMapDrawing(
     ol: OpenLayersStatic,
     target: HTMLElement,
     tileUrlTemplate: string,
     maxZoom: number,
     onOpenImage: OpenImage,
     phaseNames: () => Map<string, string>,
-): SharedMapView {
+): MapDrawing {
     const toMap = (point: number[]) => ol.proj.fromLonLat(point);
     const source: OlVectorSource = new ol.source.Vector();
     const popup = createPopup(onOpenImage);
@@ -218,8 +225,8 @@ type LiveState = 'off' | 'connecting' | 'live' | 'reconnecting';
  * the map server's ten-minute limit picks up where it left off without replaying changes.
  */
 function useSharedMapEvents(
-    mapId: string | null,
-    conversationId: string | null,
+    mapId: string,
+    access: MapAccessRef,
     enabled: boolean,
     startVersion: number,
     onVersion: (version: number) => void,
@@ -229,14 +236,15 @@ function useSharedMapEvents(
     latest.current = onVersion;
     const since = useRef(startVersion);
     since.current = Math.max(since.current, startVersion);
+    const accessKey = mapAccessKey(access);
 
     useEffect(() => {
-        if (!enabled || !mapId || !conversationId || typeof EventSource === 'undefined') {
+        if (!enabled || typeof EventSource === 'undefined') {
             setState('off');
             return undefined;
         }
         setState('connecting');
-        const source = new EventSource(apiUrl(sharedMapEventsPath(mapId, conversationId, since.current)), {
+        const source = new EventSource(apiUrl(sharedMapEventsPath(mapId, access, since.current)), {
             withCredentials: Boolean(API_BASE),
         });
         source.onopen = () => setState('live');
@@ -254,13 +262,13 @@ function useSharedMapEvents(
         };
         // The stream is opened once per map; later versions travel in Last-Event-ID.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [enabled, mapId, conversationId]);
+    }, [enabled, mapId, accessKey]);
 
     return state;
 }
 
 /* -------------------------------------------------------------------------- */
-/* The panel                                                                  */
+/* The view                                                                   */
 /* -------------------------------------------------------------------------- */
 
 function FeatureList({ features, snapshot }: { features: SharedMapFeature[]; snapshot: SharedMapSnapshot }) {
@@ -286,15 +294,30 @@ function FeatureList({ features, snapshot }: { features: SharedMapFeature[]; sna
     );
 }
 
-export function SharedMapPanel() {
-    const conversationId = useChatStore((state) => state.activeConversationId);
-    const panel = useSharedMapStore((state) => state.panel);
-    const list = useSharedMapStore((state) => state.list);
-    const storeConversationId = useSharedMapStore((state) => state.conversationId);
-    const { openMap, showVersion, setFullScreen, closePanel, noteVersion } = useSharedMapStore.getState();
+export interface SharedMapViewProps {
+    mapId: string;
+    access: MapAccessRef;
+    /** The version shown, or null to follow the map live. */
+    asOfVersion: number | null;
+    onShowVersion: (asOfVersion: number | null) => void;
+    /** `docked` beside the chat, `screen` over the page, or `dialog` inside a dialog that has its own title and Close. */
+    layout: 'docked' | 'screen' | 'dialog';
+    onFullScreenChange?: (fullScreen: boolean) => void;
+    onClose?: () => void;
+    /** A live change arrived. */
+    onVersion?: (version: number) => void;
+    /** Other maps the reader can switch to. */
+    maps?: readonly SharedMapListItem[];
+    onSelectMap?: (mapId: string) => void;
+}
 
-    const mapId = panel.open && storeConversationId === conversationId ? panel.mapId : null;
-    const live = panel.asOfVersion === null;
+/** One shared map: the drawing, its timeline, phases and legend. Render it with `key={mapId}`. */
+export function SharedMapView({
+    mapId, access, asOfVersion, onShowVersion, layout, onFullScreenChange, onClose, onVersion, maps = [], onSelectMap,
+}: SharedMapViewProps) {
+    const accessKey = mapAccessKey(access);
+    const fullScreen = layout === 'screen';
+    const fieldId = useId();
 
     const [snapshot, setSnapshot] = useState<SharedMapSnapshot | null>(null);
     const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -305,6 +328,9 @@ export function SharedMapPanel() {
     const [draftVersion, setDraftVersion] = useState<number | null>(null);
     const [opened, setOpened] = useState<OpenedImage | null>(null);
     const snapshotRef = useRef<SharedMapSnapshot | null>(null);
+    const notice = snapshot?.access.notice ?? '';
+    const live = asOfVersion === null;
+    const following = live && !notice;
 
     // A new map starts with every phase shown.
     useEffect(() => {
@@ -318,11 +344,8 @@ export function SharedMapPanel() {
 
     // Read the snapshot for the map and version on show, and again for each live change.
     useEffect(() => {
-        if (!mapId || !conversationId) {
-            return undefined;
-        }
         const controller = new AbortController();
-        api.get<unknown>(sharedMapSnapshotPath(mapId, conversationId, panel.asOfVersion), controller.signal)
+        api.get<unknown>(sharedMapSnapshotPath(mapId, access, asOfVersion), controller.signal)
             .then((raw) => {
                 const next = readSharedMapSnapshot(raw);
                 if (!next) {
@@ -346,7 +369,7 @@ export function SharedMapPanel() {
         return () => controller.abort();
         // reloadToken asks for the same map again after a live change.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mapId, conversationId, panel.asOfVersion, reloadToken]);
+    }, [mapId, accessKey, asOfVersion, reloadToken]);
 
     useEffect(() => {
         if (highlighted.size === 0) return undefined;
@@ -356,32 +379,34 @@ export function SharedMapPanel() {
 
     // Live: several changes close together are drawn once.
     const redrawTimer = useRef<number | null>(null);
+    const versionListener = useRef(onVersion);
+    versionListener.current = onVersion;
     const onLiveVersion = useCallback((version: number) => {
-        if (mapId) noteVersion(mapId, version);
+        versionListener.current?.(version);
         if (redrawTimer.current !== null) window.clearTimeout(redrawTimer.current);
         redrawTimer.current = window.setTimeout(() => {
             redrawTimer.current = null;
             setReloadToken((token) => token + 1);
         }, LIVE_REDRAW_DELAY_MILLISECONDS);
-    }, [mapId, noteVersion]);
+    }, []);
     useEffect(() => () => {
         if (redrawTimer.current !== null) window.clearTimeout(redrawTimer.current);
     }, []);
-    const liveState = useSharedMapEvents(mapId, conversationId, live && status !== 'failed', snapshot?.version ?? 0, onLiveVersion);
+    const liveState = useSharedMapEvents(mapId, access, following && status !== 'failed', snapshot?.version ?? 0, onLiveVersion);
 
     // The timeline asks for a version once the reader stops dragging.
     useEffect(() => {
         if (draftVersion === null || !snapshot) return undefined;
         const timer = window.setTimeout(() => {
-            showVersion(draftVersion >= snapshot.version ? null : draftVersion);
+            onShowVersion(draftVersion >= snapshot.version ? null : draftVersion);
             setDraftVersion(null);
         }, TIMELINE_DELAY_MILLISECONDS);
         return () => window.clearTimeout(timer);
-    }, [draftVersion, snapshot, showVersion]);
+    }, [draftVersion, snapshot, onShowVersion]);
 
     // The map itself, created once per map and redrawn for each snapshot, filter or highlight.
     const targetRef = useRef<HTMLDivElement>(null);
-    const viewRef = useRef<SharedMapView | null>(null);
+    const viewRef = useRef<MapDrawing | null>(null);
     const fittedMap = useRef<string | null>(null);
     const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
     const phaseNamesRef = useRef(new Map<string, string>());
@@ -397,7 +422,7 @@ export function SharedMapPanel() {
         loadOpenLayers()
             .then((ol) => {
                 if (disposed) return;
-                viewRef.current = createSharedMapView(ol, target, tileTemplate, maxZoom, setOpened, () => phaseNamesRef.current);
+                viewRef.current = createMapDrawing(ol, target, tileTemplate, maxZoom, setOpened, () => phaseNamesRef.current);
                 fittedMap.current = null;
                 setMapStatus('ready');
             })
@@ -425,22 +450,18 @@ export function SharedMapPanel() {
 
     // Escape leaves full screen; the docked panel closes from its own button.
     useEffect(() => {
-        if (!panel.fullScreen) return undefined;
+        if (!fullScreen || !onFullScreenChange) return undefined;
         const onKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape' && !opened) setFullScreen(false);
+            if (event.key === 'Escape' && !opened) onFullScreenChange(false);
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [panel.fullScreen, opened, setFullScreen]);
-
-    if (!mapId || !conversationId) {
-        return null;
-    }
+    }, [fullScreen, opened, onFullScreenChange]);
 
     const categories = sharedMapCategories(visible);
     const timelineValue = draftVersion ?? snapshot?.asOfVersion ?? 1;
     const openedSource = opened ? resolveImageSource(opened.url) : null;
-    const otherMaps = list.items.filter((item) => item.mapId !== mapId);
+    const otherMaps = maps.filter((item) => item.mapId !== mapId);
     const togglePhase = (phaseId: string) =>
         setHiddenPhases((current) => {
             const next = new Set(current);
@@ -453,10 +474,11 @@ export function SharedMapPanel() {
         <aside
             aria-label="Shared map"
             className={clsx(
-                'glass-solid flex flex-col border-edge',
-                panel.fullScreen
+                'flex flex-col border-edge',
+                layout !== 'dialog' && 'glass-solid',
+                fullScreen
                     ? 'fixed inset-0 z-50'
-                    : 'absolute inset-y-0 right-0 z-30 w-[30rem] max-w-full border-l xl:static xl:z-auto',
+                    : layout === 'dialog' ? 'h-full min-h-0' : 'absolute inset-y-0 right-0 z-30 w-[30rem] max-w-full border-l xl:static xl:z-auto',
             )}
         >
             <header className="flex items-center gap-2 border-b border-edge px-3 py-2">
@@ -465,59 +487,63 @@ export function SharedMapPanel() {
                     <h2 className="truncate text-sm font-semibold text-text-1">{snapshot?.title ?? 'Shared map'}</h2>
                     <p className="truncate text-[11px] text-text-3">
                         {snapshot
-                            ? live
-                                ? `Version ${snapshot.version} · ${snapshot.summary}`
-                                : `Version ${snapshot.asOfVersion} of ${snapshot.version} · ${snapshot.summary}`
+                            ? following
+                                ? `Version ${snapshot.version}${snapshot.summary ? ` · ${snapshot.summary}` : ''}`
+                                : `Version ${snapshot.asOfVersion} of ${snapshot.version}${snapshot.summary ? ` · ${snapshot.summary}` : ''}`
                             : 'Loading…'}
                     </p>
                 </div>
                 <span
                     className={clsx(
                         'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium',
-                        live && liveState === 'live' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-text-3',
+                        following && liveState === 'live' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-text-3',
                     )}
                     role="status"
                 >
                     <Radio size={11} aria-hidden="true" />
-                    {!live ? 'Replay' : liveState === 'live' ? 'Live' : liveState === 'reconnecting' ? 'Reconnecting' : 'Connecting'}
+                    {notice ? 'No longer updated' : !live ? 'Replay' : liveState === 'live' ? 'Live' : liveState === 'reconnecting' ? 'Reconnecting' : 'Connecting'}
                 </span>
-                <button
+                {onFullScreenChange && <button
                     type="button"
-                    onClick={() => setFullScreen(!panel.fullScreen)}
-                    aria-label={panel.fullScreen ? 'Leave full screen' : 'Full screen'}
-                    title={panel.fullScreen ? 'Leave full screen' : 'Full screen'}
+                    onClick={() => onFullScreenChange(!fullScreen)}
+                    aria-label={fullScreen ? 'Leave full screen' : 'Full screen'}
+                    title={fullScreen ? 'Leave full screen' : 'Full screen'}
                     className="rounded-lg p-1.5 text-text-3 hover:bg-surface-2 hover:text-text-1"
                 >
-                    {panel.fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-                </button>
-                <button
+                    {fullScreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                </button>}
+                {onClose && <button
                     type="button"
-                    onClick={closePanel}
+                    onClick={onClose}
                     aria-label="Close the shared map"
                     title="Close"
                     className="rounded-lg p-1.5 text-text-3 hover:bg-surface-2 hover:text-text-1"
                 >
                     <X size={16} />
-                </button>
+                </button>}
             </header>
 
-            {otherMaps.length > 0 && (
+            {notice && (
+                <p role="status" className="border-b border-edge bg-surface-2 px-3 py-1.5 text-xs text-text-2">{notice}</p>
+            )}
+
+            {otherMaps.length > 0 && onSelectMap && (
                 <div className="flex items-center gap-2 border-b border-edge px-3 py-1.5 text-xs text-text-2">
-                    <label htmlFor="shared-map-select" className="shrink-0 text-text-3">Map</label>
+                    <label htmlFor={`${fieldId}-map`} className="shrink-0 text-text-3">Map</label>
                     <select
-                        id="shared-map-select"
+                        id={`${fieldId}-map`}
                         value={mapId}
-                        onChange={(event) => openMap(event.target.value)}
+                        onChange={(event) => onSelectMap(event.target.value)}
                         className="min-w-0 flex-1 rounded-md border border-edge bg-surface-1 px-2 py-1 text-xs text-text-1"
                     >
-                        {list.items.map((item) => (
-                            <option key={item.mapId} value={item.mapId}>{item.title}</option>
+                        {maps.map((item) => (
+                            <option key={item.mapId} value={item.mapId}>{item.title}{item.archived ? ' (deleted)' : ''}</option>
                         ))}
                     </select>
                 </div>
             )}
 
-            <div className={clsx('flex min-h-0 flex-1', panel.fullScreen ? 'flex-row' : 'flex-col')}>
+            <div className={clsx('flex min-h-0 flex-1', fullScreen ? 'flex-row' : layout === 'dialog' ? 'flex-col lg:flex-row' : 'flex-col')}>
                 <div className="relative min-h-[16rem] flex-1">
                     <div
                         ref={targetRef}
@@ -538,20 +564,24 @@ export function SharedMapPanel() {
                 </div>
 
                 {snapshot && (
-                    <div className={clsx('flex flex-col overflow-y-auto', panel.fullScreen ? 'w-80 border-l border-edge' : 'max-h-[45%] border-t border-edge')}>
+                    <div className={clsx('flex flex-col overflow-y-auto', fullScreen
+                        ? 'w-80 border-l border-edge'
+                        : layout === 'dialog'
+                            ? 'max-h-[45%] border-t border-edge lg:max-h-none lg:w-80 lg:border-t-0 lg:border-l'
+                            : 'max-h-[45%] border-t border-edge')}>
                         <section className="px-3 py-2" aria-label="Timeline">
                             <div className="flex items-center justify-between text-[11px] text-text-3">
-                                <label htmlFor="shared-map-timeline">Timeline</label>
+                                <label htmlFor={`${fieldId}-timeline`}>Timeline</label>
                                 {live ? (
-                                    <span>Following the latest version</span>
+                                    <span>{notice ? 'Latest version you can see' : 'Following the latest version'}</span>
                                 ) : (
-                                    <button type="button" onClick={() => showVersion(null)} className="font-medium text-accent hover:underline">
-                                        Back to live
+                                    <button type="button" onClick={() => onShowVersion(null)} className="font-medium text-accent hover:underline">
+                                        {notice ? 'Back to the latest' : 'Back to live'}
                                     </button>
                                 )}
                             </div>
                             <input
-                                id="shared-map-timeline"
+                                id={`${fieldId}-timeline`}
                                 type="range"
                                 min={1}
                                 max={snapshot.version}
@@ -620,6 +650,34 @@ export function SharedMapPanel() {
                     document.body,
                 )}
         </aside>
+    );
+}
+
+/** The chat's shared map: the one the panel store has open for the conversation on screen. */
+export function SharedMapPanel() {
+    const conversationId = useChatStore((state) => state.activeConversationId);
+    const panel = useSharedMapStore((state) => state.panel);
+    const list = useSharedMapStore((state) => state.list);
+    const storeConversationId = useSharedMapStore((state) => state.conversationId);
+    const { openMap, showVersion, setFullScreen, closePanel, noteVersion } = useSharedMapStore.getState();
+    const { mapId } = panel;
+    if (!panel.open || !mapId || !conversationId || storeConversationId !== conversationId) {
+        return null;
+    }
+    return (
+        <SharedMapView
+            key={mapId}
+            mapId={mapId}
+            access={{ conversationId }}
+            asOfVersion={panel.asOfVersion}
+            onShowVersion={showVersion}
+            layout={panel.fullScreen ? 'screen' : 'docked'}
+            onFullScreenChange={setFullScreen}
+            onClose={closePanel}
+            onVersion={(version) => noteVersion(mapId, version)}
+            maps={list.items}
+            onSelectMap={openMap}
+        />
     );
 }
 

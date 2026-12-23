@@ -46,20 +46,26 @@ __all__ = [
     "DOCUMENT_USE_KINDS",
     "USE_KIND_ATTACHED",
     "USE_KIND_CITED",
+    "USE_KIND_EDITED",
     "USE_KIND_SELECTED",
+    "USE_KIND_SHOWN",
     "delete_usage_for_conversation",
     "delete_usage_for_document",
     "merge_cited_documents_and_record_usage",
     "rebuild_used_documents_and_reconcile_usage",
     "record_document_usage",
     "record_selected_sources",
+    "selected_source_ids",
 ]
 
 DOCUMENT_USAGE_SCHEMA_VERSION = 1
 USE_KIND_CITED = "cited"
 USE_KIND_SELECTED = "selected"
 USE_KIND_ATTACHED = "attached"
-DOCUMENT_USE_KINDS = (USE_KIND_CITED, USE_KIND_SELECTED, USE_KIND_ATTACHED)
+# A workspace artifact, such as a map: a conversation displayed it, or an agent there changed it.
+USE_KIND_SHOWN = "shown"
+USE_KIND_EDITED = "edited"
+DOCUMENT_USE_KINDS = (USE_KIND_CITED, USE_KIND_SELECTED, USE_KIND_ATTACHED, USE_KIND_SHOWN, USE_KIND_EDITED)
 
 CONVERSATION_KIND_PERSONAL = "personal"
 CONVERSATION_KIND_WORKFLOW = "workflow"
@@ -308,6 +314,18 @@ def _drop_cited(document_id, conversation_id):
             continue
 
 
+def selected_source_ids(user_metadata, selected_document_ids=None):
+    """The document ids a person selected for one question, from the message's saved source selection."""
+    selected = selected_document_ids
+    if selected is None:
+        search = _mapping(_mapping(user_metadata).get("workspace_search"))
+        selected = search.get("selected_document_ids") or []
+        if "requested_document_ids" in search:
+            requested = set(search.get("requested_document_ids") or [])
+            selected = [document_id for document_id in selected if document_id in requested]
+    return [document_id for document_id in selected if document_id not in _NOT_DOCUMENT_IDS]
+
+
 def record_selected_sources(conversation, user_metadata, *, message_id=None, selected_document_ids=None):
     """Index the documents a person selected, or attached in the chat, for one question.
 
@@ -318,12 +336,7 @@ def record_selected_sources(conversation, user_metadata, *, message_id=None, sel
     """
     search = _mapping(_mapping(user_metadata).get("workspace_search"))
     attached = list(search.get("auto_linked_chat_upload_document_ids") or [])
-    selected = selected_document_ids
-    if selected is None:
-        selected = search.get("selected_document_ids") or []
-        if "requested_document_ids" in search:
-            requested = set(search.get("requested_document_ids") or [])
-            selected = [document_id for document_id in selected if document_id in requested]
+    selected = selected_source_ids(user_metadata, selected_document_ids)
     record_document_usage(conversation, attached, USE_KIND_ATTACHED, message_id=message_id)
     record_document_usage(
         conversation, [document_id for document_id in selected if document_id not in attached],

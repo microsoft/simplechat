@@ -237,7 +237,7 @@ export interface DocumentOriginSummary {
 }
 
 /** How a conversation used a document. */
-export type DocumentUseKind = 'cited' | 'selected' | 'attached';
+export type DocumentUseKind = 'cited' | 'selected' | 'attached' | 'shown' | 'edited';
 
 /** One conversation that used a document and that this reader can open. */
 export interface DocumentUsageEntry {
@@ -303,6 +303,14 @@ export interface WorkspaceDocument {
     origin_kind?: DocumentOriginKind;
     /** Server-resolved for this reader; only on a single-document read that asks for it. */
     origin_summary?: DocumentOriginSummary;
+    /** `artifact` for a record that isn't a file; `artifact_type` then says what it is, such as `map`. */
+    document_kind?: string;
+    artifact_type?: string;
+    artifact_ref?: { kind?: string; map_id?: string };
+    /** Tags SimpleChat keeps on the record. They are also in `tags`. */
+    system_tags?: string[];
+    /** What a duplicate was copied from. */
+    derived_from?: { document_id?: string; artifact_version?: number };
     /** `read` is the standard extraction, `layout` the enhanced one. */
     document_intelligence_extraction_mode?: string;
     enhanced_citations?: boolean;
