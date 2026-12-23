@@ -97,6 +97,8 @@ def test_manual_retained_output_promotion_reuses_bytes_without_workflow_receipts
     assert "completion_policy" not in receipt
     assert receipt["source_identity"]["generated_source"] == fixture.artifact["metadata"]["generated_artifact_source"]
     assert len(fixture.calls["create"]) == 1
+    # The retained file arrives as an open stream; its size is measured, not read.
+    assert fixture.calls["create"][0]["source_size"] == len(fixture.state["content"])
     if scope != "personal":
         assert not fixture.calls["queue"]
         assert len(fixture.calls["notify"]) == 2

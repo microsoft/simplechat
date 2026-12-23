@@ -41,6 +41,7 @@ from functions_settings import (
     is_group_workspace_file_download_enabled,
 )
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_legal_hold import LegalHoldRefusal, assert_group_deletable
 from functions_route_errors import log_route_exception
 from public_errors import public_error_message
 
@@ -413,7 +414,12 @@ def register_route_backend_groups(bp):
         if group_doc["owner"]["id"] != user_id:
             return jsonify({"error": "Only the owner can delete the group"}), 403
 
-        delete_group(group_id)
+        try:
+            delete_group(group_id, expected_etag=assert_group_deletable(group_id))
+        except LegalHoldRefusal as error:
+            return jsonify({"error": str(error), "code": error.code}), error.status_code
+        except exceptions.CosmosAccessConditionFailedError:
+            return jsonify({"error": "The group changed. Refresh and try again."}), 409
         return jsonify({"message": "Group deleted successfully"}), 200
 
     @bp.route("/api/groups/<group_id>", methods=["PATCH", "PUT"])

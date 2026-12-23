@@ -2,8 +2,8 @@
 # test_workspace_archive_package.py
 """
 Functional test for the workspace archive package format.
-Version: 1.0.358
-Implemented in: 1.0.358
+Version: 1.0.392
+Implemented in: 1.0.392
 
 This test ensures that a package can't be sealed while anything is unfinished, that verification
 finds every changed, missing and added file, that ids and file names can't leave their folder, and

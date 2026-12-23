@@ -1,9 +1,10 @@
 # test_m365_conversation_lifecycle.py
 """
 Functional regressions for Microsoft 365 conversation deletion and copying.
-Version: 0.261.039
+Version: 1.0.368
 Implemented in: 0.261.038
 Updated in: 0.261.039 (approved group document cleanup regression)
+Updated in: 1.0.368 (delete_document returns nothing; partial cleanup is reported)
 Date: 2026-09-20
 
 Real cancellation, fork/copy, Flask deletion, and retention code run against
@@ -431,7 +432,8 @@ def run_lifecycle_scenarios(runtime):
         "conversation_id": "admin-group-conversation",
     })
     cleanup = Mock()
-    cleanup.delete_document.return_value = {"success": True}
+    # The real delete_document returns nothing and raises when it fails.
+    cleanup.delete_document.return_value = None
     with patch.dict(delete_group.__globals__, {
         "delete_document": cleanup.delete_document,
         "delete_document_chunks": cleanup.delete_document_chunks,
@@ -445,7 +447,7 @@ def run_lifecycle_scenarios(runtime):
             call.delete_document(user_id=None, document_id="admin-group-document", group_id="admin-group"),
             call.delete_document_chunks(document_id="admin-group-document", group_id="admin-group"),
             call.invalidate_group_search_cache("admin-group"),
-            call.delete_group("admin-group"),
+            call.delete_group("admin-group", expected_etag=None),
         ], "Approved group deletion skipped or reordered document cleanup side effects.")
         require(state(admin_intent) == "cancelled", "Approved group cleanup left its pending intent active.")
         require("admin-group-conversation" not in config.cosmos_group_conversations_container.items, "Approved group cleanup retained its conversation.")
@@ -468,9 +470,9 @@ def run_lifecycle_scenarios(runtime):
             result = delete_group(approval, "admin", "admin@example.test", "Admin")
         document_query.assert_called_once()
         require(
-            result == {"success": True, "message": "Group completely deleted"}
-            and cleanup.mock_calls == [call.delete_group("admin-group")],
-            "Approved group deletion changed its existing handling of a failed document cleanup result.",
+            result["success"] is False and "some of its data remains" in result["message"]
+            and cleanup.mock_calls == [call.delete_group("admin-group", expected_etag=None)],
+            "Approved group deletion did not report a failed document cleanup.",
         )
     require(len(runtime.graph_calls) == calls_before_cleanup, "Copying, cancellation, archival, or retention called Graph.")
 

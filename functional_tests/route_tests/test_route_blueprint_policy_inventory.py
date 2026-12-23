@@ -68,6 +68,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_control_center": ("login_required",),
     "backend_support_exports": ("login_required", "admin_required"),
     "backend_support_export_consents": ("login_required", "user_required"),
+    "backend_conversation_access": ("login_required", "user_required"),
     "backend_conversation_export": ("login_required", "user_required"),
     "backend_conversation_handoffs": ("login_required", "user_required"),
     "backend_conversations": ("login_required", "user_required"),
@@ -117,6 +118,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_settings": ("login_required",),
     "backend_speech": ("login_required", "user_required"),
     "backend_thoughts": ("login_required", "user_required"),
+    "backend_follow_through": ("login_required", "user_required"),
     "backend_tts": ("login_required", "user_required"),
     "backend_user_agreement": ("login_required", "user_required"),
     "backend_users": ("login_required", "user_required"),
@@ -424,7 +426,17 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage"): (
         "login_required", "user_required",
     ),
+    ("route_backend_conversation_access.py", "api_workspace_conversation_access_grants"): (
+        "login_required", "user_required",
+    ),
+    ("route_backend_conversation_access.py", "api_workspace_conversation_access_read"): (
+        "login_required", "user_required",
+    ),
     ("route_backend_legal_hold.py", "api_group_legal_hold"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_group_legal_hold_release_request"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold_release_request"): (
+        "login_required", "control_center_required",
+    ),
     ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold"): (
         "login_required", "control_center_required",
     ),

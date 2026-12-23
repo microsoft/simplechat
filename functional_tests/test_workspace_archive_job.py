@@ -2,8 +2,8 @@
 # test_workspace_archive_job.py
 """
 Functional test for building a workspace archive package through the data management engine.
-Version: 1.0.358
-Implemented in: 1.0.358
+Version: 1.0.392
+Implemented in: 1.0.392
 
 This test ensures that a package holds every document version, prompt, group memory and used
 conversation, that nothing which is missing or failed is presented as complete, that a stopped or
@@ -12,6 +12,7 @@ every file was read back and matched, and that starting one is refused when the 
 """
 
 import copy
+import hashlib
 import json
 import re
 import sys
@@ -30,6 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "application" / "single_app"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from functions_message_masking import apply_message_mask_action
 from test_support.cosmos_query_guard import assert_cosmos_query_supported
 
 LOADED = (
@@ -344,6 +346,11 @@ def test_the_indexes_and_the_manifest_say_what_is_in_the_package(world):
      "original_replaced_by_another_version"),
     (lambda w: w.cosmos["cosmos_group_documents_container"].rows[("v1", "v1")].update(xsd_sha256="0" * 64),
      "original_differs_from_recorded_hash"),
+    (lambda w: w.cosmos["cosmos_group_documents_container"].rows[("v1", "v1")].update(version_receipt={"schema": 1, "sha256": "0" * 64}),
+     "original_differs_from_recorded_hash"),
+    # Screening keeps the file in its own storage until a reviewer releases the document.
+    (lambda w: w.cosmos["cosmos_group_documents_container"].rows[("v1", "v1")].update(blob_path=None, content_screening={"state": "review"}),
+     "original_held_by_screening"),
     (lambda w: w.cosmos["cosmos_group_documents_container"].rows[("v1", "v1")].update(blob_path=None, source_file_available=True),
      "original_location_missing"),
     (lambda w: w.cosmos["cosmos_conversations_container"].rows.pop(("mine", "mine")), "conversation_missing"),
@@ -366,6 +373,90 @@ def test_two_versions_on_one_unstamped_file_are_not_guessed(world):
     world.documents.put("group-documents", "g1/report.pdf", b"whose?")
     _, archive = run(world)
     assert [gap["reason"] for gap in archive["gaps"]] == ["original_shared_with_another_version"] * 2
+
+
+def receive(world, document_id, data):
+    record = world.cosmos["cosmos_group_documents_container"].rows[(document_id, document_id)]
+    record["version_receipt"] = {"schema": 1, "sha256": hashlib.sha256(data).hexdigest(), "received_by_user_id": "uma"}
+
+
+def test_the_hash_recorded_at_arrival_is_checked_and_kept_beside_the_copy(world):
+    receive(world, "v1", b"first version")
+    archive_id, archive = run(world)
+    assert archive["completeness"] == "complete"
+    files = package(world, archive_id)
+    index = {row["document_id"]: row for row in json.loads(files["documents/index.json"])}
+    assert index["v1"]["received_sha256"] == index["v1"]["original"]["sha256"]
+    # A version from before hashes were turned on has none, and the copy's own hash is not put in its place.
+    assert index["v2"]["received_sha256"] == "" and index["v2"]["original"]["sha256"]
+    assert json.loads(files["documents/v1/v1/record.json"])["version_receipt"]["received_by_user_id"] == "uma"
+
+
+def test_the_hash_recorded_at_arrival_settles_whose_file_it_is(world):
+    world.cosmos["cosmos_group_documents_container"].rows[("v1", "v1")]["blob_path"] = "g1/report.pdf"
+    world.documents.put("group-documents", "g1/report.pdf", b"second version")
+    receive(world, "v1", b"first version")
+    receive(world, "v2", b"second version")
+    archive_id, archive = run(world)
+    assert [(gap["id"], gap["reason"]) for gap in archive["gaps"]] == [("v1", "original_shared_with_another_version")]
+    files = package(world, archive_id)
+    assert files["documents/v1/v2/original.pdf"] == b"second version" and "documents/v1/v1/original.pdf" not in files
+
+
+def test_a_file_changed_in_a_screening_review_is_named_as_that(world):
+    receive(world, "v1", b"first version")
+    world.documents.put("group-documents", "g1/v1/v1/report.pdf", b"first [removed]", document_id="v1",
+                        screening_content_hash=hashlib.sha256(b"first [removed]").hexdigest())
+    archive_id, archive = run(world)
+    assert [gap["reason"] for gap in archive["gaps"]] == ["original_changed_by_screening_review"]
+    assert package(world, archive_id)["documents/v1/v1/original.pdf"] == b"first [removed]"
+
+
+def test_a_group_that_is_deleted_while_its_package_is_built_leaves_gaps(world):
+    def delete_group(name):
+        world.group = {"id": "other"}
+        world.archive.find_group_by_id = lambda group_id: None
+        world.cosmos["cosmos_group_documents_container"].rows.clear()
+        world.archives.on_write = None
+    world.archives.on_write = delete_group
+    archive_id, archive = run(world)
+    assert archive["status"] == "completed_with_warnings" and archive["completeness"] == "gaps"
+    assert {gap["reason"] for gap in archive["gaps"]} == {"record_missing"}
+    # The package and its record outlive the group.
+    assert [entry["id"] for entry in world.archive.list_workspace_archives("g1")] == [archive_id]
+    assert json.loads(package(world, archive_id)["workspace/group.json"])["name"] == "Case 7"
+
+
+def test_a_document_shared_from_another_group_is_left_out_and_the_manifest_says_so(world):
+    world.cosmos["cosmos_group_documents_container"].rows[("elsewhere", "elsewhere")]["shared_group_ids"] = ["g1,approved"]
+    archive_id, archive = run(world)
+    files = package(world, archive_id)
+    assert "documents_shared_from_other_groups" in json.loads(files["manifest.json"])["not_included"]
+    assert archive["completeness"] == "complete"
+    assert [row["document_id"] for row in json.loads(files["documents/index.json"])] == ["v1", "v2"]
+
+
+def test_masked_text_is_in_the_package_with_its_mask(world):
+    # Masking marks a message and leaves its text in the record, and records are copied as they are.
+    whole = {"id": "k1", "conversation_id": "mine", "content": "Call Pat at noon"}
+    part = {"id": "k2", "conversation_id": "mine", "content": "Call Pat at noon"}
+    apply_message_mask_action(whole, "mask_all", None, "uma", "Uma")
+    apply_message_mask_action(part, "mask_selection", {"start": 5, "end": 8, "text": "Pat"}, "uma", "Uma")
+    world.cosmos["cosmos_messages_container"].add(whole, part)
+    archive_id, _ = run(world)
+    copied = {row["id"]: row for row in rows(package(world, archive_id)["conversations/mine/conversations/messages.jsonl"])}
+    assert copied["k1"]["content"] == copied["k2"]["content"] == "Call Pat at noon"
+    assert copied["k1"]["metadata"]["masked"] is True
+    assert [(mask["start"], mask["end"], mask["text"]) for mask in copied["k2"]["metadata"]["masked_ranges"]] == [(5, 8, "Pat")]
+
+
+def test_archiving_a_held_group_keeps_the_hold(world):
+    hold = {"active": True, "reason": "Litigation", "case_number": "7"}
+    world.group["lifecycle"] = {"hold": hold}
+    before = copy.deepcopy(world.group)
+    archive_id, archive = run(world)
+    assert archive["ready"] is True and world.group == before
+    assert json.loads(package(world, archive_id)["workspace/group.json"])["lifecycle"] == {"hold": hold}
 
 
 def test_a_file_that_was_never_kept_is_absent_not_a_gap(world):

@@ -2,8 +2,8 @@
 # test_workspace_archive_routes.py
 """
 Functional test for the workspace archive routes.
-Version: 1.0.358
-Implemented in: 1.0.358
+Version: 1.0.392
+Implemented in: 1.0.392
 
 This test ensures that only a Control Center administrator can start, read, retry or cancel an
 archive package, that nothing is reachable while the setting is off, that each action is recorded

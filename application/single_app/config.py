@@ -168,7 +168,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.357"
+VERSION = "1.0.392"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -977,6 +977,12 @@ cosmos_document_access_index_container = cosmos_database.create_container_if_not
 cosmos_workspace_conversation_usage_container_name = "workspace_conversation_usage"
 cosmos_workspace_conversation_usage_container = cosmos_database.create_container_if_not_exists(
     id=cosmos_workspace_conversation_usage_container_name,
+    partition_key=PartitionKey(path="/scope_key")
+)
+
+cosmos_conversation_access_grants_container_name = "conversation_access_grants"
+cosmos_conversation_access_grants_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_conversation_access_grants_container_name,
     partition_key=PartitionKey(path="/scope_key")
 )
 

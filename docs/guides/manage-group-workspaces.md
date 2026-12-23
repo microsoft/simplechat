@@ -109,6 +109,12 @@ is withheld from 1.0: upgrading released every held document, so no document is
 held in 1.0.) On narrow screens,
 use **Filters** and the details toggle to open the same controls in dialogs.
 
+When your administrator has turned on document version hashes, select the arrow
+beside a document to see every version: its number, date, size, who added it, how
+it arrived, and the SHA-256 hash of the file. Compare the hash with the original
+file's to check that they are the same. Versions added before this was turned on
+show **Not recorded**. Personal and public workspaces have the same list.
+
 Select eligible documents and choose **Chat** to start a new conversation with
 their group/document context attached. From version **0.261.226**, this always
 opens a new conversation rather than adding the documents to whichever

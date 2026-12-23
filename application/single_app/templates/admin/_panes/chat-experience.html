@@ -100,6 +100,27 @@
                         Turning this off only hides the display. Usage is still recorded with each reply and in the activity logs.
                     </p>
                 </div>
+                <div class="card mb-3 p-3" id="follow-ups-section">
+                    <h5>
+                        <i class="bi bi-arrow-return-right me-2"></i>Follow-up Questions
+                    </h5>
+                    <p class="text-muted">
+                        Show up to four suggested next questions under the latest answer, drawn from the answer, the work an orchestrated plan did and the user's saved memories. Clicking one sends it.
+                    </p>
+                    <div class="form-group form-check form-switch mb-2">
+                        <input type="checkbox"
+                            class="form-check-input"
+                            id="enable_suggested_follow_ups"
+                            name="enable_suggested_follow_ups"
+                            {% if settings.enable_suggested_follow_ups %}checked{% endif %} />
+                        <label class="form-check-label ms-2" for="enable_suggested_follow_ups">
+                            Suggest Follow-up Questions
+                        </label>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        This adds one short model call after each answer, which also handles memory suggestions. Users can turn follow-ups off for themselves.
+                    </p>
+                </div>
                 <div class="card mb-3 p-3" id="chat-links-section">
                     <h5>
                         <i class="bi bi-link-45deg me-2"></i>Chat Links
@@ -242,6 +263,22 @@
                     </p>
                     <p class="text-muted small mb-0">
                         Users review, edit, and delete their own entries from <strong>Profile &gt; Fact Memory</strong>. They can also ask in chat to remember something or to stop doing something, and the assistant updates their saved memories. Existing entries are preserved while this is off, but they stay inactive.
+                    </p>
+                    <div class="form-group form-check form-switch mt-3 mb-2">
+                        <input
+                            type="checkbox"
+                            class="form-check-input"
+                            id="enable_memory_suggestions"
+                            name="enable_memory_suggestions"
+                            {% if settings.enable_memory_suggestions %}checked{% endif %}
+                        >
+                        <label class="form-check-label ms-2" for="enable_memory_suggestions">
+                            Suggest Memories
+                        </label>
+                        <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="After each answer, offers details and preferences from the chat to save, and offers to update a saved memory that a message contradicts."></i>
+                    </div>
+                    <p class="text-muted small mb-0">
+                        Nothing is saved until the user chooses Save. When this is off, memories are still saved when a user asks for it. Users can turn suggestions off for themselves.
                     </p>
                 </div>
 

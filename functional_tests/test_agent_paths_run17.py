@@ -197,12 +197,12 @@ def _finalizer(generated=None, assistant_file=None, owed="csv", background="", w
         "resolve_owed_file_outcome", "note_owed_file_not_made", "publish_owed_files", "owed_files_not_made",
         "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
         # The turn's own earlier outputs, re-read when the turn resumes (from 1.0.194).
-        "_current_turn_outputs",
+        "_current_turn_outputs", "note_tabular_background_work",
     }
     nodes = [node for node in tree.body if (isinstance(node, ast.FunctionDef) and node.name in names) or (
         isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets)
     )]
-    assert len(nodes) == 11
+    assert len(nodes) == 12
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     # The turn's request-intent record as the question kept it (from 1.0.332): the files owed.
     saved = {

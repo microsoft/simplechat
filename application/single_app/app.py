@@ -147,6 +147,7 @@ from route_backend_group_membership import register_route_backend_group_membersh
 from route_backend_group_settings import register_route_backend_group_settings
 from route_backend_legal_hold import register_route_backend_legal_hold
 from route_backend_workspace_archive import register_route_backend_workspace_archive
+from route_backend_conversation_access import register_route_backend_conversation_access
 from route_backend_workspace_conversation_usage import register_route_backend_workspace_conversation_usage
 from functions_workspace_conversation_usage import register_workspace_usage_recording
 from route_backend_control_center import *
@@ -174,6 +175,7 @@ from route_backend_enterprise_connections import register_route_backend_enterpri
 from route_backend_user_agreement import register_route_backend_user_agreement
 from route_backend_conversation_export import register_route_backend_conversation_export
 from route_backend_thoughts import register_route_backend_thoughts
+from route_backend_follow_through import register_route_backend_follow_through
 from route_backend_speech import register_route_backend_speech
 from route_backend_tts import register_route_backend_tts
 from route_backend_collaboration import register_route_backend_collaboration
@@ -1733,6 +1735,9 @@ register_route_blueprint(
 )
 register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, user_required_blueprint)
 register_route_blueprint('backend_workspace_archive', register_route_backend_workspace_archive, login_required_blueprint)
+register_route_blueprint(
+    'backend_conversation_access', register_route_backend_conversation_access, user_required_blueprint,
+)
 
 # ------------------- API Control Center Routes ---------
 register_route_blueprint('backend_control_center', register_route_backend_control_center, login_required_blueprint)
@@ -1803,6 +1808,9 @@ register_route_blueprint('backend_user_agreement', register_route_backend_user_a
 
 # ------------------- API Thoughts Routes ----------------
 register_route_blueprint('backend_thoughts', register_route_backend_thoughts, user_required_blueprint)
+
+# ------------------- API Follow-Through Routes ----------
+register_route_blueprint('backend_follow_through', register_route_backend_follow_through, user_required_blueprint)
 
 # ------------------- Inbound MCP Routes -----------------
 register_route_blueprint('inbound_mcp', register_route_inbound_mcp, inbound_mcp_required_blueprint)

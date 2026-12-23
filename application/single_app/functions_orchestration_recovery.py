@@ -41,6 +41,7 @@ from azure.core import MatchConditions
 from azure.core.exceptions import HttpResponseError, ResourceNotFoundError, ServiceRequestError, ServiceResponseError
 from azure.cosmos import exceptions
 
+from action_credential_deadline import execution_deadline
 from cosmos_document_utils import normalize_cosmos_document
 from content_screening.contracts import ScreeningError
 import functions_orchestration_runs as run_store
@@ -390,6 +391,18 @@ def checkpoint_store(record, authorize, *, token=None, claim_id=None, authorize_
         token=token, claim_id=claim_id, prior_run_id=record.get('retry_of_run_id'),
         authorize_write=authorize_write,
     )
+
+
+def _carry_follow_through(document, previous):
+    """Keep the follow-ups and memory entries a published reply already shows.
+
+    They hold what the person has decided since (saved, dismissed, undone), so the saved ones
+    replace those of the reply being published again. The guarded batch replaces the reply only
+    as it was read here, so a decision made meanwhile is never overwritten.
+    """
+    saved = (previous.get('metadata') or {}).get('follow_through')
+    if isinstance(saved, dict) and document.get('role') == 'assistant':
+        document['metadata'] = {**(document.get('metadata') or {}), 'follow_through': deepcopy(saved)}
 
 
 def _publication_id(run_id):
@@ -1310,6 +1323,8 @@ class ExecutionLease:
                 if previous is not None and reply_is_retracted(previous):
                     document.clear()
                     document.update(run_store._strip_cosmos_metadata(previous))
+                elif previous is not None:
+                    _carry_follow_through(document, previous)
                 replacement = run_store._strip_cosmos_metadata(guard)
                 replacement['published_message_id'] = document['id']
                 replacement['document_digest'] = fingerprint(run_store._strip_cosmos_metadata(document))
@@ -1719,9 +1734,9 @@ def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_cont
             stage='continuation_claim',
         )
     try:
-        deadline = datetime.fromisoformat(record['execution_deadline_at'])
-        if deadline.tzinfo is None:
-            raise ValueError('A persisted timezone is required.')
+        # With the time credited for waiting on the person (from 1.0.381): an answer given
+        # while the run is still within it continues the run.
+        deadline = execution_deadline(record)
     except (KeyError, TypeError, ValueError) as exc:
         raise RecoveryError(
             code='recovery_changed', rule='continuation_deadline_invalid',
@@ -2497,6 +2512,8 @@ def _create_attempt(
         'execution_deadline_at', 'pending_results', 'task_results', 'outputs', 'result_outputs',
         'message', 'summary', 'final_response', 'delivery_facts', 'render_output_ids', 'deliverable_states',
         'completed_results',
+        # Made for the parent's own answer; the child's answer has its own.
+        'follow_through',
     ):
         child.pop(key, None)
     child.update({

@@ -4199,6 +4199,33 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": True,
         },
+        {
+            "key": "enable_memory_suggestions",
+            "type": "switch",
+            "label": "Suggest Memories",
+            "help": (
+                "After each answer, offers details and preferences from the chat to save "
+                "to memory, and offers to update a saved memory that a message contradicts. "
+                "Nothing is saved until the user chooses Save. When this is off, memories "
+                "are still saved when a user asks for it. Users can turn suggestions off "
+                "for themselves. Needs Fact Memory."
+            ),
+            "default": True,
+        },
+    ],
+    "follow-ups-section": [
+        {
+            "key": "enable_suggested_follow_ups",
+            "type": "switch",
+            "label": "Suggest Follow-up Questions",
+            "help": (
+                "Shows up to four suggested next questions under the latest answer, drawn "
+                "from the answer, the work an orchestrated plan did and the user's saved "
+                "memories. Clicking one sends it. This adds one short model call after "
+                "each answer. Users can turn it off for themselves."
+            ),
+            "default": True,
+        },
     ],
     "user-feedback-section": [
         {
@@ -7656,8 +7683,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Legal hold on group workspaces",
             "help": (
                 "A group's Owner or Admin, or a Control Center administrator, can put the group on "
-                "hold. Conversations that used its documents then can't be deleted, by people or "
-                "by retention."
+                "hold. The group, its documents and prompts, and the conversations that used its "
+                "documents then can't be deleted."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
@@ -7676,6 +7703,60 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+        },
+        {
+            "key": "enable_workspace_conversation_access_requests",
+            "type": "switch",
+            "role": "capability",
+            "label": "Approved access to group conversations",
+            "help": (
+                "A group's Owner or Admin can read a conversation that used the group's documents "
+                "after a different person approves it. Access is read-only, ends by itself and can "
+                "be revoked. Every conversation opened is recorded."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspace_conversation_visibility", "equals": True},
+            "notice": "Turning this off stops all reading at once. Access that has not ended works again if you turn it back on.",
+            "notice_level": "info",
+        },
+        {
+            "key": "conversation_access_max_days",
+            "type": "number",
+            "label": "Longest access (days)",
+            "help": "The most days one approval can last. Lowering it also shortens access already given.",
+            "default": 30,
+            "min": 1,
+            "max": 365,
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_content_scope",
+            "type": "select",
+            "label": "What approved readers see",
+            "help": (
+                "A conversation can also use documents from other workspaces. Those documents are "
+                "never named, but an answer can still describe them."
+            ),
+            "default": "whole",
+            "options": [
+                {"value": "whole", "label": "The whole conversation"},
+                {"value": "workspace_turns", "label": "Only turns that used this group's documents"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "enable_document_version_hashes",
+            "type": "switch",
+            "role": "capability",
+            "label": "Hash each document version and show every version",
+            "help": (
+                "Records the SHA-256 hash of each file as it arrives, with who brought it in, "
+                "when, and how: upload, file sync, chat, generated file or workflow. People can "
+                "open the list of a document's versions from the documents list."
+            ),
+            "default": False,
+            "notice": "Versions added while this is off have no hash, and none is added later.",
+            "notice_level": "info",
         },
     ],
     # ------------------------------------------------------------------
@@ -9742,7 +9823,19 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
     "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
+    "enable_document_version_hashes": (
+        "Added with the version list in the documents list, which the server-rendered pages do not have."
+    ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
+    "enable_workspace_conversation_access_requests": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_max_days": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_content_scope": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
     "enable_workspace_conversation_usage_index": (
         "Added with the workspace conversation list, which the server-rendered pages do not have."
     ),

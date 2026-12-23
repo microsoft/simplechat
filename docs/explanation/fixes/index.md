@@ -6,6 +6,8 @@ order: 120
 category: Version History
 ---
 
+- [Control Center Group Delete Cleanup Fix](CONTROL_CENTER_GROUP_DELETE_CLEANUP_FIX.md)
+- [Agent Table Answer Kept Fix](AGENT_TABLE_ANSWER_KEPT_FIX.md)
 - [V2 New Chat First Message Fix](V2_NEW_CHAT_FIRST_MESSAGE_FIX.md)
 - ["Run It Now" Wait Gaps Fix](RUN_NOW_WAIT_GAPS_FIX.md)
 - ["Run It Now" Answer Without an Unavailable Search Fix](RUN_NOW_ANSWER_WITHOUT_SEARCH_FIX.md)

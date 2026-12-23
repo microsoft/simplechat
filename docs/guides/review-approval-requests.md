@@ -120,7 +120,7 @@ decisions. See [Microsoft 365 data and approvals]({{ '/guides/microsoft-365-conv
 
 ## Verify it worked
 
-The request status changes in the table. Approved executable requests complete the requested action, while denied requests remain recorded with the decision.
+The request status changes in the table. Approved executable requests complete the requested action, while denied requests remain recorded with the decision. If an approved group deletion or group document deletion could not remove everything, the request is marked failed and its execution result says how much remains.
 
 ## Safety violation actions
 

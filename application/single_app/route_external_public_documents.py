@@ -30,6 +30,7 @@ from functions_activity_logging import log_document_metadata_update_transaction
 from swagger_wrapper import swagger_route, get_auth_security
 from flask import current_app
 from functions_document_readiness import documents_ready_required
+from functions_legal_hold import LegalHoldRefusal
 from functions_route_errors import log_route_exception
 
 
@@ -548,6 +549,8 @@ def register_route_external_public_documents(bp):
                 'message': 'Public document deleted successfully',
                 **delete_result,
             }), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_route_exception('external_delete_public_document', e)
             return jsonify({'error': 'Error deleting public document.'}), 500

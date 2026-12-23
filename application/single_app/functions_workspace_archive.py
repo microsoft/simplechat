@@ -31,9 +31,11 @@ from azure.core.exceptions import ResourceNotFoundError
 from azure.cosmos.exceptions import CosmosResourceExistsError, CosmosResourceNotFoundError
 from azure.storage.blob import ContentSettings
 
+from content_screening.contracts import SCREENING_FIELD
 from cosmos_document_utils import normalize_cosmos_document
 from functions_activity_logging import log_workspace_archive_event
 from functions_appinsights import log_event
+from functions_document_version_receipt import VERSION_RECEIPT_FIELD
 from functions_group import find_group_by_id
 from functions_m365_data_lifecycle import strip_m365_runtime_references
 from functions_settings import get_settings
@@ -67,8 +69,8 @@ ITEM_KINDS = (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY, KIND_DOCUMENT, KI
 # Named in every manifest, so a reader is never left to guess what the package leaves out.
 NOT_INCLUDED = (
     'activity_log', 'agent_and_action_configuration', 'approvals', 'chat_attachment_files',
-    'extracted_text', 'membership_history', 'readable_transcripts', 'workflow_definitions',
-    'workflow_run_steps',
+    'conversation_access_records', 'documents_shared_from_other_groups', 'extracted_text', 'membership_history',
+    'readable_transcripts', 'workflow_definitions', 'workflow_run_steps',
 )
 NOTE_GROUP_WAS_WRITABLE = 'group_was_writable_while_building'
 NOTE_PAST_CONVERSATIONS_FAILED = 'some_past_conversations_could_not_be_read'
@@ -109,8 +111,8 @@ CONVERSATION_RECORDS = (
 )
 SOURCE_CONVERSATION_FIELDS = ('source_conversation_id', 'legacy_source_conversation_id')
 WORKFLOW_RUN_CONTAINERS = ('cosmos_personal_workflow_runs_container', 'cosmos_group_workflow_runs_container')
-# Hashes recorded before the archive, compared with the bytes that are there now.
-RECORDED_HASH_FIELDS = ('xsd_sha256',)
+# On a file that screening published: the hash of the bytes it published, which a review can have changed.
+SCREENED_CONTENT_HASH = 'screening_content_hash'
 
 
 class WorkspaceArchiveConflictError(PublicError):
@@ -387,6 +389,14 @@ class _ItemFiles:
     def stream(self, path, chunks):
         return self._keep(self._destination.write(path, chunks, self._beat))
 
+    def hash_of(self, chunks):
+        """Hash a file that is not copied, keeping the job's lease while it is read."""
+        def beating():
+            for chunk in chunks:
+                self._beat()
+                yield chunk
+        return hash_chunks(beating())[0]
+
     def lines(self, path, records, leave_out=()):
         """Write one JSON line per record, or no file when there are none. Returns whether it did."""
         records = iter(records)
@@ -436,6 +446,13 @@ def _write_agent_memory(item, plan, files, _source_blobs):
     return OUTCOME_WRITTEN, ''
 
 
+def _received_hash(document):
+    """The hash recorded when this version arrived, or ``''``. Never one calculated later."""
+    receipt = document.get(VERSION_RECEIPT_FIELD)
+    recorded = receipt.get('sha256') if isinstance(receipt, dict) else None
+    return (_text(recorded) or _text(document.get('xsd_sha256'))).lower()
+
+
 def _write_document(item, plan, files, source_blobs):
     document_id = item['source_id']
     item['index'] = {'document_id': document_id}
@@ -449,10 +466,20 @@ def _write_document(item, plan, files, source_blobs):
         'title': document.get('title'), 'version': document.get('version'),
         'is_current_version': document.get('is_current_version'), 'upload_date': document.get('upload_date'),
     })
+    received = _received_hash(document)
+    screening = document.get(SCREENING_FIELD)
+    item['index'].update({
+        # Empty when the version arrived without one. The hash of the copy is on ``original``.
+        'received_sha256': received,
+        'screening_state': screening.get('state') if isinstance(screening, dict) else None,
+    })
     files.json(f'{folder}/record.json', _stored_record(document))
 
     location = _document_location(document)
     if location is None:
+        if screening is not None:
+            # Screening keeps the file in its own storage until the document is released.
+            return OUTCOME_GAP, 'original_held_by_screening'
         if document.get('source_file_available') is True:
             return OUTCOME_GAP, 'original_location_missing'
         return OUTCOME_ABSENT, 'original_not_kept_at_upload'
@@ -465,18 +492,28 @@ def _write_document(item, plan, files, source_blobs):
     except ResourceNotFoundError:
         return OUTCOME_GAP, 'original_missing'
     # An upload stamps the file with its version's id. A later version can have replaced it here.
-    stamped_id = _text((properties.metadata or {}).get('document_id'))
+    metadata = properties.metadata or {}
+    stamped_id = _text(metadata.get('document_id'))
+    unproven = ''
     if stamped_id and stamped_id != document_id:
-        return OUTCOME_GAP, 'original_replaced_by_another_version'
-    if not stamped_id and item.get('shared_location'):
-        return OUTCOME_GAP, 'original_shared_with_another_version'
+        unproven = 'original_replaced_by_another_version'
+    elif not stamped_id and item.get('shared_location'):
+        unproven = 'original_shared_with_another_version'
+    # The hash recorded at arrival settles it. It is read first, so no other version's file is copied here.
+    if unproven and not (received and files.hash_of(blob.download_blob().chunks()) == received):
+        return OUTCOME_GAP, unproven
     original = files.stream(
         f"{folder}/{stored_file_name(document.get('file_name'))}", blob.download_blob().chunks(),
     )
     if original['bytes'] != properties.size:
         raise RuntimeError('The file changed while it was being copied.')
     item['index']['original'] = original
-    if any(_text(document.get(name)).lower() not in ('', original['sha256']) for name in RECORDED_HASH_FIELDS):
+    screened = _text(metadata.get(SCREENED_CONTENT_HASH)).lower()
+    if received and received != original['sha256']:
+        if screened == original['sha256']:
+            return OUTCOME_GAP, 'original_changed_by_screening_review'
+        return OUTCOME_GAP, 'original_differs_from_recorded_hash'
+    if screened not in ('', original['sha256']):
         return OUTCOME_GAP, 'original_differs_from_recorded_hash'
     return OUTCOME_WRITTEN, ''
 

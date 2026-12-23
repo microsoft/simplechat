@@ -27,6 +27,7 @@ from functions_group_prompt_access import (
     validate_group_prompt_create,
     validate_group_prompt_update,
 )
+from functions_legal_hold import LegalHoldRefusal
 from functions_prompts import PromptConflictError
 from swagger_wrapper import swagger_route, get_auth_security
 
@@ -47,6 +48,8 @@ def _group_prompt_boundary(function):
             return function(*args, **kwargs)
         except GroupPromptError as error:
             return jsonify({"error": error.description}), error.code
+        except LegalHoldRefusal as error:
+            return jsonify({"error": str(error), "error_code": error.code}), error.status_code
         except PromptConflictError:
             return jsonify({
                 "error": "The prompt was changed by someone else. Refresh and try again.",

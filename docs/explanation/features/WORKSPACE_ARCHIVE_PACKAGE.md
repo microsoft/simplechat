@@ -4,7 +4,7 @@
 
 A workspace archive package is one folder with a copy of what a group workspace holds: its documents with every version, its prompts, its agent memory, and every conversation that used its documents. A manifest lists every file with its SHA-256, so the package can be checked later, with or without SimpleChat.
 
-**Version implemented: 1.0.358**
+**Version implemented: 1.0.392**
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Data Management backup storage, Azure Cosmos DB, Azure Blob Storage.
 
@@ -43,7 +43,7 @@ Conversations are stored records, not a transcript: deleted messages that are st
 
 The group record can hold connection credentials, so only listed fields are copied. `workspace/fields_not_copied.json` names the others.
 
-`manifest.json` has a `not_included` list that names what this version leaves out, such as files attached in a chat and the activity log.
+`manifest.json` has a `not_included` list that names what this version leaves out, such as documents other groups shared with this group, files attached in a chat, approvals and records of who was given access to conversations, and the activity log.
 
 ### When something is missing
 
@@ -53,6 +53,10 @@ The group record can hold connection credentials, so only listed fields are copi
 | `absent` | The record says there is nothing to copy: the file was not kept at upload, or the conversation was deleted before the archive | Listed in the section's index with its reason |
 | `gap` | Something that should be there is missing, or belongs to another version | The package is sealed with `"completeness": "gaps"` and names each gap. The job completes with warnings |
 | `failed` | An error that a retry may fix | The package is not sealed. The job fails |
+
+When a version has a hash from its arrival (`enable_document_version_hashes`), the stored file is compared with it, and `documents/index.json` shows it as `received_sha256`. It is empty for a version that arrived without one. A hash the archive calculated is never shown as the received one.
+
+A document held by content screening is included with its record and `screening_state`. Its file stays in screening's own storage, so it is a gap. A file whose text was changed in a review is included as published, and is a gap because it isn't the file that arrived.
 
 A folder without `manifest.sha256` is unfinished and is not a package. If a file doesn't match the manifest when it is read back, the package is not sealed and the job fails. A retry copies the affected items again.
 
@@ -74,7 +78,7 @@ All routes need a Control Center administrator.
 
 `ready` is true only for a package that was read back, matched and sealed.
 
-Each step writes a `workspace_archive_*` activity record on the group: requested, sealed, failed, retried, canceled.
+Each step writes a `workspace_archive_*` activity record on the group: requested, sealed, failed, retried, canceled. The activity log in Control Center shows them. The group's own activity feed doesn't.
 
 ### Configuration
 
@@ -87,6 +91,7 @@ Package files are not encrypted by the application, so they can be read and chec
 - `functions_workspace_archive_package.py`: the format, the manifest, the seal and verification
 - `functions_workspace_archive.py`: what is copied, and the run
 - `functions_data_management.py`: the job
+- `functions_control_center_activity_display.py`: how the activity log shows it
 - `route_backend_workspace_archive.py`: the API
 
 ## Usage
@@ -110,4 +115,5 @@ To check a package without SimpleChat, download its folder and run `sha256sum -c
 - The group stays writable while its package is built. The manifest notes this. A document or conversation added after the plan step is not in the package.
 - There is no approval step, download link or screen yet. The files are read from the storage account.
 - Documents that other groups shared with this group are not included. The conversations that used them are.
-- Building a package doesn't place or release a legal hold.
+- **Masked text can be read in the package.** Masking hides text in chat but keeps it in the stored message, and stored messages are copied as they are. The full text is in `messages.jsonl`, with the mask beside it in `metadata`.
+- Building a package doesn't place or release a legal hold, and doesn't stop the group from being deleted. A group deleted while its package is built leaves gaps. Finished packages stay when the group is deleted.

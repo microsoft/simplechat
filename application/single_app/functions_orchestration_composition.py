@@ -111,7 +111,7 @@ from functions_orchestration_visuals import (
     image_proposals_available, place_chart_blocks,
 )
 from functions_orchestration_workflow_context import (
-    existing_workflow_reports, resolve_turn_time_zone, workflow_answer_time_line,
+    existing_workflow_reports, resolve_turn_time_zone, workflow_answer_time_line, workflow_list_line,
 )
 from functions_orchestration_workflow_run_outcomes import (
     WORKFLOW_RUN_RESULT_IN_THIS_ANSWER,
@@ -2020,6 +2020,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
         )
         if time_line:
             messages.append({'role': 'system', 'content': time_line})
+        list_line = workflow_list_line(getattr(context, 'workflow_planning', None))
+        if list_line:
+            messages.append({'role': 'system', 'content': list_line})
         if workflow_results_policy:
             messages.append({'role': 'system', 'content': workflow_results_policy})
         if 'request_reading' in _request_texts(context):
