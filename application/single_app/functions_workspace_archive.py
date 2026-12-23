@@ -94,6 +94,8 @@ GROUP_FIELDS = (
     'disable_file_downloads', 'createdDate', 'modifiedDate', 'workspace_type',
 )
 MEMBER_FIELDS = ('owner', 'admins', 'documentManagers', 'users', 'pendingUsers')
+# The archive changes these itself, and nobody else can until it is finished.
+GROUP_FIELDS_OF_THE_ARCHIVE = ('status', 'statusHistory', 'lifecycle', 'modifiedDate')
 # Derived from the fact's text, and large.
 FACT_FIELDS_LEFT_OUT = ('value_embedding',)
 
@@ -152,6 +154,18 @@ def _is_later(record, names, plan):
 def _state_of(records):
     """A value that changes when any of these stored records is changed, added or removed."""
     return hash_chunks([json_bytes(sorted([record['id'], record.get('_etag')] for record in records))])[0]
+
+
+def group_state_of(group):
+    """A value that changes when the group's details, rules or members are changed.
+
+    Some of them can still be changed while the group is archived, and the job may wait in the queue
+    after the approval, so this is how the package knows that its copy is what was approved.
+    """
+    return hash_chunks([json_bytes({
+        name: group[name] for name in GROUP_FIELDS + MEMBER_FIELDS
+        if name in group and name not in GROUP_FIELDS_OF_THE_ARCHIVE
+    })])[0]
 
 
 def _container(name):
@@ -228,7 +242,7 @@ def public_workspace_archive(job):
         'item_counts': state.get('item_counts') or {},
         'ready': archive_job_is_ready(job),
         'completeness': state.get('completeness'), 'gaps': state.get('gaps') or [],
-        'gap_count': state.get('gap_count') or 0,
+        'gap_count': state.get('gap_count') or 0, 'gap_reasons': state.get('gap_reasons') or [],
         'sealed_at': state.get('sealed_at'), 'manifest_sha256': state.get('manifest_sha256'),
         'file_count': state.get('file_count'), 'total_bytes': state.get('total_bytes'),
         'verification': verification,
@@ -355,7 +369,7 @@ def _group_memory(plan):
 def _planned_items(plan, archive_id):
     """List the parts of the package. ``listed_as`` is how a part was then, so a later change is noticed."""
     group_id = plan['group_id']
-    yield _item(archive_id, KIND_WORKSPACE, group_id)
+    yield _item(archive_id, KIND_WORKSPACE, group_id, listed_as=plan.get('group_state'))
     yield _item(archive_id, KIND_PROMPTS, group_id, listed_as=_state_of(_group_prompts(plan)))
     yield _item(archive_id, KIND_AGENT_MEMORY, group_id, listed_as=_state_of(_group_memory(plan)))
     documents = list(_container('cosmos_group_documents_container').query_items(
@@ -460,7 +474,7 @@ def _write_workspace(item, plan, files, _source_blobs):
     files.json('workspace/fields_not_copied.json', sorted(
         name for name in group if name not in GROUP_FIELDS + MEMBER_FIELDS and not name.startswith('_')
     ))
-    return OUTCOME_WRITTEN, ''
+    return _written_unless_changed(item, group_state_of(group))
 
 
 def _written_unless_changed(item, state_now):
@@ -723,6 +737,28 @@ def _run_items(archive_id, plan, destination, source_blobs, progress):
     return items
 
 
+def _listed_gaps(gaps, items):
+    """What the person who accepts the gaps reads: how many there are for each reason, and the first ones.
+
+    Documents are named. A conversation is not, because its title belongs to the people in it.
+    """
+    names = {
+        item['source_id']: {name: item['index'].get(name) for name in ('file_name', 'version')}
+        for item in items if item['kind'] == KIND_DOCUMENT
+    }
+    reasons = Counter((gap['kind'], gap['reason']) for gap in gaps)
+    return {
+        'gap_count': len(gaps),
+        'gap_reasons': [
+            {'kind': kind, 'reason': reason, 'count': count} for (kind, reason), count in reasons.items()
+        ],
+        'gaps': [
+            {**gap, **(names.get(gap['id'], {}) if gap['kind'] == KIND_DOCUMENT else {})}
+            for gap in gaps[:ARCHIVE_LIST_LIMIT]
+        ],
+    }
+
+
 def _write_manifest(archive_id, plan, items, destination, progress):
     """Write the indexes and the manifest. The package has no seal yet."""
     from config import VERSION
@@ -754,8 +790,7 @@ def _write_manifest(archive_id, plan, items, destination, progress):
     manifest_entry = destination.write_bytes(MANIFEST_PATH, json_bytes(manifest))
     progress.state.update({
         'phase': PHASE_VERIFY, 'manifest_sha256': manifest_entry['sha256'],
-        'completeness': manifest['completeness'], 'gap_count': len(manifest['gaps']),
-        'gaps': manifest['gaps'][:ARCHIVE_LIST_LIMIT],
+        'completeness': manifest['completeness'], **_listed_gaps(manifest['gaps'], items),
         'file_count': manifest['file_count'], 'total_bytes': manifest['total_bytes'],
     })
 

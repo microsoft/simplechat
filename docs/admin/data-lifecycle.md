@@ -261,14 +261,21 @@ After approval:
 
 1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts or agent memory. Let uploads finish first: a document still being processed is listed as a gap.
 2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had. It does not release the legal hold: that needs its own request and a second person.
-3. If something is missing, the panel lists it, and someone other than the requester has to accept it.
-4. The group is marked archived, with the package's hash.
+3. If something is missing, someone other than the requester chooses **Read and accept the gaps**, ticks each reason and accepts them.
+4. The group is marked archived, with the package's hash. Members see that it is archived and the date. They don't see who asked, the reason or the case number.
 
 An archived group stays read-only until a Control Center administrator sets its status to active.
 Members can still use its documents in chat. Conversations from after the approval are recorded, but they aren't in the package.
 Don't change backup storage while a group is being archived: the archive can't go on until it is changed back.
-Retention can still remove content from an archived group that isn't on legal hold. The screens are
-in the new interface. For the package's contents and the API, see
+A restore or migration that could write to the group is refused until the archive is finished or stopped.
+
+Some things can still change after a group is archived. The package keeps its own copy:
+
+- Retention can remove content from an archived group that isn't on legal hold. Keep legal hold on.
+- The group's name, logo, members, agents, actions, workflows, identities, endpoints and file sources can be changed.
+- An administrator can edit records directly in the database.
+
+The screens are in the new interface. For the package's contents and the API, see
 [Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).
 
 For how the list is kept, see

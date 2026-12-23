@@ -7,12 +7,14 @@ import { Link } from 'react-router-dom';
 import { Archive, Check, Circle, Loader2, TriangleAlert } from 'lucide-react';
 import { ApiError } from '../../lib/apiClient';
 import {
-    ARCHIVE_CASE_NUMBER_MAX_LENGTH, ARCHIVE_REASON_MAX_LENGTH, askToArchiveGroup, changeGroupArchive, gapKind, gapText,
-    holdPlanText, readGroupArchive, type ArchiveChange, type ArchivePerson, type GroupArchiveSource, type GroupArchiveState,
+    ARCHIVE_CASE_NUMBER_MAX_LENGTH, ARCHIVE_REASON_MAX_LENGTH, askToArchiveGroup, changeGroupArchive, holdPlanText,
+    readGroupArchive, type ArchiveChange, type ArchivePerson, type GroupArchiveSource, type GroupArchiveState,
 } from '../../lib/workspaceArchive';
 import { toast } from '../../stores/toastStore';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { GlassButton, GlassPanel } from '../ui/primitives';
+import { GlassButton } from '../ui/primitives';
+import { SectionCard } from '../ui/SectionCard';
+import { ArchiveGapReview } from './ArchiveGapReview';
 import { errorMessage } from './useSectionResource';
 
 const FIELD = 'mt-1 w-full rounded-lg border border-edge bg-surface-1 px-2 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
@@ -20,7 +22,7 @@ const REFRESH_MS = 10_000;
 
 type StepState = 'done' | 'now' | 'problem' | 'later';
 
-const DIALOGS: Record<'ask' | 'stop' | 'accept-gaps', { title: string; description: string; confirm: string; done: string }> = {
+const DIALOGS: Record<'ask' | 'stop', { title: string; description: string; confirm: string; done: string }> = {
     ask: {
         title: 'Ask to archive this group?',
         description: 'Nothing changes until a different person approves. Then the group becomes read-only while everything it holds is copied into one package and checked.',
@@ -33,13 +35,8 @@ const DIALOGS: Record<'ask' | 'stop' | 'accept-gaps', { title: string; descripti
         confirm: 'Stop the archive',
         done: 'The archive is being stopped.',
     },
-    'accept-gaps': {
-        title: 'Accept these gaps?',
-        description: 'The group is marked archived with a package that does not have everything. Your name is recorded.',
-        confirm: 'Accept and archive',
-        done: 'The group is archived.',
-    },
 };
+const STOP_NOTE = 'Stopping puts the group back to the status it had. A legal hold placed for the archive stays: releasing it needs its own request and a second person.';
 
 function when(value: string | undefined): string {
     const date = value ? new Date(value) : null;
@@ -125,16 +122,9 @@ function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: s
                     {archive.state === 'gaps' && !archive.can_accept_gaps ? <p className="text-sm text-text-2">
                         You asked for this archive, so someone else has to accept what is missing from it.
                     </p> : null}
-                    {work?.gaps?.length ? <details className="text-sm text-text-2" open={archive.state === 'gaps'}>
-                        <summary className="cursor-pointer">{(work.gap_count ?? work.gaps.length).toLocaleString()} {work.gap_count === 1 ? 'item is' : 'items are'} missing or can&apos;t be confirmed</summary>
-                        <ul className="mt-2 max-h-48 space-y-2 overflow-y-auto">
-                            {work.gaps.map((gap) => <li key={`${gap.kind}/${gap.id}`}>
-                                <span className="font-medium text-text-1">{gapKind(gap.kind)}</span>: {gapText(gap.reason)}
-                                <span className="block break-all text-xs text-text-3">{gap.id}</span>
-                            </li>)}
-                        </ul>
-                        {(work.gap_count ?? 0) > work.gaps.length ? <p className="mt-2 text-xs text-text-3">Showing the first {work.gaps.length}. The package lists them all.</p> : null}
-                    </details> : null}
+                    {work?.gap_count ? <p className="text-sm text-text-2">
+                        {work.gap_count.toLocaleString()} {work.gap_count === 1 ? 'item is' : 'items are'} missing or can&apos;t be confirmed.
+                    </p> : null}
                 </Step>
             ) : null}
             <Step state={archive?.state === 'archived' ? 'done' : 'later'} title="Archived">
@@ -148,8 +138,10 @@ function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: s
     );
 }
 
-export function GroupArchivePanel({ groupId, controlCenter = false, disabled = false, onChanged }: GroupArchiveSource & {
+export function GroupArchivePanel({ groupId, controlCenter = false, disabled = false, onChanged, onReviewing }: GroupArchiveSource & {
     disabled?: boolean;
+    /** The list of gaps took the panel's place, or left it: hide or show what surrounds the panel. */
+    onReviewing?: (reviewing: boolean) => void;
     /** The group's status may have changed: read again whatever shows it. */
     onChanged?: () => void;
 }) {
@@ -157,6 +149,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [revision, setRevision] = useState(0);
+    const [reviewing, setReviewing] = useState(false);
     const [dialog, setDialog] = useState<keyof typeof DIALOGS | null>(null);
     const [dialogError, setDialogError] = useState('');
     const [reason, setReason] = useState('');
@@ -179,6 +172,19 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
         return () => controller.abort();
     }, [groupId, controlCenter, revision]);
 
+    const showGaps = useCallback((show: boolean) => {
+        setReviewing(show);
+        setDialogError('');
+        onReviewing?.(show);
+        // The heading of the list takes the focus when it opens. The panel's takes it back.
+        if (!show) window.requestAnimationFrame(() => document.getElementById('group-archive-title')?.focus());
+    }, [onReviewing]);
+    // Without a list to show, such as after the archive was stopped, the panel comes back.
+    const hasGaps = Boolean(state?.archive && state.package?.gap_count);
+    useEffect(() => {
+        if (reviewing && !hasGaps) showGaps(false);
+    }, [reviewing, hasGaps, showGaps]);
+
     const working = state?.archive?.state === 'archiving' && !packageStopped(state);
     useEffect(() => {
         if (!working || busy || loading) return;
@@ -194,10 +200,11 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
             setState(await work());
             toast.success(done);
             setDialog(null);
+            if (reviewing) showGaps(false);
             onChanged?.();
         } catch (cause) {
             const message = errorMessage(cause, 'The request could not be completed.');
-            if (cause instanceof ApiError && cause.status !== 409 && dialog) {
+            if (cause instanceof ApiError && cause.status !== 409 && (dialog || reviewing)) {
                 setDialogError(message);
             } else {
                 // Someone else changed the archive first, or it can't be done now: show what is true.
@@ -208,7 +215,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
         } finally {
             setBusy(false);
         }
-    }, [busy, dialog, onChanged]);
+    }, [busy, dialog, onChanged, reviewing, showGaps]);
 
     const source = { groupId, controlCenter };
     const archive = state?.archive ?? null;
@@ -222,21 +229,19 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
     const submit = () => {
         if (!dialog) return;
         if (dialog === 'ask') void run(() => askToArchiveGroup(source, reason.trim(), caseNumber.trim()), DIALOGS.ask.done);
-        else change(dialog, DIALOGS[dialog].done);
+        else change('stop', DIALOGS.stop.done);
     };
     const badge = state ? summary(state) : null;
     const locked = disabled || busy;
     const unfinished = archive && archive.state !== 'archived';
 
-    return (
-        <GlassPanel className="space-y-3 p-4" data-testid="group-archive-panel">
-            <div className="flex flex-wrap items-center gap-2">
-                <Archive size={16} className="shrink-0 text-text-2" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-text-1">Archive</h3>
-                {badge ? <span className={badge.warn
-                    ? 'rounded-full bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn'
-                    : 'rounded-full bg-surface-2 px-2 py-0.5 text-xs text-text-3'}>{badge.label}</span> : null}
-            </div>
+    const content = reviewing && state && hasGaps ? (
+        <ArchiveGapReview key={archive?.archive_id} state={state} disabled={locked} error={dialog ? '' : dialogError}
+            backLabel={controlCenter ? 'Archive' : 'Settings'} onBack={() => showGaps(false)}
+            onAccept={() => change('accept-gaps', 'The group is archived.')} onStop={() => open('stop')} />
+    ) : (
+        <SectionCard id="group-archive" title="Archive" icon={Archive} headingLevel={3} bodyClassName="space-y-3" data-testid="group-archive-panel"
+            meta={badge ? <span className={badge.warn ? 'font-medium text-warn' : undefined}>{badge.label}</span> : undefined}>
             <p className="text-xs leading-relaxed text-text-3">
                 An archive copies the group&apos;s documents, prompts, agent memory and the conversations that used its documents
                 into one package. It takes two people, and the group is read-only from then on.
@@ -253,12 +258,20 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
                 {!archive && !state.request ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => open('ask')}>Ask to archive this group</GlassButton> : null}
                 {archive?.state === 'archiving' && packageStopped(state)
                     ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => change('retry', 'The package is being built again.')}>Retry</GlassButton> : null}
-                {archive?.can_accept_gaps ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => open('accept-gaps')}>Accept the gaps</GlassButton> : null}
+                {hasGaps && archive?.state !== 'archiving' ? <GlassButton size="sm" variant={archive?.can_accept_gaps ? 'primary' : 'subtle'} disabled={busy}
+                    onClick={() => showGaps(true)}>{archive?.can_accept_gaps ? 'Read and accept the gaps' : 'Read what is missing'}</GlassButton> : null}
                 {unfinished && (packageStopped(state) || !state.package?.cancel_requested) ? <GlassButton size="sm" disabled={locked} onClick={() => open('stop')}>Stop the archive</GlassButton> : null}
             </div> : null}
+            {unfinished ? <p className="text-xs text-text-3">{STOP_NOTE}</p> : null}
             {archive?.state === 'archived' && controlCenter ? <p className="text-xs text-text-3">
                 To open the group again, set its status to active in the Status tab. The archive stays on the group&apos;s record.
             </p> : null}
+        </SectionCard>
+    );
+
+    return (
+        <>
+            {content}
             {dialog && state ? (
                 <ConfirmDialog title={DIALOGS[dialog].title} description={DIALOGS[dialog].description}
                     confirmLabel={DIALOGS[dialog].confirm} tone={dialog === 'stop' ? 'danger' : 'primary'} busy={busy}
@@ -275,13 +288,14 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
                                     disabled={busy} onChange={(event) => setCaseNumber(event.target.value)} />
                             </label>
                             <p role="note" className="rounded-lg bg-surface-2 p-3 text-xs leading-relaxed text-text-2">
-                                {holdPlanText(state.legal_hold)} Members can still use the documents in chat.
+                                {holdPlanText(state.legal_hold)} Members can still use the documents in chat. Those later conversations are
+                                recorded, but they are not in the package.
                             </p>
                         </> : null}
                         {dialogError ? <p role="alert" className="text-sm text-danger">{dialogError}</p> : null}
                     </div>
                 </ConfirmDialog>
             ) : null}
-        </GlassPanel>
+        </>
     );
 }

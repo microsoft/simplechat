@@ -41,6 +41,18 @@ def group_archive(group):
     return marker if isinstance(marker, dict) and marker.get('state') else None
 
 
+def archived_at(group):
+    """When the group was marked archived, or None.
+
+    This is all that members see about an archive. Who asked for it, who approved it, the reason and
+    the case number are for the people who may archive the group.
+    """
+    marker = group_archive(group) or {}
+    if marker.get('state') != STATE_ARCHIVED:
+        return None
+    return marker.get('gaps_accepted_at') or marker.get('finished_at')
+
+
 def archive_unfinished(group):
     """Whether the group is being archived now."""
     return (group_archive(group) or {}).get('state') in UNFINISHED_STATES

@@ -5,8 +5,8 @@ Version: 1.0.392
 Implemented in: 1.0.392
 
 This test ensures that a group's Owner can ask for an archive and see it through each step, that a
-failed package can be retried or stopped, that gaps are listed and only offered to someone who may
-accept them, that the panel is absent for people and deployments that can't use it, that Control
+failed package can be retried or stopped, that every reason for a gap has to be ticked before someone
+who may accept them can, that members read that the group is archived and since when, that the panel is absent for people and deployments that can't use it, that Control
 Center uses the administrator route and shows where the package is, that an archive someone else
 changed first is read again, and that an approver sees the case number and what happens with a legal
 hold. It uses the built local bundle with intercepted APIs.
@@ -44,7 +44,7 @@ def standing(state, status="completed", **changes):
     """What the server answers for an approved archive in this state."""
     package = {
         "status": status, "progress": {"percent_complete": 42}, "cancel_requested": False, "stalled": False, "reason": REASON,
-        "case_number": "OIG-2026-7", "gap_count": 0, "gaps": [], "file_count": 128,
+        "case_number": "OIG-2026-7", "gap_count": 0, "gaps": [], "gap_reasons": [], "item_counts": {}, "file_count": 128,
     }
     archive = {
         "archive_id": "archive-1", "state": state, "started_at": "2026-12-02T12:00:00+00:00",
@@ -59,9 +59,12 @@ def standing(state, status="completed", **changes):
 
 
 GAPS = {
-    "gap_count": 2,
-    "gaps": [{"kind": "documents", "id": "doc-17", "reason": "original_missing"},
+    "gap_count": 122,
+    "gap_reasons": [{"kind": "documents", "reason": "original_missing", "count": 121},
+                    {"kind": "conversations", "reason": "conversation_missing", "count": 1}],
+    "gaps": [{"kind": "documents", "id": "doc-17", "reason": "original_missing", "file_name": "Pier <b>survey</b>.docx", "version": 2},
              {"kind": "conversations", "id": "conversation-3", "reason": "conversation_missing"}],
+    "item_counts": {"documents": {"written": 270, "gap": 121}, "conversations": {"written": 8, "gap": 1}},
 }
 
 
@@ -112,6 +115,10 @@ def panel(page):
     return page.get_by_test_id("group-archive-panel")
 
 
+def gap_review(page):
+    return page.get_by_test_id("group-archive-gaps")
+
+
 def badge(page, text):
     return expect(panel(page).get_by_text(text, exact=True).first).to_be_visible()
 
@@ -130,6 +137,7 @@ def test_an_owner_asks_and_a_different_person_has_to_approve(page, theme, width,
     panel(page).get_by_role("button", name="Ask to archive this group").click()
     dialog = page.get_by_role("dialog", name="Ask to archive this group?")
     expect(dialog.get_by_role("note")).to_contain_text("placed on legal hold when it is approved")
+    expect(dialog.get_by_role("note")).to_contain_text("they are not in the package")
     expect(dialog.get_by_role("button", name="Send request")).to_be_disabled()
     dialog.get_by_label("Reason (required)").fill(f"  {REASON} ")
     dialog.get_by_label("Case number (optional)").fill("OIG-2026-7")
@@ -157,6 +165,7 @@ def test_a_package_that_stopped_can_be_retried_or_stopped(page, status, changes)
     badge(page, "Not finished")
     expect(panel(page).get_by_text("The group stays read-only so a retry can carry on")).to_be_visible()
     expect(panel(page).get_by_role("button", name="Stop the archive")).to_be_visible()
+    expect(panel(page).get_by_text("A legal hold placed for the archive stays")).to_be_visible()
     shot(page, "failed")
     panel(page).get_by_role("button", name="Retry").click()
     badge(page, "Being archived")
@@ -172,27 +181,95 @@ def test_a_package_that_stopped_can_be_retried_or_stopped(page, status, changes)
         ("retry", {"archive_id": "archive-1"}), ("stop", {"archive_id": "archive-1"})]
 
 
-@pytest.mark.parametrize("can_accept", [True, False])
-def test_gaps_are_listed_and_accepted_by_someone_else(page, can_accept):
-    server = ArchiveServer(standing("gaps", "completed_with_warnings", **GAPS, can_accept_gaps=can_accept))
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_every_reason_is_read_before_the_gaps_are_accepted(page, theme, width, height):
+    server = ArchiveServer(standing("gaps", "completed_with_warnings", **GAPS, can_accept_gaps=True))
     ui = group_page(page, server)
-    ui.open("/groups/group-a/settings")
+    ui.open("/groups/group-a/settings", theme=theme, width=width, height=height)
     badge(page, "Gaps to accept")
-    expect(panel(page).get_by_text("The file could not be found.")).to_be_visible()
-    expect(panel(page).get_by_text("conversation-3")).to_be_visible()
-    accept = panel(page).get_by_role("button", name="Accept the gaps")
-    if not can_accept:
-        expect(accept).to_have_count(0)
-        expect(panel(page).get_by_text("someone else has to accept")).to_be_visible()
-        return
-    shot(page, "gaps")
+    name = page.get_by_test_id("group-settings-name")
+    name.fill("A name that is not saved yet")
+    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    review = gap_review(page)
+    expect(review.get_by_role("heading", name="Read what is missing from the package")).to_be_focused()
+    expect(name).to_be_hidden()
+    expect(review.get_by_text("122 of 400 items are missing")).to_be_visible()
+    expect(review.get_by_text("Pier <b>survey</b>.docx, version 2")).to_be_visible()
+    expect(review.get_by_text("And 120 more. The package lists them all.")).to_be_visible()
+    expect(review.get_by_text("Conversation conversation-3")).to_be_visible()
+    accept = review.get_by_role("button", name="Accept and archive")
+    expect(accept).to_be_disabled()
+    review.get_by_role("checkbox", name="121 files could not be found").check()
+    expect(review.get_by_text("1 of 2 reasons read")).to_be_visible()
+    expect(accept).to_be_disabled()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.screenshot(path=str(SCREENSHOTS / f"gaps-{theme}-{width}.png"))
+    # Going back keeps what was typed in Settings, and the reasons have to be read again.
+    review.get_by_role("button", name="Settings").click()
+    expect(name).to_have_value("A name that is not saved yet")
+    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    expect(review.get_by_text("0 of 2 reasons read")).to_be_visible()
+    for reason in ("121 files could not be found", "1 conversation could not be found"):
+        review.get_by_role("checkbox", name=reason).check()
+    server.refusal = (403, "You can no longer archive this group.")
     accept.click()
-    page.get_by_role("dialog", name="Accept these gaps?").get_by_role("button", name="Accept and archive").click()
+    expect(review.get_by_role("alert")).to_have_text("You can no longer archive this group.")
+    server.refusal = None
+    accept.click()
     badge(page, "Archived")
+    expect(name).to_be_visible()
     expect(panel(page).get_by_text("Gaps accepted by Adam Admin")).to_be_visible()
     expect(panel(page).get_by_text(HASH)).to_be_visible()
-    expect(panel(page).get_by_role("button")).to_have_count(0)
-    assert server.changes() == [("POST", "/api/groups/group-a/archive/accept-gaps", {"archive_id": "archive-1"})]
+    # What was accepted can still be read, and nothing can be changed.
+    panel(page).get_by_role("button", name="Read what is missing").click()
+    expect(review.get_by_text("121 files could not be found")).to_be_visible()
+    expect(review.get_by_role("checkbox")).to_have_count(0)
+    expect(review.get_by_role("button")).to_have_count(1)
+    assert server.changes()[1:] == [("POST", "/api/groups/group-a/archive/accept-gaps", {"archive_id": "archive-1"})]
+
+
+def test_the_person_who_asked_reads_the_gaps_but_cannot_accept_them(page):
+    server = ArchiveServer(standing("gaps", "completed_with_warnings", **GAPS))
+    ui = group_page(page, server)
+    ui.open("/groups/group-a/settings")
+    expect(panel(page).get_by_text("someone else has to accept")).to_be_visible()
+    panel(page).get_by_role("button", name="Read what is missing").click()
+    review = gap_review(page)
+    expect(review.get_by_text("someone else has to accept")).to_be_visible()
+    expect(review.get_by_role("checkbox")).to_have_count(0)
+    expect(review.get_by_role("button", name="Accept and archive")).to_have_count(0)
+    review.get_by_role("button", name="Stop the archive").click()
+    page.get_by_role("dialog", name="Stop this archive?").get_by_role("button", name="Stop the archive").click()
+    badge(page, "Not archived")
+    expect(review).to_have_count(0)
+    expect(page.get_by_test_id("group-settings-name")).to_be_visible()
+
+
+@pytest.mark.parametrize("status, downloads, text", [
+    ("locked", True, "You can read and download its documents and use them in chat. Nothing can be added, changed or "
+                     "deleted. New conversations are not part of the archive."),
+    ("locked", False, "You can read its documents and use them in chat."),
+    ("inactive", True, "Nothing can be added, changed or deleted."),
+])
+def test_members_read_that_the_group_is_archived_and_since_when(page, status, downloads, text):
+    ui = group_page(page, ArchiveServer())
+    context = ui.configure(role="DocumentManager" if downloads else "User", status=status, downloads_admin=downloads)
+    context["archived_at"] = "2026-12-14T12:00:00+00:00"
+    ui.open("/groups/group-a/documents")
+    line = page.get_by_test_id("group-archived-line")
+    expect(line).to_contain_text("Archived on December 14, 2026.")
+    expect(line).to_contain_text(text)
+    # Locked is what being archived means, so it isn't said twice. Any other status still shows.
+    expect(page.get_by_text("Status: Locked")).to_have_count(0)
+    expect(page.get_by_text("Status: Inactive")).to_have_count(0 if status == "locked" else 1)
+    expect(line.get_by_text("You can")).to_have_count(1 if status == "locked" else 0)
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(SCREENSHOTS / f"member-{status}-{downloads}.png"))
+    # A group that is not archived says nothing.
+    context["archived_at"] = None
+    page.reload()
+    expect(page.get_by_text("Role: ")).to_be_visible()
+    expect(line).to_have_count(0)
 
 
 def test_an_archive_someone_else_changed_first_is_read_again(page):
@@ -227,7 +304,9 @@ def test_the_panel_is_absent_where_it_cannot_be_used(page, role, features):
 
 @pytest.mark.parametrize("enabled", [True, False])
 def test_control_center_uses_the_administrator_route(page, enabled):
-    server = ArchiveServer(standing("archived", location={"container": "simplechat-workspace-archives", "folder": "group-1/archive-1/"}))
+    server = ArchiveServer(standing("gaps", "completed_with_warnings", **GAPS, can_accept_gaps=True, location={
+        "container": "simplechat-workspace-archives", "folder": "group-1/archive-1/"}))
+    server.after["accept-gaps"]["package"]["location"] = server.state["package"]["location"]
 
     class ControlCenterFixture(GroupsFixture):
         def _route(self, route):
@@ -248,11 +327,22 @@ def test_control_center_uses_the_administrator_route(page, enabled):
         expect(tab).to_have_count(0)
         return
     tab.click()
+    badge(page, "Gaps to accept")
+    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    review = gap_review(page)
+    expect(review.get_by_role("button", name="Accept and archive")).to_be_disabled()
+    review.screenshot(path=str(SCREENSHOTS / "gaps-control-center.png"))
+    review.get_by_role("button", name="Archive", exact=True).click()
+    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    for box in review.get_by_role("checkbox").all():
+        box.check()
+    review.get_by_role("button", name="Accept and archive").click()
     badge(page, "Archived")
     expect(panel(page).get_by_text("simplechat-workspace-archives/group-1/archive-1/")).to_be_visible()
     expect(panel(page).get_by_text("set its status to active in the Status tab")).to_be_visible()
     shot(page, "archived-control-center")
-    assert {path for _, path, _ in server.calls} == {"/api/v2/control-center/groups/group-1/archive"}
+    route = "/api/v2/control-center/groups/group-1/archive"
+    assert {path for _, path, _ in server.calls} == {route, f"{route}/accept-gaps"}
 
 
 def test_an_approver_sees_the_case_number_and_the_legal_hold(page):

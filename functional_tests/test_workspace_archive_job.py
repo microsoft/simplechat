@@ -818,6 +818,91 @@ def test_a_failed_archive_can_be_stopped(world):
         world.engine.retry_data_management_workspace_archive_job(archive_id)
 
 
+def test_every_reason_for_a_gap_is_counted_and_documents_are_named(world, monkeypatch):
+    monkeypatch.setattr(world.archive, "ARCHIVE_LIST_LIMIT", 1)
+    for name in ("g1/v1/v1/report.pdf", "g1/report.pdf"):
+        world.documents.data.pop(("group-documents", name))
+    world.cosmos["cosmos_conversations_container"].rows.pop(("mine", "mine"))
+    archive_id, archive = run(world)
+    # The list is cut short, and the counts are not.
+    assert archive["gap_count"] == 3 and len(archive["gaps"]) == 1
+    assert archive["gap_reasons"] == [
+        {"kind": "documents", "reason": "original_missing", "count": 2},
+        {"kind": "conversations", "reason": "conversation_missing", "count": 1},
+    ]
+    assert archive["gaps"] == [{"kind": "documents", "id": "v1", "reason": "original_missing", "file_name": "report.pdf", "version": 1}]
+    assert len(json.loads(package(world, archive_id)["manifest.json"])["gaps"]) == 3
+
+
+def test_a_conversation_in_the_list_of_gaps_is_not_named(world):
+    world.cosmos["cosmos_conversations_container"].rows.pop(("mine", "mine"))
+    use(world, "mine", conversation_title="A private title")
+    _, archive = run(world)
+    assert archive["gaps"] == [{"kind": "conversations", "id": "mine", "reason": "conversation_missing"}]
+    assert "A private title" not in json.dumps(archive)
+
+
+# What the routes that don't check for an archive can still change on the group's own record.
+OLDER_ROUTES = {
+    "name": {"name": "Renamed"}, "description": {"description": "Changed"}, "owner": {"owner": {"id": "uma"}},
+    "admins": {"admins": ["uma"]}, "documentManagers": {"documentManagers": ["uma"]}, "users": {"users": []},
+    "pendingUsers": {"pendingUsers": [{"userId": "new"}]}, "retention": {"retention_policy": {"document_retention_days": 30}},
+    "downloads": {"disable_file_downloads": True}, "color": {"heroColor": "#112233"},
+    "logo": {"logoBase64": "TE9HTw==", "logoVersion": 2}, "endpoints": {"model_endpoints": [{"id": "new"}]},
+}
+NOT_IN_THE_PACKAGE = ("color", "logo", "endpoints")
+# Where agents, actions, workflows, identities and file sources are kept.
+OTHER_STORES = (
+    "cosmos_group_agents_container", "cosmos_group_actions_container", "cosmos_group_workflows_container",
+    "cosmos_group_workspace_identities_container", "cosmos_group_file_sync_sources_container",
+)
+
+
+def test_older_routes_do_not_change_what_is_in_the_package(world, monkeypatch):
+    source = (ROOT / "application" / "single_app" / "config.py").read_text(encoding="utf-8")
+    config = sys.modules["config"]
+    for name in OTHER_STORES:
+        assert f"{name} = " in source, f"{name} was renamed."
+        # The package is built without them, so what is changed there can't be in it.
+        assert not hasattr(config, name)
+    archive_id = start(world)
+    copied = package_after_changes = None
+
+    def change_everything(name):
+        # The group's own files are written first. Everything is changed right after.
+        nonlocal copied
+        if copied is None and not name.split("/", 2)[2].startswith("workspace/"):
+            copied = {path: data for path, data in package(world, archive_id).items()}
+            for fields in OLDER_ROUTES.values():
+                world.group.update(copy.deepcopy(fields))
+    world.archives.on_write = change_everything
+    _, archive = run(world, archive_id)
+    assert set(copied) == {"workspace/group.json", "workspace/members.json", "workspace/fields_not_copied.json"}
+    assert archive["completeness"] == "complete" and marked(world)["state"] == "archived"
+    files = package(world, archive_id)
+    assert {path: files[path] for path in copied} == copied
+    assert json.loads(files["workspace/group.json"])["name"] == "Case 7"
+    # A finished package is not written to again either, whatever is changed after it.
+    for fields in OLDER_ROUTES.values():
+        world.group.update({name: None for name in fields})
+        package_after_changes = package(world, archive_id)
+        assert package_after_changes == files
+    assert hashlib.sha256(package_after_changes["manifest.json"]).hexdigest() == marked(world)["manifest_sha256"]
+
+
+@pytest.mark.parametrize("change", OLDER_ROUTES)
+def test_a_group_changed_after_the_approval_and_before_it_is_copied_is_a_named_gap(world, change):
+    archive_id = start(world)
+    world.group.update(copy.deepcopy(OLDER_ROUTES[change]))
+    _, archive = run(world, archive_id)
+    if change in NOT_IN_THE_PACKAGE:
+        assert archive["completeness"] == "complete"
+        assert b"TE9HTw" not in b"".join(package(world, archive_id).values())
+    else:
+        assert archive["gaps"] == [{"kind": "workspace", "id": "g1", "reason": "changed_while_archiving"}]
+        assert marked(world)["state"] == "gaps"
+
+
 def test_gaps_are_accepted_by_someone_other_than_the_requester(world):
     world.documents.data.pop(("group-documents", "g1/v1/v1/report.pdf"))
     archive_id, _ = run(world)

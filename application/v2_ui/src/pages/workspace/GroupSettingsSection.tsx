@@ -4,6 +4,7 @@
 // whole view lives in WorkspaceSettingsSection.tsx. The owner deletes the group from its danger
 // zone, natively; `onDeleted` is how the page leaves once the group is gone.
 
+import { useState } from 'react';
 import { Users } from 'lucide-react';
 import {
     GROUP_STATUS_UNAVAILABLE_REASON, GROUP_STATUS_UNRECOGNIZED_TEXT, groupSettingsReasonText,
@@ -81,13 +82,15 @@ export function GroupSettingsSection({
     onDeleted: () => void | Promise<void>;
 }) {
     const archiveAvailable = useBootstrapStore((state) => workspaceArchiveAvailable(state.data?.features));
+    const [reviewingGaps, setReviewingGaps] = useState(false);
     return (
         <div className="space-y-4">
-            <WorkspaceSettingsSection scope={GROUP_SETTINGS_SCOPE} adapter={adapter} management={management}
+            {/* Hidden, not removed, while the archive's gaps are read, so an unsaved draft stays. */}
+            <div className={reviewingGaps ? 'hidden' : undefined}><WorkspaceSettingsSection scope={GROUP_SETTINGS_SCOPE} adapter={adapter} management={management}
                 interactionDisabled={interactionDisabled} onBusyChange={onBusyChange} onDirtyChange={onDirtyChange}
-                onAccessChanged={onAccessChanged} onSaved={onSaved} onDeleted={onDeleted} />
+                onAccessChanged={onAccessChanged} onSaved={onSaved} onDeleted={onDeleted} /></div>
             {archiveAvailable && archiveGroupId ? <GroupArchivePanel key={archiveGroupId} groupId={archiveGroupId}
-                disabled={interactionDisabled} onChanged={onSaved} /> : null}
+                disabled={interactionDisabled} onChanged={onSaved} onReviewing={setReviewingGaps} /> : null}
         </div>
     );
 }

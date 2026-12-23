@@ -76,6 +76,7 @@ from functions_settings import (
     is_group_workspace_file_download_enabled,
     is_public_workspace_file_download_enabled,
 )
+from functions_workspace_archive_state import archived_at
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
 from functions_workspace_conversation_usage import workspace_conversation_list_enabled
 from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
@@ -325,6 +326,7 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         },
         "role": role,
         "status": status,
+        "archived_at": archived_at(group),
         "can_manage_workspace": role in ("Owner", "Admin"),
         "sections": sections,
         "native_delegation": {

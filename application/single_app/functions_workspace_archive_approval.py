@@ -32,7 +32,7 @@ from functions_legal_hold import active_hold, legal_hold_enabled, new_legal_hold
 from functions_notifications import create_notification
 from functions_settings import get_settings
 from functions_workspace_archive import (
-    WorkspaceArchiveConflictError, archive_job_is_ready, plan_workspace_archive, public_workspace_archive,
+    WorkspaceArchiveConflictError, archive_job_is_ready, group_state_of, plan_workspace_archive, public_workspace_archive,
 )
 from functions_workspace_archive_state import (
     STATE_ARCHIVED, STATE_ARCHIVING, STATE_GAPS, STATUSES_WITHOUT_CHANGES, UNFINISHED_STATES, USAGE_INDEX_SETTING,
@@ -160,6 +160,7 @@ def start_approved_archive(approval, queue_job):
             group_id=group_id, user_id=requester['user_id'], user_email=requester['email'],
             reason=hold['reason'], case_number=hold['case_number'],
         )
+    plan['group_state'] = group_state_of(group)
     try:
         job = queue_job(plan, archive_id)
     except Exception:

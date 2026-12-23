@@ -117,6 +117,7 @@ from functions_data_management_search_write_fence import (
     renew_data_management_target_migration_coordinator,
 )
 from functions_workspace_archive_package import WORKSPACE_ARCHIVE_OPERATION
+from functions_workspace_archive_state import UNFINISHED_STATES as ARCHIVE_UNFINISHED_STATES
 from functions_migration_provenance import (
     BLOB_MIGRATION_STATUS_METADATA_KEY,
     COSMOS_MIGRATION_PROVENANCE_FIELD,
@@ -375,6 +376,10 @@ DATA_MANAGEMENT_DEFAULT_SETTINGS = {
 
 class DataManagementSettingsValidationError(ValueError):
     """Raised when Data Management settings fail admin-safe validation."""
+
+
+class DataManagementGroupBeingArchivedError(DataManagementSettingsValidationError):
+    """Raised when a restore or migration would write into a group that is being archived."""
 
 
 class DataManagementCosmosEditorError(ValueError):
@@ -1511,6 +1516,65 @@ def _validate_target_cosmos_container_partition_key(target_container, container_
         )
 
 
+ARCHIVING_GROUPS_RECHECK_SECONDS = 10
+
+
+def _migration_group_ids(migration_plan):
+    """The groups a migration writes to. ``None`` means any group, and an empty list means none."""
+    selection = (migration_plan or {}).get("groups") or {}
+    mode = selection.get("mode") or "none"
+    return None if mode == "all" else list(selection.get("ids") or []) if mode == "selected" else []
+
+
+def _groups_being_archived_guard(settings, group_ids=None):
+    """Return a check that raises while a destination group is being archived.
+
+    A package holds what the group had when it was approved, so nothing may be written into the group
+    until its archive is finished or stopped. ``group_ids`` limits the check to those groups. A restore
+    writes whatever its backup holds, so it is checked against every group.
+
+    An archive can start while a transfer runs, so call the check before each write. It reads the
+    groups again at most every few seconds.
+    """
+    last_checked = None
+
+    def check():
+        nonlocal last_checked
+        if group_ids is not None and not group_ids:
+            return
+        if last_checked is not None and time.monotonic() - last_checked < ARCHIVING_GROUPS_RECHECK_SECONDS:
+            return
+        try:
+            if _safe_text((settings or {}).get("target_cosmos_endpoint")):
+                groups = _get_existing_target_cosmos_database(settings).get_container_client(
+                    getattr(app_config, "cosmos_groups_container_name", "groups")
+                )
+            else:
+                # Files can be restored without a destination database. They then belong to this one.
+                groups = app_config.cosmos_groups_container
+            archiving = list(groups.query_items(
+                query=(
+                    "SELECT c.id, c.name FROM c "
+                    "WHERE ARRAY_CONTAINS(@unfinished, c.lifecycle.archive.state)"
+                ),
+                parameters=[{"name": "@unfinished", "value": list(ARCHIVE_UNFINISHED_STATES)}],
+                enable_cross_partition_query=True,
+            ))
+        except (CosmosResourceNotFoundError, ResourceNotFoundError):
+            archiving = []  # The destination has no groups yet.
+        blocked = [group for group in archiving if group_ids is None or group.get("id") in group_ids]
+        if blocked:
+            names = ", ".join(_safe_text(group.get("name")) or _safe_text(group.get("id")) for group in blocked[:3])
+            more = f" and {len(blocked) - 3} more" if len(blocked) > 3 else ""
+            raise DataManagementGroupBeingArchivedError(
+                f"Being archived at the destination: {names}{more}. "
+                "Nothing can be written there until the archive is finished or stopped."
+            )
+        last_checked = time.monotonic()
+
+    return check
+
+
 def _iter_migration_cosmos_container_definitions(migration_plan):
     """Yield only destination containers that the selected migration can write."""
     for target_type in DATA_MANAGEMENT_MIGRATION_TARGET_TYPE_ORDER:
@@ -2533,6 +2597,7 @@ def _run_data_management_migration_preflight(job, migration_state, settings, mig
         "Validating source and destination migration access",
     )
     _assert_migration_job_lease(job)
+    _groups_being_archived_guard(settings, _migration_group_ids(migration_plan))()
     cosmos_result = _preflight_target_cosmos_migration_access(settings, migration_plan)
     _assert_migration_job_lease(job)
     search_result = _preflight_target_ai_search_migration_access(settings, migration_plan)
@@ -3661,6 +3726,9 @@ def _copy_cosmos_records_to_target(
     )
     parallel_operations = _get_migration_parallel_operations(settings)
     retry_count = _get_migration_retry_count(settings)
+    refuse_groups_being_archived = _groups_being_archived_guard(
+        settings, _migration_group_ids({target_type: selection}),
+    )
     for container_definition in data_management_migration_cosmos_containers(target_type):
         if container_definition.get("documents") and not selection.get("include_documents"):
             continue
@@ -3875,6 +3943,7 @@ def _copy_cosmos_records_to_target(
 
                     if not pending_writes:
                         _assert_migration_job_lease(job)
+                        refuse_groups_being_archived()
                     pending_writes.append((
                         executor.submit(
                             _write_cosmos_migration_record,
@@ -4596,6 +4665,7 @@ def _copy_ai_search_to_target(
         DATA_MANAGEMENT_SEARCH_KEYSET_PAGE_SIZE,
         max(batch_size, batch_size * parallel_operations),
     )
+    refuse_groups_being_archived = _groups_being_archived_guard(settings, _migration_group_ids(migration_plan))
     gate_container = None
     gate_fence = None
     if isinstance(target_search_write_fence, tuple) and len(target_search_write_fence) == 2:
@@ -4736,6 +4806,7 @@ def _copy_ai_search_to_target(
                     f"Source AI Search index '{artifact['index_name']}' contains a document without an ID."
                 )
             _assert_migration_job_lease(job)
+            refuse_groups_being_archived()
             renew_target_search_write_fence()
             target_documents = _get_target_search_documents_by_ids(
                 target_client,
@@ -5461,6 +5532,7 @@ def _copy_source_blobs_to_target(settings, migration_plan, job, migration_state,
             **(previous_result if isinstance(previous_result, dict) else {}),
         }]
 
+    refuse_groups_being_archived = _groups_being_archived_guard(settings, _migration_group_ids(migration_plan))
     target_client = _get_target_enhanced_citations_blob_client(settings)
     resource = start_migration_resource(migration_state, resource_name)
     resource_started_at = resource.get("attempt_started_at") or resource.get("started_at")
@@ -5707,6 +5779,7 @@ def _copy_source_blobs_to_target(settings, migration_plan, job, migration_state,
                 )
                 if not pending_copies:
                     _assert_migration_job_lease(job)
+                    refuse_groups_being_archived()
                 pending_reference_keys.add(reference_key)
                 progress_callback = make_transfer_progress_callback(reference_key)
                 pending_copies.append((container_name, reference_key, executor.submit(
@@ -6785,6 +6858,7 @@ def _run_data_management_migration_reconciliation(
     completed_resource = migration_state.get("resources", {}).get(resource_name)
     if is_migration_resource_completed(migration_state, resource_name):
         return completed_resource.get("result") if isinstance(completed_resource, dict) else {}
+    refuse_groups_being_archived = _groups_being_archived_guard(settings, _migration_group_ids(migration_plan))
     start_migration_resource(migration_state, resource_name)
     deletion_plan_id = str(uuid.uuid4())
     append_deletion_candidate, flush_deletion_candidates = (
@@ -7169,6 +7243,7 @@ def _run_data_management_migration_reconciliation(
             def mirror_deletion_heartbeat(message, completed_count=0):
                 nonlocal last_target_search_fence_renewal
                 heartbeat(message, completed_count)
+                refuse_groups_being_archived()
                 if (
                     target_search_write_gate_container is not None and
                     target_search_write_fence is not None and
@@ -8661,6 +8736,28 @@ def _run_data_management_restore_preflight(settings, restore_plan, backup_job, m
     policy = _safe_text(restore_plan.get("restore_policy"), DATA_MANAGEMENT_RESTORE_POLICY_CREATE_ONLY)
     overwrite = policy == DATA_MANAGEMENT_RESTORE_POLICY_OVERWRITE
     failed_resources = list(manifest.get("failed_resource_names") or [])
+
+    try:
+        _groups_being_archived_guard(settings)()
+        checks.append(_build_restore_check(
+            "groups_being_archived",
+            "Groups being archived",
+            "pass",
+            "No group at the destination is being archived.",
+        ))
+    except Exception as exc:
+        message = (
+            str(exc) if isinstance(exc, DataManagementGroupBeingArchivedError)
+            else "Whether a group is being archived could not be checked."
+        )
+        blockers.append(message)
+        checks.append(_build_restore_check(
+            "groups_being_archived",
+            "Groups being archived",
+            "block",
+            message,
+            {"error_type": type(exc).__name__},
+        ))
 
     if failed_resources:
         blockers.append("Backup has failed resources that must be retried before restore.")
@@ -12249,6 +12346,14 @@ def review_data_management_migration(settings=None, migration_plan=None):
             normalized_plan,
         ),
         "Source reads, destination writes, and partition keys are ready.",
+    ))
+
+    checks.append(_migration_review_check(
+        "groups_being_archived",
+        "Groups being archived",
+        "scope",
+        _groups_being_archived_guard(normalized_settings, _migration_group_ids(normalized_plan)),
+        "No selected group is being archived at the destination.",
     ))
 
     def inspect_destination_coordination():
@@ -17888,6 +17993,7 @@ def _execute_restore_cosmos_resources(job, state, settings, restore_plan, contai
             "warning": "Cosmos DB restore is disabled for this job.",
         }]
     target_database = _get_target_cosmos_database(settings)
+    refuse_groups_being_archived = _groups_being_archived_guard(settings)
     artifacts = []
     overwrite = _restore_policy_allows_overwrite(restore_plan)
     grouped_entries = _group_restore_entries_by_resource(restore_plan["source_backup_id"], "cosmos")
@@ -17930,6 +18036,7 @@ def _execute_restore_cosmos_resources(job, state, settings, restore_plan, contai
                 lambda document, artifact=artifact: _restore_cosmos_source_identity(document, artifact),
             ):
                 _assert_restore_job_lease(job)
+                refuse_groups_being_archived()
                 result["processed_count"] += 1
                 result["bytes"] += len(json.dumps(record, default=_json_default).encode("utf-8"))
                 if is_live_m365_authorization(record):
@@ -18004,7 +18111,10 @@ def _execute_restore_cosmos_resources(job, state, settings, restore_plan, contai
                 result,
                 f"Completed Cosmos restore for {target_container_name}",
             )
-        except (DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError):
+        except (
+            DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError,
+            DataManagementGroupBeingArchivedError,
+        ):
             raise
         except Exception as exc:
             result["status"] = "warning"
@@ -18031,6 +18141,7 @@ def _execute_restore_search_resources(job, state, settings, restore_plan, contai
             "status": "skipped",
             "warning": "AI Search restore is disabled for this job.",
         }]
+    refuse_groups_being_archived = _groups_being_archived_guard(settings)
     artifacts = []
     overwrite = _restore_policy_allows_overwrite(restore_plan)
     grouped_entries = _group_restore_entries_by_resource(restore_plan["source_backup_id"], "ai_search")
@@ -18113,6 +18224,7 @@ def _execute_restore_search_resources(job, state, settings, restore_plan, contai
                 lambda document, artifact=artifact: _restore_search_source_identity(document, artifact),
             ):
                 _assert_restore_job_lease(job)
+                refuse_groups_being_archived()
                 result["processed_count"] += 1
                 result["bytes"] += len(json.dumps(record, default=_json_default).encode("utf-8"))
                 batch.append(record)
@@ -18129,7 +18241,10 @@ def _execute_restore_search_resources(job, state, settings, restore_plan, contai
                 result,
                 f"Completed AI Search restore for {artifact['index_name']}",
             )
-        except (DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError):
+        except (
+            DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError,
+            DataManagementGroupBeingArchivedError,
+        ):
             raise
         except Exception as exc:
             result["status"] = "warning"
@@ -18170,6 +18285,7 @@ def _execute_restore_source_blob_resources(job, state, settings, restore_plan, c
             "warning": "Source blob restore is disabled for this job.",
         }]
     target_service = _get_target_enhanced_citations_blob_client(settings)
+    refuse_groups_being_archived = _groups_being_archived_guard(settings)
     artifacts = []
     overwrite = _restore_policy_allows_overwrite(restore_plan)
     grouped_entries = _group_restore_entries_by_resource(restore_plan["source_backup_id"], "source_blobs")
@@ -18211,6 +18327,7 @@ def _execute_restore_source_blob_resources(job, state, settings, restore_plan, c
                     continue
                 seen_artifacts.add(artifact_path)
                 _assert_restore_job_lease(job)
+                refuse_groups_being_archived()
                 result["processed_count"] += 1
                 transfer_format = _safe_text(entry.get("transfer_format"), DATA_MANAGEMENT_BLOB_BACKUP_RAW_FORMAT)
                 blob_name = _restore_blob_name_from_artifact_path(
@@ -18272,7 +18389,10 @@ def _execute_restore_source_blob_resources(job, state, settings, restore_plan, c
                 result,
                 f"Completed source blob restore for {container_name}",
             )
-        except (DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError):
+        except (
+            DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError,
+            DataManagementGroupBeingArchivedError,
+        ):
             raise
         except Exception as exc:
             result["status"] = "warning"
@@ -18353,6 +18473,7 @@ def execute_restore_job(job, settings):
         "completed_at": _now_iso(),
     }
     if not preflight.get("ready"):
+        _groups_being_archived_guard(settings)()
         raise DataManagementSettingsValidationError("Restore preflight has blockers.")
 
     total_steps = 5

@@ -17,6 +17,15 @@ export interface ArchiveGap {
     kind: string;
     id: string;
     reason: string;
+    /** Only a document has these. */
+    file_name?: string | null;
+    version?: number | null;
+}
+
+export interface ArchiveGapReason {
+    kind: string;
+    reason: string;
+    count: number;
 }
 
 export interface ArchivePackage {
@@ -29,6 +38,8 @@ export interface ArchivePackage {
     completeness?: string | null;
     gaps?: ArchiveGap[];
     gap_count?: number;
+    /** How many gaps there are for each reason. `gaps` holds only the first ones. */
+    gap_reasons?: ArchiveGapReason[];
     item_counts?: Record<string, Record<string, number>>;
     file_count?: number | null;
     reason?: string;
@@ -99,7 +110,7 @@ export const ARCHIVE_APPROVAL_TEXT = 'The group becomes read-only, and everythin
 
 const HOLD_PLAN_TEXT: Record<HoldPlan, string> = {
     already_placed: 'The group is on legal hold already.',
-    will_be_placed: 'The group is placed on legal hold when it is approved.',
+    will_be_placed: 'The group is placed on legal hold when it is approved. Releasing it needs its own request and a second person.',
     turned_off: 'Legal hold is turned off, so no hold is placed.',
 };
 
@@ -107,29 +118,106 @@ export function holdPlanText(plan: unknown): string {
     return HOLD_PLAN_TEXT[plan as HoldPlan] ?? '';
 }
 
-const GAP_TEXT: Record<string, string> = {
-    changed_while_archiving: 'It changed after the archive started. The package has the changed copy.',
-    conversation_missing: 'The conversation could not be found.',
-    group_missing: 'The group could not be found.',
-    original_changed_by_screening_review: 'The file was changed in a content review.',
-    original_differs_from_recorded_hash: 'The file differs from the one that was uploaded.',
-    original_held_by_screening: 'The file is waiting for a content review.',
-    original_location_missing: 'The record does not say where the file is.',
-    original_missing: 'The file could not be found.',
-    original_not_stored_yet: 'The document was still being processed.',
-    original_replaced_by_another_version: 'Another version replaced the file.',
-    original_shared_with_another_version: 'Two versions share one file, so whose it is could not be confirmed.',
-    record_missing: 'The document\'s record could not be found.',
-    source_conversation_missing: 'The conversation this one was made from could not be found.',
-    usage_record_missing: 'The record of how the documents were used could not be found.',
-    workflow_run_missing: 'The workflow run could not be found.',
-};
+const plural = (count: number, one: string, many: string) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-export function gapText(reason: string): string {
-    return GAP_TEXT[reason] ?? 'It could not be copied in full.';
+interface GapReasonText {
+    title: (count: number) => string;
+    detail: string;
 }
 
-/** What one kind of item is called in the list of gaps. */
-export function gapKind(kind: string): string {
-    return kind === 'documents' ? 'Document' : kind === 'conversations' ? 'Conversation' : 'Group';
+const RECORD_ONLY = 'The package has the record of each document, but not the file.';
+const FILE_DIFFERS = 'The package has the file as it is stored now.';
+
+/** Every reason the server gives for a gap, and what the package has instead. */
+const GAP_REASONS: Record<string, GapReasonText> = {
+    changed_while_archiving: {
+        title: (count) => plural(count, 'part changed after the archive started', 'parts changed after the archive started'),
+        detail: 'The package has the changed copy, which is not what was approved.',
+    },
+    conversation_missing: {
+        title: (count) => plural(count, 'conversation could not be found', 'conversations could not be found'),
+        detail: 'The package only has the record that this group\'s documents were used.',
+    },
+    group_missing: {
+        title: () => 'The group\'s own record could not be found',
+        detail: 'The package does not have the group\'s details or members.',
+    },
+    original_changed_by_screening_review: {
+        title: (count) => plural(count, 'file was changed in a content review', 'files were changed in a content review'),
+        detail: FILE_DIFFERS,
+    },
+    original_differs_from_recorded_hash: {
+        title: (count) => plural(count, 'file differs from the one that was uploaded', 'files differ from the ones that were uploaded'),
+        detail: FILE_DIFFERS,
+    },
+    original_held_by_screening: {
+        title: (count) => plural(count, 'file is waiting for a content review', 'files are waiting for a content review'),
+        detail: RECORD_ONLY,
+    },
+    original_location_missing: {
+        title: (count) => plural(count, 'document does not say where its file is', 'documents do not say where their files are'),
+        detail: RECORD_ONLY,
+    },
+    original_missing: {
+        title: (count) => plural(count, 'file could not be found', 'files could not be found'),
+        detail: RECORD_ONLY,
+    },
+    original_not_stored_yet: {
+        title: (count) => plural(count, 'document was still being processed', 'documents were still being processed'),
+        detail: RECORD_ONLY,
+    },
+    original_replaced_by_another_version: {
+        title: (count) => plural(count, 'file was replaced by another version', 'files were replaced by another version'),
+        detail: RECORD_ONLY,
+    },
+    original_shared_with_another_version: {
+        title: (count) => plural(count, 'document shares its file with another version', 'documents share a file with another version'),
+        detail: `Whose file it is could not be confirmed. ${RECORD_ONLY}`,
+    },
+    record_missing: {
+        title: (count) => plural(count, 'document could not be found', 'documents could not be found'),
+        detail: 'The package has neither the record nor the file.',
+    },
+    source_conversation_missing: {
+        title: (count) => plural(count, 'conversation is missing the one it was made from', 'conversations are missing the ones they were made from'),
+        detail: 'The package has the conversation itself.',
+    },
+    usage_record_missing: {
+        title: (count) => plural(count, 'conversation has no record of the documents it used', 'conversations have no record of the documents they used'),
+        detail: 'The package does not have the conversation.',
+    },
+    workflow_run_missing: {
+        title: (count) => plural(count, 'workflow run could not be found', 'workflow runs could not be found'),
+        detail: 'The package only has the record that this group\'s documents were used.',
+    },
+};
+
+export function gapReasonText(reason: string): GapReasonText {
+    return GAP_REASONS[reason] ?? {
+        title: (count) => plural(count, 'item could not be copied in full', 'items could not be copied in full'),
+        detail: 'The package lists each one.',
+    };
+}
+
+const GAP_KINDS: Record<string, string> = {
+    agent_memory: 'Agent memory', conversations: 'Conversation', documents: 'Document', prompts: 'Prompts', workspace: 'Group',
+};
+
+/** How one gap is named. A conversation has no title here, because its title belongs to its people. */
+export function gapName(gap: ArchiveGap): string {
+    if (gap.kind === 'prompts' || gap.kind === 'agent_memory' || gap.kind === 'workspace') return GAP_KINDS[gap.kind];
+    if (gap.file_name) return gap.version ? `${gap.file_name}, version ${gap.version}` : gap.file_name;
+    return `${GAP_KINDS[gap.kind] ?? 'Item'} ${gap.id}`;
+}
+
+/** What members read about an archived group. It says only what they can do there. */
+export function archivedGroupText({ can_view: view, can_download: download, can_chat: chat }: {
+    can_view: boolean; can_download: boolean; can_chat: boolean;
+}): string {
+    const can = [view ? (download ? 'read and download its documents' : 'read its documents') : '', chat ? 'use them in chat' : '']
+        .filter(Boolean).join(' and ');
+    return [
+        can ? `You can ${can}.` : '', 'Nothing can be added, changed or deleted.',
+        chat ? 'New conversations are not part of the archive.' : '',
+    ].filter(Boolean).join(' ');
 }
