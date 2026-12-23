@@ -75,7 +75,7 @@ export function MapAssistPanel({ mapId, access, snapshot, subject, onClearSubjec
             conversationId={conversationId}
             inputId={inputId}
             label={canWrite ? 'Ask about the map, or describe a change' : 'Ask about the map'}
-            labelClassName="mb-1 block text-xs font-medium text-text-2"
+            labelClassName="block px-3 pt-2 text-xs font-medium text-text-2"
             logLabel="Ask AI about this map"
             assistantName="AI"
             emptyState={canWrite
