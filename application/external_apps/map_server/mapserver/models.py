@@ -72,6 +72,13 @@ class RemoveLayerRequest(_Request):
     reason: str = Field(max_length=10000)
 
 
+class ApplyOperationsRequest(_Request):
+    # map_operations.py checks the list itself, operation by operation.
+    operations: List[Any]
+    note: str = Field(default="", max_length=10000)
+    origin: Literal["", "ask_ai"] = ""
+
+
 # --- Lookups. These limits hold whatever SimpleChat sends. ---
 
 Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]

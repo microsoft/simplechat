@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.383)**
+
+#### New Features
+
+*   **The Shared Map Server Can Apply Several Changes as One**
+    *   The map server accepts a list of typed changes, such as adding a place, moving it, hiding an imagery layer or starting a phase, and applies them as one version of the map with one entry in its change log. If any of them can't be done, none is, and the answer says what is wrong with each.
+    *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
+    *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
+    *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
 ### **(v1.0.368)**
 
 #### New Features

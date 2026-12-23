@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterator, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import quote
 
 import requests
@@ -36,6 +36,7 @@ from functions_collaboration import (
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
 from map_layer_contract import LAYER_ID_PATTERN, LayerContractError, normalize_layer, normalize_layer_changes
+from map_operations import normalize_operations
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 
 
@@ -50,6 +51,8 @@ VIA_SYSTEM = "system"
 # The first map server that knows ``via``, archives a map and can list every map. An older one refuses
 # an actor field it doesn't know, so anything but the conversation path is held back from it.
 ARTIFACT_SERVER_VERSION = (0, 3, 0)
+# The first map server that applies a list of operations as one change.
+OPERATIONS_SERVER_VERSION = (0, 5, 0)
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
@@ -71,11 +74,13 @@ TILESET_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 class SharedMapError(Exception):
     """A shared map call failed. ``message`` is safe to show to people and to the model."""
 
-    def __init__(self, status: int, code: str, message: str):
+    def __init__(self, status: int, code: str, message: str, findings: Optional[List[Dict[str, Any]]] = None):
         super().__init__(message)
         self.status = status
         self.code = code
         self.message = message
+        # Why each refused operation was refused (map_operations.finding). Empty for every other failure.
+        self.findings = findings or []
 
 
 def get_shared_map_server_config(settings: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, str]]:
@@ -253,7 +258,7 @@ class _ServerVersions:
         return known[0] if known and known[1] > time.time() else None
 
     def put(self, base_url: str, version: Tuple[int, ...]) -> None:
-        keep = SERVER_VERSION_CACHE_SECONDS if version >= ARTIFACT_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= OPERATIONS_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
         with self._lock:
             self._versions[base_url] = (version, time.time() + keep)
 
@@ -360,7 +365,8 @@ class MapServerClient:
             return SharedMapError(502, code, "The shared map server couldn't complete the request. Try again.")
         # The map server writes its 4xx messages for people, and never includes stored data or exception text.
         message = str((body or {}).get("message") or "The shared map server refused the request.")[:500]
-        return SharedMapError(status, code, message)
+        findings = (body or {}).get("details") if code == "operations_refused" else None
+        return SharedMapError(status, code, message, findings)
 
     def request(
         self,
@@ -371,12 +377,16 @@ class MapServerClient:
         write: bool = False,
         body: Optional[Dict[str, Any]] = None,
         params: Optional[Dict[str, Any]] = None,
+        if_match: str = "",
     ) -> Dict[str, Any]:
+        headers = self._headers(actor, write=write)
+        if if_match:
+            headers["If-Match"] = if_match
         try:
             response = self._session.request(
                 method,
                 self._url(path),
-                headers=self._headers(actor, write=write),
+                headers=headers,
                 json=body,
                 params={key: value for key, value in (params or {}).items() if value not in (None, "")},
                 timeout=REQUEST_TIMEOUT_SECONDS,
@@ -450,6 +460,27 @@ class MapServerClient:
         return self.request(
             "POST", f"/v1/maps/{self._map(map_id)}/features/{self._feature(feature_id)}:retract", actor,
             write=True, body=body,
+        )
+
+    def apply_operations(
+        self, actor: MapActor, map_id: str, operations: List[Dict[str, Any]], *,
+        note: str = "", origin: str = "", if_match: str = "",
+    ) -> Dict[str, Any]:
+        """Apply typed operations as one version of the map, or none of them.
+
+        A refusal is a SharedMapError with code ``operations_refused`` and a finding for each operation at fault,
+        whether it was refused here, before anything is sent, or by the map server.
+        """
+        checked, findings = normalize_operations(operations)
+        if findings:
+            raise SharedMapError(422, "operations_refused", "Nothing was changed, because some of it can't be done.", findings)
+        if self.server_version() < OPERATIONS_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated", "This map can't be changed here until an admin updates the shared map server.",
+            )
+        return self.request(
+            "POST", f"/v1/maps/{self._map(map_id)}:apply", actor, write=True, if_match=if_match,
+            body={"operations": checked, "note": note, "origin": origin},
         )
 
     # Imagery layers need map server 0.4.0. The layer is checked here as well, so one that breaks the contract is

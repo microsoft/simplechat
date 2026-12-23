@@ -178,8 +178,8 @@ never cross partitions. Items carry a `type` discriminator and a `schema_version
   of an earlier version.
 - `layer` and `layer_rev`: an imagery layer and its earlier states, kept the way features are. The map also carries
   `layer_seq`, `layer_count` and `basemap_history`, the basemap at each version it changed.
-- `change`: one log entry, with `version`, action, phase, actor, origin (conversation, message, run), the IDs it
-  added, updated or retracted, and up to five labels.
+- `change`: one log entry, with `version`, action, phase, actor (with its conversation, message and run), the IDs it
+  added, updated or retracted, and up to five labels. `origin` is `ask_ai` for a list of operations a person asked for.
 
 Features are separate items, not embedded in the map document, so a large map never nears the 2 MB item limit and each
 feature updates on its own. At about 2 KB a feature, a map with 10,000 features and its log is well under the 20 GB
@@ -259,13 +259,14 @@ These are checked on the server:
 | `GET /v1/maps?scope=` | List maps for a scope, read from `map_links`. |
 | `GET /v1/maps/{id}` | Map, phases, counts and current version. |
 | `PATCH /v1/maps/{id}` | Title, description or basemap, with `If-Match`. |
+| `POST /v1/maps/{id}:apply` | Apply a list of typed operations as one version, or none of them, with a finding for each problem. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md). |
 | `POST /v1/maps/{id}:archive` | Stop the map. Later writes answer 409 `map_archived`; reads still work. Safe to repeat. |
 | `GET /v1/maps:all` | Every map's id, owner and version, for a `system` actor only. Paged. |
 | `POST /v1/maps/{id}/links`, `DELETE /v1/maps/{id}/links/{conversation_id}` | Link or unlink a conversation. |
 | `POST /v1/maps/{id}/phases` | Start a phase and make it current. |
 | `PATCH /v1/maps/{id}/phases/{phase_id}` | Rename a phase or change its description or color. A phase closes when the next one starts. |
 | `POST /v1/maps/{id}/features:batch` | Add features to a phase, with a duplicate rule. Returns the new version and what changed. |
-| `PATCH /v1/maps/{id}/features/{feature_id}` | Update a feature, with `If-Match`. |
+| `PATCH /v1/maps/{id}/features/{feature_id}` | Update a feature, with an optional `expected_revision`. |
 | `POST /v1/maps/{id}/features/{feature_id}:retract` | Retract a feature with a reason. |
 | `GET /v1/maps/{id}/features` | Features, filtered by phase, category, `since_version`, `as_of_version` or bounding box. Paged. |
 | `POST /v1/maps/{id}/layers`, `GET /v1/maps/{id}/layers` | Add an imagery layer, or list the ones on the map. |
@@ -433,6 +434,12 @@ Built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery lay
 features. The map server never fetches the imagery. SimpleChat doesn't draw layers or offer them to agents yet. The
 contract, the rules and what's still to come are in [Map raster layers](MAP_RASTER_LAYERS.md).
 
+### Typed operations
+
+Built in map server `0.5.0` (SimpleChat **1.0.383**). `POST /v1/maps/{id}:apply` applies a list of operations as one
+version. It is the groundwork for changing a map by describing the change, and nothing in SimpleChat calls it yet. The
+operations and what's still to come are in [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
+
 ## Phase 1 as built
 
 Phase 1 shipped in version **0.261.254**. The map server reports its own version, starting at `0.1.0`.
@@ -445,7 +452,9 @@ All under `application/external_apps/map_server/` (moved there in 1.0.75):
 |---|---|
 | `mapserver/app.py` | FastAPI app factory (`create_app`), routes, error handlers, the request guard and the event stream. |
 | `mapserver/auth.py` | Entra token validation (`TokenValidator`) and the actor context (`Actor`, `X-Map-Actor`). |
-| `mapserver/engine.py` | Map operations, access checks, versioned writes and as-of reads. |
+| `mapserver/engine.py` | What each call does, access checks, versioned writes and as-of reads. |
+| `mapserver/draft.py` | The next version of a map while it is put together: the items a write reads and changes, and the batch they become. |
+| `mapserver/map_operations.py` | The typed operations of `:apply` and their checks. The same file is in SimpleChat. |
 | `mapserver/validation.py` | Normalizes features, enforces limits, and keeps photos and source links to safe https URLs. |
 | `mapserver/map_layer_contract.py` | What an imagery layer may hold. The same file is in SimpleChat. |
 | `mapserver/store.py`, `mapserver/cosmos_store.py` | The storage interface, an in-memory store and the Cosmos DB store. |

@@ -8248,9 +8248,9 @@
       "tests": [],
       "evidence_scope": "source-review"
     },
-    "application/external_apps/map_server/mapserver/engine.py::MapEngine._read_feature": {
+    "application/external_apps/map_server/mapserver/draft.py::MapDraft._read": {
       "boundary": {
-        "sha256": "d7c66c529aa496bd3cf876b3a7b5eaff7d91abd2ea78e2c36a059a24d1971918",
+        "sha256": "51c7b8f965ad02c88c31b85bebf0c05456dd1cc91b4dd6a03082d65663d0fbfa",
         "points": [
           {
             "method": "read_item",
@@ -8260,28 +8260,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f997b98cd12bdfeb149fc8064fd244cadfb108fb1a3ccba32ab99906665e76da"
+        "module_sha256": "277a3f86b1c6708ee9d73fccd47702c4bd4ba4520173d2d561bb268ced05be8f"
       },
       "classification": "not-cosmos",
-      "tests": [],
-      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine."
-    },
-    "application/external_apps/map_server/mapserver/engine.py::MapEngine._read_layer": {
-      "boundary": {
-        "sha256": "6529470327c7095f0e19f2948b690081cffd03d3006283f9bf5f26653dec7755",
-        "points": [
-          {
-            "method": "read_item",
-            "receiver": "self._store",
-            "response": "consumed"
-          }
-        ],
-        "queries": [],
-        "batches": [],
-        "module_sha256": "f997b98cd12bdfeb149fc8064fd244cadfb108fb1a3ccba32ab99906665e76da"
-      },
-      "classification": "not-cosmos",
-      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
+      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the draft. Replaces MapEngine._read_feature and _read_layer at 1.0.383.",
       "tests": []
     },
     "application/single_app/app_settings_cache.py::_append_stream_session_event_fallback": {
@@ -26208,10 +26190,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "9cb9b49a90b1a1a8d3882f2d0ca88b370ea8fc3bfac5177bab25ed8127ef45f4"
+        "module_sha256": "9e7483389e9f798a939c5e79e9c1491efdd992743553a0ac1b3bc999e2c9ae82"
       },
       "classification": "sdk-compatible",
-      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
+      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.383: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
       "tests": [
         "functional_tests/test_shared_map_server_integration.py::test_map_scope_follows_the_conversation",
         "functional_tests/test_shared_map_server_integration.py::test_group_members_without_a_writing_role_only_read",
