@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.393)**
+
+#### New Features
+
+*   **GeoTIFF Files Are Read as Map Data**
+    *   A TIFF that carries map coordinates is indexed in a workspace by its coordinate system, extent, resolution, bands and data type, so it can be found by asking for it. The file's bytes decide; a TIFF without map coordinates is a picture, as before.
+    *   Only the header is read, so memory does not grow with the file. A GeoTIFF may be up to 5000 MB in a workspace and is no longer held to the 64 MB picture limit. A TIFF attached to a chat keeps the picture limit.
+    *   Text extraction and vision analysis are skipped for a GeoTIFF. One over 64 MB has no preview yet; that and map display come later.
+    *   The V2 details pane shows the raster's size, pixel size, bands and extent under **Map data**.
+    *   Admins can turn it off with **Read GeoTIFF Files as Map Data**, or lower **GeoTIFF Limit (MB)**, under Document Extraction.
+    *   New dependencies: `rasterio` 1.5.2 and `affine` 3.0.1. The container image grows by about 119 MB.
+    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `functions_upload_limits.py`, `functions_settings.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_support.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
 ### **(v1.0.387)**
 
 #### New Features

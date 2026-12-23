@@ -262,11 +262,16 @@ again on the server, with a message that gives the limit and the reason.
 | File types | Default | When to change it |
 | --- | --- | --- |
 | Office files, and PDFs when Enhanced Citations is off | 500 MB | Set 4 if Document Intelligence is on the free F0 tier. With Enhanced Citations on, a larger PDF is split into parts and only the general limit applies to it. |
-| Pictures, TIFF included | 64 MB | Raise it to read larger pictures for text only. Previews and image analysis still stop at 64 MB. |
+| Pictures, and TIFF files without map coordinates | 64 MB | Raise it to read larger pictures for text only. Previews and image analysis still stop at 64 MB. |
+| GeoTIFF in a workspace | 5000 MB | Lower it if the temporary disk is small. Memory does not grow with the file. |
 | CSV and Excel | 250 MB | Raise it only on a host with memory to spare. A CSV takes about three times its size in memory; an Excel file takes about 16 to 18 times its size and much longer to load. |
 | Audio | 300 MB | Up to 500 MB, the limit of fast transcription. |
 | Video | 2000 MB | Lower it to limit Video Indexer use. 2000 is the most Video Indexer accepts from an upload. |
 | OneNote | 128 MB | Not adjustable. |
+
+**Read GeoTIFF Files as Map Data** is on by default. A TIFF that carries map coordinates is indexed by
+where it is, its resolution and its bands, and text extraction is skipped for it. With the setting off,
+every TIFF is a picture. See [GeoTIFF support](../explanation/features/GEOTIFF_SUPPORT.md).
 
 Before you raise the general limit on an existing deployment, check:
 

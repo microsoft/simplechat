@@ -353,6 +353,8 @@ def register_enhanced_citations_routes(bp):
             # Serve the image content directly
             return serve_enhanced_citation_content(raw_doc)
 
+        except ImageFormatError as exc:
+            return jsonify({"error": exc.public_message, "error_code": exc.code}), exc.status_code
         except Exception as e:
             log_route_exception('get_enhanced_citation_image', e)
             return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500

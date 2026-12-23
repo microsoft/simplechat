@@ -123,7 +123,7 @@ export function chatUploadValidationError(
     if (!CHAT_UPLOAD_ACCEPT.split(',').includes(extension)) {
         return 'This file type is not supported for chat uploads.';
     }
-    return uploadSizeRefusal(file, bootstrap);
+    return uploadSizeRefusal(file, bootstrap, 'chat');
 }
 
 export async function ensureChatUploadFileReadable(file: File): Promise<void> {

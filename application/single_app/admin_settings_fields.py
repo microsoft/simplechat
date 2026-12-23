@@ -4518,6 +4518,33 @@ ADMIN_SETTINGS_FIELDS = {
             "suffix": " MB",
         },
         {
+            "key": "enable_geotiff_processing",
+            "type": "switch",
+            "label": "Read GeoTIFF Files as Map Data",
+            "help": (
+                "A TIFF that carries map coordinates is indexed by where it is, its resolution and "
+                "its bands, in place of text extraction. Other TIFF files stay pictures. With this "
+                "off, every TIFF is a picture."
+            ),
+            "default": True,
+        },
+        {
+            "key": "upload_limit_raster_mb",
+            "type": "number",
+            "label": "GeoTIFF Limit (MB)",
+            "help": (
+                "Refuses larger GeoTIFF files in a workspace. Only the header is read, so memory "
+                "does not grow with the file, but each upload needs about twice its size in "
+                "temporary disk. A TIFF without map coordinates, and any TIFF attached to a chat, "
+                "has the picture limit."
+            ),
+            "default": 5000,
+            "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_geotiff_processing", "equals": True},
+        },
+        {
             "key": "upload_limit_audio_mb",
             "type": "number",
             "label": "Audio Limit (MB)",

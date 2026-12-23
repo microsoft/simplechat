@@ -128,6 +128,11 @@ def open_feature_store(document_id, user_id, *, conversation_id=None):
         )
     if not document.get("geo_source_format"):
         raise _unavailable(f"{file_name or 'This document'} is not a map file.")
+    if document["geo_source_format"] == "GeoTIFF":
+        raise _unavailable(
+            f"{file_name} is a raster: a grid of values, with no features to list or count. "
+            "Its extent, resolution and bands are in the document's text."
+        )
     features_path, index_path = document.get("geo_features_blob_path"), document.get("geo_features_index_path")
     if not features_path or not index_path:
         raise _unavailable(

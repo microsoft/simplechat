@@ -154,7 +154,8 @@ for the enabled extraction paths and their dependencies.
 **Images** (with OCR):
 - `.jpg, .jpeg` - JPEG images
 - `.png` - PNG images
-- `.bmp, .tiff, .tif` - Other image formats
+- `.bmp, .tiff, .tif` - Other image formats. A TIFF with map coordinates is read as
+  [map data](../explanation/features/GEOTIFF_SUPPORT.md) in a workspace
 - `.heif` - High efficiency image format
 
 **Multimedia** (requires additional configuration):

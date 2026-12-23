@@ -384,6 +384,7 @@ def test_access_is_checked_for_every_read(queries, opened):
 @pytest.mark.parametrize("scope, changes, message", [
     ("chat", {}, "Upload it to a workspace"),
     ("personal", {"geo_source_format": None, "file_name": "notes.docx"}, "notes.docx is not a map file"),
+    ("personal", {"geo_source_format": "GeoTIFF", "file_name": "dem.tif"}, "dem.tif is a raster"),
     ("personal", {"document_kind": "artifact", "title": "Field survey", "geo_source_format": None}, "Field survey is something a conversation made"),
     ("group", {"geo_features_blob_path": None}, "Enhanced Citations"),
     ("public", {"geo_features_index_path": "missing"}, "missing. Upload the file again"),
