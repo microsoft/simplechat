@@ -898,6 +898,8 @@ def plugin_function_logger(plugin_name: str):
         # Only skip the first positional argument when the wrapped callable
         # explicitly declares a conventional instance/class receiver.
         skip_first_positional_arg = False
+        # The names of the parameters a positional argument can fill, in order.
+        positional_names = []
         try:
             signature = inspect.signature(unwrapped_func)
             parameters = list(signature.parameters.values())
@@ -911,6 +913,10 @@ def plugin_function_logger(plugin_name: str):
                     and first_parameter.name in {"self", "cls"}
                 ):
                     skip_first_positional_arg = True
+            positional_names = [
+                parameter.name for parameter in parameters[1 if skip_first_positional_arg else 0:]
+                if parameter.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
         except (TypeError, ValueError):
             # Keep all args if the callable cannot be introspected.
             skip_first_positional_arg = False
@@ -918,10 +924,20 @@ def plugin_function_logger(plugin_name: str):
         is_async_callable = inspect.iscoroutinefunction(unwrapped_func)
         
         def _build_parameters(args, kwargs):
+            """The call's arguments by the function's own parameter names, however they were given.
+
+            A record names its arguments the same way for a call through the kernel and for one a
+            plugin makes of its own function (from 1.0.425). Before, a positional argument was
+            ``arg_0``, so the record of an MCP tool's own function did not say which tool it ran.
+            Only what no parameter names keeps its position.
+            """
             parameters = {}
             if args:
                 positional_args = args[1:] if skip_first_positional_arg else args
-                parameters.update({f"arg_{i}": arg for i, arg in enumerate(positional_args)})
+                parameters.update({
+                    positional_names[i] if i < len(positional_names) else f"arg_{i}": arg
+                    for i, arg in enumerate(positional_args)
+                })
             parameters.update(kwargs)
             return parameters
 

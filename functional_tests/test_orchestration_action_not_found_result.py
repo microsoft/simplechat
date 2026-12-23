@@ -84,7 +84,7 @@ def turn(modules, monkeypatch):  # noqa: F811
 
     state = SimpleNamespace(
         case=case, replies=[], requests=[], compose_calls=[], manifest=None, calls=1, operations=["countReports"],
-        arguments=None,
+        arguments=None, create_plugin=factory.OpenApiPluginFactory.create_from_config, in_kwargs=True,
         specification=deepcopy(case["specification"]),
     )
 
@@ -99,7 +99,7 @@ def turn(modules, monkeypatch):  # noqa: F811
             self.kernel, self.plugin_instances = kernel, []
 
         def load_plugin_from_manifest(self, manifest, user_id):
-            plugin = factory.OpenApiPluginFactory.create_from_config(manifest)
+            plugin = state.create_plugin(manifest)
             self.plugin_instances.append(plugin)
             self.kernel.add_plugin(plugin.get_kernel_plugin("reports"))
             return True
@@ -128,9 +128,9 @@ def turn(modules, monkeypatch):  # noqa: F811
         if made < state.calls:
             return [ChatMessageContent(role=AuthorRole.ASSISTANT, items=[FunctionCallContent(
                 id=f"call-{made}", name=f"reports-{state.operations[made % len(state.operations)]}",
-                arguments=json.dumps({"kwargs": (
+                arguments=json.dumps((lambda given: {"kwargs": given} if state.in_kwargs else given)(
                     state.arguments[made] if state.arguments else {"search": SEARCH, "count": "year"}
-                )}),
+                )),
             )])]
         return [ChatMessageContent(role=AuthorRole.ASSISTANT, content="The lookup is finished.")]
 

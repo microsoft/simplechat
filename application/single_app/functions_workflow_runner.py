@@ -13246,6 +13246,9 @@ def _execute_workflow_task_sequence(
                             consumed_inputs=consumed_inputs,
                         ),
                     )
+                    if 'absence_reports' not in checked_envelope:
+                        # The check rewrote the answer: its chat run's finding was about the text before.
+                        envelope.pop('absence_reports', None)
                     envelope.update(checked_envelope)
                 validation = validate_workflow_task_output(envelope, task.get('output_contract'))
                 completeness = envelope.get('task_completeness') or {}

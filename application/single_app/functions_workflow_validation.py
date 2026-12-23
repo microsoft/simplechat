@@ -8,7 +8,7 @@ from jsonschema import Draft202012Validator
 
 from functions_call_outcomes import (
     CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, answer_input, call_request_record, called_operation,
-    is_refused_result, made_good, request_coverage, result_object, returned_count,
+    is_refused_result, made_good, refused_operation_name, request_coverage, result_object, returned_count,
 )
 from functions_workflow_definitions import normalize_workflow_output_contract, workflow_output_kind_matches
 
@@ -125,6 +125,7 @@ def workflow_answer_inputs(result):
                if outcome == CALL_RETURNED else {
                    "error_type": value.get("error_type"), "status_code": value.get("status_code"),
                    "refused": is_refused_result(value),
+                   "name_refused": refused_operation_name(citation.get("function_name"), value),
                    # Known to have only read when the service answered "not there", or by its method.
                    "reads_only": outcome == CALL_NOT_FOUND or value.get("method") in ("GET", "HEAD"),
                }),
@@ -181,6 +182,7 @@ def failed_workflow_tool_citation_count(citations):
             "called": called and (plugin_name, tool_name, *called),
             "outcome": outcome,
             "refused": failed_call and is_refused_result(result),
+            "name_refused": failed_call and refused_operation_name(function_name, result),
             "error_type": result_object(result).get("error_type") if failed_call else None,
         })
     failed = {
@@ -267,7 +269,10 @@ def validate_workflow_task_output(envelope, contract=None):
     elif coverage_state == "pending":
         incomplete.append("producer_pending")
     agent_citations = ((envelope.get("provenance") or {}).get("citations") or {}).get("agent_citations") or []
-    failed_tool_calls = failed_workflow_tool_citation_count(agent_citations)
+    # The saved references hold no call's result, so they cannot say that a refused call was
+    # corrected. A succeeded producer was already judged on the whole records, when its result was
+    # built (``functions_workflow_results._execution_state``), and had no failed call left.
+    failed_tool_calls = 0 if producer_state == "succeeded" else failed_workflow_tool_citation_count(agent_citations)
     if failed_tool_calls:
         reasons.append("tool_invocation_failed")
         counts["failed_tool_calls"] = failed_tool_calls

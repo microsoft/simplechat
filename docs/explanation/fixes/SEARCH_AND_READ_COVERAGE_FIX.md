@@ -89,6 +89,19 @@ their action, so for them it is also the operation or tool the call names (`call
 it was written. Before, a refused write through one of them was made good by any later call through
 it, also a read of something else, and the step completed with the write not done.
 
+A call can also be refused for the name itself: the action has no such tool, or may not run it. The
+refusal says so in its own `argument` (`refused_operation_name`). That call ran no operation, so the
+corrected request names another one, and a later call through the same function that returned makes
+it good, as before.
+
+The invocation record names each argument by the function's own parameter, whether the call passed it
+by name or by position. An MCP tool's own function passes the tool's name to `call_tool` by position,
+and that record said `arg_0`, so a corrected call was still listed as failed.
+
+A workflow task counts its failed calls once, where each call's result is known: when its result is
+built. The references saved with the result hold no call's result. Counting them again failed a
+task whose refused call had been corrected.
+
 ### What a model reads
 
 The record is part of the step's saved result, and the model that writes the answer and the model
@@ -195,7 +208,7 @@ check was given the tool calls alone, so it never saw that run's searches.
 - The chat run hands its finding to the task (`absence_reports`). The task states it when its own
   check does not: when that check is off, when the task's content is written for a file, or when the
   task was given something else to read. When the task's check rewrote the answer, the finding was
-  about the earlier text and is dropped.
+  about the earlier text and is dropped, also from the result the task had saved before the check.
 - A task's report names the gaps its answer states (`gap_kinds`), as a chat's does with Gather
   Again on. No setting is added, and nothing gathers again in a workflow because of it.
 - A task's failed calls are counted from each call's recorded outcome.
@@ -239,6 +252,9 @@ result, its saved result, its check and the reply.
 fields on a search answered in prose, with its record and without: both ask the person, and neither
 accepts the search's own time or query.
 
+`test_mcp_call_correction_action_step.py` and `test_mcp_call_correction_agent_calls.py` refuse and
+correct calls of the real MCP plugin, in an action step and through the kernel as an agent calls it.
+
 ## Limits
 
 - **The rule is about the answer, not about each statement**, and it is wrong in both directions
@@ -252,6 +268,9 @@ accepts the search's own time or query.
   has no search step, so "No updates were found." is not a finding: there is no record to read.
 - An operation is known by the name the call gives. A refused call corrected under another spelling
   of the same operation is still counted as not done.
+- A refused name does not say what the call would have done. When the only later call through the same
+  function is a read, the refused call counts as made good, and a change it was to make is not named
+  as not done.
 - A chat run's other notes are still part of the reply its workflow task receives.
 - An agent step's record counts every tool call. One that only read the clock counts as returned,
   so the absence rule does not apply to that step.

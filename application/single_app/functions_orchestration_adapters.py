@@ -63,7 +63,7 @@ from functions_appinsights import is_debug_enabled, log_event, workflow_log_cont
 from functions_call_outcomes import (
     CALL_FAILED, CALL_NOT_ASKED, CALL_NOT_FOUND, CALL_RETURNED, NO_SOURCE_NAMED, NOT_CHECKED, REQUEST_LABELS,
     SEARCHED_NOTHING_RETURNED, call_outcome, call_request_record, coverage_outcome, is_refused_result, made_good,
-    request_coverage, request_record, result_object, returned_count, search_outcome,
+    refused_operation_name, request_coverage, request_record, result_object, returned_count, search_outcome,
 )
 from functions_m365_pending_review import iana_time_zone
 from functions_orchestration_context import (
@@ -3245,6 +3245,7 @@ def _agent_call_records(invocations, seen_before, root_id):
         if outcome != CALL_RETURNED:
             record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
             record['refused'] = is_refused_result(value)
+            record['name_refused'] = refused_operation_name(record['function'], value)
             # Known to have only read when the service answered "not there", or when the plugin
             # stated a method that only reads. An agent's other calls are not known to.
             record['reads_only'] = outcome == CALL_NOT_FOUND or value.get('method') in ('GET', 'HEAD')

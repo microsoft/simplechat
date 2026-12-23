@@ -37,8 +37,8 @@ from functions_action_manifest import (
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_call_outcomes import (
-    REFUSED_REQUEST_ERROR_TYPES, REFUSED_REQUEST_HTTP_STATUSES, call_outcome, made_good, result_object,
-    returned_count,
+    REFUSED_REQUEST_ERROR_TYPES, REFUSED_REQUEST_HTTP_STATUSES, call_outcome, made_good,
+    refused_operation_name, result_object, returned_count,
 )
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
@@ -191,6 +191,7 @@ def _call_record(invocation, outcome, manifest, plugins=()):
                 error.get('code') if isinstance(error, dict) else error
             ) == 'invalid_parameters')
         )
+        record['name_refused'] = refused_operation_name(record['function'], value)
     else:
         record['count'] = returned_count(invocation.result.value if invocation.result is not None else None)
     record['can_write'] = not _call_only_reads(value, record['function'], manifest, plugins, arguments)

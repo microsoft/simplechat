@@ -205,6 +205,24 @@ def test_final_run_includes_all_task_outcomes_not_only_last_success():
     assert workflow_run_outcome(tasks) == {"status": "invalid", "success": False}
 
 
+@pytest.mark.parametrize("corrected, status, eligible", [(True, "succeeded", True), (False, "failed", False)])
+def test_a_refused_call_that_was_corrected_is_counted_once_where_its_result_is_known(corrected, status, eligible):
+    """The saved references hold no result, so counted again there the corrected call still failed the task."""
+    refused = {"success": False, "outcome": "failed", "error_type": "invalid_argument", "argument": "limit"}
+    calls = [
+        {"plugin_name": "Reports", "function_name": "update", "function_arguments": {"limit": "ten"},
+         "success": False, "outcome": "failed", "function_result": refused},
+        {"plugin_name": "Reports", "function_name": "update" if corrected else "read", "function_arguments": {"limit": 10},
+         "success": True, "outcome": "returned", "function_result": {"rows": [1]}},
+    ]
+    envelope = build_workflow_task_result(
+        {"reply": "Updated.", "agent_citations": calls}, workflow={"id": "wf-1"}, run_id="run-1", task={"id": "task-1"},
+    )
+    report = validate_workflow_task_output(envelope)
+    assert (envelope["execution"]["status"], report["eligible"]) == (status, eligible), report
+    assert ("tool_invocation_failed" in report["reason_codes"]) is not eligible
+
+
 def test_failed_tool_citation_invalidates_task_even_when_model_fabricates_schema_json():
     schema_contract = {
         "kind": "json",

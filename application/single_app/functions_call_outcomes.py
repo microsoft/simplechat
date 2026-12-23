@@ -197,6 +197,19 @@ def called_operation(function, arguments):
     return function, operation.strip()
 
 
+def refused_operation_name(function, value):
+    """Whether a call was refused for the operation it named, so it ran none (from 1.0.425).
+
+    Read from the refusal's own ``argument`` (``functions_argument_refusal``): the name the call
+    gave is not an operation of the action, or is not one it may run.
+    """
+    named = _OPERATION_ARGUMENTS.get(function) if isinstance(function, str) else None
+    value = result_object(value)
+    return (
+        named is not None and value.get('error_type') == 'invalid_argument' and value.get('argument') == named
+    )
+
+
 def made_good(records, position):
     """Whether a later call made good the failed call at ``position`` (from 1.0.329).
 
@@ -207,7 +220,9 @@ def made_good(records, position):
     of the same operation that returned: that is the corrected request. The operation is the
     function, or for one that runs any operation of its action the one it was told to run
     (``called_operation``; from 1.0.425). Before, a refused write was made good by any later call
-    through the same function. A record whose ``arguments`` are not an object states ``called``
+    through the same function. That still holds for a call refused for the operation it named
+    (``name_refused``, see ``refused_operation_name``): it ran none, so its corrected request
+    names another, and the refusal does not say which. A record whose ``arguments`` are not an object states ``called``
     itself. A call whose answer was lost is never made good, because it may have been carried
     out. The action step, an agent step and a saved workflow's task all read this.
     """
@@ -217,14 +232,19 @@ def made_good(records, position):
     record = records[position]
     if record.get('outcome') != CALL_FAILED or record.get('error_type') == OUTCOME_UNKNOWN_ERROR_TYPE:
         return False
-    operation = called(record) if record.get('refused') else None
+    refused = bool(record.get('refused'))
+    ran_none = refused and bool(record.get('name_refused'))
+    operation = called(record) if refused else None
     return any(
         (
             later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND)
             and later.get('function') == record.get('function')
             and later.get('arguments') == record.get('arguments')
         ) or (
-            operation is not None and later.get('outcome') == CALL_RETURNED and called(later) == operation
+            later.get('outcome') == CALL_RETURNED and (
+                later.get('function') == record.get('function') if ran_none
+                else operation is not None and called(later) == operation
+            )
         )
         for later in records[position + 1:]
     )
