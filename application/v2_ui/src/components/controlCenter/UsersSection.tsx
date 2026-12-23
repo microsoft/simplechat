@@ -554,7 +554,10 @@ export function UsersSection() {
                                             <KpiCard label="AI Search storage" value={<span className="text-base">{storageFigure(detail.usage.ai_search_size)}</span>} />
                                             <KpiCard label="Blob storage" value={<span className="text-base">{storageFigure(detail.usage.storage_account_size)}</span>} />
                                         </div>
-                                        <KnowledgeGraphOverview graph={detail.knowledge_graph} />
+                                        <KnowledgeGraphOverview graph={detail.knowledge_graph} onRebuild={async () => {
+                                            await api.post(`/api/admin/control-center/knowledge-graph/personal/${encodeURIComponent(detail.user.id)}/rebuild`, {});
+                                            setDetailReload((value) => value + 1);
+                                        }} />
                                         <p className="text-xs text-text-3">
                                             Metrics refreshed: {displayDate(detail.usage.metrics_calculated_at)}
                                         </p>

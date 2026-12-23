@@ -2,7 +2,7 @@
 # test_knowledge_graph_media_and_schemas.py
 """
 Functional test for images, audio, video and XML schemas in the knowledge graph.
-Version: 1.0.445
+Version: 1.0.452
 Implemented in: 1.0.396
 
 This test ensures that each of these file types goes through the ordinary job, cache, build and

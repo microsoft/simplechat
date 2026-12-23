@@ -45,6 +45,7 @@ def group_row():
 class GroupsFixture(UsersFixture):
     def __init__(self, page):
         self.group = group_row()
+        self.graph = graph_overview()
         self.member_manager = True
         self.members = [
             {"id": "owner-1", "display_name": "Olive Owner", "email": "owner@example.test", "role": "Owner"},
@@ -75,7 +76,7 @@ class GroupsFixture(UsersFixture):
                 "group": self.group, "members": self.members, "status_history": self.status_history,
                 "retention": {**self.retention, "enabled": True, "can_edit": self.member_manager},
                 "permissions": {"can_edit_members": self.member_manager, "current_role": "Admin" if self.member_manager else None},
-                "knowledge_graph": graph_overview(),
+                "knowledge_graph": self.graph,
                 "documents_summary": {"count": 3, "cached_metrics": {"total_documents": 3}, "metrics_calculated_at": None},
                 "tokens": 120, "metrics_calculated_at": "2026-10-07T00:00:00Z",
                 "activity": [{"id": "activity-1", "timestamp": "2026-10-06T00:00:00Z",
@@ -98,6 +99,10 @@ class GroupsFixture(UsersFixture):
             })
             self.group["status"] = payload["status"]
             route.fulfill(json={"new_status": payload["status"]})
+        elif path == f"/api/admin/control-center/knowledge-graph/group/{GROUP_ID}/rebuild" and method == "POST":
+            self.mutations.append((method, path, None))
+            self.graph = graph_overview()
+            route.fulfill(status=202, json={"queued": True})
         elif path.startswith(f"/api/admin/control-center/groups/{GROUP_ID}") and method in ("POST", "DELETE"):
             payload = json.loads(request.post_data or "{}")
             self.mutations.append((method, path, payload))
@@ -201,6 +206,20 @@ def test_partial_bulk_failure_survives_reload(groups_ui):
     page.get_by_label("Reason (required)").fill("Review")
     page.get_by_role("button", name="Apply bulk status").last.click()
     expect(page.get_by_text("1 succeeded; 1 failed. missing: Group not found.")).to_be_visible()
+
+
+def test_a_failed_graph_shows_its_reason_and_starts_again(groups_ui):
+    groups_ui.graph = {**graph_overview(), "status": "failed", "can_rebuild": True, "reading": None, "failure": {
+        "code": "storage_unavailable", "message": "The graph could not be stored.",
+        "failed_at": "2026-12-23T10:00:00Z", "retry_at": None,
+    }}
+    groups_ui.open(query="?id=group-1")
+    drawer = groups_ui.page.get_by_role("dialog", name=GROUP_NAME)
+    expect(drawer.get_by_text("Last build failed", exact=True)).to_be_visible()
+    expect(drawer.get_by_role("status", name="Knowledge graph problem")).to_contain_text("The graph could not be stored.")
+    drawer.get_by_role("button", name="Build again", exact=True).click()
+    expect_graph_overview(groups_ui.page)
+    assert groups_ui.mutations[-1][:2] == ("POST", "/api/admin/control-center/knowledge-graph/group/group-1/rebuild")
 
 
 @pytest.mark.parametrize("mobile", [False, True])

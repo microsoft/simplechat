@@ -25,9 +25,9 @@ administrator permission to launch the stored configuration.
 
 ## Refresh the stored figures
 
-The Users and Groups lists, and the Dashboard figures that come from them, read stored snapshots of each person's and group's activity. Control Center administrators see a strip under the page title that says when those figures were **last refreshed** and when the **automatic refresh** runs next. It runs daily by itself; choose **Refresh data** to run it now, for example when Users shows "Not refreshed" on a deployment whose schedule has not fired yet.
+The Users, Groups and Public workspaces lists, and the Dashboard figures that come from them, read stored snapshots of each one's activity. Control Center administrators see a strip under the page title that says when those figures were **last refreshed** and when the **automatic refresh** runs next. It runs daily by itself; choose **Refresh data** to run it now, for example when Users shows "Not refreshed" on a deployment whose schedule has not fired yet.
 
-While it runs the button reads "Refreshing data…". When it finishes the strip says how many users and groups were updated and reloads the section you are on. If some could not be refreshed the message is a warning and stays on screen, because those figures are as old as before; a failure shows the server's reason and reloads nothing. The refresh covers users and groups. Public workspace figures are read from stored records, so **Refresh workspaces** there rereads them rather than recalculating. Dashboard readers do not see the strip. The daily schedule is set under **Admin Settings → Operations → Automatic Data Refresh**.
+While it runs the button reads "Refreshing data…". When it finishes the strip says how many users, groups and public workspaces were updated and reloads the section you are on. If some could not be refreshed the message is a warning and stays on screen, because those figures are as old as before; a failure shows the server's reason and reloads nothing. **Refresh workspaces** in the Public workspaces list rereads the stored figures rather than recalculating them. Dashboard readers do not see the strip. The daily schedule is set under **Admin Settings → Operations → Automatic Data Refresh**.
 
 ## Manage users
 

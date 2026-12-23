@@ -11,6 +11,7 @@ import type { KnowledgeGraphClient, KnowledgeGraphScopeType, KnowledgeGraphStatu
 import { resolveKnowledgeGraphClient } from '../../lib/knowledgeGraphSource';
 import { EmptyState, GlassButton } from '../../components/ui/primitives';
 import { Pill, SectionError, SectionIntro, SectionSkeleton } from '../../components/workspace/primitives';
+import { BuildFailure } from '../../components/knowledgeGraph/BuildFailure';
 import { EntitiesTab } from '../../components/knowledgeGraph/EntitiesTab';
 import { GraphViewTab } from '../../components/knowledgeGraph/GraphViewTab';
 import { RelationshipsTab } from '../../components/knowledgeGraph/RelationshipsTab';
@@ -93,7 +94,7 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
                         description={status.building_version !== null
                             ? 'The first version is being built. It appears here as soon as it is ready.'
                             : status.status === 'failed'
-                                ? "The last build failed, so there is no graph yet. A new one starts when a file changes."
+                                ? "The last build failed, so there is no graph yet."
                                 : "The graph appears here once this workspace's files have been read."} />
                 ) : tab === 'graph' ? (
                     <GraphViewTab client={client} explorer={explorer} schemaTypes={entityTypes} documentHref={documentHref} />
@@ -132,6 +133,8 @@ export function KnowledgeGraphSection({ scopeType, scopeId, canSeeVersions, docu
             ) : null}
             {status?.enabled ? (
                 <>
+                    <BuildFailure failure={status.failure} canRebuild={status.can_rebuild}
+                        onRebuild={async () => { await client.rebuild(); retry(); }} />
                     <BuildProgress status={status} />
                     {/* A new version is a new graph: its nodes can differ, so nothing explored carries over. */}
                     <PublishedGraph key={`${scopeType}:${scopeId}:${status.published_version}`} client={client} status={status}
