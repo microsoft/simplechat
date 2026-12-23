@@ -239,6 +239,7 @@ def test_an_images_file_goes_only_to_people_who_may_see_it(api, world, image_ite
     assert answer.data == picture("red") and answer.mimetype == "image/png"
     assert answer.headers["Cache-Control"] == "private, no-store" and answer.headers["X-Content-Type-Options"] == "nosniff"
     saved = api.image("avery", image_item, {"download": "1"})
+    assert "Content-Disposition" not in answer.headers
     assert "attachment" in saved.headers["Content-Disposition"] and "A red lighthouse.png" in saved.headers["Content-Disposition"]
     assert api.image("casey", image_item).status_code == 404
     world.documents.upsert_item({**world.documents.one(image_item), "shared_user_ids": ["casey,approved"]})
@@ -246,6 +247,13 @@ def test_an_images_file_goes_only_to_people_who_may_see_it(api, world, image_ite
     change = {"workspace": "personal", "instruction": "Greener", "expected_version": 1}
     assert api("casey", "POST", f"/api/saved-blocks/{image_item}/revision", change)[0] == 403
     assert api.image("avery", "missing").status_code == 404
+
+
+def test_a_stored_type_that_is_not_a_picture_is_never_sent(api):
+    served = api.modules.saved_image_files.served_image_type
+    assert [served(kind) for kind in ("image/webp", "IMAGE/JPEG", "text/html", "image/svg+xml", None)] == [
+        "image/webp", "image/jpeg", "image/png", "image/png", "image/png",
+    ]
 
 
 def test_an_image_can_be_added_to_a_saved_one_as_its_newest_version(api, world, image_item):
