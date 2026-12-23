@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.450 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.451 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -462,6 +462,30 @@ Reserved `relationship_type` values, with weight 1:
 
 **No link from a reply to the message it answers.** Its message may not be in the workspace, or not be readable by everyone who can read the reply. The thread and the sent dates give the order.
 
+### JSON, XML and YAML sources (#2243)
+
+A stored `json`, `xml`, `yaml` or `yml` file is read as tables of records and then takes the path of a spreadsheet: the same `tables`, columns, roles, limits, settings and reserved relationship types as under [Tabular sources](#tabular-sources-2244). All additions:
+
+- **`tables` of an extraction and table `attributes`** also have `format` (`json`, `xml` or `yaml`), `path`, and `namespace` for XML records that have one. The extraction names the parent table in `parent_table_key`, the node in `parent_table_node_id`. `sheet`, `cell_range`, `header_row` and `selector` are null.
+- **`nested_in`** is a reserved link from a table to the table whose records hold its records.
+- **Locators** have `kind: "structured"` and `path` in place of `selector`. No calculation can open such a file, so graph answers do not offer them as table locations.
+- **`source_refs`** cite the indexed chunk that holds the value, not a summary of the file.
+- **An extraction** can hold entities from columns, which have a locator, beside entities the model found in prose, which have none. Only the second kind is put to the merge model.
+
+What is a table:
+
+| In the file | In the graph |
+|---|---|
+| An array of objects; an XML element that repeats under one parent anywhere in the file | A table, one row per record |
+| JSON and YAML: an object with at least two values, all of them objects that have a key in common | A table with the key in the column `(key)` |
+| The file itself, and each object inside a record | Columns, such as `customer.name`. The file is a table of one row |
+| XML attributes, and the text of an element that also has attributes | The columns `@name` and `#text` |
+| An array of plain values | One column in which a record has several values, each counted for itself |
+| Records inside records | A table of their own, `nested_in` the outer one |
+| Several documents in one YAML file | A table with one row per document |
+
+Paths are written `$.orders[*].lines[*]`, `$.services.*` and `/orders/order/line`.
+
 ### Extraction interface
 
 `functions_knowledge_graph_extraction.py` holds the model step as functions with no storage of their own:
@@ -549,14 +573,14 @@ A build waits 1 minute, 10 minutes, 1 hour, 4 hours and 12 hours before its furt
 
 ### File types
 
-A spreadsheet is read from its stored original, and an email from its text and its stored original. Every other file is read from the text and details the upload already stored.
+A spreadsheet is read from its stored original. An email and a JSON, XML or YAML file are read from their text and their stored original. Every other file is read from the text and details the upload already stored.
 
 | Extensions | What the graph reads | How | Left out when |
 |---|---|---|---|
 | `txt`, `md`, `html`, `log`, `doc`, `docm`, `docx`, `dotx`, `pdf`, `ppt`, `pptx`, `potx` | The indexed text | Model | No text was indexed |
 | `msg` | The indexed text of the email. With the original stored also sender, recipients, date, thread and the names of attachments | Model for the text; the file itself for the rest | No text was indexed |
 | `one`, `onepkg`, `vsdx` | The indexed text. OneNote gives typed text only | Model | No text was indexed |
-| `json`, `xml`, `yaml`, `yml` | The indexed text | Model | No text was indexed |
+| `json`, `xml`, `yaml`, `yml` | The stored file: its records as tables and columns, and the names and links in them. The passages that hold prose. Without the original, the indexed text. See **Reading JSON, XML and YAML** below | Model for what each column holds and for the prose, then the file itself | It is over 50 MB, holds over a million values, or cannot be read as its format; without the original, when no text was indexed |
 | `jpg`, `jpeg`, `png`, `bmp`, `tiff`, `tif`, `heif`, `heic` | Text read from the image, and the description from vision analysis when an administrator has turned that on | Model | The image has no text and no description |
 | Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript | Model | No speech was found |
 | Video (`VIDEO_EXTENSIONS` in `config.py`) | For each 30 seconds: the transcript, on-screen text, and the people, places, topics, keywords and objects Video Indexer named | Model | Nothing was found in the video |
@@ -572,13 +596,15 @@ Limits of what the upload stores:
 - **Video** speakers are not kept. People, places and topics are kept only inside the text, so the model reads them there; they are not nodes of their own accord.
 - **XSD** names come from the document record, which holds the first 100 elements, 100 types and 100 references. Local elements, attributes, annotations and the type of an element are not kept, so they are not in the graph.
 - **Email** gives its sender, recipients, thread and attachments only when the original is stored, which needs enhanced citations at upload. Without it the email is read as text alone. The content of attachments is not read. Pictures shown inside the body are not listed. `eml` files are not an accepted upload.
-- **JSON, XML and YAML** are read as text. Keys and references are not read from structure.
+- **JSON, XML and YAML** without a stored original are read as text, as before 1.0.451. With one, the link between one record and the records inside it is not kept, only that between their tables. `$ref` and other pointers inside a file are not followed. XML files that define entities are left out.
 
 Workspaces whose graph was on before 1.0.394 are read again once at the upgrade, which brings in their existing files of every type above. One that already ran 1.0.394 reads its existing images, audio, video and XSD files the next time an administrator changes a graph setting that has every workspace read again, such as who may use the graph or the model, or its owner turns the graph off and on. New uploads are read at once.
 
 **Reading a spreadsheet.** The job downloads the stored file, reads it row by row for the counts and samples of every column, has the model say what each column holds, and reads the file again for the names and links. The model never sees all rows. The revision is a hash of the stored file's version, its summary and the limits, so changing a limit reads the workspaces' spreadsheets again. Workspaces whose graph was on before 1.0.394 get their spreadsheets the same way, without anyone asking. A process reads one spreadsheet at a time. A damaged or protected file fails and is not tried again.
 
-**Reading an email.** The job has the model read the email's text, then downloads the stored file and reads its Outlook properties. Workspaces whose graph was on before 1.0.450 are read again once at the upgrade. That costs no model call for documents that did not change: their emails gain the structure, and everything else is found in the cache. An email whose stored file is damaged fails and is not tried again.
+**Reading an email.** The job has the model read the email's text, then downloads the stored file and reads its Outlook properties. Workspaces whose graph was on before 1.0.450 are read again once at the upgrade, and so for JSON, XML and YAML at 1.0.451. That costs no model call for documents that did not change: their emails gain the structure, and everything else is found in the cache. An email whose stored file is damaged fails and is not tried again.
+
+**Reading JSON, XML and YAML.** The job downloads the stored file and parses it in memory, one file at a time per process. It counts and samples every column, has the model say what each column holds with one call per table, and reads the names and links from the file. The model then reads only the indexed chunks that hold a column of free text. So a data file costs one short call per table instead of all its text, and entities the model used to pick out of raw data are no longer there unless a column holds them. A file that was in a graph before is read this way once at the upgrade, which costs those calls.
 
 **Ontology.** The first document read has the model propose the types from a sample of up to 12 documents. When two workers propose at once, the first one saved is used by both.
 
@@ -1026,6 +1052,7 @@ Jobs, build and publish:
 - `functional_tests/test_knowledge_graph_job_queue.py`: what queues work, one worker per job, takeover, repeats, and that a graph failure never reaches a document operation.
 - `functional_tests/test_knowledge_graph_tabular_build.py`: spreadsheets through the real jobs, merging with documents, limits, selectors a calculation accepts, who sees a location, and classification.
 - `functional_tests/test_knowledge_graph_email_structure.py`: the Outlook properties, threads, mailboxes shared by emails and linked to people, no second model call when only the reader changed, emails without a stored file, a damaged file, and who sees what came from an email.
+- `functional_tests/test_knowledge_graph_structured_files.py`: JSON, XML and YAML as tables, the chunk each value cites, prose, limits, damaged and hostile files, files without a stored original, and who sees what came from a file.
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_build_recovery.py`: which failures are tried again and when, starting again, progress while reading and building, and the status of files when a graph is turned off and on.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.

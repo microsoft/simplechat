@@ -333,6 +333,8 @@
     "functions_knowledge_graph_queue": "services",
     "functions_knowledge_graph_reads": "services",
     "functions_knowledge_graph_rebuild": "services",
+    "functions_knowledge_graph_records": "base",
+    "functions_knowledge_graph_records_jobs": "services",
     "functions_knowledge_graph_retrieval": "services",
     "functions_knowledge_graph_settings": "services",
     "functions_knowledge_graph_source_items": "services",

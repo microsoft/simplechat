@@ -587,6 +587,10 @@ the file, table and column of each. The four **Spreadsheets** settings limit how
 file can add. A column or relationship over its limit is listed without its values, never with
 some of them. Only people who can open a spreadsheet see where in it something was found.
 
+JSON, XML and YAML files are read the same way when their original file is stored: their lists of
+records become tables, and the **Spreadsheets** settings limit them too. The model reads only the
+passages with free text, not the whole file.
+
 Outlook emails (`.msg`) also give the graph their sender, recipients, thread and attachment names
 when their original file is stored, which needs enhanced citations at upload. Without it the graph
 reads only the email's text.

@@ -109,11 +109,44 @@ class KnowledgeGraphTabularLimits:
                 raise ValueError(f'{field.name} must be a positive integer.')
 
 
+class MultiValue(str):
+    """A cell that holds several values, such as the list of tags of a JSON record. As text it
+    shows them all; the passes count each for itself."""
+
+    def __new__(cls, values):
+        cell = super().__new__(cls, ' | '.join(values))
+        cell.values = tuple(values)
+        return cell
+
+
+def _parts(cell):
+    return cell.values if type(cell) is MultiValue else (cell,)
+
+
+def _single_values(cells):
+    """The cells of a column, with those that hold several values taken apart."""
+    if not any(type(cell) is MultiValue for cell in cells):
+        return cells
+    return [value for cell in cells for value in _parts(cell)]
+
+
+def _value_pairs(first, second):
+    """What two cells of one row hold, for every row. Several values pair with each of the other's."""
+    if not any(type(cell) is MultiValue for cells in (first, second) for cell in cells):
+        return zip(first, second)
+    return [
+        (one, other) for left, right in zip(first, second) for one in _parts(left) for other in _parts(right)
+    ]
+
+
 class KnowledgeGraphTabularSource:
     """One tabular file on local disk. Use it as a context manager; it keeps the file open.
 
     The caller has already authorized the document and downloaded it.
     """
+
+    # A file of records (``functions_knowledge_graph_records``) takes the place of this class.
+    is_records = False
 
     def __init__(self, document_id, file_name, path):
         self.document_id = document_id
@@ -262,6 +295,8 @@ def list_tabular_tables(source):
     A CSV file is one table, whose ``row_count`` is None until it is profiled. A workbook's
     tables come from its manifest: named tables, and the data blocks found on each sheet.
     """
+    if source.is_records:
+        return source.list_tables()
     if source.is_csv:
         rows = _csv_rows(source)
         try:
@@ -359,7 +394,7 @@ class _ColumnProfile:
         self.problems = Counter()
 
     def add(self, cells):
-        for value, count in Counter(cells).items():
+        for value, count in Counter(_single_values(cells)).items():
             if not _cell_has_content(value):
                 continue
             self._filled += count
@@ -444,7 +479,9 @@ def _workbook_table_rows(source, table, columns):
 def _table_batches(source, table, columns, counters, cancel_requested):
     """Yield the table's rows that hold anything, in lists, for either pass."""
     key = table['table_key']
-    if source.is_csv and key == CSV_TABLE_KEY:
+    if source.is_records:
+        rows = (row for batch in source.batches(key) for row in batch)
+    elif source.is_csv and key == CSV_TABLE_KEY:
         rows = _csv_table_rows(source, len(columns), counters)
     elif not source.is_csv and key in source.workbook_tables():
         rows = _workbook_table_rows(source, source.workbook_tables()[key], columns)
@@ -494,6 +531,9 @@ def profile_tabular_table(source, table, *, limits=None, cancel_requested=None):
         ],
     }
 
+
+# What a table of a JSON, XML or YAML file has besides.
+RECORD_TABLE_FIELDS = ('format', 'path', 'parent_table_key', 'namespace')
 
 # Problems of one table. The file's other tables are still read.
 _TABLE_ERROR_CODES = frozenset({'ambiguous_header', 'empty_table', 'too_many_columns'})
@@ -549,6 +589,8 @@ def tabular_selector(source, table):
 
     None is for a table a calculation cannot be pointed at, such as one without a header row.
     """
+    if source.is_records:
+        return None
     if source.is_csv:
         return {}
     header_row = table['header_row']
@@ -595,7 +637,7 @@ class _ValueColumn:
     def add(self, cells, limit):
         if not self.enumerated:
             return
-        for value, count in Counter(cells[self.index]).items():
+        for value, count in Counter(_single_values(cells[self.index])).items():
             if self.holds(value):
                 self.counts[value] += count
                 if len(value) > MAX_ENTITY_NAME_CHARS or len(self.counts) > limit:
@@ -603,7 +645,7 @@ class _ValueColumn:
                     return
         for other, position, linked in self.links:
             missing = {_name(text) for text in other['missing_values']}
-            for value, text in set(zip(cells[self.index], cells[position])):
+            for value, text in set(_value_pairs(cells[self.index], cells[position])):
                 if not self.holds(value) or not _cell_has_content(text):
                     continue
                 delimiter = other['value_delimiter']
@@ -649,7 +691,7 @@ class _ValuePairs:
         return self._estimate is not None
 
     def add(self, cells, limit):
-        for pair, count in Counter(zip(cells[self.source.index], cells[self.target.index])).items():
+        for pair, count in Counter(_value_pairs(cells[self.source.index], cells[self.target.index])).items():
             if not self.source.holds(pair[0]) or not self.target.holds(pair[1]):
                 continue
             if self._estimate is None:
@@ -685,10 +727,16 @@ def _within_file_limit(sizes, limit):
 class _Entities:
     """The file's entities, one per type and name wherever it appears."""
 
-    def __init__(self, chunk):
-        self._chunk, self._by_key = chunk, {}
+    def __init__(self, source, chunk):
+        self._source, self._chunk, self._by_key = source, chunk, {}
 
     def reference(self, locator):
+        if self._source.is_records:
+            chunk = self._source.value_chunk(
+                locator['table_key'], locator['column'], locator['value'],
+                locator.get('target_column'), locator.get('target_value'),
+            )
+            return {**chunk, 'locator': {'kind': 'structured', **locator}}
         return {**self._chunk, 'locator': {'kind': 'tabular', **locator}}
 
     def add(self, column, value, locator):
@@ -734,7 +782,8 @@ def build_tabular_extraction(source, entries, classification, *, chunk, limits=N
 
     ``entries`` come from ``profile_tabular_file`` and ``classification`` from
     ``classify_table_columns``. ``chunk`` is ``{chunk_id, page_number}`` of the file's schema
-    summary, which every reference cites. The shapes are those of ``graph_extractions``.
+    summary, which every reference cites; those of a file of records cite the chunk that holds the
+    value. The shapes are those of ``graph_extractions``.
     """
     limits = limits or KnowledgeGraphTabularLimits()
     classified = {table['table_key']: table for table in classification['tables']}
@@ -749,7 +798,7 @@ def build_tabular_extraction(source, entries, classification, *, chunk, limits=N
                 sizes[number, column['name']] = profiled['distinct_count']
     kept = _within_file_limit(sizes, limits.max_entities_per_file)
 
-    entities, relationships, tables = _Entities(chunk), [], []
+    entities, relationships, tables = _Entities(source, chunk), [], []
     for number, entry in enumerate(entries):
         table, profile = entry['table'], entry['profile']
         answer = classified.get(table['table_key']) if profile else None
@@ -758,7 +807,9 @@ def build_tabular_extraction(source, entries, classification, *, chunk, limits=N
             'row_count': profile['row_count'] if profile else table['row_count'],
             'row_represents': answer['row_represents'] if answer else '',
             'selector': tabular_selector(source, table), 'column_names': table['columns'],
-            'columns': [], 'relationships': [], 'source_refs': [{**chunk}],
+            'columns': [], 'relationships': [],
+            'source_refs': [source.table_chunk(table['table_key']) if source.is_records else {**chunk}],
+            **{field: table[field] for field in RECORD_TABLE_FIELDS if field in table},
             'classified': bool(answer and answer['classified']),
             'not_classified_reason': (
                 answer['not_classified_reason'] if answer else entry['reason'] or REASON_NOT_REQUESTED),
@@ -815,6 +866,7 @@ __all__ = [
     'KnowledgeGraphTabularError',
     'KnowledgeGraphTabularLimits',
     'KnowledgeGraphTabularSource',
+    'MultiValue',
     'TABULAR_ERROR_CODES',
     'build_tabular_extraction',
     'holds_entities',
