@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Microsoft Teams App Configuration"
+title: "Microsoft Teams app configuration"
 permalink: /guides/microsoft-teams-app/
 section: "Guides"
 redirect_from:
@@ -8,11 +8,7 @@ redirect_from:
   - /how-to/teams_app.html
 ---
 
-# Microsoft Teams App Configuration
-
 This guide explains how to run SimpleChat as a Microsoft Teams personal tab with Teams Single Sign-On (SSO).
-
-{% include media.html id="slide-microsoft-365-and-teams" %}
 
 The personal tab opens the application; it does not add a channel bot or
 grant access to every Microsoft 365 source. Account connection, disclosure

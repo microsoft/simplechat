@@ -10,11 +10,6 @@ audience: user
 
 SimpleChat tags are document organization, and those tags carry into chat when you select tagged documents for grounded work. This guide uses tagged document sets to keep conversations understandable.
 
-{% include media.html type="video"
-                      title="Use tags on conversations walkthrough"
-                      poster="video-posters/guide-use-tags-on-conversations.png"
-                      capture="Recording planned. Show use tags on conversations end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Conversation lists get hard to scan when many chats have similar questions. Tagging the underlying documents gives you a reliable way to return to the same source set, start a fresh thread, or explain which files shaped an answer. This is not direct conversation labeling.
