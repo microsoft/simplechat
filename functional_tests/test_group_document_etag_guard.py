@@ -230,6 +230,8 @@ def test_every_guarded_writer_names_its_cache_reason():
         "functions_group_membership.py": {"cache_reason"},
         # No bootstrap payload reads a group's legal hold.
         "functions_legal_hold.py": {"None"},
+        # An archive locks the group and opens it again, and the bootstrap payload has its status.
+        "functions_workspace_archive_approval.py": {"'group_status_updated'"},
         # The native group settings writes name theirs at each _write call.
         "functions_group_settings.py": {"cache_reason"},
         "functions_simplechat_operations.py": {"'group_member_added'", "'group_marked_inactive'"},

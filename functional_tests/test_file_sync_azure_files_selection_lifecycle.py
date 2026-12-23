@@ -139,7 +139,7 @@ def engine(storage, tree):
         return f"document-{len(ingested)}"
 
     functions = load_functions("functions_file_sync.py", {
-        "_process_file_sync_source", "_item_id_for_path", "_normalize_remote_path",
+        "_process_file_sync_source", "_source_scope_id", "_item_id_for_path", "_normalize_remote_path",
         "_remote_file_unchanged", "_record_item_run_result", "_touch_item",
         "_upsert_synced_item", "_upsert_failed_item", "_handle_remote_deletes",
         "_delete_synced_document", "_update_source_after_run", "_file_matches_filters",
@@ -148,6 +148,7 @@ def engine(storage, tree):
         "get_file_sync_config": lambda: config,
         "_now": load_functions("functions_file_sync.py", {"_now"})["_now"],
         "_now_iso": lambda: "2026-10-21T12:00:00+00:00",
+        "FILE_SYNC_SCOPE_GROUP": "group", "assert_group_editable": lambda _group_id: None,
         "FILE_SYNC_REMOTE_DELETE_POLICIES": {"ignore", "hard_delete"},
         "FILE_SYNC_PUBLIC_RUN_ERROR_MESSAGE": "File Sync run failed.",
         "FILE_SYNC_PUBLIC_ITEM_ERROR_MESSAGE": "File Sync item failed.",

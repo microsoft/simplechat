@@ -225,7 +225,8 @@ def test_failed_partial_listing_cannot_trigger_remote_deletions():
     functions = connector_functions(_get_azure_files_share_client=lambda source: share)
     delete = Mock()
     public_error = "File Sync run failed. Contact an administrator if the problem continues."
-    runner = load_functions("functions_file_sync.py", {"_process_file_sync_source"}, {
+    runner = load_functions("functions_file_sync.py", {"_process_file_sync_source", "_source_scope_id"}, {
+        "FILE_SYNC_SCOPE_GROUP": "group", "assert_group_editable": lambda _group_id: None,
         "debug_file_sync": Mock(), "_now_iso": lambda: "2026-10-20T00:00:00Z",
         "_update_run": lambda run, fields: {**run, **fields},
         "get_file_sync_config": lambda: {"enable_file_sync": True, "file_sync_max_files_per_run": 10},
