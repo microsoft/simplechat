@@ -9968,6 +9968,9 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "artifact_search_types": (
+        "Classic isn't extended for saved items. Its save leaves the key alone, so the choice made in V2 stays."
+    ),
     "embedding_model_selection": (
         "Both interfaces save the global embedding reference through the capability-models API. "
         "Classic has no named form field that could overwrite the shared binding or bypass compatibility checks."
