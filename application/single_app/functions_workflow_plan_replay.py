@@ -57,6 +57,7 @@ PLAN_REPLAY_RUN_ITEM_TEXT_LIMIT = 4000
 # reads nothing the creator could not read and writes nothing outside the workflow's conversation.
 REPLAYABLE_CAPABILITIES = {
     'document_search': 'Searches documents the creator can still open; access is re-checked before every run.',
+    'graph_query': 'Reads published knowledge graphs of workspaces the creator can still open; it writes nothing.',
     'document_analyze': 'Analyzes documents the creator can still open, with the frozen instructions.',
     'document_compare': 'Compares documents the creator can still open, with the frozen instructions.',
     'document_merge': 'Merges documents the creator can still open into a file kept with the run.',

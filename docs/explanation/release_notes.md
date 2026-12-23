@@ -13,6 +13,10 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The Bicep deployment creates the index with the others. With Terraform and the Azure CLI, create it from the admin page.
     *   (Ref: microsoft/simplechat#2238, `route_backend_knowledge_graph_index.py`, `route_backend_settings.py`, `functions_knowledge_graph_jobs.py`, `SearchIndexesPanel.tsx`, `KnowledgeGraphIndexPanel.tsx`, `admin_settings.html`, `admin_settings.js`, `deployment_configuration.py`, `test_knowledge_graph_entity_index.py`, `KNOWLEDGE_GRAPH.md`)
 
+*   **Complete Answers About Entities With Many Documents**
+    *   Questions to the knowledge graph no longer spend their reading limit on links to documents, so relationships and paths of an entity named in thousands of documents are found. Where the limit is still reached, the answer says it may be incomplete.
+    *   (Ref: microsoft/simplechat#2241, `functions_knowledge_graph_query.py`, `functions_knowledge_graph_retrieval.py`, `functions_knowledge_graph_store.py`, `test_knowledge_graph_build_and_retrieve.py`)
+
 *   **Choose Which Users May Have a Personal Knowledge Graph**
     *   **Only assigned users** works for personal workspaces as the group and public workspace lists do. It is on by default, so when you allow personal workspaces, add the users who may turn their graph on, or turn the limit off.
     *   A user who is not allowed does not see the control in Preferences. One who had turned their graph on sees that it is paused, and their choice is kept.
@@ -24,6 +28,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **Knowledge Graph Assignment Lists in the Classic Admin Page**
     *   The Manage buttons appear only while the switches that make their lists count are on, and a search needs two characters instead of returning an empty list.
     *   (Ref: `knowledge-graph.html`, `admin_settings.js`, `test_admin_knowledge_graph_classic.py`)
+
+### **(v1.0.363)**
+
+#### New Features
+
+*   **Knowledge Graph in Search, Chat, Agents and Workflows**
+    *   A search of a workspace with a published knowledge graph now also returns the passages its entities and relationships come from, merged with the AI Search results. They are ordinary document passages, so citations and source names work as before. Workspaces without a graph are unchanged.
+    *   A new orchestration step, **Query knowledge graph**, answers how two things are connected, what is related to one of them, and which entities and relationships a workspace holds. It is offered only when one of your workspaces has a published graph. Agents have the same questions as functions, and a saved workflow may repeat the step.
+    *   Only entities and relationships that come from documents you can read are shown. If a graph cannot be read, the search continues without it and says so.
+    *   Searching needs the `simplechat-graph-index` search index, which an admin creates once. Without it, searches run as before.
+    *   (Ref: `functions_knowledge_graph_retrieval.py`, `functions_knowledge_graph_query.py`, `functions_knowledge_graph_findings.py`, `functions_search.py`, `functions_orchestration_registry.py`, `functions_orchestration_adapters.py`, `knowledge_graph_plugin.py`, `test_knowledge_graph_retrieval.py`, `test_orchestration_graph_query.py`, `KNOWLEDGE_GRAPH.md`)
 
 ### **(v1.0.362)**
 

@@ -30,6 +30,7 @@ from functions_ai_connections import AIConnectionError
 from functions_embedding_profile import resolve_embedding_profile
 from semantic_kernel_plugins.fact_memory_plugin import FactMemoryPlugin
 from semantic_kernel_plugins.document_search_plugin import DocumentSearchPlugin
+from semantic_kernel_plugins.knowledge_graph_plugin import KnowledgeGraphPlugin
 from semantic_kernel_plugins.chart_plugin import ChartPlugin
 from semantic_kernel_plugins.tabular_processing_plugin import TabularProcessingPlugin
 from functions_settings import get_settings, get_user_settings, is_tabular_processing_enabled, resolve_model_endpoint_foundry_scope
@@ -1306,6 +1307,26 @@ def load_document_search_plugin(kernel: Kernel):
         description="Provides hybrid document search, exhaustive chunk retrieval, and hierarchical document summarization."
     )
 
+def load_knowledge_graph_plugin(kernel: Kernel, settings):
+    """Load the knowledge graph functions while the feature is on; each call checks its workspaces."""
+    if not settings.get('enable_knowledge_graph', False):
+        return
+    try:
+        kernel.add_plugin(
+            KnowledgeGraphPlugin(),
+            plugin_name="knowledge_graph",
+            description=(
+                "Answers how entities in the workspace documents are connected, what is related to one of them, "
+                "and which entities and relationships exist."
+            )
+        )
+        log_event("[SK_LOADER] Loaded Knowledge Graph plugin.", level=logging.INFO)
+    except Exception as e:
+        log_event(
+            "[SK_LOADER] Failed to load Knowledge Graph plugin.",
+            extra={"error_type": type(e).__name__}, level=logging.WARNING, exceptionTraceback=True,
+        )
+
 def load_embedding_model_plugin(kernel: Kernel, settings):
     try:
         resolve_embedding_profile(settings)
@@ -1360,6 +1381,8 @@ def load_core_plugins_only(kernel: Kernel, settings):
         log_event("[SK_LOADER] Loaded Document Search plugin.", level=logging.INFO)
     except Exception as e:
         log_event(f"[SK_LOADER] Failed to load Document Search plugin: {e}", level=logging.WARNING)
+
+    load_knowledge_graph_plugin(kernel, settings)
 
     if settings.get('enable_math_plugin', True):
         load_math_plugin(kernel)
@@ -3061,6 +3084,8 @@ def load_plugins_for_kernel(kernel, plugin_manifests, settings, mode_label="glob
         log_event("[SK_LOADER] Loaded Document Search Plugin.", level=logging.INFO)
     except Exception as e:
         log_event(f"[SK_LOADER] Failed to load Document Search Plugin: {e}", level=logging.WARNING)
+
+    load_knowledge_graph_plugin(kernel, settings)
 
     # Register Tabular Processing Plugin if enabled (requires enhanced citations)
     if is_tabular_processing_enabled(settings):

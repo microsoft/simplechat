@@ -474,6 +474,9 @@ def test_neighborhood_of_one_kind_is_not_crowded_out_by_the_other(world):
     assert [item["id"] for item in links["nodes"]] == ["b"] and not links["edges"]
     with pytest.raises(ValueError):
         store.get_neighborhood(key, "a", edge_kind="")
+    typed = store.get_neighborhood(key, "a", depth=2, limit=5, relationship_type="knows")
+    assert ([item["id"] for item in typed["nodes"]], typed["truncated"]) == (["a", "b", "c"], False)
+    assert store.get_neighborhood(key, "a", limit=5, relationship_type="mentioned_in")["truncated"] is True
     denied = store.get_neighborhood(key, "a", edge_kind=store.EDGE_KIND_RELATIONSHIP, denied_document_ids=["d1"])
     assert denied["center_node_id"] is None
 

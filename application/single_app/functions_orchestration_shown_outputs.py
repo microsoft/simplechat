@@ -85,6 +85,7 @@ CAPABILITY_SHOWN_OUTPUTS = {
     'generate_image': {'reader': _IMAGE, 'maker_argument': None, 'later_change': LATER_CHANGE_FACTS},
     'render_file': {'reader': _FILE, 'maker_argument': 'output_format', 'later_change': LATER_CHANGE_FACTS},
     'document_search': None,
+    'graph_query': None,
     'document_analyze': None,
     'document_compare': None,
     'tabular_analyze': None,

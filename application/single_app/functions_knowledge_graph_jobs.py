@@ -118,6 +118,11 @@ from functions_knowledge_graph_store import (
 )
 from functions_settings import get_settings
 from model_catalog_runtime import catalog_scope
+from utils_cache import (
+    invalidate_group_search_cache,
+    invalidate_personal_search_cache,
+    invalidate_public_workspace_search_cache,
+)
 
 
 CONCURRENT_JOBS = 3
@@ -673,6 +678,12 @@ def _run_build_version(job, scope, settings, lease):
     return {"outcome": "published", "version": version}
 
 
+_SEARCH_CACHE_RESETS = {
+    "personal": invalidate_personal_search_cache, "group": invalidate_group_search_cache,
+    "public": invalidate_public_workspace_search_cache,
+}
+
+
 def _run_index_version(job, scope, settings, lease):
     """Put the published version in the entity index, for one that was built without it.
 
@@ -702,6 +713,8 @@ def _run_index_version(job, scope, settings, lease):
         # A newer version was published and this one removed while it was being indexed.
         delete_graph_index_entries(graph_key, [node["id"] for node in nodes])
         return {"outcome": "superseded"}
+    # A search kept from before found nothing in this version, which has the same number now.
+    _SEARCH_CACHE_RESETS[scope.type](scope.id)
     return {"outcome": "indexed"}
 
 

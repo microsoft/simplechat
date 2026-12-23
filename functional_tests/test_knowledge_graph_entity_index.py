@@ -69,6 +69,17 @@ def test_a_graph_built_without_the_index_becomes_searchable(world):
     assert (len(world.model.calls), len(world.embedded)) == (calls, embedded), "Stored embeddings are used again."
     assert jobs.get_entity_index_progress(world.settings) == {"published": 1, "waiting": 0, "jobs": 0}
     assert world.job(store.JOB_INDEX_VERSION)["outcome"] == "indexed"
+    assert world.cache_resets == [("group", GROUP)], "Searches kept from before found nothing in the graph."
+
+
+def test_a_search_cache_reset_exists_for_every_kind_of_workspace():
+    import utils_cache
+
+    assert jobs._SEARCH_CACHE_RESETS == {
+        "personal": utils_cache.invalidate_personal_search_cache,
+        "group": utils_cache.invalidate_group_search_cache,
+        "public": utils_cache.invalidate_public_workspace_search_cache,
+    }
 
 
 def test_the_same_entries_result_as_from_a_build(world):
@@ -101,6 +112,7 @@ def test_an_index_that_is_still_missing_ends_the_job_without_a_retry(world):
     world.run()
     job = world.job(store.JOB_INDEX_VERSION)
     assert (job["status"], job["outcome"], job["attempts"]) == ("succeeded", "index_missing", 1)
+    assert world.cache_resets == []
     assert jobs.get_entity_index_progress(world.settings)["waiting"] == 1
 
 

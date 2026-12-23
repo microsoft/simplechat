@@ -37,6 +37,14 @@ DOCUMENT_SEARCH_PLUGIN_NAMES = frozenset({
     'document_search',
 })
 
+# The knowledge graph returns the excerpts its entities and relationships come from as the
+# same rows a document search does.
+KNOWLEDGE_GRAPH_PLUGIN_NAMES = frozenset({'knowledgegraphplugin', 'knowledge_graph_plugin', 'knowledge_graph'})
+KNOWLEDGE_GRAPH_FUNCTIONS = frozenset({
+    'find_graph_entities', 'get_related_entities', 'find_entity_connection', 'list_graph_entities',
+    'list_graph_relationships',
+})
+
 DOCUMENT_SEARCH_RESULT_FUNCTIONS = frozenset({'search_documents'})
 DOCUMENT_CHUNK_FUNCTIONS = frozenset({'retrieve_document_chunks'})
 DOCUMENT_SUMMARY_FUNCTIONS = frozenset({'summarize_document', 'get_document_accessibility_report'})
@@ -65,9 +73,10 @@ def is_document_search_plugin(plugin_name: Any) -> bool:
 
 def is_document_search_invocation(plugin_name: Any, function_name: Any) -> bool:
     """Return True when an invocation retrieved workspace documents."""
+    function = _normalize_name(function_name)
     return (
-        is_document_search_plugin(plugin_name)
-        and _normalize_name(function_name) in DOCUMENT_SEARCH_FUNCTIONS
+        (is_document_search_plugin(plugin_name) and function in DOCUMENT_SEARCH_FUNCTIONS)
+        or (_normalize_name(plugin_name) in KNOWLEDGE_GRAPH_PLUGIN_NAMES and function in KNOWLEDGE_GRAPH_FUNCTIONS)
     )
 
 
@@ -297,7 +306,7 @@ def build_document_citations_from_result_payload(
 
     normalized_function_name = _normalize_name(function_name)
 
-    if normalized_function_name in DOCUMENT_SEARCH_RESULT_FUNCTIONS:
+    if normalized_function_name in DOCUMENT_SEARCH_RESULT_FUNCTIONS | KNOWLEDGE_GRAPH_FUNCTIONS:
         citations = []
         for result in result_payload.get('results') or []:
             if not isinstance(result, Mapping):
@@ -493,7 +502,7 @@ def annotate_document_search_payload(
     normalized_function_name = _normalize_name(function_name)
     annotated_count = 0
 
-    if normalized_function_name in DOCUMENT_SEARCH_RESULT_FUNCTIONS:
+    if normalized_function_name in DOCUMENT_SEARCH_RESULT_FUNCTIONS | KNOWLEDGE_GRAPH_FUNCTIONS:
         for result in payload.get('results') or []:
             if not isinstance(result, dict):
                 continue

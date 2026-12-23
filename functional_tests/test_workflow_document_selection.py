@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType
 from unittest.mock import patch
@@ -344,6 +345,8 @@ def test_real_native_context_and_search_readers_keep_the_selected_workspace():
         'get_document_record': lambda **kwargs: {'id': kwargs['document_id'], 'group_id': kwargs['group_id']},
         'assert_document_available': lambda document, **_kwargs: document,
         'build_search_request': lambda **_kwargs: {'query': 'review', 'doc_scope': 'all', 'document_ids': ['same']},
+        # No knowledge graph takes part, so the report around the search stays empty.
+        'graph_search_report': lambda: nullcontext([]),
         'hybrid_search': lambda **_kwargs: [
             {'document_id': 'same', 'scope': 'personal', 'scope_id': 'owner'},
             {'document_id': 'same', 'scope': 'group', 'scope_id': 'group-1'},

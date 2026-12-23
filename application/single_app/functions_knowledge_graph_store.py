@@ -591,9 +591,12 @@ def _batches(values, size):
     return (values[start:start + size] for start in range(0, len(values), size))
 
 
-def _edges_touching(graph_key, node_ids, limit, denied_document_ids, edge_kind):
+def _edges_touching(graph_key, node_ids, limit, denied_document_ids, edge_kind, relationship_type):
     """Return the heaviest edges with an end in ``node_ids``, and whether any were left out."""
     conditions, parameters = _edge_conditions(edge_kind, denied_document_ids)
+    if relationship_type:
+        conditions.append('c.relationship_type = @relationship_type')
+        parameters.append(('@relationship_type', relationship_type))
     where = ' AND '.join([
         *conditions, '(ARRAY_CONTAINS(@ids, c.source_node_id) OR ARRAY_CONTAINS(@ids, c.target_node_id))',
     ])
@@ -622,13 +625,16 @@ def _nodes_by_id(graph_key, node_ids, denied_document_ids, select='*'):
     return nodes
 
 
-def get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None, edge_kind=None):
+def get_neighborhood(
+    graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None, edge_kind=None, relationship_type=None,
+):
     """Return ``{center_node_id, nodes, edges, truncated}`` around one node, the node itself first.
 
     ``limit`` caps the nodes and keeps the most connected ones; ``depth`` is at most 3. Every
     returned edge has both of its ends in ``nodes``. ``truncated`` says that connected nodes
-    may have been left out. An unknown node has a ``center_node_id`` of None. ``edge_kind`` is
-    that of ``query_edges``: only edges of that kind are walked, returned and counted.
+    may have been left out. An unknown node has a ``center_node_id`` of None. ``edge_kind`` and
+    ``relationship_type`` are those of ``query_edges``: only such edges are walked, returned and
+    counted.
     """
     center = get_node(graph_key, node_id, denied_document_ids=denied_document_ids)
     if center is None:
@@ -640,6 +646,7 @@ def get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_
     for _ in range(depth):
         found, more_edges = _edges_touching(
             graph_key, frontier, limit * NEIGHBORHOOD_EDGES_PER_NODE, denied_document_ids, edge_kind,
+            relationship_type,
         )
         truncated = truncated or more_edges
         ends = list(dict.fromkeys(

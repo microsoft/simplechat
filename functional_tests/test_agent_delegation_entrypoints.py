@@ -381,7 +381,7 @@ def test_isolated_runtime_preserves_normal_enabled_agent_core_tools(runtime, mon
         "_preflight_m365_plugin_manifests": lambda manifests: manifests,
         "current_agent_execution": importlib.import_module("agent_execution_context").current_agent_execution,
     }
-    for name in ("time", "http", "wait", "math", "text", "fact_memory", "document_search", "tabular_processing", "chart", "embedding_model"):
+    for name in ("time", "http", "wait", "math", "text", "fact_memory", "document_search", "tabular_processing", "chart", "embedding_model", "knowledge_graph"):
         namespace[f"load_{name}_plugin"] = lambda kernel, *args, tool=name: kernel.plugins.setdefault(tool, tool)
     execute_functions("semantic_kernel_loader.py", {
         "load_plugins_for_kernel", "load_agent_core_plugins", "_apply_agent_plugin_runtime_overlays",

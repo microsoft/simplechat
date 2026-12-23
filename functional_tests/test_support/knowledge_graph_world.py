@@ -301,6 +301,11 @@ class World:
         monkeypatch.setattr(jobs, "GROUP_RETRY_WAIT_SECONDS", 0)
         monkeypatch.setattr(jobs, "log_token_usage", lambda **fields: self.tokens.append(fields))
         monkeypatch.setattr(jobs, "log_knowledge_graph_activity", lambda *fields: self.activity.append(fields))
+        self.cache_resets = []
+        monkeypatch.setattr(jobs, "_SEARCH_CACHE_RESETS", {
+            scope_type: lambda scope_id, scope_type=scope_type: self.cache_resets.append((scope_type, scope_id))
+            for scope_type in jobs._SEARCH_CACHE_RESETS
+        })
         monkeypatch.setattr(extraction, "_resolve_model", self._resolve_model)
         self.files = files.KnowledgeGraphFiles(self.blob)
 

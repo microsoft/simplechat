@@ -548,6 +548,10 @@ def qualified_calculation_answer_ready(plan, reference, execution_steps):
     )
 
 
+# Capabilities whose result is excerpts of documents, kept by retain_document_search_result.
+EXCERPT_CAPABILITIES = ('document_search', 'graph_query')
+
+
 def _search_evidence_citations(reader, prepared):
     """Associate the selected excerpts with locators from their exact producer sidecar."""
     if 'search_results' not in prepared:
@@ -651,7 +655,7 @@ def read_result_source_coverage(context, reference):
     service = require_result_service(context)
     producer = getattr(reference, 'producer', None)
     capability_id = getattr(producer, 'capability_id', None)
-    if capability_id not in ('document_search', 'document_analyze', 'document_compare'):
+    if capability_id not in (*EXCERPT_CAPABILITIES, 'document_analyze', 'document_compare'):
         return None
     if getattr(reference, 'output_name', None) in ('prepared', 'coverage'):
         return None
@@ -659,7 +663,7 @@ def read_result_source_coverage(context, reference):
         manifest = service._load_manifest(reference)
         if manifest.get('producer') != producer.to_dict():
             return None
-        if capability_id == 'document_search':
+        if capability_id in EXCERPT_CAPABILITIES:
             descriptor = (manifest.get('outputs') or {}).get('prepared')
             if descriptor is None:
                 return None
@@ -811,7 +815,7 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
         native_reference = None
         producer_counts = {}
         if (
-            producer.capability_id == 'document_search'
+            producer.capability_id in EXCERPT_CAPABILITIES
             and (current.output_name, current.kind) in (
                 ('prepared', 'structured-v1'), ('evidence', 'evidence-set-v1'),
             )
@@ -829,7 +833,7 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
                     prepared_reader.result_kind != 'structured-v1'
                     or type(prepared) is not dict
                     or prepared.get('version') != 'orchestration-gathered-content-v1'
-                    or prepared.get('capability_id') != 'document_search'
+                    or prepared.get('capability_id') != producer.capability_id
                     or prepared.get('content_scope') not in (
                         'returned_excerpts', 'native_excel_annotations', 'native_document_annotations',
                     )
@@ -909,7 +913,7 @@ def _read_result_document_citations(service, reference, *, evidence_status_out=N
             if isinstance(citation.get('file_name'), str) and citation['file_name'].strip():
                 source_names[identity_key] = citation['file_name'].strip()
             if (
-                producer.capability_id == 'document_search' and identity_key in search_counts
+                producer.capability_id in EXCERPT_CAPABILITIES and identity_key in search_counts
                 and citation.get('evidence_kind') != 'native_annotation_coverage'
             ):
                 evidence_key = (
@@ -1178,8 +1182,13 @@ def _complete(count, limitations=(), *, partial=False):
     )
 
 
-def retain_document_search_result(step, context, results, *, source_manifest, citations, search_scope):
+def retain_document_search_result(
+    step, context, results, *, source_manifest, citations, search_scope, capability_id='document_search', graph=None,
+):
     """Commit returned hits before any presentation envelope can shorten them.
+
+    A graph query returns the same hits with the graph elements that cite them; ``graph`` is
+    kept beside them in the prepared output.
 
     Completion covers the returned response and its discovered identities, not every
     match in an index or the complete contents of the discovered documents.
@@ -1231,7 +1240,7 @@ def retain_document_search_result(step, context, results, *, source_manifest, ci
             seen_pages.add(page_num)
             returned_pages.append(page_num)
     prepared = {
-        'version': 'orchestration-gathered-content-v1', 'capability_id': 'document_search',
+        'version': 'orchestration-gathered-content-v1', 'capability_id': capability_id,
         'content_scope': 'returned_excerpts',
         'evidence': [
             {'document_id': document_id, 'status': 'completed', 'evidence': hits}
@@ -1247,6 +1256,8 @@ def retain_document_search_result(step, context, results, *, source_manifest, ci
             'whole_document_coverage': False, 'exhaustive_corpus_coverage': False,
         },
     }
+    if graph is not None:
+        prepared['graph'] = deepcopy(graph)
     if native_coverage:
         prepared['content_scope'] = (
             'native_excel_annotations' if all(
