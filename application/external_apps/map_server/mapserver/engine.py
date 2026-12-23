@@ -7,23 +7,41 @@ import logging
 import math
 import random
 import secrets
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import validation
 from .auth import Actor
-from .errors import conflict, forbidden, invalid, not_found, precondition_failed, store_unavailable
+from .draft import (
+    PHASE_COLORS,
+    SCHEMA_VERSION,
+    ZERO_COUNTS,
+    MapDraft,
+    WritePlan,
+    find_phase,
+    new_phase,
+)
+from .errors import MapServerError, conflict, forbidden, invalid, not_found, precondition_failed, store_unavailable
 from .map_layer_contract import (
     LAYER_FIELDS,
-    MAX_LAYER_ORDER,
     LayerContractError,
     normalize_layer,
     normalize_layer_changes,
 )
+from .map_operations import (
+    ALREADY_ON_MAP,
+    INVALID_VALUE,
+    LIMIT,
+    NOT_ACTIVE,
+    NOT_AVAILABLE,
+    NOT_ON_MAP,
+    finding,
+    normalize_operations,
+)
 from .models import (
     AddFeaturesRequest,
     AddLayerRequest,
+    ApplyOperationsRequest,
     CreateMapRequest,
     RemoveLayerRequest,
     RetractFeatureRequest,
@@ -34,17 +52,14 @@ from .models import (
     UpdatePhaseRequest,
 )
 from .settings import NO_BASEMAP, Settings
-from .store import MAX_BATCH_OPERATIONS, ConflictError, MapStore, StoreError
+from .store import ConflictError, MapStore, StoreError
 
 LOGGER = logging.getLogger("mapserver.engine")
 
-SCHEMA_VERSION = 1
 MAX_WRITE_ATTEMPTS = 6
-MAX_PHASES = 50
 MAX_LINKS = 50
 MAX_LISTED_MAPS = 200
 MAX_CHANGE_LABELS = 5
-MAX_BASEMAP_HISTORY = 500
 DEFAULT_PAGE_SIZE = 200
 MAX_PAGE_SIZE = 500
 MAX_CHANGES_PAGE = 500
@@ -52,9 +67,7 @@ MAX_CURSOR = 10_000_000
 DEFAULT_LINE_WIDTH = 4
 TILE_ATTRIBUTION = "© Microsoft Corporation © OpenStreetMap contributors"
 BACKGROUND_COLOR = "#000000"
-PHASE_COLORS = ("#0d6efd", "#fd7e14", "#20c997", "#d63384", "#6f42c1", "#ffc107", "#198754", "#dc3545", "#0dcaf0", "#6610f2")
 STATUS_ARCHIVED = "archived"
-ZERO_COUNTS = {"active": 0, "retracted": 0, "point": 0, "path": 0, "area": 0}
 PHASE_OUTPUT_FIELDS = (
     "id", "order", "name", "description", "color", "status",
     "started_at", "started_by", "started_version", "closed_at", "closed_version",
@@ -78,27 +91,21 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
-@dataclass
-class WritePlan:
-    """What one write changes, besides the map document itself."""
+# What an engine's own error means for one operation in a list: the finding's code and field.
+OPERATION_FINDINGS = {
+    "feature_not_found": (NOT_ON_MAP, "feature_id"),
+    "layer_not_found": (NOT_ON_MAP, "layer_id"),
+    "phase_not_found": (NOT_ON_MAP, "phase_id"),
+    "feature_retracted": (NOT_ACTIVE, "feature_id"),
+    "layer_removed": (NOT_ACTIVE, "layer_id"),
+    "duplicate_source": (ALREADY_ON_MAP, "source"),
+    "basemap_unavailable": (NOT_AVAILABLE, "basemap"),
+    "invalid_style": (INVALID_VALUE, "style"),
+    "map_full": (LIMIT, ""),
+    "too_many_phases": (LIMIT, ""),
+}
 
-    phase_id: str = ""
-    creates: List[Dict[str, Any]] = field(default_factory=list)
-    replaces: List[Dict[str, Any]] = field(default_factory=list)
-    added: List[str] = field(default_factory=list)
-    updated: List[str] = field(default_factory=list)
-    retracted: List[str] = field(default_factory=list)
-    layers_added: List[str] = field(default_factory=list)
-    layers_updated: List[str] = field(default_factory=list)
-    layers_removed: List[str] = field(default_factory=list)
-    skipped: int = 0
-    labels: List[str] = field(default_factory=list)
-    note: str = ""
-    no_op: bool = False
-    result: Dict[str, Any] = field(default_factory=dict)
-
-
-Build = Callable[[Dict[str, Any], int, str, str], Awaitable[WritePlan]]
+Build = Callable[[MapDraft, str], Awaitable[WritePlan]]
 
 
 def _plural(count: int, noun: str) -> str:
@@ -186,7 +193,8 @@ class MapEngine:
                 self._require_open(map_doc)
             version = int(map_doc.get("version") or 0) + 1
             now = self._clock()
-            plan = await build(map_doc, version, now, etag)
+            draft = MapDraft(self._store, self._settings, actor, map_doc, version, now)
+            plan = await self._guard(build(draft, etag))
             if plan.no_op:
                 return {"map_id": map_id, "version": map_doc["version"], "change_id": None, "unchanged": True, **plan.result}
             change = self._change_doc(map_id, version, action, actor, now, plan, map_doc)
@@ -221,6 +229,7 @@ class MapEngine:
             "skipped": plan.skipped,
             "labels": plan.labels[:MAX_CHANGE_LABELS],
             "note": plan.note,
+            "origin": plan.origin,
             "actor": actor.summary(),
             "at": now,
         }
@@ -232,10 +241,6 @@ class MapEngine:
     # ------------------------------------------------------------------------------------------
     # Shapes returned to callers
     # ------------------------------------------------------------------------------------------
-
-    @staticmethod
-    def _phase(map_doc: Dict[str, Any], phase_id: Optional[str]) -> Optional[Dict[str, Any]]:
-        return next((phase for phase in map_doc.get("phases", []) if phase["id"] == phase_id), None)
 
     @staticmethod
     def _public_phase(phase: Dict[str, Any]) -> Dict[str, Any]:
@@ -269,7 +274,7 @@ class MapEngine:
         }
 
     def _map_summary(self, map_doc: Dict[str, Any]) -> Dict[str, Any]:
-        current = self._phase(map_doc, map_doc.get("current_phase_id")) or {}
+        current = find_phase(map_doc, map_doc.get("current_phase_id")) or {}
         return {
             "map_id": map_doc["map_id"],
             "title": map_doc["title"],
@@ -290,8 +295,9 @@ class MapEngine:
     @staticmethod
     def _public_change(change: Dict[str, Any]) -> Dict[str, Any]:
         output = {name: copy.deepcopy(change.get(name)) for name in CHANGE_OUTPUT_FIELDS}
-        # Changes written before the map server had layers don't carry these lists.
+        # Changes written by an earlier map server don't carry these.
         output.update({name: list(change.get(name) or []) for name in CHANGE_LAYER_FIELDS})
+        output["origin"] = change.get("origin") or ""
         return output
 
     @staticmethod
@@ -319,56 +325,9 @@ class MapEngine:
     def _brief(feature: Dict[str, Any]) -> Dict[str, Any]:
         return {"id": feature["id"], "label": feature["label"], "kind": feature["kind"]}
 
-    @staticmethod
-    def _content(content: Dict[str, Any]) -> Dict[str, Any]:
-        return {name: copy.deepcopy(content.get(name)) for name in validation.CONTENT_FIELDS}
-
-    @staticmethod
-    def _new_phase(order: int, name: str, description: str, color: str, actor: Actor, now: str, version: int) -> Dict[str, Any]:
-        return {
-            "id": f"P{order}",
-            "order": order,
-            "name": name,
-            "description": description,
-            "color": color or PHASE_COLORS[(order - 1) % len(PHASE_COLORS)],
-            "status": "open",
-            "started_by": actor.summary(),
-            "started_at": now,
-            "started_version": version,
-            "closed_at": None,
-            "closed_version": None,
-        }
-
-    def _writable_phase(self, map_doc: Dict[str, Any], phase_id: str) -> Dict[str, Any]:
-        if not phase_id:
-            return self._phase(map_doc, map_doc["current_phase_id"])
-        validation.require_phase_id(phase_id)
-        phase = self._phase(map_doc, phase_id)
-        if phase is None:
-            raise not_found("phase_not_found", "Phase not found.")
-        if phase["status"] != "open":
-            raise conflict("phase_closed", f"Phase {phase['id']} is closed. Use the current phase or start a new one.")
-        return phase
-
-    @staticmethod
-    def _revision_doc(item: Dict[str, Any], version: int) -> Dict[str, Any]:
-        """An item's state up to this version, kept so the map can be shown as it was."""
-        revision = copy.deepcopy(item)
-        revision.update({
-            "id": f"{item['id']}@r{item['revision']}",
-            "type": f"{item['type']}_rev",
-            f"{item['type']}_id": item["id"],
-            "valid_from_version": item["version_start"],
-            "valid_to_version": version - 1,
-        })
-        revision.pop("dup_key", None)
-        return revision
-
-    async def _read_feature(self, map_id: str, feature_id: str) -> Dict[str, Any]:
-        item = await self._guard(self._store.read_item(map_id, feature_id))
-        if not item or item.get("type") != "feature":
-            raise not_found("feature_not_found", "Feature not found.")
-        return item
+    @classmethod
+    def _briefs(cls, draft: MapDraft, feature_ids: Sequence[str]) -> List[Dict[str, Any]]:
+        return [cls._brief(feature) for feature in draft.items(feature_ids)]
 
     # ------------------------------------------------------------------------------------------
     # Maps and links
@@ -390,7 +349,7 @@ class MapEngine:
 
         now = self._clock()
         map_id = f"map-{secrets.token_hex(10)}"
-        phase = self._new_phase(1, phase_name, phase_description, "", actor, now, 1)
+        phase = new_phase(1, phase_name, phase_description, "", actor, now, 1)
         links = [{"conversation_id": conversation_id, "linked_at": now, "linked_by": actor.summary()}] if conversation_id else []
         map_doc = {
             "id": map_id,
@@ -474,10 +433,10 @@ class MapEngine:
     async def archive_map(self, actor: Actor, map_id: str) -> Dict[str, Any]:
         """Stop a map for good. Reads, earlier versions and events keep working; every later write is refused."""
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            if self._is_archived(map_doc):
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            if self._is_archived(draft.map_doc):
                 return WritePlan(no_op=True)
-            map_doc.update({"status": STATUS_ARCHIVED, "archived_at": now, "archived_by": actor.summary()})
+            draft.map_doc.update({"status": STATUS_ARCHIVED, "archived_at": draft.now, "archived_by": actor.summary()})
             return WritePlan()
 
         await self._write(actor, map_id, "archive_map", build)
@@ -500,18 +459,11 @@ class MapEngine:
         if not changes:
             raise invalid("Send a title, description or basemap to change.")
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
             if if_match and if_match != etag:
                 raise precondition_failed("map_changed", "The map changed since you read it.")
-            if all(map_doc.get(name) == value for name, value in changes.items()):
-                return WritePlan(no_op=True)
-            if changes.get("basemap", map_doc["basemap"]) != map_doc["basemap"]:
-                # A map made before the history was kept is taken to have had one basemap until now.
-                history = map_doc.get("basemap_history") or [{"version": 1, "basemap": map_doc["basemap"]}]
-                history = [*history, {"version": version, "basemap": changes["basemap"]}]
-                map_doc["basemap_history"] = history[-MAX_BASEMAP_HISTORY:]
-            map_doc.update(changes)
-            return WritePlan(note=", ".join(sorted(changes)))
+            draft.set_map_values(changes)
+            return draft.plan(note=", ".join(sorted(changes)))
 
         await self._write(actor, map_id, "update_map", build)
         return await self.get_map(actor, map_id)
@@ -573,19 +525,9 @@ class MapEngine:
         if request.color and not color:
             raise invalid("color must be a hex or rgba color, such as #0d6efd.")
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            phases = map_doc.setdefault("phases", [])
-            if len(phases) >= MAX_PHASES:
-                raise conflict("too_many_phases", f"A map can have up to {MAX_PHASES} phases.")
-            current = self._phase(map_doc, map_doc.get("current_phase_id"))
-            if current and current["status"] == "open":
-                current.update({"status": "closed", "closed_at": now, "closed_version": version})
-            order = int(map_doc.get("phase_seq") or len(phases)) + 1
-            map_doc["phase_seq"] = order
-            phase = self._new_phase(order, name, description, color, actor, now, version)
-            phases.append(phase)
-            map_doc["current_phase_id"] = phase["id"]
-            return WritePlan(phase_id=phase["id"], note=name, result={"phase": self._public_phase(phase)})
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            phase = draft.start_phase(name, description, color)
+            return draft.plan(phase_id=phase["id"], note=name, result={"phase": self._public_phase(phase)})
 
         return await self._write(actor, map_id, "start_phase", build)
 
@@ -605,14 +547,9 @@ class MapEngine:
         if not changes:
             raise invalid("Send a name, description or color to change.")
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            phase = self._phase(map_doc, phase_id)
-            if phase is None:
-                raise not_found("phase_not_found", "Phase not found.")
-            if all(phase.get(name) == value for name, value in changes.items()):
-                return WritePlan(no_op=True, result={"phase": self._public_phase(phase)})
-            phase.update(changes)
-            return WritePlan(phase_id=phase_id, note=phase["name"], result={"phase": self._public_phase(phase)})
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            phase = draft.change_phase(phase_id, changes)
+            return draft.plan(phase_id=phase_id, note=phase["name"], result={"phase": self._public_phase(phase)})
 
         return await self._write(actor, map_id, "update_phase", build)
 
@@ -629,146 +566,70 @@ class MapEngine:
         images_dropped = sum(1 for _, dropped in normalized if dropped)
         update_duplicates = request.on_duplicate == "update"
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            phase = self._writable_phase(map_doc, request.phase_id)
-            keys = sorted({content["dup_key"] for content in contents if content["dup_key"]})
-            existing: Dict[str, Dict[str, Any]] = {}
-            if keys:
-                for feature in await self._guard(self._store.query_features(map_id, dup_keys=keys)):
-                    existing.setdefault(feature["dup_key"], feature)
-
-            counts = dict(ZERO_COUNTS, **map_doc.get("counts", {}))
-            created: Dict[str, Dict[str, Any]] = {}
-            new_docs: List[Dict[str, Any]] = []
-            updates: Dict[str, Tuple[Dict[str, Any], Dict[str, Any]]] = {}
-            skipped: Dict[str, Dict[str, Any]] = {}
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            phase = draft.phase(request.phase_id)
+            await draft.read_sources(content["dup_key"] for content in contents if content["dup_key"])
+            repeated: Dict[str, Dict[str, Any]] = {}
             for content in contents:
-                key = content["dup_key"]
-                if key and key in created:
-                    if update_duplicates:
-                        created[key].update(self._content(content))
-                    else:
-                        skipped[created[key]["id"]] = created[key]
-                    continue
-                if key and key in existing:
-                    original = existing[key]
-                    current = updates[original["id"]][1] if original["id"] in updates else copy.deepcopy(original)
-                    if update_duplicates and not validation.content_equal(current, content):
-                        current.update(self._content(content))
-                        updates[original["id"]] = (original, current)
-                    elif original["id"] not in updates:
-                        skipped[original["id"]] = original
-                    continue
-                if counts["active"] >= self._settings.max_active_features:
-                    raise conflict(
-                        "map_full",
-                        f"A map holds up to {self._settings.max_active_features} active features. Retract ones that no longer matter.",
-                    )
-                sequence = int(map_doc.get("feature_seq") or 0) + 1
-                map_doc["feature_seq"] = sequence
-                doc = {
-                    "id": f"F-{sequence:04d}",
-                    "map_id": map_id,
-                    "type": "feature",
-                    "schema_version": SCHEMA_VERSION,
-                    "kind": content["kind"],
-                    **self._content(content),
-                    "phase_id": phase["id"],
-                    "last_phase_id": phase["id"],
-                    "status": "active",
-                    "created_version": version,
-                    "version_start": version,
-                    "retracted_version": None,
-                    "retract_reason": None,
-                    "revision": 1,
-                    "created_by": actor.summary(),
-                    "created_at": now,
-                    "updated_by": actor.summary(),
-                    "updated_at": now,
-                }
-                new_docs.append(doc)
-                counts["active"] += 1
-                counts[content["kind"]] += 1
-                if key:
-                    created[key] = doc
-
-            plan = WritePlan(phase_id=phase["id"])
-            for original, current in updates.values():
-                plan.creates.append(self._revision_doc(original, version))
-                current.update({
-                    "revision": original["revision"] + 1,
-                    "version_start": version,
-                    "last_phase_id": phase["id"],
-                    "updated_by": actor.summary(),
-                    "updated_at": now,
-                })
-                plan.replaces.append(current)
-            plan.creates.extend(new_docs)
-            if 2 + len(plan.creates) + len(plan.replaces) > MAX_BATCH_OPERATIONS:
-                raise invalid("Too many changes for one call. Send fewer features.", code="too_many_changes")
-
-            updated_docs = [current for _, current in updates.values()]
-            plan.no_op = not new_docs and not updated_docs
-            map_doc["counts"] = counts
-            plan.added = [doc["id"] for doc in new_docs]
-            plan.updated = [doc["id"] for doc in updated_docs]
-            plan.skipped = len(skipped)
-            plan.labels = [doc["label"] for doc in [*new_docs, *updated_docs]]
+                existing = await draft.source_holder(content["dup_key"])
+                if existing is None:
+                    draft.add_feature(content, phase)
+                elif not (update_duplicates and draft.change_feature(existing, content, phase)):
+                    repeated[existing["id"]] = existing
+            # A repeat of something this call also added or updated is counted there, unless it was to be left alone.
+            skipped = [
+                feature for feature in repeated.values()
+                if not draft.is_changed(feature) or (draft.is_new(feature) and not update_duplicates)
+            ]
+            plan = draft.plan(phase_id=phase["id"], skipped=len(skipped))
             plan.result = {
                 "phase": self._public_phase(phase),
-                "added": [self._brief(doc) for doc in new_docs],
-                "updated": [self._brief(doc) for doc in updated_docs],
-                "skipped": [self._brief(doc) for doc in skipped.values()],
+                "added": self._briefs(draft, plan.added),
+                "updated": self._briefs(draft, plan.updated),
+                "skipped": [self._brief(feature) for feature in skipped],
                 "images_dropped": images_dropped,
-                "counts": counts,
+                "counts": draft.map_doc["counts"],
             }
             return plan
 
         return await self._write(actor, map_id, "add_features", build)
+
+    @staticmethod
+    async def _active_feature(draft: MapDraft, feature_id: str) -> Dict[str, Any]:
+        feature = await draft.feature(feature_id)
+        if feature["status"] != "active":
+            raise conflict("feature_retracted", "This feature was retracted and can't be changed.")
+        return feature
+
+    @staticmethod
+    async def _change_feature(draft: MapDraft, feature: Dict[str, Any], changes: Dict[str, Any], phase: Dict[str, Any]) -> bool:
+        """Apply checked changes to a feature. True when its photo link had to be left out."""
+        content, image_dropped = validation.apply_changes(feature, changes)
+        if content["dup_key"] != feature.get("dup_key") and await draft.source_holder(content["dup_key"]):
+            raise conflict("duplicate_source", "Another feature on this map already has that source record.")
+        draft.change_feature(feature, content, phase)
+        return image_dropped
 
     async def update_feature(
         self, actor: Actor, map_id: str, feature_id: str, request: UpdateFeatureRequest
     ) -> Dict[str, Any]:
         validation.require_feature_id(feature_id)
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            phase = self._writable_phase(map_doc, request.phase_id)
-            phases_by_id = {item["id"]: item for item in map_doc.get("phases", [])}
-            current = await self._read_feature(map_id, feature_id)
-            if current["status"] != "active":
-                raise conflict("feature_retracted", "This feature was retracted and can't be changed.")
-            if request.expected_revision is not None and request.expected_revision != current["revision"]:
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            phase = draft.phase(request.phase_id)
+            feature = await self._active_feature(draft, feature_id)
+            if request.expected_revision is not None and request.expected_revision != feature["revision"]:
                 raise precondition_failed("revision_mismatch", "The feature changed since you read it.")
-            content, image_dropped = validation.apply_changes(current, request.changes)
-            if validation.content_equal(current, content):
-                return WritePlan(no_op=True, result={"updated": [], "feature": self._public_feature(current, phases_by_id)})
-            if content["dup_key"] and content["dup_key"] != current.get("dup_key"):
-                clashes = await self._guard(self._store.query_features(map_id, dup_keys=[content["dup_key"]]))
-                if any(item["id"] != feature_id for item in clashes):
-                    raise conflict("duplicate_source", "Another feature on this map already has that source record.")
-
-            updated = copy.deepcopy(current)
-            updated.update(self._content(content))
-            updated.update({
-                "revision": current["revision"] + 1,
-                "version_start": version,
-                "last_phase_id": phase["id"],
-                "updated_by": actor.summary(),
-                "updated_at": now,
-            })
-            return WritePlan(
-                phase_id=phase["id"],
-                creates=[self._revision_doc(current, version)],
-                replaces=[updated],
-                updated=[feature_id],
-                labels=[updated["label"]],
-                result={
-                    "phase": self._public_phase(phase),
-                    "updated": [self._brief(updated)],
-                    "feature": self._public_feature(updated, phases_by_id),
-                    "images_dropped": int(image_dropped),
-                },
-            )
+            image_dropped = await self._change_feature(draft, feature, request.changes, phase)
+            plan = draft.plan(phase_id=phase["id"])
+            phases_by_id = {item["id"]: item for item in draft.map_doc.get("phases", [])}
+            plan.result = {
+                "phase": self._public_phase(phase),
+                "updated": self._briefs(draft, plan.updated),
+                "feature": self._public_feature(feature, phases_by_id),
+                "images_dropped": int(image_dropped),
+            }
+            return plan
 
         return await self._write(actor, map_id, "update_feature", build)
 
@@ -778,33 +639,18 @@ class MapEngine:
         validation.require_feature_id(feature_id)
         reason = validation.require_text(request.reason, validation.REASON_MAX, "Say why the feature is being retracted.")
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            phase = self._writable_phase(map_doc, request.phase_id)
-            current = await self._read_feature(map_id, feature_id)
-            if current["status"] != "active":
-                return WritePlan(no_op=True, result={"retracted": []})
-            updated = copy.deepcopy(current)
-            updated.update({
-                "status": "retracted",
-                "retracted_version": version,
-                "retract_reason": reason,
-                "last_phase_id": phase["id"],
-                "updated_by": actor.summary(),
-                "updated_at": now,
-            })
-            counts = dict(ZERO_COUNTS, **map_doc.get("counts", {}))
-            counts["active"] = max(0, counts["active"] - 1)
-            counts[current["kind"]] = max(0, counts[current["kind"]] - 1)
-            counts["retracted"] += 1
-            map_doc["counts"] = counts
-            return WritePlan(
-                phase_id=phase["id"],
-                replaces=[updated],
-                retracted=[feature_id],
-                labels=[current["label"]],
-                note=reason,
-                result={"phase": self._public_phase(phase), "retracted": [self._brief(updated)], "counts": counts},
-            )
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            phase = draft.phase(request.phase_id)
+            feature = await draft.feature(feature_id)
+            if feature["status"] == "active":
+                draft.retract_feature(feature, reason, phase)
+            plan = draft.plan(phase_id=phase["id"], note=reason)
+            plan.result = {
+                "phase": self._public_phase(phase),
+                "retracted": self._briefs(draft, plan.retracted),
+                "counts": draft.map_doc["counts"],
+            }
+            return plan
 
         return await self._write(actor, map_id, "retract_feature", build)
 
@@ -815,51 +661,21 @@ class MapEngine:
     async def _active_layers(self, map_id: str) -> List[Dict[str, Any]]:
         return [layer for layer in await self._guard(self._store.query_layers(map_id)) if layer["status"] == "active"]
 
-    async def _read_layer(self, map_id: str, layer_id: str) -> Dict[str, Any]:
-        item = await self._guard(self._store.read_item(map_id, layer_id))
-        if not item or item.get("type") != "layer":
-            raise not_found("layer_not_found", "Layer not found.")
-        return item
+    @staticmethod
+    async def _active_layer(draft: MapDraft, layer_id: str) -> Dict[str, Any]:
+        layer = await draft.layer(layer_id)
+        if layer["status"] != "active":
+            raise conflict("layer_removed", "This layer was removed and can't be changed.")
+        return layer
 
     async def add_layer(self, actor: Actor, map_id: str, request: AddLayerRequest) -> Dict[str, Any]:
         content = _checked(normalize_layer, request.layer)
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            active = await self._active_layers(map_id)
-            existing = next((layer for layer in active if layer["source"] == content["source"]), None)
-            if existing:
-                return WritePlan(no_op=True, result={"layer": self._public_layer(existing)})
-            if len(active) >= self._settings.max_layers:
-                raise conflict(
-                    "too_many_layers",
-                    f"A map holds up to {self._settings.max_layers} imagery layers. Remove one that no longer matters.",
-                )
-            sequence = int(map_doc.get("layer_seq") or 0) + 1
-            top = max((layer["order"] for layer in active), default=0)
-            layer = {
-                "id": f"L-{sequence:04d}",
-                "map_id": map_id,
-                "type": "layer",
-                "schema_version": SCHEMA_VERSION,
-                **content,
-                "order": min(top + 1, MAX_LAYER_ORDER) if content["order"] is None else content["order"],
-                "status": "active",
-                "revision": 1,
-                "created_version": version,
-                "version_start": version,
-                "removed_version": None,
-                "remove_reason": None,
-                "created_by": actor.summary(),
-                "created_at": now,
-                "updated_by": actor.summary(),
-                "updated_at": now,
-            }
-            map_doc["layer_seq"] = sequence
-            map_doc["layer_count"] = len(active) + 1
-            return WritePlan(
-                creates=[layer], layers_added=[layer["id"]], labels=[layer["title"]],
-                result={"layer": self._public_layer(layer)},
-            )
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            layer = next((item for item in await draft.active_layers() if item["source"] == content["source"]), None)
+            if layer is None:
+                layer = await draft.add_layer(content)
+            return draft.plan(result={"layer": self._public_layer(layer)})
 
         return await self._write(actor, map_id, "add_layer", build)
 
@@ -867,30 +683,12 @@ class MapEngine:
         validation.require_layer_id(layer_id)
         changes = _checked(normalize_layer_changes, request.changes)
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            current = await self._read_layer(map_id, layer_id)
-            if current["status"] != "active":
-                raise conflict("layer_removed", "This layer was removed and can't be changed.")
-            if request.expected_revision is not None and request.expected_revision != current["revision"]:
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            layer = await self._active_layer(draft, layer_id)
+            if request.expected_revision is not None and request.expected_revision != layer["revision"]:
                 raise precondition_failed("revision_mismatch", "The layer changed since you read it.")
-            if all(current[name] == value for name, value in changes.items()):
-                return WritePlan(no_op=True, result={"layer": self._public_layer(current)})
-            updated = {
-                **current,
-                **changes,
-                "revision": current["revision"] + 1,
-                "version_start": version,
-                "updated_by": actor.summary(),
-                "updated_at": now,
-            }
-            return WritePlan(
-                creates=[self._revision_doc(current, version)],
-                replaces=[updated],
-                layers_updated=[layer_id],
-                labels=[updated["title"]],
-                note=", ".join(sorted(changes)),
-                result={"layer": self._public_layer(updated)},
-            )
+            draft.change_layer(layer, changes)
+            return draft.plan(note=", ".join(sorted(changes)), result={"layer": self._public_layer(layer)})
 
         return await self._write(actor, map_id, "update_layer", build)
 
@@ -899,26 +697,11 @@ class MapEngine:
         validation.require_layer_id(layer_id)
         reason = validation.require_text(request.reason, validation.REASON_MAX, "Say why the layer is being removed.")
 
-        async def build(map_doc: Dict[str, Any], version: int, now: str, etag: str) -> WritePlan:
-            current = await self._read_layer(map_id, layer_id)
-            if current["status"] != "active":
-                return WritePlan(no_op=True, result={"layer": self._public_layer(current)})
-            updated = {
-                **current,
-                "status": "removed",
-                "removed_version": version,
-                "remove_reason": reason,
-                "updated_by": actor.summary(),
-                "updated_at": now,
-            }
-            map_doc["layer_count"] = max(0, int(map_doc.get("layer_count") or 0) - 1)
-            return WritePlan(
-                replaces=[updated],
-                layers_removed=[layer_id],
-                labels=[current["title"]],
-                note=reason,
-                result={"layer": self._public_layer(updated)},
-            )
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            layer = await draft.layer(layer_id)
+            if layer["status"] == "active":
+                draft.remove_layer(layer, reason)
+            return draft.plan(note=reason, result={"layer": self._public_layer(layer)})
 
         return await self._write(actor, map_id, "remove_layer", build)
 
@@ -944,6 +727,88 @@ class MapEngine:
             }
             layers = [earlier.get(layer["id"], layer) for layer in layers]
         return sorted(layers, key=lambda layer: (layer["order"], layer["id"]))
+
+    # ------------------------------------------------------------------------------------------
+    # A list of typed operations, applied together
+    # ------------------------------------------------------------------------------------------
+
+    async def _apply_one(self, draft: MapDraft, operation: Dict[str, Any]) -> None:
+        kind = operation["type"]
+        if kind == "add_feature":
+            content, _ = validation.normalize_feature(operation, 0, where=kind)
+            if await draft.source_holder(content["dup_key"]):
+                raise conflict("duplicate_source", "Another feature on this map already has that source record.")
+            draft.add_feature(content, draft.phase())
+        elif kind == "update_feature":
+            feature = await self._active_feature(draft, operation["feature_id"])
+            await self._change_feature(draft, feature, operation["changes"], draft.phase())
+            if set(operation["changes"].get("style") or {}) - set(feature["style"]):
+                raise invalid(f"A {feature['kind']} can't have that style.", code="invalid_style")
+        elif kind == "retract_feature":
+            draft.retract_feature(await self._active_feature(draft, operation["feature_id"]), operation["reason"], draft.phase())
+        elif kind == "set_basemap":
+            draft.set_map_values({"basemap": validation.normalize_basemap(operation["basemap"], self._settings.basemaps)})
+        elif kind == "set_layer_visibility":
+            draft.change_layer(await self._active_layer(draft, operation["layer_id"]), {"visible": operation["visible"]})
+        elif kind == "set_layer_opacity":
+            draft.change_layer(await self._active_layer(draft, operation["layer_id"]), {"opacity": operation["opacity"]})
+        elif kind == "remove_layer":
+            draft.remove_layer(await self._active_layer(draft, operation["layer_id"]), operation["reason"])
+        elif kind == "reorder_layers":
+            layers = {layer["id"]: layer for layer in await draft.active_layers()}
+            if set(operation["order"]) != set(layers):
+                raise invalid("order must list every imagery layer on the map once, from the bottom one up.")
+            for position, layer_id in enumerate(operation["order"], start=1):
+                draft.change_layer(layers[layer_id], {"order": position})
+        elif kind == "start_phase":
+            draft.start_phase(operation["name"], operation.get("description", ""), operation.get("color", ""))
+        else:
+            draft.change_phase(operation["phase_id"], {"name": operation["name"]})
+
+    async def apply_operations(
+        self, actor: Actor, map_id: str, request: ApplyOperationsRequest, if_match: str = ""
+    ) -> Dict[str, Any]:
+        """Apply a list of operations as one version and one change, or none of it and say what is wrong."""
+        operations, problems = normalize_operations(request.operations)
+        note = validation.normalize_text(request.note, validation.REASON_MAX)
+
+        async def build(draft: MapDraft, etag: str) -> WritePlan:
+            if if_match and if_match != etag:
+                raise precondition_failed("map_changed", "The map changed since you read it.")
+            if problems:
+                raise self._refused(problems)
+            findings = []
+            for index, operation in enumerate(operations):
+                try:
+                    await self._apply_one(draft, operation)
+                except MapServerError as exc:
+                    if exc.status_code >= 500:
+                        raise
+                    code, field = OPERATION_FINDINGS.get(exc.code, (INVALID_VALUE, ""))
+                    findings.append(finding(index, operation["type"], field, code, exc.message))
+            if findings:
+                raise self._refused(findings)
+            try:
+                plan = draft.plan(note=note, origin=request.origin)
+            except MapServerError as exc:
+                raise self._refused([finding(None, "", "operations", LIMIT, exc.message)]) from exc
+            plan.result = {
+                "phase": self._public_phase(draft.phase()),
+                **{name: self._briefs(draft, getattr(plan, name)) for name in ("added", "updated", "retracted")},
+                **{
+                    name: [{"id": layer["id"], "title": layer["title"]} for layer in draft.items(getattr(plan, name))]
+                    for name in CHANGE_LAYER_FIELDS
+                },
+                "basemap": self._basemap_at(draft.map_doc, draft.version),
+                "counts": draft.map_doc["counts"],
+            }
+            return plan
+
+        return await self._write(actor, map_id, "apply_operations", build)
+
+    @staticmethod
+    def _refused(findings: List[Dict[str, Any]]) -> MapServerError:
+        return MapServerError(422, "operations_refused", "Nothing was changed, because some of it can't be done.", findings)
 
     # ------------------------------------------------------------------------------------------
     # Reads

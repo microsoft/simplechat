@@ -32,6 +32,7 @@ from .lookups import (
 from .models import (
     AddFeaturesRequest,
     AddLayerRequest,
+    ApplyOperationsRequest,
     CreateMapRequest,
     GeocodeRequest,
     LinkConversationRequest,
@@ -257,6 +258,16 @@ def create_app(
     @app.post("/v1/maps/{map_id}:archive")
     async def archive_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
         return await engine.archive_map(actor, map_id)
+
+    @app.post("/v1/maps/{map_id}:apply")
+    async def apply_operations(
+        map_id: str,
+        body: ApplyOperationsRequest,
+        if_match: str = Header(default="", alias="If-Match", max_length=128),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.apply_operations(actor, map_id, body, if_match)
 
     @app.get("/v1/maps/{map_id}")
     async def get_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):

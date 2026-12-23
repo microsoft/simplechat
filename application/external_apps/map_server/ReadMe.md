@@ -65,5 +65,7 @@ accepted only with the in-memory store.
   server itself, and `functional_tests/test_map_server_layers.py` its imagery layers and basemaps.
 - `functional_tests/test_map_layer_contract.py` checks what a layer may hold. `mapserver/map_layer_contract.py` is also in
   `application/single_app`: change both together.
+- `functional_tests/test_map_operations.py` checks the operations of `POST /v1/maps/{id}:apply`. `mapserver/map_operations.py`
+  is also in `application/single_app`: change both together.
 - `functional_tests/test_shared_map_server_integration.py` runs the Azure Maps action against the server.
 - `functional_tests/test_azure_maps_location_services.py` runs the lookups through it.
