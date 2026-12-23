@@ -270,10 +270,8 @@ from functions_orchestration_runs import (
     complete_elicitation_submission,
     create_orchestration_run,
     create_pending_elicitation,
-    clear_pending_turn_context,
     get_latest_turn_run,
     get_pending_elicitation,
-    get_pending_turn_context,
     get_orchestration_run,
     list_conversation_runs,
     list_pending_questions,
@@ -281,9 +279,7 @@ from functions_orchestration_runs import (
     list_run_steps,
     prepare_elicitation_outcome,
     release_elicitation_submission,
-    save_orchestration_step,
     public_step_record,
-    save_pending_turn_context,
 )
 from functions_orchestration_schema import (
     build_failure,

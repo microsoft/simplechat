@@ -1029,7 +1029,7 @@ def test_clarification_uses_saved_schema_and_rejects_mismatches(real_http_harnes
     events = _plan(runtime, revision=1, elicitation=forged, elicitation_response={
         "action": "accept", "content": {"clarification": 123},
     })
-    pending = modules.route.get_pending_turn_context("conversation-1", "owner", "turn-1")
+    pending = modules.runs.get_pending_turn_context("conversation-1", "owner", "turn-1")
     assert not any(event.get("error") for event in events)
     assert pending["answered_questions"][0]["question"] == "Which location do you mean?"
     response = runtime.client.post("/api/v2/orchestration/plan", json={

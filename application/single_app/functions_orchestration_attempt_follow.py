@@ -1533,7 +1533,6 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
     # Every check of the hand-over that only reads accepts the conversation's authorization
     # from the last second (functions_orchestration_confirmation; from 1.0.165).
     authorize = Confirmation(lambda: _authorize_context_conversation(conversation_id, user_id))
-    record, recovery = None, None
     entered_at = time.monotonic()
     try:
         for _check in range(_CONTINUATION_RELEASE_CHECKS):

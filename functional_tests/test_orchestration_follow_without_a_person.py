@@ -814,7 +814,9 @@ def failed_and_not_followed(harness, follow, gathers, monkeypatch, *, held):  # 
 def late_writer(name, harness, follow, gathers, monkeypatch):  # noqa: F811
     """An earlier turn whose server still has something to do. Returns its end, the act, and if an answer is held."""
     if name in ("holder", "failed"):
-        return (*failed_and_not_followed(harness, follow, gathers, monkeypatch, held=name == "holder"), name == "holder")
+        held = name == "holder"
+        native, act = failed_and_not_followed(harness, follow, gathers, monkeypatch, held=held)
+        return native, act, held
     if name == "prepared, nothing held":
         native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch, enable_chat_orchestration_one_turn=True)
         return native, tick, False
