@@ -9,6 +9,9 @@ import {
     GROUP_STATUS_UNAVAILABLE_REASON, GROUP_STATUS_UNRECOGNIZED_TEXT, groupSettingsReasonText,
     type GroupSettingsAdapter, type GroupSettingsManagement,
 } from '../../lib/groupSettings';
+import { LegalHoldPanel } from '../../components/workspace/LegalHoldPanel';
+import { legalHoldAvailable } from '../../lib/legalHold';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { WorkspaceSettingsSection, type WorkspaceSettingsSectionScope } from './WorkspaceSettingsSection';
 
 // The group's scope depends on nothing the page passes, so it is built once.
@@ -59,8 +62,10 @@ const GROUP_SETTINGS_SCOPE: WorkspaceSettingsSectionScope = {
 };
 
 export function GroupSettingsSection({
-    adapter, management, interactionDisabled, onBusyChange, onDirtyChange, onAccessChanged, onSaved, onDeleted,
+    adapter, management, interactionDisabled, onBusyChange, onDirtyChange, onAccessChanged, onSaved, onDeleted, holdGroupId,
 }: {
+    /** The group's id when the viewer may use legal hold (its Owner and Admins), otherwise null. */
+    holdGroupId: string | null;
     adapter: GroupSettingsAdapter;
     /** The latest `settings_management` hint from the workspace context (see WorkspaceSettingsSection). */
     management: GroupSettingsManagement | undefined;
@@ -75,9 +80,13 @@ export function GroupSettingsSection({
     /** Leave the group page once the group is deleted: read the groups again and return to the list. */
     onDeleted: () => void | Promise<void>;
 }) {
+    const holdAvailable = useBootstrapStore((state) => legalHoldAvailable(state.data?.features));
     return (
-        <WorkspaceSettingsSection scope={GROUP_SETTINGS_SCOPE} adapter={adapter} management={management}
-            interactionDisabled={interactionDisabled} onBusyChange={onBusyChange} onDirtyChange={onDirtyChange}
-            onAccessChanged={onAccessChanged} onSaved={onSaved} onDeleted={onDeleted} />
+        <div className="space-y-4">
+            <WorkspaceSettingsSection scope={GROUP_SETTINGS_SCOPE} adapter={adapter} management={management}
+                interactionDisabled={interactionDisabled} onBusyChange={onBusyChange} onDirtyChange={onDirtyChange}
+                onAccessChanged={onAccessChanged} onSaved={onSaved} onDeleted={onDeleted} />
+            {holdAvailable && holdGroupId ? <LegalHoldPanel key={holdGroupId} groupId={holdGroupId} disabled={interactionDisabled} /> : null}
+        </div>
     );
 }
