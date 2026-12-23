@@ -189,6 +189,32 @@ def _neighbours(weights):
     return neighbours
 
 
+def _join_small_groups(groups, neighbours):
+    """Join each group too small to be a theme to the group it has the strongest ties with.
+
+    Modularity readily parts two entities from a small group. Left alone they would be in no
+    theme, and could take what is left of the group below the minimum too.
+    """
+    label_of = {node_id: label for label, group in groups.items() for node_id in group}
+    small = sorted(
+        (label for label, group in groups.items() if len(group) < MIN_THEME_ENTITIES),
+        key=lambda label: (len(groups[label]), groups[label][0]),
+    )
+    for label in small:
+        if len(groups[label]) >= MIN_THEME_ENTITIES:
+            continue  # Another small group has joined it.
+        toward = defaultdict(float)
+        for node_id in groups[label]:
+            for other, weight in neighbours.get(node_id, {}).items():
+                if label_of.get(other, label) != label:
+                    toward[label_of[other]] += weight
+        if toward:
+            target = min(toward, key=lambda other: (-toward[other], groups[other][0]))
+            for node_id in groups[label]:
+                label_of[node_id] = target
+            groups[target] = sorted([*groups[target], *groups.pop(label)])
+
+
 def _group(node_ids, neighbours, previous_label):
     """Group ``node_ids`` by the ties among them. Returns lists of node ids, the largest first."""
     order = sorted(node_ids)
@@ -204,6 +230,7 @@ def _group(node_ids, neighbours, previous_label):
     groups = defaultdict(list)
     for node_id, label in zip(order, _communities(graph, starting)):
         groups[label].append(node_id)
+    _join_small_groups(groups, neighbours)
     return sorted(groups.values(), key=lambda group: (-len(group), group[0]))
 
 

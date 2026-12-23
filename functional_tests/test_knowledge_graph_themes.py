@@ -105,6 +105,16 @@ def test_fewer_than_three_entities_are_no_theme():
     assert [node["cluster_ids"] for node in nodes] == [[], [], []]
 
 
+def test_a_small_group_is_not_lost_when_it_would_fall_into_pairs():
+    """Three entities tied to each other and a fourth to one of them: two pairs are no better a split."""
+    nodes = [entity(name) for name in "abcd"]
+    themes.detect_themes(nodes, [*ring("abc"), tie("a", "d")])
+    assert grouped(nodes) == [["a", "b", "c", "d"]]
+    chain = [entity(name) for name in "abcdef"]
+    themes.detect_themes(chain, [tie(first, second) for first, second in zip("abcde", "bcdef")])
+    assert all(node["cluster_ids"] for node in chain)
+
+
 def test_entities_named_in_one_passage_are_tied_without_a_stated_relationship():
     nodes = [entity(name) for name in "abc"]
     for node in nodes:

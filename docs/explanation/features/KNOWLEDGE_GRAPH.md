@@ -589,6 +589,7 @@ flowchart LR
 
 **How they are grouped.** Louvain modularity, in the app's own code, so no library was added. It is not random: the same graph gives the same themes. It starts from the themes of the version before, and a theme that shares more than half of its entities with an earlier one keeps that one's id. So the themes of a part of the graph that did not change stay the same.
 
+- A group of fewer than 3 entities joins the group it has the strongest ties with.
 - A theme has at least 3 entities that a document's text names. Entities known only from the cells of a spreadsheet or from an XML schema can join a theme but never make one.
 - A theme of more than 40 entities is split once into sub-themes, when it has at least two.
 - An entity can be in no theme. The numbers above are constants in `functions_knowledge_graph_themes.py`, set before any measurement.
