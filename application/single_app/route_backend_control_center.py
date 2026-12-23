@@ -133,14 +133,15 @@ from functions_public_workspaces import (
 from utils_cache import invalidate_group_search_cache
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
-from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
+from functions_control_center import refresh_control_center_metrics
+from functions_control_center_metrics import (
+    enhance_group_with_activity,
+    enhance_public_workspace_with_activity,
+    enhance_user_with_activity,
+)
 from functions_knowledge_graph_reads import KnowledgeGraphReadError
 from functions_knowledge_graph_rebuild import rebuild_graph_as_administrator
-from functions_knowledge_graph_storage import (
-    apply_cached_knowledge_graph_metrics,
-    read_knowledge_graph_overview,
-    refresh_knowledge_graph_metrics,
-)
+from functions_knowledge_graph_storage import read_knowledge_graph_overview
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from functions_route_errors import log_route_exception
@@ -1110,286 +1111,6 @@ def _control_center_csv_safe_cell(value):
     if serialized.lstrip().startswith(("=", "+", "-", "@")):
         return f"'{serialized}"
     return serialized
-
-def enhance_public_workspace_with_activity(workspace, force_refresh=False):
-    """
-    Enhance public workspace data with activity information and computed fields.
-    Follows the same pattern as group enhancement but for public workspaces.
-    """
-    try:
-        workspace_id = workspace.get('id')
-        debug_print(f"🌐 [PUBLIC WORKSPACE DEBUG] Processing workspace {workspace_id}, force_refresh={force_refresh}")
-        
-        # Get app settings for enhanced citations
-        from functions_settings import get_settings
-        app_settings = get_settings()
-        app_enhanced_citations = app_settings.get('enable_enhanced_citations', False) if app_settings else False
-        
-        debug_print(f"📋 [PUBLIC WORKSPACE SETTINGS DEBUG] App enhanced citations: {app_enhanced_citations}")
-        
-        # Create flat structure that matches frontend expectations
-        owner_info = workspace.get('owner', {})
-        
-        enhanced = {
-            'id': workspace.get('id'),
-            'name': workspace.get('name', ''),
-            'description': workspace.get('description', ''),
-            'owner': workspace.get('owner', {}),
-            'admins': workspace.get('admins', []),
-            'documentManagers': workspace.get('documentManagers', []),
-            'createdDate': workspace.get('createdDate'),
-            'modifiedDate': workspace.get('modifiedDate'),
-            'created_at': workspace.get('createdDate'),  # Alias for frontend
-            
-            # Flat fields expected by frontend
-            'owner_name': owner_info.get('displayName') or owner_info.get('display_name') or owner_info.get('name', 'Unknown'),
-            'owner_email': owner_info.get('email', ''),
-            'created_by': owner_info.get('displayName') or owner_info.get('display_name') or owner_info.get('name', 'Unknown'),
-            'document_count': 0,  # Will be updated from database
-            'member_count': len(workspace.get('admins', [])) + len(workspace.get('documentManagers', [])) + (1 if owner_info else 0),  # Total members including owner
-            'storage_size': 0,  # Will be updated from storage account
-            'last_activity': None,  # Will be updated from public_documents
-            'recent_activity_count': 0,  # Will be calculated
-            'status': workspace.get('status', 'active'),  # Read from workspace document, default to 'active'
-            'statusHistory': workspace.get('statusHistory', []),  # Include status change history
-            
-            # Keep nested structure for backward compatibility
-            'activity': {
-                'document_metrics': {
-                    'total_documents': 0,
-                    'ai_search_size': 0,  # pages × 80KB  
-                    'storage_account_size': 0,  # Actual file sizes from storage
-                    'knowledge_graph_size': 0  # Everything the workspace's knowledge graph stores
-                },
-                'member_metrics': {
-                    'total_members': len(workspace.get('admins', [])) + len(workspace.get('documentManagers', [])) + (1 if owner_info else 0),
-                    'admin_count': len(workspace.get('admins', [])),
-                    'document_manager_count': len(workspace.get('documentManagers', [])),
-                }
-            }
-        }
-        
-        # Check for cached metrics if not forcing refresh
-        if not force_refresh:
-            cached_metrics = workspace.get('metrics')
-            if cached_metrics and cached_metrics.get('calculated_at'):
-                try:
-                    # Check if cache is recent (within last 24 hours)
-                    cache_time = datetime.fromisoformat(cached_metrics['calculated_at'].replace('Z', '+00:00'))
-                    now = datetime.now(timezone.utc)
-                    
-                    if now - cache_time < timedelta(hours=24):  # Use 24-hour cache window
-                        debug_print(f"🌐 [PUBLIC WORKSPACE DEBUG] Using cached metrics for workspace {workspace_id} (cached at {cache_time})")
-                        if 'document_metrics' in cached_metrics:
-                            doc_metrics = cached_metrics['document_metrics']
-                            enhanced['activity']['document_metrics'] = dict(doc_metrics)
-                            # Update flat fields
-                            enhanced['document_count'] = doc_metrics.get('total_documents', 0)
-                            enhanced['storage_size'] = doc_metrics.get('storage_account_size', 0)
-                        
-                        apply_cached_knowledge_graph_metrics(enhanced['activity'], cached_metrics)
-
-                        # Apply cached activity metrics if available
-                        if 'last_activity' in cached_metrics:
-                            enhanced['last_activity'] = cached_metrics['last_activity']
-                        if 'recent_activity_count' in cached_metrics:
-                            enhanced['recent_activity_count'] = cached_metrics['recent_activity_count']
-                        
-                        debug_print(f"🌐 [PUBLIC WORKSPACE DEBUG] Returning cached data for {workspace_id}: {enhanced['activity']['document_metrics']}")
-                        return enhanced
-                    else:
-                        debug_print(f"🌐 [PUBLIC WORKSPACE DEBUG] Cache expired for workspace {workspace_id} (cached at {cache_time}, age: {now - cache_time})")
-                except Exception as cache_e:
-                    debug_print(f"Error using cached metrics for workspace {workspace_id}: {cache_e}")
-            
-            debug_print(f"No cached metrics for workspace {workspace_id}, calculating basic document count")
-            
-            # Calculate at least the basic document count
-            try:
-                doc_count_query = "SELECT VALUE COUNT(1) FROM c WHERE c.public_workspace_id = @workspace_id AND c.type = 'document_metadata'"
-                doc_count_params = [{"name": "@workspace_id", "value": workspace_id}]
-                
-                doc_count_results = list(cosmos_public_documents_container.query_items(
-                    query=doc_count_query,
-                    parameters=doc_count_params,
-                    enable_cross_partition_query=True
-                ))
-                
-                total_docs = 0
-                if doc_count_results and len(doc_count_results) > 0:
-                    total_docs = doc_count_results[0] if isinstance(doc_count_results[0], int) else 0
-                
-                debug_print(f"📄 [PUBLIC WORKSPACE BASIC DEBUG] Document count for workspace {workspace_id}: {total_docs}")
-                enhanced['activity']['document_metrics']['total_documents'] = total_docs
-                enhanced['document_count'] = total_docs
-                
-            except Exception as basic_e:
-                debug_print(f"Error calculating basic document count for workspace {workspace_id}: {basic_e}")
-            
-            return enhanced
-        
-        # Force refresh - calculate fresh metrics
-        debug_print(f"🌐 [PUBLIC WORKSPACE DEBUG] Force refresh - calculating fresh metrics for workspace {workspace_id}")
-        
-        # Calculate document metrics from public_documents container
-        try:
-            # Count documents for this workspace
-            documents_count_query = """
-                SELECT VALUE COUNT(1) FROM c 
-                WHERE c.public_workspace_id = @workspace_id 
-                AND c.type = 'document_metadata'
-            """
-            documents_count_params = [{"name": "@workspace_id", "value": workspace_id}]
-            
-            documents_count_result = list(cosmos_public_documents_container.query_items(
-                query=documents_count_query,
-                parameters=documents_count_params,
-                enable_cross_partition_query=True
-            ))
-            
-            total_documents = documents_count_result[0] if documents_count_result else 0
-            enhanced['activity']['document_metrics']['total_documents'] = total_documents
-            enhanced['document_count'] = total_documents
-            
-            # Calculate AI search size (pages × 80KB)
-            pages_sum_query = """
-                SELECT VALUE SUM(c.number_of_pages) FROM c 
-                WHERE c.public_workspace_id = @workspace_id 
-                AND c.type = 'document_metadata'
-            """
-            pages_sum_params = [{"name": "@workspace_id", "value": workspace_id}]
-            
-            pages_sum_result = list(cosmos_public_documents_container.query_items(
-                query=pages_sum_query,
-                parameters=pages_sum_params,
-                enable_cross_partition_query=True
-            ))
-            
-            total_pages = pages_sum_result[0] if pages_sum_result and pages_sum_result[0] else 0
-            ai_search_size = total_pages * 22 * 1024  # 22KB per page
-            enhanced['activity']['document_metrics']['ai_search_size'] = ai_search_size
-            
-            debug_print(f"📊 [PUBLIC WORKSPACE DOCUMENT DEBUG] Workspace {workspace_id}: {total_documents} documents, {total_pages} pages, {ai_search_size} AI search size")
-            
-            # Find last upload date
-            
-            
-            # Last day upload tracking removed - keeping only document count and sizes
-            debug_print(f"� [PUBLIC WORKSPACE DEBUG] Document metrics calculation complete for workspace {workspace_id}")
-            
-        except Exception as doc_e:
-            debug_print(f"❌ [PUBLIC WORKSPACE DOCUMENT DEBUG] Error calculating document metrics for workspace {workspace_id}: {doc_e}")
-            
-        # Get actual storage account size if enhanced citation is enabled
-        debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Enhanced citation enabled: {app_enhanced_citations}")
-        if app_enhanced_citations:
-                debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Starting storage calculation for workspace {workspace_id}")
-                try:
-                    # Query actual file sizes from Azure Storage for public workspace documents
-                    storage_client = CLIENTS.get("storage_account_office_docs_client")
-                    debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Storage client retrieved: {storage_client is not None}")
-                    if storage_client:
-                        workspace_folder_prefix = f"{workspace_id}/"
-                        total_storage_size = 0
-                        
-                        debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Looking for blobs with prefix: {workspace_folder_prefix}")
-                        
-                        # List all blobs in the workspace's folder - use PUBLIC documents container
-                        container_client = storage_client.get_container_client(storage_account_public_documents_container_name)
-                        blob_list = container_client.list_blobs(name_starts_with=workspace_folder_prefix)
-                        
-                        blob_count = 0
-                        for blob in blob_list:
-                            total_storage_size += blob.size
-                            blob_count += 1
-                            debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Blob {blob.name}: {blob.size} bytes")
-                        
-                        debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Found {blob_count} blobs, total size: {total_storage_size} bytes")
-                        enhanced['activity']['document_metrics']['storage_account_size'] = total_storage_size
-                        enhanced['storage_size'] = total_storage_size  # Update flat field
-                    else:
-                        debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Storage client NOT available for workspace {workspace_id}")
-                        # Fallback to estimation if storage client not available
-                        storage_size_query = """
-                            SELECT c.file_name, c.number_of_pages FROM c 
-                            WHERE c.public_workspace_id = @workspace_id AND c.type = 'document_metadata'
-                        """
-                        storage_docs = list(cosmos_public_documents_container.query_items(
-                            query=storage_size_query,
-                            parameters=documents_count_params,
-                            enable_cross_partition_query=True
-                        ))
-                        
-                        total_storage_size = 0
-                        for doc in storage_docs:
-                            # Estimate file size based on pages and file type
-                            pages = doc.get('number_of_pages', 1)
-                            file_name = doc.get('file_name', '')
-                            
-                            if file_name.lower().endswith('.pdf'):
-                                # PDF: ~500KB per page average
-                                estimated_size = pages * 500 * 1024
-                            elif file_name.lower().endswith(('.docx', '.doc')):
-                                # Word docs: ~300KB per page average
-                                estimated_size = pages * 300 * 1024
-                            elif file_name.lower().endswith(('.pptx', '.ppt')):
-                                # PowerPoint: ~800KB per page average
-                                estimated_size = pages * 800 * 1024
-                            else:
-                                # Other files: ~400KB per page average
-                                estimated_size = pages * 400 * 1024
-                            
-                            total_storage_size += estimated_size
-                        
-                        enhanced['activity']['document_metrics']['storage_account_size'] = total_storage_size
-                        enhanced['storage_size'] = total_storage_size  # Update flat field
-                        debug_print(f"💾 [PUBLIC WORKSPACE STORAGE DEBUG] Fallback estimation complete: {total_storage_size} bytes")
-                        
-                except Exception as storage_e:
-                    debug_print(f"❌ [PUBLIC WORKSPACE STORAGE DEBUG] Storage calculation failed for workspace {workspace_id}: {storage_e}")
-                    # Set to 0 if we can't calculate
-                    enhanced['activity']['document_metrics']['storage_account_size'] = 0
-                    enhanced['storage_size'] = 0
-        
-        refresh_knowledge_graph_metrics(
-            enhanced['activity'], 'public', workspace_id, workspace.get('metrics'), app_settings,
-        )
-
-        # Cache the computed metrics in the workspace document. The figures are computed
-        # above, so the guarded write only sets them on the copy it reads: membership and
-        # every other field come from that copy, even when the caller listed the workspace
-        # long before, and a workspace deleted meanwhile is skipped, never recreated. No
-        # chat bootstrap payload reads the metrics, so nothing is bumped.
-        if force_refresh:
-            try:
-                metrics_cache = {
-                    'document_metrics': enhanced['activity']['document_metrics'],
-                    'knowledge_graph': enhanced['activity']['knowledge_graph'],
-                    'last_activity': enhanced.get('last_activity'),
-                    'recent_activity_count': enhanced.get('recent_activity_count', 0),
-                    'calculated_at': datetime.now(timezone.utc).isoformat()
-                }
-                
-                # The caller's copy keeps the figures too, as before
-                workspace['metrics'] = metrics_cache
-
-                def apply_metrics(fresh):
-                    fresh['metrics'] = metrics_cache
-                    return fresh
-
-                if update_public_workspace_document_with_etag_guard(workspace_id, apply_metrics, cache_reason=None) is None:
-                    debug_print(f"Skipped caching metrics for workspace {workspace_id}: the workspace no longer exists")
-                else:
-                    debug_print(f"Successfully cached metrics for workspace {workspace_id}")
-                    
-            except Exception as cache_save_e:
-                debug_print(f"Error saving metrics cache for workspace {workspace_id}: {cache_save_e}")
-    
-        return enhanced
-        
-    except Exception as e:
-        debug_print(f"Error enhancing public workspace data: {e}")
-        return workspace  # Return original workspace data if enhancement fails
 
 
 def get_activity_trends_data(start_date, end_date, token_filters=None):
@@ -6504,143 +6225,46 @@ def register_route_backend_control_center(bp):
     @control_center_required('admin')
     def api_refresh_control_center_data():
         """
-        Refresh all Control Center metrics data and update admin timestamp.
-        This will recalculate all user metrics and cache them in user settings.
+        Refresh the stored metrics of every user, group and public workspace, and the time of the last refresh.
+        The next scheduled run stays when it is.
         """
         try:
-            debug_print("🔄 [REFRESH DEBUG] Starting Control Center data refresh...")
-            debug_print("Starting Control Center data refresh...")
-            
-            # Check if request has specific user_id
-            from flask import request
+            counts = refresh_control_center_metrics()
             try:
-                request_data = request.get_json(force=True) or {}
-            except Exception as ex:
-                # Handle case where no JSON body is sent
-                request_data = {}
-                
-            specific_user_id = request_data.get('user_id')
-            force_refresh = request_data.get('force_refresh', False)
-            
-            debug_print(f"🔄 [REFRESH DEBUG] Request data: user_id={specific_user_id}, force_refresh={force_refresh}")
-            
-            # Get all users to refresh their metrics
-            debug_print("🔄 [REFRESH DEBUG] Querying all users...")
-            users_query = "SELECT c.id, c.email, c.display_name, c.lastUpdated, c.settings FROM c"
-            all_users = list(cosmos_user_settings_container.query_items(
-                query=users_query,
-                enable_cross_partition_query=True
-            ))
-            debug_print(f"🔄 [REFRESH DEBUG] Found {len(all_users)} users to process")
-            
-            refreshed_count = 0
-            failed_count = 0
-            
-            # Refresh metrics for each user
-            debug_print("🔄 [REFRESH DEBUG] Starting user refresh loop...")
-            for user in all_users:
-                try:
-                    user_id = user.get('id')
-                    debug_print(f"🔄 [REFRESH DEBUG] Processing user {user_id}")
-                    
-                    # Force refresh of metrics for this user
-                    enhance_user_with_activity(user, force_refresh=True)
-                    refreshed_count += 1
-                    
-                    debug_print(f"✅ [REFRESH DEBUG] Successfully refreshed user {user_id}")
-                    debug_print(f"Refreshed metrics for user {user_id}")
-                except Exception as user_error:
-                    failed_count += 1
-                    debug_print(f"❌ [REFRESH DEBUG] Failed to refresh user {user.get('id')}: {user_error}")
-                    debug_print(f"❌ [REFRESH DEBUG] User error traceback:")
-                    import traceback
-                    debug_print(traceback.format_exc())
-                    debug_print(f"Failed to refresh metrics for user {user.get('id')}: {user_error}")
-            
-            debug_print(f"🔄 [REFRESH DEBUG] User refresh loop completed. Refreshed: {refreshed_count}, Failed: {failed_count}")
-            
-            # Refresh metrics for all groups
-            debug_print("🔄 [REFRESH DEBUG] Starting group refresh...")
-            groups_refreshed_count = 0
-            groups_failed_count = 0
-            
-            try:
-                groups_query = "SELECT * FROM c"
-                all_groups = list(cosmos_groups_container.query_items(
-                    query=groups_query,
-                    enable_cross_partition_query=True
-                ))
-                debug_print(f"🔄 [REFRESH DEBUG] Found {len(all_groups)} groups to process")
-                
-                # Refresh metrics for each group
-                for group in all_groups:
-                    try:
-                        group_id = group.get('id')
-                        debug_print(f"🔄 [REFRESH DEBUG] Processing group {group_id}")
-                        
-                        # Force refresh of metrics for this group
-                        enhance_group_with_activity(group, force_refresh=True)
-                        groups_refreshed_count += 1
-                        
-                        debug_print(f"✅ [REFRESH DEBUG] Successfully refreshed group {group_id}")
-                        debug_print(f"Refreshed metrics for group {group_id}")
-                    except Exception as group_error:
-                        groups_failed_count += 1
-                        debug_print(f"❌ [REFRESH DEBUG] Failed to refresh group {group.get('id')}: {group_error}")
-                        debug_print(f"❌ [REFRESH DEBUG] Group error traceback:")
-                        import traceback
-                        debug_print(traceback.format_exc())
-                        debug_print(f"Failed to refresh metrics for group {group.get('id')}: {group_error}")
-                        
-            except Exception as groups_error:
-                debug_print(f"❌ [REFRESH DEBUG] Error querying groups: {groups_error}")
-                debug_print(f"Error querying groups for refresh: {groups_error}")
-            
-            debug_print(f"🔄 [REFRESH DEBUG] Group refresh loop completed. Refreshed: {groups_refreshed_count}, Failed: {groups_failed_count}")
-            
-            # Update admin settings with refresh timestamp
-            debug_print("🔄 [REFRESH DEBUG] Updating admin settings...")
-            try:
-                update_success = update_settings({
+                saved = update_settings({
                     'control_center_last_refresh': datetime.now(timezone.utc).isoformat(),
                 })
-                if not update_success:
-                    return jsonify({
-                        'success': False,
-                        'error': 'Data refreshed, but the refresh timestamp could not be saved.'
-                    }), 500
-                debug_print("✅ [REFRESH DEBUG] Admin settings updated successfully")
-                debug_print("Updated admin settings with refresh timestamp")
-                    
             except Exception as admin_error:
-                debug_print(f"❌ [REFRESH DEBUG] Admin settings update failed: {admin_error}")
-                debug_print(f"Error updating admin settings: {admin_error}")
+                log_event(
+                    '[CONTROL_CENTER] The time of the refresh could not be saved.',
+                    extra={'error_type': type(admin_error).__name__}, level=logging.ERROR,
+                )
+                saved = False
+            if not saved:
                 return jsonify({
                     'success': False,
                     'error': 'Data refreshed, but the refresh timestamp could not be saved.'
                 }), 500
-            
-            debug_print(f"🎉 [REFRESH DEBUG] Refresh completed! Users - Refreshed: {refreshed_count}, Failed: {failed_count}. Groups - Refreshed: {groups_refreshed_count}, Failed: {groups_failed_count}")
-            debug_print(f"Control Center data refresh completed. Users: {refreshed_count} refreshed, {failed_count} failed. Groups: {groups_refreshed_count} refreshed, {groups_failed_count} failed")
-            
+
             return jsonify({
                 'success': True,
                 'message': 'Control Center data refreshed successfully',
-                'refreshed_users': refreshed_count,
-                'failed_users': failed_count,
-                'refreshed_groups': groups_refreshed_count,
-                'failed_groups': groups_failed_count,
+                'refreshed_users': counts['refreshed_users'],
+                'failed_users': counts['failed_users'],
+                'refreshed_groups': counts['refreshed_groups'],
+                'failed_groups': counts['failed_groups'],
+                'refreshed_public_workspaces': counts['refreshed_public_workspaces'],
+                'failed_public_workspaces': counts['failed_public_workspaces'],
                 'refresh_timestamp': datetime.now(timezone.utc).isoformat()
             }), 200
-            
+
         except Exception as e:
-            debug_print(f"💥 [REFRESH DEBUG] MAJOR ERROR in refresh endpoint: {e}")
-            debug_print("💥 [REFRESH DEBUG] Full traceback:")
-            import traceback
-            debug_print(traceback.format_exc())
-            debug_print(f"Error refreshing Control Center data: {e}")
+            log_event(
+                '[CONTROL_CENTER] The refresh failed.',
+                extra={'error_type': type(e).__name__}, level=logging.ERROR, exceptionTraceback=True,
+            )
             return jsonify({'error': 'Failed to refresh data'}), 500
-    
+
     # Get refresh status API
     @bp.route('/api/admin/control-center/refresh-status', methods=['GET'])
     @swagger_route(security=get_auth_security())

@@ -11,6 +11,7 @@ workspaces, kept when it cannot be read, and shown with the graph's real state. 
 stand-ins and reads no Azure service.
 """
 
+import inspect
 import json
 import shutil
 import subprocess
@@ -289,9 +290,9 @@ def test_a_failed_read_keeps_the_last_figures(refresh):
 
 
 def test_public_workspace_refresh_uses_the_same_functions():
-    # The route module cannot be imported without the whole application, so its use is read.
+    body = inspect.getsource(metrics.enhance_public_workspace_with_activity)
+    # The route module cannot be imported without the whole application, so it is read.
     source = (ROOT / "application/single_app/route_backend_control_center.py").read_text(encoding="utf-8")
-    body = source[source.index("def enhance_public_workspace_with_activity"):source.index("def get_activity_trends_data")]
     assert "refresh_knowledge_graph_metrics(\n            enhanced['activity'], 'public', workspace_id" in body
     assert "apply_cached_knowledge_graph_metrics(enhanced['activity'], cached_metrics)" in body
     assert "'knowledge_graph': enhanced['activity']['knowledge_graph']," in body

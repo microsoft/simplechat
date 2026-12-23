@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.447)**
+
+#### Bug Fixes
+
+*   **Control Center Refreshes Public Workspaces**
+    *   **Refresh data** and the daily refresh now recalculate the document, storage and knowledge graph figures of public workspaces, not only those of users and groups. Before, only the classic page's own list did, so a deployment that uses the new interface showed them as not recorded.
+    *   The message after a refresh says how many public workspaces were updated, and counts a user, group or public workspace whose figures could not be calculated as not refreshed.
+    *   A refresh takes longer in a deployment with many public workspaces: each adds two document queries, a listing of its stored files when enhanced citations are on, and a write.
+    *   (Ref: microsoft/simplechat#2242, `functions_control_center.py`, `functions_control_center_metrics.py`, `route_backend_control_center.py`, `controlCenterRefresh.ts`, `control-center.js`, `test_control_center_refresh_public_workspaces.py`, `CONTROL_CENTER_PUBLIC_WORKSPACE_REFRESH_FIX.md`)
+
 ### **(v1.0.442)**
 
 #### New Features
