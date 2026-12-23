@@ -3507,6 +3507,39 @@
         "functional_tests/test_image_reference_resolver.py"
       ]
     },
+    "functional_tests/test_inline_map_editor.py::Container": {
+      "boundary": {
+        "sha256": "fd942189b03020acb4be10b9594b0d2492abf7abbff72010a4a58ab1a347d372",
+        "methods": [
+          "create_item",
+          "delete_item",
+          "replace_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "7da59677159d6a129f5aadbd15748d3eba3a52245ed1bb87004c39a72a6bcf7a"
+      },
+      "classification": "sdk-default",
+      "contract": "Writes return the installed SDK's CosmosDict with ETags; replaces enforce the ETag they were given. Queries return plain rows, filtered by partition and the store's own id prefix.",
+      "tests": [
+        "functional_tests/test_inline_map_editor.py"
+      ]
+    },
+    "functional_tests/test_inline_map_editor.py::editor::point-seam-1": {
+      "boundary": {
+        "sha256": "d91c96019afb7a1e76b21cde0832c2f483ce7eb6dd28756fe94d95ed70a1cf68",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "7da59677159d6a129f5aadbd15748d3eba3a52245ed1bb87004c39a72a6bcf7a"
+      },
+      "classification": "sdk-default",
+      "contract": "The conversation read returns the installed SDK's CosmosDict and raises its not-found error.",
+      "tests": [
+        "functional_tests/test_inline_map_editor.py"
+      ]
+    },
     "functional_tests/test_keyvault_external_notification_telemetry.py::FakeReminderContainer": {
       "boundary": {
         "sha256": "ced6026dd22762297ce7875f0ef300a761f54f91e7e875a27782001d3e7c2aa5",
