@@ -204,4 +204,4 @@ compares their messages with the server's.
   browser is still sending. The browser check covers the normal case.
 - A chat attachment that is not saved to a workspace is sent to extraction whole, so a PDF over 500 MB
   fails there even with Enhanced Citations on.
-- Files over 5 GB and chunked upload are [microsoft/simplechat#2270](https://github.com/microsoft/simplechat/issues/2270).
+- A file over 5 GB can be sent only when it is a GeoTIFF, in blocks. See [Large GeoTIFF uploads](LARGE_GEOSPATIAL_UPLOADS.md).

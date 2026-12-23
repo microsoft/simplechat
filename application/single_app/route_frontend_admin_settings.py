@@ -119,6 +119,7 @@ from functions_terms_of_use import (
     normalize_terms_of_use_text,
 )
 from functions_terms_of_use_config import format_terms_of_use_version, get_terms_of_use_config
+from functions_settings import normalize_large_upload_limits
 from functions_upload_limits import normalize_upload_limit_settings
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
@@ -3118,6 +3119,8 @@ def register_route_frontend_admin_settings(bp):
                 # Other
                 **normalize_upload_limit_settings(form_data, settings),
                 'enable_geotiff_processing': form_data.get('enable_geotiff_processing') == 'on',
+                'enable_large_geospatial_uploads': form_data.get('enable_large_geospatial_uploads') == 'on',
+                **normalize_large_upload_limits(form_data, settings),
                 'conversation_history_limit': conversation_history_limit,
                 'enable_idle_timeout': enable_idle_timeout,
                 'idle_timeout_minutes': idle_timeout_minutes,

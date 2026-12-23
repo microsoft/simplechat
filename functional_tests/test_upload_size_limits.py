@@ -81,7 +81,9 @@ def test_admin_fields_match_the_enforced_limits():
     assert 'id="max_file_size_mb" name="max_file_size_mb" min="1" max="5000"' in pane
     adjustable = [category for category in limits.ALL_UPLOAD_SIZE_CATEGORIES if category.setting]
     assert {category.setting for category in adjustable} == set(functions_settings.UPLOAD_CATEGORY_LIMIT_DEFAULTS)
-    assert set(fields) == {"max_file_size_mb", "enable_geotiff_processing"} | {category.setting for category in adjustable}
+    assert set(fields) == {
+        "max_file_size_mb", "enable_geotiff_processing", "enable_large_geospatial_uploads", *functions_settings.LARGE_UPLOAD_LIMITS,
+    } | {category.setting for category in adjustable}
     assert fields["enable_geotiff_processing"]["default"] is True and 'name="enable_geotiff_processing"' in pane
     for category in adjustable:
         assert fields[category.setting]["default"] == category.default_mb

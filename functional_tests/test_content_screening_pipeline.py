@@ -335,7 +335,7 @@ def pipeline(monkeypatch):
         ),
     }
     functions = {
-        "save_chunks", "upload_to_blob", "process_txt", "process_office_template", "_process_document_upload_background_impl",
+        "save_chunks", "upload_to_blob", "_archive_previous_version_source", "process_txt", "process_office_template", "_process_document_upload_background_impl",
         "process_document_upload_background",
         "_require_screening_chunk_write", "_run_final_metadata_extraction", "_resolve_processing_complete_status",
         "_is_usable_vision_analysis", "_format_vision_analysis_block", "_append_vision_block_to_chunk_text",

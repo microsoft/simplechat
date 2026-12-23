@@ -15,7 +15,7 @@ Only the header is read. A raster of any size takes the same small amount of mem
 the 64 MB picture limit.
 
 **Not in this version:** a preview scaled to the raster's values, or any preview over 64 MB, showing it as a map layer, and reading values from it.
-Uploads over 5000 MB are [#2270](https://github.com/microsoft/simplechat/issues/2270).
+Uploads over 5000 MB are in [Large GeoTIFF uploads](LARGE_GEOSPATIAL_UPLOADS.md).
 
 **Dependencies:** `rasterio` 1.5.2, whose wheel carries GDAL and PROJ, and `affine` 3.0.1. `pyproj`, already
 in use, names coordinate systems and converts the extent.

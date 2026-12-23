@@ -1338,8 +1338,8 @@ def read_available_document_bytes(
         document_or_id, user_id, group_id, public_workspace_id,
         purpose=purpose, metadata_reader=metadata_reader,
     )
-    if purpose not in ("download", "chat_file"):
-        refuse_raster_too_large_to_load(document)
+    # A download of one goes through stream_available_document.
+    refuse_raster_too_large_to_load(document)
     try:
         content = (blob_reader or _download_available_blob)(container, path, document)
     except ScreeningError:
@@ -1359,6 +1359,24 @@ def read_available_document_bytes(
         purpose=purpose, metadata_reader=metadata_reader,
     )
     return document, content
+
+
+def stream_available_document(
+    document_or_id, user_id=None, group_id=None, public_workspace_id=None, *, metadata_reader=None,
+):
+    """Return ``(fresh_document, size, chunks)`` for a download too large to hold in memory.
+
+    A document under content screening has a released copy whose whole content is checked against its
+    hash, which needs all of it at once, so it is refused here.
+    """
+    document, container, path = get_available_blob_reference(
+        document_or_id, user_id, group_id, public_workspace_id, metadata_reader=metadata_reader,
+    )
+    if _screened(document):
+        raise DocumentHeldError()
+    client = import_module("config").CLIENTS["storage_account_office_docs_client"]
+    download = client.get_blob_client(container=container, blob=path).download_blob()
+    return document, download.size, download.chunks()
 
 
 def build_available_document_response(document_or_id, user_id=None, *, purpose="preview"):

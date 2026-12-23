@@ -116,18 +116,20 @@ def _check_dimensions(header):
         raise GeoTiffError(f"It declares {header.bands:,} bands. The most that can be read is {MAX_RASTER_BANDS:,}.")
 
 
-def read_geotiff(path):
+def read_geotiff(path, opener=None):
     """What a georeferenced TIFF is, as a plain dictionary, or None when the file is a picture.
+
+    ``opener`` reads a stored file in ranges (functions_blob_ranges); ``path`` is then only its label.
 
     Raises GeoTiffError when the file is georeferenced but declares more than can be read.
     """
-    with open(path, "rb") as stream:
+    with (opener.open(path) if opener else open(path, "rb")) as stream:
         header = scan_tiff_header(stream)
     if header is None or not header.has_geotiff_tags:
         return None
     _check_dimensions(header)
     try:
-        with rasterio.Env(**_GDAL_OPTIONS), rasterio.open(path, driver="GTiff") as dataset:
+        with rasterio.Env(**_GDAL_OPTIONS), rasterio.open(path, driver="GTiff", opener=opener) as dataset:
             return _describe(dataset, header)
     except RasterioError:
         return None  # The tags are there but the file can't be opened as a raster: a picture.

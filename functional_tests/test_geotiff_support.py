@@ -283,7 +283,7 @@ def test_the_upload_job_sends_only_map_data_to_the_raster_path():
     source = (APP_ROOT / "functions_documents.py").read_text(encoding="utf-8")
     job = source[source.index("def _process_document_upload_background_impl("):]
     assert job.index("elif geotiff_details is not None:") < job.index("elif file_ext in di_supported_extensions")
-    detection = job[job.index("geotiff_details = None"):job.index("# --- 1. Dispatch")]
+    detection = job[job.index("geotiff_details, stored_size = "):job.index("# --- 1. Dispatch")]
     assert "in ('.tif', '.tiff') and is_geotiff_processing_enabled(settings)" in detection
     assert "georeferenced=geotiff_details is not None" in detection
 
@@ -296,7 +296,7 @@ def test_text_extraction_cannot_be_changed_on_map_data():
 
 
 @pytest.mark.parametrize("purpose", ["preview", "image_preview", "citation", "model", "native", "download", "chat_file"])
-def test_a_large_raster_is_never_loaded_whole_to_be_shown(monkeypatch, purpose):
+def test_a_large_raster_is_never_loaded_whole(monkeypatch, purpose):
     from content_screening import access
     from functions_image_formats import ImageFormatError
     document = {"id": "document-1", "file_name": "dem.tif", "geo_source_format": "GeoTIFF", "raster_file_size": 65 * MB}
@@ -311,13 +311,11 @@ def test_a_large_raster_is_never_loaded_whole_to_be_shown(monkeypatch, purpose):
     monkeypatch.setattr(access, "_screened", lambda document: False)
     monkeypatch.setattr(access, "document_provenance", lambda document: {})
     monkeypatch.setattr(access, "assert_document_available", lambda *args, **kwargs: None)
-    if purpose in ("download", "chat_file"):
-        assert read(65 * MB)[1] == b"bytes"
-    else:
-        with pytest.raises(ImageFormatError) as refused:
-            read(65 * MB)
-        assert refused.value.status_code == 413 and not loaded
-        assert read(64 * MB)[1] == b"bytes"  # A small one is previewed as a picture, as before.
+    # A download of a large one is streamed instead: test_large_geospatial_uploads.py.
+    with pytest.raises(ImageFormatError) as refused:
+        read(65 * MB)
+    assert refused.value.status_code == 413 and not loaded
+    assert read(64 * MB)[1] == b"bytes"  # A small one is previewed as a picture, as before.
 
 
 # --- Limits ------------------------------------------------------------------------------------

@@ -4545,6 +4545,86 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_geotiff_processing", "equals": True},
         },
         {
+            "key": "enable_large_geospatial_uploads",
+            "type": "switch",
+            "label": "Allow GeoTIFF Uploads Over 5 GB",
+            "help": (
+                "Lets people send a GeoTIFF to a workspace in small blocks that can be resumed. The "
+                "file goes through SimpleChat into blob storage and is not written to temporary "
+                "disk. Needs Enhanced Citations, which provides the storage."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_geotiff_processing", "equals": True},
+                {"key": "enable_enhanced_citations", "equals": True},
+            ],
+        },
+        {
+            "key": "max_geospatial_file_size_mb",
+            "type": "number",
+            "label": "Largest GeoTIFF Sent in Blocks (MB)",
+            "help": (
+                "Applies only to GeoTIFF files sent in blocks. 51200 is 50 GB."
+            ),
+            "default": 51200,
+            "min": 1,
+            "max": 204800,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_block_size_mb",
+            "type": "number",
+            "label": "Block Size (MB)",
+            "help": (
+                "Each block is one request, held in memory while it is checked. Smaller blocks suit slow connections."
+            ),
+            "default": 8,
+            "min": 4,
+            "max": 32,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_session_idle_hours",
+            "type": "number",
+            "label": "Remove Unfinished Uploads After (Hours)",
+            "help": (
+                "An upload with no activity for this long is removed with its blocks. None is kept past 7 days."
+            ),
+            "default": 24,
+            "min": 1,
+            "max": 168,
+            "suffix": " hours",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_sessions_per_user",
+            "type": "number",
+            "label": "Unfinished Uploads per Person",
+            "help": (
+                "How many large files one person can be sending at a time."
+            ),
+            "default": 2,
+            "min": 1,
+            "max": 20,
+            "suffix": "",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_pending_gb_per_user",
+            "type": "number",
+            "label": "Unfinished Data per Person (GB)",
+            "help": (
+                "The total size of the files one person can be sending at a time."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 1000,
+            "suffix": " GB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
             "key": "upload_limit_audio_mb",
             "type": "number",
             "label": "Audio Limit (MB)",
