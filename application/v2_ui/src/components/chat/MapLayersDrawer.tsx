@@ -94,6 +94,7 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
     const fieldId = useId();
     const date = layerDate(layer);
     const drawn = Boolean(layer.tileToken);
+    const scenes = layer.source.type === 'uploaded_raster' ? 1 : layer.source.items.length;
     return (
         <li className="space-y-1.5">
             <div className="flex items-start gap-2">
@@ -108,7 +109,7 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
                 <label htmlFor={`${fieldId}-shown`} className="min-w-0 flex-1 text-xs">
                     <span className="block break-words font-medium text-text-1">{layer.title}</span>
                     <span className="block text-[11px] text-text-3">
-                        {date?.label ?? 'No date'}{layer.source.items.length > 1 ? ` · ${layer.source.items.length} scenes` : ''}
+                        {date?.label ?? 'No date'}{scenes > 1 ? ` · ${scenes} scenes` : ''}
                     </span>
                 </label>
                 <button

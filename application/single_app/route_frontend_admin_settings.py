@@ -120,7 +120,7 @@ from functions_terms_of_use import (
     normalize_terms_of_use_text,
 )
 from functions_terms_of_use_config import format_terms_of_use_version, get_terms_of_use_config
-from functions_settings import normalize_large_upload_limits
+from functions_settings import normalize_large_upload_limits, normalize_map_copy_limit_mb
 from functions_upload_limits import normalize_upload_limit_settings
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
@@ -2695,6 +2695,9 @@ def register_route_frontend_admin_settings(bp):
                     key: normalize_tile_limit(key, form_data.get(key))
                     for key in TILE_LIMIT_DEFAULTS
                 },
+                'geotiff_map_copy_max_mb': normalize_map_copy_limit_mb(
+                    form_data.get('geotiff_map_copy_max_mb'), settings.get('geotiff_map_copy_max_mb'),
+                ),
                 'enable_shared_map_server': form_data.get('enable_shared_map_server') == 'on',
                 'shared_map_server_url': shared_map_server_url,
                 'shared_map_server_audience': shared_map_server_audience,

@@ -6529,9 +6529,10 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Enable Imagery Layers on Maps",
             "help": (
                 "Lets maps show imagery layers, such as a satellite scene, from the catalogs your Planetary Computer "
-                "actions read. SimpleChat fetches the pictures, so people's browsers never contact a catalog. Anyone "
-                "who can open a map sees its layers while the action that added them is on. While this is off, maps "
-                "show no imagery layers."
+                "actions read, and uploaded GeoTIFF files. SimpleChat fetches the pictures, so people's browsers never "
+                "contact a catalog. Anyone who can open a map sees a catalog's layers while the action that added them "
+                "is on, and an uploaded file only if they can open that file. While this is off, maps show no imagery "
+                "layers."
             ),
             "default": False,
         },
@@ -6558,6 +6559,22 @@ ADMIN_SETTINGS_FIELDS = {
             "default": 300,
             "min": 60,
             "max": 86400,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
+            "key": "geotiff_map_copy_max_mb",
+            "type": "number",
+            "group": "Limits",
+            "label": "Largest GeoTIFF Prepared for Maps (MB)",
+            "help": (
+                "An uploaded GeoTIFF is drawn from a copy stored in blocks, written once in the background. This is "
+                "the largest one, unpacked, that a copy is written for: 10240 is 10 GB, which takes about 25 minutes "
+                "and up to 15 GB of temporary disk. A cloud-optimized GeoTIFF needs no copy at any size. 0 writes none."
+            ),
+            "default": 10240,
+            "min": 0,
+            "max": 102400,
+            "suffix": " MB",
             "depends_on": {"key": "enable_map_raster_layers", "equals": True},
         },
     ],

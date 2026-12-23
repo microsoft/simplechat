@@ -508,7 +508,9 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             "A point can also carry image_url (an https link to a photo of the place), image_caption, and fields, "
             "a list of {label, value} pairs such as a reading's time or a transponder ID, which the chat shows with the marker. "
             "layers_json draws imagery under the features: a JSON array of layers that an imagery action's "
-            "prepare_map_layer returned, unchanged, from the bottom one up."
+            "prepare_map_layer returned, unchanged, from the bottom one up. An uploaded GeoTIFF is {\"document_id\": "
+            "\"...\"}, with optional bands (one band number, or three for red, green and blue), render (natural, grey, "
+            "viridis, magma or terrain) and title."
         )
     )
     def create_map_visualization(

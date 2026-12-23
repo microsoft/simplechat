@@ -103,7 +103,7 @@ PRIVATE_DOCUMENT_FIELDS = frozenset({
     "group_document_collaboration_operation", "document_share_details",
     "public_document_projection_writer",
     "public_document_collaboration_operation",
-    "excel_native_inventory", "raster_preview_blob_path",
+    "excel_native_inventory", "raster_preview_blob_path", "raster_map_blob_path",
     # Recomputed per request from current authorization, so a stored copy is
     # always stale. The group projection re-adds them after serialization.
     "document_actions", "document_collaboration_actions",

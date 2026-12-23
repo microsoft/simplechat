@@ -3,7 +3,7 @@
 //
 // `readRasterLayer` is the browser's copy of the layer contract in map_layer_contract.py, and both are
 // checked against functional_tests/test_support/map_layer_contract_cases.json. A layer names an action, a
-// collection, a scene and a preset. It never holds an address: the only place a tile is asked for is
+// collection, a scene and a preset, or an uploaded raster and how to draw it. It never holds an address: the only place a tile is asked for is
 // SimpleChat's own tile route, with the token SimpleChat made for this reader. A layer that breaks the
 // contract isn't drawn.
 //
@@ -30,6 +30,8 @@ const LEGEND_CLASSES = [1, 64] as const;
 const LAYER_ID_PATTERN = /^L-[0-9]{4,7}$/;
 const SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const RENDER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/;
+const RASTER_RENDERS = ['natural', 'grey', 'viridis', 'magma', 'terrain'];
+const MAX_RASTER_BAND = 1024;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_=-]{20,4096}$/;
 const MOMENT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -40,7 +42,7 @@ const LAYER_FIELDS = [
     'opacity', 'visible', 'order', 'attribution', 'legend',
 ];
 
-export interface LayerSource {
+export interface CatalogSource {
     type: 'planetary_computer' | 'geocatalog';
     actionId: string;
     actionScope: 'global' | 'group' | 'personal';
@@ -50,6 +52,17 @@ export interface LayerSource {
     items: string[];
     render: string;
 }
+
+/** An uploaded GeoTIFF: one band drawn with a ramp or its own class colors, or three as red, green and blue. */
+export interface UploadedRasterSource {
+    type: 'uploaded_raster';
+    documentId: string;
+    documentScope: 'personal' | 'group' | 'public';
+    render: string;
+    bands: number[];
+}
+
+export type LayerSource = CatalogSource | UploadedRasterSource;
 
 export interface RampLegend {
     type: 'ramp';
@@ -147,7 +160,25 @@ function moment(value: unknown): string {
     return `${new Date(at).toISOString().slice(0, 19)}Z`;
 }
 
+function readUploadedRaster(raw: UnknownRecord): UploadedRasterSource {
+    const source = object(raw, ['type', 'document_id', 'document_scope', 'render', 'bands']);
+    const { document_scope: documentScope, render, bands } = source;
+    if (documentScope !== 'personal' && documentScope !== 'group' && documentScope !== 'public') refuse();
+    if (typeof render !== 'string' || !RASTER_RENDERS.includes(render)) refuse();
+    if (!Array.isArray(bands) || !(bands.length === 1 || (bands.length === 3 && render === 'natural'))) refuse();
+    return {
+        type: 'uploaded_raster',
+        documentId: matching(source.document_id, SOURCE_ID_PATTERN),
+        documentScope,
+        render,
+        bands: bands.map((band) => integer(band, 1, MAX_RASTER_BAND)),
+    };
+}
+
 function readSource(raw: unknown): LayerSource {
+    if (isRecord(raw) && raw.type === 'uploaded_raster') {
+        return readUploadedRaster(raw);
+    }
     const source = object(
         raw, ['type', 'action_id', 'action_scope', 'collection', 'render'], ['action_owner_id', 'item', 'items'],
     );
@@ -216,7 +247,7 @@ function readContract(raw: unknown): RasterLayer {
     const source = readSource(layer.source);
     const [acquiredAt, acquiredFrom, acquiredTo] = DATE_FIELDS
         .map((name) => ((layer[name] ?? null) === null ? '' : moment(layer[name])));
-    const mosaic = source.items.length > 1;
+    const mosaic = source.type !== 'uploaded_raster' && source.items.length > 1;
     if ((acquiredAt && (mosaic || acquiredFrom || acquiredTo)) || Boolean(acquiredFrom) !== Boolean(acquiredTo)
         || acquiredFrom > acquiredTo) {
         refuse();

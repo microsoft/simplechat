@@ -454,7 +454,8 @@ def _read_committed(session):
     source = BlobRangeOpener(_blob_client(session), max_transfer_bytes=HEADER_TRANSFER_BYTES)
     if source.size_bytes != session["file_size"]:
         raise PublicValueError("The stored file is not the size that was sent.")
-    details = read_geotiff(session["file_name"], opener=source)
+    with source.reading():
+        details = read_geotiff(session["file_name"], opener=source)
     if details is None:
         raise PublicValueError("This TIFF has no map coordinates that can be read, so it can't be uploaded this way.")
     return details

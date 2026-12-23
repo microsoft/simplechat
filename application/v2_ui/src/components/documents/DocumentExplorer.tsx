@@ -67,6 +67,7 @@ import {
     type SelectionState,
 } from '../../lib/documentExplorer';
 import { canViewMap, documentMapAccess, documentMapId, duplicateMap } from '../../lib/mapArtifacts';
+import { showOnMapRequest } from '../../lib/rasterMaps';
 import {
     applySavedView,
     createSavedView,
@@ -1152,7 +1153,7 @@ function ScopedDocumentExplorer({
      * page already has in hand.
      */
     const onChat = useCallback(
-        async (targets: WorkspaceDocument[]) => {
+        async (targets: WorkspaceDocument[], request = '') => {
             if (!availability.chat || mutationBusy.current || collaborationBusyRef.current) {
                 toast.error('Chat is not currently available for this selection. Refresh workspace access and try again.');
                 return;
@@ -1192,6 +1193,7 @@ function ScopedDocumentExplorer({
                 const state: ContextHandoffState = {
                     contextDocuments: documents.map((document) => ({ document, scope })),
                     contextTags: tags.map((name) => ({ name, scope })),
+                    contextRequest: request,
                 };
                 // Always a brand-new chat, as the classic interface's page load into chat is.
                 // The chat store outlives a route change, so navigating alone opened whichever
@@ -1571,6 +1573,7 @@ function ScopedDocumentExplorer({
             onShare: (target) => openDialog({ kind: 'share', document: target }),
             onReview: collaboration ? (target) => openCollaboration(target) : undefined,
             onViewMap,
+            onShowOnMap: (target) => void onChat([target], showOnMapRequest(target)),
             onDuplicate: (target) => void onDuplicate(target),
             onManageTags: (targets) => openDialog({ kind: 'tag', documents: targets }),
             onDelete: (targets) => openDialog({ kind: 'delete', documents: targets, blocked: [] }),

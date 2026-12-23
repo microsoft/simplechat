@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from flask import Response, make_response
 from azure.core import MatchConditions
-from azure.core.exceptions import ResourceExistsError
+from azure.core.exceptions import AzureError, ResourceExistsError
 from azure.storage.blob import ContentSettings
 from blob_container_readiness import create_missing_blob_container
 from content_screening.contracts import (
@@ -140,6 +140,7 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
+from functions_blob_ranges import BlobRangeOpener
 from functions_geotiff import (
     PREVIEW_FILE_NAME,
     build_geotiff_summary,
@@ -195,6 +196,7 @@ from functions_debug import *
 # After the star imports: functions_search passes on functions_content's get_settings wrapper.
 from functions_settings import get_max_file_size_bytes, get_settings, is_geotiff_processing_enabled
 from functions_upload_limits import effective_upload_limit, upload_size_refusal
+from platform_hooks import platform_hook
 from public_errors import PublicValueError
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
@@ -1438,7 +1440,7 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
     for blob_path in [
         primary_blob_path, document_item.get("archived_blob_path"),
         document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
-        document_item.get("raster_preview_blob_path"),
+        document_item.get("raster_preview_blob_path"), document_item.get("raster_map_blob_path"),
     ]:
         if not container_name or not blob_path:
             continue
@@ -6044,7 +6046,7 @@ def delete_from_blob_storage(
                 path for path in (
                     document_item.get("blob_path"), document_item.get("archived_blob_path"),
                     document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
-                    document_item.get("raster_preview_blob_path"),
+                    document_item.get("raster_preview_blob_path"), document_item.get("raster_map_blob_path"),
                 )
                 if isinstance(path, str) and path
             }
@@ -10450,6 +10452,29 @@ def _add_raster_preview(preview, document_id, user_id, update_callback, group_id
         )
 
 
+# Enough to sample any raster stored in rows. One in blocks without overviews has to be read whole.
+STORED_PREVIEW_TRANSFER_BYTES = 2 * 1024 ** 3
+
+
+def _render_stored_preview(document_id, original_filename, group_id=None, public_workspace_id=None):
+    """The preview of a raster that is only in storage, or None when drawing it would read too much of it."""
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        source = _get_blob_service_client().get_blob_client(
+            container=document["blob_container"], blob=document["blob_path"],
+        )
+        with BlobRangeOpener(source, max_transfer_bytes=STORED_PREVIEW_TRANSFER_BYTES).reading() as opener:
+            return render_preview(original_filename, opener=opener)
+    except (AzureError, OSError) as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Stored raster could not be read for its preview.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return None
+
+
 def process_geotiff(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, details, group_id=None, public_workspace_id=None, stored_size_bytes=None):
     """
     Indexes a georeferenced TIFF by what it is and where, from its header.
@@ -10497,7 +10522,10 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
     )
 
     update_callback(status="Drawing a preview...")
-    preview = render_preview(temp_file_path)
+    if stored_size_bytes is None:
+        preview = render_preview(temp_file_path)
+    else:
+        preview = _render_stored_preview(document_id, original_filename, group_id, public_workspace_id)
     if preview is not None:
         update_callback(**preview_document_metadata(preview))
         if enable_enhanced_citations:
@@ -13449,6 +13477,8 @@ def _process_document_upload_background_impl(
         if final_document_metadata and final_document_metadata.get(PUBLICATION_BINDING):
             finish_publication_processing(final_document_metadata, indexed_chunks=total_chunks_saved)
         sync_chat_upload_workspace_attachment_status(final_document_metadata)
+        if geotiff_details is not None:
+            platform_hook("prepare_uploaded_raster")(document_id, user_id, group_id, public_workspace_id)
 
         print(f"Document {document_id} ({original_filename}) processed successfully with {total_chunks_saved} chunks saved and {total_embedding_tokens} embedding tokens used.")
 

@@ -29,6 +29,7 @@ POPUP = ROOT / "application" / "v2_ui" / "src" / "components" / "chat" / "mapPop
 
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 IMPLEMENTED_IN = "0.261.225"
@@ -78,6 +79,7 @@ def _load_plugin():
     stubs = {
         "config": _module("config", SECRET_KEY="functional-test-secret"),
         "functions_appinsights": _module("functions_appinsights", log_event=lambda *args, **kwargs: None),
+        "functions_raster_layers": raster_layers_stub(),
         "semantic_kernel": _module("semantic_kernel"),
         "semantic_kernel.functions": _module("semantic_kernel.functions", kernel_function=passthrough_decorator),
         # The action also carries the shared map functions; these tests cover the direct Azure Maps source.

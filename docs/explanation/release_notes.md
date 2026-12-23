@@ -2,6 +2,26 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.432)**
+
+#### New Features
+
+*   **Uploaded GeoTIFF Files on Maps**
+    *   A GeoTIFF in a workspace can be an imagery layer on a shared map or a map in an answer. In V2, choose **Show on map** in its details, or ask an agent that has an Azure Maps action. Three bands are drawn in colour and one band with a grey, viridis, magma or terrain ramp and its legend. Land cover keeps its class colours.
+    *   Each person sees the layer only if they can open the file. Sharing a map does not share the file.
+    *   A file that is not cloud-optimized is copied once in the background so its tiles load quickly. The document's details say whether it is ready, being prepared, or can't be drawn and why.
+    *   The Geospatial action can read a GeoTIFF: `raster_values` gives the value at a place, such as an elevation, and `raster_statistics` the lowest, highest and average over an area, or the share of each class.
+    *   It uses **Imagery Layers on Maps**, which is off by default, and needs Enhanced Citations. A new setting, **Largest GeoTIFF Prepared for Maps (MB)**, limits the copies to 10 GB unpacked.
+    *   Shared maps need map server 0.10.0. Deploy it before you upgrade SimpleChat. The classic interface doesn't draw layers yet.
+    *   (Ref: `functions_raster_layers.py`, `functions_raster_tiles.py`, `functions_map_layers.py`, `functions_map_layer_builder.py`, `map_layer_contract.py`, `geospatial_plugin.py`, `rasterMaps.ts`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `MAP_RASTER_LAYERS.md`, `test_geotiff_map_layers.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
+#### Bug Fixes
+
+*   **GeoTIFFs Sent in Blocks Get a Preview, and Storage Errors Are Handled**
+    *   A GeoTIFF that went straight to storage now gets its preview by reading parts of the stored file.
+    *   A storage error while a stored GeoTIFF is read is now reported as one. Before, it surfaced as an unexpected system error.
+    *   (Ref: `functions_blob_ranges.py`, `functions_documents.py`, `functions_upload_sessions.py`, `test_large_geospatial_uploads.py`, [#2270](https://github.com/microsoft/simplechat/issues/2270))
+
 ### **(v1.0.407)**
 
 #### New Features

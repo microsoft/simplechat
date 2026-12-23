@@ -364,6 +364,11 @@
                             <input class="form-control" type="number" id="map_layer_tile_limit_window_seconds" name="map_layer_tile_limit_window_seconds" min="60" max="86400" step="1" value="{{ settings.map_layer_tile_limit_window_seconds or 300 }}">
                             <div class="form-text">300 seconds is 5 minutes.</div>
                         </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="geotiff_map_copy_max_mb">Largest GeoTIFF prepared for maps (MB)</label>
+                            <input class="form-control" type="number" id="geotiff_map_copy_max_mb" name="geotiff_map_copy_max_mb" min="0" max="102400" step="1" value="{{ settings.geotiff_map_copy_max_mb if settings.geotiff_map_copy_max_mb is not none else 10240 }}">
+                            <div class="form-text">An uploaded GeoTIFF is drawn from a copy written once in the background. 10240 is 10 GB unpacked, which takes about 25 minutes and up to 15 GB of temporary disk. A cloud-optimized GeoTIFF needs no copy. 0 writes none.</div>
+                        </div>
                     </div>
                 </div>
 

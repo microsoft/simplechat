@@ -38,6 +38,8 @@ import {
 import type { DocumentOperation } from '../../lib/documentOperations';
 import { buildWorkspaceImagePreviewUrl } from '../../lib/imageReferences';
 import { canDuplicateMap, canViewMap, isArtifactDocument, isLockedTag, isMapDocument } from '../../lib/mapArtifacts';
+import { rasterMapState } from '../../lib/rasterMaps';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import {
     commonTags,
@@ -115,8 +117,15 @@ function RasterFields({ document }: { document: WorkspaceDocument }) {
     );
 }
 
+/** Where an uploaded raster stands for maps, or null while maps don't draw imagery. */
+function useRasterMapState(document: WorkspaceDocument | null) {
+    const drawn = useBootstrapStore((state) => Boolean(state.data?.features?.enable_map_raster_layers));
+    return drawn && document ? rasterMapState(document) : null;
+}
+
 /** What a map file held and which coordinate system it came in. */
 function MapDataSection({ document, scope }: { document: WorkspaceDocument; scope: DocumentReadAdapter['scope'] }) {
+    const onMaps = useRasterMapState(document);
     const layers = document.geo_layers ?? [];
     const unlisted = (document.geo_layer_count ?? layers.length) - layers.length;
     const accuracy = document.geo_transformation_accuracy_m;
@@ -159,6 +168,7 @@ function MapDataSection({ document, scope }: { document: WorkspaceDocument; scop
                         </ul>
                     </Field>
                 ) : null}
+                {onMaps ? <Field label="On maps">{onMaps.text}</Field> : null}
             </dl>
         </Section>
     );
@@ -200,6 +210,8 @@ export interface DocumentPaneActions {
     onRemoveTag: (documents: WorkspaceDocument[], tag: string) => void;
     onReview?: (document: WorkspaceDocument) => void;
     onViewMap: (document: WorkspaceDocument) => void;
+    /** Open a new chat with an uploaded raster attached and a request to show it on a map. */
+    onShowOnMap: (document: WorkspaceDocument) => void;
     onDuplicate: (document: WorkspaceDocument) => void;
 }
 
@@ -222,6 +234,7 @@ function ActionButtons({
     // A map has no file, so the controls that need one aren't shown for it at all.
     const onlyArtifacts = documents.every(isArtifactDocument);
     const viewable = single && canViewMap(single);
+    const showable = useRasterMapState(single)?.showable;
     const review = single && actions.onReview && availability.canReview?.(single) ? (
         <GlassButton variant="subtle" size="sm" onClick={() => actions.onReview?.(single)}>
             <Share2 size={14} />Sharing and review
@@ -268,6 +281,12 @@ function ActionButtons({
                 <MessageSquare size={14} />
                 Chat
             </GlassButton>
+            {single && showable ? (
+                <GlassButton variant="subtle" size="sm" disabled={!availability.chat || Boolean(blockedReason)} onClick={() => actions.onShowOnMap(single)}>
+                    <MapIcon size={14} />
+                    Show on map
+                </GlassButton>
+            ) : null}
 
             {availability.downloads && !onlyArtifacts ? (
                 <GlassButton variant="subtle" size="sm" disabled={!availability.allows('download', documents)} onClick={() => actions.onDownload(documents)}>

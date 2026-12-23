@@ -1924,6 +1924,24 @@ def get_large_upload_settings(settings):
     }
 
 
+# The largest GeoTIFF, unpacked, that a copy for map tiles is written for. 0 writes none.
+MAP_COPY_LIMIT_MB = (10240, 0, 102400)
+
+
+def normalize_map_copy_limit_mb(value, fallback=None):
+    """A saved or submitted map copy limit, held to its range."""
+    default, least, most = MAP_COPY_LIMIT_MB
+    try:
+        number = int(str(value).strip())
+    except (TypeError, ValueError):
+        return default if fallback is None else normalize_map_copy_limit_mb(fallback)
+    return max(least, min(most, number))
+
+
+def get_map_copy_limit_bytes(settings):
+    return normalize_map_copy_limit_mb((settings or {}).get('geotiff_map_copy_max_mb')) * 1024 * 1024
+
+
 def get_max_file_size_mb(settings):
     """The general upload limit in megabytes."""
     return normalize_upload_limit_mb(
@@ -1995,6 +2013,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_map_raster_layers': False,
         'map_layer_tile_limit_per_user': 600,
         'map_layer_tile_limit_window_seconds': 300,
+        'geotiff_map_copy_max_mb': MAP_COPY_LIMIT_MB[0],
         # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
         'enable_geospatial_action': True,
         'geospatial_max_vertices': 20000,

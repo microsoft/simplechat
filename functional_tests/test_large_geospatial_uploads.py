@@ -544,9 +544,24 @@ def test_a_range_reader_is_a_file(tmp_path):
 def test_reading_stops_at_its_budget():
     _storage, blob = blob_of(bytes(5 * MB))
     source = ranges.BlobRangeOpener(blob, max_transfer_bytes=2 * MB)
-    with pytest.raises(ranges.BlobRangeBudgetError):
+    with pytest.raises(ranges.BlobRangeBudgetError), source.reading():
         source.open("label").read()
     assert source.fetched_bytes <= 2 * MB
+
+
+@pytest.mark.parametrize("trouble", [OSError("reset"), RuntimeError("storage client")])
+def test_storage_trouble_in_the_middle_of_a_read_is_reported_as_what_it_is(tmp_path, monkeypatch, trouble):
+    """An error raised inside the native library would come out as a SystemError, which nothing expects."""
+    _storage, blob = blob_of(raster_files.write_geotiff(tmp_path / "dem.tif").read_bytes())
+    source = ranges.BlobRangeOpener(blob)
+
+    def fetch(_offset, _length):
+        raise trouble
+
+    monkeypatch.setattr(source, "fetch", fetch)
+    with pytest.raises(OSError) as raised, source.reading():
+        geotiff.read_geotiff("dem.tif", opener=source)
+    assert raised.value is trouble or raised.value.__cause__ is trouble
 
 
 def test_a_stored_header_reads_the_same_as_a_local_one(tmp_path):
@@ -567,6 +582,23 @@ def test_a_stored_raster_is_indexed_without_a_local_file(monkeypatch, tmp_path):
         update_callback=lambda **fields: updates.update(fields), details=geotiff.read_geotiff(path), stored_size_bytes=30 * 1024 ** 3)
     assert result[0] == 1 and "30.0 GB" in chunks[0]["page_text_content"]
     assert updates["raster_file_size"] == 30 * 1024 ** 3
+
+
+def test_a_stored_raster_gets_its_preview_from_storage(monkeypatch, tmp_path):
+    storage, blob = blob_of(raster_files.write_geotiff(tmp_path / "dem.tif", width=2000, height=2000).read_bytes())
+    record = CosmosDict({"id": "doc-1", "blob_container": "c", "blob_path": "b"}, response_headers={})
+    monkeypatch.setattr(documents, "_get_documents_container", lambda **_scope: types.SimpleNamespace(read_item=lambda **_key: record))
+    monkeypatch.setattr(
+        documents, "_get_blob_service_client", lambda: types.SimpleNamespace(get_blob_client=lambda container, blob: storage_blob(container, blob)))
+
+    def storage_blob(container, name):
+        assert (container, name) == ("c", "b")
+        return blob
+
+    assert documents._render_stored_preview("doc-1", "dem.tif").png.startswith(b"\x89PNG")
+    assert storage.reads
+    monkeypatch.setattr(documents, "STORED_PREVIEW_TRANSFER_BYTES", 1000)
+    assert documents._render_stored_preview("doc-1", "dem.tif") is None
 
 
 # --- The record and its file -----------------------------------------------------------------------

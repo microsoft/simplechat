@@ -281,14 +281,16 @@ def test_no_preview_is_stored_without_storage_or_while_screening(ingest, raster)
     assert ingest.blobs == {} and "raster_has_preview" not in ingest.record
 
 
-def test_the_preview_is_deleted_with_the_document():
+def test_the_preview_and_map_copy_are_deleted_with_the_document():
     namespace = {"get_document_blob_storage_info": lambda *args, **kwargs: ("documents", "user-1/dem.tif")}
     load(["get_document_blob_delete_targets"], namespace)
-    targets = namespace["get_document_blob_delete_targets"]({"raster_preview_blob_path": "user-1/geo-rasters/doc-1/preview.png"})
-    assert ("documents", "user-1/geo-rasters/doc-1/preview.png") in targets
+    targets = namespace["get_document_blob_delete_targets"]({
+        "raster_preview_blob_path": "user-1/geo-rasters/doc-1/preview.png", "raster_map_blob_path": "user-1/geo-rasters/doc-1/map.tif"})
+    assert {("documents", "user-1/geo-rasters/doc-1/preview.png"), ("documents", "user-1/geo-rasters/doc-1/map.tif")} <= set(targets)
     source = (APP_ROOT / "functions_documents.py").read_text(encoding="utf-8")
     kept = source[source.index("persisted_paths = {"):source.index("if blob_path in persisted_paths")]
-    assert 'document_item.get("raster_preview_blob_path")' in kept
+    assert 'document_item.get("raster_preview_blob_path"), document_item.get("raster_map_blob_path")' in kept
+    assert {"raster_preview_blob_path", "raster_map_blob_path"} <= set(access.PRIVATE_DOCUMENT_FIELDS)
 
 
 @pytest.fixture
@@ -316,13 +318,16 @@ def test_a_reader_that_shows_the_raster_gets_its_preview(stored, purpose):
     assert stored[0]["file_name"] == "dem.tif"
 
 
-def test_a_download_gets_the_original_and_other_readers_never_a_preview(stored):
+def test_readers_of_the_file_itself_never_get_a_preview(stored):
     document, read = stored
-    for purpose in ("download", "chat_file"):
+    for purpose in ("download", "chat_file", "native"):
+        with pytest.raises(ImageFormatError):
+            read(purpose)  # Too large to load. A download is streamed instead (test_large_geospatial_uploads.py).
+    size, document["raster_file_size"] = document["raster_file_size"], 1024
+    for purpose in ("download", "chat_file", "native"):
         shown, content = read(purpose)
         assert content == b"user-1/dem.tif" and shown["file_name"] == "dem.tif"
-    with pytest.raises(ImageFormatError):
-        read("native")  # A tool asked for the file's own bytes: a small picture is not an answer.
+    document["raster_file_size"] = size
     document["screened"] = True
     with pytest.raises(ImageFormatError):
         read("image_preview")  # A held document's preview has not been released.

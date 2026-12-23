@@ -6,8 +6,9 @@ This file exists twice with the same bytes, in SimpleChat (``application/single_
 ``functional_tests/test_map_layer_contract.py`` fails when they differ. The readers in the browser are checked
 against the same case file as this one.
 
-A layer never holds an address. Its ``source`` names an action, a collection, a scene and a render preset, each
-as an id that cannot hold ``:`` or ``/``. Whoever draws the layer builds the address in code from those ids.
+A layer never holds an address. Its ``source`` names an action, a collection, a scene and a render preset, or an
+uploaded raster and how to draw it, each as an id that cannot hold ``:`` or ``/``. Whoever draws the layer builds
+the address in code from those ids.
 Keys are closed: a layer with a key this contract does not know is refused, not trimmed.
 """
 
@@ -19,9 +20,12 @@ from typing import Any, Dict, List, Optional, Sequence
 LAYER_KIND = "raster"
 SOURCE_PLANETARY_COMPUTER = "planetary_computer"
 SOURCE_GEOCATALOG = "geocatalog"
-# ``uploaded_raster`` is reserved for uploaded GeoTIFFs. It is refused until something can draw it.
+SOURCE_UPLOADED_RASTER = "uploaded_raster"
 CATALOG_SOURCE_TYPES = (SOURCE_PLANETARY_COMPUTER, SOURCE_GEOCATALOG)
 ACTION_SCOPES = ("global", "group", "personal")
+DOCUMENT_SCOPES = ("personal", "group", "public")
+RASTER_RENDERS = ("natural", "grey", "viridis", "magma", "terrain")
+MAX_RASTER_BAND = 1024
 
 LAYER_TITLE_MAX = 160
 ATTRIBUTION_MAX = 200
@@ -120,11 +124,36 @@ def _dates(raw: Dict[str, Any], *, mosaic: bool) -> Dict[str, str]:
     return dates
 
 
+def _uploaded_raster_source(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """An uploaded GeoTIFF: the document, which kind of workspace holds it, and the bands and colors to draw."""
+    source = _object(raw, "source", ("type", "document_id", "document_scope", "render", "bands"))
+    scope, render, bands = source["document_scope"], source["render"], source["bands"]
+    if scope not in DOCUMENT_SCOPES:
+        raise LayerContractError(f"source.document_scope must be one of {', '.join(DOCUMENT_SCOPES)}.")
+    if render not in RASTER_RENDERS:
+        raise LayerContractError(f"source.render must be one of {', '.join(RASTER_RENDERS)}.")
+    # Three bands are red, green and blue. One is drawn with a ramp, or with the colors the file gives its classes.
+    if not isinstance(bands, list) or len(bands) not in ((1, 3) if render == "natural" else (1,)):
+        raise LayerContractError("source.bands must list one band, or three for natural.")
+    return {
+        "type": SOURCE_UPLOADED_RASTER,
+        "document_id": _source_id(source["document_id"], "source.document_id"),
+        "document_scope": scope,
+        "render": render,
+        "bands": [_integer(band, "source.bands", 1, MAX_RASTER_BAND) for band in bands],
+    }
+
+
 def normalize_layer_source(raw: Any) -> Dict[str, Any]:
-    """Where a layer's pictures come from: an action, a collection, a scene or a set of scenes, and a preset."""
+    """Where a layer's pictures come from: an action, a collection, a scene or a set of scenes, and a preset.
+
+    Or an uploaded raster, which has fields of its own.
+    """
     source_type = raw.get("type") if isinstance(raw, dict) else None
+    if source_type == SOURCE_UPLOADED_RASTER:
+        return _uploaded_raster_source(raw)
     if source_type not in CATALOG_SOURCE_TYPES:
-        raise LayerContractError(f"source.type must be one of {', '.join(CATALOG_SOURCE_TYPES)}.")
+        raise LayerContractError(f"source.type must be one of {', '.join((*CATALOG_SOURCE_TYPES, SOURCE_UPLOADED_RASTER))}.")
     source = _object(
         raw, "source",
         ("type", "action_id", "action_scope", "collection", "render"),

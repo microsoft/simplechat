@@ -3,7 +3,8 @@
 Geospatial action: distances, areas, buffers and overlaps computed in code.
 
 The arithmetic is in ``functions_geospatial_operations``, and reading the features of an uploaded map
-file is in ``functions_geospatial_features``. Each function here reads its arguments, runs one calculation
+file is in ``functions_geospatial_features``, and the values of an uploaded GeoTIFF in
+``functions_raster_layers``. Each function here reads its arguments, runs one calculation
 and returns numbers that name their unit and method. Nothing is sent anywhere.
 """
 
@@ -35,6 +36,8 @@ from functions_geospatial_operations import (
     parse_meters,
     relate_geometries,
 )
+from functions_raster_layers import RasterLayerError, raster_statistics, raster_values
+from functions_raster_tiles import MAX_VALUE_POINTS
 from functions_settings import get_settings
 from geospatial_settings import (
     GEOSPATIAL_DISPLAY_NAME,
@@ -50,7 +53,7 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 
 FUNCTION_NAMES = (
     "measure_distance", "measure_geometry", "buffer_geometry", "relate_geometries", "convert_coordinates",
-    "find_features", "summarize_features", "nearest_features",
+    "find_features", "summarize_features", "nearest_features", "raster_values", "raster_statistics",
 )
 
 
@@ -76,6 +79,23 @@ def _feature_reference(value: Any) -> Optional[Dict[str, Any]]:
     return value if isinstance(value, dict) and "document_id" in value and "type" not in value else None
 
 
+def _positions(value: Any) -> List[List[float]]:
+    """Up to MAX_VALUE_POINTS [longitude, latitude] positions, from one or a list of them."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (ValueError, RecursionError) as exc:
+            raise GeospatialInputError("locations_json must be a [longitude, latitude] position or a list of them.") from exc
+    if isinstance(value, list) and value and not isinstance(value[0], (list, dict)):
+        value = [value]
+    if not isinstance(value, list) or not 1 <= len(value) <= MAX_VALUE_POINTS:
+        raise GeospatialInputError(f"locations_json takes 1 to {MAX_VALUE_POINTS} positions.")
+    points = [parse_geometry(position, "locations_json").shape for position in value]
+    if any(point.geom_type != "Point" for point in points):
+        raise GeospatialInputError("locations_json takes positions, not lines or areas.")
+    return [[point.x, point.y] for point in points]
+
+
 class GeospatialPlugin(BasePlugin):
     READ_ONLY_FUNCTIONS = frozenset(FUNCTION_NAMES)
 
@@ -97,7 +117,7 @@ class GeospatialPlugin(BasePlugin):
             "type": GEOSPATIAL_PLUGIN_TYPE,
             "description": (
                 "Compute distances, areas, buffers and overlaps of points, lines and areas on the ground, find, count "
-                "and rank the features of an uploaded map file, and convert coordinates between systems. Every number names its unit and method. Use it instead of working out "
+                "and rank the features of an uploaded map file, read values from an uploaded GeoTIFF, and convert coordinates between systems. Every number names its unit and method. Use it instead of working out "
                 "a distance or an area from coordinates."
             ),
             "methods": [
@@ -143,6 +163,8 @@ class GeospatialPlugin(BasePlugin):
                 "source_action_name": str(self.manifest.get("name") or GEOSPATIAL_PLUGIN_TYPE),
             }
         except GeospatialInputError as exc:
+            return failed_result({"success": False, "error": exc.public_message, "error_type": exc.error_type})
+        except RasterLayerError as exc:
             return failed_result({"success": False, "error": exc.public_message, "error_type": exc.error_type})
         except ScreeningError as exc:
             return failed_result({"success": False, "error": exc.public_message, "error_type": exc.code})
@@ -309,3 +331,39 @@ class GeospatialPlugin(BasePlugin):
                 include_geometry=include_geometry is True, most=most,
             ),
         )
+
+    @plugin_function_logger("GeospatialPlugin", log_content=False)
+    @kernel_function(
+        description=(
+            "The values an uploaded GeoTIFF holds at places, such as the elevation at a point. document_id is the file's "
+            "document id. locations_json is one [longitude, latitude] position or a list of up to 50, in WGS 84. Returns "
+            "each band's value at each place, null where the file has no data there. Units are only known when the file "
+            "or a band name states them."
+        )
+    )
+    def raster_values(self, document_id: str, locations_json: str) -> dict:
+        return self._answer(
+            "raster_values",
+            lambda _read: raster_values(document_id, get_current_user_id(), _positions(locations_json)),
+        )
+
+    @plugin_function_logger("GeospatialPlugin", log_content=False)
+    @kernel_function(
+        description=(
+            "Statistics of one band of an uploaded GeoTIFF over an area: lowest, highest, mean and median value, spread, and "
+            "how much of the area has data. For a file of classes, such as land cover, it returns the share of each class "
+            "number. area_json is a GeoJSON polygon in WGS 84; leave it empty for the whole file. Large areas are sampled, "
+            "and the note says so: pass it on."
+            + _REFERENCE_HELP
+        )
+    )
+    def raster_statistics(self, document_id: str, area_json: str = "", band: int = 1) -> dict:
+        def compute(read):
+            area = None if area_json in (None, "", "{}") else read(area_json, "area_json")
+            if area is not None and area.geom_type not in ("Polygon", "MultiPolygon"):
+                raise GeospatialInputError("area_json must be a polygon.")
+            if isinstance(band, bool) or not isinstance(band, int):
+                raise GeospatialInputError("band must be a band number.")
+            return raster_statistics(document_id, get_current_user_id(), area, band)
+
+        return self._answer("raster_statistics", compute)

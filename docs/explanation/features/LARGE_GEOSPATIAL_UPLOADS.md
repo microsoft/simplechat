@@ -88,7 +88,8 @@ A refusal is JSON with `error` for the person and `error_code` for the client. `
 ### Reading a stored file
 
 `BlobRangeOpener` in `functions_blob_ranges.py` gives the raster library a file that is read in 1 MB ranges by the
-application's own storage client. Checking a header is stopped after 64 MB.
+application's own storage client. Checking a header is stopped after 64 MB. From **1.0.432** the preview is drawn the same
+way and stopped after 2 GB: a file stored in blocks without overviews may need more, and then has no preview.
 
 A GeoTIFF over 64 MB is never loaded whole. It downloads in pieces. A `.zip` of several files leaves it out and
 names it in `Files not included.txt`.

@@ -29,6 +29,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_DIR))
+sys.path.insert(0, str(ROOT / "functional_tests"))
+
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 CASES = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
 SCENE = CASES["accepted"][0]["layer"]
@@ -113,6 +116,7 @@ def world(monkeypatch):
         module = types.ModuleType(name)
         module.__dict__.update(values)
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     logs = []
     catalog_module = importlib.import_module("functions_planetary_computer")
     monkeypatch.setattr(catalog_module, "log_event", lambda message, **kwargs: logs.append((message, kwargs)))

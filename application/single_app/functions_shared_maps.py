@@ -35,7 +35,13 @@ from functions_collaboration import (
 )
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
-from map_layer_contract import LAYER_ID_PATTERN, LayerContractError, normalize_layer, normalize_layer_changes
+from map_layer_contract import (
+    LAYER_ID_PATTERN,
+    SOURCE_UPLOADED_RASTER,
+    LayerContractError,
+    normalize_layer,
+    normalize_layer_changes,
+)
 from map_operations import normalize_operations
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 
@@ -58,6 +64,8 @@ OPERATIONS_SERVER_VERSION = (0, 5, 0)
 RESTORE_SERVER_VERSION = (0, 6, 0)
 # The first map server that knows a request sent again, and reads features by id.
 ASK_AI_SERVER_VERSION = (0, 8, 0)
+# The first map server that keeps layers from uploaded rasters.
+UPLOADED_RASTER_SERVER_VERSION = (0, 10, 0)
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
@@ -273,7 +281,7 @@ class _ServerVersions:
         return known[0] if known and known[1] > time.time() else None
 
     def put(self, base_url: str, version: Tuple[int, ...]) -> None:
-        keep = SERVER_VERSION_CACHE_SECONDS if version >= ASK_AI_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= UPLOADED_RASTER_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
         with self._lock:
             self._versions[base_url] = (version, time.time() + keep)
 
@@ -549,6 +557,11 @@ class MapServerClient:
             body = {"layer": normalize_layer(layer)}
         except LayerContractError as exc:
             raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+        if body["layer"]["source"]["type"] == SOURCE_UPLOADED_RASTER and self.server_version() < UPLOADED_RASTER_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated",
+                "Uploaded GeoTIFF files can't be added to shared maps until an admin updates the shared map server.",
+            )
         return self.request("POST", f"/v1/maps/{self._map(map_id)}/layers", actor, write=True, body=body)
 
     def list_layers(self, actor: MapActor, map_id: str) -> Dict[str, Any]:

@@ -1,12 +1,13 @@
 # Map raster layers
 
 Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles),
-**1.0.385** (agent functions) and **1.0.407** (the layers drawer in V2).
+**1.0.385** (agent functions), **1.0.407** (the layers drawer in V2) and **1.0.432** (uploaded GeoTIFF files).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
 
-Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.4.0` or later, and the
+Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.4.0` or later (`0.10.0` for
+uploaded GeoTIFF files), and the
 [Planetary Computer action](PLANETARY_COMPUTER_ACTION.md), whose scenes and render presets a layer names.
 
 ## Overview
@@ -20,6 +21,7 @@ basemap and its features. The feature is built in steps:
 | The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
 | Agent functions that add, change and remove layers | Built in 1.0.385 |
 | The layers drawer, and layers on maps, in V2 | Built in 1.0.407 |
+| Uploaded [GeoTIFF files](GEOTIFF_SUPPORT.md#on-a-map) as layers | Built in 1.0.432 |
 | Layers in the classic interface | Not built yet |
 
 **The classic interface doesn't draw layers yet.** With the setting on, people who use it see the map without its imagery.
@@ -66,7 +68,7 @@ flowchart LR
 | Field | Rule |
 |---|---|
 | `title`, `attribution` | Plain text, up to 160 and 200 characters. Always shown as text, never as markup or a link. |
-| `source.type` | `planetary_computer` or `geocatalog`. `uploaded_raster` is reserved for uploaded GeoTIFFs and refused until they can be drawn. |
+| `source.type` | `planetary_computer` or `geocatalog`. `uploaded_raster` has fields of its own, below. |
 | `source.action_id`, `action_scope`, `action_owner_id` | The action the scene came from. A `group` or `personal` action also needs its owner's id, because it can't be found without it. A `global` action has none. |
 | `source.item` or `source.items` | One scene, or a mosaic of 2 to 10 different scenes. |
 | `acquired_at`, or `acquired_from` with `acquired_to` | One moment, or a range, stored in UTC. A mosaic has a range. A single scene can have one too, such as a land cover map of a year. Undated data has neither. |
@@ -74,6 +76,24 @@ flowchart LR
 | `min_zoom`, `max_zoom` | 0 to 22. |
 | `opacity`, `visible`, `order` | 0 to 1, yes or no, and 0 to 9999, highest on top. A new layer goes on top unless it says otherwise. |
 | `legend` | None, a `ramp` of 2 to 16 color stops with a range and unit, or 1 to 64 named `classes`. Colors are six-digit hex. |
+
+An uploaded GeoTIFF is named by its document. It has no action, collection or scene:
+
+```json
+"source": {
+  "type": "uploaded_raster",
+  "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+  "document_scope": "group",
+  "render": "terrain",
+  "bands": [1]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `document_scope` | `personal`, `group` or `public`: the kind of workspace the reader finds the file in. |
+| `render` | `natural`, `grey`, `viridis`, `magma` or `terrain`. |
+| `bands` | One band, or three for red, green and blue with `natural`. Numbers from 1 to 1024. |
 
 Unknown fields are refused, not dropped. After a layer is added, only its `title`, `opacity`, `visible` and `order` can
 change: the rest describe the picture itself.
@@ -111,6 +131,10 @@ sequenceDiagram
 A reference holds the action, the collection, the scene ids, the view and a title. Dates, bounds, legend and
 attribution aren't in it: the map action reads them from the catalog again. A reference that an agent changed or made up
 gets no further than one the person could have asked for.
+
+An uploaded GeoTIFF needs no imagery action. `add_map_layer` and `layers_json` take `{"document_id": "..."}`, with
+optional `bands`, `render` and `title`, after checking that the person can open that file. Its bounds, zoom, date and
+legend come from the document.
 
 | Function | Action | What it does |
 |---|---|---|
@@ -204,7 +228,8 @@ sequenceDiagram
   it answers with a map, after checking that the person may open that map. It holds the layer's ids, bounds and zoom range.
 - **Who sees a layer.** Anyone who can open the map, including someone it was shared with, while the action that added
   the layer still exists, is on, and still allows that collection and preset. An action is read again after a minute, so
-  turning one off stops its layers within a minute. Someone who loses access to a map can load its tiles until their
+  turning one off stops its layers within a minute. **An uploaded GeoTIFF is stricter:** each person must be able to open
+  the file itself, checked again within a minute. Someone who loses access to a map can load its tiles until their
   token ends.
 - **Drawing parameters** come from SimpleChat's own presets, or from the view the catalog publishes. A published view
   that asks for anything outside a fixed list of parameters isn't drawn.
@@ -223,9 +248,9 @@ sequenceDiagram
 | 200 | The tile as WebP, clear where there's no picture. The browser keeps it for an hour. |
 | 401 `token_expired` | The token ended. Reading the map again gives a new one. |
 | 403 `token_invalid` | The token was changed, or was made for someone else. |
-| 404 `layers_off`, `layer_unavailable` | Imagery layers are off, or the action behind the layer can't be used any more. |
+| 404 `layers_off`, `layer_unavailable` | Imagery layers are off, the action behind the layer can't be used any more, or the person can't open the uploaded file. |
 | 429 `too_many_tiles` | The person reached the limit. `Retry-After` says when to try again. |
-| 502, 503 | The catalog failed or is busy, or too much imagery is loading. |
+| 502, 503 | The catalog or the stored file failed or is busy, or too much imagery is loading. |
 
 ### Settings
 
@@ -233,9 +258,10 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `enable_map_raster_layers` | Off | Serves tiles and gives out tokens. Planetary Computer actions must be on too. |
+| `enable_map_raster_layers` | Off | Serves tiles and gives out tokens. Catalog imagery also needs Planetary Computer actions on. |
 | `map_layer_tile_limit_per_user` | 600 | Tiles fetched from a catalog for one person in the window. |
 | `map_layer_tile_limit_window_seconds` | 300 | The window. |
+| `geotiff_map_copy_max_mb` | 10240 | The largest uploaded GeoTIFF, unpacked, that is [prepared for maps](GEOTIFF_SUPPORT.md#on-a-map). |
 
 ## Map server API
 
@@ -264,6 +290,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 | `application/single_app/functions_map_layer_tokens.py` | Makes, reads and renews tile tokens. |
 | `application/single_app/functions_map_layers.py`, `route_backend_map_layers.py` | Checks, limits, the tile cache and the tile route. |
 | `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py`, `planetary_computer_plugin.py` | The agent functions. |
+| `application/single_app/functions_raster_layers.py`, `functions_raster_tiles.py` | An uploaded GeoTIFF's access, copy and layer, and drawing its tiles. |
 | `application/single_app/functions_planetary_computer.py` | Reads one scene's tile from either catalog. |
 | `application/v2_ui/src/lib/mapLayers.ts`, `mapLayerPreferences.ts` | The browser's reader of a layer, its dates and legends, and a reader's saved choices. |
 | `application/v2_ui/src/components/chat/mapImagery.ts`, `useMapLayers.ts`, `MapLayersDrawer.tsx` | Drawing the tiles, the choices in use, and the drawer. Used by `SharedMapPanel.tsx` and `InlineMapCard.tsx`. |

@@ -29,6 +29,7 @@ from test_support.shared_map_harness import (  # noqa: E402
     GROUP_CONVERSATION, STATE, ClientSession, map_action, reset_state, shared_map_modules,
 )
 
+CASES = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
 S2 = "sentinel-2-l2a"
 SCENES = {
     "S2C_ONE": {"bbox": [-123.0, 46.8, -121.5, 47.8], "acquired_at": "2026-08-24T18:59:11.024Z"},
@@ -86,7 +87,7 @@ def world(monkeypatch):
         session = ClientSession(test_client)
         action = map_action(modules, session)
         type(action)._catalog_client_factory = staticmethod(lambda _manifest: catalog)
-        yield SimpleNamespace(modules=modules, builder=builder, catalog=catalog, actions=actions, action=action, session=session)
+        yield SimpleNamespace(modules=modules, builder=builder, catalog=catalog, actions=actions, action=action, session=session, monkeypatch=monkeypatch)
     for name, module in saved.items():
         sys.modules.pop(name, None)
         if module is not None:
@@ -262,6 +263,16 @@ def test_layer_functions_follow_the_switch_the_role_and_the_servers_version(worl
     assert world.action.add_map_layer(given)["error_type"] == "map_server_outdated"
     assert world.action.get_map_summary()["layers"] == []
     client_class.server_version = current
+
+    # A map server that keeps catalog layers and doesn't know uploaded files yet.
+    uploaded = next(case["layer"] for case in CASES["accepted"] if case["layer"]["source"]["type"] == "uploaded_raster")
+    world.monkeypatch.setattr(world.builder, "raster_layer", lambda *_args: uploaded)
+    client_class.server_version = lambda _self: (0, 9, 0)
+    refused = world.action.add_map_layer('{"document_id": "doc-1"}')
+    assert refused["error_type"] == "map_server_outdated" and "GeoTIFF" in refused["error"]
+    client_class.server_version = current
+    added = world.action.add_map_layer('{"document_id": "doc-1"}')
+    assert added["success"] is True and added["layer"]["title"] == uploaded["title"], added
 
     STATE["settings"]["enable_map_raster_layers"] = False
     assert not names & set(module.shared_map_functions()) and "set_basemap" in module.shared_map_functions()

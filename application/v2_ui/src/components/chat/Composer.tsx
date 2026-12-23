@@ -1889,8 +1889,11 @@ export function Composer({
                     return;
                 }
                 handoffApplied.current = true;
+                const request = items.length > 0 && typeof linkedHandoffState?.contextRequest === 'string'
+                    ? linkedHandoffState.contextRequest : '';
                 setDraft((current) => ({
                     ...current,
+                    text: current.text || request,
                     contextItems: items.reduce(
                         (carry, item) => addContextItem(carry, item),
                         current.contextItems,

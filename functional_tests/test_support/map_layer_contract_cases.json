@@ -329,6 +329,110 @@
     "attribution": "© https://example.org",
     "legend": null
    }
+  },
+  {
+   "name": "an uploaded raster drawn with a ramp",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": {
+     "type": "ramp",
+     "min": 12.5,
+     "max": 4392.0,
+     "unit": "",
+     "stops": [
+      {
+       "value": 12.5,
+       "color": "#1a6b3c"
+      },
+      {
+       "value": 4392.0,
+       "color": "#ffffff"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "name": "an uploaded raster in three bands",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "personal",
+     "render": "natural",
+     "bands": [
+      4,
+      3,
+      2
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with class colors of its own",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "public",
+     "render": "natural",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
   }
  ],
  "refused": [
@@ -453,7 +557,7 @@
    }
   },
   {
-   "name": "an uploaded raster, reserved for later",
+   "name": "an uploaded raster with a catalog's fields",
    "layer": {
     "kind": "raster",
     "title": "Sentinel-2, 24 Aug 2026",
@@ -2419,6 +2523,359 @@
       }
      ]
     }
+   }
+  },
+  {
+   "name": "an uploaded raster that names a path",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "group/https://evil.example/a.tif",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with no document",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster in an unknown workspace",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "everyone",
+     "render": "terrain",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with a scope that isn't text",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": [
+      "group"
+     ],
+     "render": "terrain",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with an unknown ramp",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "rainbow",
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with a render that isn't text",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": [
+      "grey"
+     ],
+     "bands": [
+      1
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with a ramp over three bands",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "grey",
+     "bands": [
+      1,
+      2,
+      3
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with two bands",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "natural",
+     "bands": [
+      1,
+      2
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with no bands",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": []
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with band 0",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": [
+      0
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with half a band",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": [
+      1.5
+     ]
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
+   }
+  },
+  {
+   "name": "an uploaded raster with an address",
+   "layer": {
+    "kind": "raster",
+    "title": "Elevation.tif",
+    "source": {
+     "type": "uploaded_raster",
+     "document_id": "5b0c7a3e-1f7d-4b55-9d0e-2f3a4c5d6e7f",
+     "document_scope": "group",
+     "render": "terrain",
+     "bands": [
+      1
+     ],
+     "url": "https://evil.example/{z}/{x}/{y}"
+    },
+    "bounds": [
+     -123.0,
+     46.86,
+     -121.53,
+     47.85
+    ],
+    "min_zoom": 0,
+    "max_zoom": 17,
+    "opacity": 1,
+    "visible": true,
+    "order": 2,
+    "attribution": "Uploaded file",
+    "legend": null
    }
   }
  ]

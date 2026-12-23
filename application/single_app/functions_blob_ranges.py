@@ -10,7 +10,9 @@ form must not be used for a stored file.
 """
 
 import io
+import threading
 from collections import OrderedDict
+from contextlib import contextmanager
 
 from azure.core import MatchConditions
 
@@ -22,17 +24,32 @@ class BlobRangeBudgetError(OSError):
     """Reading stopped because it had already transferred as much as it was allowed."""
 
 
+class BlobRangeError(OSError):
+    """A part of the file could not be read from storage. The cause is the storage client's own error."""
+
+
 class BlobRangeOpener:
     """Opens one blob, at one version, for reading in ranges.
 
-    ``max_transfer_bytes`` bounds the bytes fetched by everything this opener opens. A file that
-    changes while it is read fails instead of being read half in each version.
+    ``max_transfer_bytes`` bounds the bytes fetched by everything this opener opens. A file that changes
+    while it is read fails instead of being read half in each version.
+
+    An error can't pass through the native library: rasterio turns one raised in a read into a
+    ``SystemError``. So a read that fails returns nothing, which the library reports as a short file, and
+    the reason is kept. Do the reading inside ``with opener.reading():``, which raises that reason instead.
+
+    Everything it opens shares the last ``cached_ranges`` ranges, so opening the file again costs nothing.
+    It can be used from several threads at once.
     """
 
-    def __init__(self, blob_client, max_transfer_bytes=None):
+    def __init__(self, blob_client, max_transfer_bytes=None, cached_ranges=MAX_CACHED_RANGES):
         properties = blob_client.get_blob_properties()
         self.size_bytes = properties.size
         self.fetched_bytes = 0
+        self._failure = None
+        self._lock = threading.Lock()
+        self._ranges = OrderedDict()
+        self._cached_ranges = cached_ranges
         self._etag = properties.etag
         self._client = blob_client
         self._max_transfer_bytes = max_transfer_bytes
@@ -46,6 +63,39 @@ class BlobRangeOpener:
         ).readall()
         self.fetched_bytes += len(content)
         return content
+
+    def range(self, index):
+        """One whole range, from the ones kept or from storage."""
+        with self._lock:
+            if index in self._ranges:
+                self._ranges.move_to_end(index)
+                return self._ranges[index]
+        start = index * RANGE_BYTES
+        content = self.fetch(start, min(RANGE_BYTES, self.size_bytes - start))
+        with self._lock:
+            self._ranges[index] = content
+            while len(self._ranges) > self._cached_ranges:
+                self._ranges.popitem(last=False)
+        return content
+
+    @contextmanager
+    def reading(self):
+        """Raise why storage could not be read, whatever the native library made of it."""
+        try:
+            yield self
+        except Exception:
+            self._raise_failure()
+            raise
+        self._raise_failure()
+
+    def _raise_failure(self):
+        if isinstance(self._failure, OSError):
+            raise self._failure
+        if self._failure is not None:
+            raise BlobRangeError("The stored file could not be read.") from self._failure
+
+    def fail(self, error):
+        self._failure = self._failure or error
 
     # What rasterio calls. The path is a label: this opener only ever reads its own blob.
     def open(self, _path, mode="rb", **_options):
@@ -74,7 +124,6 @@ class _RangeReader(io.RawIOBase):
         super().__init__()
         self._source = source
         self._position = 0
-        self._ranges = OrderedDict()
 
     def readable(self):
         return True
@@ -92,26 +141,19 @@ class _RangeReader(io.RawIOBase):
         self._position = base + offset
         return self._position
 
-    def _range(self, index):
-        if index in self._ranges:
-            self._ranges.move_to_end(index)
-            return self._ranges[index]
-        start = index * RANGE_BYTES
-        content = self._source.fetch(start, min(RANGE_BYTES, self._source.size_bytes - start))
-        self._ranges[index] = content
-        if len(self._ranges) > MAX_CACHED_RANGES:
-            self._ranges.popitem(last=False)
-        return content
-
     def read(self, size=-1):
         remaining = max(0, self._source.size_bytes - self._position)
         wanted = remaining if size is None or size < 0 else min(size, remaining)
         parts = []
         while wanted > 0:
             index, start = divmod(self._position, RANGE_BYTES)
-            part = self._range(index)[start:start + wanted]
-            if not part:
-                raise OSError("The stored file ended early.")
+            try:
+                part = self._source.range(index)[start:start + wanted]
+                if not part:
+                    raise OSError("The stored file ended early.")
+            except Exception as error:
+                self._source.fail(error)
+                return b""
             parts.append(part)
             self._position += len(part)
             wanted -= len(part)

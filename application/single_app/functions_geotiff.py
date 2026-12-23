@@ -41,7 +41,7 @@ PREVIEW_MAX_EDGE = 1280
 # A compressed block is decoded whole to read any of it.
 MAX_BLOCK_BYTES = 256 * 1024 * 1024
 # The share of values left out at each end of the scale, so a few outliers don't flatten the rest.
-_STRETCH_PERCENTILES = (2, 98)
+STRETCH_PERCENTILES = (2, 98)
 
 # TIFF tags. A GeoTIFF has the key directory and at least one way to place its pixels.
 _TAG_WIDTH, _TAG_HEIGHT, _TAG_SAMPLES = 256, 257, 277
@@ -51,7 +51,7 @@ _INTEGER_TYPES = {3: "H", 4: "I", 16: "Q"}
 _MAX_DIRECTORY_ENTRIES = 4096
 
 # No neighbouring files, and a bounded block cache whatever the size of the file.
-_GDAL_OPTIONS = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_CACHEMAX": 128}
+GDAL_OPTIONS = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_CACHEMAX": 128}
 
 _WGS84 = CRS.from_epsg(4326)
 
@@ -143,7 +143,7 @@ def read_geotiff(path, opener=None):
         return None
     _check_dimensions(header)
     try:
-        with rasterio.Env(**_GDAL_OPTIONS), rasterio.open(path, driver="GTiff", opener=opener) as dataset:
+        with rasterio.Env(**GDAL_OPTIONS), rasterio.open(path, driver="GTiff", opener=opener) as dataset:
             return _describe(dataset, header)
     except RasterioError:
         return None  # The tags are there but the file can't be opened as a raster: a picture.
@@ -274,14 +274,15 @@ def _unit(crs):
     return crs.axis_info[0].unit_name
 
 
-def render_preview(path, max_edge=PREVIEW_MAX_EDGE):
+def render_preview(path, max_edge=PREVIEW_MAX_EDGE, opener=None):
     """A small picture of a raster, scaled from the range of its values, or None when it has none.
 
     Reads the smallest overview that is large enough, or every nth pixel when there are none. Pixels
     with no data are transparent. The picture is in the file's own orientation, not on a map.
+    ``opener`` reads a stored file, as in read_geotiff.
     """
     try:
-        with rasterio.Env(**_GDAL_OPTIONS), rasterio.open(path, driver="GTiff") as dataset:
+        with rasterio.Env(**GDAL_OPTIONS), rasterio.open(path, driver="GTiff", opener=opener) as dataset:
             return _render(dataset, max_edge)
     except RasterioError:
         return None  # The header can be read and the pixels can't.
@@ -313,7 +314,7 @@ def _render(dataset, max_edge):
     is_picture = kind == np.uint8 and len(bands) == 3
     low, high, layers = [], [], []
     for layer in pixels:
-        bottom, top = (0.0, 255.0) if is_picture else map(float, np.percentile(layer[shown], _STRETCH_PERCENTILES))
+        bottom, top = (0.0, 255.0) if is_picture else map(float, np.percentile(layer[shown], STRETCH_PERCENTILES))
         low.append(bottom)
         high.append(top)
         span = top - bottom

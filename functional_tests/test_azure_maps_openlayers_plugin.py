@@ -20,6 +20,10 @@ from urllib.parse import parse_qs, urlparse
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "functional_tests"))
+
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
+
 PLUGIN_FILE = os.path.join(
     REPO_ROOT,
     "application",
@@ -43,6 +47,7 @@ def _install_test_stubs():
     functions_appinsights_module = types.ModuleType("functions_appinsights")
     functions_appinsights_module.log_event = lambda *args, **kwargs: None
     sys.modules["functions_appinsights"] = functions_appinsights_module
+    sys.modules["functions_raster_layers"] = raster_layers_stub()
 
     semantic_kernel_module = types.ModuleType("semantic_kernel")
     semantic_kernel_functions_module = types.ModuleType("semantic_kernel.functions")
