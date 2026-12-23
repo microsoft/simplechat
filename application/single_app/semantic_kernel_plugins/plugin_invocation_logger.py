@@ -308,7 +308,7 @@ class PluginInvocation:
     # by log_plugin_invocation, and copied by every record of the call (from 1.0.330).
     outcome: Optional[str] = None
     # Which action the call went to, as one opaque key (functions_call_outcomes.call_action_key,
-    # from 1.0.411): plugin_name is a class label that two actions of one type share. None for a
+    # from 1.0.414): plugin_name is a class label that two actions of one type share. None for a
     # call the application made to its own plugin, outside any action.
     action_key: Optional[str] = None
     
@@ -937,7 +937,7 @@ def plugin_function_logger(plugin_name: str):
             """The call's arguments by the function's own parameter names, however they were given.
 
             A record names its arguments the same way for a call through the kernel and for one a
-            plugin makes of its own function (from 1.0.411). Before, a positional argument was
+            plugin makes of its own function (from 1.0.414). Before, a positional argument was
             ``arg_0``, so the record of an MCP tool's own function did not say which tool it ran.
             Only what no parameter names keeps its position.
             """

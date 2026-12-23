@@ -199,7 +199,7 @@ def provider_facts_of_run(run):
     )
 
 
-# What a provider's answer said of a request it did not carry out (from 1.0.411). Closed.
+# What a provider's answer said of a request it did not carry out (from 1.0.414). Closed.
 SIGNAL_REQUEST_INVALID = 'request_invalid'
 SIGNAL_RESPONSE_FILTERED = 'response_filtered'
 

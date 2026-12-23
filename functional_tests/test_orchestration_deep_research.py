@@ -1,7 +1,7 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 1.0.411
+Version: 1.0.414
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 A failed search keeps the other searches' results in: 1.0.19

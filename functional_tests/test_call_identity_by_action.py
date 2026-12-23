@@ -2,8 +2,8 @@
 # test_call_identity_by_action.py
 """
 Functional test for which action a call went to, in the rule that says a failed call was corrected.
-Version: 1.0.411
-Implemented in: 1.0.411
+Version: 1.0.414
+Implemented in: 1.0.414
 
 This test ensures that a failed call is made good only by a call of the same action, on the action
 step, the agent step and a saved workflow's task. The calls are made by the real plugins, registered
@@ -224,7 +224,7 @@ def test_the_action_steps_record_says_which_action_it_called(app, function, refu
 
 
 def test_a_record_that_states_no_action_matches_only_another_that_states_none(app):  # noqa: F811
-    """The application's own calls, and records saved before 1.0.411. The label is never read instead."""
+    """The application's own calls, and records saved before 1.0.414. The label is never read instead."""
     count = app.workflow_validation.failed_workflow_tool_citation_count
 
     def cited(success, label, plugin="TabularProcessingPlugin", **facts):
@@ -258,6 +258,8 @@ def test_the_key_stays_with_the_call_and_names_nothing(app, calls, monkeypatch):
     citation = {"plugin_name": "OpenApiPlugin", "function_name": "patchTicket", "function_arguments": {}, "action_key": first}
     assert artifacts.build_compact_agent_citation(citation)["action_key"] == first
     assert results._provenance_references([citation])[0]["action_key"] == first
+    # An action step redacts its citations before they are kept. The key is not a secret to redact.
+    assert app.logger.sanitize_plugin_invocation_value(citation)["action_key"] == first
     kept = mixed.deduplicate_mixed_source_references([citation, dict(citation), {**citation, "action_key": second}])
     assert [item["action_key"] for item in kept] == [first, second]
 

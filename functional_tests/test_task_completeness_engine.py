@@ -1,7 +1,7 @@
 # test_task_completeness_engine.py
 """Grounded, bounded task checking and recovery.
 
-Version: 1.0.411
+Version: 1.0.414
 Implemented in: 0.261.382; 0.261.384; 0.261.416; 0.261.418; 0.261.422
 Input-budget numbers on an unavailable check added in: 0.261.478
 Those numbers logged under names telemetry keeps in: 0.261.490
@@ -233,7 +233,7 @@ def test_mismatched_checkpoint_does_not_reset_allowance():
 
 
 def test_default_policy_preserves_off_and_zero_and_rejects_invalid_values():
-    # A workflow task's check names the gaps its answer states (from 1.0.411).
+    # A workflow task's check names the gaps its answer states (from 1.0.414).
     assert completeness_policy({}, "workflow") == {
         "enabled": True, "max_corrections": 2, "claim_check": True, "report_stated_gaps": True,
     }

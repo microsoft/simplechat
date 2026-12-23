@@ -1213,7 +1213,7 @@ def deduplicate_mixed_source_references(references, reference_type="citation"):
                 )
                 dedupe_key = (
                     "tool_citation",
-                    # The same request of two actions of one type is two calls (from 1.0.411).
+                    # The same request of two actions of one type is two calls (from 1.0.414).
                     str(reference.get("action_key") or ""),
                     plugin_name,
                     function_name,

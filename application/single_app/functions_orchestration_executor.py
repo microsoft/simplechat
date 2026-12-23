@@ -992,7 +992,7 @@ def _step_coverage(step, status, result):
     """What a gather step covered: its own record, or one failed request for a step that failed.
 
     A step that ended before it could state its requests was not checked, whatever stopped it, so
-    no producer has to remember to say so (from 1.0.411). A completed step with no record is left
+    no producer has to remember to say so (from 1.0.414). A completed step with no record is left
     without one, which is never read as unchecked: ``GATHERS_WITHOUT_RECORD`` says why each such
     capability needs none.
     """
@@ -1048,7 +1048,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # name it.
         record['gathered'] = deepcopy(result['gathered'])
     if isinstance(result.get('request_coverage'), dict):
-        # What the step's searches and calls covered (from 1.0.411): the reply's lines about what
+        # What the step's searches and calls covered (from 1.0.414): the reply's lines about what
         # was checked are written from it. Server-only: public_step_record does not name it.
         record['request_coverage'] = deepcopy(result['request_coverage'])
     if result.get('person_fields_not_made'):
@@ -2085,7 +2085,7 @@ def _execute_dependency_plan(
         row['step_id']: deepcopy(row['gathered']) for row in (getattr(checkpoints, 'records', None) or ())
         if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict)
     })
-    # What each gather step's searches and calls covered, by step ID (from 1.0.411;
+    # What each gather step's searches and calls covered, by step ID (from 1.0.414;
     # functions_call_outcomes): the answer's check and the lines under the answer read it. A step
     # this attempt reuses keeps what its saved record states.
     context.request_coverage = {

@@ -2,8 +2,8 @@
 # test_mcp_call_correction_action_step.py
 """
 Functional test for an action step whose MCP tool call was refused and then corrected.
-Version: 1.0.411
-Implemented in: 1.0.411
+Version: 1.0.414
+Implemented in: 1.0.414
 
 This test ensures that, with the real MCP plugin in the real action step, a call refused for the
 tool it named is made good by the corrected call, and that a call refused for its arguments is made
@@ -65,7 +65,7 @@ def test_a_step_whose_call_was_refused_for_its_arguments_is_corrected_by_the_sam
 
 
 def test_an_openapi_call_that_named_no_operation_ends_the_step(turn):  # noqa: F811
-    """The OpenAPI plugin raises for an operation it does not have, and a raise ends the step, as before 1.0.411."""
+    """The OpenAPI plugin raises for an operation it does not have, and a raise ends the step, as before 1.0.414."""
     turn.in_kwargs, turn.calls, turn.replies = False, 2, [Reply(200)]
     turn.operations = ["call_operation", "call_operation"]
     turn.arguments = [{"operation_id": "fetchInvoice", "kwargs": {}}, {"operation_id": "countReports", "kwargs": {}}]

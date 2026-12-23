@@ -144,7 +144,7 @@ WEB_SEARCH_LABEL = REQUEST_LABELS['web_search']
 
 
 def search_request_record(run, query, *, count=None, result_type=None):
-    """What one web search covered, from its run record's typed facts (from 1.0.411).
+    """What one web search covered, from its run record's typed facts (from 1.0.414).
 
     ``query`` is the text as sent and ``count`` how many sources came back. A search answered with
     text that named no source returned something, and says that no source was named. A failed run
@@ -176,7 +176,7 @@ PAGE_NOT_READ = 'The page could not be read.'
 
 
 def page_request_records(review, *, capability_id):
-    """What reading each linked page came to, from a source review's typed facts (from 1.0.411).
+    """What reading each linked page came to, from a source review's typed facts (from 1.0.414).
 
     A page's date is the one its own metadata states (``stated_date``), never one found in its text.
     """
@@ -266,7 +266,7 @@ def web_search_unavailable_message(cause, *, attempts=1, waited_seconds=0):
 def note_web_searches(content, runs, call_records=()):
     """``content`` with what the server records of the turn's searches and calls appended.
 
-    From 1.0.162 a search that gave up is stated by its typed cause. From 1.0.411 every search and
+    From 1.0.162 a search that gave up is stated by its typed cause. From 1.0.414 every search and
     read is stated in the lines an orchestrated answer and a workflow's reply have
     (``functions_call_outcomes.coverage_note``). ``call_records`` are the turn's other reads.
     """

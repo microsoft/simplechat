@@ -408,7 +408,7 @@ def perform_research_web_searches(
         query_results.append({
             'query_index': query_index,
             'success': success is not False,
-            # What each request of this search covered (from 1.0.411).
+            # What each request of this search covered (from 1.0.414).
             'requests': [
                 run['request_coverage'] for run in web_search_runs[runs_before:]
                 if isinstance(run, dict) and isinstance(run.get('request_coverage'), dict)
@@ -888,7 +888,7 @@ def perform_web_search(
             ),
             **gave_up,
         }
-        # What the search covered: what was sent, and what came back (from 1.0.411).
+        # What the search covered: what was sent, and what came back (from 1.0.414).
         run['request_coverage'] = search_request_record(
             {**run, 'provider_signal': provider_signal_of_run(run)},
             web_search_query_text or user_message,

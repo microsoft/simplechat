@@ -101,7 +101,7 @@ def _citation_outcome(citation):
 
 
 def workflow_answer_inputs(result):
-    """What a task's answer was to read and what each came to (from 1.0.411).
+    """What a task's answer was to read and what each came to (from 1.0.414).
 
     ``result`` is the task's execution result. A task a chat run did, and one that read links,
     states its inputs (``answer_inputs``). An agent task's are the calls it made itself.
