@@ -24,6 +24,7 @@ for entry in (ROOT / "functional_tests", ROOT / "application" / "single_app"):
     if str(entry) not in sys.path:
         sys.path.insert(0, str(entry))
 
+import functions_knowledge_graph_failures as failures
 import functions_knowledge_graph_jobs as jobs
 import functions_knowledge_graph_queue as queue
 import functions_knowledge_graph_store as store
@@ -122,8 +123,8 @@ def test_a_failed_upload_is_tried_again_and_says_nothing_private(world):
     jobs.queue_entity_index_jobs(world.settings)
     world.run()
     job = world.job(store.JOB_INDEX_VERSION)
-    assert (job["status"], job["attempts"]) == ("failed", jobs.MAX_ATTEMPTS)
-    assert job["error"] == jobs.INDEX_FAILED_MESSAGE
+    assert (job["status"], job["attempts"]) == ("failed", len(failures.RETRY_DELAYS_SECONDS) + 1)
+    assert job["error"] == failures.describe_failure(store.JOB_INDEX_VERSION, None)
     assert world.document("d1")["graph_status"] == "in_graph", "The document itself did not fail."
 
 
