@@ -7691,6 +7691,46 @@ ADMIN_SETTINGS_FIELDS = {
             "notice": "This and conversation recording can't be turned off while a group is on hold.",
             "notice_level": "info",
         },
+        {
+            "key": "enable_workspace_conversation_access_requests",
+            "type": "switch",
+            "role": "capability",
+            "label": "Approved access to group conversations",
+            "help": (
+                "A group's Owner or Admin can read a conversation that used the group's documents "
+                "after a different person approves it. Access is read-only, ends by itself and can "
+                "be revoked. Every conversation opened is recorded."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspace_conversation_visibility", "equals": True},
+            "notice": "Turning this off stops all reading at once. Access that has not ended works again if you turn it back on.",
+            "notice_level": "info",
+        },
+        {
+            "key": "conversation_access_max_days",
+            "type": "number",
+            "label": "Longest access (days)",
+            "help": "The most days one approval can last. Lowering it also shortens access already given.",
+            "default": 30,
+            "min": 1,
+            "max": 365,
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_content_scope",
+            "type": "select",
+            "label": "What approved readers see",
+            "help": (
+                "A conversation can also use documents from other workspaces. Those documents are "
+                "never named, but an answer can still describe them."
+            ),
+            "default": "whole",
+            "options": [
+                {"value": "whole", "label": "The whole conversation"},
+                {"value": "workspace_turns", "label": "Only turns that used this group's documents"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
     ],
     # ------------------------------------------------------------------
     # Scale / Redis & Caching
@@ -9756,6 +9796,15 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
+    "enable_workspace_conversation_access_requests": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_max_days": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_content_scope": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
     "enable_workspace_conversation_usage_index": (
         "Added with the workspace conversation list, which the server-rendered pages do not have."
     ),

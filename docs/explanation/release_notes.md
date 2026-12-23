@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.375)**
+
+#### New Features
+
+*   **Approved, Read-Only Access to a Group's Conversations**
+    *   The groundwork for letting a group's Owner or Admin read a conversation that used the group's documents, after a different person approves. Asking for access is not available in this version, so nobody can be given it yet.
+    *   Access is read-only, ends by itself and can be revoked. It can't be used to change, export or join a conversation, and every conversation opened is recorded in Activity Logs.
+    *   Masked text stays masked, attached files and images are shown by name only, and documents from other workspaces are not named.
+    *   Administrators can turn it off, set the longest time access can last, and limit it to turns that used the group's documents. It is off by default and covers group workspaces only.
+    *   (Ref: `functions_conversation_access.py`, `functions_conversation_access_view.py`, `route_backend_conversation_access.py`, `CONVERSATION_CONTENT_ACCESS.md`)
+
 ### **(v1.0.368)**
 
 #### Bug Fixes
