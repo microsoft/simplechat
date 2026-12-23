@@ -329,6 +329,7 @@ def environment(monkeypatch):
         group_namespace = {
             "Iterable": Iterable,
             "find_group_by_id": lambda group_id: deepcopy(groups.get(group_id)),
+            "require_workspace_agreement": lambda *_args, **_kwargs: None,
         }
         execute_functions("functions_group.py", {
             "get_user_role_in_group", "assert_group_role", "check_group_status_allows_operation",
@@ -338,10 +339,14 @@ def environment(monkeypatch):
             find_group_by_id=group_namespace["find_group_by_id"],
             get_user_role_in_group=group_namespace["get_user_role_in_group"],
             assert_group_role=group_namespace["assert_group_role"],
+            require_group_run_agreement=Mock(side_effect=AssertionError("No sync runs in these tests.")),
             check_group_status_allows_operation=group_namespace["check_group_status_allows_operation"],
         ))
 
         # --- functions_file_sync leaf-dependency seams -------------------
+        scoped.setitem(sys.modules, "functions_workspace_agreement_notice", module_stub(
+            "functions_workspace_agreement_notice", notify_agreement_needed=Mock(),
+        ))
         # The real tag validator, so fixed tags are deduplicated and checked as the server does them.
         documents_namespace = {"re": __import__("re")}
         # normalize_tag lives below functions_documents (import layering part C).

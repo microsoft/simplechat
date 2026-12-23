@@ -156,7 +156,7 @@ def engine(storage, tree):
         "fnmatch": fnmatch, "allowed_file": lambda name: name.endswith((".md", ".txt")),
         "_apply_sync_tags_to_existing_document": Mock(),
         "_create_document_from_remote_file": ingest,
-        "delete_document_revision": deleted,
+        "delete_document_revision": deleted, "require_group_run_agreement": Mock(),
     })
     connector = connector_functions()
     functions["_list_remote_files"] = connector["_list_azure_files"]
