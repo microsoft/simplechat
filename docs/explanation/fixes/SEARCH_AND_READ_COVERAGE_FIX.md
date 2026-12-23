@@ -107,8 +107,8 @@ check was given the tool calls alone, so it never saw that run's searches.
   leaves them out, so the task's output stays the answer alone.
 - A task's report names the gaps its answer states (`gap_kinds`), as a chat's does with Gather
   Again on. No setting is added, and nothing gathers again in a workflow because of it.
-- A task's failed calls are counted from each call's recorded outcome, and a later answer of "not
-  found" to the same request makes a failed call good, on every route.
+- A task's failed calls are counted from each call's recorded outcome. As before, a later answer of
+  "not found" to the same request makes a task's failed call good.
 
 ## Files
 

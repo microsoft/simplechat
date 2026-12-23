@@ -74,10 +74,9 @@ def test_the_check_says_how_a_requirement_was_met_only_while_the_setting_is_on()
     off = completeness.completeness_policy({}, "chat_orchestration")
     on = completeness.completeness_policy({"enable_chat_orchestration_gather_again": True}, "chat_orchestration")
     assert completeness.STATED_GAPS_POLICY_KEY not in off and on[completeness.STATED_GAPS_POLICY_KEY] is True
-    # A workflow's check is never asked: nothing follows a workflow step this way.
-    assert completeness.STATED_GAPS_POLICY_KEY not in completeness.completeness_policy(
-        {"enable_chat_orchestration_gather_again": True}, "workflow",
-    )
+    # A workflow's check always says it, whatever the chat setting (from 1.0.425).
+    for settings in ({}, {"enable_chat_orchestration_gather_again": False}):
+        assert completeness.completeness_policy(settings, "workflow")[completeness.STATED_GAPS_POLICY_KEY] is True
     for value in ("true", 1, None):
         assert completeness.STATED_GAPS_POLICY_KEY not in completeness.completeness_policy(
             {"enable_chat_orchestration_gather_again": value}, "chat_orchestration",
