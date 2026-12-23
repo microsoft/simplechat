@@ -779,7 +779,6 @@ def plan_the_newer_turn(harness):  # noqa: F811
     inputs = importlib.import_module("functions_orchestration_attempt_inputs")
     context = importlib.import_module("functions_orchestration_context")
     question = harness.messages.read_item("another-question", partition_key=CONVERSATION)
-    harness.settings.setdefault("conversation_history_limit", 10)
     snapshot = inputs._load_conversation_snapshot(
         CONVERSATION, "owner", harness.settings, before_message_id="another-question",
     )
@@ -858,6 +857,8 @@ def test_nothing_done_late_for_a_turn_changes_what_a_newer_one_read(
 ):
     """The newer turn saved the conversation as it read it, and is refused when a message of it changed."""
     monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+    # Set before the runs: an attempt is bound to the settings it was planned with.
+    harness.settings["conversation_history_limit"] = 10
     native, act, held = late_writer(writer, harness, follow, gathers, monkeypatch)
     try:
         earlier = attempts(harness, "run-1")
@@ -888,6 +889,9 @@ def test_nothing_done_late_for_a_turn_changes_what_a_newer_one_read(
         assert {key: harness.messages.read_item(key, partition_key=CONVERSATION) for key in read} == before
         # Nothing was started for the earlier turn, and it shows its answer, or its failure when it has none.
         line = attempts(harness, "run-1")
+        assert len(line) == len(earlier) + (writer in ("ended delivery", "holder")) - (
+            writer == "prepared, nothing held"
+        )
         assert not harness.run_store.follow_claimed(line[-1])
         [message_id] = shown(harness, "run-1")
         content = harness.messages.read_item(message_id, partition_key=CONVERSATION)["content"]

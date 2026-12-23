@@ -87,7 +87,7 @@ admitted as an attempt is. So the attempt that delivers it can fail without losi
 | The person cancels, or gathering again is turned off | Nothing is given, as before | The same |
 
 "Given" means that the saved answer becomes the result of the turn's last attempt. If that attempt
-had another plan, one more attempt is saved, already ended, to carry it. When a step after the
+has a reply of its own, or had another plan, one more attempt is saved, already ended, to carry it. When a step after the
 answer did not run, such as one that writes a file, the attempt ends as partial and says so
 (`steps_after_answer_not_run`).
 
@@ -109,6 +109,22 @@ stays failed. A new question is not held back by it, and asking about it again g
 A reply is placed by its time, both on the page and in the history that a later turn reads. A held
 answer keeps the time at which it was held. However late it is given, it stands where the turn's reply
 already stood, before a question asked since.
+
+**An earlier turn's messages stay as a newer turn read them**
+
+A turn saves the conversation as it stood when its question was asked, and is refused with
+`context_unavailable` when a message of it has changed. So once a newer question has been asked, the
+server changes no reply that already exists:
+
+| What the server does late | What it writes |
+|---|---|
+| Gives the held answer | Always a new message. It names the reply it takes the place of, and the page and the history show only the answer. |
+| Ends a prepared attempt with nothing to give | Nothing in the conversation. The person's retry is offered on the run. |
+| Comes to a failed attempt that nobody followed | Starts nothing. It gives the held answer if there is one. |
+| Settles who acts next on a failed reply, or marks it as replaced | Only while no newer question has been asked. The reply otherwise keeps its text, which may still say that the next attempt follows. |
+
+A new question waits while a reply is being written, and while a worker decides what follows a failed
+attempt.
 
 **When it is saved and not yet written**
 
@@ -132,7 +148,7 @@ attempt's start-by time:
 
 | When the scheduler comes to the attempt | What it does | `closed_for` |
 |---|---|---|
-| Within the 10 minutes, or when the clock of the worker that prepared it is ahead | Starts it | |
+| Within the 10 minutes, or when the clock of the worker that prepared it is up to 10 minutes ahead | Starts it | |
 | After them | Ends it without starting it | `start_late` |
 | The person has asked something newer in the conversation | Ends it without starting it | `newer_turn` |
 | It is refused because what it was saved with has changed, for example because a role is now required | Ends it | `start_refused` |
@@ -182,7 +198,9 @@ ended is refused with `PermissionError`.
 - Every next plan must keep what the task requires. One that does not is refused with
   `task_requirement_missing`.
 - A run that was closed because its wait ended, or because it was cancelled, is not followed.
-- A next attempt that is refused at its start ends the task at once, with the refusal's code.
+- A next attempt that is refused at its start ends the task at once, with the refusal's code. If a held
+  answer is then given without its file, the task has that failure's code (`steps_after_answer_not_run`).
+- A failed run whose worker was lost is asked about once that worker's lease has ended.
 - **Retry count** is now a whole new try: a new chat run with a new plan. It starts only after the
   try before it ended without an outcome. A task that resumes after a wait, or on another worker,
   takes up the run it has.
