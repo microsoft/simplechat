@@ -130,6 +130,7 @@ from functions_orchestration_output_store import OutputError, OutputStorageError
 from functions_orchestration_result_contracts import ResultContractError
 from functions_chat_analysis_cleanup import cleanup_chat_analysis_conversation, cleanup_chat_analysis_messages
 from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
+from functions_knowledge_graph_queue import notify_conversation_deleted, notify_conversation_text_removed
 from functions_saved_analysis import (
     is_saved_analysis_unavailable,
     sanitize_saved_analysis_messages,
@@ -2268,6 +2269,7 @@ def register_route_backend_conversations(bp):
                 partition_key=conversation_id
             )
             bump_conversation_cache_version(user_id, reason="conversation_deleted")
+            notify_conversation_deleted(conversation_item, user_id)
             # TODO: Delete any facts that were stored with this conversation.
         except Exception as error:
             payload, status_code = _conversation_delete_failure(
@@ -2403,6 +2405,7 @@ def register_route_backend_conversations(bp):
                     item=conversation_id,
                     partition_key=conversation_id
                 )
+                notify_conversation_deleted(conversation_item, user_id)
                 
                 success_count += 1
                 
@@ -3700,6 +3703,7 @@ def register_route_backend_conversations(bp):
                 user_id,
                 "message_deleted",
             )
+            notify_conversation_text_removed(conversation_id, user_id)
             return jsonify({
                 'success': True,
                 'deleted_message_ids': deleted_message_ids,

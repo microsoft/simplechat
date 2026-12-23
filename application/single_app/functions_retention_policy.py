@@ -32,6 +32,7 @@ from functions_notifications import create_notification, create_group_notificati
 from functions_thoughts import archive_thoughts_for_conversation, delete_thoughts_for_conversation
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_knowledge_graph_queue import notify_conversation_deleted
 from datetime import datetime, timezone, timedelta
 import logging
 
@@ -568,6 +569,7 @@ def _delete_standard_conversation_for_retention(
             f"[RETENTION_POLICY] Conversation {conversation_id} was already deleted"
         )
 
+    notify_conversation_deleted(conversation_item)
     invalidate_conversation_cache_for_item(
         conversation_item,
         reason='retention_policy_deleted',

@@ -35,6 +35,7 @@ from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
     get_node,
     get_published_graph_key,
+    is_document_source,
     query_edges,
     search_graph_entities,
 )
@@ -118,15 +119,17 @@ def element_references(element, limit=None):
     """The chunks an element cites, one per document before a second from any of them.
 
     An element built from a document rather than from its text (a document or tag node) has
-    no chunk, so the document itself is the reference.
+    no chunk, so the document itself is the reference. Conversations, memories and the like
+    are not in the document indexes, so they are never a reference here.
     """
     by_document = {}
     for reference in element.get('source_refs') or []:
         document_id, chunk_id = reference.get('document_id'), reference.get('chunk_id')
-        if document_id and chunk_id:
+        if document_id and chunk_id and is_document_source(document_id):
             by_document.setdefault(document_id, {})[(document_id, chunk_id)] = None
     for document_id in element.get('source_document_ids') or []:
-        by_document.setdefault(document_id, {(document_id, None): None})
+        if is_document_source(document_id):
+            by_document.setdefault(document_id, {(document_id, None): None})
     queues = [list(references) for references in by_document.values()]
     ordered = [
         queue[position] for position in range(max(map(len, queues), default=0))

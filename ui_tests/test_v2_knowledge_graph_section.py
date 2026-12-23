@@ -120,7 +120,7 @@ def test_graph_opens_on_the_most_connected_node(make_ui, scope):
     assert neighborhoods[0][2] == {"depth": "1", "limit": "60"}
     panel = details(ui)
     expect(panel.get_by_text(hub["description"])).to_be_visible()
-    files = panel.get_by_role("region", name="Files", exact=True)
+    files = panel.get_by_role("region", name="Sources", exact=True)
     expect(files.get_by_role("listitem")).to_have_count(len(hub["source_document_ids"]))
     # Personal documents have no address of their own; the shared workspaces' do.
     expect(files.get_by_role("link")).to_have_count(0 if scope == "personal" else len(hub["source_document_ids"]))
@@ -131,7 +131,7 @@ def test_graph_opens_on_the_most_connected_node(make_ui, scope):
 def test_source_file_opens_in_the_same_workspace(make_ui):
     ui = make_ui("group")
     hub = open_hub(ui)
-    link = details(ui).get_by_role("region", name="Files", exact=True).get_by_role("link").first
+    link = details(ui).get_by_role("region", name="Sources", exact=True).get_by_role("link").first
     expect(link).to_have_attribute("href", re.compile(
         rf"/v2/groups/group-a/documents\?document_id=({'|'.join(hub['source_document_ids'])})$"))
 
@@ -273,7 +273,7 @@ def test_versions_tab_shows_the_history_only_to_managers(make_ui, scope, role, h
         expect(section.get_by_role("listitem")).to_have_count(4)
         for label in ("Published", "Building", "Replaced", "Failed"):
             expect(section.get_by_text(label, exact=True)).to_be_visible()
-        expect(section.get_by_text("1 file couldn't be read and was left out.")).to_be_visible()
+        expect(section.get_by_text("1 item couldn't be read and was left out.")).to_be_visible()
     else:
         expect(section).to_have_count(0)
         assert not [item for item in ui.graph_requests if item[0] == "versions"]

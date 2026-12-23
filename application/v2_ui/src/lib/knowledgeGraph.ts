@@ -21,9 +21,14 @@ export interface KnowledgeGraphScope {
 }
 
 export const KNOWLEDGE_GRAPH_NODE_KINDS = [
-    'entity', 'document', 'tag', 'classification', 'table', 'column', 'conversation',
+    'entity', 'document', 'tag', 'classification', 'table', 'column', 'workspace',
+    'conversation', 'memory', 'generated_file', 'prompt', 'agent',
 ] as const;
 export type KnowledgeGraphNodeKind = typeof KNOWLEDGE_GRAPH_NODE_KINDS[number];
+
+/** What a graph can hold beside documents. */
+export const KNOWLEDGE_GRAPH_SOURCE_TYPES = ['conversation', 'memory', 'generated_file', 'prompt', 'agent'] as const;
+export type KnowledgeGraphSourceType = typeof KNOWLEDGE_GRAPH_SOURCE_TYPES[number];
 
 export const KNOWLEDGE_GRAPH_VERSION_STATUSES = ['building', 'published', 'superseded', 'failed'] as const;
 export type KnowledgeGraphVersionStatus = typeof KNOWLEDGE_GRAPH_VERSION_STATUSES[number];
@@ -87,6 +92,20 @@ export interface KnowledgeGraphStatus {
     size_bytes: number;
     updated_at: string | null;
     build: KnowledgeGraphBuild | null;
+    /** How many conversations, memories and so on the published version holds, for each kind this workspace can have. */
+    sources: KnowledgeGraphSourceCount[];
+}
+
+export interface KnowledgeGraphSourceCount {
+    source_type: KnowledgeGraphSourceType;
+    count: number;
+}
+
+/** A conversation, memory or other item an entity was read from. */
+export interface KnowledgeGraphSource {
+    id: string;
+    source_type: KnowledgeGraphSourceType;
+    name: string;
 }
 
 export interface KnowledgeGraphType {
@@ -119,6 +138,7 @@ export interface KnowledgeGraphSourceDocument {
 export interface KnowledgeGraphNodeDetail {
     node: KnowledgeGraphNode;
     source_documents: KnowledgeGraphSourceDocument[];
+    sources: KnowledgeGraphSource[];
 }
 
 export interface KnowledgeGraphNeighborhood {
@@ -285,6 +305,28 @@ function readBuild(value: unknown): KnowledgeGraphBuild | null {
     };
 }
 
+function isSourceType(value: unknown): value is KnowledgeGraphSourceType {
+    return KNOWLEDGE_GRAPH_SOURCE_TYPES.some((type) => type === value);
+}
+
+function readSourceCounts(value: unknown): KnowledgeGraphSourceCount[] {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw invalid('status');
+    return value.map((item) => {
+        if (!isRecord(item) || !isSourceType(item.source_type) || !isCount(item.count)) throw invalid('status');
+        return { source_type: item.source_type, count: item.count };
+    });
+}
+
+function readSources(value: unknown): KnowledgeGraphSource[] {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value)) throw invalid('source');
+    return value.map((item) => {
+        if (!isRecord(item) || !isIdentifier(item.id) || !isSourceType(item.source_type)) throw invalid('source');
+        return { id: item.id, source_type: item.source_type, name: readText(item.name, 'source') };
+    });
+}
+
 export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
     if (!isRecord(value) || typeof value.enabled !== 'boolean'
         || !(value.published_version === null || isVersionNumber(value.published_version))
@@ -301,6 +343,7 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
         size_bytes: value.size_bytes,
         updated_at: readTimestamp(value.updated_at, 'status'),
         build: readBuild(value.build),
+        sources: readSourceCounts(value.sources),
     };
 }
 
@@ -357,6 +400,7 @@ export function readKnowledgeGraphNodeDetail(value: unknown, nodeId: string): Kn
                 title: readText(item.title, 'source document'),
             };
         }),
+        sources: readSources(value.sources),
     };
 }
 
@@ -466,8 +510,28 @@ export const KNOWLEDGE_GRAPH_NODE_KIND_LABELS: Record<KnowledgeGraphNodeKind, st
     classification: 'Classification',
     table: 'Table',
     column: 'Column',
+    workspace: 'Workspace',
     conversation: 'Conversation',
+    memory: 'Memory',
+    generated_file: 'Generated file',
+    prompt: 'Prompt',
+    agent: 'Agent',
 };
+
+const SOURCE_NOUNS: Record<KnowledgeGraphSourceType, [one: string, many: string]> = {
+    conversation: ['conversation', 'conversations'],
+    memory: ['memory', 'memories'],
+    generated_file: ['generated file', 'generated files'],
+    prompt: ['prompt', 'prompts'],
+    agent: ['agent', 'agents'],
+};
+
+/** What the published version holds beside documents, such as "12 conversations, 1 memory". Empty for none. */
+export function knowledgeGraphSourceSummary(sources: readonly KnowledgeGraphSourceCount[]): string {
+    return sources.filter((source) => source.count > 0)
+        .map(({ source_type: type, count }) => `${count.toLocaleString()} ${SOURCE_NOUNS[type][count === 1 ? 0 : 1]}`)
+        .join(', ');
+}
 
 /** What a node is, in the words the lists and the graph share. */
 export function knowledgeGraphNodeType(node: Pick<KnowledgeGraphNode, 'node_kind' | 'entity_type'>): string {

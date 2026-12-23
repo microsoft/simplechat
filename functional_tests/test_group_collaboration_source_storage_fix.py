@@ -369,6 +369,7 @@ class ConversionHarness:
             'filter_assistant_artifact_items': ARTIFACT_HELPERS['filter_assistant_artifact_items'],
             'exclude_soft_deleted_messages': DELETION_HELPERS['exclude_soft_deleted_messages'],
             'invalidate_conversation_cache_for_item': self.invalidate,
+            'notify_conversation_deleted': lambda conversation: None,
             'log_event': lambda *args, **kwargs: self.logs.append((args, kwargs)),
             'log_conversation_archival': lambda **kwargs: None,
             'log_conversation_deletion': lambda **kwargs: None,

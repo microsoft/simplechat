@@ -210,6 +210,7 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
             node_count: nodes.length, edge_count: edges.length, size_bytes: size, updated_at: '2026-12-18T15:42:00Z',
             build: options.building
                 ? { total_documents: documents.length + 6, completed_documents: documents.length - 4, failed_documents: 1 } : null,
+            sources: [{ source_type: 'conversation', count: 12 }, { source_type: 'prompt', count: 1 }],
         },
         schema: {
             revision: 2, origin: 'proposed',
@@ -244,7 +245,7 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
 export function disabledKnowledgeGraphStatus(): Json {
     return {
         enabled: false, published_version: null, building_version: null, node_count: 0, edge_count: 0,
-        size_bytes: 0, updated_at: null, build: null,
+        size_bytes: 0, updated_at: null, build: null, sources: [],
     };
 }
 

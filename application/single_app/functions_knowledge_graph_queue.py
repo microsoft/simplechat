@@ -31,9 +31,16 @@ from functions_knowledge_graph_store import (
     JOB_BACKFILL_SCOPE,
     JOB_BUILD_VERSION,
     JOB_EXTRACT_SOURCE,
+    JOB_SCAN_SOURCES,
+    SOURCE_CONVERSATION,
+    SOURCE_GENERATED_FILE,
+    SOURCE_MEMORY,
+    build_content_source_id,
     build_knowledge_graph_scope_key,
+    delete_content_extractions,
     delete_graph_job,
     delete_source_extractions,
+    list_source_jobs,
     queue_graph_job,
 )
 
@@ -196,11 +203,73 @@ def notify_scope_enabled(scope_type, scope_id, user_id=None):
         )
 
 
+# ---------------------------------------------------------------------------
+# Conversations, memories and the other content sources
+#
+# New and changed ones are found by the scheduled scan (functions_knowledge_graph_jobs.py), so
+# only what a person removes is reported here.
+# ---------------------------------------------------------------------------
+
+def _forget_content(scope_type, scope_id, source_id, child_prefix=None, user_id=None):
+    """Delete what was read from an item, also while the graph is off: it is the item's content."""
+    scope_key, forgotten = build_knowledge_graph_scope_key(scope_type, scope_id), 0
+    # The jobs go first: a worker that loses its job deletes what it saved after this.
+    for job in list_source_jobs(scope_key):
+        if job["source_id"] == source_id or (child_prefix and job["source_id"].startswith(child_prefix)):
+            delete_graph_job(scope_key, JOB_EXTRACT_SOURCE, job["source_id"])
+            forgotten += 1
+    forgotten += delete_content_extractions(source_id, child_prefix=child_prefix)
+    if forgotten and is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
+        queue_graph_build(scope_key, requested_by=user_id)
+
+
+@_never_fails
+def notify_conversation_deleted(conversation, user_id=None):
+    """A conversation was deleted, by a person or by retention; ``conversation`` is what it was."""
+    group_id = (conversation.get("scope") or {}).get("group_id") if not conversation.get("user_id") else None
+    scope_type, scope_id = ("group", group_id) if group_id else ("personal", conversation.get("user_id"))
+    if not scope_id:
+        return  # Shared by invitation between people, so it was in no graph.
+    _forget_content(
+        scope_type, scope_id, build_content_source_id(SOURCE_CONVERSATION, conversation["id"]),
+        # A generated file's message id starts with the id of its conversation.
+        child_prefix=build_content_source_id(
+            SOURCE_GENERATED_FILE, f"{conversation.get('source_conversation_id') or conversation['id']}_",
+        ),
+        user_id=user_id,
+    )
+
+
+@_never_fails
+def notify_conversation_text_removed(conversation_id, user_id):
+    """A message of a person's own conversation was deleted or masked: read the conversation again now."""
+    if not is_knowledge_graph_enabled_for_scope("personal", user_id):
+        return
+    scope_key = build_knowledge_graph_scope_key("personal", user_id)
+    source_id = build_content_source_id(SOURCE_CONVERSATION, conversation_id)
+    if any(job["source_id"] == source_id for job in list_source_jobs(scope_key)):
+        queue_graph_job(
+            scope_key, JOB_EXTRACT_SOURCE, source_type=SOURCE_CONVERSATION, source_id=source_id, requested_by=user_id,
+        )
+
+
+@_never_fails
+def notify_memory_deleted(user_id, memory_id):
+    """A person's memory was deleted."""
+    _forget_content("personal", user_id, build_content_source_id(SOURCE_MEMORY, memory_id), user_id=user_id)
+
+
+def queue_source_scan(scope_key, requested_by=None):
+    """Have the worker compare a workspace's content sources with what its graph holds."""
+    return queue_graph_job(scope_key, JOB_SCAN_SOURCES, requested_by=requested_by)
+
+
 __all__ = [
     "BUILD_DELAY_SECONDS", "GRAPH_DOCUMENT_EXTENSIONS", "GRAPH_METADATA_FIELDS",
     "GRAPH_STATUS_EXTRACTED", "GRAPH_STATUS_EXTRACTING", "GRAPH_STATUS_FAILED", "GRAPH_STATUS_IN_GRAPH",
     "GRAPH_STATUS_NOT_INCLUDED", "GRAPH_STATUS_QUEUED",
-    "get_document_container", "get_document_scope", "is_graph_document_type", "notify_document_deleted",
-    "notify_document_metadata_changed", "notify_document_ready", "notify_scope_enabled",
-    "queue_document_extraction", "queue_graph_build", "set_document_graph_status",
+    "get_document_container", "get_document_scope", "is_graph_document_type", "notify_conversation_deleted",
+    "notify_conversation_text_removed", "notify_document_deleted",
+    "notify_document_metadata_changed", "notify_document_ready", "notify_memory_deleted",
+    "notify_scope_enabled", "queue_document_extraction", "queue_graph_build", "queue_source_scan", "set_document_graph_status",
 ]

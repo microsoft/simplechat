@@ -18,7 +18,13 @@ import json
 import numpy
 
 from functions_knowledge_graph_queue import GRAPH_METADATA_FIELDS
-from functions_knowledge_graph_store import _normalize_name
+from functions_knowledge_graph_store import (
+    SOURCE_AGENT,
+    SOURCE_GENERATED_FILE,
+    SOURCE_PROMPT,
+    _normalize_name,
+    split_source_id,
+)
 
 
 # How many candidates the model sees for one entity. It bounds the length of a question, and is
@@ -34,6 +40,12 @@ MAX_SOURCE_REFS = 200
 RELATIONSHIP_MENTIONED_IN = "mentioned_in"
 RELATIONSHIP_TAGGED = "tagged"
 RELATIONSHIP_CLASSIFIED_AS = "classified_as"
+# Links of conversations, memories, generated files, prompts and agents. No model call makes them.
+RELATIONSHIP_CITED = "cited"
+RELATIONSHIP_BASED_ON = "based_on"
+RELATIONSHIP_FROM_CONVERSATION = "from_conversation"
+RELATIONSHIP_USES_KNOWLEDGE = "uses_knowledge"
+RELATIONSHIP_BELONGS_TO = "belongs_to"
 
 # What document_classification holds when nobody has classified the document.
 NO_CLASSIFICATION = "none"
@@ -42,6 +54,11 @@ NO_CLASSIFICATION = "none"
 def _element_id(kind, *parts):
     """An id that is the same in every version that holds the same thing."""
     return f"{kind}-{hashlib.sha256(json.dumps(parts, ensure_ascii=False).encode('utf-8')).hexdigest()[:32]}"
+
+
+def _source_node_id(source_id):
+    """The id of the node that stands for a document or other source itself."""
+    return _element_id(*split_source_id(source_id))
 
 
 class _Evidence:
@@ -109,6 +126,7 @@ class GraphDraft:
 
     def __init__(self):
         self.documents, self.entities, self.relationships = [], {}, {}
+        self.sources, self.workspace_name = [], "Workspace"
         self._parent, self._group_size, self._preferred = {}, {}, set()
         self.settled, self.merge_pending = set(), set()
 
@@ -116,7 +134,16 @@ class GraphDraft:
 
     def add_document(self, document, extraction):
         self.documents.append(document)
-        document_id, keys = document["id"], {}
+        self._add_extraction(document["id"], extraction)
+
+    def add_source(self, source, extraction=None, cited_ids=()):
+        """Add a content source, with what the model read from it and the documents it cites."""
+        self.sources.append((source, list(cited_ids or ())))
+        if extraction is not None:
+            self._add_extraction(source.source_id, extraction)
+
+    def _add_extraction(self, document_id, extraction):
+        keys = {}
         for item in extraction["entities"]:
             key = (item["type"], _normalize_name(item["name"]))
             keys[item["local_id"]] = key
@@ -239,7 +266,7 @@ class GraphDraft:
             node_ids.update((member, node["id"]) for member in members)
             for document_id, refs in evidence.refs.items():
                 self._add_edge(
-                    edges, node["id"], _element_id("document", document_id), RELATIONSHIP_MENTIONED_IN,
+                    edges, node["id"], _source_node_id(document_id), RELATIONSHIP_MENTIONED_IN,
                     weight=1, document_ids=[document_id], refs=refs,
                 )
 
@@ -260,6 +287,10 @@ class GraphDraft:
 
         for document in self.documents:
             self._add_document_nodes(nodes, edges, document)
+        for source, _cited in self.sources:
+            self._add_source_node(nodes, source)
+        for source, cited in self.sources:
+            self._link_source(nodes, edges, source, cited)
 
         for edge in edges.values():
             for end in ("source", "target"):
@@ -315,12 +346,66 @@ class GraphDraft:
             )
 
     @staticmethod
-    def _add_edge(edges, source, target, relationship_type, *, weight, document_ids, refs, description=""):
+    def _add_source_node(nodes, source):
+        node_id = _source_node_id(source.source_id)
+        nodes[node_id] = _node(
+            node_id, source.source_type, source.name, description=source.description[:MAX_DESCRIPTION_CHARS],
+            document_ids=[source.source_id], attributes={key: value for key, value in source.attributes.items() if value},
+        )
+
+    def _link_source(self, nodes, edges, source, cited_ids):
+        """Link a source to its documents, conversation, assigned knowledge and workspace, as far as
+        those are in this graph. Something outside it is not named."""
+        def link_source(target_id, relationship_type):
+            if _source_node_id(target_id) in nodes:
+                # The link names both ends, so only someone who can see both may see it.
+                both = [source.source_id, target_id]
+                self._add_edge(
+                    edges, own_id, _source_node_id(target_id), relationship_type, weight=1, document_ids=both, refs=[],
+                    required_ids=both,
+                )
+
+        def link_label(label_id, relationship_type):
+            # The source names this tag or workspace itself, so whoever sees the source may see it.
+            if source.source_id not in nodes[label_id]["source_document_ids"]:
+                nodes[label_id]["source_document_ids"].append(source.source_id)
+            self._add_edge(
+                edges, own_id, label_id, relationship_type, weight=1, document_ids=[source.source_id], refs=[],
+            )
+
+        own_id = _source_node_id(source.source_id)
+        for document_id in cited_ids:
+            link_source(
+                document_id,
+                RELATIONSHIP_BASED_ON if source.source_type == SOURCE_GENERATED_FILE else RELATIONSHIP_CITED,
+            )
+        if source.conversation_source_id:
+            link_source(source.conversation_source_id, RELATIONSHIP_FROM_CONVERSATION)
+        if source.source_type not in (SOURCE_PROMPT, SOURCE_AGENT):
+            return
+        knowledge = source.record.get("knowledge") or {}
+        for document_id in knowledge.get("document_ids") or []:
+            link_source(document_id, RELATIONSHIP_USES_KNOWLEDGE)
+        for tag in knowledge.get("tags") or []:
+            tag_id = _element_id("tag", _normalize_name(tag))
+            if tag_id in nodes:
+                link_label(tag_id, RELATIONSHIP_USES_KNOWLEDGE)
+        workspace_id = _element_id("workspace")
+        nodes.setdefault(workspace_id, _node(workspace_id, "workspace", self.workspace_name, document_ids=[]))
+        link_label(workspace_id, RELATIONSHIP_BELONGS_TO)
+        if knowledge.get("workspace"):
+            link_label(workspace_id, RELATIONSHIP_USES_KNOWLEDGE)
+
+    @staticmethod
+    def _add_edge(
+        edges, source, target, relationship_type, *, weight, document_ids, refs, description="", required_ids=(),
+    ):
         edge_id = _element_id("edge", source, target, relationship_type)
         edges[edge_id] = {
             "id": edge_id, "item_type": "edge", "source_node_id": source, "target_node_id": target,
             "relationship_type": relationship_type, "description": description, "weight": weight,
             "source_document_ids": document_ids, "source_refs": refs,
+            **({"required_source_ids": list(required_ids)} if required_ids else {}),
         }
 
 
@@ -343,6 +428,8 @@ def _node(node_id, kind, name, *, entity_type=None, description="", aliases=(), 
 
 
 __all__ = [
-    "GraphDraft", "MERGE_CANDIDATES", "MERGE_QUESTIONS_PER_CALL", "RELATIONSHIP_CLASSIFIED_AS",
-    "RELATIONSHIP_MENTIONED_IN", "RELATIONSHIP_TAGGED",
+    "GraphDraft", "MERGE_CANDIDATES", "MERGE_QUESTIONS_PER_CALL", "RELATIONSHIP_BASED_ON",
+    "RELATIONSHIP_BELONGS_TO", "RELATIONSHIP_CITED", "RELATIONSHIP_CLASSIFIED_AS",
+    "RELATIONSHIP_FROM_CONVERSATION", "RELATIONSHIP_MENTIONED_IN", "RELATIONSHIP_TAGGED",
+    "RELATIONSHIP_USES_KNOWLEDGE",
 ]

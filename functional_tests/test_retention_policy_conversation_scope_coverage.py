@@ -448,6 +448,7 @@ def build_collaboration_cleanup_namespace(
                 copy.deepcopy(conversation)
             )
         ),
+        'notify_conversation_deleted': lambda conversation: None,
         'invalidate_conversation_cache_for_item': (
             lambda item, reason: effects['cache_invalidations'].append(
                 (item.get('id'), reason)
@@ -821,6 +822,7 @@ def test_public_grounded_deletion_logs_the_governing_workspace():
             )
         ),
         'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
+        'notify_conversation_deleted': lambda conversation: None,
         'invalidate_conversation_cache_for_item': lambda item, reason: None,
         'debug_print': lambda *args, **kwargs: None,
     }
@@ -1074,6 +1076,7 @@ def test_personal_run_takes_back_chats_from_deleted_public_workspaces():
             ),
             'delete_blob_backed_chat_message_files': lambda *args, **kwargs: None,
             'delete_thoughts_for_conversation': lambda *args, **kwargs: None,
+            'notify_conversation_deleted': lambda conversation: None,
             'invalidate_conversation_cache_for_item': lambda item, reason: None,
             'log_event': lambda *args, **kwargs: None,
             'debug_print': lambda *args, **kwargs: None,

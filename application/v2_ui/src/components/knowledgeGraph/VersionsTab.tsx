@@ -2,7 +2,9 @@
 // Which version everyone is reading, whether another is being built, and, for the people who run
 // the workspace, the versions before it.
 
-import type { KnowledgeGraphClient, KnowledgeGraphStatus, KnowledgeGraphVersionStatus } from '../../lib/knowledgeGraph';
+import {
+    knowledgeGraphSourceSummary, type KnowledgeGraphClient, type KnowledgeGraphStatus, type KnowledgeGraphVersionStatus,
+} from '../../lib/knowledgeGraph';
 import { formatFileSize } from '../../lib/documentExplorer';
 import { GlassButton, GlassPanel } from '../ui/primitives';
 import { Pill, SectionError, SectionSkeleton } from '../workspace/primitives';
@@ -49,6 +51,7 @@ export function VersionsTab({ client, status, canSeeVersions }: {
 }) {
     const versions = useGraphRead(canSeeVersions ? client.versions : null,
         `${status.published_version}:${status.building_version}`, "The versions couldn't be loaded.");
+    const heldBesideDocuments = knowledgeGraphSourceSummary(status.sources);
     return (
         <div className="space-y-5">
             <section aria-label="In use now" className="space-y-2">
@@ -67,6 +70,7 @@ export function VersionsTab({ client, status, canSeeVersions }: {
                             ))}
                         </dl>
                     )}
+                    {heldBesideDocuments ? <p className="text-xs text-text-2">Besides documents it holds {heldBesideDocuments}.</p> : null}
                     <BuildProgress status={status} />
                 </GlassPanel>
             </section>
@@ -93,7 +97,7 @@ export function VersionsTab({ client, status, canSeeVersions }: {
                                                     : `Published ${when(version.published_at)} · ${version.node_count.toLocaleString()} nodes · ${version.edge_count.toLocaleString()} relationships · ${formatFileSize(version.size_bytes)}`}
                                         </p>
                                         {excluded ? <p className="text-xs text-warn">
-                                            {excluded === 1 ? "1 file couldn't be read and was left out." : `${excluded.toLocaleString()} files couldn't be read and were left out.`}
+                                            {excluded === 1 ? "1 item couldn't be read and was left out." : `${excluded.toLocaleString()} items couldn't be read and were left out.`}
                                         </p> : null}
                                     </GlassPanel>
                                 </li>

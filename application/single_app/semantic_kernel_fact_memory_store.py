@@ -12,6 +12,7 @@ from config import cosmos_agent_facts_container
 from functions_content import generate_embedding
 from functions_appinsights import log_event
 from functions_embedding_compatibility import persist_fact_with_embedding
+from functions_knowledge_graph_queue import notify_memory_deleted
 
 
 MEMORY_TYPE_FACT = 'fact'
@@ -201,6 +202,8 @@ class FactMemoryStore:
         partition_key = self.get_partition_key(scope_id)
         try:
             self.container.delete_item(item=fact_id, partition_key=partition_key)
-            return True
         except exceptions.CosmosResourceNotFoundError:
             return False
+        # A group's memories are in no graph, and this then finds nothing to delete.
+        notify_memory_deleted(scope_id, fact_id)
+        return True

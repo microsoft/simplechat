@@ -215,6 +215,7 @@ def test_generator_scales_and_matches_the_contract_fields():
     }
     assert set(graph["status"]) == {
         "enabled", "published_version", "building_version", "node_count", "edge_count", "size_bytes", "updated_at", "build",
+        "sources",
     }
 
 

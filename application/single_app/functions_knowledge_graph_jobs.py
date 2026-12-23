@@ -7,6 +7,8 @@ loop can move to a separate worker app as it is.
 
 - A ``backfill_scope`` job queues every document a workspace already has.
 - An ``extract_source`` job has the model read one document, unless this exact content was read before.
+- A ``scan_sources`` job compares a workspace's conversations, memories, generated files, prompts
+  and agents with what was read before, on a schedule, and queues the changed ones.
 - A ``build_version`` job merges what was read into a new version and publishes it. It waits
   until the workspace has no other job left, so a version never misses a file that is still
   being read. A file that failed is left out and named in the version.
@@ -15,10 +17,12 @@ loop can move to a separate worker app as it is.
 import hashlib
 import json
 import logging
+import os
 import threading
 import time
 from collections import Counter
 from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
 
 import numpy
 from azure.core.exceptions import AzureError, ResourceNotFoundError
@@ -38,6 +42,15 @@ from functions_embedding_compatibility import active_embedding_profile, read_emb
 from functions_embeddings import EmbeddingVector
 from functions_group_document_policy import group_document_approval_pending
 from functions_knowledge_graph_build import GraphDraft, entity_embedding_text
+from functions_knowledge_graph_content import (
+    build_text_units,
+    cited_document_ids,
+    conversation_text_units,
+    get_content_source,
+    list_content_sources,
+    read_answers_with_file,
+    read_conversation_messages,
+)
 from functions_knowledge_graph_extraction import (
     CODE_CALL_FAILED,
     CODE_NO_TEXT,
@@ -69,6 +82,7 @@ from functions_knowledge_graph_queue import (
     is_graph_document_type,
     queue_document_extraction,
     queue_graph_build,
+    queue_source_scan,
     set_document_graph_status,
 )
 from functions_knowledge_graph_settings import (
@@ -82,7 +96,12 @@ from functions_knowledge_graph_store import (
     JOB_EXTRACT_SOURCE,
     JOB_FAILED,
     JOB_INDEX_VERSION,
+    JOB_SCAN_SOURCES,
     JOB_SUCCEEDED,
+    SOURCE_CONVERSATION,
+    SOURCE_DOCUMENT,
+    SOURCE_GENERATED_FILE,
+    SOURCE_MEMORY,
     KnowledgeGraphJobLostError,
     KnowledgeGraphVersionError,
     build_knowledge_graph_scope_key,
@@ -96,11 +115,13 @@ from functions_knowledge_graph_store import (
     delete_version,
     finish_graph_job,
     get_extraction,
+    get_last_source_scan,
     get_ontology,
     get_published_graph_key,
     get_reconciled_settings_fingerprint,
     has_unfinished_source_jobs,
     index_graph_entities,
+    is_document_source,
     list_due_graph_jobs,
     list_entity_index_nodes,
     list_entity_nodes,
@@ -112,11 +133,16 @@ from functions_knowledge_graph_store import (
     record_version_details,
     renew_graph_job,
     save_extraction_parts,
+    save_last_source_scan,
     save_reconciled_settings_fingerprint,
     set_build_progress,
     write_graph_elements,
 )
 from functions_settings import get_settings
+from functions_simplechat_operations import (
+    assert_generated_chat_artifact_is_published_for_user,
+    download_blob_content,
+)
 from model_catalog_runtime import catalog_scope
 from utils_cache import (
     invalidate_group_search_cache,
@@ -141,8 +167,18 @@ WRITE_BATCH = 500
 
 OUTCOME_EXTRACTED = "extracted"
 OUTCOME_NOT_INCLUDED = "not_included"
+# In the graph by its record alone: a generated file the app has no readable text of.
+OUTCOME_DESCRIBED = "described"
+
+SOURCE_SCAN_MINUTES = 60
+# A conversation somebody is still having is read once it rests, not at every scan.
+CONVERSATION_REST_MINUTES = 30
+# Generated files that are text as they are stored. The others join by name and summary.
+READABLE_FILE_EXTENSIONS = frozenset({".txt", ".md", ".json", ".xml", ".yaml", ".yml", ".html", ".log"})
+MAX_FILE_TEXT_BYTES = 5_000_000
 
 FAILED_MESSAGE = "This file could not be read for the knowledge graph. It will be tried again when the file changes."
+CONTENT_FAILED_MESSAGE = "This item could not be read for the knowledge graph. It will be tried again when it changes."
 INDEX_FAILED_MESSAGE = "This workspace's graph could not be added to the search index."
 INTERRUPTED_MESSAGE = "Reading this file for the knowledge graph was interrupted too many times."
 
@@ -348,7 +384,43 @@ def _read_all_groups(text_units, ontology, lease, usage, **model_arguments):
     return entities, relationships
 
 
+def _extract_with_model(job, scope, settings, lease, source_id, text_units, source_type=SOURCE_DOCUMENT):
+    """Have the model read a source, unless it read this exact content before. Returns the revision."""
+    selection = get_knowledge_graph_extraction_model_selection(settings)
+    ontology = _get_or_propose_ontology(scope, source_id, text_units, selection, settings, lease)
+    revision = _source_revision(text_units)
+    cached = get_extraction(source_id, revision)
+    if cached is None or cached["ontology_revision"] != ontology["revision"]:
+        named = (
+            {"document_id": source_id} if source_type == SOURCE_DOCUMENT
+            else {"source_type": source_type, "source_id": source_id}
+        )
+        usage = Counter(empty_token_usage())
+        try:
+            entities, relationships = _read_all_groups(
+                text_units, ontology, lease, usage, model_selection=selection, settings=settings,
+                identity_context={"user_id": scope.user_id},
+            )
+        finally:
+            _log_tokens(scope, "extract", usage, selection, **named)
+        renew_graph_job(job, JOB_LEASE_SECONDS)
+        save_extraction_parts(source_type, source_id, revision, scope.key, [{
+            "extraction_model": selection["model_id"], "ontology_revision": ontology["revision"],
+            "entities": entities, "relationships": relationships, "token_usage": dict(usage),
+        }])
+        delete_source_extractions(source_id, keep_revision=revision)
+        log_knowledge_graph_activity(
+            "knowledge_graph_extraction", scope.user_id, scope.type, scope.id, "succeeded", {
+                **named, "model": selection["model_id"], "entity_count": len(entities),
+                "relationship_count": len(relationships), "token_usage": dict(usage),
+            },
+        )
+    return revision
+
+
 def _run_extract_source(job, scope, settings, lease):
+    if _is_content_job(job):
+        return _run_extract_content(job, scope, settings, lease)
     document_id = job["source_id"]
     document = _read_document(scope, document_id)
     if document is None:
@@ -374,34 +446,163 @@ def _run_extract_source(job, scope, settings, lease):
         queue_graph_build(scope.key, job.get("requested_by"))
         return {"outcome": OUTCOME_NOT_INCLUDED, "source_revision": None}
 
-    selection = get_knowledge_graph_extraction_model_selection(settings)
-    ontology = _get_or_propose_ontology(scope, document_id, text_units, selection, settings, lease)
-    revision = _source_revision(text_units)
-    cached = get_extraction(document_id, revision)
-    if cached is None or cached["ontology_revision"] != ontology["revision"]:
-        usage = Counter(empty_token_usage())
-        try:
-            entities, relationships = _read_all_groups(
-                text_units, ontology, lease, usage, model_selection=selection, settings=settings,
-                identity_context={"user_id": scope.user_id},
-            )
-        finally:
-            _log_tokens(scope, "extract", usage, selection, document_id=document_id)
-        renew_graph_job(job, JOB_LEASE_SECONDS)
-        save_extraction_parts("document", document_id, revision, scope.key, [{
-            "extraction_model": selection["model_id"], "ontology_revision": ontology["revision"],
-            "entities": entities, "relationships": relationships, "token_usage": dict(usage),
-        }])
-        delete_source_extractions(document_id, keep_revision=revision)
-        log_knowledge_graph_activity(
-            "knowledge_graph_extraction", scope.user_id, scope.type, scope.id, "succeeded", {
-                "document_id": document_id, "model": selection["model_id"], "entity_count": len(entities),
-                "relationship_count": len(relationships), "token_usage": dict(usage),
-            },
-        )
+    revision = _extract_with_model(job, scope, settings, lease, document_id, text_units)
     set_document_graph_status(scope.type, document_id, GRAPH_STATUS_EXTRACTED)
     queue_graph_build(scope.key, job.get("requested_by"))
     return {"outcome": OUTCOME_EXTRACTED, "source_revision": revision}
+
+
+# ---------------------------------------------------------------------------
+# Conversations, memories, generated files, prompts and agents
+# ---------------------------------------------------------------------------
+
+def _is_content_job(job):
+    return (job.get("source_type") or SOURCE_DOCUMENT) != SOURCE_DOCUMENT
+
+
+def _forget_source(scope, source_id):
+    """Drop an item that is not in the graph's audience, or not in the graph, any more."""
+    # The job goes first: a worker that loses its job deletes what it saved after this.
+    delete_graph_job(scope.key, JOB_EXTRACT_SOURCE, source_id)
+    delete_source_extractions(source_id)
+
+
+def _is_resting(source):
+    """Whether a conversation has been quiet long enough to read. Without a usable time it has."""
+    try:
+        updated_at = datetime.fromisoformat(source.updated_at.replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    if updated_at.tzinfo is None:
+        updated_at = updated_at.replace(tzinfo=timezone.utc)
+    return updated_at <= datetime.now(timezone.utc) - timedelta(minutes=CONVERSATION_REST_MINUTES)
+
+
+def _run_scan_sources(job, scope, _settings, lease):
+    """Queue what is new or changed, drop what is gone, and build when either happened."""
+    current = list_content_sources(scope.type, scope.id)
+    known = {entry["source_id"]: entry for entry in list_source_jobs(scope.key) if _is_content_job(entry)}
+    changed = False
+    for source_id in known.keys() - current.keys():
+        _forget_source(scope, source_id)
+        changed = True
+    for source_id, source in current.items():
+        # An item that failed keeps its marker, so it is tried again when it changes, like a document.
+        if not source.is_read or (known.get(source_id) or {}).get("source_marker") == source.marker:
+            continue
+        if source.source_type == SOURCE_CONVERSATION and not _is_resting(source):
+            continue
+        queue_graph_job(
+            scope.key, JOB_EXTRACT_SOURCE, source_type=source.source_type, source_id=source_id,
+            source_marker=source.marker, requested_by=source.owner_id or job.get("requested_by"),
+        )
+        lease.keep()
+    # Prompts and agents need no reading, so only a build can take their changes in.
+    records = sorted((source_id, source.marker) for source_id, source in current.items() if not source.is_read)
+    digest = hashlib.sha256(json.dumps(records).encode("utf-8")).hexdigest() if records else ""
+    if changed or digest != (job.get("source_digest") or ""):
+        queue_graph_build(scope.key, job.get("requested_by"))
+    return {"outcome": "scanned", "source_digest": digest}
+
+
+def _read_generated_file(source, scope):
+    """Return ``(text_units, cited_ids)`` of a generated file, or None when its owner may not open it."""
+    try:
+        # What a file was made from can need its own permission, which its conversation does not show.
+        assert_generated_chat_artifact_is_published_for_user(source.owner_id, source.record)
+    except (PermissionError, LookupError, ValueError):
+        return None
+    cited = cited_document_ids(read_answers_with_file(source))
+    if os.path.splitext(source.record.get("filename") or "")[1].lower() not in READABLE_FILE_EXTENSIONS:
+        return [], cited
+    content = download_blob_content(source.record.get("blob_container"), source.record.get("blob_path"))
+    if len(content) > MAX_FILE_TEXT_BYTES:
+        log_event(
+            "[KNOWLEDGE_GRAPH] A generated file is too large to read. It joins by name and summary.",
+            extra={"scope_type": scope.type, "file_bytes": len(content)}, level=logging.WARNING,
+        )
+        return [], cited
+    return build_text_units(source.item_id, content.decode("utf-8", errors="replace"), 1), cited
+
+
+def _run_extract_content(job, scope, settings, lease):
+    """Read one conversation, memory or generated file, after asking again whether it belongs here."""
+    source_id = job["source_id"]
+    source = get_content_source(scope.type, scope.id, source_id)
+    if source is None:
+        _forget_source(scope, source_id)
+        queue_graph_build(scope.key, job.get("requested_by"))
+        return None
+    scope.user_id = scope.user_id or source.owner_id
+    if source.source_type == SOURCE_CONVERSATION:
+        messages = read_conversation_messages(source)
+        text_units, cited = conversation_text_units(messages), cited_document_ids(messages)
+    elif source.source_type == SOURCE_MEMORY:
+        text_units, cited = build_text_units(source.item_id, source.description, 1), []
+    else:
+        text_units, cited = _read_generated_file(source, scope) or (None, [])
+    results = {"cited_document_ids": cited, "source_name": source.name, "source_revision": None}
+    if text_units:
+        results.update(
+            outcome=OUTCOME_EXTRACTED,
+            source_revision=_extract_with_model(
+                job, scope, settings, lease, source_id, text_units, source_type=source.source_type,
+            ),
+        )
+    else:
+        # What was read from it before is not its text any more.
+        delete_source_extractions(source_id)
+        described = source.source_type == SOURCE_GENERATED_FILE and text_units is not None
+        results["outcome"] = OUTCOME_DESCRIBED if described else OUTCOME_NOT_INCLUDED
+    # A change that leaves the text, title and citations alone, such as pinning, needs no new version.
+    if any(job.get(name) != value for name, value in results.items()):
+        queue_graph_build(scope.key, job.get("requested_by"))
+    return results
+
+
+def _collect_content(scope, job, draft, lease):
+    """Add the workspace's content sources to the draft. Returns ``{source_id: error}`` of the failed.
+
+    They are listed again here, so an item whose audience changed after it was read stays out.
+    """
+    known = {entry["source_id"]: entry for entry in list_source_jobs(scope.key) if _is_content_job(entry)}
+    failed, missing = {}, False
+    for source_id, source in list_content_sources(scope.type, scope.id).items():
+        if not source.is_read:
+            draft.add_source(source)
+            continue
+        entry = known.get(source_id)
+        if entry is None:
+            continue  # Not read yet; a scan queues it.
+        if entry["status"] == JOB_FAILED:
+            failed[source_id] = entry.get("error") or CONTENT_FAILED_MESSAGE
+        elif entry.get("outcome") == OUTCOME_DESCRIBED:
+            draft.add_source(source, cited_ids=entry.get("cited_document_ids"))
+        elif entry.get("outcome") == OUTCOME_EXTRACTED:
+            extraction = get_extraction(source_id, entry["source_revision"])
+            if extraction is None:
+                queue_graph_job(
+                    scope.key, JOB_EXTRACT_SOURCE, source_type=source.source_type, source_id=source_id,
+                    requested_by=source.owner_id or job.get("requested_by"),
+                )
+                missing = True
+                continue
+            draft.add_source(source, extraction, entry.get("cited_document_ids"))
+        lease.keep()
+    if missing:
+        raise _MissingExtraction()
+    return failed
+
+
+def _workspace_name(scope):
+    if scope.type == "personal":
+        return "Personal workspace"
+    # Imported here: only a graph with prompts or agents needs the workspace's name.
+    from functions_group import find_group_by_id
+    from functions_public_workspaces import find_public_workspace_by_id
+
+    record = (find_group_by_id if scope.type == "group" else find_public_workspace_by_id)(scope.id) or {}
+    return " ".join(str(record.get("name") or "").split()) or "Workspace"
 
 
 # ---------------------------------------------------------------------------
@@ -418,6 +619,7 @@ def _run_backfill_scope(job, scope, _settings, lease):
                 scope.type, scope.id, document["id"], requested_by=job.get("requested_by") or document.get("user_id"),
             )
         lease.keep()
+    queue_source_scan(scope.key, requested_by=job.get("requested_by"))
     queue_graph_build(scope.key, job.get("requested_by"))
     return {}
 
@@ -606,21 +808,25 @@ def _run_build_version(job, scope, settings, lease):
             scope, job, {document["id"]: document for document in select_current_documents(all_documents)},
             draft, lease,
         )
+        failed.update(_collect_content(scope, job, draft, lease))
     except _MissingExtraction:
         return {"outcome": "waiting"}  # Reading it again queues another build.
     published_key = get_published_graph_key(scope.key)
     included = {document["id"] for document in draft.documents}
-    if not included and published_key is None:
+    if not included and not draft.sources and published_key is None:
         _update_document_statuses(scope, all_documents, included, failed, None)
         return {"outcome": "nothing_to_build"}
 
+    failed_documents = sum(is_document_source(source_id) for source_id in failed)
     record = create_version(scope.key)
     graph_key, version = record["id"], record["version"]
     try:
         set_build_progress(scope.key, {
-            "total_documents": len(included) + len(failed), "completed_documents": len(included),
-            "failed_documents": len(failed),
+            "total_documents": len(included) + failed_documents, "completed_documents": len(included),
+            "failed_documents": failed_documents,
         })
+        if any(not source.is_read for source, _cited in draft.sources):
+            draft.workspace_name = _workspace_name(scope)
         files = get_knowledge_graph_files(settings)
         draft.carry_forward(list_entity_nodes(published_key))
         keys = draft.ordered_keys()
@@ -643,12 +849,15 @@ def _run_build_version(job, scope, settings, lease):
         })
         details = {
             "version": version, "document_count": len(included), "excluded_document_count": len(failed),
+            "source_counts": dict(Counter(source.source_type for source, _cited in draft.sources)),
             "node_count": len(nodes), "edge_count": len(edges), "entity_index_ready": indexed,
             "merge_pending_count": len(draft.merge_pending),
         }
         record_version_details(
             graph_key, snapshot_path=snapshot_path,
-            **{name: details[name] for name in ("document_count", "entity_index_ready", "merge_pending_count")},
+            **{name: details[name] for name in (
+                "document_count", "source_counts", "entity_index_ready", "merge_pending_count",
+            )},
         )
         log_knowledge_graph_activity(
             "knowledge_graph_version_build", scope.user_id, scope.type, scope.id, "succeeded",
@@ -727,6 +936,7 @@ _RUNNERS = {
     JOB_BACKFILL_SCOPE: _run_backfill_scope,
     JOB_BUILD_VERSION: _run_build_version,
     JOB_INDEX_VERSION: _run_index_version,
+    JOB_SCAN_SOURCES: _run_scan_sources,
 }
 _ACTIVITY_TYPES = {
     JOB_EXTRACT_SOURCE: "knowledge_graph_extraction", JOB_BUILD_VERSION: "knowledge_graph_version_build",
@@ -740,7 +950,11 @@ def _is_worth_retrying(error):
 
 
 def _record_failure(job, scope, error):
-    message = str(error) if isinstance(error, KnowledgeGraphExtractionError) else FAILED_MESSAGE
+    is_document = not _is_content_job(job)
+    message = (
+        str(error) if isinstance(error, KnowledgeGraphExtractionError)
+        else FAILED_MESSAGE if is_document else CONTENT_FAILED_MESSAGE
+    )
     if job["job_type"] == JOB_INDEX_VERSION:
         message = INDEX_FAILED_MESSAGE
     elif job["attempts"] > MAX_ATTEMPTS:
@@ -758,29 +972,38 @@ def _record_failure(job, scope, error):
         level=logging.WARNING if retry_in is not None else logging.ERROR,
         exceptionTraceback=not isinstance(error, KnowledgeGraphExtractionError),
     )
-    saved = finish_graph_job(job, status=JOB_FAILED, error=message, retry_in_seconds=retry_in)
+    saved = finish_graph_job(
+        job, status=JOB_FAILED, error=message, retry_in_seconds=retry_in,
+        # The next reading is news to the graph even when it finds what the last good one found.
+        **({} if is_document else {"outcome": None}),
+    )
     if job["job_type"] == JOB_BUILD_VERSION:
         set_build_progress(scope.key, None)
     if job["job_type"] == JOB_EXTRACT_SOURCE:
         if saved["status"] == JOB_FAILED:
-            set_document_graph_status(
-                scope.type, job["source_id"], GRAPH_STATUS_FAILED, error=message, graph_version=None,
-            )
+            if is_document:
+                set_document_graph_status(
+                    scope.type, job["source_id"], GRAPH_STATUS_FAILED, error=message, graph_version=None,
+                )
             # The other documents are published without this one.
             queue_graph_build(scope.key, job.get("requested_by"))
-        else:
+        elif is_document:
             set_document_graph_status(scope.type, job["source_id"], GRAPH_STATUS_QUEUED)
     if saved["status"] == JOB_FAILED and job["job_type"] in _ACTIVITY_TYPES:
         log_knowledge_graph_activity(
             _ACTIVITY_TYPES[job["job_type"]], scope.user_id, scope.type, scope.id, "failed",
-            {"document_id": job.get("source_id"), "error": message, "attempts": job["attempts"]},
+            {
+                **({"document_id": job.get("source_id")} if is_document
+                   else {"source_type": job["source_type"], "source_id": job["source_id"]}),
+                "error": message, "attempts": job["attempts"],
+            },
         )
 
 
 def _drop_job(job, scope):
     """The workspace's graph was turned off. Turning it on again queues everything anew."""
     delete_graph_job(scope.key, job["job_type"], job.get("source_id"))
-    if job["job_type"] == JOB_EXTRACT_SOURCE:
+    if job["job_type"] == JOB_EXTRACT_SOURCE and not _is_content_job(job):
         set_document_graph_status(scope.type, job["source_id"], GRAPH_STATUS_NOT_INCLUDED)
 
 
@@ -816,14 +1039,18 @@ def run_graph_job(job):
 
 
 def _clean_up_after_lost_job(job, scope):
-    """A document deleted while it was being read must not leave its content behind."""
+    """An item deleted while it was being read must not leave its content behind."""
     log_event(
         "[KNOWLEDGE_GRAPH] A job was taken over or deleted while it ran.",
         extra={"job_type": job["job_type"], "scope_type": scope.type}, level=logging.INFO,
     )
     if job["job_type"] == JOB_EXTRACT_SOURCE:
         try:
-            if _read_document(scope, job["source_id"]) is None:
+            read = (
+                get_content_source(scope.type, scope.id, job["source_id"]) if _is_content_job(job)
+                else _read_document(scope, job["source_id"])
+            )
+            if read is None:
                 delete_source_extractions(job["source_id"])
         except AzureError as error:
             log_event(
@@ -839,7 +1066,7 @@ def claim_due_jobs(limit):
     finds nothing in that graph.
     """
     claimed = []
-    for job_type in (JOB_INDEX_VERSION, JOB_BACKFILL_SCOPE, JOB_EXTRACT_SOURCE):
+    for job_type in (JOB_INDEX_VERSION, JOB_BACKFILL_SCOPE, JOB_SCAN_SOURCES, JOB_EXTRACT_SOURCE):
         if len(claimed) < limit:
             for job in list_due_graph_jobs(job_type, limit - len(claimed)):
                 claimed.append(claim_graph_job(job, JOB_LEASE_SECONDS))
@@ -894,6 +1121,23 @@ def reconcile_changed_settings(settings):
     return fingerprint
 
 
+def queue_due_source_scans(settings, now=None):
+    """Once per interval, have every workspace whose graph is on look for changed sources.
+
+    Returns when the next one is due. Conversations and the rest are picked up here, on a
+    schedule, and not when they change.
+    """
+    now, interval = now or datetime.now(timezone.utc), timedelta(minutes=SOURCE_SCAN_MINUTES)
+    last = get_last_source_scan()
+    if last is not None and datetime.fromisoformat(last) + interval > now:
+        return datetime.fromisoformat(last) + interval
+    for scope_type, scope_id in _scopes_turned_on_by_owners():
+        if is_knowledge_graph_allowed_for_scope(scope_type, scope_id, settings):
+            queue_source_scan(build_knowledge_graph_scope_key(scope_type, scope_id))
+    save_last_source_scan(now.isoformat())
+    return now + interval
+
+
 # ---------------------------------------------------------------------------
 # The entity index, for administrators
 # ---------------------------------------------------------------------------
@@ -944,7 +1188,7 @@ class KnowledgeGraphWorker:
 
     def __init__(self, *, acquire_lock, release_lock, app=None):
         self._acquire_lock, self._release_lock, self._app = acquire_lock, release_lock, app
-        self._threads, self._fingerprint = [], None
+        self._threads, self._fingerprint, self._next_scan = [], None, None
 
     def tick(self):
         """Start what is due and there is room for. Returns the number of jobs started."""
@@ -958,6 +1202,8 @@ class KnowledgeGraphWorker:
         try:
             if self._fingerprint != _settings_fingerprint(settings):
                 self._fingerprint = reconcile_changed_settings(settings)
+            if self._next_scan is None or self._next_scan <= datetime.now(timezone.utc):
+                self._next_scan = queue_due_source_scans(settings)
             jobs = claim_due_jobs(free)
         finally:
             self._release_lock(lock)
@@ -975,5 +1221,5 @@ class KnowledgeGraphWorker:
 
 __all__ = [
     "KnowledgeGraphWorker", "claim_due_jobs", "get_entity_index_progress", "queue_entity_index_jobs",
-    "reconcile_changed_settings", "run_graph_job",
+    "queue_due_source_scans", "reconcile_changed_settings", "run_graph_job",
 ]
