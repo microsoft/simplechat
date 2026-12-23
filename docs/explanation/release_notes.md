@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.413)**
+
+#### New Features
+
+*   **Delete One Item On Legal Hold With A Second Person**
+    *   A document with its versions, a prompt or an agent memory in a group on legal hold can now be deleted while the hold stays. An Owner, an Admin or a Control Center administrator asks with a reason, and a different person approves it.
+    *   The approval covers that one item. Nothing is deleted if the item or the hold changed after the request, or if another group's hold also covers it.
+    *   A record of the item, who asked, who approved and why is kept in the activity log.
+    *   It works in a legal workspace too. Asking is through the API in this version.
+    *   (Ref: `functions_held_item_delete.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `functions_approvals.py`)
+
 ### **(v1.0.407)**
 
 #### New Features

@@ -2225,6 +2225,46 @@ def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
         )
 
 
+def log_held_item_deleted(approval: Dict[str, Any], item: Dict[str, Any]) -> None:
+    """
+    Record that one item was deleted while its group stayed on legal hold.
+
+    Args:
+        approval (Dict[str, Any]): The approved request
+        item (Dict[str, Any]): The item, as functions_held_item_delete.delete_held_item returns it
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(approval['approved_by_id'])
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'held_item_deleted',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': approval.get('approved_by_email')},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': approval['group_id']},
+            'legal_hold': {
+                'reason': approval.get('reason'),
+                'case_number': item.get('case_number', ''),
+                'requested_by': approval.get('requester_email'),
+                'approval_id': approval.get('id'),
+                'item_type': item['item_type'],
+                'item_id': item['item_id'],
+                'item_title': item['item_title'],
+                'item_state': item['item_state'],
+            },
+            'description': 'Deleted an item on legal hold',
+        })
+    except Exception as error:
+        log_event(
+            message='A held item was deleted but its activity record could not be saved.',
+            extra={'group_id': approval.get('group_id'), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 CONVERSATION_ACCESS_ACTIVITIES = {
     'conversation_content_viewed': 'Read a conversation through approved access',
     'conversation_access_granted': 'Approved access to conversations',

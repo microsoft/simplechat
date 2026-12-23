@@ -70,8 +70,11 @@ def world(monkeypatch):
     module("functions_appinsights", log_event=lambda *args, **kwargs: None)
     module("functions_activity_logging", log_legal_hold_placed=lambda **fields: state.recorded.append(fields))
     # test_legal_hold_release.py runs the real approvals.
-    module("functions_approvals", TYPE_RELEASE_LEGAL_HOLD="release_legal_hold", create_approval_request=None,
+    module("functions_approvals", TYPE_RELEASE_LEGAL_HOLD="release_legal_hold",
+           TYPE_DELETE_HELD_ITEM="delete_held_item", create_approval_request=None,
            find_pending_group_request=lambda group_id, request_type: None)
+    # test_legal_hold_delete_item.py runs the real one.
+    module("functions_held_item_delete", describe_held_item=None)
     module("functions_authentication", login_required=passthrough, user_required=passthrough,
            get_current_user_id=lambda: state.user, control_center_required=control_center_required)
     module("functions_group", assert_group_role=assert_group_role, update_group_document_with_etag_guard=update_group,

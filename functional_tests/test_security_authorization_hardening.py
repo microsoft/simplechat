@@ -343,7 +343,7 @@ def test_approval_access_helper_enforces_visibility_and_eligibility():
             # These are group approval requests; none is an M365 approval.
             "is_m365_approval": lambda approval: False,
             "is_m365_approval_subject": lambda approval, user_id: False,
-            "GROUP_ADMIN_APPROVAL_TYPES": frozenset({"release_legal_hold"}),
+            "GROUP_ADMIN_APPROVAL_TYPES": frozenset({"release_legal_hold", "delete_held_item"}),
             "SAFETY_USER_APPROVAL_TYPES": {"warn_user", "suspend_user", "block_user"},
         },
     )

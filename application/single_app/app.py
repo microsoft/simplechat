@@ -1731,9 +1731,9 @@ register_route_blueprint('backend_group_membership', register_route_backend_grou
 # ------------------- API Group Settings Routes ---------
 register_route_blueprint('backend_group_settings', register_route_backend_group_settings, user_required_blueprint)
 register_route_blueprint(
-    'backend_workspace_conversation_usage', register_route_backend_workspace_conversation_usage, user_required_blueprint,
+    'backend_workspace_conversation_usage', register_route_backend_workspace_conversation_usage, login_required_blueprint,
 )
-register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, user_required_blueprint)
+register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, login_required_blueprint)
 register_route_blueprint('backend_workspace_archive', register_route_backend_workspace_archive, login_required_blueprint)
 register_route_blueprint(
     'backend_conversation_access', register_route_backend_conversation_access, user_required_blueprint,
