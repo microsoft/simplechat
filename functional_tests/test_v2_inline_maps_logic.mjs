@@ -7,6 +7,7 @@
 // another host, load a marker photo from anything but an https link, or slip markup or an
 // unchecked colour through.
 
+import './test_support/tsResolve.mjs';
 import assert from 'node:assert/strict';
 
 const {

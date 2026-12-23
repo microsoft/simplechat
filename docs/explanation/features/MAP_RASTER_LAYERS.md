@@ -1,7 +1,7 @@
 # Map raster layers
 
-Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles) and
-**1.0.385** (agent functions).
+Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles),
+**1.0.385** (agent functions) and **1.0.407** (the layers drawer in V2).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -19,10 +19,10 @@ basemap and its features. The feature is built in steps:
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
 | The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
 | Agent functions that add, change and remove layers | Built in 1.0.385 |
-| The layers drawer in V2, and layers in the classic interface | Not built yet |
+| The layers drawer, and layers on maps, in V2 | Built in 1.0.407 |
+| Layers in the classic interface | Not built yet |
 
-**Maps don't draw layers yet.** With the setting on, agents can put imagery on a map and it is saved there, but neither
-chat interface shows it until the last part is built. Leave the setting off until then.
+**The classic interface doesn't draw layers yet.** With the setting on, people who use it see the map without its imagery.
 
 ## How a layer is described
 
@@ -84,7 +84,8 @@ A snapshot adds `created_version`, `updated_version` and `added_by` to each laye
 
 `map_layer_contract.py` exists with the same content in SimpleChat and in the map server, because the two deploy
 separately. A test fails when the copies differ. `functional_tests/test_support/map_layer_contract_cases.json` lists
-layers every reader must accept or refuse, and the browser's readers will be tested against the same list.
+layers every reader must accept or refuse. The V2 reader, `mapLayers.ts`, is tested against the same list, so a layer the
+server would refuse isn't drawn.
 
 ## How an agent adds imagery
 
@@ -126,6 +127,37 @@ doesn't depend on that setting.
 A map in a reply is stored with its layers and their tokens. When someone reads the message later, SimpleChat makes each
 layer a new token for that person from the stored one, even if it has expired. The stored token proves that SimpleChat put
 the layer there. Map data typed into the text of a message never gets a new token.
+
+## The layers drawer
+
+In V2, a shared map and a map in an answer both have a **Layers** button in the header. Its badge counts the map's
+imagery layers. The drawer it opens is the same in both places.
+
+![The layers drawer beside a shared map, with three imagery layers, a phase and two legends](../../images/map-layers/layers-drawer.png)
+
+| Section | What it does |
+|---|---|
+| Background | Road, Satellite or None: the basemaps the map server offers, and the map's own. |
+| Imagery | The layers, top one first, each with its date or range. Show or hide one, set its opacity, or zoom to it. |
+| Phases | A shared map's phases, to show or hide. Before 1.0.407 these were in the **Map** tab. |
+| Legend | The color ramp or classes of each layer that's shown, then the feature categories. Layers with the same legend share one entry. |
+
+![A map in an answer with its layers drawer open](../../images/map-layers/inline-map-layers.png)
+
+- **Only the reader sees a change.** Nothing in the drawer writes to the map or makes a version. To change the map for
+  everyone, ask an agent.
+- **What is remembered.** On a shared map, the background, hidden layers and opacity stay in that browser, for that person
+  and map, for the last 50 maps. Only what differs from the map is kept, so the rest follows the map when it changes.
+  Hidden phases last until the map is closed, and choices on a map in an answer until the page is left. **Reset to map
+  defaults** clears them all.
+- **When a layer can't be drawn**, the drawer says why beside it, with **Try again**. The rest of the map keeps drawing.
+- **When a token ends**, the map is read again once and the layer carries on with its new token. If a new token doesn't
+  work either, the drawer says to reload the page.
+- **Where it sits.** Beside the map in full screen, over its right side everywhere else. Escape closes it and returns to
+  the button.
+- The imagery's attribution is shown on the map while the layer is.
+
+![A layer whose tiles failed, with the reason and Try again](../../images/map-layers/layers-drawer-problem.png)
 
 ## Layers and map versions
 
@@ -233,6 +265,8 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 | `application/single_app/functions_map_layers.py`, `route_backend_map_layers.py` | Checks, limits, the tile cache and the tile route. |
 | `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py`, `planetary_computer_plugin.py` | The agent functions. |
 | `application/single_app/functions_planetary_computer.py` | Reads one scene's tile from either catalog. |
+| `application/v2_ui/src/lib/mapLayers.ts`, `mapLayerPreferences.ts` | The browser's reader of a layer, its dates and legends, and a reader's saved choices. |
+| `application/v2_ui/src/components/chat/mapImagery.ts`, `useMapLayers.ts`, `MapLayersDrawer.tsx` | Drawing the tiles, the choices in use, and the drawer. Used by `SharedMapPanel.tsx` and `InlineMapCard.tsx`. |
 | `application/single_app/functions_shared_maps.py` | The client's layer calls. It checks a layer before it sends it. |
 
 ## Testing and validation
@@ -247,7 +281,16 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
   what is passed on when a catalog fails.
 - `functional_tests/test_shared_map_server_integration.py`: a layer sent by SimpleChat's client comes back unchanged.
 
+- `functional_tests/test_v2_map_layers_logic.mjs`: the browser's reader on every case in the shared list, dates, legends,
+  saved choices, and what happens when a token ends.
+- `ui_tests/test_v2_shared_map_layers_drawer.py` and `ui_tests/test_v2_inline_map_layers.py`: the drawer in Chromium on both
+  kinds of map, with synthetic tiles.
+
 ## Known limitations
+
+- The drawer was tested with synthetic tiles. It hasn't been run against a live catalog or a deployed SimpleChat yet.
+- A map in an answer whose result isn't stored separately can't get a new token by itself. After 30 minutes its imagery
+  needs the page reloaded.
 
 - Imagery that crosses the 180° line can't be a layer.
 - The tile limit is counted in each worker process, so with several workers a person can load more than the number set.

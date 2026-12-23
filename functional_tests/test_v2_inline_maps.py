@@ -2,7 +2,7 @@
 # test_v2_inline_maps.py
 """
 Functional test for V2 interactive maps from Azure Maps action results.
-Version: 1.0.75
+Version: 1.0.407
 Implemented in: 0.261.223
 Tile token kept through tool-result redaction in: 0.261.224
 
@@ -158,7 +158,8 @@ def test_map_card_writes_action_output_only_as_text():
     assert "mouseWheelZoom: false" in card and "platformModifierKeyOnly" in card
 
     # Tiles load through SimpleChat's proxy, addressed like every other API call.
-    assert "url: apiUrl(map.tileUrlTemplate)" in card
+    assert "new ol.source.XYZ({ url: apiUrl(tileUrlTemplate)," in card
+    assert "inlineMapTileTemplate(map, imagery.basemap)" in card
     assert "export const TILE_PROXY_PATH = '/api/azure-maps/tile';" in helpers
     assert "const tileUrlTemplate = safeTileTemplate(payload.tile_url_template);" in helpers
     assert "loadOpenLayers()" in card

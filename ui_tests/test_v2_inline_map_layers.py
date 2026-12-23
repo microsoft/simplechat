@@ -1,0 +1,138 @@
+# test_v2_inline_map_layers.py
+"""
+UI test for imagery layers on a map inside an answer in the V2 chat.
+Version: 1.0.407
+Implemented in: 1.0.407
+
+This test ensures that a map made of imagery alone is drawn, that its layers and legend are in the same drawer a shared
+map has, that another background comes from SimpleChat's own tile proxy, and that an expired tile token is renewed by
+reading the stored map again. The real message list, map card and OpenLayers build run in Chromium. Only HTTP answers
+are synthetic.
+
+Build and run as test_v2_inline_maps.py.
+"""
+
+import os
+import re
+import sys
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from fixtures.map_layers import BOUNDS, RAMP, TileRoute, layer, tile_token  # noqa: E402
+from fixtures.shared_map_history import TILE as PALE_TILE  # noqa: E402
+from test_v2_inline_maps import (  # noqa: E402,F401
+    CONVERSATION,
+    ORIGIN,
+    MapApi,
+    assistant,
+    connect_options,
+    editor_assets,
+    editor_browser,
+    map_card,
+    map_citation,
+    mount_messages,
+)
+
+pytestmark = pytest.mark.ui
+ARTIFACT = "reply-1_artifact_1"
+SCREENSHOTS = os.environ.get("SIMPLECHAT_DOC_SCREENSHOTS", "")
+OUTPUT_ONLY = ("id", "status", "created_version", "updated_version")
+
+
+def imagery_map(token, **extra):
+    shown = {**layer(1, "Vegetation, 24 Aug", token=token, legend=RAMP), "order": None}
+    return {
+        **map_citation(
+            "Harbor vegetation", markers=[],
+            layers=[{name: value for name, value in shown.items() if name not in OUTPUT_ONLY}],
+            view={"center": [(BOUNDS[0] + BOUNDS[2]) / 2, (BOUNDS[1] + BOUNDS[3]) / 2], "zoom": 11, "max_zoom": 15, "fit_to_features": False},
+        ),
+        **extra,
+    }
+
+
+class LayersApi(MapApi):
+    def __init__(self, assets):
+        super().__init__(assets)
+        self.layer_tiles = TileRoute()
+        self.reads = 0
+
+    def handle(self, route):
+        path = route.request.url.split("?")[0].removeprefix(ORIGIN)
+        answer = self.layer_tiles.answer(route.request.url)
+        if answer and answer[0] == 200:
+            route.fulfill(body=answer[1], content_type="image/webp")
+        elif answer:
+            route.fulfill(status=answer[0], json=answer[1])
+        elif path == "/api/azure-maps/tile":
+            self.tiles.append(route.request.url)
+            route.fulfill(body=PALE_TILE, content_type="image/png")
+        elif path == f"/api/conversation/{CONVERSATION}/agent-citation/{ARTIFACT}":
+            self.reads += 1
+            route.fulfill(json={"citation": imagery_map("second")})
+        else:
+            super().handle(route)
+
+
+@pytest.fixture
+def chat(editor_browser, editor_assets):
+    context = editor_browser.new_context(viewport={"width": 1280, "height": 900})
+    page = context.new_page()
+    api = LayersApi(editor_assets)
+    page.on("pageerror", lambda error: api.errors.append(str(error)))
+    page.route("**/*", api.handle)
+    yield page, api
+    assert api.errors == [] and api.unexpected == []
+    context.close()
+
+
+def until(page, condition, message):
+    for _ in range(60):
+        if condition():
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(message)
+
+
+def test_imagery_alone_is_a_map_with_its_layers(chat):
+    page, api = chat
+    mount_messages(page, api, [assistant("reply-1", [imagery_map("first")])])
+    card = map_card(page, "Harbor vegetation")
+    expect(card).to_contain_text("1 imagery layer")
+    expect(card).to_contain_text("Synthetic Sentinel data")
+    until(page, lambda: api.layer_tiles.asked, "the imagery loads")
+
+    card.get_by_role("button", name="Layers, 1 of imagery").click()
+    drawer = card.get_by_role("region", name="Layers", exact=True)
+    expect(drawer.get_by_role("img", name="Colors from -0.2 NDVI to 0.8 NDVI")).to_be_visible()
+    if SCREENSHOTS:
+        page.wait_for_timeout(700)
+        card.screenshot(path=str(Path(SCREENSHOTS) / "inline-map-layers.png"))
+    drawer.get_by_role("radio", name="Satellite").check()
+    until(page, lambda: any("tilesetId=microsoft.imagery" in url for url in api.tiles), "the satellite background loads")
+    assert all(re.search(r"token=ui-test", url) for url in api.tiles)
+    drawer.press("Escape")
+    expect(drawer).to_have_count(0)
+
+
+def test_an_expired_token_reads_the_stored_map_again(chat):
+    page, api = chat
+    api.layer_tiles.expired = {tile_token(1, "first")}
+    mount_messages(page, api, [assistant("reply-1", [imagery_map("first", artifact_id=ARTIFACT)])])
+    until(page, lambda: tile_token(1, "second") in api.layer_tiles.tokens(), "the layer gets a new token")
+    page.wait_for_timeout(300)
+    assert api.reads == 1
+
+
+def test_a_map_that_cannot_be_read_again_says_what_to_do(chat):
+    page, api = chat
+    api.layer_tiles.expired = {tile_token(1, "first")}
+    mount_messages(page, api, [assistant("reply-1", [imagery_map("first")])])
+    card = map_card(page, "Harbor vegetation")
+    card.get_by_role("button", name="Layers, 1 of imagery").click()
+    expect(card.get_by_role("region", name="Layers", exact=True)).to_contain_text("Reload the page to see it again.")
+    assert api.reads == 0

@@ -73,7 +73,7 @@ export function InlineMapEditor({ map, conversationId, artifactId, onClose }: {
         <Modal title={`Edit map: ${map.title}`} onClose={onClose} size="full" bodyClassName="min-h-0 flex-1 overflow-hidden p-0">
             <div className="flex h-full min-h-0 flex-col lg:flex-row">
                 <div className="min-h-0 flex-1 overflow-y-auto p-3">
-                    <InlineMapFigure map={map} />
+                    <InlineMapFigure map={map} onReadAgain={() => noteChange(artifactId)} />
                 </div>
                 <div className="flex max-h-[50%] min-h-0 flex-col border-t border-edge lg:max-h-none lg:w-96 lg:border-t-0 lg:border-l">
                     <div role="tablist" aria-label="Edit map" className="flex shrink-0 gap-1 border-b border-edge px-2 py-1">

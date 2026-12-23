@@ -12,6 +12,7 @@ layers in the shared case file, and that no layer can carry an address.
 import copy
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -105,6 +106,11 @@ def test_no_source_value_can_hold_an_address():
         pattern = getattr(contract, name)
         for value in ("https://a.example", "//a.example", "a/b", "a:b", "a?b", "a#b", "a%2Fb", "..", "", "a\n", "a@b"):
             assert pattern.fullmatch(value) is None, (name, value)
+
+
+def test_the_browser_reads_layers_by_the_same_rules():
+    script = Path(__file__).with_name("test_v2_map_layers_logic.mjs")
+    subprocess.run(["node", str(script)], check=True)
 
 
 if __name__ == "__main__":

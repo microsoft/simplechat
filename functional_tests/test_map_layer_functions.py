@@ -280,6 +280,8 @@ def inline(world, monkeypatch):
     monkeypatch.setitem(sys.modules, "semantic_kernel.functions.kernel_plugin", kernel)
     base = SimpleNamespace(BasePlugin=type("BasePlugin", (), {"__init__": lambda self, manifest=None: None}))
     monkeypatch.setitem(sys.modules, "semantic_kernel_plugins.base_plugin", base)
+    # A map in a reply uses the real module, where the shared map harness has a stand-in.
+    stand_in = sys.modules.pop("functions_azure_maps", None)
     path = APP_DIR / "semantic_kernel_plugins" / "azure_maps_openlayers_plugin.py"
     spec = importlib.util.spec_from_file_location("azure_maps_plugin_under_test", path)
     module = importlib.util.module_from_spec(spec)
@@ -288,10 +290,13 @@ def inline(world, monkeypatch):
     monkeypatch.setattr(module, "layers_from_references", lambda *args, **kwargs: build(
         *args, **kwargs, client_factory=lambda _manifest: world.catalog,
     ))
-    return SimpleNamespace(
+    yield SimpleNamespace(
         plugin=module.AzureMapsOpenLayersPlugin(MAPS), tokens=importlib.import_module("functions_map_layer_tokens"),
         maps=importlib.import_module("functions_azure_maps"),
     )
+    sys.modules.pop("functions_azure_maps", None)
+    if stand_in is not None:
+        sys.modules["functions_azure_maps"] = stand_in
 
 
 def test_a_map_in_a_reply_carries_layers_with_tokens_for_the_person_asking(world, inline):

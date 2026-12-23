@@ -12,6 +12,8 @@
 // be a real longitude and latitude, tiles only ever come from SimpleChat's own tile proxy, and a
 // marker's photo must be an absolute https link.
 
+import { basemapOptions, readMapLayers, type MapLayer } from './mapLayers';
+
 export const AZURE_MAPS_RENDER_TYPE = 'azure_maps_openlayers';
 
 /** The Azure Maps plugin function whose results are maps. */
@@ -25,6 +27,9 @@ const SHARED_MAP_FUNCTION_NAMES = new Set([
 
 /** SimpleChat's Azure Maps tile proxy (`AZURE_MAPS_TILE_PROXY_ROUTE` in functions_azure_maps.py). */
 export const TILE_PROXY_PATH = '/api/azure-maps/tile';
+
+/** The backgrounds a map in an answer can have (`INLINE_BASEMAPS` in inline_map_payload.py). */
+const INLINE_BASEMAPS = ['microsoft.base.road', 'microsoft.imagery'];
 
 /** A point as `[longitude, latitude]`, the order the action and OpenLayers both use. */
 export type LonLat = [number, number];
@@ -86,6 +91,8 @@ export interface InlineMap {
     markers: MapMarker[];
     paths: MapPath[];
     areas: MapArea[];
+    /** Imagery under the features, from the bottom one up. */
+    layers: MapLayer[];
     view: MapView;
 }
 
@@ -338,8 +345,8 @@ export function readView(raw: unknown, markers: MapMarker[], paths: MapPath[], a
 /**
  * The map in one agent citation, or null when the citation is not a usable map.
  *
- * A map needs a tile template that points at the tile proxy and at least one marker, path or
- * area, matching the classic client, which draws nothing for an empty map.
+ * A map needs a tile template that points at the tile proxy and at least one marker, path,
+ * area or imagery layer, matching the classic client, which draws nothing for an empty map.
  */
 export function readInlineMap(citation: unknown): InlineMap | null {
     const result = citationResult(citation);
@@ -357,7 +364,8 @@ export function readInlineMap(citation: unknown): InlineMap | null {
     const markers = readMarkers(payload.markers);
     const paths = readPaths(payload.paths);
     const areas = readAreas(payload.areas);
-    if (markers.length === 0 && paths.length === 0 && areas.length === 0) {
+    const layers = readMapLayers(payload.layers);
+    if (markers.length === 0 && paths.length === 0 && areas.length === 0 && layers.length === 0) {
         return null;
     }
     return {
@@ -370,8 +378,37 @@ export function readInlineMap(citation: unknown): InlineMap | null {
         markers,
         paths,
         areas,
+        layers,
         view: readView(payload.view, markers, paths, areas),
     };
+}
+
+/**
+ * What a map draws, as text to compare. Its layers' tokens are left out: they are new each time a message is
+ * read, and draw the same picture.
+ */
+export function inlineMapSignature(map: InlineMap): string {
+    return JSON.stringify({ ...map, layers: map.layers.map((layer) => ({ ...layer, tileToken: '' })) });
+}
+
+/** The backgrounds a reader can choose for a map in an answer. */
+export function inlineMapBasemaps(map: InlineMap): Array<{ id: string; label: string }> {
+    return basemapOptions(INLINE_BASEMAPS, inlineMapBasemap(map));
+}
+
+/** The background a map in an answer was made with. */
+export function inlineMapBasemap(map: InlineMap): string {
+    return new URLSearchParams(map.tileUrlTemplate.slice(map.tileUrlTemplate.indexOf('?') + 1)).get('tilesetId') || INLINE_BASEMAPS[0];
+}
+
+/** The map's own tile address, asking for another background. Everything else in it stays as it was. */
+export function inlineMapTileTemplate(map: InlineMap, basemap: string): string {
+    if (basemap === inlineMapBasemap(map) || !INLINE_BASEMAPS.includes(basemap)) {
+        return map.tileUrlTemplate;
+    }
+    const [path, query] = [map.tileUrlTemplate.slice(0, TILE_PROXY_PATH.length), map.tileUrlTemplate.slice(TILE_PROXY_PATH.length + 1)];
+    const others = query.split('&').filter((part) => !part.startsWith('tilesetId='));
+    return `${path}?${[...others, `tilesetId=${basemap}`].join('&')}`;
 }
 
 /**
@@ -411,7 +448,7 @@ export function collectMapCitations(citations: unknown): MapCitation[] {
         const key = `map-${index}`;
         const map = readInlineMap(citation);
         if (map) {
-            const fingerprint = JSON.stringify({ ...map, tileUrlTemplate: '' });
+            const fingerprint = inlineMapSignature({ ...map, tileUrlTemplate: '' });
             if (!seen.has(fingerprint)) {
                 seen.add(fingerprint);
                 const stored = isRecord(citation) ? text(citation.artifact_id) : '';
@@ -433,6 +470,7 @@ export function describeMapContents(map: InlineMap): string[] {
         [map.markers.length, 'marker', 'markers'],
         [map.paths.length, 'path', 'paths'],
         [map.areas.length, 'area', 'areas'],
+        [map.layers.length, 'imagery layer', 'imagery layers'],
     ];
     return counts
         .filter(([count]) => count > 0)
