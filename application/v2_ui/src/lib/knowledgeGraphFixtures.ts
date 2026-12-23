@@ -171,7 +171,7 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
         seen.add(key);
         edges.push({
             id: `edge-${edges.length + 1}`, graph_key: graphKey, scope_key: scopeKey, version, item_type: 'edge',
-            source_node_id: source.id, target_node_id: target.id, relationship_type: type, description,
+            source_node_id: source.id, target_node_id: target.id, relationship_type: type, description, attributes: {},
             weight: 1 + Math.floor(next() * 10), source_document_ids: sources,
             source_refs: sources.map((documentId) => ({ document_id: documentId, chunk_id: null, page_number: null })),
         });

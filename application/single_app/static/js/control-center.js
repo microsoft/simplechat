@@ -639,7 +639,7 @@ class ControlCenter {
         return html;
     }
     
-    renderGroupDocumentMetrics(docMetrics, graph) {
+    renderGroupDocumentMetrics(docMetrics) {
         const totalDocs = docMetrics?.total_documents || 0;
         const aiSearchSize = docMetrics?.ai_search_size || 0;
         const storageSize = docMetrics?.storage_account_size || 0;
@@ -655,7 +655,6 @@ class ControlCenter {
         if (enhancedCitation) {
             html += `<div><strong>Storage:</strong> ${this.formatBytes(storageSize)}</div>`;
         }
-        html += this.renderKnowledgeGraphMetrics(docMetrics, graph);
         
         html += '<div class="text-muted" style="font-size: 0.75rem;">(Enhanced)</div>';
         html += '</div>';

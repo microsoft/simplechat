@@ -30,6 +30,7 @@ from content_screening.contracts import SCREENING_FIELD, ScreeningError
 from functions_group_document_access import _group_document_share_status, require_group_document_read_context
 from functions_group_document_policy import group_document_approval_pending
 from functions_knowledge_graph_settings import is_knowledge_graph_enabled_for_scope
+from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
     count_elements,
@@ -62,7 +63,7 @@ DOCUMENT_FIELDS = (
 NODE_FIELDS = (
     'id', 'node_kind', 'entity_type', 'name', 'description', 'aliases', 'degree', 'cluster_ids', 'attributes',
 )
-EDGE_FIELDS = ('id', 'source_node_id', 'target_node_id', 'relationship_type', 'description', 'weight')
+EDGE_FIELDS = ('id', 'source_node_id', 'target_node_id', 'relationship_type', 'description', 'weight', 'attributes')
 EDGE_END_FIELDS = ('source_node_name', 'source_entity_type', 'target_node_name', 'target_entity_type')
 VERSION_FIELDS = (
     'id', 'version', 'status', 'node_count', 'edge_count', 'size_bytes', 'excluded_document_ids',
@@ -260,10 +261,24 @@ def read_graph_schema(user_id, scope_type, scope_id):
             ),
         } for entry in ontology.get(field) or []]
 
+    def schema_types(field, item_type, fixed):
+        """What XML schemas brought in. It is not part of the ontology, so only what is there is listed."""
+        own = {entry['name'] for entry in ontology.get(field) or []}
+        return [entry for entry in ({
+            **item, 'count': count_elements(
+                graph.graph_key, item_type, type_name=item['name'],
+                denied_document_ids=graph.denied_document_ids,
+            ),
+        } for item in fixed if item['name'] not in own) if entry['count']]
+
+    entity_types = schema_types('entity_types', 'node', SCHEMA_ENTITY_TYPES)
+    relationship_types = schema_types(
+        'relationship_types', 'edge', SCHEMA_RELATIONSHIP_TYPES,
+    ) if entity_types else []
     return {
         'revision': ontology.get('revision') or 0,
-        'entity_types': types('entity_types', 'node'),
-        'relationship_types': types('relationship_types', 'edge'),
+        'entity_types': types('entity_types', 'node') + entity_types,
+        'relationship_types': types('relationship_types', 'edge') + relationship_types,
         'origin': ontology.get('origin'),
     }
 

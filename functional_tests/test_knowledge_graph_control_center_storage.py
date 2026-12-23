@@ -2,8 +2,8 @@
 # test_knowledge_graph_control_center_storage.py
 """
 Functional test for knowledge graph storage in Control Center.
-Version: 1.0.395
-Implemented in: 1.0.395
+Version: 1.0.409
+Implemented in: 1.0.409
 
 This test ensures that graph storage is measured from everything a workspace's graph stores,
 cached next to the other storage figures by the same refresh for users, groups and public

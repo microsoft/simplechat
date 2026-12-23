@@ -2,7 +2,7 @@
 # test_knowledge_graph_store.py
 """
 Functional test for the knowledge graph storage layer.
-Version: 1.0.360
+Version: 1.0.409
 Implemented in: 1.0.350
 
 This test ensures that graph extractions, elements and versions are stored as the contract in
@@ -202,6 +202,18 @@ def test_extraction_is_split_into_parts_and_read_back_whole(world, monkeypatch):
 
     with pytest.raises(store.KnowledgeGraphItemTooLargeError):
         store.save_extraction_parts("document", "d2", 1, SCOPE, [{"entities": [{"name": "x" * 2000}]}])
+
+
+def test_stored_size_of_an_extraction_includes_its_tables(world):
+    part = {"extraction_model": "m", "ontology_revision": 1, "entities": [], "relationships": [],
+            "token_usage": {"prompt_tokens": 1, "completion_tokens": 1}}
+    tables = [{"id": "t1", "columns": [{"name": "Supplier", "values": ["é" * 200]}]}]
+    store.save_extraction_parts("document", "plain", 1, SCOPE, [part])
+    store.save_extraction_parts("document", "sheet", 1, SCOPE, [{**part, "tables": tables}])
+
+    sizes = {source: item["size_bytes"] for (source, _), item in world.extractions.items.items()}
+    assert sizes["sheet"] - sizes["plain"] >= 400, "The tables of a spreadsheet are part of its size."
+    assert store.get_extraction("sheet", 1)["tables"] == tables
 
 
 def test_saving_again_replaces_and_an_unfinished_save_is_not_returned(world, monkeypatch):

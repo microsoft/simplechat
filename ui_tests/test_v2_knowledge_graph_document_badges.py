@@ -1,8 +1,8 @@
 # test_v2_knowledge_graph_document_badges.py
 """
 UI test for the knowledge graph badge of a document in the V2 interface.
-Version: 1.0.395
-Implemented in: 1.0.395
+Version: 1.0.409
+Implemented in: 1.0.409
 
 This test ensures that a file's graph badge moves on without reloading the page, that a file which
 just finished processing picks up its badge, and that no badge is shown where the graph is off.

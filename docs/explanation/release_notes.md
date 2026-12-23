@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.395)**
+### **(v1.0.409)**
 
 #### New Features
 
@@ -19,6 +19,28 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A file's graph badge moves on without reloading the page, and is hidden while the workspace's graph is turned off.
     *   The version in use shows when it was published, not when the graph's record last changed.
     *   (Ref: microsoft/simplechat#2242, `functions_knowledge_graph_reads.py`, `useKnowledgeGraphBadge.ts`, `DocumentExplorer.tsx`, `VersionsTab.tsx`)
+
+### **(v1.0.396)**
+
+#### New Features
+
+*   **Images, Audio, Video and XML Schemas in the Knowledge Graph**
+    *   Images are read from their text and vision description, and audio and video from their transcripts. Nothing is analyzed again: the graph uses what the upload already produced.
+    *   Video also contributes its on-screen text and what Video Indexer named, and each source keeps the time where it starts.
+    *   XML schemas (XSD) join with their global elements, types, namespaces, and the schemas they include or import. This makes no model call.
+    *   A file that is not in the graph now says why on its badge and in its details, for example that no speech was found in a recording.
+    *   (Ref: microsoft/simplechat#2243, `functions_knowledge_graph_sources.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_build.py`, `knowledgeGraph.ts`, `test_knowledge_graph_media_and_schemas.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.394)**
+
+#### New Features
+
+*   **Spreadsheets Join the Knowledge Graph**
+    *   CSV, XLSX, XLS and XLSM files are now read into a workspace's knowledge graph when their original file is stored, which needs enhanced citations. Files without one stay out, as before.
+    *   The graph model is shown a summary of every column and says which hold names, identifiers, amounts or dates. The names and the links between them are then read from the file itself, and join the same names from other documents.
+    *   The graph records the file, table, column and value each name came from, so a calculation can be pointed at the right rows. Only people who can open the spreadsheet see these places.
+    *   Four settings under **Building the graph** limit how much one file adds. A column or relationship over its limit is listed without its values.
+    *   (Ref: microsoft/simplechat#2244, `functions_knowledge_graph_tabular.py`, `functions_knowledge_graph_tabular_jobs.py`, `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_build.py`, `test_knowledge_graph_tabular_build.py`, `KNOWLEDGE_GRAPH_TABULAR.md`)
 
 ### **(v1.0.377)**
 

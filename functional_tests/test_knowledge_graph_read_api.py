@@ -197,7 +197,8 @@ def test_every_route_returns_the_contract_shape(world):
     publish(world)
     status = world.get("group/g-1/status")
     updated_at, size_bytes = status.pop("updated_at"), status.pop("size_bytes")
-    assert updated_at and size_bytes > 0 and status.pop("published_at")
+    published_at = status.pop("published_at")
+    assert updated_at and published_at and size_bytes > 0
     assert status == {
         "enabled": True, "published_version": 1, "building_version": None, "node_count": 3, "edge_count": 2,
         "build": None, "status": "ready",

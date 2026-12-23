@@ -21,7 +21,7 @@ The Control Center is a distinct React route (`/control-center` and `/control-ce
 
 ### Knowledge graph
 
-Since 1.0.395 the users, groups and public workspaces lists and their CSV exports show graph storage as a value of its own, and the details of each show whether the graph is on, its published version and when it was published, its build status, and what it stores. See **Control Center** in [Knowledge Graph](KNOWLEDGE_GRAPH.md) for what is counted.
+Since 1.0.409 the users, groups and public workspaces lists and their CSV exports show graph storage as a value of its own, and the details of each show whether the graph is on, its published version and when it was published, its build status, and what it stores. See **Control Center** in [Knowledge Graph](KNOWLEDGE_GRAPH.md) for what is counted.
 
 ### Refresh data strip
 

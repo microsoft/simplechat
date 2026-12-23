@@ -40,6 +40,8 @@ export interface KnowledgeGraphSourceRef {
     document_id: string;
     chunk_id: string | null;
     page_number: number | null;
+    /** Where in a video the source starts. Only a video has it. */
+    start_seconds?: number;
 }
 
 export interface KnowledgeGraphNode {
@@ -233,6 +235,7 @@ function readSourceRefs(value: unknown, what: string): KnowledgeGraphSourceRef[]
             document_id: item.document_id,
             chunk_id: typeof item.chunk_id === 'string' ? item.chunk_id : null,
             page_number: typeof item.page_number === 'number' ? item.page_number : null,
+            ...(typeof item.start_seconds === 'number' ? { start_seconds: item.start_seconds } : {}),
         };
     });
 }
@@ -549,6 +552,7 @@ export function documentGraphStatusView(document: {
     graph_status?: unknown;
     graph_version?: unknown;
     graph_error?: unknown;
+    graph_reason?: unknown;
 }): DocumentGraphStatusView | null {
     const status = document.graph_status;
     if (typeof status !== 'string' || !Object.prototype.hasOwnProperty.call(DOCUMENT_GRAPH_STATUS_VIEWS, status)) {
@@ -557,6 +561,9 @@ export function documentGraphStatusView(document: {
     const view = DOCUMENT_GRAPH_STATUS_VIEWS[status as DocumentGraphStatus];
     if (status === 'failed' && typeof document.graph_error === 'string' && document.graph_error.trim()) {
         return { ...view, detail: document.graph_error.trim() };
+    }
+    if (status === 'not_included' && typeof document.graph_reason === 'string' && document.graph_reason.trim()) {
+        return { ...view, detail: document.graph_reason.trim() };
     }
     if (status === 'in_graph' && isVersionNumber(document.graph_version)) {
         return { ...view, detail: `Part of the workspace's published knowledge graph, version ${document.graph_version}.` };
