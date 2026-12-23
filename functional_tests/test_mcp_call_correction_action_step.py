@@ -18,8 +18,12 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from test_orchestration_action_not_found_result import Reply, modules, turn  # noqa: E402,F401 (fixtures)
-from test_support.mcp_tickets import CLOSED, MANIFEST, UNCHECKED, connected  # noqa: E402,F401 (fixture)
+from test_orchestration_action_not_found_result import Reply, modules, turn  # noqa: E402
+from test_support.mcp_tickets import CLOSED, MANIFEST, UNCHECKED, connected  # noqa: E402
+
+
+# The fixtures, which tests take by name.
+__all__ = ["connected", "modules", "turn"]
 
 
 # The action step ----------------------------------------------------------------------

@@ -22,8 +22,12 @@ from semantic_kernel.functions import KernelArguments
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from test_plugin_error_result_one_rule import app, citation  # noqa: E402,F401 (fixture)
-from test_support.mcp_tickets import CLOSED, MANIFEST, UNCHECKED, connected  # noqa: E402,F401 (fixture)
+from test_plugin_error_result_one_rule import app, citation  # noqa: E402
+from test_support.mcp_tickets import CLOSED, MANIFEST, UNCHECKED, connected  # noqa: E402
+
+
+# The fixtures, which tests take by name.
+__all__ = ["app", "connected"]
 
 
 # The agent step and a workflow's task, through the kernel -------------------------------

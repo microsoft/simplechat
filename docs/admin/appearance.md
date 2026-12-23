@@ -78,7 +78,7 @@ Toggling the feature or saving unchanged text does not advance it.
 Activity Logs and CSV exports display the number captured at acceptance or
 decline, without requiring JSON inspection. Older events without a recorded
 number display **Legacy**; their original hashes remain in raw audit data.
-See [Terms of Use](../explanation/features/TERMS_OF_USE.md) for baseline migration
+See [Terms of Use](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/TERMS_OF_USE.md) for baseline migration
 and recurrence behavior.
 
 ### User Agreement {#user-agreement-section}
@@ -92,7 +92,7 @@ When it is enabled, the agreement appears before a file is sent from:
 
 People choose **Accept** to record their acceptance and continue, or **Cancel** to stop, and nothing is uploaded until they accept. With **Allow users to accept once per day**, an acceptance is remembered for the day (counted in UTC) instead of being asked for on every upload, separately for personal uploads, chat uploads and each group or public workspace. Acceptances are written to the activity log as `user_agreement_accepted`.
 
-The classic and React V2 interfaces both ask, and an acceptance recorded in one counts in the other. The control runs in the browser; the upload routes themselves do not check it. Where a check or an acceptance fails, V2 holds the upload and tells the person, while classic lets the upload carry on. The agreement text is Markdown, up to 200 words; V2 shows raw HTML as plain text, where classic renders a sanitized version. See [V2 user agreement gate](../explanation/features/V2_USER_AGREEMENT_GATE.md).
+The classic and React V2 interfaces both ask, and an acceptance recorded in one counts in the other. The control runs in the browser; the upload routes themselves do not check it. Where a check or an acceptance fails, V2 holds the upload and tells the person, while classic lets the upload carry on. The agreement text is Markdown, up to 200 words; V2 shows raw HTML as plain text, where classic renders a sanitized version. See [V2 user agreement gate](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/V2_USER_AGREEMENT_GATE.md).
 
 #### Settings
 
