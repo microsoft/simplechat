@@ -96,7 +96,7 @@ def set_graph_source_item(user_id, scope_type, scope_id, source_id, included):
             {'source_id': source_id, 'included': not included}, {'source_id': source_id, 'included': included},
         )
         notify_sources_changed(scope_type, scope_id, user_id)
-    return {'id': source_id, 'removed': not included}
+    return {'id': source.source_id, 'removed': not included}
 
 
 __all__ = ['REMOVABLE_SOURCE_TYPES', 'read_graph_source_items', 'set_graph_source_item']
