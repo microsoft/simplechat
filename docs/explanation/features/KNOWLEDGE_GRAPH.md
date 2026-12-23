@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.451 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.452 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -413,8 +413,8 @@ functions_knowledge_graph_tabular_jobs.py            # fetches the file for the 
 All additions; no existing name, shape or default changes.
 
 - **Document field** `graph_reason`: why a file is `not_included`.
-- **`source_refs` items** of a video carry `start_seconds`, the whole second where that stretch starts. No other file type has it. It is on the cached extraction, on nodes and on edges.
-- **Text units** of a video carry `start_seconds` too, and their text holds what was shown on screen. `load_document_text_units` takes an optional `file_name`, which is how it knows a video.
+- **`source_refs` items** of a video, and of audio since 1.0.452, carry `start_seconds`, the whole second where that stretch starts. No other file type has it, nor does a recording transcribed before its times were kept. It is on the cached extraction, on nodes and on edges.
+- **Text units** of video and audio carry `start_seconds` too, and those of a video hold what was shown on screen. `load_document_text_units` takes an optional `file_name`, which is how it knows a recording.
 - **`graph_extractions` entities** read from structure carry `structural: true` and `identity`, the exact key that decides whether two of them are the same. Their items have `extraction_model: null` and `ontology_revision: null`, because no model and no ontology was used.
 - **Entity `attributes`:** `structural: true` on a node read from structure. The build never asks the model whether such a node is the same as another.
 - **`/schema`** also lists the reserved types below when the published graph holds any, after the workspace's own types. They are not part of the stored ontology.
@@ -582,7 +582,7 @@ A spreadsheet is read from its stored original. An email and a JSON, XML or YAML
 | `one`, `onepkg`, `vsdx` | The indexed text. OneNote gives typed text only | Model | No text was indexed |
 | `json`, `xml`, `yaml`, `yml` | The stored file: its records as tables and columns, and the names and links in them. The passages that hold prose. Without the original, the indexed text. See **Reading JSON, XML and YAML** below | Model for what each column holds and for the prose, then the file itself | It is over 50 MB, holds over a million values, or cannot be read as its format; without the original, when no text was indexed |
 | `jpg`, `jpeg`, `png`, `bmp`, `tiff`, `tif`, `heif`, `heic` | Text read from the image, and the description from vision analysis when an administrator has turned that on | Model | The image has no text and no description |
-| Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript | Model | No speech was found |
+| Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript, with the time each part starts | Model | No speech was found |
 | Video (`VIDEO_EXTENSIONS` in `config.py`) | For each 30 seconds: the transcript, on-screen text, and the people, places, topics, keywords and objects Video Indexer named | Model | Nothing was found in the video |
 | `xsd` | Global elements and types, namespaces, and the schemas it includes and imports, from the document record | Structure, no model call | The schema declares no global elements or types and refers to no other schema |
 | `csv`, `xlsx`, `xls`, `xlsm` | The stored file: its tables and columns, and the names and links in them. See **Reading a spreadsheet** below | Model for what each column holds, then the file itself | The original file is not stored, because enhanced citations were off at upload |
@@ -592,7 +592,7 @@ A file that is left out has the status `not_included`, and `graph_reason` says w
 
 Limits of what the upload stores:
 
-- **Audio** evidence has the number of the transcript part, not a time, because the upload keeps none. It keeps no speakers either.
+- **Audio** evidence has the time its part of the transcript starts, for recordings uploaded or processed again since 1.0.452. Older ones have only the number of the part: the times are not known without transcribing again, which costs Speech usage, so it is not done by itself. Audio held for content screening is published without times. Speakers are not kept.
 - **Video** speakers are not kept. People, places and topics are kept only inside the text, so the model reads them there; they are not nodes of their own accord.
 - **XSD** names come from the document record, which holds the first 100 elements, 100 types and 100 references. Local elements, attributes, annotations and the type of an element are not kept, so they are not in the graph.
 - **Email** gives its sender, recipients, thread and attachments only when the original is stored, which needs enhanced citations at upload. Without it the email is read as text alone. The content of attachments is not read. Pictures shown inside the body are not listed. `eml` files are not an accepted upload.
@@ -1056,7 +1056,8 @@ Jobs, build and publish:
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_build_recovery.py`: which failures are tried again and when, starting again, progress while reading and building, and the status of files when a graph is turned off and on.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
-- `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the video's times, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
+- `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the times of recordings, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
+- `functional_tests/test_audio_transcript_times.py`: the times of an uploaded recording through both ways of transcribing, across the pieces it is sent in.
 
 Conversations and other content:
 

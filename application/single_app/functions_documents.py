@@ -3907,7 +3907,7 @@ def _has_indexable_ocr_text(page_content):
     return bool(text_without_annotations.strip())
 
 
-def save_chunks(page_text_content, page_number, file_name, user_id, document_id, group_id=None, public_workspace_id=None):
+def save_chunks(page_text_content, page_number, file_name, user_id, document_id, group_id=None, public_workspace_id=None, start_time=None):
     """
     Save a single chunk (one page) at a time:
       - Build the chunk text, appending the document's AI vision analysis when it has one
@@ -3916,10 +3916,11 @@ def save_chunks(page_text_content, page_number, file_name, user_id, document_id,
       - Upload to Search index
 
     A chunk with no text to index, and no vision analysis to stand in for it, is not written.
+    ``start_time`` is where a stretch of a recording begins, as ``HH:MM:SS.mmm``.
     """
     capture = current_extraction(document_id)
     if capture is not None:
-        capture.add_chunk(page_text_content, page_number)
+        capture.add_chunk(page_text_content, page_number, start_time=start_time)
         return {"staged": True, "staged_units": 1, "total_tokens": 0, "prompt_tokens": 0}
     current_time = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     is_group = group_id is not None
@@ -4143,6 +4144,8 @@ def save_chunks(page_text_content, page_number, file_name, user_id, document_id,
     except Exception as e:
         print(f"Error creating chunk document for page {page_number} of document {document_id}: {e}")
         raise
+    if start_time is not None:
+        chunk_document["start_time"] = start_time
 
     # Upload chunk document to Search
     try:
@@ -11973,7 +11976,12 @@ def peek_audio_runtime_capabilities() -> Dict[str, Any]:
     }
 
 
-def _split_audio_file(input_path: str, chunk_seconds: int = 540) -> List[str]:
+# How long each piece of a recording is that is sent to be transcribed. FFmpeg cuts at multiples of
+# it from the start, so a piece begins at its position times this.
+AUDIO_PIECE_SECONDS = 540
+
+
+def _split_audio_file(input_path: str, chunk_seconds: int = AUDIO_PIECE_SECONDS) -> List[str]:
     """
     Splits `input_path` into WAV segments of length `chunk_seconds` seconds,
     writing files like input_chunk_000.wav.
@@ -12022,7 +12030,42 @@ def _is_missing_ffmpeg_error(error) -> bool:
     return 'ffmpeg' in error_text and any(marker in error_text for marker in missing_binary_markers)
 
 
-def _transcribe_audio_with_fast_api(audio_path, upload_filename, content_type, settings, endpoint, locale):
+def _format_start_time(seconds):
+    """Seconds into a recording as the search index holds them: ``HH:MM:SS.mmm``."""
+    milliseconds = max(0, round(seconds * 1000))
+    minutes, milliseconds = divmod(milliseconds, 60000)
+    return f"{minutes // 60:02d}:{minutes % 60:02d}:{milliseconds // 1000:02d}.{milliseconds % 1000:03d}"
+
+
+def _build_transcript_chunks(phrases, words_per_chunk):
+    """Join phrases into chunks of up to ``words_per_chunk`` words, without cutting a phrase.
+
+    ``phrases`` are ``(text, start in seconds or None)``. Returns ``(text, start)`` for each chunk,
+    where the start is that of its first phrase. A phrase longer than a chunk is cut by words, and
+    its parts all have the phrase's start.
+    """
+    chunks, words, start = [], [], None
+    for text, phrase_start in phrases:
+        phrase_words = text.split()
+        if words and len(words) + len(phrase_words) > words_per_chunk:
+            chunks.append((" ".join(words), start))
+            words = []
+        while phrase_words:
+            if not words:
+                start = phrase_start
+            words.extend(phrase_words[:words_per_chunk])
+            phrase_words = phrase_words[words_per_chunk:]
+            if phrase_words:
+                chunks.append((" ".join(words), start))
+                words = []
+    if words:
+        chunks.append((" ".join(words), start))
+    return chunks
+
+
+def _transcribe_audio_with_fast_api(audio_path, upload_filename, content_type, settings, endpoint, locale, *, timed=False):
+    """Transcribe one audio file. Returns its texts, or ``(text, start in seconds)`` for each
+    phrase when ``timed``. The start is None when the service gave the text without its phrases."""
     url = f"{endpoint}/speechtotext/transcriptions:transcribe?api-version=2024-11-15"
     with open(audio_path, 'rb') as audio_f:
         files = {
@@ -12045,9 +12088,15 @@ def _transcribe_audio_with_fast_api(audio_path, upload_filename, content_type, s
         raise
 
     result = resp.json()
+    if timed and result.get('phrases'):
+        return [
+            (phrase['text'].strip(), phrase['offsetMilliseconds'] / 1000)
+            for phrase in result['phrases'] if (phrase.get('text') or '').strip()
+        ]
     phrases = result.get('combinedPhrases', [])
     print(f"[DEBUG] Received {len(phrases)} phrases")
-    return [p.get('text', '').strip() for p in phrases if p.get('text')]
+    texts = [p.get('text', '').strip() for p in phrases if p.get('text')]
+    return [(text, None) for text in texts] if timed else texts
 
 # Azure Speech SDK helper to get speech config with fresh token
 def _get_speech_config(settings, endpoint: str, locale: str):
@@ -12146,7 +12195,7 @@ def process_audio_document(
     chunk_paths = []
     use_source_audio_for_fast_api = False
     try:
-        chunk_paths = _split_audio_file(temp_file_path, chunk_seconds=540)
+        chunk_paths = _split_audio_file(temp_file_path)
     except RuntimeError as split_error:
         if AZURE_ENVIRONMENT not in ("usgovernment", "custom") and _is_missing_ffmpeg_error(split_error):
             use_source_audio_for_fast_api = True
@@ -12159,7 +12208,11 @@ def process_audio_document(
     update_callback(num_file_chunks=1 if use_source_audio_for_fast_api else len(chunk_paths))
 
     # 4) transcribe audio
-    all_phrases: List[str] = []
+    all_phrases = []  # (text, seconds from the start of the recording or None)
+
+    def add_phrases(phrases, piece_number):
+        piece_start = (piece_number - 1) * AUDIO_PIECE_SECONDS
+        all_phrases.extend((text, None if start is None else piece_start + start) for text, start in phrases)
 
     # Fast Transcription API not yet available in sovereign clouds, so use SDK
     if AZURE_ENVIRONMENT in ("usgovernment", "custom"):
@@ -12203,7 +12256,8 @@ def process_audio_document(
                 nonlocal error_occurred
                 try:
                     if evt.result.reason == speechsdk.ResultReason.RecognizedSpeech:
-                        all_results.append(evt.result.text)
+                        # The SDK counts from the start of the piece, in units of 100 nanoseconds.
+                        all_results.append((evt.result.text, evt.result.offset / 10_000_000))
                         log_event(
                             "[CONTENT_SCREENING] Speech segment extracted.",
                             extra={"document_id": document_id, "characters": len(evt.result.text)},
@@ -12274,7 +12328,7 @@ def process_audio_document(
 
                 # Add all recognized phrases to the overall list
                 if all_results:
-                    all_phrases.extend(all_results)
+                    add_phrases(all_results, idx)
                     print(f"[DEBUG] Total phrases from chunk {idx}: {len(all_results)}")
                 else:
                     print(f"[WARNING] No speech recognized in {chunk_path}")
@@ -12319,26 +12373,28 @@ def process_audio_document(
         if use_source_audio_for_fast_api:
             update_callback(current_file_chunk=1, status="Transcribing audio with Azure Speech…")
             print(f"[DEBUG] Transcribing source audio: {temp_file_path}")
-            all_phrases += _transcribe_audio_with_fast_api(
+            add_phrases(_transcribe_audio_with_fast_api(
                 temp_file_path,
                 original_filename,
                 _get_content_type(original_filename or temp_file_path),
                 settings,
                 endpoint,
-                locale
-            )
+                locale,
+                timed=True,
+            ), 1)
         else:
             for idx, chunk_path in enumerate(chunk_paths, start=1):
                 update_callback(current_file_chunk=idx, status=f"Transcribing chunk {idx}/{len(chunk_paths)}…")
                 print(f"[DEBUG] Transcribing WAV chunk: {chunk_path}")
-                all_phrases += _transcribe_audio_with_fast_api(
+                add_phrases(_transcribe_audio_with_fast_api(
                     chunk_path,
                     os.path.basename(chunk_path),
                     'audio/wav',
                     settings,
                     endpoint,
-                    locale
-                )
+                    locale,
+                    timed=True,
+                ), idx)
 
     # 5) cleanup WAV chunks
     for p in chunk_paths:
@@ -12349,17 +12405,16 @@ def process_audio_document(
             print(f"[WARNING] Could not remove chunk {p}: {e}")
 
     # 6) stitch and save transcript chunks
-    full_text = ' '.join(all_phrases).strip()
+    full_text = ' '.join(text for text, _start in all_phrases).strip()
     if capture is not None:
         capture.add_text(full_text, kind="transcript")
-    words = full_text.split()
     chunk_settings = get_chunk_size_config(settings)
     chunk_size = chunk_settings.get('transcript', {}).get('value', 400)
-    total_pages = max(1, math.ceil(len(words) / chunk_size))
+    transcript_chunks = _build_transcript_chunks(all_phrases, max(1, int(chunk_size))) or [("", None)]
+    total_pages = len(transcript_chunks)
     print(f"Creating {total_pages} transcript pages")
 
-    for i in range(total_pages):
-        page_text = ' '.join(words[i*chunk_size:(i+1)*chunk_size])
+    for i, (page_text, start) in enumerate(transcript_chunks):
         update_callback(current_file_chunk=i+1, status=f"Saving transcript chunk {i+1}/{total_pages}…")
         save_chunks(
             page_text_content=page_text,
@@ -12368,7 +12423,8 @@ def process_audio_document(
             user_id=user_id,
             document_id=document_id,
             group_id=group_id,
-            public_workspace_id=public_workspace_id
+            public_workspace_id=public_workspace_id,
+            start_time=None if start is None else _format_start_time(start),
         )
 
     # Extract metadata if enabled and chunks were processed

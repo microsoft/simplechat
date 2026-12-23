@@ -127,18 +127,22 @@ def load_document_text_units(document_id, *, scope_type, scope_id, user_id=None,
     if scope_type not in SCOPE_TYPES:
         raise ValueError("Unknown workspace type.")
     from functions_documents import get_ordered_document_chunks
-    from functions_knowledge_graph_sources import VIDEO_CHUNK_FIELDS, build_video_text_unit, is_video_file
+    from functions_knowledge_graph_sources import (
+        AUDIO_CHUNK_FIELDS, VIDEO_CHUNK_FIELDS, build_recording_text_unit, is_audio_file, is_video_file,
+    )
 
-    video = is_video_file(file_name)
+    fields = (
+        VIDEO_CHUNK_FIELDS if is_video_file(file_name) else AUDIO_CHUNK_FIELDS if is_audio_file(file_name) else ()
+    )
     chunks = get_ordered_document_chunks(
         document_id,
         scope_id if scope_type == "personal" else user_id,
         group_id=scope_id if scope_type == "group" else None,
         public_workspace_id=scope_id if scope_type == "public" else None,
-        **({"extra_fields": VIDEO_CHUNK_FIELDS} if video else {}),
+        **({"extra_fields": fields} if fields else {}),
     )
-    if video:
-        return [unit for unit in map(build_video_text_unit, chunks) if unit["text"]]
+    if fields:
+        return [unit for unit in map(build_recording_text_unit, chunks) if unit["text"]]
     return [
         {"chunk_id": chunk["id"], "page_number": chunk.get("page_number"), "text": chunk["chunk_text"]}
         for chunk in chunks

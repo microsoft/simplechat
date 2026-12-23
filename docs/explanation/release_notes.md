@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.452)**
+
+#### New Features
+
+*   **Audio Transcripts Keep Their Times**
+    *   Each part of an uploaded recording's transcript now keeps when it starts, and the knowledge graph records that time with what it found there, as it does for video.
+    *   Parts of a transcript end between phrases instead of in the middle of one.
+    *   Recordings uploaded before keep working without times. Process one again to add them.
+    *   (Ref: microsoft/simplechat#2243, `functions_documents.py`, `functions_knowledge_graph_sources.py`, `functions_knowledge_graph_extraction.py`, `test_audio_transcript_times.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.451)**
 
 #### New Features

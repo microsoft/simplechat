@@ -1,7 +1,7 @@
 # test_document_chunk_bookkeeping.py
 """
 Functional regressions for indexed chunk counts and obsolete metadata warnings.
-Version: 1.0.164
+Version: 1.0.452
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.400
 Acknowledged deletion entry-point coverage added in: 0.261.401
@@ -660,10 +660,13 @@ def test_audio_file_chunk_count_is_not_search_chunk_count(runtime, tmp_path, spl
     namespace.update({
         "_split_audio_file": split_audio, "_is_missing_ffmpeg_error": lambda error: True,
         "AZURE_ENVIRONMENT": "public", "_get_content_type": lambda name: "audio/wav",
-        "_transcribe_audio_with_fast_api": lambda *args: ["Three red boxes and seven blue boxes."],
+        "_transcribe_audio_with_fast_api": lambda *args, timed: [("Three red boxes and seven blue boxes.", 1.5)],
+        "AUDIO_PIECE_SECONDS": 540,
         "get_chunk_size_config": lambda settings: {"transcript": {"value": 400}},
     })
-    run_definitions("functions_documents.py", {"process_audio_document"}, namespace)
+    run_definitions("functions_documents.py", {
+        "process_audio_document", "_build_transcript_chunks", "_format_start_time",
+    }, namespace)
     namespace["process_audio_document"](
         **runtime.scope, temp_file_path=str(source), original_filename="source.wav",
         update_callback=lambda **kwargs: namespace["update_document"](**runtime.scope, **kwargs),
@@ -672,6 +675,7 @@ def test_audio_file_chunk_count_is_not_search_chunk_count(runtime, tmp_path, spl
     saved = runtime.container.documents["doc"]
     actual = count(runtime)
     assert saved["num_file_chunks"] == (2 if split else 1)
+    assert [chunk["start_time"] for chunk in runtime.search.chunks.values()] == ["00:00:01.500"]
     assert actual == 1
     assert all(not path.exists() for path in paths)
 
