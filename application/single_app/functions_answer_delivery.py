@@ -9,7 +9,8 @@ what both do with the outcome, so the two cannot drift apart:
 
 - the last attempt's rule (``last_attempt_delivers``, ``mark_last_attempt``): with no attempt to
   follow, an answer that passed its format rules is delivered even when its check did not finish;
-- the notes the reply carries below the answer (``answer_check_notes``);
+- the notes the reply carries below the answer (``answer_check_notes``), and the server's lines
+  about what was checked for it (``answer_coverage_note``);
 - the local date and time the check is given (``local_time_piece``).
 
 Each caller says when an attempt is its last. A chat turn counts its attempts
@@ -23,6 +24,7 @@ Implemented in: 1.0.273
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from functions_call_outcomes import answer_inputs, coverage_note
 from functions_task_completeness import (
     FINAL_ATTEMPT_KEY, PERSON_ONLY_NOTE_HEADING, answer_deliverable_with_gaps, person_only_note,
     unmet_requirements_note,
@@ -79,6 +81,26 @@ def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
     """
     notes = (unmet_requirements_note(reports), final_attempt_note(reports), person_only_note(reports, person_heading))
     return [note for note in notes if note]
+
+
+def answer_coverage_note(plan, execution_steps):
+    """What was checked for a delivered answer, by the server's records of it (from 1.0.425).
+
+    One line for each search or read the answer was to use that returned nothing, was not made or
+    failed, and for each source that states how current its data is. Deterministic, model-free.
+    """
+    plan = plan if isinstance(plan, dict) else {}
+    coverage = {
+        row.get('step_id'): row['request_coverage'] for row in execution_steps or ()
+        if isinstance(row, dict) and isinstance(row.get('request_coverage'), dict)
+    }
+    final_step = (plan.get('final_response') or {}).get('step_id')
+    read = answer_inputs(plan.get('steps'), final_step, coverage)
+    own = coverage.get(final_step)
+    return coverage_note([
+        *((own or {}).get('requests') or ()),
+        *(record for entry in read for record in entry['requests']),
+    ])
 
 
 def local_time_piece(moment, zone):

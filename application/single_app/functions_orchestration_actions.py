@@ -38,6 +38,7 @@ from functions_appinsights import is_debug_enabled, log_event, workflow_log_cont
 from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_call_outcomes import (
     REFUSED_REQUEST_ERROR_TYPES, REFUSED_REQUEST_HTTP_STATUSES, call_outcome, made_good, result_object,
+    returned_count,
 )
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
@@ -190,7 +191,10 @@ def _call_record(invocation, outcome, manifest, plugins=()):
                 error.get('code') if isinstance(error, dict) else error
             ) == 'invalid_parameters')
         )
+    else:
+        record['count'] = returned_count(invocation.result.value if invocation.result is not None else None)
     record['can_write'] = not _call_only_reads(value, record['function'], manifest, plugins, arguments)
+    record['reads_only'] = not record['can_write']
     return record
 
 
@@ -1873,6 +1877,8 @@ async def invoke_action(
                 'observation': observation if any(
                     record['outcome'] != CALL_RETURNED and not record.get('corrected') for record in call_records
                 ) else None,
+                # Every call with what it came to, for the step's coverage (from 1.0.425).
+                'call_records': call_records,
             }
         except Exception as error:
             if getattr(error, 'orchestration_observation', None) is None and any(
@@ -1882,6 +1888,8 @@ async def invoke_action(
                 # record says which were made and which were not.
                 _mark_corrected_calls(call_records)
                 error.orchestration_observation = _calls_observation(call_records)
+            if call_records:
+                error.orchestration_calls = call_records
             raise
         finally:
             usage = getattr(context, 'token_usage', None)

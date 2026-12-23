@@ -823,7 +823,7 @@ def check_and_correct(
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
     delivered=(), run_record=None, results=(), public_results=(), cancel_requested=None, citation_markers=(),
-    continued=None,
+    continued=None, gathered=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -861,6 +861,10 @@ def check_and_correct(
     wrote into the answer's inputs, each exactly as written: where the answer carries one it is
     taken out of the parts the claim check labels and checks, and it is not a structure a
     correction may leave empty (from 1.0.132).
+
+    ``gathered`` are the results the answer was to read, with what each covered (from 1.0.425;
+    functions_call_outcomes.answer_inputs): "nothing was found" is a finding when they show that
+    nothing was checked.
 
     A contradiction that remains after the corrections is delivered with the answer, stated in
     the note (``answer_deliverable_with_gaps``; from 1.0.83).
@@ -1094,7 +1098,7 @@ def check_and_correct(
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
                         delivered=delivered, run_record=run_record, results=results,
-                        public=public_results, markers=citation_markers,
+                        public=public_results, markers=citation_markers, gathered=gathered,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the

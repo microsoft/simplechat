@@ -401,11 +401,11 @@ def test_a_limit_that_outlasts_the_budget_is_reported_by_its_typed_cause(polling
     assert "encountered an error" not in content and PROVIDER_SENTENCE not in content
     assert "actual-thread" not in content
     # The reply itself carries the cause, written by the server whatever the model wrote.
-    assert results.web_search_unavailable_note(runs) == f"**Web search returned no results for this reply.** {busy}"
-    assert results.note_web_search_unavailable("I could not search the web.", runs) == (
-        f"I could not search the web.\n\n**Web search returned no results for this reply.** {busy}"
+    assert results.web_search_unavailable_note(runs) == f"**Not checked: the web search for this reply was not completed.** {busy}"
+    assert results.note_web_searches("I could not search the web.", runs) == (
+        f"I could not search the web.\n\n**Not checked: the web search for this reply was not completed.** {busy}"
     )
-    assert results.note_web_search_unavailable("An answer.", [{"success": True, "status": "completed"}]) == "An answer."
+    assert results.note_web_searches("An answer.", [{"success": True, "status": "completed"}]) == "An answer."
     # The record of the search that gave up carries the code, the cause and the wait.
     gave_up = [
         call.kwargs["extra"] for call in log.call_args_list
@@ -431,9 +431,9 @@ def test_the_searches_of_one_turn_share_one_wait_budget(polling_runtime, monkeyp
     assert waits == [60, 60, 60] and state.calls.count("create-run") == before + 1
     assert runs[-1]["attempts"] == 1 and runs[-1]["waited_seconds"] == 0
     results = importlib.import_module("functions_web_search_results")
-    assert results.web_search_unavailable_note(runs).startswith("**Web search returned no results for this reply.**")
+    assert results.web_search_unavailable_note(runs).startswith("**Not checked: the web search for this reply was not completed.**")
     mixed = [{"success": True, "status": "completed"}, *runs]
-    assert results.web_search_unavailable_note(mixed).startswith("**2 of 3 web searches returned no results.**")
+    assert results.web_search_unavailable_note(mixed).startswith("**Not checked: 2 of 3 web searches were not completed.**")
 
 
 def test_a_cancel_during_the_wait_ends_the_search(polling_runtime, monkeypatch):
@@ -606,7 +606,7 @@ def test_the_fixed_waits_and_text_checks_are_gone_from_classic_chat():
     assert "normalized_message" not in limit_check and "re.search" not in limit_check
     # The turn's searches share one budget, and each classic path states the cause in the reply.
     assert source.count("provider_wait=TurnProviderWait(") == 2
-    assert source.count("note_web_search_unavailable(") == 2
+    assert source.count("note_web_searches(") == 2
     # The answer made without streaming waits as the streamed answer does.
     assert "call_model_after_provider_wait(\n                    create_answer, stage='chat_answer'," in source
 

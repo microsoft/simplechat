@@ -2,7 +2,7 @@
 # test_orchestration_action_not_found_result.py
 """
 Functional test for an action call a service answers with an HTTP status.
-Version: 1.0.316
+Version: 1.0.425
 Implemented in: 1.0.249
 
 This test ensures that a read answered "not found" (HTTP 404 or 410) is the result of an
@@ -40,6 +40,11 @@ from test_support.workflow_step_preparers import workflow_step_preparers  # noqa
 CASE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "test_support", "orchestration_action_not_found_case.json",
 )
+# The saved run 27 task whose two reads the service answered 404 (from 1.0.425).
+with open(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "fixtures", "orchestration_run27_absence_cases.json",
+), encoding="utf-8") as _cases:
+    ABSENCE_CASES = json.load(_cases)
 SEARCH = 'product_code:"ZZZ0"'
 PRIVATE_BODY = "PRIVATE SERVICE REPLY TEXT"
 
@@ -318,6 +323,24 @@ def test_a_failed_read_beside_returned_data_completes_the_step_and_is_stated(tur
         (1, "failed"), (2, "returned"),
     ]
     assert "the call failed (HTTP 500)" in turn.compose_calls[0][-1]["content"]
+
+
+def test_wf07_an_actions_two_empty_reads_reach_the_reply(turn):
+    turn.calls, turn.replies = 2, [Reply(404), Reply(404)]
+    turn.arguments = [call["arguments"] for call in ABSENCE_CASES["queried_nothing"]["calls"]]
+    run = turn.run()
+    gathered = next(row for row in run.rows if row["capability_id"] == "action_invoke")
+    assert gathered["status"] == "completed", gathered
+    coverage = gathered["request_coverage"]
+    assert (coverage["outcome"], coverage["request_count"]) == ("not_found", 2)
+    note = importlib.import_module("functions_answer_delivery").answer_coverage_note(run.plan, run.rows)
+    assert note.count("Searched: nothing returned.") == 2 and "20261215" in note
+    # Kept with the result, so a later turn's answer reads the same; never sent to the browser.
+    task = run.context.task_results[gathered["step_id"]]
+    value = run.context.result_service.open_result(task.output("prepared")).read_value()
+    assert value["request_coverage"] == coverage
+    runs = importlib.import_module("functions_orchestration_runs")
+    assert "request_coverage" not in runs.public_step_record(gathered)
 
 
 if __name__ == "__main__":

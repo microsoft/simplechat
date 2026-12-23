@@ -60,7 +60,7 @@ Each failed search is classified as before (`_web_search_failure`). Then:
 
 - `functions_orchestration_executor._step_record` saves the observation on the saved step. It
   stays on the server: `public_step_record` does not name it.
-- `[ORCHESTRATION_ADAPTERS] A research search returned no results.` is logged as a warning,
+- `[ORCHESTRATION_ADAPTERS] A research search was not completed.` ("returned no results" before 1.0.425) is logged as a warning,
   once per failed search. Its fields are `search_position`, `search_count`, `failure_code`,
   `provider_code`, `provider_status` and `step_kept_results`.
 - Where the turn ledger is on, one observation is added to it: `research_search_failed`, with

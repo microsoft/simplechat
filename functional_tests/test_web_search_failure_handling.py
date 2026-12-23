@@ -67,7 +67,7 @@ def test_failure_message_injection_patterns():
         # Check for key patterns that indicate proper failure handling
         # From 1.0.162 the reply model is given a typed fact with this application's sentence
         # for the cause (web_search_unavailable_message), and the server appends that cause
-        # to the reply (note_web_search_unavailable); the provider's text is no longer passed
+        # to the reply (note_web_searches); the provider's text is no longer passed
         # on with a request to say the search "encountered an error".
         results_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)),
@@ -80,7 +80,7 @@ def test_failure_message_injection_patterns():
             'failure_message': 'web search failed' in content.lower() or 'Web search failed' in content,
             'typed_failure_fact': '[WEB_SEARCH_UNAVAILABLE]' in results_content,
             'cause_given_to_the_model': 'system_messages_for_augmentation.append(web_search_unavailable_message(' in content,
-            'cause_stated_in_the_reply': content.count('note_web_search_unavailable(') >= 2,
+            'cause_stated_in_the_reply': content.count('note_web_searches(') >= 2,
             'no_generic_error_request': 'the web search encountered an error' not in content,
             'exception_handling': 'FoundryAgentInvocationError' in content,
             'return_false_on_error': 'return False' in content,

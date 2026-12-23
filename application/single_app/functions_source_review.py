@@ -2099,6 +2099,13 @@ def extract_source_review_evidence_from_html(
         _find_date_candidate(url),
     ])
     normalized_date = _normalize_date(published_date)
+    # The date the page's own metadata states, apart from one found in its text (from 1.0.425).
+    stated_date = _normalize_date(_first_non_empty([
+        _meta_content(soup, "property", "article:published_time"),
+        _meta_content(soup, "name", "date"),
+        _meta_content(soup, "name", "dc.date"),
+        *structured_dates,
+    ]))
     links = _extract_links_from_soup(soup, url)
     links.extend(structured_links)
     links = _dedupe_links(links)
@@ -2112,6 +2119,7 @@ def extract_source_review_evidence_from_html(
         "url": url,
         "title": title or url,
         "published_date": normalized_date or published_date,
+        "stated_date": stated_date,
         "content_type": "text/html",
         "depth": depth,
         "parent_url": parent_url,

@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.425)**
+
+#### Bug Fixes
+
+*   **"Nothing Found" Says Whether Anything Was Searched**
+    *   A search that worked and returned nothing, one that failed and one that was never made could look the same in an answer. Each search, page read and action call now keeps one record of what it came to, and the reply lists them under **What was checked for this answer**: **Searched: nothing returned**, or **Not checked** with the reason.
+    *   An answer that says something was not found, when none of the sources it was to use could be checked, is now delivered with a note that says so.
+    *   When a source states the date of its data, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
+    *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply whose web search failed says **Not checked** instead of "returned no results".
+    *   This covers chat and orchestrated answers.
+    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `test_request_coverage_absence_rule.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
 ### **(v1.0.377)**
 
 #### Bug Fixes

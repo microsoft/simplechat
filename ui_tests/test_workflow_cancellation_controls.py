@@ -357,7 +357,7 @@ def test_activity_page_names_a_call_that_found_nothing():
         page.goto(f"{HARNESS_ORIGIN}/workflow-activity?workflowId=workflow-active&runId=run-active")
         badges = page.locator(".workflow-activity-badge")
         expect(badges).to_have_count(3)
-        expect(badges.nth(0)).to_contain_text("Nothing found")
+        expect(badges.nth(0)).to_contain_text("Searched: nothing returned")
         expect(badges.nth(0)).to_contain_text("The call worked.")
         expect(badges.nth(0)).to_have_attribute("data-outcome", "not_found")
         expect(badges.nth(1)).to_have_text("completed")

@@ -116,6 +116,8 @@ import re
 from collections import Counter
 from copy import deepcopy
 
+from functions_call_outcomes import unchecked_inputs
+
 # 3 from 1.0.51: the server numbers the parts of the answer, and items come from the person's
 # request. 4 from 1.0.56: only the content fields of a structured output are numbered, a
 # proposal and a statement about the run's own work are kinds of their own, and items name
@@ -181,7 +183,10 @@ UNIT_ROLES = (*CLAIM_KINDS, *PART_KINDS, CONTINUATION)
 # nothing the evidence is asked about (from 1.0.51).
 PLACED = "placed"
 VERDICTS = ("supports", "contradicts", "silent")
-FINDING_KINDS = ("missing", "unsupported", "contradicted", "does_not_follow")
+# ``absence_not_checked``: the answer says something was not found, and no result it was to read
+# shows that anything was asked for it (from 1.0.425; functions_call_outcomes.unchecked_inputs).
+ABSENCE_NOT_CHECKED = "absence_not_checked"
+FINDING_KINDS = ("missing", "unsupported", "contradicted", "does_not_follow", ABSENCE_NOT_CHECKED)
 # A finding about a correction, not about the answer it corrected (from 1.0.51).
 EMPTIED = "emptied"
 # Who acts on a check's findings: the answer step, writing the answer again from its inputs.
@@ -221,6 +226,7 @@ _NEEDS_SUPPORT_SOURCES = frozenset(("source", "context", "general"))
 SHOWN_MISSING = "Part of what you asked for may not be covered"
 SHOWN_UNSUPPORTED = "Some statements could not be confirmed against the sources"
 SHOWN_UNSUPPORTED_WORK = "Some statements about what this run did could not be confirmed against its record"
+SHOWN_ABSENCE_NOT_CHECKED = "The answer says something was not found, but no source was checked for it"
 # What a difference the check found says to the person (from 1.0.83): what the answer says, in
 # its own place, and what the piece that states otherwise says, in that piece's words. It is
 # information for the person: an answer with a difference is delivered with it, never withheld.
@@ -1615,7 +1621,7 @@ def normalize_conclusions(reply, claim_ids):
     return result
 
 
-def decide(claims, verdict_sets, conclusions, *, basis):
+def decide(claims, verdict_sets, conclusions, *, basis, unchecked=()):
     """Whether each claim holds, from the calls' answers, by the rules of section 6.3.
 
     ``verdict_sets`` is one ``{claim_id: verdict}`` per evidence call. ``basis`` is the step's
@@ -1629,6 +1635,11 @@ def decide(claims, verdict_sets, conclusions, *, basis):
     one ``unlinked``, the web pages that stated it of something else with nothing linking them.
     From 1.0.147 an outcome may have ``awaits``, the steps that run after the answer step on
     which every piece of its support rests: the claim holds once they have run.
+
+    ``unchecked`` names the results the answer was to read, when every one of them shows that
+    nothing was checked (from 1.0.425). A statement that something was not found is then
+    ``absence_not_checked`` unless a piece states it or only the person can supply it. Before, it
+    held because no piece spoke against it, whether or not any source had been asked (run 27, WF-09).
     """
     needs = _NEEDS_SUPPORT.get(basis, _NEEDS_SUPPORT_SOURCES) | {WORK}
     outcomes, supported, unlinked = {}, set(), {}
@@ -1662,6 +1673,8 @@ def decide(claims, verdict_sets, conclusions, *, basis):
             outcome["finding"] = "contradicted"
         elif claim["kind"] in RESTING_KINDS:
             pass
+        elif claim["kind"] == "absence" and unchecked and not support and not claim.get("person_only"):
+            outcome.update(finding=ABSENCE_NOT_CHECKED, not_checked=[dict(entry) for entry in unchecked])
         elif claim["kind"] == "absence" or support or claim["kind"] not in needs:
             # The sources do not contain something: true when no call found it.
             outcome["holds"] = True
@@ -1783,6 +1796,8 @@ def claim_findings(claims, outcomes, items, addressed):
                if claim["kind"] in RESTING_KINDS and claim["rests_on"] else {}),
             # Pages of the public web that state it of something else, nothing linking the two (from 1.0.96).
             **({"unlinked": list(outcome["unlinked"])} if outcome.get("unlinked") else {}),
+            # The results that show nothing was checked, each with its outcome and closed code.
+            **({"not_checked": deepcopy(outcome["not_checked"])} if outcome.get("not_checked") else {}),
         })
     for item in items:
         if item["id"] not in addressed:
@@ -1816,7 +1831,7 @@ def correction_actor(findings):
 
 _ANSWER_FINDING_KEYS = (
     "kind", "requested_item", "asked", "sentence", "where", "source_wording", "pieces", "rests_on", "why",
-    "structure", "name", "count", "rule", "unlinked",
+    "structure", "name", "count", "rule", "unlinked", "not_checked",
 )
 
 
@@ -1839,12 +1854,15 @@ def _stated_as_absent(claims, outcomes, items):
     said the other two were not in the retrieved material was recorded as meeting the item, and
     the turn never gathered again (run 18A: OWEB-05, W-09). Read from the kinds the labels call
     assigns, the items each claim addresses and the evidence call's verdicts, never the wording.
+    One no source was checked for (``absence_not_checked``) states the same gap.
     """
     stated = []
     for item in items:
         absent = [
             claim for claim in claims
-            if claim["kind"] == "absence" and item["id"] in claim["addresses"] and outcomes[claim["id"]]["holds"]
+            if claim["kind"] == "absence" and item["id"] in claim["addresses"] and (
+                outcomes[claim["id"]]["holds"] or outcomes[claim["id"]]["finding"] == ABSENCE_NOT_CHECKED
+            )
         ]
         if absent:
             stated.append((item, absent))
@@ -1921,6 +1939,7 @@ def requirements_from_claims(
     missing = [finding for finding in findings if finding["kind"] == "missing"]
     contradicted = [finding for finding in findings if finding["kind"] == "contradicted"]
     unsupported = [finding for finding in findings if finding["kind"] in ("unsupported", "does_not_follow")]
+    unasked = [finding for finding in findings if finding["kind"] == ABSENCE_NOT_CHECKED]
     holding = [claim for claim in claims if outcomes[claim["id"]]["holds"]]
     pieces = sorted({piece for claim in holding for piece in outcomes[claim["id"]]["pieces"]})
     quote = holding[0]["text"] if holding else ""
@@ -1980,15 +1999,19 @@ def requirements_from_claims(
     # the answer is delivered with it (from 1.0.83). ``shown`` holds only what could not be
     # confirmed, so a requirement with both carries both; before, a difference hid the rest.
     claims_requirement = {
-        "status": "conflicting" if contradicted else "unsupported" if unsupported else "satisfied",
+        "status": "conflicting" if contradicted else "unsupported" if unsupported or unasked else "satisfied",
         "reason": " ".join(part for part in (
             "A source says otherwise than: " + sentences(contradicted) + "." if contradicted else "",
             "No supplied evidence supports: " + sentences(unsupported) + "." if unsupported else "",
+            "Nothing was checked for: " + sentences(unasked) + "." if unasked else "",
         ) if part) or f"Each of the {len(claims)} claims holds.",
         "evidence_refs": sorted({piece for finding in contradicted for piece in finding.get("pieces", ())})
-        if contradicted else [] if unsupported else pieces,
-        "answer_quote": "" if contradicted or unsupported else quote,
-        **({"shown": claims_shown(unsupported, SHOWN_UNSUPPORTED, SHOWN_UNSUPPORTED_WORK)} if unsupported else {}),
+        if contradicted else [] if unsupported or unasked else pieces,
+        "answer_quote": "" if contradicted or unsupported or unasked else quote,
+        **({"shown": " ".join(part for part in (
+            claims_shown(unsupported, SHOWN_UNSUPPORTED, SHOWN_UNSUPPORTED_WORK),
+            claims_shown(unasked, SHOWN_ABSENCE_NOT_CHECKED, SHOWN_ABSENCE_NOT_CHECKED),
+        ) if part)} if unsupported or unasked else {}),
         **({"differences": [difference_line(finding) for finding in contradicted]} if contradicted else {}),
         **({"awaits": awaited_claims} if awaited_claims else {}),
     }
@@ -2488,7 +2511,7 @@ def _ask_claims(
 def assess_claims(
     candidate, *, instruction, contract, evidence, invoke, saved=None, save=None, problem=None,
     obligations=(), stated_gaps=False, max_payload_bytes=None, on_call=None, items=None, server_owned=(),
-    delivered=(), run_record=None, results=(), public=(), markers=(),
+    delivered=(), run_record=None, results=(), public=(), markers=(), gathered=(),
 ):
     """Check one answer claim by claim. Returns ``(requirements, record)``.
 
@@ -2533,6 +2556,9 @@ def assess_claims(
     run's own work whose support rests on such a step, is that step's: the requirement it
     belongs to lists it in ``awaits``, and it is settled once that step has run
     (functions_task_completeness.settle_awaited).
+
+    From 1.0.425: ``gathered`` are the results the answer was to read, each with what it covered
+    (functions_call_outcomes.answer_input). No model is given it: ``decide`` reads its outcomes.
     """
     own = sorted(
         name for name in dict.fromkeys(results or ())
@@ -2750,6 +2776,7 @@ def assess_claims(
         remember()
     outcomes = decide(
         claims, verdict_sets, {**record["conclusions"], **record["carried_conclusions"]}, basis=basis,
+        unchecked=unchecked_inputs(gathered),
     )
     # An item whose condition the answer truly shows is not the case is not asked for (from 1.0.273).
     listed_items = settle_conditions(

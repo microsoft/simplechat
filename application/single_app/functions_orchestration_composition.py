@@ -47,6 +47,7 @@ from functions_answer_gathering import (
     gather_statements, size_of, statements_as_pieces,
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_call_outcomes import COVERAGE_NOT_RECORDED, answer_input, answer_inputs
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
 from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE, answer_findings
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
@@ -631,6 +632,24 @@ def _missing_optional_inputs(step, context):
             'reason': safe_failure(failure)['message'] if failure else build_failure('dependency_unavailable')['message'],
         })
     return missing
+
+
+def _gathered_for_answer(step, context, inputs, other_results=()):
+    """The results this answer was to read, with what each covered (from 1.0.425).
+
+    ``inputs`` are those it holds. An earlier turn's result states its own record. ``other_results``
+    are results given to the answer beside its inputs, each read.
+    """
+    entries = answer_inputs(
+        getattr(context, 'plan_steps', None) or (), step['step_id'],
+        getattr(context, 'request_coverage', None), held=tuple(inputs),
+    )
+    for entry in entries:
+        value = (inputs.get(entry['input']) or {}).get('value')
+        saved = value.get('request_coverage') if isinstance(value, dict) else None
+        if entry['outcome'] == COVERAGE_NOT_RECORDED and isinstance(saved, dict):
+            entry.update(answer_input(entry['input'], saved))
+    return [*entries, *(answer_input(name, None) for name in other_results)]
 
 
 def _answer_visuals(step, settings, context):
@@ -2659,6 +2678,10 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # about them and about when they asked (from 1.0.132).
                 **({TURN_PIECE: turn_piece} if turn_piece else {}),
             }
+            gathered_results = _gathered_for_answer(step, context, inputs, other_results=[
+                *(['existing_workflows'] if existing_workflows else []),
+                *(['started_workflows'] if started_workflows else []),
+            ])
             legacy_evidence = dict(completeness_evidence)
             completeness_evidence['user_provided_content'] = context.user_request
             response, completeness_state = check_and_correct(
@@ -2698,7 +2721,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 policy=check_policy, invoke=invoke_check, validate=validate_candidate,
                 cancel_requested=cancel_requested,
                 checkpoint=save_completeness, saved_state=saved_completeness, recheck=recheck,
-                owner_step_id=step['step_id'],
+                owner_step_id=step['step_id'], gathered=gathered_results,
                 evidence_basis=(
                     'mixed' if inputs or missing or images or existing_workflows or started_workflows else
                     'user_message' if step['arguments'].get('content_intent') in (

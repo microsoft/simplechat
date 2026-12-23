@@ -33,6 +33,7 @@ from functions_provider_conditions import (
     provider_condition_of,
     provider_condition_of_run,
     provider_facts_of,
+    provider_signal_of_run,
     ProviderWaitStopped,
     SERVICE_WEB_SEARCH,
     TurnProviderWait,
@@ -63,6 +64,7 @@ from functions_web_search_coverage import (
 from functions_web_search_results import (
     describe_web_search_exception,
     format_linked_search_results,
+    search_request_record,
     web_search_unavailable_message,
 )
 
@@ -406,6 +408,11 @@ def perform_research_web_searches(
         query_results.append({
             'query_index': query_index,
             'success': success is not False,
+            # What each request of this search covered (from 1.0.425).
+            'requests': [
+                run['request_coverage'] for run in web_search_runs[runs_before:]
+                if isinstance(run, dict) and isinstance(run.get('request_coverage'), dict)
+            ],
             'messages': system_messages_for_augmentation[messages_start:],
             'citations': web_search_citations_list[citations_start:],
             # What the provider reported for a failed search, as codes only: never its text.
@@ -702,10 +709,13 @@ def perform_web_search(
         log_event("[WEB_SEARCH] Search configuration is unavailable in this environment.", level=logging.WARNING)
         gave_up = search_gave_up(condition=provider_condition_of_run({'status': 'agent_not_configured'}))
         if isinstance(web_search_runs_list, list):
-            web_search_runs_list.append({
+            run = {
                 "provider": provider if provider in ("foundry", "web_iq") else "unknown",
                 "success": False, "status": "configuration_error", **gave_up,
-            })
+            }
+            web_search_runs_list.append({**run, "request_coverage": search_request_record(
+                run, web_search_query_text or user_message,
+            )})
         return False
     if provider == "web_iq":
         # Orchestration owns its trusted V2 execution binding; browser callers need the V2 header.
@@ -734,18 +744,24 @@ def perform_web_search(
                       level=logging.WARNING)
             gave_up = search_gave_up(exc)
             if isinstance(web_search_runs_list, list):
-                web_search_runs_list.append({
+                run = {
                     "provider": "web_iq", "success": False, "status": "web_iq_error",
                     "error_type": exc.code, "provider_status": exc.provider_status,
                     "provider_timeout": exc.code == "provider_timeout",
                     "provider_connection": exc.code == "connection_failed",
                     "provider_retry_after_seconds": exc.retry_after_seconds,
                     **gave_up,
-                })
+                }
+                web_search_runs_list.append({**run, "request_coverage": search_request_record(
+                    {**run, "provider_signal": provider_signal_of_run(run)}, web_search_query_text or user_message,
+                )})
             return False
         if result is ProviderWaitStopped:
             if isinstance(web_search_runs_list, list):
-                web_search_runs_list.append({"provider": "web_iq", "success": False, "status": "cancelled"})
+                run = {"provider": "web_iq", "success": False, "status": "cancelled"}
+                web_search_runs_list.append({**run, "request_coverage": search_request_record(
+                    run, web_search_query_text or user_message,
+                )})
             return False
         if result["message"]:
             system_messages_for_augmentation.append({
@@ -770,6 +786,15 @@ def perform_web_search(
         if isinstance(web_search_runs_list, list):
             web_search_runs_list.extend({
                 **run, "label": str(search_context_label or "").strip()[:100],
+                "request_coverage": search_request_record(
+                    run, web_search_query_text or user_message, count=run.get("result_count"),
+                    result_type=run.get("source_kind"),
+                    # When the provider last saw each source change, as it gives it.
+                    dates=[
+                        citation.get("last_updated_at") for citation in result["citations"]
+                        if citation.get("source_kind") == run.get("source_kind")
+                    ],
+                ),
             } for run in result["runs"])
         return True
     if result_types is not None and result_types != ["web"]:
@@ -834,8 +859,9 @@ def perform_web_search(
             )
         if not isinstance(web_search_runs_list, list):
             return
+        gave_up = gave_up or {}
         final_seed_url_count = len(web_search_citations_list or []) if isinstance(web_search_citations_list, list) else initial_seed_url_count
-        web_search_runs_list.append({
+        run = {
             'provider': 'foundry',
             'query': str(web_search_query_text or user_message or '').strip()[:300],
             'label': str(search_context_label or '').strip()[:100],
@@ -864,8 +890,16 @@ def perform_web_search(
             'provider_retry_after_seconds': (
                 provider_retry_after_seconds if type(provider_retry_after_seconds) is int else None
             ),
-            **(gave_up or {}),
-        })
+            **gave_up,
+        }
+        # What the search covered: what was sent, and what came back (from 1.0.425).
+        run['request_coverage'] = search_request_record(
+            {**run, 'provider_signal': provider_signal_of_run(run)},
+            web_search_query_text or user_message,
+            # A source counts whether the provider listed it or its message links to it.
+            count=max(run['raw_citation_count'], run['new_seed_url_count']) if success else None,
+        )
+        web_search_runs_list.append(run)
 
     enable_web_search = settings.get("enable_web_search")
     debug_print(f"[WEB_SEARCH] enable_web_search setting: {enable_web_search}")

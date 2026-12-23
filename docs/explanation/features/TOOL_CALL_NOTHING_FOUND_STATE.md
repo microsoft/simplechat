@@ -1,6 +1,6 @@
 # A "Nothing Found" State for Tool Calls
 
-Version: 1.0.330
+Version: 1.0.425
 Implemented in: 1.0.330
 Depends on: the typed "not found" result (1.0.316, `NOT_FOUND_RESULT_ALL_ROUTES_FIX.md`) and the one
 rule for action errors (1.0.329, `PLUGIN_ERROR_RESULT_ONE_RULE_FIX.md`)
@@ -11,7 +11,7 @@ A service can answer a read with "not found": the search matched nothing, or the
 not exist. Since 1.0.316 that is an answer, not a failed call. Each list of tool calls read only
 whether the call succeeded, so it showed such a call like one that returned data.
 
-The call now has a state of its own, **Nothing found**, beside **Tool call succeeded** and **Tool call
+The call now has a state of its own, **Searched: nothing returned** (**Nothing found** before 1.0.425), beside **Tool call succeeded** and **Tool call
 failed**.
 
 ## Technical specifications
@@ -41,11 +41,11 @@ The words are the same everywhere. The V2 rule is `lib/toolCallOutcome.ts`, the 
 
 | Surface | A call that found nothing |
 |---|---|
-| V2 reply sources | **Nothing found**, with "The call worked. The service answered that what was asked for was not found." |
-| V2 and classic workflow activity | A grey **Nothing found** badge; the same line is its tooltip and is read by a screen reader |
+| V2 reply sources | **Searched: nothing returned**, with "The call worked. The service answered that what was asked for was not found." |
+| V2 and classic workflow activity | A grey **Searched: nothing returned** badge; the same line is its tooltip and is read by a screen reader |
 | Classic tool window | An **Outcome** row with the same label and line. The row is also shown for calls that succeeded or failed |
 | Live progress | The step ends "found nothing", and the classic progress card counts "1 found nothing" |
-| Markdown and PDF export | "Outcome: Nothing found" in place of "Success: Yes" |
+| Markdown and PDF export | "Outcome: Searched: nothing returned" in place of "Success: Yes" |
 | JSON export | `"outcome": "not_found"` beside `"success": true` |
 
 The label is always written out beside an icon that assistive technology skips, so the state is never
