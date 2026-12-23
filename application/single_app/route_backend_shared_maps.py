@@ -25,6 +25,8 @@ from functions_map_artifacts import (
     resolve_map_access,
 )
 from functions_map_history import may_restore, restore_map_version, undo_map_change
+from functions_map_layers import add_tile_tokens
+from functions_settings import get_settings
 from functions_shared_maps import (
     MAP_ID_PATTERN,
     TILESET_PATTERN,
@@ -147,6 +149,8 @@ def register_route_backend_shared_maps(bp):
             else:
                 # What happened after the last version shown here isn't this person's to see.
                 snapshot.update({"title": access.frozen_title, "version": access.pinned_version, "summary": ""})
+            # Access is checked above, for every way in, so this is where the person gets their tile tokens.
+            snapshot["layers"] = add_tile_tokens(snapshot.get("layers"), get_current_user_id(), get_settings())
             snapshot["access"] = {
                 **access.public_view(),
                 "can_restore": not snapshot.get("archived") and may_restore(access, client, get_settings()),

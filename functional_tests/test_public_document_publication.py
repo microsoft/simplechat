@@ -329,7 +329,7 @@ def publication(publication_modules):
         "functions_notifications",
         create_notification=notify, create_group_notification=Mock(side_effect=AssertionError("No group destination.")),
         create_public_workspace_notification=workspace_notice,
-        delete_notifications_by_metadata=cleanup_notices,
+        delete_notifications_by_metadata=cleanup_notices, get_notifications_by_metadata=Mock(return_value=[]),
     )
     patch.setitem(sys.modules, "functions_notifications", notifications)
     patch.setitem(sys.modules, "utils_cache", module_stub(

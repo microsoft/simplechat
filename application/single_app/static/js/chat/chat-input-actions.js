@@ -340,7 +340,7 @@ function beginChatFileUpload(filesLike, options = {}) {
   }
 
   const uploadFiles = chosenFiles.filter((file) => {
-    const refusal = window.uploadSizeRefusal(file);
+    const refusal = window.uploadSizeRefusal(file, 'chat');
     if (refusal) {
       showToast(refusal, "warning");
     }

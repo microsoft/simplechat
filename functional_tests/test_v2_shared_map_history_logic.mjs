@@ -1,6 +1,6 @@
 // test_v2_shared_map_history_logic.mjs
-// Version: 1.0.384
-// Implemented in: 1.0.384
+// Version: 1.0.434
+// Implemented in: 1.0.434
 // Executes the real V2 helpers behind a shared map's History tab: what each change says in words, that a
 // restore made of several versions is one entry, that text from the log stays text, which people are offered
 // restore and undo, what an undo reports it left alone, and that every address is one of SimpleChat's own.

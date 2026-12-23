@@ -206,7 +206,22 @@ def load_route_function(file_name, name, namespace):
     return namespace[name]
 
 
+
+class SavedBlockError(Exception):
+    """Stands in for functions_saved_blocks. None of these blocks is saved to a workspace."""
+
+
+SAVED_BLOCK_NAMES = {
+    'SavedBlockError': SavedBlockError,
+    '_open_saved_block': lambda *args: None,
+    '_open_collaboration_saved_block': lambda *args: None,
+    'note_block_changed': lambda *args: None,
+    'shown_block_revisions': lambda message, *args: blocks.read_block_revisions(message),
+}
+
+
 ROUTE_NAMES = {
+    **SAVED_BLOCK_NAMES,
     'request': request,
     'jsonify': jsonify,
     'logging': logging,

@@ -1,8 +1,8 @@
 # shared_map_history.py
 """
 A shared map with a history, for browser tests of the History tab and the classic viewer.
-Version: 1.0.384
-Implemented in: 1.0.384
+Version: 1.0.434
+Implemented in: 1.0.434
 
 It keeps one map the way SimpleChat's shared-map routes answer for it: a snapshot of any version, the change log,
 restore and undo. Everything is synthetic, and every write is recorded for the test to check.

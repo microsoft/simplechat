@@ -2175,6 +2175,11 @@
                 "defaultTtl": null
               },
               {
+                "name": "workspace_artifact_content",
+                "partitionKeyPath": "/artifact_id",
+                "defaultTtl": null
+              },
+              {
                 "name": "content_screening",
                 "partitionKeyPath": "/partition_key",
                 "defaultTtl": null

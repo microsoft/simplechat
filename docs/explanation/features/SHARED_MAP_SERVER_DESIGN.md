@@ -49,7 +49,7 @@ Made 2026-10-04:
 Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
-6. **The server makes every change.** Revised in 1.0.384. Agents, including workflow runs, create maps, start phases, link
+6. **The server makes every change.** Revised in 1.0.434. Agents, including workflow runs, create maps, start phases, link
    conversations, and add, update or retract features. A person can put back what the map already held, by undoing a
    change or restoring a version. Every change is logged, and nobody draws or drags features by hand.
 7. **Shared through its document.** Revised in 1.0.367. A map stays in its owner's scope and links only to conversations
@@ -443,7 +443,7 @@ contract, the rules and what's still to come are in [Map raster layers](MAP_RAST
 
 ### Typed operations
 
-Built in map server `0.5.0` (SimpleChat **1.0.383**). `POST /v1/maps/{id}:apply` applies a list of operations as one
+Built in map server `0.5.0` (SimpleChat **1.0.431**). `POST /v1/maps/{id}:apply` applies a list of operations as one
 version. It is the groundwork for changing a map by describing the change, and nothing in SimpleChat calls it yet. The
 operations and what's still to come are in [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 

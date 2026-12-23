@@ -2,8 +2,8 @@
 # test_map_history_access.py
 """
 Functional test for who can restore a shared map and undo a change to it.
-Version: 1.0.384
-Implemented in: 1.0.384
+Version: 1.0.434
+Implemented in: 1.0.434
 
 This test ensures that a group's Owner and Admins, and the owner of a personal map, can restore a version and undo a
 change through the browser routes, that a Document Manager can change a group map but not roll it back, that members,
@@ -52,6 +52,10 @@ def browser():
                 get_current_user_info=lambda: {"displayName": f"Name of {STATE['signed_in']}"},
                 login_required=_undecorated, user_required=_undecorated,
             ),
+            # The snapshot route gives layers their tile tokens. No test here draws a tile, so no action is read.
+            "functions_global_actions": _stub("functions_global_actions", get_global_action=lambda *args, **kwargs: None),
+            "functions_group_actions": _stub("functions_group_actions", get_group_action=lambda *args, **kwargs: None),
+            "functions_personal_actions": _stub("functions_personal_actions", get_personal_action=lambda *args, **kwargs: None),
             "swagger_wrapper": _stub(
                 "swagger_wrapper", get_auth_security=lambda: [], swagger_route=lambda **kwargs: _undecorated,
             ),

@@ -642,6 +642,18 @@
                             value="{{ settings.upload_limit_geospatial_mb }}">
                         <div class="form-text">GeoJSON, KML, KMZ, GPX, GeoPackage and shapefile .zip. Loading one takes about eight to ten times its unzipped size in memory.</div>
                     </div>
+                    <div class="mb-3 form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="enable_geotiff_processing" name="enable_geotiff_processing"
+                            {% if settings.enable_geotiff_processing %}checked{% endif %}>
+                        <label class="form-check-label" for="enable_geotiff_processing">Read GeoTIFF Files as Map Data</label>
+                        <div class="form-text">A TIFF that carries map coordinates is indexed by where it is, its resolution and its bands. With this off, every TIFF is a picture.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label for="upload_limit_raster_mb" class="form-label">GeoTIFF Limit (MB)</label>
+                        <input type="number" class="form-control" id="upload_limit_raster_mb" name="upload_limit_raster_mb" min="1" max="5000"
+                            value="{{ settings.upload_limit_raster_mb }}">
+                        <div class="form-text">For workspaces. A TIFF without map coordinates, and any TIFF attached to a chat, has the picture limit.</div>
+                    </div>
                     <div class="mb-3">
                         <label for="upload_limit_audio_mb" class="form-label">Audio Limit (MB)</label>
                         <input type="number" class="form-control" id="upload_limit_audio_mb" name="upload_limit_audio_mb" min="1" max="500"

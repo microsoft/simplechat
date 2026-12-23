@@ -294,6 +294,32 @@
                     {% endif %}
                 </div>
 
+                <!-- Geospatial: the switch for the action type -->
+                <div class="card p-3 mb-4" id="geospatial-card">
+                    <h5 class="card-title">
+                        <i class="bi bi-rulers me-2"></i>Geospatial
+                    </h5>
+                    <p class="text-muted small">
+                        Lets agents compute distances, areas, buffers and overlaps, and convert coordinates between systems. The work is done inside SimpleChat and nothing is sent to another service. While this is off, the action type cannot be created and saved actions of the type do not run.
+                    </p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_geospatial_action" name="enable_geospatial_action" {% if settings.enable_geospatial_action %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_geospatial_action">Enable Geospatial Actions</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_vertices">Most vertices per geometry</label>
+                            <input class="form-control" type="number" id="geospatial_max_vertices" name="geospatial_max_vertices" min="100" max="100000" step="1" value="{{ settings.geospatial_max_vertices or 20000 }}">
+                            <div class="form-text">The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.</div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_features_returned">Most features per answer</label>
+                            <input class="form-control" type="number" id="geospatial_max_features_returned" name="geospatial_max_features_returned" min="1" max="500" step="1" value="{{ settings.geospatial_max_features_returned or 500 }}">
+                            <div class="form-text">The most features of an uploaded map file one call can return. Reading a file's features needs Enhanced Citations.</div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Planetary Computer: the switch for the action type -->
                 <div class="card p-3 mb-4" id="planetary-computer-card">
                     <h5 class="card-title">
@@ -311,6 +337,32 @@
                             <label class="form-label" for="planetary_computer_max_scenes_per_search">Most scenes per search</label>
                             <input class="form-control" type="number" id="planetary_computer_max_scenes_per_search" name="planetary_computer_max_scenes_per_search" min="1" max="50" step="1" value="{{ settings.planetary_computer_max_scenes_per_search or 50 }}">
                             <div class="form-text">From 1 to 50. An action can set a lower limit.</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Imagery layers on maps: the switch and the tile limit -->
+                <div class="card p-3 mb-4" id="map-imagery-card">
+                    <h5 class="card-title">
+                        <i class="bi bi-layers me-2"></i>Imagery Layers on Maps
+                    </h5>
+                    <p class="text-muted small">
+                        Lets maps show imagery layers, such as a satellite scene, from the catalogs your Planetary Computer actions read. SimpleChat fetches the pictures, so people's browsers never contact a catalog. Anyone who can open a map sees its layers while the action that added them is on. While this is off, maps show no imagery layers.
+                    </p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_raster_layers" name="enable_map_raster_layers" {% if settings.enable_map_raster_layers %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_raster_layers">Enable Imagery Layers on Maps</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label" for="map_layer_tile_limit_per_user">Tiles per person</label>
+                            <input class="form-control" type="number" id="map_layer_tile_limit_per_user" name="map_layer_tile_limit_per_user" min="10" max="100000" step="1" value="{{ settings.map_layer_tile_limit_per_user or 600 }}">
+                            <div class="form-text">How many map tiles SimpleChat fetches from a catalog for one person in the time beside this. A screen of imagery is about 20 tiles. Each worker process counts separately.</div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="map_layer_tile_limit_window_seconds">Limit window (seconds)</label>
+                            <input class="form-control" type="number" id="map_layer_tile_limit_window_seconds" name="map_layer_tile_limit_window_seconds" min="60" max="86400" step="1" value="{{ settings.map_layer_tile_limit_window_seconds or 300 }}">
+                            <div class="form-text">300 seconds is 5 minutes.</div>
                         </div>
                     </div>
                 </div>

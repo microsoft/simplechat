@@ -1,6 +1,6 @@
 # Map Ask AI and history
 
-Implemented in version: **1.0.383** (the typed operations and the shared map server's part) and **1.0.384** (history,
+Implemented in version: **1.0.431** (the typed operations and the shared map server's part) and **1.0.434** (history,
 undo and restore).
 
 GitHub issues: [#2276](https://github.com/microsoft/simplechat/issues/2276), part of
@@ -18,8 +18,8 @@ feature is built in steps:
 
 | Part | State |
 |---|---|
-| The typed operations, and applying a list of them as one change | Built in 1.0.383 |
-| Undoing a change and restoring a version, with the History tab | Built in 1.0.384 |
+| The typed operations, and applying a list of them as one change | Built in 1.0.431 |
+| Undoing a change and restoring a version, with the History tab | Built in 1.0.434 |
 | Ask AI on shared maps | Not built yet |
 | Ask AI and history on maps inside an answer | Not built yet |
 

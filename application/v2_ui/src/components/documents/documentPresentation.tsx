@@ -7,6 +7,7 @@
 
 import { clsx } from 'clsx';
 import {
+    BarChart3,
     FileArchive,
     FileAudio,
     FileChartColumn,
@@ -19,12 +20,13 @@ import {
     Loader2,
     Lock,
     Map as MapIcon,
+    Workflow,
     MapPin,
     type LucideIcon,
 } from 'lucide-react';
 import type { WorkspaceDocument } from '../../lib/types';
 import { documentStatus } from '../../lib/documentExplorer';
-import { isMapDocument } from '../../lib/mapArtifacts';
+import { artifactKind } from '../../lib/mapArtifacts';
 import { relativeLuminance } from '../../lib/visualPalettes';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 
@@ -120,8 +122,10 @@ export function DocumentIcon({
     size?: number;
     className?: string;
 }) {
-    if (isMapDocument(document)) {
-        return <MapIcon size={size} aria-hidden="true" className={clsx('shrink-0 text-accent', className)} />;
+    const artifact = artifactKind(document);
+    if (artifact) {
+        const ArtifactIcon = { map: MapIcon, chart: BarChart3, diagram: Workflow }[artifact];
+        return <ArtifactIcon size={size} aria-hidden="true" className={clsx('shrink-0 text-accent', className)} />;
     }
     const extension = documentExtension(document);
     const Icon = EXTENSION_ICONS[extension] ?? FileText;
@@ -281,6 +285,14 @@ export function DocumentStatusBadge({
                 title={String(document.status ?? 'Processing failed')}
             >
                 Error
+            </span>
+        );
+    }
+
+    if (status.state === 'needs_input') {
+        return (
+            <span className="rounded-full bg-warn-soft px-2 py-0.5 text-[11px] leading-none font-medium text-warn">
+                {status.label}
             </span>
         );
     }

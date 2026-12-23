@@ -1,6 +1,6 @@
 # Geospatial Vector Formats and Coordinate Systems
 
-Implemented in version: **1.0.366**
+Implemented in version: **1.0.366**. Choosing a coordinate system: **1.0.399**
 
 Tracking issues: [#2272](https://github.com/microsoft/simplechat/issues/2272), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -15,7 +15,7 @@ Personal, group and public workspaces and chat accept these map files beside Geo
 | `.kmz` | Zipped KML | `doc.kml`, or the first KML at the top level. Pictures and other files in the archive are not read |
 | `.gpx` | GPS exchange | Waypoints, routes and tracks, with their start and end times |
 | `.gpkg` | GeoPackage | Every feature layer, with its attributes |
-| `.zip` | Shapefile bundle | Every shapefile in the archive. Each needs `.shp`, `.shx`, `.dbf` and `.prj` |
+| `.zip` | Shapefile bundle | Every shapefile in the archive. Each needs `.shp`, `.shx` and `.dbf`, and should have its `.prj` |
 
 Each file is converted to GeoJSON in WGS 84 longitude and latitude. From there it takes the path an
 uploaded `.geojson` file takes: the same validation, index text, chunk size and document fields. See
@@ -38,7 +38,9 @@ flowchart LR
     D --> J["GeoJSON"]
     R --> C{"Coordinate system<br/>declared?"}
     J --> C
-    C -- no --> E["Refused with what to add"]
+    C -- no --> H["Held: Coordinate system needed<br/>source kept in Blob Storage"]
+    H -- "a person chooses" --> P
+    P -- "choice doesn't fit" --> H
     C -- "WGS 84" --> V["RFC 7946 validation"]
     C -- other --> P["Convert to WGS 84<br/>(PROJ, network off)"]
     P --> V
@@ -54,13 +56,37 @@ for a chat attachment with no workspace copy.
 
 - KML and GPX are WGS 84 by definition. A shapefile's system comes from its `.prj` file, a GeoPackage
   layer's from the package, and a GeoJSON file's from its `crs` member. GeoJSON with no `crs` is WGS 84.
-- **A system is never guessed.** A shapefile with no `.prj` is refused with "No coordinate system is
-  declared. Add the .prj file and upload again." A GeoPackage layer marked undefined is refused the same way.
+- **A system is never guessed.** A shapefile with no `.prj`, a GeoPackage layer marked undefined and a GeoJSON
+  file whose `crs` is a link wait for a person to choose. See [Choosing a system](#choosing-a-system).
 - If the coordinates cannot be converted, or fall outside the world afterwards, the error names the stated
   system and says it is probably wrong.
 - Converted longitude and latitude are rounded to nine decimals, about a tenth of a millimetre.
   Coordinates already in WGS 84 are not changed.
 - Heights are kept as the file stores them. They are not converted.
+
+### Choosing a system
+
+A workspace file with an undeclared system is not an error and not in progress. Its status is
+**Coordinate system needed**, nothing is indexed, and its source is kept in Blob Storage whether or not Enhanced
+Citations is on. Document filters list it with the errors, because someone has to act on it.
+
+| Request | Purpose |
+|---|---|
+| `GET /api/coordinate-systems?q=` | Search PROJ's own EPSG catalogue by code, name or area. Up to 25 results; deprecated systems are not listed |
+| `POST /api/coordinate-systems/placement` | Where a system would put the file's extent, and whether that is in the area the system is meant for |
+| `POST /api/documents/{id}/coordinate-system` | Choose for a personal document. Owner only |
+| `POST /api/groups/{id}/documents/{id}/coordinate-system` | Choose in a group: Owner, Admin or Document Manager |
+| `POST /api/public-workspaces/{id}/documents/{id}/coordinate-system` | Choose in a public workspace: the same roles |
+
+The choice is saved against the version of the record the server read, then a background job reads the stored file
+again through the same processor an upload uses. A choice that doesn't fit the coordinates returns the document to
+**Coordinate system needed** with the reason. The choice applies only to layers that declare nothing: a system the
+file states is always used. It can be changed later only for a file that needed one. A shared map's record in
+Documents has no file and never offers it.
+
+A file is refused, with what to add, where it could not wait: a chat attachment with no workspace copy, a file being
+screened, a generated file being published, and an installation without Blob Storage. A new version of a file is held
+again, because its coordinates may be in another system.
 
 **Accuracy.** Converting a projection on the same datum is exact. A change of datum uses the best
 transformation that needs no extra grid file, because no grids are installed and PROJ is not allowed to
@@ -83,6 +109,15 @@ These join the four shared fields in
 | `geo_transformation_accuracy_m` | Its stated accuracy in metres; absent when PROJ states none |
 | `geo_layers` | Name, feature count and geometry types of the first 50 layers. Empty for GeoJSON |
 | `geo_layer_count` | How many layers the file has |
+
+A file that names no system also has:
+
+| Field | Meaning |
+|---|---|
+| `geo_crs_state` | `needed` while it waits, `assigned` once a chosen system was used, otherwise empty |
+| `geo_crs_layers`, `geo_crs_extent` | The layers with no system, and their raw extent when the file gives one |
+| `geo_crs_note` | Why the document is waiting |
+| `geo_assigned_crs` | The EPSG code a person chose |
 
 The V2 details pane shows them under **Map data**.
 
@@ -157,13 +192,19 @@ No setting turns this on. Admins can change the size limit under
   and wrong systems, and PROJ's network setting
 - `functional_tests/test_geospatial_hostile_input.py`: archive bombs, unsafe paths, XML entities, active GeoPackage
   content, damaged files and the limits
+- `functional_tests/test_geospatial_coordinate_system_choice.py`: the hold, the catalogue, placement, who may choose,
+  the background job and the routes
+- `ui_tests/test_v2_coordinate_system_choice.py` and `ui_tests/test_classic_coordinate_system_choice.py`: the pickers
 - `functional_tests/test_geojson_upload_support.py`: every server and browser file-type list, and the shared processor
 
 ### Limitations
 
-- A file with no declared coordinate system has to be corrected and uploaded again. Choosing the system in
-  the application is planned.
+- One system is chosen for the whole file. A file whose undeclared layers use different systems has to be corrected
+  and uploaded again.
+- While a changed choice is being read, the document can't be searched, and the Geospatial action can't read its
+  features. The features kept for the earlier choice are removed.
 - A plain `.zip` is accepted by the file pickers, and by File Sync, only as a shapefile bundle. Any other
   `.zip` fails with a message that says so.
-- The converted GeoJSON is not stored. With Enhanced Citations, the original file is.
-- The classic interface does not show the coordinate system on the document.
+- With Enhanced Citations, the original file is stored and, from 1.0.387, so are its converted features, for the
+  [Geospatial action](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md). Without it, neither is.
+- The classic interface shows the choice, but not the coordinate system of a finished document.

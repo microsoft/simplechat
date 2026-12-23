@@ -185,6 +185,12 @@ def detect_image_format(image_bytes):
         image.close()
 
 
+def refuse_raster_too_large_to_load(document):
+    """Stop a GeoTIFF over the picture bound before its bytes are read into memory to be shown."""
+    if document.get('geo_source_format') == 'GeoTIFF' and (document.get('raster_file_size') or 0) > MAX_INPUT_IMAGE_BYTES:
+        raise ImageFormatError('This map raster is too large to show as a picture. Download it to view it.', 'image_too_large', 413)
+
+
 def _has_alpha(image):
     if image.mode in _ALPHA_MODES:
         return True

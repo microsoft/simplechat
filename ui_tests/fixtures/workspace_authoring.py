@@ -41,6 +41,8 @@ from ui_tests.fixtures.v2_notification_stubs import (
 )
 from ui_tests.fixtures.v2_pending_action_stubs import (
     background_poll_payload,
+    group_save_requests_payload,
+    is_group_save_requests,
     is_pending_actions_list,
     pending_actions_payload,
 )
@@ -726,6 +728,10 @@ class WorkspaceAuthoringFixture:
             route.abort()
             return
         path = unquote(parsed.path)
+        if is_group_save_requests(request.method, path):
+            # Read beside every group documents list, so it is not among the requests a suite counts.
+            route.fulfill(json=group_save_requests_payload())
+            return
         if request.method == "GET" and re.fullmatch(
             r"/v2/(workspace(?:/(?:agents|actions|prompts|documents)(?:/[^/]+)?)?|chat)", path
         ):
