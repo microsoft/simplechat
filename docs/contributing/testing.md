@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Running the Tests"
+title: "Running the tests"
 description: "How to set up, run and extend SimpleChat's functional, JavaScript and UI test suites, including in a fork."
 section: "Contributing"
 permalink: /contributing/testing/
@@ -110,7 +110,7 @@ python scripts/check_cosmos_response_boundaries.py --run-contracts --shard 1/4
 ```
 
 Leave out `--shard` to run every contract file. See
-[the Cosmos boundary rules](../../.github/instructions/cosmos-response-boundaries.instructions.md).
+[the Cosmos boundary rules](https://github.com/microsoft/simplechat/blob/main/.github/instructions/cosmos-response-boundaries.instructions.md).
 
 ## Test plan
 
@@ -271,7 +271,7 @@ who did it, in the change that finishes it.
   pull request into Development after 0.261.496 should list fewer than 2,000
   files in its `plan` job and finish in about 10 minutes. If it selects too much
   or too little, adjust the rules in `scripts/select_tests.py` and
-  [FUNCTIONAL_TEST_SELECTION.md](../explanation/features/FUNCTIONAL_TEST_SELECTION.md).
+  [FUNCTIONAL_TEST_SELECTION.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/FUNCTIONAL_TEST_SELECTION.md).
 - [ ] **Empty `functional_tests/known_failures.txt`.** 2,451 entries in
   0.261.494; 531 removed in 0.261.496, 414 in 0.261.497, 250 in 0.261.498, 161 in
   0.261.499, 150 in 0.261.505, 41 in 0.261.507, 35 in 0.261.508, 46 in 0.261.511,

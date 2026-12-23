@@ -37,6 +37,7 @@ import { InlineVideoCard } from './InlineVideoCard';
 import { MathDisplay, MathInline } from './MathBlock';
 import { MediaGallery, MediaGalleryTile } from './MediaGallery';
 import { MermaidDiagram } from './MermaidDiagram';
+import { useReadOnlyMessage } from './readOnlyMessage';
 import { inlineMediaKind, inlineMediaTitle, safeMarkdownHref, safeMediaUrl } from '../../lib/inlineMedia';
 import { readMediaGallery, readMediaTileIndex, rehypeMediaGallery } from '../../lib/mediaGallery';
 import {
@@ -85,6 +86,17 @@ function PendingRichBlock({ kind }: { kind: string }) {
         <div className="my-3 flex h-24 items-center justify-center rounded-xl bg-surface-sunken text-xs text-text-3">
             {label}
         </div>
+    );
+}
+
+/** A citation named for someone who may only read the message: it does not open. */
+function ReadOnlyCitation({ group }: { group: CitationGroup }) {
+    const places = group.citations.map((citation) => citation.locationValue || citation.pageNumber).filter(Boolean);
+    const name = group.fileName || 'Source';
+    return (
+        <span className="mx-0.5 inline-block rounded-full border border-edge bg-surface-2 px-1.5 py-0.5 align-baseline text-[11px] break-words text-text-2">
+            {places.length ? `${name}, ${group.locationLabel} ${places.join(', ')}` : name}
+        </span>
     );
 }
 
@@ -140,6 +152,7 @@ function Markdown({
     const maskRanges = masks ?? NO_MASKS;
     const mathSegments = math ?? NO_MATH;
     const webCitations = useWebCitations();
+    const readOnly = useReadOnlyMessage();
 
     /**
      * Substitute components for the placeholder tokens left in the text.
@@ -162,14 +175,18 @@ function Markdown({
                 {
                     tag: 'mask',
                     pattern: MASK_PLACEHOLDER_PATTERN,
-                    render: (index, key) => <MaskedSpan key={key} range={maskRanges[index]} />,
+                    // Who masked it is not known for someone who may only read the message.
+                    render: (index, key) => <MaskedSpan key={key} range={readOnly ? undefined : maskRanges[index]} />,
                 },
                 {
                     tag: 'cite',
                     pattern: CITATION_PLACEHOLDER_PATTERN,
                     render: (index, key) => {
                         const group = groups[index];
-                        return group ? <CitationChip key={key} group={group} /> : null;
+                        if (!group) return null;
+                        return readOnly && group.kind !== 'web'
+                            ? <ReadOnlyCitation key={key} group={group} />
+                            : <CitationChip key={key} group={group} />;
                     },
                 },
                 {
@@ -225,7 +242,7 @@ function Markdown({
                 return nodes;
             });
         },
-        [groups, maskRanges, mathSegments],
+        [groups, maskRanges, mathSegments, readOnly],
     );
 
     /**
@@ -293,6 +310,10 @@ function Markdown({
                 if (node?.properties[WEB_SOURCE_LINK_PROPERTY]) {
                     return <a href={safeMarkdownHref(href)} target="_blank" rel="noopener noreferrer">{children}</a>;
                 }
+                // A clip or recording stays a link: a read-only message loads no media.
+                if (readOnly) {
+                    return <a href={safeMarkdownHref(href)} target="_blank" rel="noopener noreferrer">{children}</a>;
+                }
                 const tile = readMediaTileIndex(node);
                 if (tile !== null) {
                     return <MediaGalleryTile index={tile} />;
@@ -314,6 +335,7 @@ function Markdown({
                 );
             },
             img: ({ src, alt, node }) => {
+                if (readOnly) return <span className="text-text-3 italic">[Image not shown{alt ? `: ${alt}` : ''}]</span>;
                 const tile = readMediaTileIndex(node);
                 return tile === null ? <InlineImageCard src={src} alt={alt} /> : <MediaGalleryTile index={tile} />;
             },
@@ -322,6 +344,8 @@ function Markdown({
             // Markdown produces no other div, but any other is rendered as it was.
             div: ({ children, node, ...props }) => {
                 const items = readMediaGallery(node);
+                // Its images and clips are only named here, so there is nothing to step through.
+                if (items && readOnly) return <div>{children}</div>;
                 return items ? <MediaGallery items={items}>{children}</MediaGallery> : <div {...props}>{children}</div>;
             },
             figure: ({ children, node: _node, ...props }) => (
@@ -366,6 +390,10 @@ function Markdown({
                 // proposal cards' approval state under one entry.
                 const index = readRichBlockIndex(code);
 
+                if (language === IMAGE_PROPOSAL_LANGUAGE && readOnly) {
+                    return <p className="text-text-3 italic">An image was proposed here. It is not shown.</p>;
+                }
+
                 if (language === IMAGE_PROPOSAL_LANGUAGE) {
                     return (
                         <InlineImageProposal source={source} blockIndex={index ?? undefined} />
@@ -409,7 +437,7 @@ function Markdown({
                 );
             },
         }),
-        [renderTokens, messageId],
+        [renderTokens, messageId, readOnly],
     );
 
     return (

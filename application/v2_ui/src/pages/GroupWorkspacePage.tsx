@@ -10,6 +10,7 @@ import { EmptyState, GlassButton, Skeleton } from '../components/ui/primitives';
 import { GroupWorkspacePicker } from '../components/workspace/GroupWorkspacePicker';
 import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFrame';
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
+import { LegalHoldPanel } from '../components/workspace/LegalHoldPanel';
 import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
 import { AgreementOnOverview, WorkspaceAgreementEditor, WorkspaceAgreementPage } from '../components/workspace/WorkspaceAgreement';
 import { LegalWorkspaceBar } from '../components/workspace/LegalWorkspace';
@@ -33,6 +34,7 @@ import { GroupIdentitiesSection } from './workspace/GroupIdentitiesSection';
 import { GroupEndpointsSection } from './workspace/GroupEndpointsSection';
 import { GroupFileSourcesSection } from './workspace/GroupFileSourcesSection';
 import { GroupMembersSection } from './workspace/GroupMembersSection';
+import { HOLD_ROLES, legalHoldAvailable } from '../lib/legalHold';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
 import { CaseDetailsSection } from './workspace/CaseDetailsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
@@ -54,7 +56,7 @@ import { createGroupSettingsAdapter } from '../lib/groupSettings';
 
 // The group itself stays manageable before the agreement is accepted: an Owner has to be able to correct
 // its text, and anyone has to be able to leave.
-const SECTIONS_WITHOUT_AGREEMENT = new Set(['members', 'settings', 'activity', 'statistics']);
+const SECTIONS_WITHOUT_AGREEMENT = new Set(['members', 'settings', 'activity', 'statistics', 'legal-hold']);
 
 export function GroupWorkspacePage() {
     const { groupId, section, resourceId } = useParams<{ groupId?: string; section?: string; resourceId?: string }>();
@@ -191,9 +193,14 @@ export function GroupWorkspacePage() {
     }), [context?.sections.actions.enabled, context?.native_delegation?.enabled]);
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
-    const resolved = useMemo(() => resolveWorkspaceSections(
-        withoutUnreportedSections([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
-    ), [sections, context]);
+    const holdAvailable = legalHoldAvailable(bootstrap?.features);
+    const resolved = useMemo(() => {
+        const availability = context
+            ? groupWorkspaceNavigationAvailability(context, holdAvailable && HOLD_ROLES.includes(context.role)) : null;
+        return resolveWorkspaceSections(
+            withoutUnreportedSections([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], availability), availability,
+        );
+    }, [sections, context, holdAvailable]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
     // only to the people who can create links here.
@@ -403,7 +410,11 @@ export function GroupWorkspacePage() {
                 {dirty ? <p role="status" className="text-xs text-warn">Save or cancel your group changes before switching groups.</p> : null}
                 {state.refreshing ? <p role="status" className="text-xs text-text-3">Refreshing workspace access...</p> : null}
             </div>
-            {ready && context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBar key={context.scope.id} /> : null}
+            {ready && context.workspace.workspace_type === 'legal' ? (
+                <LegalWorkspaceBar key={context.scope.id}
+                    holdGroupId={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
+                        ? context.scope.id : undefined} />
+            ) : null}
         </>
     );
 
@@ -563,6 +574,8 @@ export function GroupWorkspacePage() {
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
                                 ) : section === 'conversations' && !resourceId ? (
                                     <ConversationsSection scopeType="group" scopeId={context.scope.id} />
+                                ) : section === 'legal-hold' && !resourceId ? (
+                                    <LegalHoldPanel groupId={context.scope.id} disabled={accessUnconfirmed} />
                                 ) : section === 'links' && !resourceId ? (
                                     <LinksSection owner={{ kind: 'group', id: context.scope.id }} />
                                 ) : (

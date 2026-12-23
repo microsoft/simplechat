@@ -4,7 +4,7 @@
 
 A group's Owner can write an agreement that every member, the Owner included, accepts before using the group's content. A legal workspace always has one. It is separate from the platform's own user agreement.
 
-**Version implemented: 1.0.402**
+**Version implemented: 1.0.440**
 
 **Dependencies:** group workspaces, Azure Cosmos DB, legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)) for the default text.
 
@@ -48,7 +48,7 @@ Nothing accepts for a person. A scheduled workflow counts as the person it runs 
 
 A File Sync source that signs in with the group's own identity has no person behind it. There the current Owner's acceptance counts, and the Owner gets the notification. Nothing else uses the Owner's acceptance for someone else.
 
-The system's own work never asks: legal hold, archive packages, retention, the conversation usage index, and processing a file that was already added.
+The system's own work never asks: legal hold, the case record copy, archive packages, retention, the conversation usage index, and processing a file that was already added.
 
 ### When the standard text changes
 

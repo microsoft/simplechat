@@ -7759,6 +7759,18 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
         },
         {
+            "key": "enable_legal_case_records",
+            "type": "switch",
+            "role": "capability",
+            "label": "Keep case conversations with the legal workspace",
+            "help": (
+                "A legal workspace keeps its own copy of the conversations that use its documents. "
+                "Nobody can read or delete more than before."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
             "key": "enable_workspace_archive",
             "type": "switch",
             "role": "capability",
@@ -7794,6 +7806,36 @@ ADMIN_SETTINGS_FIELDS = {
             "default": 30,
             "min": 1,
             "max": 365,
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_second_approver",
+            "type": "select",
+            "label": "Who can approve",
+            "help": (
+                "Always someone other than the person who asked, and never someone whose own "
+                "conversation is in the request. If nobody in the group can approve, a platform "
+                "administrator can."
+            ),
+            "default": "either",
+            "options": [
+                {"value": "either", "label": "Another group Owner or Admin, or a platform administrator"},
+                {"value": "group", "label": "Another group Owner or Admin"},
+                {"value": "platform", "label": "A platform administrator"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_notify_owner",
+            "type": "select",
+            "label": "Tell people their conversation can be read",
+            "help": "A notification to everyone in the conversation when access is approved. It does not name the reader.",
+            "default": "approver_decides",
+            "options": [
+                {"value": "approver_decides", "label": "The approver decides each time"},
+                {"value": "always", "label": "Always"},
+                {"value": "never", "label": "Never"},
+            ],
             "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
         },
         {
@@ -9900,6 +9942,7 @@ V2_ONLY_FIELDS = {
     ),
     "case_types": "Added with case details, which the server-rendered pages do not have.",
     "case_custom_fields": "Added with case details, which the server-rendered pages do not have.",
+    "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),
@@ -9910,6 +9953,12 @@ V2_ONLY_FIELDS = {
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "conversation_access_content_scope": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_second_approver": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_notify_owner": (
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "enable_workspace_conversation_usage_index": (

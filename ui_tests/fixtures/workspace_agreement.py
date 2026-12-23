@@ -1,8 +1,8 @@
 # workspace_agreement.py
 """Test-arrangement fixture for a group's workspace agreement.
 
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.440
+Implemented in: 1.0.440
 
 It adds the agreement's three routes to the group settings fixture and keeps the page's
 ``agreement`` state in step with them. ``functional_tests/test_workspace_agreement.py`` checks that

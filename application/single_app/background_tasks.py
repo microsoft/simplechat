@@ -80,6 +80,7 @@ from functions_m365_runtime import (
     validate_m365_workflow_execution,
 )
 from functions_m365_workflow_access import load_current_workflow
+from functions_case_records import run_case_record_pass_once
 from functions_workspace_conversation_usage_backfill import run_usage_backfill_once
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
@@ -1190,6 +1191,30 @@ def run_conversation_usage_backfill_loop():
         time.sleep(sleep_seconds)
 
 
+def run_case_record_loop():
+    """Copy to the case records of legal workspaces what the end of a turn missed."""
+    while True:
+        lock_document = None
+        sleep_seconds = 300
+        try:
+            lock_document = acquire_distributed_task_lock('case_record_pass', lease_seconds=900)
+            if lock_document and run_case_record_pass_once():
+                # Leaves room for other work between batches.
+                sleep_seconds = 15
+        except Exception as exc:
+            log_event(
+                '[CASE_RECORD] Error in the background pass.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        finally:
+            if lock_document:
+                release_distributed_task_lock(lock_document)
+
+        time.sleep(sleep_seconds)
+
+
 def start_background_task_threads(app=None):
     """Start all background task loops for the current process."""
     task_specs = [
@@ -1211,6 +1236,7 @@ def start_background_task_threads(app=None):
         ('Key Vault secret reminder background task started.', run_key_vault_secret_reminder_loop),
         ('Case disposition reminder background task started.', run_case_disposition_reminder_loop),
         ('Conversation usage backfill background task started.', run_conversation_usage_backfill_loop),
+        ('Case record background task started.', run_case_record_loop),
     ]
 
     started_threads = []

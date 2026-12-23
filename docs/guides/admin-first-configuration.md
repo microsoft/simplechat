@@ -10,11 +10,6 @@ audience: admin
 
 This guide gives administrators the first-run order for Admin Settings after deployment. It starts with identity-facing and security decisions, then configures models, retrieval, workspaces, and optional capabilities that depend on those foundations.
 
-{% include media.html type="video"
-                      title="Configure SimpleChat for the first time walkthrough"
-                      poster="video-posters/guide-admin-first-configuration.png"
-                      capture="Recording planned. Walk the full journey end to end and explain the decisions an admin makes along the way." %}
-
 ## Why it matters
 
 Some Admin Settings tabs unlock experiences that depend on earlier tabs. Workspace search depends on embeddings and Azure AI Search. Agents depend on a working GPT model. Enhanced citations depend on storage. Role requirements depend on Entra app roles that already exist. Following the order below prevents users from seeing controls that cannot work yet.

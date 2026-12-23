@@ -1,8 +1,8 @@
 # test_v2_workspace_agreement.py
 """
 Browser test for a group's workspace agreement.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.440
+Implemented in: 1.0.440
 
 This test ensures that a member sees the agreement in place of the group's content and accepts
 exactly the version shown; that a text changed meanwhile is read again before it can be accepted; that

@@ -2,8 +2,8 @@
 # test_workspace_agreement.py
 """
 Functional test for workspace agreements.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.440
+Implemented in: 1.0.440
 
 This test ensures that a member can't read, add to or chat with a group's documents before accepting
 its agreement; that a new text is a new version everyone accepts again; that an acceptance names the

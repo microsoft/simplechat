@@ -147,6 +147,7 @@ ACTIVITY_SUMMARIES = {
     "conversation_list_exported": "Exported the list of conversations",
     "legal_hold_placed": "Placed a legal hold on the group",
     "legal_hold_released": "Released the legal hold on the group",
+    "held_item_deleted": "Deleted an item on legal hold",
     "legal_workspace_created": "Created the group as a legal workspace",
     # Not which fields: a related case can be one the reader is not a member of.
     "case_details_changed": "Changed the case details",
@@ -155,7 +156,7 @@ ACTIVITY_SUMMARIES = {
 # Outside the workspace's own people, only an administrator can do these.
 ADMINISTRATOR_ACTIVITY_TYPES = (
     "group_status_change", "conversation_list_viewed", "conversation_list_exported", "legal_hold_placed",
-    "legal_hold_released",
+    "legal_hold_released", "held_item_deleted",
 )
 ACTIVITY_TYPES = (*ACTIVITY_SUMMARIES, "token_usage", "group_status_change", "file_sync")
 
