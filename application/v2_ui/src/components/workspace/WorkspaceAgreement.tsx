@@ -125,7 +125,7 @@ export function WorkspaceAgreementPage({ groupId, ownerName, onAccepted, onBack 
                 </GlassButton>
                 {onBack ? <GlassButton variant="ghost" size="sm" className="w-full justify-center" disabled={busy} onClick={onBack}>Not now</GlassButton> : null}
                 <p className="text-xs text-text-3">
-                    {current.ask_on.includes('open') ? 'Members, Settings and Activity stay open. ' : ''}
+                    {current.ask_on.includes('open') ? 'You can open Members without accepting. ' : ''}
                     Questions? Ask the Owner{ownerName ? `, ${ownerName}` : ''}.
                 </p>
             </GlassPanel>
