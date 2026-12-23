@@ -363,6 +363,9 @@ def _build_task_result(result, identity, contract_version):
         # What the task's searches, reads and calls came to (from 1.0.425): its check and the
         # lines under its answer read it.
         envelope["answer_inputs"] = _json_copy(answer_inputs)
+    if result.get("absence_reports"):
+        # What its chat run's check found and left for the task to state.
+        envelope["absence_reports"] = _json_copy(result["absence_reports"])
     if result.get("analysis_consumption"):
         envelope["analysis_consumption"] = _json_copy(result["analysis_consumption"])
     if isinstance(result.get("publication"), Mapping) and result["publication"].get("version") == 1:
@@ -736,6 +739,7 @@ def workflow_result_summary(envelope, reference):
         "task_completeness": _json_copy(envelope.get("task_completeness") or {}),
         # The server's lines about what was checked for the answer (from 1.0.425).
         **({"coverage_note": checked} if checked else {}),
+        **({"absence_reports": _json_copy(envelope["absence_reports"])} if envelope.get("absence_reports") else {}),
         **({"document_selection": _json_copy(envelope["document_selection"])} if envelope.get("document_selection") else {}),
         **({"document_action_choice": _json_copy(envelope["document_action_choice"])} if envelope.get("document_action_choice") else {}),
     }

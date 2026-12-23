@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
-from functions_answer_delivery import final_answer_inputs
+from functions_answer_delivery import absence_reports, final_answer_inputs
 from functions_orchestration_failures import FAILURE_MESSAGES
 from functions_orchestration_result_contracts import ResultRef
 from functions_orchestration_waits import (
@@ -256,8 +256,13 @@ def workflow_chat_result(record, answer):
     # What the run's answer was to read and what each came to (from 1.0.425). Before, the task's
     # check never saw the run's searches (run 27, WF-09).
     answer_inputs = final_answer_inputs(record.get("plan"), record.get("execution_steps"))
+    # The finding its reply leaves out for the task to state.
+    absences = absence_reports([
+        row.get("task_completeness") for row in record.get("execution_steps") or () if isinstance(row, dict)
+    ])
     return {
         **({"answer_inputs": answer_inputs} if answer_inputs else {}),
+        **({"absence_reports": absences} if absences else {}),
         "reply": answer.get("content") or "",
         "model_deployment_name": answer.get("model_deployment_name") or "",
         "provider": answer.get("model_provider") or "",

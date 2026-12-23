@@ -195,6 +195,37 @@ def test_an_argument_refusal_never_corrected_is_a_write_not_done(turn):  # noqa:
     assert actions._mark_corrected_calls([record("read", "failed", error_type="http_status")]) == []
 
 
+@pytest.mark.parametrize("function, named", [("call_operation", "operation_id"), ("call_tool", "tool_name")])
+def test_a_refused_write_through_a_generic_function_is_corrected_by_its_own_operation_only(turn, function, named):  # noqa: F811
+    actions = importlib.import_module("functions_orchestration_actions")
+
+    def call(operation, outcome="returned", **typed):
+        arguments = {**({named: operation} if operation else {}), **typed.pop("given", {})}
+        return record(function, outcome, arguments=arguments, **typed)
+
+    def refused(operation="updateRow"):
+        return call(operation, "failed", can_write=True, refused=True, error_type="http_status", status_code=400)
+
+    # A read of something else, answered "not there" or with data, did not do the refused write.
+    for later in (call("getRow", "not_found"), call("getRow"), call("createRow", can_write=True), call(None)):
+        write = refused()
+        assert actions._mark_corrected_calls([write, later]) == [write] and "corrected" not in write
+    corrected = call("updateRow", can_write=True, given={"code": "A1"})
+    assert actions._mark_corrected_calls([refused(), corrected]) == []
+    # A call that does not say what it ran is made good by the same call alone.
+    unnamed = refused(None)
+    assert actions._mark_corrected_calls([unnamed, call(None, given={"code": "A1"})]) == [unnamed]
+    assert actions._mark_corrected_calls([refused(None), call(None)]) == []
+
+
+def test_not_there_makes_good_only_the_same_request(turn):  # noqa: F811
+    outcomes_of = importlib.import_module("functions_call_outcomes")
+    failed = record("getRow", "failed", error_type="http_status", status_code=400, refused=True, arguments={"id": 1})
+    assert outcomes_of.made_good([failed, record("getRow", "not_found", arguments={"id": 1})], 0)
+    assert not outcomes_of.made_good([failed, record("getRow", "not_found", arguments={"id": 2})], 0)
+    assert outcomes_of.made_good([failed, record("getRow", arguments={"id": 2})], 0), "a corrected request"
+
+
 def test_microsoft_365_writes_follow_the_rule_and_approval_cards_stay_out_of_it(turn):  # noqa: F811
     actions = importlib.import_module("functions_orchestration_actions")
     m365 = importlib.import_module("functions_orchestration_m365")

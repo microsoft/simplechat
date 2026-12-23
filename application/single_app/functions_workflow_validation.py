@@ -7,8 +7,8 @@ from collections.abc import Mapping
 from jsonschema import Draft202012Validator
 
 from functions_call_outcomes import (
-    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, answer_input, call_request_record, is_refused_result,
-    made_good, request_coverage, result_object, returned_count,
+    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, answer_input, call_request_record, called_operation,
+    is_refused_result, made_good, request_coverage, result_object, returned_count,
 )
 from functions_workflow_definitions import normalize_workflow_output_contract, workflow_output_kind_matches
 
@@ -142,7 +142,7 @@ def failed_workflow_tool_citation_count(citations):
     Each citation's ``outcome`` is its invocation record's, set by the one rule of every route
     (``functions_call_outcomes.call_outcome``); one saved without it is read by ``success``. A failed call is made good by a later call that
     succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.329): the
-    same function with the same arguments, or the same function at all when the failed call was
+    same function with the same arguments, or the same operation when the failed call was
     refused for what it asked. Before, only the same arguments made it good, so an agent that
     corrected a refused query would have left its task failed. Calls with the same function and
     arguments count once.
@@ -175,8 +175,10 @@ def failed_workflow_tool_citation_count(citations):
             anonymous_failures += failed_call
             continue
         result = item.get("function_result")
+        called = called_operation(function_name, result_object(item.get("function_arguments")))
         records.append({
             "function": (plugin_name, function_name, tool_name), "arguments": arguments_key,
+            "called": called and (plugin_name, tool_name, *called),
             "outcome": outcome,
             "refused": failed_call and is_refused_result(result),
             "error_type": result_object(result).get("error_type") if failed_call else None,

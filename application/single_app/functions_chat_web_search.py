@@ -817,6 +817,7 @@ def perform_web_search(
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
         provider_code=None, provider_run_status=None, provider_incomplete_reason=None,
         provider_run_read=None, cause_types=None, provider_retry_after_seconds=None, gave_up=None,
+        linked_source_count=0,
     ):
         # The provider run's status and incomplete reason, whether a run was read, and the
         # type names along the error's cause chain (from 1.0.89; run 18: OWEB-02). Closed
@@ -891,8 +892,9 @@ def perform_web_search(
         run['request_coverage'] = search_request_record(
             {**run, 'provider_signal': provider_signal_of_run(run)},
             web_search_query_text or user_message,
-            # A source counts whether the provider listed it or its message links to it.
-            count=max(run['raw_citation_count'], run['new_seed_url_count']) if success else None,
+            # A source counts whether the provider listed it or its message links to it, and
+            # whether or not an earlier search of this turn named it too.
+            count=max(run['raw_citation_count'], linked_source_count) if success else None,
         )
         web_search_runs_list.append(run)
 
@@ -1202,6 +1204,9 @@ def perform_web_search(
         'completed',
         result_message_length=len(result.message or ''),
         raw_citation_count=len(citations),
+        linked_source_count=len({
+            url for url, _reason in (normalize_review_url(link['url']) for link in web_citations) if url
+        }),
     )
 
     return True  # Search succeeded

@@ -34,7 +34,7 @@ SEARCHED, QUERIED = CASES["searched_nothing"], CASES["queried_nothing"]
 BUSY = "The web search service is busy right now."
 
 
-def _child(outcomes, outcome, **options):
+def _child(outcomes, outcome, *, report=None, **options):
     """The saved chat run of the task: one web search, then the answer."""
     record = outcomes.request_record(
         outcome, label="Web search", capability_id="web_search", request={"query": SEARCHED["query"]}, **options,
@@ -54,7 +54,7 @@ def _child(outcomes, outcome, **options):
         "execution_steps": [
             {"step_id": "search", "status": "failed" if failed else "completed",
              "request_coverage": outcomes.request_coverage([record])},
-            {"step_id": "answer", "status": "completed"},
+            {"step_id": "answer", "status": "completed", **({"task_completeness": report} if report else {})},
         ],
     }
 
@@ -66,7 +66,7 @@ def task_of(initialized_application, monkeypatch):  # noqa: F811
     chat = importlib.import_module("functions_workflow_chat_execution")
     monkeypatch.setattr(runner, "_raise_if_workflow_run_cancelled", lambda *args: None)
 
-    def check(case, result, *, earlier=(), references=(), consumed=(), person_only=()):
+    def check(case, result, *, earlier=(), references=(), consumed=(), person_only=(), task_fields=None, settings=None):
         model = Model(
             labels={unit: tuple(label) for unit, label in case["labels"].items()}, items=case["items"],
             verdicts=case["verdicts"],
@@ -88,12 +88,12 @@ def task_of(initialized_application, monkeypatch):  # noqa: F811
             "id": "wf", "user_id": "owner", "definition_version": 2, "task_prompt": case["request"],
             "workflow_reference_sources": list(references),
         }
-        task = {"id": "task", "name": "Updates", "type": "instructions", "instructions": case["request"]}
+        task = {"id": "task", "name": "Updates", "type": "instructions", "instructions": case["request"], **(task_fields or {})}
         envelope = results.build_workflow_task_result(result, workflow=workflow, run_id="run", task=task)
         envelope["consumed_inputs"] = list(consumed)
         result, envelope = runner._check_workflow_completeness(
             result, envelope, workflow=workflow, task=task, run_id="run", durable=None, unit_key="task",
-            settings={"workflow_completeness_max_corrections": 0}, earlier_tasks=earlier,
+            settings={"workflow_completeness_max_corrections": 0, **(settings or {})}, earlier_tasks=earlier,
         )
         summary = results.workflow_result_summary(envelope, {"sha256": "a" * 64, "size_bytes": 1})
         reply = runner._merge_workflow_task_execution_results([{
@@ -151,6 +151,30 @@ def test_wf09_a_task_whose_search_was_not_made_is_delivered_with_the_finding(tas
     assert "Task failed" not in reply and envelope["outputs"]["text"]["value"] == SEARCHED["answer"]
 
 
+def _childs_report(task_of):
+    """What the child run's own check saved of an absence that nothing was checked for."""
+    envelope, _reply = task_of.check(SEARCHED, task_of.child("failed", code="provider_timeout"))
+    return envelope["task_completeness"]
+
+
+@pytest.mark.parametrize("given", [
+    {}, {"settings": {"enable_workflow_completeness_check": False}}, {"task_fields": {"file_output": {"format": "docx"}}},
+    {"references": [{"title": "Site log", "text": "columns: id, opened_on"}]},
+    {"earlier": [{"task": {"id": "first", "name": "Read"}, "completed": True}], "consumed": [{"task_id": "first"}]},
+], ids=["its own check states it", "its check is off", "written for a file", "a reference source", "an earlier task"])
+def test_the_finding_a_chat_run_left_to_its_task_is_said_once(task_of, given):
+    """The run's reply leaves it out, so the task says it whether or not its own check does."""
+    child = task_of.child("failed", code="provider_timeout", report=_childs_report(task_of))
+    envelope, reply = task_of.check(SEARCHED, child, **given)
+    assert reply.count("no search, read or call made for this answer completed") == 1
+    assert envelope["outputs"]["text"]["value"] == SEARCHED["answer"]
+
+
+def test_a_chat_run_that_found_nothing_leaves_nothing_to_its_task(task_of):
+    child = task_of.child("not_found", count=0, report={"status": "complete", "requirements": []})
+    assert "absence_reports" not in child
+
+
 EARLIER = [{"task": {"id": "first", "name": "Read"}, "completed": True}]
 
 
@@ -182,6 +206,8 @@ TASK_ONLY = ("submitted_task_context", "tool:0", "tool:1")
 
 @pytest.mark.parametrize("read, chat, task", [
     (False, CHAT_ONLY, TASK_ONLY),
+    # A run the plan started: its result, when the answer has it, is an input of its own.
+    (False, ("started_workflows",), TASK_ONLY),
     (True, (*CHAT_ONLY, "existing_workflows"), (*TASK_ONLY, "reference:0")),
     (True, ("native_audit_contract",), ("hybrid_citations:0",)),
     (True, ("a_kind_added_later",), ("a_kind_added_later:0",)),
@@ -243,6 +269,13 @@ def test_a_failed_call_the_service_answered_later_is_made_good(task_of):
     assert count([failed, {**call, "success": True, "outcome": "not_found"}]) == 0
     assert count([{**call, "success": True, "outcome": "failed"}]) == 1, "the outcome decides"
     assert count([{**call, "success": False}]) == 1, "a record saved before the outcome field"
+    # One function runs every operation of an action: a refused one is corrected by itself only.
+    generic = {"plugin_name": "Reports", "function_name": "call_operation"}
+    refused = {**generic, "function_arguments": {"operation_id": "updateRow"}, "success": False, "outcome": "failed",
+               "function_result": {"error_type": "http_status", "status_code": 400}}
+    for operation, left in (("getRow", 1), ("updateRow", 0)):
+        assert count([refused, {**generic, "function_arguments": {"operation_id": operation, "code": "A1"},
+                                "success": True, "outcome": "returned"}]) == left
 
 
 def test_the_pages_a_task_names_are_stated_page_by_page(task_of):

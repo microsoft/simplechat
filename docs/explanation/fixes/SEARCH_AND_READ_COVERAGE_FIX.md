@@ -77,9 +77,17 @@ and a test walks the registry, so a new gather capability must be placed.
 | Workflow results | Reads the saved result of a run the plan names, and its own note says what was read |
 | Run a workflow | The workflow's reply carries its own lines |
 
-A failed call is made good by a later call that the service answered, with data or with "not there",
-when it was the same function with the same arguments. Every route uses this one rule
-(`made_good`); before, only a workflow task counted "not there".
+Every route uses one rule for a failed call that a later one made good (`made_good`):
+
+- The same function called again with the same arguments, and answered with data or with "not
+  there". Before, only a workflow task counted "not there".
+- For a call refused for what it asked, which did nothing, a later call of the same operation that
+  returned: the corrected request. "Not there" does not count here.
+
+The operation is the function. OpenAPI's `call_operation` and MCP's `call_tool` run any operation of
+their action, so for them it is also the operation or tool the call names (`called_operation`), as
+it was written. Before, a refused write through one of them was made good by any later call through
+it, also a read of something else, and the step completed with the write not done.
 
 ### What a model reads
 
@@ -97,7 +105,23 @@ digest, the capability and the provider's signal are left out, because they are 
 
 The bounds are 20 records for each step as saved and 10 for a reader, those that did not come back
 first. One request holds at most 12 fields, 300 characters for a value and 600 for the whole request,
-with field names. Before the review of this change there was no bound on the whole request.
+with field names.
+
+### What the server reads as a source's content
+
+The record is the server's own: a query, a link, the time a search was made. None of it is something
+a source said. Code that looks through a step's value without knowing its fields reads the value
+without the record, through one function (`source_value`):
+
+| Reader | What it would have taken from the record |
+|---|---|
+| The check of an email's or invite's fields | The time of a search as an invite's time, or a searched address as a recipient |
+| The fingerprint of an operation | A changed record as a changed operation |
+| The content of an item that was not made, given in the reply | The query, as prepared content |
+| A file made from a step's structured result | The record, as data |
+| A statement's citations, and whether the inputs hold citations to copy | A query, as a citation |
+
+So when a search answers in prose, the person is still asked for the time of the invite.
 
 ### The absence rule
 
@@ -120,13 +144,14 @@ for a workflow's task. `ANSWER_EVIDENCE_READ` lists each kind of evidence beside
 
 | Kind | Counts as read | Why |
 |---|---|---|
-| Saved workflows the answer states or started, a native document inspection | Yes | Content read for this answer |
+| Saved workflows the answer states, a native document inspection | Yes | Content read for this answer |
 | Cited passages and pages, reference sources, analyses, saved results | Yes | Content read for this answer |
 | Earlier tasks | Only when this task was given their result | A task that was given nothing read nothing |
 | Tool calls | No | Each states what it came to in its own record |
 | The request, with any pasted text | No | Every answer has it, and it is what is asked |
 | Conversation history, saved memory | No | Most answers have them, so the rule would rarely apply |
 | The clock, what could not be read, images to place, proposed workflows | No | The server's own facts |
+| Workflows the plan started | No | What became of each run, given whether or not its result is in the answer. A result that is in it is an input of its own |
 | A kind that is not listed | Yes | Nothing new is taken as unchecked |
 
 ### What the reply says
@@ -135,13 +160,14 @@ The server writes the lines under the answer, with no model:
 
 ```text
 What was checked for this answer:
-- Searched: nothing returned. Web search "new notices". The source did not say how current its data is.
 - Not checked. Web search "older notices". The web search service is busy right now.
+- Searched: nothing returned. Web search "new notices". The source did not say how current its data is.
 - Linked page "https://example.test/notice". The source states the date 2026-12-20.
 - Web search (news) "storm notices". The search service answered without naming a source.
 ```
 
-At most eight lines are written, and the last one counts the rest. A request that returned data
+What was not checked comes first, then what returned nothing. At most eight lines are written, and
+the last one counts the rest. A request that returned data
 and states no date adds no line.
 
 | Before | After |
@@ -166,6 +192,10 @@ check was given the tool calls alone, so it never saw that run's searches.
   to them, with the same `answer_reads`.
 - The lines are written with the task's other notes in the workflow's reply. The chat run of a task
   leaves them out, and leaves out the finding's note, so the reply says each once.
+- The chat run hands its finding to the task (`absence_reports`). The task states it when its own
+  check does not: when that check is off, when the task's content is written for a file, or when the
+  task was given something else to read. When the task's check rewrote the answer, the finding was
+  about the earlier text and is dropped.
 - A task's report names the gaps its answer states (`gap_kinds`), as a chat's does with Gather
   Again on. No setting is added, and nothing gathers again in a workflow because of it.
 - A task's failed calls are counted from each call's recorded outcome.
@@ -205,6 +235,10 @@ search in a chat, the same in the chat run of a workflow's task, and a search re
 `test_workflow_request_coverage.py` puts the same two cases through a workflow task: its chat run's
 result, its saved result, its check and the reply.
 
+`test_request_coverage_is_not_source_content.py` runs the real check of an invite's and an email's
+fields on a search answered in prose, with its record and without: both ask the person, and neither
+accepts the search's own time or query.
+
 ## Limits
 
 - **The rule is about the answer, not about each statement**, and it is wrong in both directions
@@ -214,6 +248,10 @@ result, its saved result, its check and the reply.
   to write it again, up to the check's limit of corrections. In both cases the answer is delivered
   and the lines under it say which search did not complete. The two tests named
   `test_limit_...` hold this limit.
+- **An answer with nothing to read has no finding and no line.** When no search was offered, the plan
+  has no search step, so "No updates were found." is not a finding: there is no record to read.
+- An operation is known by the name the call gives. A refused call corrected under another spelling
+  of the same operation is still counted as not done.
 - A chat run's other notes are still part of the reply its workflow task receives.
 - An agent step's record counts every tool call. One that only read the clock counts as returned,
   so the absence rule does not apply to that step.

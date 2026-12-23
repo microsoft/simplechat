@@ -133,6 +133,9 @@ def test_a_date_is_the_sources_own_or_the_time_it_was_read():
         assert outcomes.as_of(stated=[value]) == {"value": None, "basis": "unknown"}, value
     assert outcomes.as_of(stated=["2026-12-20T08:00:00+02:00", "2026-12-20T07:00:00Z"])["value"].startswith(
         "2026-12-20T07:00:00"), "ordered by the moment, not by the text"
+    # Two zones: the days a line prints are never from the later to the earlier.
+    current = outcomes.as_of(stated=["2026-12-20T23:30:00-05:00", "2026-12-21T01:00:00+00:00"])
+    assert "from 2026-12-20 to 2026-12-21" in outcomes.coverage_lines([_search("returned", current=current)])[0]
 
 
 def test_a_count_is_known_only_for_a_result_that_is_a_list():
@@ -302,6 +305,14 @@ def test_the_lines_say_each_request_once_with_its_reason_or_date():
         for index in range(20)
     ])
     assert len(many) == outcomes.MAX_COVERAGE_LINES and many[-1] == "And 13 more."
+    # What was not checked is never among the lines left out.
+    dated = [outcomes.request_record(
+        "returned", label="Linked page", request={"url": f"https://example.test/{index}"},
+        current=outcomes.as_of(stated=["2026-12-20"]),
+    ) for index in range(20)]
+    cut = outcomes.coverage_lines([*dated, _search("not_found", count=0), _search("not_asked", code="search_disabled")])
+    assert cut[0].startswith("Not checked. ") and cut[1].startswith("Searched: nothing returned. ")
+    assert cut[-1] == "And 15 more."
 
 
 def test_a_request_is_written_as_plain_text():
@@ -338,9 +349,9 @@ def test_a_classic_reply_states_a_search_that_failed_apart_from_one_that_found_n
     text = searches.note_web_searches("The answer.", [empty, failed, off])
     assert text == (
         "The answer.\n\nWhat was checked for this answer:\n"
-        '- Searched: nothing returned. Web search "a query". The source did not say how current its data is.\n'
         f'- Not checked. Web search "b query". {BUSY}\n'
-        '- Not checked. Web search "c query". Web search is turned off.'
+        '- Not checked. Web search "c query". Web search is turned off.\n'
+        '- Searched: nothing returned. Web search "a query". The source did not say how current its data is.'
     )
     assert searches.note_web_searches(text, [empty, failed, off]) == text, "said once"
 
@@ -448,6 +459,24 @@ def test_a_foundry_search_step_agrees_with_what_the_answer_is_given(  # noqa: F8
     (record,) = result["request_coverage"]["requests"]
     assert (record["outcome"], record["returned_count"], record.get("no_source")) == (outcome, count, no_source)
     assert result["summary"] == summary
+
+
+def test_a_second_search_that_names_the_same_source_did_name_one(capture_runtime, monkeypatch):  # noqa: F811
+    """The turn lists each source once, so a repeated link adds none to its list."""
+    _foundry_replies(capture_runtime, monkeypatch, "Read [Source](https://example.com/source).")
+    runs, citations = [], []
+    for query in ("first question", "second question"):
+        assert capture_runtime.modules.web.perform_web_search(
+            settings=capture_runtime.settings, conversation_id="conversation-1", user_id="owner",
+            user_message=query, user_message_id="message-1", chat_type="personal", document_scope="all",
+            active_group_id=None, active_public_workspace_id=None, web_search_query_text=query,
+            system_messages_for_augmentation=[], agent_citations_list=[],
+            web_search_citations_list=citations, web_search_runs_list=runs,
+        )
+    assert len(citations) == 1 and runs[1]["new_seed_url_count"] == 0
+    for run in runs:
+        (record,) = [run["request_coverage"]]
+        assert (record["outcome"], record["returned_count"], record.get("no_source")) == ("returned", 1, None)
 
 
 def test_deep_research_states_its_searches_and_its_pages(research):  # noqa: F811
@@ -618,8 +647,19 @@ def test_a_run_whose_search_returned_nothing_delivers_the_answer_and_says_it_sea
     told = {stage for stage, content in asked if "request_coverage" in content}
     assert told == {"orchestration_compose", "completeness_claim_evidence"}, told
     for _stage, content in asked:
-        assert "request_sha256" not in content and "outcome-coverage" not in content
-        assert '"capability_id": "web_search"' not in content
+        assert "request_sha256" not in content
+        if "request_coverage" in content:
+            given, _end = json.JSONDecoder().raw_decode(content.split('"request_coverage":', 1)[1].lstrip())
+            assert given == outcomes.coverage_for_reader(outcomes.request_coverage([_search("not_found", count=0)]))
+
+
+def test_a_query_written_as_a_citation_marker_is_not_a_citation_to_copy(runtime):  # noqa: F811
+    marker = "(Source: Plan.pdf, Location: Page 2) [#doc_2]"
+    record = outcomes.request_record("returned", label="Web search", request={"query": marker}, count=1)
+    searched = {"notes": ["Nothing cited."], "request_coverage": outcomes.request_coverage([record])}
+    holds = runtime.composition._carries_citation_values
+    assert not holds({"look": {"value": searched, "document_citations": []}})
+    assert holds({"look": {"value": {**searched, "notes": [marker]}, "document_citations": []}})
 
 
 def test_a_run_whose_optional_search_failed_delivers_the_answer_with_the_finding(runtime, monkeypatch):  # noqa: F811

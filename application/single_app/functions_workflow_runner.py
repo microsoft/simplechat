@@ -7756,6 +7756,9 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     report = public_completeness_report(state)
     delivered = mark_delivered(state, report)
     if (state['status'] == 'complete' or delivered) and not immutable:
+        if corrected != candidate:
+            # Its chat run's finding was about the text this one replaces, which was checked here.
+            result.pop('absence_reports', None)
         result['reply'] = corrected
         result['authoritative_result'] = {
             'kind': output_kind, 'value': corrected if output_kind == 'text' else json.loads(corrected),

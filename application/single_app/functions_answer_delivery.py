@@ -86,8 +86,8 @@ def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
 def without_absence_notes(reports):
     """``reports`` without the line of an absence nothing was checked for (from 1.0.425).
 
-    For the chat run of a saved workflow's task, whose whole reply is the task's output: the task's
-    own check states the finding, once, below the workflow's reply.
+    For the chat run of a saved workflow's task, whose whole reply is the task's output: the task
+    states the finding, once, below the workflow's reply (``absence_reports``).
     """
     kept = []
     for report in reports or ():
@@ -104,6 +104,26 @@ def without_absence_notes(reports):
                 requirements.append(item)
             report = {**report, 'requirements': requirements}
         kept.append(report)
+    return kept
+
+
+def absence_reports(reports):
+    """What ``without_absence_notes`` leaves out of delivered answers: reports holding only that line.
+
+    The task a chat run was made for states them unless its own check states the finding: that
+    check may be turned off, is not made of content written for a file, and counts what the task
+    was given beside its chat run (``functions_workflow_answer_check.task_answer_note``).
+    """
+    kept = []
+    for report in reports or ():
+        if not isinstance(report, dict) or report.get('delivered_with_gaps') is not True:
+            continue
+        requirements = [
+            {**{name: value for name, value in item.items() if name != 'differences'}, 'shown': item['absence_shown']}
+            for item in report.get('requirements') or () if isinstance(item, dict) and item.get('absence_shown')
+        ]
+        if requirements:
+            kept.append({'status': report.get('status'), 'delivered_with_gaps': True, 'requirements': requirements})
     return kept
 
 

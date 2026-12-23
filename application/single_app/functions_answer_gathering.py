@@ -26,6 +26,7 @@ of any kind. It is not used here.
 
 import json
 
+from functions_call_outcomes import source_value
 from functions_claim_check import ABSENCE_NOT_CHECKED_FIELDS, MAX_EVIDENCE_CALLS, ask_by_groups
 from functions_orchestration_result_contracts import ResultContractError
 
@@ -108,10 +109,11 @@ def gather_response_format(names):
 
 
 def _texts(value):
-    """Every text a JSON value holds, its keys included."""
+    """Every text a JSON value holds, its keys included, without the server's record of a search."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, dict):
+        value = source_value(value)
         for key, item in value.items():
             yield str(key)
             yield from _texts(item)

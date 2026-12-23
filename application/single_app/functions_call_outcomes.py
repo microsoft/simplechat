@@ -176,24 +176,53 @@ def is_refused_result(value):
     )
 
 
+# The functions that run any operation of their action, by the argument that names it: the OpenAPI
+# plugin's ``call_operation`` and the MCP plugin's ``call_tool``.
+_OPERATION_ARGUMENTS = {'call_operation': 'operation_id', 'call_tool': 'tool_name'}
+
+
+def called_operation(function, arguments):
+    """What a call ran: its function, with the operation it names when it can run any (from 1.0.425).
+
+    ``None`` when the function can run any operation and the arguments do not say which. The name
+    is compared as it was given.
+    """
+    named = _OPERATION_ARGUMENTS.get(function) if isinstance(function, str) else None
+    if named is None:
+        return (function,)
+    operation = arguments.get(named) if isinstance(arguments, dict) else None
+    return (function, operation.strip()) if isinstance(operation, str) and operation.strip() else None
+
+
 def made_good(records, position):
     """Whether a later call made good the failed call at ``position`` (from 1.0.329).
 
     ``records`` are a route's calls in order, each with ``function``, ``outcome`` and
     ``arguments``, and for a failed call ``refused`` and ``error_type``. A failed call is made
-    good by a later call that the service answered, with data or with "not there" (from 1.0.425),
-    and that was the same function with the same arguments or,
-    when the failed call was refused for what it asked and so did nothing, the same function at
-    all: that is the corrected request. A call whose answer was lost is never made good, because
-    it may have been carried out. The action step, an agent step and a saved workflow's task all
-    read this.
+    good by the same call made again and answered, with data or with "not there" (from 1.0.425).
+    When it was refused for what it asked and so did nothing, it is also made good by a later call
+    of the same operation that returned: that is the corrected request. The operation is the
+    function, or for one that runs any operation of its action the one it was told to run
+    (``called_operation``; from 1.0.425). Before, a refused write was made good by any later call
+    through the same function. A record whose ``arguments`` are not an object states ``called``
+    itself. A call whose answer was lost is never made good, because it may have been carried
+    out. The action step, an agent step and a saved workflow's task all read this.
     """
+    def called(call):
+        return call['called'] if 'called' in call else called_operation(call.get('function'), call.get('arguments'))
+
     record = records[position]
     if record.get('outcome') != CALL_FAILED or record.get('error_type') == OUTCOME_UNKNOWN_ERROR_TYPE:
         return False
+    operation = called(record) if record.get('refused') else None
     return any(
-        later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND) and later.get('function') == record.get('function')
-        and (record.get('refused') or later.get('arguments') == record.get('arguments'))
+        (
+            later.get('outcome') in (CALL_RETURNED, CALL_NOT_FOUND)
+            and later.get('function') == record.get('function')
+            and later.get('arguments') == record.get('arguments')
+        ) or (
+            operation is not None and later.get('outcome') == CALL_RETURNED and called(later) == operation
+        )
         for later in records[position + 1:]
     )
 
@@ -315,10 +344,13 @@ def as_of(*, stated=(), retrieved_at=None):
     """How current a result is: the dates its source states, else when it was read, else unknown.
 
     ``stated`` are dates typed fields of the source gave, never one read from a page's text. With
-    several, ``value`` is the latest and ``earliest`` the first. A value that is not a date or a
-    date-time is no date.
+    several, ``value`` is the latest and ``earliest`` the first, by the day each is written with,
+    which is what a line prints, and then by the moment. A value that is not a date or a date-time
+    is no date.
     """
-    dates = sorted({value for value in map(stated_date, stated or ()) if value}, key=_moment)
+    dates = sorted(
+        {value for value in map(stated_date, stated or ()) if value}, key=lambda value: (value[:10], _moment(value)),
+    )
     if dates:
         return {
             'value': dates[-1], 'basis': AS_OF_SOURCE_STATED,
@@ -456,6 +488,19 @@ def value_for_reader(value):
     return {**value, 'request_coverage': coverage_for_reader(value['request_coverage'])}
 
 
+def source_value(value):
+    """A step's value as the server reads it for what a source holds: without the record beside it.
+
+    The record is the server's own: the query as sent, the link asked for, the time a search was
+    made. None of it is something a source said. Whatever walks a value without knowing its fields
+    reads this, so the record is never taken for a recipient, a time or a citation.
+    """
+    record = value.get('request_coverage') if isinstance(value, dict) else None
+    if not isinstance(record, dict) or not isinstance(record.get('requests'), list):
+        return value
+    return {name: item for name, item in value.items() if name != 'request_coverage'}
+
+
 def call_request_record(call, *, label, capability_id=None):
     """The record of one function call an action or an agent made, from its typed outcome.
 
@@ -497,7 +542,7 @@ def answer_input(name, coverage):
 # not listed counts as read, so nothing new is ever taken as unchecked.
 ANSWER_EVIDENCE_READ = {
     # Content read for this answer.
-    'existing_workflows': True, 'started_workflows': True, 'native_audit_contract': True,
+    'existing_workflows': True, 'native_audit_contract': True,
     'hybrid_citations': True, 'web_search_citations': True, 'workflow_reference_sources': True,
     'reference': True, 'analysis': True, 'saved': True,
     'earlier_tasks': True,  # A workflow task's own inputs, only when the task was given one.
@@ -509,6 +554,9 @@ ANSWER_EVIDENCE_READ = {
     'conversation_history': False, 'saved_memory': False,
     # The server's own facts: the clock, what could not be read, and what the run itself makes.
     'turn_context': False, 'unavailable_inputs': False, 'images': False, 'proposed_workflows': False,
+    # What became of each saved workflow the plan started, given whether or not its result is in
+    # this answer. A result that is in it is one of the inputs.
+    'started_workflows': False,
 }
 
 
@@ -609,12 +657,17 @@ def coverage_lines(records):
 
     One for each read that returned nothing, was not made or failed, and one for each source that
     states how current it is. A failed call made good, and a call not known to have only read, have
-    none. The same request is said once.
+    none. The same request is said once. What was not checked comes first, then what returned
+    nothing, so neither is among the lines left out when there are many.
     """
     lines = []
-    for record in records or ():
-        if not isinstance(record, dict) or record.get('corrected') or record.get('reads_only') is False:
-            continue
+    stated = [
+        record for record in records or ()
+        if isinstance(record, dict) and not record.get('corrected') and record.get('reads_only') is not False
+    ]
+    for record in sorted(stated, key=lambda record: (
+        0 if record.get('outcome') in UNCHECKED_OUTCOMES else 1 if record.get('outcome') == CALL_NOT_FOUND else 2
+    )):
         outcome, current = record.get('outcome'), record.get('as_of')
         current = current if isinstance(current, dict) else {}
         dated = ''

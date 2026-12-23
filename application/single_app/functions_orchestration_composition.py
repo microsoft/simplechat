@@ -48,7 +48,7 @@ from functions_answer_gathering import (
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_call_outcomes import (
-    COVERAGE_NOT_RECORDED, answer_input, answer_inputs, answer_reads, value_for_reader,
+    COVERAGE_NOT_RECORDED, answer_input, answer_inputs, answer_reads, source_value, value_for_reader,
 )
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
 from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE, answer_findings
@@ -1593,7 +1593,10 @@ def _input_document_citations(context, reference):
 def _carries_citation_values(inputs):
     """Whether any named input holds a citation value the answer must copy verbatim."""
     try:
-        serialized = json.dumps(inputs, ensure_ascii=False, default=str)
+        serialized = json.dumps(
+            {name: {**entry, 'value': source_value(entry.get('value'))} for name, entry in inputs.items()},
+            ensure_ascii=False, default=str,
+        )
     except (TypeError, ValueError):
         return False
     return _CITATION_VALUE_RE.search(serialized) is not None
@@ -1633,7 +1636,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         candidate = read_complete_input(readers[reference.output_name])
         evidence = {
             name: {'kind': reader.result_kind, 'completeness': reader.completeness.to_dict(),
-                   'value': read_complete_input(reader)}
+                   'value': value_for_reader(read_complete_input(reader))}
             for name, reader in readers.items() if name != reference.output_name
         }
         legacy_evidence = dict(evidence)

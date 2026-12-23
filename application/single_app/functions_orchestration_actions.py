@@ -201,9 +201,9 @@ def _call_record(invocation, outcome, manifest, plugins=()):
 def _mark_corrected_calls(records):
     """Mark each failed call that a later call made good, and return the writes left not done.
 
-    A call is made good by a later call that returned and was the same function with the same
-    arguments or, when the failed call was refused for what it asked and so did nothing, the
-    same function at all: that is the corrected request (from 1.0.259). A call whose answer was
+    The rule is ``functions_call_outcomes.made_good``: the same call made again and answered or,
+    when the failed call was refused for what it asked and so did nothing, a later call of the
+    same operation that returned, the corrected request (from 1.0.259). A call whose answer was
     lost is never made good, because it may have been carried out.
     """
     left = []
