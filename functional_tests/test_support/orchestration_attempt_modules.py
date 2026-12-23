@@ -24,11 +24,21 @@ MODULE_NAMES = (
 
 
 class AttemptModules:
-    """Reads a name from the first module that has it, and replaces it in every one that does."""
+    """Reads a name from the first module that has it, and replaces it in every one that does.
+
+    A name none of them has can be set too, on the route module alone, as before 1.0.426. pytest
+    gets that far only with ``raising=False``: without it, a missing name fails the test. Such a
+    patch changes nothing the three modules call, so
+    ``test_orchestration_attempt_modules_helper.py`` lists each one and fails for a new one.
+    """
 
     def __init__(self, modules):
         object.__setattr__(self, "_modules", tuple(modules))
         object.__setattr__(self, "_holders", {})
+
+    def holds(self, name):
+        """Whether one of the modules has this name now."""
+        return any(name in vars(module) for module in self._modules)
 
     def _holding(self, name):
         holders = self._holders.get(name)
@@ -43,7 +53,9 @@ class AttemptModules:
         return getattr(self._holding(name)[0], name)
 
     def __setattr__(self, name, value):
-        for module in self._holding(name):
+        # A name deleted for a test is put back where it was.
+        known = name in self._holders or self.holds(name)
+        for module in self._holding(name) if known else self._modules[:1]:
             setattr(module, name, value)
 
     def __delattr__(self, name):
