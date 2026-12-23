@@ -5,7 +5,7 @@
 A built-in action type that computes distances, areas, buffers and overlaps in code, so an answer never states a number the
 model worked out from coordinates.
 
-- **Implemented in version:** 1.0.369
+- **Implemented in version:** 1.0.386
 - **Issue:** microsoft/simplechat#2273, part of microsoft/simplechat#2264
 - **Dependencies:** `shapely` 2.2.0 (new) and `pyproj` 3.8.0 (from vector file support). No GDAL.
 - **On by default:** `enable_geospatial_action`. It makes no outbound call.

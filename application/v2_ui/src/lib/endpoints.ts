@@ -18,6 +18,7 @@ import { readPublicWorkspaceSelection, type PublicWorkspaceSelection } from './p
 import type { ExportVisualAsset } from './exportVisuals';
 import type { GeneratedArtifact, GeneratedRunStatus } from './generatedArtifacts';
 import type { PromotionRequestBody } from './generatedArtifactActions';
+import type { WorkspaceSave, WorkspaceSavesResponse } from './workspaceSaves';
 import type { MaskAction, MaskedRange, MaskSelection } from './masking';
 import { randomUuid } from './randomUuid';
 import type {
@@ -1441,13 +1442,27 @@ export interface ArtifactPromotionResponse {
 /**
  * Add a generated chat artifact to a workspace.
  *
- * No `request_id` is sent, deliberately: the route then uses its own `manual` id, which makes a
- * repeated request for the same file, destination and person return the publication that already
+ * No `request_id` is sent, deliberately: the server then picks the id of this person's save, which
+ * makes a repeated request for the same file, destination and person return the publication that already
  * exists instead of creating a second copy. A random id per click would turn every retry into a
  * duplicate.
  */
 export const promoteGeneratedArtifact = (body: PromotionRequestBody) =>
     api.post<ArtifactPromotionResponse>('/api/chat_artifacts/promote', body);
+
+/** Where a conversation's files are saved, and how far each named file got. */
+export const fetchWorkspaceSaves = (conversationId: string, messageIds: string[]) =>
+    api.post<WorkspaceSavesResponse>('/api/chat_artifacts/saves', {
+        conversation_id: conversationId,
+        message_ids: messageIds,
+    });
+
+/** Withdraw the reader's own request that is still waiting for approval. */
+export const cancelWorkspaceSave = (conversationId: string, messageId: string) =>
+    api.post<WorkspaceSave>('/api/chat_artifacts/saves/cancel', {
+        conversation_id: conversationId,
+        message_id: messageId,
+    });
 
 export function fetchGeneratedOutputRun(runId: string, signal?: AbortSignal) {
     return api.get<GeneratedOutputRunResponse>(

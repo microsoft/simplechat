@@ -263,6 +263,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "invalidate_conversation_cache_for_item": Mock(),
             "log_chat_activity": Mock(),
             "record_selected_sources": Mock(),
+            "attach_selected_maps": Mock(),
             "debug_print": Mock(),
             "log_event": self.logs,
             "is_mixed_source_chat_search_enabled": Mock(return_value=False),

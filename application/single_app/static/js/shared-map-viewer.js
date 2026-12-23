@@ -1,8 +1,8 @@
 // shared-map-viewer.js
-// The classic interface's full-page viewer for a conversation's shared map.
+// The classic interface's full-page viewer for a shared map, opened from a conversation or from Documents.
 //
 // The map is read from SimpleChat's shared-map routes, which check that the signed-in person can
-// open the conversation before they reach the map server. Following the map live, the page listens
+// open the conversation or the document before they reach the map server. Following the map live, the page listens
 // to its change events and redraws each new version, outlining what changed for a few seconds. The
 // timeline replays the map at any earlier version, and each phase can be shown or hidden.
 //
@@ -23,6 +23,12 @@ const TIMELINE_DELAY_MILLISECONDS = 250;
 const root = document.getElementById("shared-map-viewer");
 const mapId = root?.dataset.mapId || "";
 const conversationId = root?.dataset.conversationId || "";
+const documentId = root?.dataset.documentId || "";
+const workspace = root?.dataset.workspace || "personal";
+const FROZEN_NOTICES = {
+    deleted: "This map is no longer in the workspace. You see the last version shown here.",
+    unshared: "This map is no longer shared with you. You see the last version shown here.",
+};
 const state = {
     asOfVersion: Number(root?.dataset.asOfVersion) || null,
     snapshot: null,
@@ -60,8 +66,15 @@ function hideAlert() {
     element("shared-map-alert").classList.add("d-none");
 }
 
+/** How the reader reaches the map: through its document, or through a conversation that shows it. */
+function accessQuery() {
+    return new URLSearchParams(documentId
+        ? { document_id: documentId, workspace }
+        : { conversation_id: conversationId });
+}
+
 function snapshotUrl() {
-    const query = new URLSearchParams({ conversation_id: conversationId });
+    const query = accessQuery();
     if (state.asOfVersion) {
         query.set("as_of_version", String(state.asOfVersion));
     }
@@ -69,7 +82,8 @@ function snapshotUrl() {
 }
 
 function eventsUrl(sinceVersion) {
-    const query = new URLSearchParams({ conversation_id: conversationId, since_version: String(Math.max(0, sinceVersion)) });
+    const query = accessQuery();
+    query.set("since_version", String(Math.max(0, sinceVersion)));
     return `/api/shared-maps/${encodeURIComponent(mapId)}/events?${query.toString()}`;
 }
 
@@ -151,6 +165,9 @@ function readSnapshot(raw) {
         asOfVersion: finite(raw.as_of_version) || finite(raw.version) || 1,
         phases,
         features: readFeatures(raw),
+        notice: raw.access?.live === false
+            ? FROZEN_NOTICES[raw.access.frozen_reason] || FROZEN_NOTICES.deleted
+            : raw.archived === true ? "This map was deleted from the workspace, so it can no longer change." : "",
     };
 }
 
@@ -397,9 +414,10 @@ function renderLegendAndList() {
 function renderHeader() {
     const snapshot = state.snapshot;
     element("shared-map-title").textContent = snapshot.title;
-    element("shared-map-subtitle").textContent = state.asOfVersion
-        ? `Version ${snapshot.asOfVersion} of ${snapshot.version} · ${snapshot.summary}`
-        : `Version ${snapshot.version} · ${snapshot.summary}`;
+    const version = state.asOfVersion
+        ? `Version ${snapshot.asOfVersion} of ${snapshot.version}`
+        : `Version ${snapshot.version}`;
+    element("shared-map-subtitle").textContent = snapshot.summary ? `${version} · ${snapshot.summary}` : version;
     element("shared-map-attribution").textContent = snapshot.attribution ? `Azure Maps · ${snapshot.attribution}` : "Azure Maps";
     const timeline = element("shared-map-timeline");
     timeline.max = String(snapshot.version);
@@ -436,7 +454,11 @@ async function loadSnapshot({ highlightSince = null } = {}) {
         state.highlighted = highlightSince === null
             ? new Set()
             : new Set(snapshot.features.filter((feature) => feature.updatedVersion > highlightSince).map((feature) => feature.id));
-        hideAlert();
+        if (snapshot.notice) {
+            showAlert(snapshot.notice);
+        } else {
+            hideAlert();
+        }
         if (!olMap) {
             try {
                 createMap(snapshot);
@@ -464,8 +486,8 @@ let redrawTimer = null;
 function followLive() {
     state.eventSource?.close();
     state.eventSource = null;
-    if (state.asOfVersion || typeof EventSource === "undefined") {
-        setLiveBadge(state.asOfVersion ? "Replay" : "Live updates off", false);
+    if (state.asOfVersion || state.snapshot?.notice || typeof EventSource === "undefined") {
+        setLiveBadge(state.snapshot?.notice ? "No longer updated" : state.asOfVersion ? "Replay" : "Live updates off", false);
         return;
     }
     setLiveBadge("Connecting", false);
@@ -498,7 +520,7 @@ function showVersion(version) {
 }
 
 function start() {
-    if (!root || !MAP_ID_PATTERN.test(mapId) || !conversationId) {
+    if (!root || !MAP_ID_PATTERN.test(mapId) || (!conversationId && !documentId)) {
         showAlert("This map link is not valid.");
         return;
     }

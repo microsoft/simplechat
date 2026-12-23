@@ -143,6 +143,10 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-people-fill',
         'color': 'success'
     },
+    'group_map_listed': {
+        'icon': 'bi-map',
+        'color': 'info'
+    },
     'group_member_added': {
         'icon': 'bi-person-plus',
         'color': 'info'

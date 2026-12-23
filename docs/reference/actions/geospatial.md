@@ -13,7 +13,7 @@ audience: user
 ## What this action does
 
 Computes distances, areas, buffers and overlaps on the ground, and converts coordinates between systems. The numbers come
-from code, not from the model, and each one names its unit and how it was computed. Available from version **1.0.369**.
+from code, not from the model, and each one names its unit and how it was computed. Available from version **1.0.386**.
 
 The work is done inside SimpleChat. Nothing is sent to another service.
 

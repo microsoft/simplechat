@@ -1,8 +1,8 @@
 # test_workspace_geospatial_action_modal.py
 """
 UI test for the Geospatial action in the classic Add Action wizard.
-Version: 1.0.369
-Implemented in: 1.0.369
+Version: 1.0.386
+Implemented in: 1.0.386
 
 This test ensures the wizard shows that there is nothing to configure, asks for no address or sign-in,
 and saves the action's fixed manifest, for a new action and for one that is opened again. It runs the

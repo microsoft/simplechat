@@ -60,6 +60,7 @@ from test_support.document_search_sync import (  # noqa: E402
     load_document_search_sync_definitions,
 )
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
+from test_support.workspace_artifacts import workspace_artifact_names  # noqa: E402
 
 
 LOADED_FUNCTIONS = {
@@ -179,6 +180,7 @@ class Harness:
             return {"success": harness.index_success}
 
         namespace = {
+            **workspace_artifact_names(),
             "is_document_processing_complete": is_document_processing_complete,
             "is_document_processing_failure": is_document_processing_failure,
             "json": json,

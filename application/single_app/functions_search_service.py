@@ -63,6 +63,7 @@ from functions_search import (
 )
 from functions_settings import get_settings, get_user_settings
 from functions_workflow_document_selection import selected_document_context_validator, selected_source_matches
+from functions_workspace_artifacts import artifact_not_a_file_message, is_artifact_document
 from public_chat_scope_state import aggregate_public_workspace_ids, current_public_chat_scope
 
 
@@ -1268,6 +1269,8 @@ def get_document_accessibility_payload(
         public_workspace_id=document_context.get("public_workspace_id"),
         purpose="accessibility",
     )
+    if is_artifact_document(current_document):
+        raise LookupError(artifact_not_a_file_message(current_document))
     document_context["document"] = current_document
     source_evidence = {PROVENANCE_FIELD: document_provenance(current_document)}
 

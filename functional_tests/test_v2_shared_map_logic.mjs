@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 const {
     SHARED_MAP_CHANGE_RENDER_TYPE, SHARED_MAP_TILE_PATH, collectSharedMapChanges, describeSharedMapChange,
     readSharedMapChange, readSharedMapList, readSharedMapSnapshot, sharedMapCategories, sharedMapEventVersion,
-    sharedMapEventsPath, sharedMapFeaturesChangedSince, sharedMapSnapshotPath, sharedMapTileTemplate,
+    mapAccessKey, sharedMapEventsPath, sharedMapFeaturesChangedSince, sharedMapSnapshotPath, sharedMapTileTemplate,
     visibleSharedMapFeatures,
 } = await import('../application/v2_ui/src/lib/sharedMaps.ts');
 const { collectMapCitations } = await import('../application/v2_ui/src/lib/inlineMaps.ts');
@@ -189,12 +189,35 @@ check('hidden phases, the legend and the live highlight follow the features', ()
 });
 
 check('endpoints are built from encoded IDs and change events carry their version', () => {
-    assert.equal(sharedMapSnapshotPath(MAP_ID, 'conv 1', 4), `/api/shared-maps/${MAP_ID}/snapshot?conversation_id=conv+1&as_of_version=4`);
-    assert.equal(sharedMapSnapshotPath(MAP_ID, 'c', null), `/api/shared-maps/${MAP_ID}/snapshot?conversation_id=c`);
-    assert.equal(sharedMapEventsPath(MAP_ID, 'c', -3), `/api/shared-maps/${MAP_ID}/events?conversation_id=c&since_version=0`);
+    assert.equal(sharedMapSnapshotPath(MAP_ID, { conversationId: 'conv 1' }, 4), `/api/shared-maps/${MAP_ID}/snapshot?conversation_id=conv+1&as_of_version=4`);
+    assert.equal(sharedMapSnapshotPath(MAP_ID, { conversationId: 'c' }, null), `/api/shared-maps/${MAP_ID}/snapshot?conversation_id=c`);
+    assert.equal(sharedMapEventsPath(MAP_ID, { conversationId: 'c' }, -3), `/api/shared-maps/${MAP_ID}/events?conversation_id=c&since_version=0`);
     assert.equal(sharedMapEventVersion('{"version": 12, "action": "add_features"}'), 12);
     assert.equal(sharedMapEventVersion('not json'), 0);
     assert.equal(sharedMapEventVersion(undefined), 0);
+});
+
+check('a map opened from its document names the document and the workspace, never a scope', () => {
+    const access = { documentId: 'doc 1', workspace: 'group:g1' };
+    assert.equal(sharedMapSnapshotPath(MAP_ID, access, 2), `/api/shared-maps/${MAP_ID}/snapshot?document_id=doc+1&workspace=group%3Ag1&as_of_version=2`);
+    assert.equal(sharedMapEventsPath(MAP_ID, { documentId: 'd' }, 5), `/api/shared-maps/${MAP_ID}/events?document_id=d&since_version=5`);
+    assert.equal(mapAccessKey({ ...access }), mapAccessKey(access));
+    assert.notEqual(mapAccessKey({ documentId: 'd' }), mapAccessKey({ conversationId: 'd' }));
+});
+
+check('a snapshot says whether the map is still live, and why not in words', () => {
+    const read = (extra) => readSharedMapSnapshot({ ...snapshot(), ...extra }).access;
+    assert.deepEqual(read({}), { live: true, canWrite: false, notice: '' });
+    assert.deepEqual(read({ access: { live: true, can_write: true } }), { live: true, canWrite: true, notice: '' });
+    const deleted = read({ access: { live: false, can_write: true, frozen_reason: 'deleted' } });
+    assert.deepEqual([deleted.live, deleted.canWrite], [false, false]);
+    assert.match(deleted.notice, /no longer in the workspace/);
+    assert.match(read({ access: { live: false, frozen_reason: 'unshared' } }).notice, /no longer shared with you/);
+    const archived = read({ archived: true, access: { live: true, can_write: true } });
+    assert.deepEqual([archived.live, archived.canWrite], [false, false]);
+    assert.match(archived.notice, /can no longer change/);
+    // A reason the page doesn't know still reads as text it wrote, not as the server's string.
+    assert.doesNotMatch(read({ access: { live: false, frozen_reason: '<b>x</b>' } }).notice, /<b>/);
 });
 
 let failed = 0;

@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clsx } from 'clsx';
-import { ChevronDown, FileText, FolderOpen, Loader2, Search, Tag, X } from 'lucide-react';
+import { ChevronDown, FileText, FolderOpen, Loader2, Map as MapIcon, Search, Tag, X } from 'lucide-react';
 import { fetchDocumentSources, type DocumentSourcesPage, type DocumentSourceWorkspace } from '../../lib/endpoints';
 import { contextKey, type ContextScopeRef } from '../../lib/chatContext';
 import type { ContextCandidate } from '../../lib/contextMentions';
 import { documentDisplayName } from '../../lib/documentExplorer';
+import { isMapDocument } from '../../lib/mapArtifacts';
 import { isScreeningAvailable } from '../../lib/contentScreening';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import { ScopeLockControl } from './ScopeLockControl';
@@ -165,7 +166,8 @@ export function WorkspaceDocumentPicker({
                 selectedKeys.has(candidate.key) ? 'bg-accent-soft text-accent' : 'text-text-1 hover:bg-surface-2')}>
             <input type="checkbox" checked={selectedKeys.has(candidate.key)} readOnly tabIndex={-1}
                 aria-hidden="true" className="pointer-events-none mt-1 shrink-0" />
-            {candidate.kind === 'document' ? <FileText size={16} className="mt-0.5 shrink-0" />
+            {candidate.kind === 'document' ? (candidate.document && isMapDocument(candidate.document)
+                ? <MapIcon size={16} className="mt-0.5 shrink-0" /> : <FileText size={16} className="mt-0.5 shrink-0" />)
                 : candidate.kind === 'tag' ? <Tag size={16} className="mt-0.5 shrink-0" />
                     : <FolderOpen size={16} className="mt-0.5 shrink-0" />}
             <span className="min-w-0 flex-1">

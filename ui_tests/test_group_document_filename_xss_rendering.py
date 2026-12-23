@@ -58,6 +58,8 @@ FUNCTION_NAMES = (
 )
 
 HARNESS_STATE = """
+    // The files waiting for approval load from their own module, which this page does not have.
+    function showGroupSaveRequests() {}
 const groupDocumentsTableBody = document.querySelector('#group-documents-table tbody');
 const groupDocumentsCardView = document.getElementById('group-documents-card-view');
 const groupDocsPaginationContainer = null;

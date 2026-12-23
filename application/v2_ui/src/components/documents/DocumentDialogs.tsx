@@ -28,6 +28,7 @@ import {
     unsharePersonalDocument,
     type SharedDocumentUser,
 } from '../../lib/endpoints';
+import { isLockedTag } from '../../lib/mapArtifacts';
 import { GlassButton } from '../ui/primitives';
 import { readableTextColor } from './documentPresentation';
 
@@ -223,6 +224,7 @@ export function TagDialog({
                             const willAdd = added.has(tag.name);
                             const willRemove = removed.has(tag.name);
                             const checked = onAll ? !willRemove : willAdd;
+                            const locked = isLockedTag(documents, tag.name);
 
                             return (
                                 <li key={tag.name}>
@@ -230,7 +232,7 @@ export function TagDialog({
                                         <input
                                             type="checkbox"
                                             checked={checked}
-                                            disabled={busy}
+                                            disabled={busy || locked}
                                             ref={(node) => {
                                                 if (node) {
                                                     node.indeterminate = onSome && !willAdd;
@@ -247,6 +249,9 @@ export function TagDialog({
                                         <span className="min-w-0 flex-1 truncate text-sm text-text-1">
                                             {tag.name}
                                         </span>
+                                        {locked ? (
+                                            <span className="text-[10px] text-text-3">kept by SimpleChat</span>
+                                        ) : null}
                                         {onSome ? (
                                             <span className="text-[10px] text-text-3">
                                                 on some
