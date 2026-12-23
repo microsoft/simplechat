@@ -584,7 +584,7 @@ def register_route_backend_users(bp):
                     'orchestrationStartMode', 'orchestrationLastMode',
                     # Whether files a conversation makes are saved to the workspace always, when
                     # asked, or never. Shared by both interfaces.
-                    ARTIFACT_SAVE_MODE_SETTING,
+                    'artifactSaveMode',
                     'aiNoticeDismissal',
                     'sidebarToggleStyle', 'sidebarMenuState', 'fontSizePreference',
                     'conversationContentsDrawerEnabled',

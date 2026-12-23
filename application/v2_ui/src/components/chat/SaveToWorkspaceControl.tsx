@@ -154,7 +154,7 @@ export function SaveToWorkspaceControl({ artifact, conversationId }: {
                 : control.status.tone === 'ok' ? <Check size={13} aria-hidden="true" />
                     : save.state === 'waiting_approval' ? <Clock size={13} aria-hidden="true" /> : null}
             {control.href ? (
-                <Link to={control.href} className="hover:underline" aria-label={`${control.status.text}: open ${fileName}`}>
+                <Link to={control.href.startsWith('/') ? control.href : '/workspace/documents'} className="hover:underline" aria-label={`${control.status.text}: open ${fileName}`}>
                     {control.status.text}
                 </Link>
             ) : control.status.text}

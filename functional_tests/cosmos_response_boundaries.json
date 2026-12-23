@@ -35047,7 +35047,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
+        "module_sha256": "219929cf5aa2c030c80ccbf813d8d85149e1c93fcbc23105265386fa321629a4"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows identify conversations; target SDK point mapping.get checks accepted membership without exact-dict validation. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -35069,7 +35069,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
+        "module_sha256": "219929cf5aa2c030c80ccbf813d8d85149e1c93fcbc23105265386fa321629a4"
       },
       "classification": "sdk-compatible",
       "contract": "Query results are plain scalar document IDs, materialized only for an existence check. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -35091,7 +35091,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
+        "module_sha256": "219929cf5aa2c030c80ccbf813d8d85149e1c93fcbc23105265386fa321629a4"
       },
       "classification": "sdk-compatible",
       "contract": "Object authorization precedes the SDK point read; mapping consumers project allowed profile fields. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -35113,7 +35113,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
+        "module_sha256": "219929cf5aa2c030c80ccbf813d8d85149e1c93fcbc23105265386fa321629a4"
       },
       "classification": "sdk-compatible",
       "contract": "Plain query rows are projected into normalized suggestion fields; SDK-backed user settings remain compatible through their existing owner. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
@@ -35135,7 +35135,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4b03614630f9f0383707b90804996369fcaddab5b1705f471a4f3cc4d5d25db5"
+        "module_sha256": "219929cf5aa2c030c80ccbf813d8d85149e1c93fcbc23105265386fa321629a4"
       },
       "classification": "sdk-compatible",
       "contract": "Object authorization precedes the SDK point read; mapping.get feeds a new plain allowlisted response dictionary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.297: the boundary's own AST is unchanged; route_backend_users.py now accepts and validates the ttsQuality preference, which changed only the module fingerprint. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",
