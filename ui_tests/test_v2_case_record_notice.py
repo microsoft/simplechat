@@ -90,4 +90,3 @@ def test_a_workspace_without_a_record_shows_no_line(page):
     CaseRecordFixture(page, keeps_record=False).open("/chat")
     choose_workspace(page)
     expect(page.get_by_role("note", name="Case record")).to_have_count(0)
-
