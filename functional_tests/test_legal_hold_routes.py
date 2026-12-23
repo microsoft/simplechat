@@ -2,7 +2,7 @@
 # test_legal_hold_routes.py
 """
 Functional test for the legal hold routes.
-Version: 1.0.357
+Version: 1.0.422
 Implemented in: 1.0.357
 
 This test ensures that only a group's Owner and Admins, or a Control Center administrator, can

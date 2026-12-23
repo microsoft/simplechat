@@ -2,6 +2,53 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.422)**
+
+#### New Features
+
+*   **A Legal Hold Section In Group Workspaces**
+    *   A group's Owner and Admins get a **Legal hold** section where they place a hold, see its reason, case number and what it keeps, and ask for its release. Control Center has the same in the group's **Legal hold** tab.
+    *   **History** lists every hold and every request to release one or delete an item, newest first, with who asked, who decided and why.
+    *   For the Owner and Admins, kept documents and prompts are marked **Kept: legal hold**, and **Delete** becomes **Ask to delete**. A different person approves the request on the **Approvals** page, which shows the item's name.
+    *   A refused delete says that the organization is keeping the item. A legal workspace shows that its hold can't be released.
+    *   The section appears only while legal hold is turned on, and is in the React interface only.
+    *   (Ref: `LegalHoldPanel.tsx`, `LegalHoldHistory.tsx`, `AskToDeleteHeldItem.tsx`, `route_backend_legal_hold.py`, `functions_approvals.py`, `LEGAL_HOLD.md`)
+
+### **(v1.0.420)**
+
+#### New Features
+
+*   **Ask To Read A Group's Conversations, With A Second Person's Approval**
+    *   In a group's **Conversations** list, an Owner or Admin chooses **Ask to read** on the conversations they need, or asks for all of them, and gives a reason and how long. Each conversation shows whether it can be asked for, is waiting, can be read, or why it can't be.
+    *   A different Owner or Admin of the group, or a platform administrator, decides it on the **Approvals** page. The page says who wants to read what and why, until when, and what the reader can and can't do. A request nobody decides expires after three days.
+    *   A person whose own conversation is in a request is not shown it and can't decide it, whatever roles they have.
+    *   Before approving, the approver chooses whether the people in the conversations are told, and sees the exact notification. It doesn't name the reader. Administrators can set this to always or never.
+    *   The reader, the approver, the group's Owner and Admins, and platform administrators can end access early. The reader can do it from the open conversation.
+    *   Administrators also choose who can approve. Approved access is off by default and covers group workspaces only.
+    *   (Ref: `functions_conversation_access_requests.py`, `functions_conversation_access_review.py`, `route_backend_conversation_access_requests.py`, `ConversationAccessPanel.tsx`, `ConversationAccessDetails.tsx`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+### **(v1.0.419)**
+
+#### New Features
+
+*   **A Read-Only Page For An Approved Conversation**
+    *   A group's Owner or Admin with approved access to a conversation gets a **Read** button on it in the group's **Conversations** list. It opens in place of the list, laid out like the chat, and going back returns to the list as it was.
+    *   **Your access** beside the messages shows the time left, whose conversation it is, the reason, who approved it and what is not shown.
+    *   Nothing on the page can change, export or join the conversation. Charts and diagrams have no Edit or download, and images and clips in an answer are not loaded.
+    *   Asking for access is not available in this version, so nobody can be given it yet. While approved access is turned on, the notice on a group's page and in chat says that an Owner or Admin can read a conversation if a different person approves.
+    *   (Ref: `GrantedConversationViewer.tsx`, `ConversationUsageList.tsx`, `conversationAccess.ts`, `readOnlyMessage.ts`, `CONVERSATION_CONTENT_ACCESS.md`)
+
+#### Bug Fixes
+
+*   **Approval Notices No Longer Reach Every Member Of A Group**
+    *   The notification that asks approvers to decide a request about a group, such as deleting it, transferring it or releasing its legal hold, was also shown to every member of the group, with the reason and who asked. Only the people who can decide the request, and the proposed new owner in a transfer, see these notices now.
+    *   Members could never open or decide the request. An approver who is a member no longer sees the notice twice.
+    *   (Ref: `functions_notifications.py`, `test_notifications_status_and_search_filters.py`, `APPROVAL_NOTICE_GROUP_VISIBILITY_FIX.md`)
+
+*   **A Mask Saved In An Unexpected Form Hides The Whole Message**
+    *   When approved access can't read where a message's masked text starts and ends, the whole message is hidden.
+    *   (Ref: `functions_conversation_access_view.py`, `test_conversation_access_view.py`)
+
 ### **(v1.0.413)**
 
 #### New Features

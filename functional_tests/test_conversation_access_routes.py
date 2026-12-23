@@ -2,7 +2,7 @@
 # test_conversation_access_routes.py
 """
 Functional test for the routes that read a conversation through approved access.
-Version: 1.0.375
+Version: 1.0.420
 Implemented in: 1.0.375
 
 This test ensures that the routes only read, that each read is recorded before it is returned and
@@ -33,6 +33,7 @@ GRANTS_CONTAINER = "cosmos_conversation_access_grants_container"
 ALLOWED_IMPORTERS = {
     "functions_conversation_access": {
         "functions_conversation_access_view.py", "route_backend_conversation_access.py",
+        "functions_conversation_access_requests.py", "route_backend_conversation_access_requests.py",
     },
     "functions_conversation_access_view": {"route_backend_conversation_access.py"},
 }
