@@ -41,6 +41,7 @@ from functions_knowledge_graph_settings import (
     get_knowledge_graph_sources_for_scope,
     is_knowledge_graph_enabled_for_scope,
 )
+from functions_knowledge_graph_email import EMAIL_ENTITY_TYPES, EMAIL_RELATIONSHIP_TYPES
 from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
@@ -299,7 +300,8 @@ def read_graph_schema(user_id, scope_type, scope_id):
         } for entry in ontology.get(field) or []]
 
     def schema_types(field, item_type, fixed):
-        """What XML schemas brought in. It is not part of the ontology, so only what is there is listed."""
+        """What XML schemas and emails brought in. It is not part of the ontology, so only what is
+        there is listed."""
         own = {entry['name'] for entry in ontology.get(field) or []}
         return [entry for entry in ({
             **item, 'count': count_elements(
@@ -308,9 +310,9 @@ def read_graph_schema(user_id, scope_type, scope_id):
             ),
         } for item in fixed if item['name'] not in own) if entry['count']]
 
-    entity_types = schema_types('entity_types', 'node', SCHEMA_ENTITY_TYPES)
+    entity_types = schema_types('entity_types', 'node', (*SCHEMA_ENTITY_TYPES, *EMAIL_ENTITY_TYPES))
     relationship_types = schema_types(
-        'relationship_types', 'edge', SCHEMA_RELATIONSHIP_TYPES,
+        'relationship_types', 'edge', (*SCHEMA_RELATIONSHIP_TYPES, *EMAIL_RELATIONSHIP_TYPES),
     ) if entity_types else []
     return {
         'revision': ontology.get('revision') or 0,

@@ -587,6 +587,10 @@ the file, table and column of each. The four **Spreadsheets** settings limit how
 file can add. A column or relationship over its limit is listed without its values, never with
 some of them. Only people who can open a spreadsheet see where in it something was found.
 
+Outlook emails (`.msg`) also give the graph their sender, recipients, thread and attachment names
+when their original file is stored, which needs enhanced citations at upload. Without it the graph
+reads only the email's text.
+
 Once a workspace has a published graph, there is nothing more to choose. Every search of that
 workspace also returns the passages the graph points at, in chat, agents and workflows, and
 people can ask how two things are connected. Only passages from documents a person can read

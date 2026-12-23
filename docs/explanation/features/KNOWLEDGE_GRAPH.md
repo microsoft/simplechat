@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.442 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.450 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -72,6 +72,7 @@ source_id, source_revision, scope_key    # source_id: see "Source ids"
 part, part_count                      # a large source is stored as several items
 save_id                               # same on every part of one save; tells a finished save from a mixed one
 extraction_model, ontology_revision
+text_revision                         # hash of the text the model read; null when it read none, absent on older items
 entities: [{local_id, name, type, description, source_refs: [{chunk_id, page_number}]}]
 relationships: [{source_local_id, target_local_id, type, description, weight, source_refs}]
 tables: []                            # filled for a spreadsheet, see Tabular sources; [] when read from an older item
@@ -177,6 +178,7 @@ get_workspace_graph_summary(scope_key)        # {status, published_version, publ
 get_published_graph_key(scope_key)            # None when nothing is published
 save_extraction_parts(source_type, source_id, source_revision, scope_key, parts)
 get_extraction(source_id, source_revision)
+get_extraction_of_text(source_id, text_revision)              # what the model found in exactly this text, or None
 write_graph_elements(graph_key, items)
 get_denied_document_ids(graph_key, readable_document_ids)     # what the reads below take
 query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, sort="name", page=1, page_size=50,
@@ -430,6 +432,36 @@ Reserved `relationship_type` values, all from an `XML schema` entity and with we
 
 An element or type is the same in two files when its namespace and its exact spelling are the same. A schema is identified by its path in the workspace.
 
+### Email sources (#2243)
+
+All additions. An Outlook message (`msg`) whose original file is stored is read twice: the model reads its indexed text, as before, and the file itself says who wrote to whom, in which thread and with which attachments. One extraction holds both.
+
+- Entities read from the file carry `structural: true` and `identity`, as those of an XML schema do, and `aliases`. The build never asks the model about them.
+- **`text_revision`** on `graph_extractions` names the text the model read. When only the file or its reader changed, what the model found is taken from the stored extraction and no model call is made.
+- **`READER_REVISIONS`** in the jobs module names the version of each reader that opens a stored file. It is part of the settings fingerprint, so raising one has every workspace read again once.
+- **Failure code** `email_unreadable`.
+- **`/schema`** lists the types below when the published graph holds any.
+
+| Reserved `entity_type` | `identity` | Name |
+|---|---|---|
+| `Email message` | The message id; without one, the document | The subject |
+| `Email thread` | The first message of its references, else the message it replies to, else its own id; without any id, Outlook's conversation id | The subject without "RE:" and the like |
+| `Mailbox` | The email address in lower case; without one, the directory's name for the mailbox, else the name shown | The address, else the name shown |
+| `Email attachment` | The message and the file name | The file name |
+
+Reserved `relationship_type` values, with weight 1:
+
+| Type | From, to |
+|---|---|
+| `sent_by`, `sent_to`, `copied_to`, `blind_copied_to` | `Email message`, `Mailbox` |
+| `in_thread` | `Email message`, `Email thread` |
+| `has_attachment` | `Email message`, `Email attachment` |
+| `has_mailbox` | An entity the model found, `Mailbox` |
+
+**People.** A correspondent is one mailbox by address, in every email. `has_mailbox` links it to an entity the model found in the same email whose name is exactly the name the mailbox is shown under. That entity joins the same person from other documents by the usual rules. The address is never an alias of the person: aliases are shown to everyone who sees a node, and the person may be known from documents whose readers cannot open the email.
+
+**No link from a reply to the message it answers.** Its message may not be in the workspace, or not be readable by everyone who can read the reply. The thread and the sent dates give the order.
+
 ### Extraction interface
 
 `functions_knowledge_graph_extraction.py` holds the model step as functions with no storage of their own:
@@ -517,12 +549,12 @@ A build waits 1 minute, 10 minutes, 1 hour, 4 hours and 12 hours before its furt
 
 ### File types
 
-Every file except a spreadsheet is read from the text and details the upload already stored, never from the original file again.
+A spreadsheet is read from its stored original, and an email from its text and its stored original. Every other file is read from the text and details the upload already stored.
 
 | Extensions | What the graph reads | How | Left out when |
 |---|---|---|---|
 | `txt`, `md`, `html`, `log`, `doc`, `docm`, `docx`, `dotx`, `pdf`, `ppt`, `pptx`, `potx` | The indexed text | Model | No text was indexed |
-| `msg` | The indexed text of the email | Model | No text was indexed |
+| `msg` | The indexed text of the email. With the original stored also sender, recipients, date, thread and the names of attachments | Model for the text; the file itself for the rest | No text was indexed |
 | `one`, `onepkg`, `vsdx` | The indexed text. OneNote gives typed text only | Model | No text was indexed |
 | `json`, `xml`, `yaml`, `yml` | The indexed text | Model | No text was indexed |
 | `jpg`, `jpeg`, `png`, `bmp`, `tiff`, `tif`, `heif`, `heic` | Text read from the image, and the description from vision analysis when an administrator has turned that on | Model | The image has no text and no description |
@@ -539,11 +571,14 @@ Limits of what the upload stores:
 - **Audio** evidence has the number of the transcript part, not a time, because the upload keeps none. It keeps no speakers either.
 - **Video** speakers are not kept. People, places and topics are kept only inside the text, so the model reads them there; they are not nodes of their own accord.
 - **XSD** names come from the document record, which holds the first 100 elements, 100 types and 100 references. Local elements, attributes, annotations and the type of an element are not kept, so they are not in the graph.
-- **Email, JSON, XML and YAML** are read as text. Senders, recipients, keys and references are not read from structure.
+- **Email** gives its sender, recipients, thread and attachments only when the original is stored, which needs enhanced citations at upload. Without it the email is read as text alone. The content of attachments is not read. Pictures shown inside the body are not listed. `eml` files are not an accepted upload.
+- **JSON, XML and YAML** are read as text. Keys and references are not read from structure.
 
 Workspaces whose graph was on before 1.0.394 are read again once at the upgrade, which brings in their existing files of every type above. One that already ran 1.0.394 reads its existing images, audio, video and XSD files the next time an administrator changes a graph setting that has every workspace read again, such as who may use the graph or the model, or its owner turns the graph off and on. New uploads are read at once.
 
 **Reading a spreadsheet.** The job downloads the stored file, reads it row by row for the counts and samples of every column, has the model say what each column holds, and reads the file again for the names and links. The model never sees all rows. The revision is a hash of the stored file's version, its summary and the limits, so changing a limit reads the workspaces' spreadsheets again. Workspaces whose graph was on before 1.0.394 get their spreadsheets the same way, without anyone asking. A process reads one spreadsheet at a time. A damaged or protected file fails and is not tried again.
+
+**Reading an email.** The job has the model read the email's text, then downloads the stored file and reads its Outlook properties. Workspaces whose graph was on before 1.0.450 are read again once at the upgrade. That costs no model call for documents that did not change: their emails gain the structure, and everything else is found in the cache. An email whose stored file is damaged fails and is not tried again.
 
 **Ontology.** The first document read has the model propose the types from a sample of up to 12 documents. When two workers propose at once, the first one saved is used by both.
 
@@ -990,6 +1025,7 @@ Jobs, build and publish:
 
 - `functional_tests/test_knowledge_graph_job_queue.py`: what queues work, one worker per job, takeover, repeats, and that a graph failure never reaches a document operation.
 - `functional_tests/test_knowledge_graph_tabular_build.py`: spreadsheets through the real jobs, merging with documents, limits, selectors a calculation accepts, who sees a location, and classification.
+- `functional_tests/test_knowledge_graph_email_structure.py`: the Outlook properties, threads, mailboxes shared by emails and linked to people, no second model call when only the reader changed, emails without a stored file, a damaged file, and who sees what came from an email.
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
 - `functional_tests/test_knowledge_graph_build_recovery.py`: which failures are tried again and when, starting again, progress while reading and building, and the status of files when a graph is turned off and on.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
@@ -1002,7 +1038,7 @@ Conversations and other content:
 - `functional_tests/test_knowledge_graph_source_controls.py`: the three levels of control through the real resolver and routes, who may change what, and that no control lets in what the audience cannot see.
 - `functional_tests/test_knowledge_graph_removal_hooks.py`: retention and memory deletion report what they deleted.
 
-These use in-memory Azure services and a scripted model. No image, recording, video or schema has gone through a deployed installation. The jobs have not been run against live Azure services or a real model.
+These use in-memory Azure services and a scripted model. No image, recording, video, schema or email has gone through a deployed installation. The email tests write the properties of an Outlook message themselves; no message saved by Outlook has been read. The jobs have not been run against live Azure services or a real model.
 
 Settings and enablement:
 

@@ -55,6 +55,13 @@ from functions_knowledge_graph_content import (
     read_answers_with_file,
     read_conversation_messages,
 )
+from functions_knowledge_graph_email_jobs import (
+    READER_REVISION as EMAIL_READER_REVISION,
+    get_email_source_revision,
+    is_email_with_file,
+    read_email_document,
+    split_model_part,
+)
 from functions_knowledge_graph_extraction import (
     CODE_NO_TEXT,
     DEFAULT_UNIT_SIZE,
@@ -139,6 +146,7 @@ from functions_knowledge_graph_store import (
     delete_version,
     finish_graph_job,
     get_extraction,
+    get_extraction_of_text,
     get_last_source_scan,
     get_ontology,
     get_published_graph_key,
@@ -164,6 +172,7 @@ from functions_knowledge_graph_store import (
     write_graph_elements,
 )
 from functions_knowledge_graph_tabular_jobs import (
+    READER_REVISION as TABULAR_READER_REVISION,
     get_tabular_source_revision,
     is_tabular_without_file,
     read_tabular_document,
@@ -246,6 +255,9 @@ RECONCILED_SETTINGS = (
     "knowledge_graph_tabular_max_values_per_column", "knowledge_graph_tabular_max_entities_per_file",
     "knowledge_graph_tabular_max_pairs_per_relationship", "knowledge_graph_tabular_max_tables_per_file",
 )
+
+# The readers that open a stored file. A file read by one is read again when its number changes.
+READER_REVISIONS = {"email": EMAIL_READER_REVISION, "tabular": TABULAR_READER_REVISION}
 
 # Two documents of a new workspace must not both propose its types. The store settles it
 # between processes; this saves the second model call within one.
@@ -467,29 +479,44 @@ def _extract_with_model(
         scope, document, None if per_viewer else text_units, selection, settings, lease,
     )
     tabular = is_graph_tabular_type(document.get("file_name"))
-    revision = (
-        get_tabular_source_revision(document, text_units, settings) if tabular else _source_revision(text_units)
-    )
+    is_email = source_type == SOURCE_DOCUMENT and is_email_with_file(document)
+    text_revision = _source_revision(text_units)
+    if tabular:
+        revision = get_tabular_source_revision(document, text_units, settings)
+    elif is_email:
+        revision = get_email_source_revision(document, text_revision, settings)
+    else:
+        revision = text_revision
     cached = get_extraction(source_id, revision)
     if cached is None or cached["ontology_revision"] != ontology["revision"]:
-        usage, tables = Counter(empty_token_usage()), []
+        usage, tables, model = Counter(empty_token_usage()), [], selection["model_id"]
         model_arguments = {
             "model_selection": selection, "settings": settings, "identity_context": {"user_id": scope.user_id},
         }
+        # What the model found in this exact text is kept when only the file's reader changed.
+        read_before = get_extraction_of_text(source_id, text_revision) if is_email else None
         try:
             if tabular:
                 read = read_tabular_document(document, text_units, ontology, lease, usage, **model_arguments)
                 entities, relationships, tables = read["entities"], read["relationships"], read["tables"]
+            elif read_before is not None and read_before["ontology_revision"] == ontology["revision"]:
+                entities, relationships = split_model_part(read_before)
+                model = read_before["extraction_model"]
             else:
                 entities, relationships = _read_all_groups(text_units, ontology, lease, usage, **model_arguments)
+            if is_email:
+                lease.keep()
+                structure = read_email_document(document, text_units, entities, settings)
+                entities = [*entities, *structure["entities"]]
+                relationships = [*relationships, *structure["relationships"]]
         finally:
             _log_tokens(
                 scope, "extract", usage, selection, **_named_in_activity(source_type, source_id, per_viewer),
             )
         _save_extraction(
             job, scope, source_id, revision, entities, relationships, tables=tables, source_type=source_type,
-            model=selection["model_id"], ontology_revision=ontology["revision"], usage=dict(usage),
-            per_viewer=per_viewer,
+            model=model, ontology_revision=ontology["revision"], usage=dict(usage),
+            per_viewer=per_viewer, text_revision=None if tabular else text_revision,
         )
     return revision
 
@@ -506,10 +533,10 @@ def _extract_schema(job, scope, document, extraction):
 
 
 def _save_extraction(job, scope, source_id, revision, entities, relationships, *, model, ontology_revision, usage,
-                     tables=(), source_type=SOURCE_DOCUMENT, per_viewer=False):
+                     tables=(), source_type=SOURCE_DOCUMENT, per_viewer=False, text_revision=None):
     renew_graph_job(job, JOB_LEASE_SECONDS)
     save_extraction_parts(source_type, source_id, revision, scope.key, [{
-        "extraction_model": model, "ontology_revision": ontology_revision,
+        "extraction_model": model, "ontology_revision": ontology_revision, "text_revision": text_revision,
         "entities": entities, "relationships": relationships, "tables": list(tables), "token_usage": usage,
     }])
     delete_source_extractions(source_id, keep_revision=revision)
@@ -1292,6 +1319,8 @@ def _claim_release_jobs(limit):
 
 def _settings_fingerprint(settings):
     values = {key: settings.get(key) for key in RECONCILED_SETTINGS}
+    # A reader that changed has every workspace read again once. Unchanged files cost nothing then.
+    values["reader_revisions"] = READER_REVISIONS
     return hashlib.sha256(json.dumps(values, sort_keys=True, default=str).encode("utf-8")).hexdigest()
 
 
