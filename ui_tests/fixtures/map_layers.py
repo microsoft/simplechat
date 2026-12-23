@@ -81,7 +81,6 @@ class TileRoute:
         self.asked = []
         self.expired = set()
         self.broken = set()
-        self.on_expired = lambda: None
 
     def answer(self, url):
         parts = urlsplit(url)
@@ -91,7 +90,6 @@ class TileRoute:
         self.asked.append(query)
         number = int(query["token"].split("-")[3])
         if query["token"] in self.expired:
-            self.on_expired()
             return 401, {"error": "This imagery link has expired. Reload the map to continue.", "error_code": "token_expired"}
         if number in self.broken:
             return 502, {"error": "The imagery catalog couldn't draw this tile.", "error_code": "catalog_failed"}
@@ -141,7 +139,6 @@ class FeatureRoute:
         self.whole = True
         self.most = 1000
         self.one_shape = False
-        self.on_expired = lambda: None
 
     def answer(self, url):
         parts = urlsplit(url)
@@ -150,7 +147,6 @@ class FeatureRoute:
         query = {name: values[0] for name, values in parse_qs(parts.query).items()}
         self.asked.append(query)
         if query["token"] in self.expired:
-            self.on_expired()
             return 401, {"error": "This map layer's link has expired. Reload the map to continue.", "error_code": "token_expired"}
         if int(query["token"].split("-")[3]) in self.gone:
             return 404, {"error": "The file behind this layer is no longer available.", "error_code": "layer_unavailable"}

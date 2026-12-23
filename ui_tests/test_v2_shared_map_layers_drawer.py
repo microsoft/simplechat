@@ -40,6 +40,7 @@ class LayersFixture(MapHistoryFixture):
         self.background = []
         self.token = "first"
         self.reads = 0
+        self.renews = False
         self.places = True
         self.layers = lambda token: [
             layer(1, "Natural color, 24 Aug", token=token, items=["SCENE_A", "SCENE_B"]),
@@ -50,6 +51,8 @@ class LayersFixture(MapHistoryFixture):
 
         def snapshot(version=None):
             self.reads += 1
+            if self.renews and self.reads > 1:
+                self.token = "second"
             return {
                 **answer(version), "basemaps": ["microsoft.base.road", "microsoft.imagery"], "layers": self.layers(self.token),
                 **({} if self.places else {"markers": []}),
@@ -184,8 +187,7 @@ def test_the_drawer_works_from_the_keyboard(ui):
 
 def test_an_expired_token_reads_the_map_once(ui):
     ui.tiles.expired = {tile_token(number, "first") for number in (1, 2, 3)}
-    # Every reading of the map brings new tokens, so the first one after a token ran out has to have them.
-    ui.tiles.on_expired = lambda: setattr(ui, "token", "second")
+    ui.renews = True
     dialog = open_map(ui)
     until(ui, lambda: tile_token(1, "second") in ui.tiles.tokens() and tile_token(2, "second") in ui.tiles.tokens(), "both layers get a new token")
     ui.page.wait_for_timeout(500)

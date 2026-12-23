@@ -190,7 +190,8 @@ export interface OlXyzSource {
 
 /** A tile handed to a source's `tileLoadFunction`, which has to fill its image or say it failed. */
 export interface OlImageTile {
-    getImage(): HTMLImageElement;
+    /** Null once OpenLayers has dropped the tile. */
+    getImage(): HTMLImageElement | null;
     setState(state: number): void;
 }
 

@@ -145,7 +145,7 @@ def test_a_layer_with_too_much_to_draw_says_to_zoom_in(ui):
 
 def test_an_expired_token_reads_the_map_once(ui):
     ui.features.expired = {tile_token(number, "first") for number in (2, 4)}
-    ui.features.on_expired = lambda: setattr(ui, "token", "second")
+    ui.renews = True
     dialog = open_map(ui)
     until(ui, lambda: {tile_token(2, "second"), tile_token(4, "second")} <= ui.features.tokens(), "both layers get a new token")
     ui.page.wait_for_timeout(500)
