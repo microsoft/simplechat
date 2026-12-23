@@ -27,6 +27,7 @@ from azure.core.exceptions import ResourceNotFoundError
 
 from config import CLIENTS
 from content_screening.access import assert_blob_available
+from functions_coordinate_systems import CRS_NEEDED
 from functions_document_locations import get_document_blob_storage_info
 from functions_geospatial_operations import (
     GeospatialInputError,
@@ -125,6 +126,11 @@ def open_feature_store(document_id, user_id, *, conversation_id=None):
         raise _unavailable(
             f"{document.get('title') or 'This'} is something a conversation made, such as a shared map, and not an uploaded "
             "map file, so it has no file to read."
+        )
+    if document.get("geo_crs_state") == CRS_NEEDED:
+        raise _unavailable(
+            f"{file_name} names no coordinate system, so where its features are is not known. Someone who manages the "
+            "document must choose one in the workspace first."
         )
     if not document.get("geo_source_format"):
         raise _unavailable(f"{file_name or 'This document'} is not a map file.")
