@@ -14,6 +14,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Set
 from . import validation
 from .auth import Actor
 from .errors import conflict, invalid, not_found
+from .history import GONE_FIELD
 from .map_layer_contract import MAX_LAYER_ORDER
 from .settings import Settings
 from .store import MAX_BATCH_OPERATIONS, MapStore
@@ -35,13 +36,17 @@ class WritePlan:
     added: List[str] = field(default_factory=list)
     updated: List[str] = field(default_factory=list)
     retracted: List[str] = field(default_factory=list)
+    reactivated: List[str] = field(default_factory=list)
     layers_added: List[str] = field(default_factory=list)
     layers_updated: List[str] = field(default_factory=list)
     layers_removed: List[str] = field(default_factory=list)
+    layers_reactivated: List[str] = field(default_factory=list)
     skipped: int = 0
     labels: List[str] = field(default_factory=list)
     note: str = ""
     origin: str = ""
+    # Which restore or undo a change belongs to. Only those two have it.
+    rewind: Dict[str, Any] = field(default_factory=dict)
     no_op: bool = False
     result: Dict[str, Any] = field(default_factory=dict)
 
@@ -108,7 +113,7 @@ class MapDraft:
 
     # --- Reading ----------------------------------------------------------------------------------
 
-    def _keep(self, stored: Dict[str, Any]) -> Dict[str, Any]:
+    def keep(self, stored: Dict[str, Any]) -> Dict[str, Any]:
         """The draft's own copy of a stored item. One already in the draft is not read over."""
         return self._items.setdefault(stored["id"], _Item(stored, copy.deepcopy(stored))).now
 
@@ -118,7 +123,7 @@ class MapDraft:
         stored = await self._store.read_item(self.map_doc["map_id"], item_id)
         if not stored or stored.get("type") != item_type:
             raise not_found(f"{item_type}_not_found", f"{item_type.capitalize()} not found.")
-        return self._keep(stored)
+        return self.keep(stored)
 
     async def feature(self, feature_id: str) -> Dict[str, Any]:
         return await self._read(feature_id, "feature")
@@ -129,7 +134,7 @@ class MapDraft:
     async def active_layers(self) -> List[Dict[str, Any]]:
         if not self._layers_read:
             for stored in await self._store.query_layers(self.map_doc["map_id"]):
-                self._keep(stored)
+                self.keep(stored)
             self._layers_read = True
         return [item.now for item in self._items.values() if item.now["type"] == "layer" and item.now["status"] == "active"]
 
@@ -138,7 +143,7 @@ class MapDraft:
         wanted = sorted(set(dup_keys) - self._known_sources)
         if wanted:
             for stored in await self._store.query_features(self.map_doc["map_id"], dup_keys=wanted):
-                self._keep(stored)
+                self.keep(stored)
             self._known_sources.update(wanted)
 
     async def source_holder(self, dup_key: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -275,6 +280,29 @@ class MapDraft:
         self._stamp(layer)
         self.map_doc["layer_count"] = max(0, int(self.map_doc.get("layer_count") or 0) - 1)
 
+    def bring_back(self, item: Dict[str, Any]) -> None:
+        """Put a retracted feature or removed layer back on the map from this version on.
+
+        The versions it was away for are kept on it, so an earlier version still shows the map without it.
+        """
+        gone = GONE_FIELD[item["type"]]
+        item["absent_spans"] = [*(item.get("absent_spans") or []), [item[gone], self.version - 1]]
+        reason = "retract_reason" if item["type"] == "feature" else "remove_reason"
+        item.update({"status": "active", gone: None, reason: None})
+        self._stamp(item)
+        if item["type"] == "feature":
+            self._count(item["kind"], 1, -1)
+        else:
+            self.map_doc["layer_count"] = int(self.map_doc.get("layer_count") or 0) + 1
+
+    def set_restoring(self, progress: Optional[Dict[str, Any]]) -> None:
+        """Mark the map as part way through a restore or undo, or clear the mark."""
+        if progress is None:
+            self.map_doc.pop("restoring", None)
+        else:
+            self.map_doc["restoring"] = progress
+        self._map_changed = True
+
     def set_map_values(self, values: Dict[str, Any]) -> bool:
         """Set the title, description or basemap. False when the map already has them."""
         map_doc = self.map_doc
@@ -321,13 +349,13 @@ class MapDraft:
         """Everything the draft changed, as one batch. ``no_op`` when that is nothing."""
         plan = WritePlan(**details)
         listed = {
-            "feature": (plan.added, plan.updated, plan.retracted),
-            "layer": (plan.layers_added, plan.layers_updated, plan.layers_removed),
+            "feature": (plan.added, plan.updated, plan.retracted, plan.reactivated),
+            "layer": (plan.layers_added, plan.layers_updated, plan.layers_removed, plan.layers_reactivated),
         }
         new_docs: List[Dict[str, Any]] = []
         changed_docs: List[Dict[str, Any]] = []
         for item_id, item in self._items.items():
-            added, updated, removed = listed[item.now["type"]]
+            added, updated, removed, reactivated = listed[item.now["type"]]
             if item.before is None:
                 new_docs.append(item.now)
                 added.append(item_id)
@@ -338,7 +366,10 @@ class MapDraft:
                     plan.creates.append(revision_doc(item.before, self.version))
                 plan.replaces.append(item.now)
                 changed_docs.append(item.now)
-                (updated if item.now["status"] == "active" else removed).append(item_id)
+                if item.now["status"] != "active":
+                    removed.append(item_id)
+                else:
+                    (updated if item.before["status"] == "active" else reactivated).append(item_id)
         plan.creates.extend(new_docs)
         plan.labels = plan.labels or [doc["label" if doc["type"] == "feature" else "title"] for doc in [*new_docs, *changed_docs]]
         plan.no_op = not (plan.creates or plan.replaces or self._map_changed)
