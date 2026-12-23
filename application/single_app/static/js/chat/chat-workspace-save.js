@@ -244,14 +244,11 @@ class WorkspaceSaveControl {
         );
     }
 
-    otherChoices() {
-        return otherDestinations(this.answer).map(destination => ({ label: `Save to ${destination.name}`, destination }));
-    }
-
     menu(includesOwn) {
+        const others = otherDestinations(this.answer);
         const choices = [
             ...(includesOwn ? [{ label: 'Save to workspace', destination: this.answer.destination }] : []),
-            ...this.otherChoices(),
+            ...others.map(destination => ({ label: `Save to ${destination.name}`, destination })),
         ];
         if (!choices.length) {
             return null;
@@ -391,8 +388,14 @@ class BlockSaveControl extends WorkspaceSaveControl {
         return this.send(`${BLOCKS_URL}/cancel`);
     }
 
-    otherChoices() {
-        return [];
+    menu(includesOwn) {
+        return includesOwn ? this.button('Save to workspace', () => this.saveTo(this.answer.destination)) : null;
+    }
+
+    offer() {
+        // "Never" keeps the control out of the way in the modern interface's menu. Classic has no menu
+        // on a chart, so there it offers nothing.
+        return this.answer.mode === 'never' ? [] : super.offer();
     }
 
     savedUrl() {

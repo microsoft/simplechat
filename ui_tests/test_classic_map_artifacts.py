@@ -1,7 +1,7 @@
 # test_classic_map_artifacts.py
 """
 Browser test for maps, charts and diagrams in the classic document lists.
-Version: 1.0.436
+Version: 1.0.408
 Implemented in: 1.0.367
 
 This test ensures that the shared helper the classic personal and group lists use gives a map, chart or
@@ -72,41 +72,6 @@ def test_a_hostile_title_stays_text(page, row):
     assert page.evaluate("window.__ran === undefined")
 
 
-def test_duplicate_makes_a_copy_and_refreshes_the_list(page):
-    asked = []
-
-    def answer(route):
-        asked.append((route.request.method, route.request.url.split("simplechat.test", 1)[1]))
-        if "doc%202" in route.request.url:
-            route.fulfill(status=403, json={"error": "You cannot add to this group."})
-        else:
-            route.fulfill(status=201, json={"document_id": "copy-1", "title": "Field survey (copy)"})
-
-    page.route("**/api/**", answer)
-    page.route("**/list", lambda route: route.fulfill(content_type="text/html", body="<ul id='row'></ul>"))
-    page.goto("https://simplechat.test/list")
-    page.add_script_tag(path=str(SCRIPT))
-    page.evaluate("""([map, group]) => {
-        window.said = [];
-        window.showToast = (message, kind) => window.said.push([kind, message]);
-        document.addEventListener('workspace-artifact-duplicated', (event) => window.said.push(['refresh', event.detail.workspace]));
-        const items = WorkspaceArtifacts;
-        document.getElementById('row').innerHTML = items.duplicateItemHtml(map, 'personal')
-            + items.duplicateItemHtml(group, 'group:team-1', true)
-            + items.duplicateItemHtml(map, 'group:team-1', false) + items.duplicateItemHtml({id: 'f'}, 'personal');
-    }""", [MAP, {**MAP, "id": "doc 2"}])
-    buttons = page.get_by_role("button", name="Duplicate")
-    assert buttons.count() == 2, "not for a file, nor for someone who cannot add to the group"
-    buttons.nth(0).click()
-    page.wait_for_function("window.said.length === 2")
-    buttons.nth(1).click()
-    page.wait_for_function("window.said.length === 3")
-    assert asked == [("POST", "/api/documents/doc-1/duplicate"), ("POST", "/api/group_documents/doc%202/duplicate?group_id=team-1")]
-    assert page.evaluate("window.said") == [
-        ["success", 'Created "Field survey (copy)".'], ["refresh", "personal"], ["danger", "You cannot add to this group."],
-    ]
-
-
 def test_both_classic_lists_use_it():
     base = (ROOT / "templates" / "base.html").read_text(encoding="utf-8")
     assert "js/workspace-artifacts.js" in base
@@ -114,4 +79,3 @@ def test_both_classic_lists_use_it():
                  "templates/group_workspaces.html"):
         source = (ROOT / path).read_text(encoding="utf-8")
         assert "WorkspaceArtifacts?.viewButtonHtml(" in source and "WorkspaceArtifacts?.isArtifact(" in source, path
-        assert "WorkspaceArtifacts?.duplicateItemHtml(" in source and "WorkspaceArtifacts?.iconHtml(" in source, path

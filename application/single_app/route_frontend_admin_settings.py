@@ -36,7 +36,6 @@ from functions_settings import *
 from model_endpoint_ca_bundles import CABundleError
 from functions_appinsights import log_event
 from functions_artifact_revision_limit import clamp_artifact_revision_limit
-from functions_artifact_search import ARTIFACT_SEARCH_TYPES
 from functions_model_endpoint_providers import get_model_endpoint_provider_ui_options
 from functions_ai_connections import (
     AIConnectionError,
@@ -2806,9 +2805,6 @@ def register_route_frontend_admin_settings(bp):
                 'artifact_revision_limit': clamp_artifact_revision_limit(
                     form_data.get('artifact_revision_limit'), settings,
                 ),
-                'artifact_search_types': [
-                    kind for kind in ARTIFACT_SEARCH_TYPES if form_data.get(f'artifact_search_{kind}') == 'on'
-                ],
                 'enable_group_workspaces': form_data.get('enable_group_workspaces') == 'on',
                 # disable_group_creation is inverted: when checked (on), enable_group_creation = False
                 'enable_group_creation': form_data.get('disable_group_creation') != 'on',

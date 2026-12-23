@@ -168,7 +168,7 @@ included, so a new version keeps the list. A list shows at most 50 conversations
 3. Under **Provenance**, choose an entry in **Used in** to open that conversation, or choose
    **Use in a new chat**.
 
-To add older conversations, an admin opens the workspace settings, **Personal Workspaces**, **Older
+To add older conversations, an admin opens the workspace settings in V2, **Personal Workspaces**, **Older
 Conversations in Used In**, and selects **Check the cost**, then **Add older conversations**.
 
 ## Testing and validation
@@ -179,7 +179,7 @@ Conversations in Used In**, and selects **Check the cost**, then **Add older con
 | `functional_tests/test_v2_document_provenance_logic.py` | The V2 rules and readers, run under Node. |
 | `ui_tests/test_v2_document_provenance.py` | The Provenance section in the browser. |
 | `functional_tests/test_document_usage_backfill.py` | Counting, running, stopping and carrying on, and the reported cost. |
-| `ui_tests/test_admin_saved_item_settings.py` | The action on both admin pages. |
+| `ui_tests/test_admin_saved_item_settings.py` | The action on the V2 admin page. |
 
 Performance: recording a use costs one point read and at most one write per document, off the
 request thread. Opening a document's details adds a single-partition query for each version, and a
@@ -191,5 +191,5 @@ read for each conversation it returns.
   older conversations. Documents that were only selected or attached back then can't be recovered.
 - The cost of adding older conversations hasn't been measured on a deployment. The estimate is for small
   items and the default indexing.
-- The classic interface does not show the section.
+- The classic interface does not show the section or the admin action.
 - An entry opens the conversation. It does not scroll to the message.

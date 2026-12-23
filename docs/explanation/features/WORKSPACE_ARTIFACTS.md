@@ -1,8 +1,7 @@
 # Workspace Artifacts: Maps, Charts, Diagrams and Images in Documents
 
 Implemented in version: **1.0.367** for maps, which need shared map server **0.3.0**, **1.0.408** for
-charts and diagrams, and **1.0.418** for generated images. **1.0.436** added the search setting and
-completed the classic interface.
+charts and diagrams, and **1.0.418** for generated images. **1.0.436** added the search setting.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -98,7 +97,7 @@ the other participants, who can view it but not change it.
 | `functions_map_artifact_jobs.py` | Search summary, duplicate, and listing older maps. |
 | `route_backend_map_artifacts.py` | The duplicate routes. |
 | `MapViewDialog.tsx`, `mapArtifacts.ts` | View and the rules for what V2 offers. |
-| `workspace-artifacts.js` | View and Duplicate in the classic lists. |
+| `workspace-artifacts.js` | View in the classic lists. |
 
 ### The record
 
@@ -338,7 +337,7 @@ sends `expected_version`. A conflict answers 409 with `code: "saved_item_changed
 3. Choose **View** to look at it or edit it, or **Chat** to use it in another conversation.
 
 An admin sets **Versions Kept Per Saved Item** and **Saved Items Found by Search** in the workspace
-settings, under **Personal Workspaces**. Both apply to group workspaces too.
+settings of the V2 interface, under **Personal Workspaces**. Both apply to group workspaces too.
 
 ### Maps
 
@@ -360,7 +359,7 @@ conversations, and opening one from Documents says that an admin needs to update
 | `functional_tests/test_artifact_consumer_inventory.py` | Every function that expects a file. |
 | `functional_tests/test_map_server_api.py` | The map server's side: `via`, archive and listing. |
 | `ui_tests/test_v2_map_artifacts.py` | View, Duplicate and the locked tag in V2. |
-| `ui_tests/test_classic_map_artifacts.py` | View and Duplicate in the classic lists. |
+| `ui_tests/test_classic_map_artifacts.py` | View in the classic lists. |
 | `functional_tests/test_artifact_content_store.py` | Versions, conflicts, trimming and the limit. |
 | `functional_tests/test_saved_block_artifacts.py` | Saving, two conversations, sharing, approval, duplicate, delete and search text. |
 | `functional_tests/test_saved_image_artifacts.py` | The same for images: files, serving one version, edits, references and the description. |
@@ -370,7 +369,7 @@ conversations, and opening one from Documents says that an admin needs to update
 | `ui_tests/test_v2_saved_images.py` | The same for images. |
 | `ui_tests/test_classic_saved_blocks.py` | The control in the classic chat. |
 | `functional_tests/test_artifact_search_setting.py` | Leaving a kind out of search, and including it again. |
-| `ui_tests/test_admin_saved_item_settings.py` | The settings on both admin pages. |
+| `ui_tests/test_admin_saved_item_settings.py` | The settings on the V2 admin page. |
 
 ## Known limitations
 
@@ -380,8 +379,10 @@ conversations, and opening one from Documents says that an admin needs to update
 - SimpleChat's backup holds the document entry. The map itself is in the map server's database.
 - `map`, `chart`, `diagram` and `image` aren't reserved words. A file someone tagged `map` also shows under that tag.
 - Renaming or deleting one of these tags in a workspace changes files only. The items keep it.
-- In the classic lists, View opens the modern interface for anything but a map, because the classic one
-  has no editor for it.
+- The classic lists have View but not Duplicate. For anything but a map, View opens the modern interface,
+  because the classic one has no editor for it.
+- In the classic chat, someone who chose **Never save** sees no control on a chart, diagram or image.
+- **Saved Items Found by Search** is only in the V2 admin settings. Saving the classic page keeps it.
 - Another open conversation shows an edit when it is next loaded, not at once.
 - Deleting a conversation leaves the files of images edited in it, as it did before.
 - A chart opened from Documents uses the default colors, not colors a conversation set for it.

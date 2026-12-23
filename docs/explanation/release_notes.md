@@ -7,19 +7,12 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 #### New Features
 
 *   **Choose Which Saved Items Search Can Find**
-    *   New admin setting **Saved Items Found by Search**: maps, charts, diagrams and generated images, all on by default. A kind that is cleared is removed from workspace search and stays in Documents and in conversations. Choosing it again brings it back. Existing items follow in the background.
+    *   New admin setting **Saved Items Found by Search**, in the V2 interface: maps, charts, diagrams and generated images, all on by default. A kind that is cleared is removed from workspace search and stays in Documents and in conversations. Choosing it again brings it back. Existing items follow in the background.
     *   (Ref: `functions_artifact_search.py`, `functions_saved_block_jobs.py`, `functions_map_artifact_jobs.py`, `test_artifact_search_setting.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 *   **Add Older Conversations to "Used In"**
-    *   Admins can add the documents that older answers cited to each document's **Used in** list. It shows the expected cost first, runs in the background, and can be stopped and carried on. Nothing runs until an admin starts it.
+    *   In the V2 admin settings, admins can add the documents that older answers cited to each document's **Used in** list. It shows the expected cost first, runs in the background, and can be stopped and carried on. Nothing runs until an admin starts it.
     *   Documents that were only selected or attached in older conversations can't be added.
-    *   (Ref: `functions_document_usage_backfill.py`, `route_backend_document_usage_admin.py`, `UsageBackfill.tsx`, `admin_usage_backfill.js`, `test_document_usage_backfill.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
-
-#### User Interface Enhancements
-
-*   **Saved Items in the Classic Interface**
-    *   The classic document lists now have **Duplicate** for a map, chart, diagram or image, and show its icon in every view.
-    *   In the classic chat, someone who chose never to save now finds **Save to workspace** in a small menu below a chart, diagram or image.
-    *   (Ref: `workspace-artifacts.js`, `chat-workspace-save.js`, `group_workspaces.html`, `test_classic_map_artifacts.py`, `test_classic_saved_blocks.py`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+    *   (Ref: `functions_document_usage_backfill.py`, `route_backend_document_usage_admin.py`, `UsageBackfill.tsx`, `test_document_usage_backfill.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
 ### **(v1.0.431)**
 

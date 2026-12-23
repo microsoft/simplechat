@@ -72,55 +72,5 @@
         return isArtifact(doc) ? kind(doc)?.icon || KINDS.map.icon : "";
     }
 
-    /** The Duplicate entry of a row's menu. `canAdd` is whether this person may add to the workspace. */
-    function duplicateItemHtml(doc, workspace, canAdd = true) {
-        if (!canAdd || !kind(doc)) {
-            return "";
-        }
-        const item = document.createElement("li");
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "dropdown-item";
-        button.dataset.artifactDuplicate = String(doc.id || "");
-        button.dataset.artifactWorkspace = workspace;
-        const icon = document.createElement("i");
-        icon.className = "bi bi-copy me-2";
-        icon.setAttribute("aria-hidden", "true");
-        button.append(icon, "Duplicate");
-        item.append(button);
-        return item.outerHTML;
-    }
-
-    async function duplicate(button) {
-        const id = encodeURIComponent(button.dataset.artifactDuplicate);
-        const workspace = button.dataset.artifactWorkspace;
-        const url = workspace.startsWith("group:")
-            ? `/api/group_documents/${id}/duplicate?${new URLSearchParams({ group_id: workspace.slice("group:".length) })}`
-            : `/api/documents/${id}/duplicate`;
-        button.disabled = true;
-        try {
-            const response = await fetch(url, {
-                method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: "{}",
-            });
-            const answer = await response.json().catch(() => ({}));
-            if (!response.ok || !answer.document_id) {
-                throw new Error(answer.error || "The copy could not be made. Try again.");
-            }
-            window.showToast?.(`Created "${answer.title || "the copy"}".`, "success");
-            document.dispatchEvent(new CustomEvent("workspace-artifact-duplicated", { detail: { workspace } }));
-        } catch (error) {
-            window.showToast?.(error.message, "danger");
-        } finally {
-            button.disabled = false;
-        }
-    }
-
-    document.addEventListener("click", event => {
-        const button = event.target.closest?.("[data-artifact-duplicate]");
-        if (button) {
-            duplicate(button);
-        }
-    });
-
-    window.WorkspaceArtifacts = { isArtifact, viewUrl, viewButtonHtml, duplicateItemHtml, iconHtml, iconClass };
+    window.WorkspaceArtifacts = { isArtifact, viewUrl, viewButtonHtml, iconHtml, iconClass };
 })();

@@ -715,7 +715,6 @@ function buildFolderDocumentsTable(docs) {
                         <li><a class="dropdown-item" href="#" onclick="window.redirectToChat('${docId}'); return false;">
                             <i class="bi bi-chat-dots-fill me-2"></i>Chat
                         </a></li>`;
-            actionsDropdown += window.WorkspaceArtifacts?.duplicateItemHtml(doc, "personal") || '';
 
             if (isOwner) {
                 if (window.enable_file_sharing === true || window.enable_file_sharing === "true") {

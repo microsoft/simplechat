@@ -652,7 +652,6 @@ function createDocumentCard(doc) {
                 <li><a class="dropdown-item" href="#" onclick="window.onEditDocument('${docId}'); return false;">
                     <i class="bi bi-pencil-fill me-2"></i>Edit Metadata
                 </a></li>`;
-            dropdownItems += window.WorkspaceArtifacts?.duplicateItemHtml(doc, "personal") || '';
             if (personalWorkspaceFileDownloadsEnabled && !window.WorkspaceArtifacts?.isArtifact(doc)) {
                 dropdownItems += `
                 <li><a class="dropdown-item" href="#" onclick="window.downloadDocumentFile('${docId}', event); return false;">
@@ -1670,7 +1669,6 @@ if (fileInput && uploadArea && uploadStatusSpan) {
 // ------------- Document Functions -------------
 
 document.addEventListener("coordinate-system-chosen", () => fetchUserDocuments());
-document.addEventListener("workspace-artifact-duplicated", () => fetchUserDocuments());
 
 function fetchUserDocuments() {
     if (!documentsTableBody) return; // Don't proceed if table body isn't found
@@ -1884,7 +1882,6 @@ function renderDocumentRow(doc) {
                 <i class="bi bi-chat-dots-fill me-2"></i>Chat
             </a></li>
         `;
-        actionsDropdown += window.WorkspaceArtifacts?.duplicateItemHtml(doc, "personal") || '';
         if (personalWorkspaceFileDownloadsEnabled && !window.WorkspaceArtifacts?.isArtifact(doc)) {
             actionsDropdown += `
                 <li><a class="dropdown-item" href="#" onclick="window.downloadDocumentFile('${docId}', event); return false;">

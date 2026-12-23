@@ -351,8 +351,7 @@ its own icon and a tag such as `chart`, so you can filter for them.
                       title="A saved chart opened with View"
                       capture="Select View on a saved chart in a V2 workspace and capture the dialog. Use sample data." %}
 
-In the classic workspace, **View** is on the row and **Duplicate** is in its menu. A chart, diagram or image
-opens in the new interface. Your administrator decides which of these kinds search can find. See
+Your administrator decides which of these kinds search can find. See
 [Reuse generated files](reuse-generated-files.md) for how to save one.
 
 ### Update Older Documents

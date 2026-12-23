@@ -57,13 +57,14 @@ it and go back. **Versions Kept Per Saved Item** sets how many. It applies to pe
 workspaces. The first and the current version are always kept, and lowering the number trims each item
 when it is next changed.
 
-**Saved Items Found by Search** chooses which kinds of saved item, maps included, workspace search and chat
+**Saved Items Found by Search**, in the V2 admin settings, chooses which kinds of saved item, maps included, workspace search and chat
 answers can find. It also applies to personal and group workspaces. A kind you clear stays in Documents and in
 conversations, and people can still select one of its items for a question. Existing items follow a change in the background,
 which can take a while when there are many.
 
 A document's **Used in** list shows the conversations that used it, starting with the release that added the
-list. To add the documents that older answers cited, use **Older Conversations in Used In**:
+list. To add the documents that older answers cited, use **Older Conversations in Used In** in
+the V2 admin settings:
 
 1. Select **Check the cost**. This counts them, estimates the Cosmos DB request units and adds nothing.
 2. Select **Add older conversations**. It runs in the background, so you can leave the page.

@@ -50,14 +50,16 @@ def test_an_empty_choice_is_kept_and_the_order_is_fixed(modules):  # noqa: F811
             setting.validate_artifact_search_types(value)
 
 
-def test_both_admin_pages_offer_every_kind():
-    app = ROOT / "application" / "single_app"
-    pane = (app / "templates" / "admin" / "_panes" / "workspace-types.html").read_text(encoding="utf-8")
-    fieldset = pane[pane.index("Saved items found by search"):].split("</fieldset>")[0]
-    assert re.findall(r"\('(\w+)', '", fieldset) == ALL and 'name="artifact_search_{{ kind }}"' in fieldset
-    fields = (app / "admin_settings_fields.py").read_text(encoding="utf-8")
+def test_the_admin_page_offers_every_kind():
+    fields = (ROOT / "application" / "single_app" / "admin_settings_fields.py").read_text(encoding="utf-8")
     entry = fields[fields.index('"key": "artifact_search_types"'):].split('"options": [')[1].split("]")[0]
     assert re.findall(r'"value": "(\w+)"', entry) == ALL
+
+
+def test_saving_the_classic_admin_page_leaves_the_setting_alone():
+    """The classic page doesn't offer it, so its save must not write it: an absent box would read as cleared."""
+    route = (ROOT / "application" / "single_app" / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
+    assert "artifact_search" not in route
 
 
 # --- Charts, diagrams and images ------------------------------------------------------------------
