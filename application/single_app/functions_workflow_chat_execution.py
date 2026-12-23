@@ -196,8 +196,9 @@ class WorkflowChatRuntime:
     verdict: Callable[[dict], WaitVerdict]
     stop: Callable[[dict, str], dict]
     # Following a run that ended failed with its next attempt, run to where it ends or waits, as
-    # the server does for a chat turn (from 1.0.413).
-    follow: Callable[[dict], None] = lambda record: None
+    # the server does for a chat turn (from 1.0.413). Returns whether it is left undecided, to be
+    # asked about again.
+    follow: Callable[[dict], bool | None] = lambda record: None
 
 
 def _request_digest(workflow, configuration):
@@ -447,10 +448,11 @@ def execute_workflow_chat_task(
                 # Whether anything follows it, and whether that was decided before this worker, is
                 # read from the attempt. What follows is followed there too, until one completes or waits.
                 failed_id = record["id"]
-                runtime.follow(record)
+                undecided = runtime.follow(record)
                 record = last_attempt(runtime.read(failed_id) or record)
-                # One that a worker held again meanwhile was left undecided, and is asked about after that.
-                if record["id"] != failed_id or runtime.verdict(record).state == READY:
+                # One left undecided is asked about again: a worker held it again meanwhile, or what
+                # follows could not be saved. The follower says so, whatever its lease is by now.
+                if record["id"] != failed_id or not undecided:
                     asked.add(failed_id)
                 continue
             # A run can end before its reply is written: the publication failed, or its worker was lost.

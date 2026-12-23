@@ -1,6 +1,6 @@
 # One Follower for Every Run Fix
 
-**Version:** 1.0.413
+**Version:** 1.0.413, and 1.0.417 for [an answer that could not be saved](#when-what-follows-cannot-be-saved)
 
 ## Issue
 
@@ -159,8 +159,8 @@ the turn's last one again, and the person can retry it from its reply. Both chan
 together or not at all. If the conversation's messages cannot be read, the attempt is neither
 started nor ended, and the next selection looks again.
 
-A failed attempt is different: only a workflow's pass asks about the same one again. The scheduler
-and a request ask once, so they never leave it undecided:
+A failed attempt is different. The scheduler and a request decide with what they see, and only a
+workflow's pass waits for a worker that still holds the attempt:
 
 | What the follower meets | A workflow's pass | The scheduler, or a request |
 |---|---|---|
@@ -168,6 +168,31 @@ and a request ask once, so they never leave it undecided:
 | The conversation's messages cannot be read (only the scheduler reads them here) | Does not apply | Reads them up to three times. Then it starts nothing, and gives the held answer if there is one |
 
 A look that leaves the attempt undecided does not write the turn's record.
+
+### When what follows cannot be saved
+
+From 1.0.417 a turn never ends where the person has neither the answer nor a retry. Before, the
+attempt that carries a held answer was saved first and the answer second. When only the first write
+succeeded, the attempt before it could not be retried and the new one had nothing to show.
+
+- **One write.** The attempt that carries the answer is saved together with the answer. Either both
+  are saved and only the reply is left to write, or nothing has changed.
+- **Somebody comes back.** An attempt whose decision was started and never saved stays open. The
+  scheduler selects it, for a chat run, once the worker's claim on it has ended. A worker that was
+  lost while it decided is covered the same way, and so is one lost right after it ended a prepared
+  attempt. Nothing extra has to be saved for this, because storage that fails could not save it.
+- **The waits grow.** After a failed look the next ones follow after 1, 2, 4, 8 and 16 minutes. A new
+  question is not held back in between.
+- **Then the turn ends with a retry.** If the last attempt never started, the last one that ran is the
+  turn's last one again, in one write, and its reply says that **Retry** delivers the answer.
+
+| Storage fails | A chat run | A workflow's task |
+|---|---|---|
+| For a while, at any write | A later scheduler look gives the answer | The same pass or the next one gives it |
+| Each time the answer is saved | After six looks the person has a retry that delivers it | The task fails, and its next try is a new run |
+
+A failed reply that could not be changed to say who acts next is settled by a later look too. Before, it
+kept saying that the next attempt follows.
 
 How many paused runs ahead of it end a turn this way depends on how long each takes. The scheduler
 takes four runs, then pauses for 30 seconds. This is calculated from those numbers, not measured:
@@ -354,6 +379,9 @@ keep the same pace.
   the next try of a workflow's task, with no new plan. The turn is over for a new question.
 - A prepared attempt that is late, beside a newer question, or refused is not started. The person's
   retry is offered on the turn and can be used, and the scheduler does not take the turn up again.
+- With storage failing from each write in turn, a chat turn and a workflow's task still get the held
+  answer, once. When it can never be saved, the chat turn ends with a retry that works (1.0.417).
+- A decision that a lost worker left open is made by a later tick (1.0.417).
 
 `test_workflow_policy_failures.py`: on both engines with saved checkpoints, a failed chat task is
 not planned again when the run resumes or its worker was lost, and a person's **Retry** still gives
@@ -373,8 +401,9 @@ The tests of the moved code read it where it is now. What they check is the same
 - When a held answer is given and a step after it did not run, the answer is shown without its file.
   That attempt cannot be retried, because the answer's step has no checkpoint. The person asks for the
   file again. A workflow's task fails, because it has no complete result.
-- A held answer is not given while storage stays unreadable or unwritable through every try. The failed attempt then keeps
-  its retry.
+- A held answer is not given while storage stays unreadable or unwritable through every look. The
+  last attempt that ran then has its retry again. If that attempt ran another plan and failed for a
+  reason that its retry would repeat, its own reply says what the person can do instead.
 - A task that needs the person's answer or session still fails and says so
   (`person_needed_in_workflow`). It cannot pause and ask.
 - A chat run that needs roles, whose worker was lost and whose page is closed, still ends at its

@@ -440,6 +440,8 @@ test run 19):
   scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed by a
   cancellation is not followed, so its held answer is not delivered. From 1.0.413 the answer is also saved
   as it would be delivered when it is held, and is given when the attempt that should deliver it cannot.
+  From 1.0.417 the scheduler comes back to a turn whose answer could not be saved
+  ([details](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md#when-what-follows-cannot-be-saved)).
 - In a chat request, a hold whose own gather plan waits for the person's approval ends with no answer
   shown until they approve or retry. Whether to deliver the held answer there is an open decision.
   The scheduler and a workflow's task deliver the answer instead (from 1.0.413).

@@ -628,6 +628,11 @@ FOLLOW_CLAIMED = 'claimed'
 FOLLOW_DECIDED = 'decided'
 FOLLOW_BUSY = 'busy'
 
+# How often a decision that could not be saved is left for a later look, and how long until the first
+# of them. Each wait is twice the one before, so the last look is about half an hour after the first.
+FOLLOW_TRIES = 5
+FOLLOW_RETRY_SECONDS = 60
+
 
 def follow_claimed(record, now=None):
     """Whether a worker is deciding what follows this failed attempt, or settling its reply."""
@@ -663,6 +668,25 @@ def _write_once(run_id, user_id, conversation_id, decide):
     raise exceptions.CosmosAccessConditionFailedError(status_code=412, message='Run changed.')
 
 
+def follow_left_open(record, now=None):
+    """Whether what follows this failed attempt was asked and never decided (from 1.0.417).
+
+    A worker claimed the decision and was lost, or could not save what it came to
+    (``leave_run_follow``). The claim itself says so once it has lapsed, so nothing more has to be
+    saved for somebody to come back: storage that fails could not save it either.
+    """
+    return (
+        (record or {}).get('status') == 'failed' and isinstance(record.get('follow_claimed_until'), str)
+        and not record.get('latest_attempt_run_id') and not record.get('server_continuation_ended_at')
+        and not follow_claimed(record, now)
+    )
+
+
+def follow_tries_left(record):
+    """Whether a decision that cannot be saved now may be left for a later look."""
+    return int((record or {}).get('follow_tries') or 0) < FOLLOW_TRIES
+
+
 def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
     """Claim the one decision about what follows a failed attempt (from 1.0.413).
 
@@ -683,9 +707,30 @@ def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
             return FOLLOW_BUSY, None
         return FOLLOW_CLAIMED, {
             'follow_claimed_until': (now + timedelta(seconds=FOLLOW_CLAIM_SECONDS)).isoformat(),
+            # Set when the decision was left for this look; a publication saved by it is due at once.
+            **({'scheduler_not_before': None} if record.get('scheduler_not_before') is not None else {}),
         }
 
     return _write_once(run_id, user_id, conversation_id, decide)
+
+
+def leave_run_follow(run_id, user_id, conversation_id):
+    """Leave a decision that could not be saved for a later look (from 1.0.417).
+
+    The claim ends now and the attempt stays undecided (``follow_left_open``): the scheduler selects
+    it for a chat run, after a wait that grows. Returns False, and writes nothing, once it was left
+    as often as it may be: whoever asks then ends the turn with what can be saved.
+    """
+    def decide(record):
+        if not follow_tries_left(record):
+            return False, None
+        now, tries = datetime.now(timezone.utc), int(record.get('follow_tries') or 0)
+        return True, {
+            'follow_claimed_until': now.isoformat(), 'follow_tries': tries + 1,
+            'scheduler_not_before': (now + timedelta(seconds=FOLLOW_RETRY_SECONDS * 2 ** tries)).isoformat(),
+        }
+
+    return _write_once(run_id, user_id, conversation_id, decide) is True
 
 
 def release_run_follow(run_id, user_id, conversation_id):

@@ -26,7 +26,7 @@ from itertools import islice
 from typing import TYPE_CHECKING
 
 from functions_orchestration_waits import (
-    HOLDS_NOTHING, HOLDS_WORKFLOW_PRINCIPAL, WAIT_END_CODES, can_continue,
+    HOLDS_NOTHING, HOLDS_WORKFLOW_PRINCIPAL, WAIT_END_CODES, can_continue, publication_pending,
 )
 
 if TYPE_CHECKING:
@@ -41,6 +41,8 @@ _CODE = re.compile(r"[a-z][a-z0-9_]{0,79}\Z")
 _STATES = frozenset({"running", "waiting", "completed", "failed", "cancelled"})
 # The selected run is a next attempt this scheduler prepared and nothing has started yet.
 PREPARED_NEXT = "prepared_next"
+# What follows the selected failed run was asked and never decided (functions_orchestration_runs).
+FOLLOW_LEFT_OPEN = "follow_left_open"
 
 
 def _utc_now():
@@ -75,7 +77,9 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         "AND c.planner_contract_version = 2 AND c.plan.planner_contract_version = 2 "
         "AND ((IS_DEFINED(c.started_at) AND NOT IS_NULL(c.started_at)) "
         # The next attempt this scheduler prepared for a run it ended, not started yet (from 1.0.413).
-        "OR (c.scheduler_starts = true AND c.server_continuation = true)) "
+        "OR (c.scheduler_starts = true AND c.server_continuation = true) "
+        # One that never started may be the attempt a decision was left open on (from 1.0.417).
+        'OR (c.status = "failed" AND IS_STRING(c.follow_claimed_until))) '
         "AND (NOT IS_DEFINED(c.checkpoints_deleted) OR c.checkpoints_deleted != true) "
         "AND (NOT IS_DEFINED(c.outputs_deleted) OR c.outputs_deleted != true) "
         "AND (NOT IS_DEFINED(c.superseded_by_run_id) OR IS_NULL(c.superseded_by_run_id)) "
@@ -96,7 +100,11 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         "AND NOT IS_NULL(c.cancellation_requested_at))) "
         'AND (c.status IN ("waiting", "running") OR '
         '(c.status = "approved" AND c.scheduler_starts = true) OR '
-        '(c.status IN ("completed", "failed", "cancelled") AND c.finalization_status = "pending")) '
+        '(c.status IN ("completed", "failed", "cancelled") AND c.finalization_status = "pending") OR '
+        # What follows a failed run was asked and never decided: its worker was lost, or could not
+        # save it (follow_left_open; from 1.0.417). A decided run names its next attempt or its end.
+        '(c.status = "failed" AND IS_STRING(c.follow_claimed_until) AND c.follow_claimed_until <= @now '
+        "AND (NOT IS_DEFINED(c.server_continuation_ended_at) OR IS_NULL(c.server_continuation_ended_at)))) "
         "ORDER BY c.updated_at ASC"
     )
     rows = container.query_items(
@@ -430,6 +438,21 @@ class _Tick:
             selector["run_id"], selector["conversation_id"], selector["user_id"], self.attempt_driver(),
         )
 
+    def follow_open(self, selector):
+        """Decide what follows a failed run whose decision was left open (from 1.0.417)."""
+        from functions_orchestration_attempt_follow import follow_open_attempt
+
+        try:
+            follow_open_attempt(
+                selector["run_id"], selector["conversation_id"], selector["user_id"], self.attempt_driver(),
+            )
+            state = self.read_run(selector).get("status")
+            self.result["runs"].append({
+                **selector, "action": "follow", "state": state if state in _STATES else "unconfirmed",
+            })
+        except Exception as exc:
+            self.failure("run", exc, selector)
+
     def start_next(self, selector):
         """Start the attempt this scheduler prepared at an earlier look, and follow it."""
         from functions_orchestration_attempt_follow import start_prepared_attempt
@@ -585,17 +608,20 @@ class _Tick:
             ended = self._process_run(selector)
         if ended == PREPARED_NEXT:
             self.start_next(selector)
+        elif ended == FOLLOW_LEFT_OPEN:
+            self.follow_open(selector)
         elif ended:
             self.follow(selector)
 
     def _process_run(self, selector):
-        """Work on one run. Returns whether it has ended, for the follower to look at, or ``PREPARED_NEXT``."""
+        """Work on one run. Returns whether it has ended, for the follower to look at, or what else is due."""
         from functions_orchestration_continuation import (
             ContinuationCheckpoints,
             ContinuationExecutionLease,
             reconcile_run_outputs,
         )
         from functions_orchestration_execution import finalize_harness_failure, prepare_harness_execution
+        from functions_orchestration_runs import follow_left_open
 
         lease = None
         try:
@@ -611,6 +637,8 @@ class _Tick:
                 and record.get("server_continuation") is True
             ):
                 return PREPARED_NEXT
+            if follow_left_open(record, self.resources.clock()) and not publication_pending(record):
+                return FOLLOW_LEFT_OPEN
             states = {row["step_id"]: row["status"] for row in record.get("execution_steps") or []}
             execution_work = any(
                 step.get("enabled", True) and step["role"] != "render"
