@@ -127,6 +127,20 @@ def create_content(artifact_id, *, artifact_type, block_kind, revisions, current
     return stored, created
 
 
+def annotate_revision(artifact_id, revision_id, fields):
+    """Keep something worked out from a version with it. The version itself doesn't change."""
+    for _ in range(_ATTEMPTS):
+        try:
+            item = dict(_container().read_item(item=_version_id(revision_id), partition_key=artifact_id))
+        except CosmosResourceNotFoundError:
+            return False
+        item["revision"] = {**item["revision"], **fields}
+        updated = {key: value for key, value in item.items() if not key.startswith("_")}
+        if _write(artifact_id, [("replace", (item["id"], updated), {"if_match_etag": item["_etag"]})]):
+            return True
+    return False
+
+
 def _trimmed(head, limit):
     """The versions to drop: the oldest, but never the original or the current one."""
     kept = {head["original_revision_id"], head["current_revision_id"]}

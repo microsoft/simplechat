@@ -120,6 +120,7 @@ import { readGeneratedArtifacts, suppressesAssistantText } from '../../lib/gener
 import type { AttachedBlock } from '../../lib/savedBlocks';
 import { useAttachedBlockStore } from '../../stores/attachedBlockStore';
 import { AttachedBlockCard } from './SavedBlockView';
+import { SaveBlockControl } from './SaveBlockControl';
 import {
     isOrchestrationAttemptContinuing, isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt,
     supersededOrchestrationRunIds,
@@ -307,6 +308,12 @@ function ImageMessage({ message }: { message: ChatMessage }) {
                     />
                 </button>
             </div>
+            {/* Always in view, unlike the row under it: whether an image is saved is not something to go looking for. */}
+            {!userUpload && (
+                <div className="flex flex-wrap items-center gap-1">
+                    <SaveBlockControl kind="image" messageId={message.id} blockIndex={0} name="image" revisions={revisions} />
+                </div>
+            )}
             <div className={clsx('flex items-center gap-1 opacity-0', MESSAGE_ACTION_VISIBILITY)}>
                 <MessageActions message={message} />
                 {editable && (

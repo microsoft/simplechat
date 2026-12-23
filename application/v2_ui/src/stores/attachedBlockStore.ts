@@ -1,5 +1,5 @@
 // attachedBlockStore.ts
-// The charts and diagrams from Documents that the open conversation shows.
+// The charts, diagrams and images from Documents that the open conversation shows.
 //
 // They belong to the conversation, not to a reply, so they are read beside its messages: when it
 // opens, when a turn adds one, and after one of them changes.

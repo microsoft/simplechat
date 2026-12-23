@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # test_saved_block_routes.py
 """
-Functional test for the requests behind saved charts and diagrams.
-Version: 1.0.408
+Functional test for the requests behind saved charts, diagrams and images.
+Version: 1.0.418
 Implemented in: 1.0.408
 
 This test ensures that a participant can read the history of a chart through the reply that shows it and
@@ -19,7 +19,7 @@ import types
 import pytest
 from flask import Flask
 
-from test_support.saved_blocks_harness import APP, CHART, World, saved_block_modules
+from test_support.saved_blocks_harness import APP, CHART, World, picture, saved_block_modules
 
 
 NEW = json.dumps({**json.loads(CHART), "title": "Revised"})
@@ -81,6 +81,11 @@ def api(world, monkeypatch):
                 answer = client.post(path, json=values)
             return answer.status_code, answer.get_json()
 
+        def image(user, document_id, values=None):
+            signed_in["user"] = user
+            return client.get(f"/api/saved-blocks/{document_id}/image", query_string=values)
+
+        call.image, call.modules, call.world = image, modules, world
         call.fingerprint = modules.message_block_revisions.fingerprint_source
         yield call
 
@@ -183,6 +188,86 @@ def test_a_version_that_cannot_be_stored_says_why(api, item):
 @pytest.mark.parametrize("body", [None, [], "text"])
 def test_a_request_without_an_object_is_refused(api, body):
     assert api("avery", "POST", "/api/saved-blocks", body)[0] == 400
+
+
+# --- Images ---------------------------------------------------------------------------------------
+
+
+IMAGE = {"conversation_id": "c1", "message_id": "c1_image_1_1", "block_kind": "image", "block_index": 0, "source_hash": "image"}
+
+
+@pytest.fixture
+def image_item(api, world, monkeypatch):
+    world.settings["enable_image_generation"] = True
+    world.image("c1")
+    capability = {
+        "enabled": True, "editing": True, "masking": True, "input_formats": ["image/png"], "max_reference_images": 1,
+        "sizes": [], "qualities": [], "backgrounds": [],
+    }
+    monkeypatch.setattr(api.modules.image_edit, "resolve_image_edit_capability", lambda _settings: capability)
+    monkeypatch.setattr(api.modules.image_edit, "request_image_edit", lambda *_args, **_options: {
+        "bytes": picture("green"), "mime_type": "image/png", "width": 8, "height": 8, "method": "edit", "model": "m",
+        "size": "", "quality": "", "background": "",
+    })
+    monkeypatch.setitem(sys.modules, "functions_image_instruction_options", stub(
+        "functions_image_instruction_options", resolve_instruction_image_options=lambda *_args, explicit, **_options: explicit,
+    ))
+    status, saved = api("avery", "POST", "/api/saved-blocks", IMAGE)
+    assert status == 200 and saved["state"] == "saved" and saved["live_item_id"] == saved["document_id"]
+    return saved["document_id"]
+
+
+def test_an_image_is_opened_changed_and_restored_from_documents(api, image_item):
+    status, view = api("avery", "GET", f"/api/saved-blocks/{image_item}", {"workspace": "personal"})
+    assert status == 200 and view["block_kind"] == "image" and view["title"] == "A red lighthouse"
+    first = view["image_revisions"]["revisions"][0]["id"]
+    change = {"workspace": "personal", "instruction": "Greener", "expected_version": 1}
+    status, view = api("avery", "POST", f"/api/saved-blocks/{image_item}/revision", change)
+    assert status == 200 and view["image_revisions"]["artifact"]["version"] == 2
+    assert view["image_revisions"]["revisions"][-1]["made_in"] == {"place": "documents"}
+    assert "blob" not in json.dumps(view)
+    status, conflict = api("avery", "POST", f"/api/saved-blocks/{image_item}/revision", change)
+    assert status == 409 and conflict["code"] == "saved_item_changed" and conflict["image_revisions"]
+    status, view = api("avery", "POST", f"/api/saved-blocks/{image_item}/current", {
+        "workspace": "personal", "revision_id": first, "expected_version": 2,
+    })
+    assert status == 200 and view["image_revisions"]["current"] == 0
+
+
+def test_an_images_file_goes_only_to_people_who_may_see_it(api, world, image_item):
+    answer = api.image("avery", image_item, {"workspace": "personal"})
+    assert answer.data == picture("red") and answer.mimetype == "image/png"
+    assert answer.headers["Cache-Control"] == "private, no-store" and answer.headers["X-Content-Type-Options"] == "nosniff"
+    saved = api.image("avery", image_item, {"download": "1"})
+    assert "attachment" in saved.headers["Content-Disposition"] and "A red lighthouse.png" in saved.headers["Content-Disposition"]
+    assert api.image("casey", image_item).status_code == 404
+    world.documents.upsert_item({**world.documents.one(image_item), "shared_user_ids": ["casey,approved"]})
+    assert api.image("casey", image_item).status_code == 200
+    change = {"workspace": "personal", "instruction": "Greener", "expected_version": 1}
+    assert api("casey", "POST", f"/api/saved-blocks/{image_item}/revision", change)[0] == 403
+    assert api.image("avery", "missing").status_code == 404
+
+
+def test_an_image_can_be_added_to_a_saved_one_as_its_newest_version(api, world, image_item):
+    world.conversation("c2", "avery")
+    world.image("c2", "c2_image_1_1", color="blue")
+    status, answer = api("avery", "POST", "/api/saved-blocks", {
+        **IMAGE, "conversation_id": "c2", "message_id": "c2_image_1_1", "as_version_of": image_item,
+    })
+    assert status == 200 and answer["document_id"] == image_item and len(world.documents.items) == 1
+    assert api.image("avery", image_item).data == picture("blue")
+
+
+def test_a_model_that_refuses_an_image_says_so_and_stores_nothing(api, world, image_item, monkeypatch):
+    def refuse(*_args, **_options):
+        raise api.modules.image_edit.ImageEditError("The model declined this request.", code="image_refused", status_code=502)
+
+    monkeypatch.setattr(api.modules.image_edit, "request_image_edit", refuse)
+    files = dict(world.files.files)
+    status, answer = api("avery", "POST", f"/api/saved-blocks/{image_item}/revision", {
+        "workspace": "personal", "instruction": "Greener", "expected_version": 1,
+    })
+    assert status >= 400 and answer["error"] and world.files.files == files
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 // SaveBlockControl.tsx
-// The Save to workspace control on a chart or diagram in a reply.
+// The Save to workspace control on a chart or diagram in a reply, or on a generated image.
 //
-// It shows the same states as the one on a file. Two things are its own: a chart or diagram becomes
+// It shows the same states as the one on a file. Two things are its own: an item becomes
 // a live item once it is saved, and when the conversation shows one from Documents, a reply's new
 // chart can be added to that item as its newest version. That is offered and never done by itself.
 
@@ -11,8 +11,10 @@ import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import { ApiError } from '../../lib/apiClient';
 import { readArtifactSaveMode } from '../../lib/artifactSaveMode';
-import type { BlockRevisionState, EditableBlockKind } from '../../lib/blockRevisions';
-import { cancelBlockSave, saveBlock, type BlockTarget } from '../../lib/savedBlocks';
+import type { BlockRevisionState } from '../../lib/blockRevisions';
+import {
+    cancelBlockSave, IMAGE_BLOCK_HASH, saveBlock, type BlockTarget, type SavedBlockKind,
+} from '../../lib/savedBlocks';
 import { fingerprintSource } from '../../lib/visualPalettes';
 import { saveControl, type WorkspaceSave } from '../../lib/workspaceSaves';
 import { useAttachedBlockStore } from '../../stores/attachedBlockStore';
@@ -25,21 +27,21 @@ const BUTTON = 'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs fo
 const TONES = { ok: 'text-ok', warn: 'text-warn', muted: 'text-text-3' } as const;
 const MENU_ITEM = 'block w-full rounded-lg px-3 py-2 text-left text-sm text-text-1 hover:bg-surface-2';
 
-export function SaveBlockControl({ kind, source, messageId, blockIndex, name, revisions }: {
-    kind: EditableBlockKind;
-    /** The block's original source, which is what it is filed under. */
-    source: string;
+export function SaveBlockControl({ kind, source = '', messageId, blockIndex, name, revisions }: {
+    kind: SavedBlockKind;
+    /** The block's original source, which is what it is filed under. An image has none. */
+    source?: string;
     messageId?: string;
     blockIndex?: number;
     name: string;
-    revisions: BlockRevisionState;
+    revisions: Pick<BlockRevisionState, 'canPersist' | 'saved' | 'adopt'>;
 }) {
     const conversationId = useChatStore((state) => state.activeConversationId);
     const shared = useChatStore((state) => state.activeConversationKind === 'collaborative');
     const ready = revisions.canPersist && Boolean(conversationId);
     const target = useMemo<BlockTarget | null>(() => (ready ? {
         message_id: messageId as string, block_kind: kind, block_index: blockIndex as number,
-        source_hash: fingerprintSource(source),
+        source_hash: kind === 'image' ? IMAGE_BLOCK_HASH : fingerprintSource(source),
     } : null), [ready, messageId, kind, blockIndex, source]);
     const key = target && conversationId ? blockSaveKey(conversationId, target) : '';
 
@@ -65,7 +67,7 @@ export function SaveBlockControl({ kind, source, messageId, blockIndex, name, re
         }
     }, [target, conversationId, shared]);
 
-    // Saved by the server, or in another tab, after this message was read: from here on the block is
+    // Saved by the server, or in another tab, after this message was read: from here on it is
     // the item, and an edit has to be made on it.
     const liveItem = save?.live_item_id;
     const { adopt } = revisions;
@@ -97,7 +99,9 @@ export function SaveBlockControl({ kind, source, messageId, blockIndex, name, re
         }
     };
     const store = (extra: { workspace_scope?: 'personal'; as_version_of?: string } = {}) => run(async () => {
-        const answer = await saveBlock(conversationId, shared, target, { original_source: source, ...extra });
+        const answer = await saveBlock(conversationId, shared, target, {
+            ...(kind === 'image' ? {} : { original_source: source }), ...extra,
+        });
         if (extra.as_version_of) void useAttachedBlockStore.getState().load(conversationId, shared);
         return answer;
     });

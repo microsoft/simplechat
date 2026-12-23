@@ -141,6 +141,7 @@ class SavedBlockError(Exception):
 SAVED_BLOCK_NAMES = {
     'SavedBlockError': SavedBlockError,
     '_open_saved_block': lambda *args: None,
+    'open_saved_image': lambda *args, **kwargs: None,
     '_open_collaboration_saved_block': lambda *args: None,
     'note_block_changed': lambda *args: None,
     'shown_block_revisions': lambda message, *args: blocks.read_block_revisions(message),
@@ -168,6 +169,8 @@ BLOCK_NAMES = {
 }
 
 IMAGE_NAMES = {
+    **SAVED_BLOCK_NAMES,
+    'IMAGE_KIND': 'image',
     'IMAGE_MAX_CHAT_CONTENT_LENGTH': images.MAX_CHAT_CONTENT_LENGTH,
     'IMAGE_ORIGIN_AI': images.ORIGIN_AI,
     'ImageRevisionConflictError': images.ImageRevisionConflictError,
@@ -883,7 +886,7 @@ class SharedImageRevisionRouteTests(ImageRevisionContract, RouteHarness):
             raise PermissionError('Only participants can change this conversation')
         source = copy.deepcopy(self.stored)
         return {
-            'message': copy.deepcopy(self.mirror), 'source': source,
+            'conversation': {'id': conversation_id}, 'message': copy.deepcopy(self.mirror), 'source': source,
             'source_conversation_id': 'owner-conversation', 'content': source['content'],
         }
 

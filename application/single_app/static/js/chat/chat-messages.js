@@ -6536,6 +6536,9 @@ export function appendMessage(
         imgEl.src = messageContent;
         imgEl.alt = isUserUpload ? 'Uploaded Image' : 'Generated Image';
         imgEl.dataset.imageSrc = messageContent;
+        if (!isUserUpload && messageId) {
+          imgEl.dataset.saveMessageId = messageId;
+        }
 
         imgEl.addEventListener('error', () => {
           imgEl.src = '/static/images/image-error.png';
@@ -6597,6 +6600,8 @@ export function appendMessage(
       if (fullMessageObject?.metadata) {
         console.log('Applying masked state for image/file message:', messageId, fullMessageObject.metadata);
         applyMaskedState(messageDiv, fullMessageObject.metadata);
+      } else {
+        attachBlockSaveControls(messageDiv);
       }
     }
 

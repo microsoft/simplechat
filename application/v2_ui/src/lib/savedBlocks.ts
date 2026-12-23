@@ -1,19 +1,22 @@
 // savedBlocks.ts
-// Charts and diagrams saved to a workspace: what the server says about one, and the requests on it.
+// Charts, diagrams and generated images saved to a workspace: what the server says about one, and the requests on it.
 //
 // A saved block is one item with one history, wherever it is shown. In a reply it arrives as the
 // block's own entry with an `artifact` marker (`functions_saved_blocks.py`), so drawing it needs
 // nothing new; the marker says whether it is live, who may change it, and which version it is.
 
-import { api } from './apiClient';
+import { api, apiUrl } from './apiClient';
 import type {
-    BlockRevisionEntry, MessageBlockRevisions, RevisionPlace, SavedBlockMarker,
+    ImageRevisionEntry, MessageBlockRevisions, RevisionPlace, SavedBlockMarker,
 } from './endpoints';
 import type { ModelIdentity } from './models';
 import type { WorkspaceSave, WorkspaceSaveDestination } from './workspaceSaves';
 import type { ArtifactSaveMode } from './artifactSaveMode';
 
-export type SavedBlockKind = 'mermaid' | 'simplechart';
+export type SavedBlockKind = 'mermaid' | 'simplechart' | 'image';
+
+/** An image is a message of its own, so the server files it under one fixed name instead of a fingerprint. */
+export const IMAGE_BLOCK_HASH = 'image';
 
 export interface SavedBlockInfo {
     documentId: string;
@@ -29,7 +32,7 @@ export interface SavedBlockInfo {
     frozenReason: string;
 }
 
-export function readSavedBlock(entry: BlockRevisionEntry | null | undefined): SavedBlockInfo | null {
+export function readSavedBlock(entry: { artifact?: SavedBlockMarker } | null | undefined): SavedBlockInfo | null {
     const marker: SavedBlockMarker | undefined = entry?.artifact;
     if (!marker?.document_id) {
         return null;
@@ -60,14 +63,35 @@ export function savedBlockReadOnlyReason(saved: SavedBlockInfo | null, noun: str
     return `You can view this ${noun} but not change it. Duplicate it in Documents to make your own.`;
 }
 
-/** Someone changed the item while the reader was editing. Their draft is still theirs. */
-export interface SavedBlockConflict {
+/** Someone changed the item while the reader was editing. */
+export interface SavedItemConflict {
     changedBy: string;
     changedIn: RevisionPlace | null;
+    version: number;
+}
+
+/** The same for a chart or diagram, whose draft is still the reader's. */
+export interface SavedBlockConflict extends SavedItemConflict {
     /** What the item is now, to look at before choosing. */
     source: string;
-    version: number;
     revisions: MessageBlockRevisions;
+}
+
+/** The same for an image, with what it is now. */
+export interface SavedImageConflict extends SavedItemConflict {
+    entry: ImageRevisionEntry;
+}
+
+const conflictAuthor = (payload: Record<string, unknown>) => ({
+    changedBy: typeof payload.changed_by === 'string' ? payload.changed_by : 'Someone',
+    changedIn: (payload.changed_in as RevisionPlace | undefined) ?? null,
+});
+
+export function readSavedImageConflict(payload: Record<string, unknown> | null): SavedImageConflict | null {
+    const entry = payload?.image_revisions as ImageRevisionEntry | undefined;
+    const saved = readSavedBlock(entry);
+    return payload?.code === 'saved_item_changed' && entry && saved
+        ? { ...conflictAuthor(payload), version: saved.version, entry } : null;
 }
 
 export function readSavedBlockConflict(
@@ -83,11 +107,7 @@ export function readSavedBlockConflict(
     if (!revisions || !saved || typeof source !== 'string') {
         return null;
     }
-    return {
-        changedBy: typeof payload.changed_by === 'string' ? payload.changed_by : 'Someone',
-        changedIn: (payload.changed_in as RevisionPlace | undefined) ?? null,
-        source, version: saved.version, revisions,
-    };
+    return { ...conflictAuthor(payload), source, version: saved.version, revisions };
 }
 
 /** Where a version was made, in words. A conversation the reader can't open is never named. */
@@ -123,7 +143,7 @@ export const fetchBlockSaves = (conversationId: string, shared: boolean, blocks:
     api.post<BlockSavesResponse>('/api/saved-blocks/state', { conversation_id: conversationId, shared, blocks });
 
 export const saveBlock = (conversationId: string, shared: boolean, target: BlockTarget, extra: {
-    original_source: string;
+    original_source?: string;
     workspace_scope?: 'personal';
     /** Add the block to this saved item as its newest version, instead of making a new item. */
     as_version_of?: string;
@@ -146,10 +166,18 @@ export interface SavedBlockAccess {
 export interface SavedBlockItem {
     document_id: string;
     title: string;
-    block_kind: SavedBlockKind;
+    block_kind: Exclude<SavedBlockKind, 'image'>;
     source_hash: string;
     original_source: string;
     block_revisions: MessageBlockRevisions;
+}
+
+/** A saved image, whose versions are files read through `savedImageUrl`. */
+export interface SavedImageItem {
+    document_id: string;
+    title: string;
+    block_kind: 'image';
+    image_revisions: ImageRevisionEntry;
 }
 
 function accessFields(access: SavedBlockAccess): Record<string, unknown> {
@@ -165,27 +193,40 @@ export function savedBlockPath(access: SavedBlockAccess, action = ''): string {
     return action ? `${path}/${action}` : path;
 }
 
-export function fetchSavedBlock(access: SavedBlockAccess, signal?: AbortSignal) {
-    const query = new URLSearchParams(
-        Object.entries(accessFields(access)).map(([name, value]) => [name, String(value)]),
-    );
-    return api.get<SavedBlockItem>(`${savedBlockPath(access)}${query.size ? `?${query}` : ''}`, signal);
+const accessQuery = (access: SavedBlockAccess, extra: Record<string, unknown> = {}) => new URLSearchParams(
+    Object.entries({ ...accessFields(access), ...extra }).map(([name, value]) => [name, String(value)]),
+);
+
+export function fetchSavedBlock<Item = SavedBlockItem>(access: SavedBlockAccess, signal?: AbortSignal) {
+    const query = accessQuery(access);
+    return api.get<Item>(`${savedBlockPath(access)}${query.size ? `?${query}` : ''}`, signal);
 }
 
-export const changeSavedBlock = (
+export const changeSavedBlock = <Item = SavedBlockItem>(
     access: SavedBlockAccess, action: 'revision' | 'current' | 'assist',
     body: Record<string, unknown> & Partial<ModelIdentity>, signal?: AbortSignal,
-) => api.post<SavedBlockItem>(savedBlockPath(access, action), { ...accessFields(access), ...body }, signal);
+) => api.post<Item>(savedBlockPath(access, action), { ...accessFields(access), ...body }, signal);
 
-/** A chart or diagram from Documents that a conversation shows. */
+/** One version of a saved image. Its own address keeps a browser from showing an older copy. */
+export function savedImageUrl(access: SavedBlockAccess, revisionId: string, download = false): string {
+    const query = accessQuery(access, { ...(revisionId ? { rev: revisionId } : {}), ...(download ? { download: 1 } : {}) });
+    return apiUrl(`${savedBlockPath(access, 'image')}?${query}`);
+}
+
+/** A chart, diagram or image from Documents that a conversation shows. */
 export interface AttachedBlock {
     document_id: string;
-    artifact_type: 'chart' | 'diagram';
+    /** `personal` or `group:<id>`: where the item is kept. */
+    workspace: string;
+    artifact_type: 'chart' | 'diagram' | 'image';
     block_kind: SavedBlockKind;
     /** The question it was added with. */
     message_id: string;
     title: string;
+    /** The text of a chart or diagram. An image has a prompt and the id of the version shown. */
     source: string;
+    prompt?: string;
+    revision_id?: string;
     version: number;
     live: boolean;
     can_edit: boolean;

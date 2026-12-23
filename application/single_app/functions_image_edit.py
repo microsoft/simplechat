@@ -253,6 +253,7 @@ def revise_image_message(
     operation='',
     submission_id=None,
     model_selection=None,
+    store_image=None,
 ):
     """Produce a new version of an image message and store it, mutating ``message_doc``.
 
@@ -280,6 +281,10 @@ def revise_image_message(
     ``model_selection`` is the chat model the request names, as ``read_model_selection`` reads
     it. An instruction is read for rendering options on that model, bound for ``author_id``,
     the person asking, or on the default when it names none.
+
+    ``store_image(image_bytes, mime_type)`` keeps the new image somewhere other than the
+    conversation's own storage, for an image saved to a workspace. It returns the same location
+    fields as ``store_revision_image``.
     """
     from functions_message_image_revisions import (
         ORIGIN_AI,
@@ -379,13 +384,16 @@ def revise_image_message(
         input_fidelity='high' if effective_operation == 'edit' and capability.get('input_fidelity') else '',
     )
 
-    stored = store_revision_image(
-        owner_user_id=owner_user_id,
-        conversation_id=conversation_id,
-        message_id=str((message_doc or {}).get('id') or ''),
-        image_bytes=result['bytes'],
-        mime_type=result['mime_type'],
-    )
+    if store_image is not None:
+        stored = dict(store_image(result['bytes'], result['mime_type']))
+    else:
+        stored = store_revision_image(
+            owner_user_id=owner_user_id,
+            conversation_id=conversation_id,
+            message_id=str((message_doc or {}).get('id') or ''),
+            image_bytes=result['bytes'],
+            mime_type=result['mime_type'],
+        )
     # Recorded from the returned image rather than from what was asked for: the GPT image models
     # emit only a fixed set of sizes, so a revision's aspect can legitimately differ from the
     # original's and the history has to describe what actually came back.

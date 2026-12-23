@@ -52,7 +52,7 @@ Turning this off hides the destination and removes the personal scope from chat.
 already stored stay in place but become unreachable, so this retires the feature rather than
 clearing it.
 
-A chart or diagram saved to a workspace keeps its earlier versions, so people can see who changed
+A chart, diagram or generated image saved to a workspace keeps its earlier versions, so people can see who changed
 it and go back. **Versions Kept Per Saved Item** sets how many. It applies to personal and group
 workspaces. The first and the current version are always kept, and lowering the number trims each item
 when it is next changed.
@@ -89,7 +89,7 @@ about a setting still resolves to the same words.
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Personal Workspaces | Gives every user a private space, shown to end users as My Workspace. | On | `enable_user_workspace`; capability toggle |
-| Versions Kept Per Saved Item | How many versions a saved chart or diagram keeps, from 20 to 50. Shared maps are not affected. | 30 | `artifact_revision_limit` |
+| Versions Kept Per Saved Item | How many versions a saved chart, diagram or image keeps, from 20 to 50. Shared maps are not affected. | 30 | `artifact_revision_limit` |
 | Enable Group Workspaces | Lets users form groups that share a document library, prompts and agents. Gates everything else in the section. | On | `enable_group_workspaces`; capability toggle |
 | Allow Users to Create Groups | Off freezes the group list without disabling existing groups, and overrides the role requirement below. | On | `enable_group_creation`; the classic page renders this inverted, as "Disable Group Creation" |
 | Require CreateGroups App Role | Narrows group creation to holders of the `CreateGroups` role. | Off | `require_member_of_create_group` |

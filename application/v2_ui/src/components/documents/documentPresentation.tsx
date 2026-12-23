@@ -8,6 +8,7 @@
 import { clsx } from 'clsx';
 import {
     BarChart3,
+    Image as ImageIcon,
     FileArchive,
     FileAudio,
     FileChartColumn,
@@ -124,7 +125,7 @@ export function DocumentIcon({
 }) {
     const artifact = artifactKind(document);
     if (artifact) {
-        const ArtifactIcon = { map: MapIcon, chart: BarChart3, diagram: Workflow }[artifact];
+        const ArtifactIcon = { map: MapIcon, chart: BarChart3, diagram: Workflow, image: ImageIcon }[artifact];
         return <ArtifactIcon size={size} aria-hidden="true" className={clsx('shrink-0 text-accent', className)} />;
     }
     const extension = documentExtension(document);

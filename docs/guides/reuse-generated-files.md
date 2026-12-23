@@ -1,10 +1,10 @@
 ---
 layout: page
-title: "Reuse a generated file, chart or diagram"
-description: "Save a file, chart or diagram a reply created to a workspace, or turn a generated Markdown file into a PowerPoint deck."
+title: "Reuse a generated file, chart, diagram or image"
+description: "Save a file, chart, diagram or image a reply created to a workspace, or turn a generated Markdown file into a PowerPoint deck."
 section: "Guides"
 audience: user
-version: "1.0.408"
+version: "1.0.418"
 ---
 
 ## What this does
@@ -14,10 +14,10 @@ conversation offers more than **Download** and **View**. **Save to workspace** s
 document, where it can be searched and cited like any other. **Create PowerPoint** turns a
 generated Markdown file into a slide deck and downloads it.
 
-Charts and diagrams in a reply have **Save to workspace** too. A saved one can be shown and edited in
+Charts, diagrams and generated images have **Save to workspace** too. A saved one can be shown and edited in
 several conversations, with one history.
 
-You choose whether files, charts and diagrams are saved always, when you ask, or never. Both interfaces
+You choose whether files, charts, diagrams and images are saved always, when you ask, or never. Both interfaces
 follow the same choice.
 
 ## Why you would use this
@@ -34,6 +34,7 @@ copy it into slides yourself.
 - To add a file to a workspace, that kind of workspace must be turned on:
   `enable_user_workspace`, `enable_group_workspaces`, or `enable_public_workspaces`. See
   [Workspaces]({{ '/admin/workspaces/' | relative_url }}).
+- To save an image, file storage must be set up for workspaces. If it isn't, the button says so.
 - The workspace must currently allow uploads, and you need a role in it. Every group member can
   save to a group; public workspaces accept files from Owners, Admins and Document Managers.
 
@@ -56,7 +57,7 @@ copy it into slides yourself.
                       alt="The Files from conversations card in User Settings, with Ask every time selected above Always save and Never save, and a line saying what each one does."
                       title="Choose what happens to new files" %}
 
-The choice applies to files, charts and diagrams made from then on. In a shared conversation it applies
+The choice applies to files, charts, diagrams and images made from then on. In a shared conversation it applies
 to what you ask for, not to anyone else's.
 
 ### Save one file
@@ -88,14 +89,18 @@ You can keep using the file while it waits, and withdraw the request with **Canc
 If the group does not approve the file, the card says **Not approved** and offers **Save to my
 workspace**.
 
-### Save a chart or diagram
+### Save a chart, diagram or image
 
-1. Below the chart or diagram, select **Save to workspace**. It goes to the same workspace a file would.
+1. Below the chart, diagram or generated image, select **Save to workspace**. It goes to the same workspace a file would.
 2. Select **Saved to workspace** to open it in **Documents**.
 
 {% include media.html src="guides/reuse-generated-files-saved-chart.png"
                       alt="A bar chart in a reply with Saved to workspace below it, and under it a diagram with a Save to workspace button."
                       title="A saved chart and a diagram that isn't saved yet" %}
+
+{% include media.html src="guides/reuse-generated-files-saved-image.png"
+                      alt="A generated picture of a red lighthouse in a conversation, with Saved to workspace below it."
+                      title="A saved image" %}
 
 Every conversation that shows the saved item now shows its current version:
 
@@ -111,6 +116,8 @@ flowchart LR
 - **See who changed it.** Open **Edit**, then **History**. You can restore any version kept.
 - **Keep a version of a new reply.** If a reply revises a chart you selected, the revised one is separate.
   Open its menu and choose **Save as a new version of "…"** to add it to the saved chart.
+- **Use an image as a reference.** Choose **Use as reference** on its card, then describe the new image.
+- **Download an image.** Open **View** on it in Documents and select **Download**.
 - **Make a separate copy.** Choose **Duplicate** in its details in Documents.
 
 If someone else changes the item while you are editing it, your save is held back and your draft stays:
@@ -122,7 +129,9 @@ If someone else changes the item while you are editing it, your save is held bac
 Look at their version, then save yours as the newest version or use theirs. Both stay in the history
 if you save yours.
 
-The classic interface can save charts and diagrams. Editing one opens in the modern interface.
+An image has no draft, so nothing is saved. Look at their version, use it, then ask for your change again.
+
+The classic interface can save charts, diagrams and images. Editing one opens in the modern interface.
 
 ### Approve files members saved to your group
 
@@ -163,6 +172,7 @@ downloads.
 | The card says you are not permitted to publish | Your role in the workspace cannot add documents, or the workspace does not currently allow uploads | Ask the workspace owner, or choose another workspace. |
 | The card says the save could not be confirmed | The server could not confirm that every step finished | Select **Check again**. It returns the existing save and does not create a second copy. |
 | "PowerPoint export failed" | The server could not build the deck, for example because the file or reply is no longer available | Try again; if it keeps failing, refresh the conversation and retry. |
+| An image has no **Save to workspace** | It was uploaded, not generated | Upload it to a workspace as a document. |
 | A chart says it is no longer shared with you | Someone stopped sharing it, or you left the group | The conversation keeps the version it last showed. Ask the owner to share it again. |
 | Someone else's edit to a chart isn't there | A conversation loads the newest version when you open it | Reload the conversation. |
 | The card says **No longer in the workspace** | The document was deleted from the workspace | Select **Save to workspace** to save it again. |

@@ -2100,7 +2100,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workflow_plan_replay': False,
         # How many workflows created from chat one user may hold.
         'chat_orchestration_max_workflows_per_user': CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
-        # Versions a saved chart or diagram keeps, its original and current one always among them.
+        # Versions a saved chart, diagram or image keeps, its original and current one always among them.
         'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,

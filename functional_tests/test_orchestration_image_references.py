@@ -521,6 +521,12 @@ def _adapter_harness(monkeypatch, *, execution_manifest):
     monkeypatch.setattr(images, "build_step_result", lambda **kwargs: kwargs)
     monkeypatch.setattr(functions_image_edit_capability, "resolve_image_edit_capability", lambda settings: _capability())
 
+    for name, attributes in (
+        ("functions_saved_images", {"REFERENCE_READERS": {}}),
+        ("functions_saved_blocks", {"reply_saved": lambda user_id, message: captured.update(offered=(user_id, message))}),
+    ):
+        monkeypatch.setitem(sys.modules, name, SimpleNamespace(**attributes))
+
     def resolve_refs(settings, user_id, conversation_id, refs, capability):
         assert refs == [{"type": "document", "document_id": "doc-image", "scope": "personal", "scope_id": None}]
         captured["resolved"] = refs
@@ -597,6 +603,7 @@ def test_adapter_passes_sources_metadata_and_maps_reference_failures(monkeypatch
         "source_version": 3, "source_revision": None,
     }]
     assert captured["persisted"]["origin"] == "grounded"
+    assert captured["offered"][0] == "user-1", "the image is saved to the workspace when its person chose that"
 
     def fail_refs(*_args, **_kwargs):
         raise functions_image_references.ImageReferenceError("Reference unavailable.", "image_reference_not_found", 404)

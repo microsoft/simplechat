@@ -1,5 +1,5 @@
 # saved_blocks_harness.py
-"""The real saved chart and diagram modules over in-memory Cosmos containers.
+"""The real saved chart, diagram and image modules over in-memory Cosmos containers and file storage.
 
 ``saved_block_modules()`` loads the application's own modules for block revisions, the content store, saving,
 hydration, summaries and duplicates. Only SimpleChat's heavier services around them are faked: search,
@@ -7,18 +7,22 @@ notifications, usage, groups and conversations. ``World`` holds what they answer
 """
 
 import contextlib
+import base64
 import copy
 import importlib.util
+import io
 import re
 import sys
 import types
 from pathlib import Path
 from types import SimpleNamespace
 
+from azure.core.exceptions import ResourceNotFoundError
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import (
     CosmosAccessConditionFailedError, CosmosBatchOperationError, CosmosResourceExistsError, CosmosResourceNotFoundError,
 )
+from PIL import Image
 
 
 APP = Path(__file__).resolve().parents[2] / "application" / "single_app"
@@ -27,7 +31,9 @@ LOADED = (
     "public_errors", "functions_artifact_save_mode", "functions_artifact_revision_limit", "functions_workspace_artifacts",
     "functions_message_block_revisions", "functions_chart_operations", "functions_export_visual_markup",
     "functions_chart_export", "functions_saved_block_text", "functions_artifact_content", "functions_map_artifacts",
-    "functions_workspace_saves", "functions_saved_blocks", "functions_saved_block_jobs",
+    "functions_message_image_revisions", "functions_image_messages", "functions_image_edit",
+    "functions_saved_image_files", "functions_workspace_saves", "functions_saved_blocks",
+    "functions_image_references", "functions_saved_images", "functions_saved_block_jobs",
 )
 CHART = (
     '{"version": 1, "kind": "bar", "title": "Revenue by region", "data": {"labels": ["North", "South"], '
@@ -145,6 +151,41 @@ class Container:
         raise AssertionError(f"Unknown query: {query}")
 
 
+class Files:
+    """Blob storage: ``files`` holds the bytes by ``(container, path)``."""
+
+    def __init__(self):
+        self.files = {}
+        self.fail_writes = False
+
+    def get_blob_client(self, container, blob):
+        key = (container, blob)
+
+        def upload(data, **_options):
+            if self.fail_writes:
+                raise RuntimeError("storage is unavailable")
+            self.files[key] = bytes(data)
+
+        def delete(**_options):
+            if self.files.pop(key, None) is None:
+                raise ResourceNotFoundError("Not found")
+
+        def download():
+            return SimpleNamespace(readall=lambda: self.files[key])
+
+        return SimpleNamespace(upload_blob=upload, delete_blob=delete, download_blob=download)
+
+    def of(self, container):
+        return {path: data for (name, path), data in self.files.items() if name == container}
+
+
+def picture(color, size=(8, 8)):
+    """A real PNG of one color, so two pictures can be told apart by their bytes."""
+    data = io.BytesIO()
+    Image.new("RGB", size, color).save(data, format="PNG")
+    return data.getvalue()
+
+
 class GroupDocumentReadError(Exception):
     """Stands in for the real one, which the access check catches."""
 
@@ -159,6 +200,8 @@ class World:
         self.documents = Container()
         self.group_documents = Container()
         self.content = Container("artifact_id")
+        self.files = Files()
+        self.seen, self.described = {"description": "A lighthouse at dusk", "text": "KEEP OUT"}, []
         self.roles = {}
         self.group_status = "active"
         self.shared = {}
@@ -180,6 +223,25 @@ class World:
             "id": message_id, "conversation_id": conversation_id, "role": "assistant", "content": content,
             "timestamp": "2026-12-22T10:00:00+00:00", "metadata": {},
         })
+
+    def image(self, conversation_id, message_id="c1_image_1_1", color="red", prompt="A red lighthouse", in_storage=True, **extra):
+        """A generated image, stored the way the application stores one, with its file or as text."""
+        data = picture(color)
+        body = {
+            "id": message_id, "conversation_id": conversation_id, "role": "image", "prompt": prompt,
+            "timestamp": "2026-12-22T10:00:00+00:00", "model_deployment_name": "image-model", "metadata": {}, **extra,
+        }
+        if in_storage:
+            path = f"avery/{conversation_id}/images/{message_id}/image.png"
+            self.files.files[("personal-chat", path)] = data
+            body.update(
+                content=f"/api/image/{message_id}", file_content_source="blob", blob_container="personal-chat",
+                blob_path=path, mime_type="image/png",
+            )
+        else:
+            body["content"] = f"data:image/png;base64,{base64.b64encode(data).decode()}"
+        self.messages.create_item(body)
+        return data
 
     def share(self, shared_id, source_id, owner, members, group=None):
         """Make a conversation shared: people see a copy of its messages under ``shared_id``."""
@@ -270,6 +332,15 @@ def _stubs(world):
     def save_chunks(text, _page, file_name, _user_id, document_id, **_scope):
         world.chunks[document_id] = {"text": text, "file_name": file_name}
 
+    def upload_chat_image(*, user_id, conversation_id, message_id, file_name, image_bytes, content_type, image_source):
+        path = f"{user_id}/{conversation_id}/images/{message_id}/{file_name}"
+        world.files.get_blob_client("personal-chat", path).upload_blob(image_bytes)
+        return {"blob_container": "personal-chat", "blob_path": path, "mime_type": content_type}
+
+    def analyze(path, _user_id, document_id, _settings):
+        world.described.append((document_id, Path(path).read_bytes()))
+        return world.seen
+
     refuse = lambda *_args, **_options: (_ for _ in ()).throw(AssertionError("Not used by saved charts and diagrams."))
     shared_maps = {
         name: refuse for name in (
@@ -283,6 +354,18 @@ def _stubs(world):
             cosmos_collaboration_messages_container=world.shared_messages, cosmos_user_documents_container=world.documents,
             cosmos_group_documents_container=world.group_documents, cosmos_public_documents_container=Container(),
             cosmos_workspace_artifact_content_container=world.content,
+            CLIENTS={"storage_account_office_docs_client": world.files},
+            storage_account_user_documents_container_name="user-documents",
+            storage_account_group_documents_container_name="group-documents",
+        ),
+        "blob_container_readiness": _stub(
+            "blob_container_readiness", write_blob_with_container_recovery=lambda _client, _name, write, **_options: write(),
+        ),
+        "functions_chat_image_uploads": _stub(
+            "functions_chat_image_uploads", upload_chat_image_bytes_for_user=upload_chat_image,
+        ),
+        "functions_model_connection_requests": _stub(
+            "functions_model_connection_requests", read_model_selection=lambda _body: None,
         ),
         "functions_appinsights": _stub(
             "functions_appinsights", log_event=lambda message, *args, **extra: world.logs.append((message, extra)),
@@ -324,6 +407,7 @@ def _stubs(world):
         ),
         "functions_documents": _stub(
             "functions_documents", save_chunks=save_chunks, allowed_file=lambda _name: True,
+            analyze_image_with_vision_model=analyze,
             delete_document_chunks=lambda document_id, **_scope: world.chunks.pop(document_id, None),
         ),
         "functions_generated_file_approvals": _stub(

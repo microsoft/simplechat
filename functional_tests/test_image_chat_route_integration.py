@@ -266,6 +266,7 @@ class ImageChatRouteIntegrationTests(ImageRuntimeTestCase):
             "attach_selected_maps": Mock(),
             "attach_selected_blocks": Mock(),
             "attached_block_context": Mock(return_value=""),
+            "REFERENCE_READERS": {},
             "reply_saved": Mock(),
             "debug_print": Mock(),
             "log_event": self.logs,

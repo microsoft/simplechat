@@ -1,7 +1,7 @@
 # test_classic_saved_blocks.py
 """
-Browser test for the Save to workspace control on charts and diagrams in the classic chat.
-Version: 1.0.408
+Browser test for the Save to workspace control on charts, diagrams and images in the classic chat.
+Version: 1.0.418
 Implemented in: 1.0.408
 
 Loads the real diagram and save modules on a bare page and answers their requests. It ensures that each
@@ -124,6 +124,23 @@ def test_someone_who_never_saves_sees_no_control(server):
         reply = server.draw()
     server.page.wait_for_timeout(100)
     expect(reply.get_by_role("button")).to_have_count(0)
+
+
+def test_a_generated_image_has_one_control_and_is_named_by_its_message(server):
+    server.page.evaluate("""async () => {
+        window.currentConversationId = 'conv-1';
+        const saves = await import('/static/js/chat/chat-workspace-save.js');
+        document.getElementById('text').innerHTML = '<img alt="Generated" data-save-message-id="image-1">';
+        const message = document.querySelector('.message');
+        saves.attachBlockSaveControls(message);
+        saves.attachBlockSaveControls(message);
+    }""")
+    button = server.page.get_by_role("button", name="Save to workspace: image")
+    expect(button).to_have_count(1)
+    button.click()
+    expect(server.page.get_by_role("link", name="Saved to workspace")).to_be_visible()
+    body = server.saved[0]
+    assert (body["message_id"], body["block_kind"], body["block_index"]) == ("image-1", "image", 0)
 
 
 def test_the_controls_words_are_not_part_of_a_selection(server):

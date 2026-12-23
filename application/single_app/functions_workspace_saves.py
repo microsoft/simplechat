@@ -73,6 +73,7 @@ REASON_DOWNLOAD_NOT_APPROVED = "download_not_approved"
 REASON_FILE_TYPE = "file_type_not_allowed"
 REASON_WORKSPACE_CLOSED = "workspace_uploads_closed"
 REASON_NO_WORKSPACE = "no_workspace"
+REASON_NO_FILE_STORAGE = "no_file_storage"
 
 MAX_FILES_PER_REQUEST = 100
 

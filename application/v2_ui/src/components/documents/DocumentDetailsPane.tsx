@@ -87,6 +87,7 @@ const ARTIFACT_WORDS = {
     map: { name: 'Map', kind: 'Live map. It changes as the assistant adds to it.' },
     chart: { name: 'Chart', kind: `Live chart. ${SAVED_BLOCK_KIND}` },
     diagram: { name: 'Diagram', kind: `Live diagram. ${SAVED_BLOCK_KIND}` },
+    image: { name: 'Image', kind: `Live image. ${SAVED_BLOCK_KIND}` },
 } as const;
 
 /** A GeoTIFF's size, resolution, bands and extent, as its header states them. */
@@ -212,7 +213,7 @@ function ActionButtons({
     selectionReason: (document: WorkspaceDocument) => string | null;
 }) {
     const single = documents.length === 1 ? documents[0] : null;
-    // A map, chart or diagram has no file, so the controls that need one aren't shown for it at all.
+    // A map, chart, diagram or generated image has no file, so the controls that need one aren't shown for it at all.
     const onlyArtifacts = documents.every(isArtifactDocument);
     const viewable = single && canViewArtifact(single);
     const review = single && actions.onReview && availability.canReview?.(single) ? (

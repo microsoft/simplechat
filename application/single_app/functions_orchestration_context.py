@@ -70,6 +70,7 @@ from functions_request_calendar import request_calendar
 from functions_model_catalog import ModelCatalogError
 from functions_image_formats import is_reference_image_file_name
 from functions_image_references import parse_image_references
+from functions_workspace_artifacts import ARTIFACT_TYPE_IMAGE
 
 # Relevance probe bounds. Deliberately small: this runs before planning on every
 # non-trivial message, so it is on the latency path of the whole feature.
@@ -320,6 +321,13 @@ def _image_reference_message_candidates(seeds, conversation_id):
     return candidates
 
 
+def _names_a_reference_image(source):
+    """Whether a source is an image, by its file name or as a generated image saved to a workspace."""
+    return source.get('artifact_type') == ARTIFACT_TYPE_IMAGE or is_reference_image_file_name(
+        _text(source.get('file_name') or source.get('display_name'), 500),
+    )
+
+
 _REFERENCE_DOCUMENT_SCOPES = frozenset({'personal', 'group', 'public'})
 
 
@@ -332,14 +340,11 @@ def _image_reference_document_candidates(seeds, user_id, conversation_id, candid
     """
     selected = _string_list(seeds.get('document_ids'))
     if candidates is not None:
-        file_names = {
-            candidate.get('document_id'): _text(candidate.get('file_name'), 500)
-            for candidate in candidates if isinstance(candidate, dict)
+        images = {
+            candidate.get('document_id') for candidate in candidates
+            if isinstance(candidate, dict) and _names_a_reference_image(candidate)
         }
-        selected = [
-            document_id for document_id in selected
-            if is_reference_image_file_name(file_names.get(document_id) or '')
-        ]
+        selected = [document_id for document_id in selected if document_id in images]
     selected_ids = set(selected)
     reference_documents = [
         reference for reference in seeds.get('image_references') or []
@@ -408,7 +413,7 @@ def _image_reference_document_candidates(seeds, user_id, conversation_id, candid
             or source.get('authorization_status') != 'authorized'
             or scope not in _REFERENCE_DOCUMENT_SCOPES
             or (scope != 'personal' and not scope_id)
-            or not is_reference_image_file_name(file_name)
+            or not _names_a_reference_image(source)
         ):
             continue
         seen.add(document_id)
@@ -1728,6 +1733,8 @@ def enrich_planner_candidates(
             **({'title': _text(available[candidate['document_id']]['title'], CANDIDATE_TITLE_LENGTH)}
                if available[candidate['document_id']].get('title') else {}),
             'source_kind': available[candidate['document_id']].get('source_kind'),
+            **({'artifact_type': available[candidate['document_id']]['artifact_type']}
+               if available[candidate['document_id']].get('artifact_type') else {}),
             **({'planning_source': planning_sources[candidate['document_id']]}
                if candidate['document_id'] in planning_sources else {}),
             **({'resolved_attachment': True}

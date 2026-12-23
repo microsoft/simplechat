@@ -4,7 +4,7 @@ title: "Generate images"
 description: "Use the chat Image control to request AI-generated images."
 section: "Guides"
 audience: user
-version: "0.261.192"
+version: "1.0.418"
 ---
 
 ## What this does
@@ -138,6 +138,10 @@ Masking is guidance, not a guarantee that every pixel outside the region stays
 identical. MAI and FLUX reference editing does not imply an uploaded-mask interface,
 so those models do not offer region selection. Controls reflect the selected
 operation; GPT quality/background choices are not sent to MAI or FLUX.
+
+From version **1.0.418**, **Save to workspace** below a generated image keeps it, with its versions, in **Documents**, where
+other conversations can use it. See
+[Save a chart, diagram or image]({{ '/guides/reuse-generated-files/#save-a-chart-diagram-or-image' | relative_url }}).
 
 If the image default becomes unavailable, new generation/edit actions are disabled.
 Existing revision history can still be reviewed and restored. An unsupported or

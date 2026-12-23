@@ -1,5 +1,5 @@
 # route_backend_map_artifacts.py
-"""Duplicating a map, chart or diagram listed in Documents.
+"""Duplicating a map, chart, diagram or image listed in Documents.
 
 Everything else a map's record does, such as renaming, tagging, sharing and deleting, goes through the
 document routes. ``duplicate_map`` and ``duplicate_block`` check that the signed-in person can view
@@ -51,7 +51,7 @@ def register_route_backend_map_artifacts(bp):
     @user_required
     @enabled_required("enable_user_workspace")
     def duplicate_personal_document_api(document_id):
-        """Copy a map, chart or diagram from the person's own documents, or one shared with them, into their own documents."""
+        """Copy a map, chart, diagram or image from the person's own documents, or one shared with them, into their own documents."""
         return _duplicate(document_id, WORKSPACE_PERSONAL)
 
     @bp.route("/api/group_documents/<document_id>/duplicate", methods=["POST"])
@@ -60,5 +60,5 @@ def register_route_backend_map_artifacts(bp):
     @user_required
     @enabled_required("enable_group_workspaces")
     def duplicate_group_document_api(document_id):
-        """Copy a map, chart or diagram from a group's documents into the same group. group_id names the group."""
+        """Copy a map, chart, diagram or image from a group's documents into the same group. group_id names the group."""
         return _duplicate(document_id, f"{WORKSPACE_GROUP_PREFIX}{str(request.args.get('group_id') or '').strip()}")

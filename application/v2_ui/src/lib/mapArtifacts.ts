@@ -1,5 +1,5 @@
 // mapArtifacts.ts
-// Maps, charts and diagrams as records in Documents.
+// Maps, charts, diagrams and images as records in Documents.
 //
 // A map in the documents list isn't a file: it has no source to download, extract or read again,
 // and no document versions. Its record names the live map, and View opens it through the record,
@@ -42,16 +42,17 @@ export function documentAccess(scope: DocumentReadScope, document: WorkspaceDocu
 }
 
 /** The kind of artifact a record is, for the ones that can be viewed here. */
-export type ArtifactKind = 'map' | 'chart' | 'diagram';
+const ARTIFACT_KINDS = ['map', 'chart', 'diagram', 'image'] as const;
+export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export function artifactKind(document: ArtifactFields): ArtifactKind | null {
-    const kind = document.artifact_type;
-    return isArtifactDocument(document) && (kind === 'map' || kind === 'chart' || kind === 'diagram') ? kind : null;
+    return isArtifactDocument(document)
+        ? ARTIFACT_KINDS.find((kind) => kind === document.artifact_type) ?? null : null;
 }
 
-/** Charts and diagrams, whose content is kept with the record instead of on a map. */
+/** Charts, diagrams and generated images, whose versions are kept with the record instead of on a map. */
 export const isBlockDocument = (document: ArtifactFields): boolean =>
-    ['chart', 'diagram'].includes(artifactKind(document) ?? '');
+    ['chart', 'diagram', 'image'].includes(artifactKind(document) ?? '');
 
 export function canViewArtifact(document: WorkspaceDocument): boolean {
     return (isBlockDocument(document) || documentMapId(document) !== null) && isScreeningAvailable(document)

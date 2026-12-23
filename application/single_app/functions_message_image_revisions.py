@@ -154,6 +154,18 @@ def read_image_revisions(message_doc):
     return entry
 
 
+def saved_image_reference(entry):
+    """Return the saved workspace item an entry stands for, or None for an image with its own versions.
+
+    Saving an image moves its versions to the item, and the message keeps ``{artifact, shown}``
+    instead (``functions_saved_blocks``). The versions are put back when messages are read.
+    """
+    artifact = entry.get('artifact') if isinstance(entry, dict) else None
+    if not isinstance(artifact, dict) or 'revisions' in entry or not artifact.get('document_id'):
+        return None
+    return artifact
+
+
 def read_revisions(entry):
     """Return the revision records in an entry, ignoring anything that is not one."""
     if not isinstance(entry, dict):
@@ -242,6 +254,9 @@ def resolve_image_message_content(message_doc, endpoint_url=''):
 
     entry = read_image_revisions(message_doc)
     revision = resolve_current_revision(entry)
+    if saved_image_reference(entry) is not None:
+        # Not brought up to date by the reader: the version this conversation showed last.
+        revision = {'id': str((entry.get('shown') or {}).get('revision_id') or 'original')}
     if not revision:
         return stored_content
 
@@ -306,7 +321,13 @@ def serialize_image_revisions(entry):
 
     Blob containers and paths are storage detail. They are never sent: a reader needs to know
     that a version exists, who made it and why, not where its bytes are kept.
+
+    Repeating it on an entry that is already in this shape changes nothing.
     """
+    if saved_image_reference(entry) is not None:
+        # A reference holds no storage detail. A reader that shows messages replaces it.
+        return {'artifact': dict(entry['artifact']), 'shown': dict(entry.get('shown') or {})}
+
     revisions = read_revisions(entry)
     if not revisions:
         return {}
@@ -314,6 +335,7 @@ def serialize_image_revisions(entry):
     serialized = []
     for revision in revisions:
         mask = revision.get('mask') if isinstance(revision.get('mask'), dict) else None
+        made_in = revision.get('made_in')
         serialized.append({
             'id': revision.get('id'),
             'origin': revision.get('origin') or ORIGIN_AI,
@@ -332,9 +354,12 @@ def serialize_image_revisions(entry):
             # Whether a region was selected, and how much of the image it covered. The mask
             # itself is not sent back; it was the reader's own input and is kept only so the
             # history can say what the edit applied to.
-            'has_mask': bool(mask),
-            'mask_coverage': (mask or {}).get('coverage') or 0,
-            'mask_regions': (mask or {}).get('regions') or 0,
+            'has_mask': bool(mask) or revision.get('has_mask') is True,
+            'mask_coverage': (mask or {}).get('coverage') or revision.get('mask_coverage') or 0,
+            'mask_regions': (mask or {}).get('regions') or revision.get('mask_regions') or 0,
+            # Only the form already checked for one reader. The stored one names conversations
+            # that person may not be able to open.
+            **({'made_in': made_in} if isinstance(made_in, dict) and made_in.get('place') else {}),
         })
 
     return {
@@ -356,6 +381,8 @@ def serialize_image_revisions(entry):
             for turn in (entry.get('chat') or [])
             if isinstance(turn, dict) and turn.get('role') in IMAGE_CHAT_ROLES
         ],
+        # The saved workspace item these versions belong to, when there is one.
+        **({'artifact': dict(entry['artifact'])} if isinstance(entry.get('artifact'), dict) else {}),
     }
 
 
@@ -430,6 +457,9 @@ def _prune_revisions(entry):
     """
     revisions = entry['revisions']
     current = entry.get('current', 0)
+    # A saved image's own store trims it, to the administrator's limit.
+    if entry.get('artifact'):
+        return
 
     while len(revisions) > MAX_REVISIONS:
         del revisions[1]
@@ -504,6 +534,14 @@ def assert_revision_expectations(
     """
     entry = read_image_revisions(message_doc)
     revisions = read_revisions(entry)
+
+    # Saved to a workspace while the model was working. Its versions are there now, and writing
+    # one here would cut the image off from them.
+    if saved_image_reference(entry) is not None:
+        raise ImageRevisionConflictError(
+            'This image was saved to a workspace while you were editing. Reload the conversation '
+            'and ask again', message_doc,
+        )
 
     if expected_revision_count is not None and len(revisions) != expected_revision_count:
         raise ImageRevisionConflictError('This image was changed by someone else', message_doc)

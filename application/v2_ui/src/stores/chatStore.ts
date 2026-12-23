@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import {
     addMessageBlockRevision as addMessageBlockRevisionApi,
     addMessageImageRevision as addMessageImageRevisionApi,
+    imageChangeFields,
     assistMessageBlockRevision as assistMessageBlockRevisionApi,
     bulkHideConversations as bulkHideConversationsApi,
     bulkPinConversations as bulkPinConversationsApi,
@@ -211,7 +212,9 @@ import { isCollaborative } from '../lib/types';
 import { fetchConversationKind, fetchConversationMetadata } from '../lib/endpoints';
 import type { ConversationKind } from '../lib/endpoints';
 import { randomUuid } from '../lib/randomUuid';
-import { readSavedBlockConflict, type SavedBlockConflict } from '../lib/savedBlocks';
+import {
+    readSavedBlockConflict, readSavedImageConflict, type SavedBlockConflict, type SavedImageConflict, type SavedItemConflict,
+} from '../lib/savedBlocks';
 
 const FEED_PAGE_SIZE = 30;
 
@@ -708,6 +711,8 @@ interface ChatState {
         conversationId: string;
         conversationKind: ConversationKind | null;
         revisionId: string;
+        expectedVersion?: number;
+        onConflict?: (conflict: SavedImageConflict) => void;
     }) => Promise<string | null>;
     /**
      * Fold a revision response back into the thread.
@@ -867,7 +872,7 @@ function isSubmissionConflict(error: unknown): boolean {
  * A 409 is the interesting one: it is not a fault, it means someone else edited the same
  * diagram, and saying so is more useful than repeating whatever the server called it.
  */
-function conflictMessage(conflict: SavedBlockConflict): string {
+function conflictMessage(conflict: SavedItemConflict): string {
     return `${conflict.changedBy} changed this while you were editing.`;
 }
 
@@ -919,6 +924,10 @@ export interface ImageRevisionActionRequest extends AssistRequestOptions {
     background?: string;
     expectedRevisionCount?: number;
     expectedCurrentRevisionId?: string;
+    /** For a saved image: the version the change was made on. */
+    expectedVersion?: number;
+    /** Called when someone else changed a saved image meanwhile. */
+    onConflict?: (conflict: SavedImageConflict) => void;
     /** The URL of one stored version, for showing a result recovered from a conflict. */
     revisionUrl?: (revisionId: string) => string;
 }
@@ -5354,6 +5363,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         background,
         expectedRevisionCount,
         expectedCurrentRevisionId,
+        expectedVersion,
+        onConflict,
         submissionId,
         signal,
         earlierSubmissionIds,
@@ -5365,15 +5376,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const shared = isSharedBlockRevision(get(), conversationId, conversationKind);
         const body = {
             conversation_id: conversationId,
-            ...(origin ? { origin } : {}),
-            ...(operation ? { operation } : {}),
-            ...(instruction ? { instruction } : {}),
-            ...(prompt ? { prompt } : {}),
-            ...(mask ? { mask } : {}),
-            ...(maskRegions ? { mask_regions: maskRegions } : {}),
-            ...(size ? { size } : {}),
-            ...(quality ? { quality } : {}),
-            ...(background ? { background } : {}),
+            ...imageChangeFields({ origin, operation, instruction, prompt, mask, maskRegions, size, quality, background }),
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             ...(expectedRevisionCount === undefined
                 ? {}
                 : { expected_revision_count: expectedRevisionCount }),
@@ -5405,6 +5409,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 get().mergeImageRevisions(messageId, stored, current?.id ? revisionUrl?.(current.id) : undefined);
                 return ownChange ? { error: null } : { error: null, earlierApplied: true };
             }
+            const conflict = readSavedImageConflict(revisionConflictPayload(error));
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return { error: conflictMessage(conflict) };
+            }
             return { error: describeImageRevisionError(error, 'That image could not be changed.') };
         }
     },
@@ -5414,9 +5423,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
         conversationId,
         conversationKind,
         revisionId,
+        expectedVersion,
+        onConflict,
     }) => {
         const shared = isSharedBlockRevision(get(), conversationId, conversationKind);
-        const body = { conversation_id: conversationId, revision_id: revisionId };
+        const body = {
+            conversation_id: conversationId, revision_id: revisionId,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
+        };
 
         try {
             const result = shared
@@ -5425,6 +5439,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             get().mergeImageRevisions(messageId, result.image_revisions, result.image_url);
             return null;
         } catch (error) {
+            const conflict = readSavedImageConflict(revisionConflictPayload(error));
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return conflictMessage(conflict);
+            }
             return describeImageRevisionError(error, 'That version could not be restored.');
         }
     },

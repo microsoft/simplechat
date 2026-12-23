@@ -40,6 +40,7 @@ import { useFeature } from '../../stores/bootstrapStore';
 import { GlassButton } from '../ui/primitives';
 import { ImageLightbox } from './ImageLightbox';
 import { ImageEditor } from './ImageEditor';
+import { SaveBlockControl } from './SaveBlockControl';
 import { MarkdownOverlay } from './MarkdownOverlay';
 import { IDLE_CARD_STATE } from '../../lib/imageProposalCardState';
 import { useImageProposalScope } from './ImageProposalContext';
@@ -132,25 +133,28 @@ function ApprovedImage({ result, alt }: { result: ChatMessage; alt: string }) {
                 />
             </button>
 
-            {editable && (
-                <button
-                    type="button"
-                    onClick={() => setEditorOpen(true)}
-                    title="Change this image"
-                    aria-haspopup="dialog"
-                    className="mt-1.5 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-text-3 transition-colors hover:bg-surface-2 hover:text-text-1"
-                >
-                    <Pencil size={12} />
-                    Edit
-                    {revisions.isEdited && (
-                        <span
-                            title="This image has been changed"
-                            aria-label="Changed"
-                            className="size-1.5 rounded-full bg-accent"
-                        />
-                    )}
-                </button>
-            )}
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                {editable && (
+                    <button
+                        type="button"
+                        onClick={() => setEditorOpen(true)}
+                        title="Change this image"
+                        aria-haspopup="dialog"
+                        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-text-3 transition-colors hover:bg-surface-2 hover:text-text-1"
+                    >
+                        <Pencil size={12} />
+                        Edit
+                        {revisions.isEdited && (
+                            <span
+                                title="This image has been changed"
+                                aria-label="Changed"
+                                className="size-1.5 rounded-full bg-accent"
+                            />
+                        )}
+                    </button>
+                )}
+                <SaveBlockControl kind="image" messageId={result.id} blockIndex={0} name="image" revisions={revisions} />
+            </div>
 
             {lightboxOpen && (
                 <MarkdownOverlay>
