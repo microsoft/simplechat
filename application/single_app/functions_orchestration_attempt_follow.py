@@ -753,9 +753,12 @@ def _release_server_continuation(record, user_id, conversation_id, refusal_code,
         )
     except Exception as exc:
         outcome = type(exc).__name__
+    if closes:
+        message = '[ORCHESTRATION_RUNS] An attempt the server could not start was ended.'
+    else:
+        message = '[ORCHESTRATION_RUNS] An attempt the server could not start was left for the person.'
     log_event(
-        '[ORCHESTRATION_RUNS] An attempt the server could not start was ended.' if closes else
-        '[ORCHESTRATION_RUNS] An attempt the server could not start was left for the person.',
+        message,
         level=logging.WARNING, extra={
             **workflow_log_context(
                 run_id=record['id'], conversation_id=conversation_id, turn_id=record.get('turn_id'),

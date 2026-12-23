@@ -244,7 +244,8 @@ def _load_ledger(conversation_id, user_id, settings, *, message_ids=None, scope_
         runs = list_conversation_runs(conversation_id, user_id, limit=min(limit, 50))
     except Exception as exc:
         log_event(
-            f"[ORCHESTRATION] Could not read the run ledger; planning without it: {exc}",
+            "[ORCHESTRATION] Could not read the run ledger; planning without it.",
+            extra={'conversation_id': conversation_id, 'exception_type': type(exc).__name__},
             level=logging.WARNING,
         )
         return build_run_ledger([], settings=settings)
@@ -664,8 +665,8 @@ def _save_message(conversation_id, role, content, metadata=None, extra=None, mes
             cosmos_messages_container.upsert_item(document)
     except Exception as exc:
         log_event(
-            f'[ORCHESTRATION] Could not save a {role} message.',
-            extra={'exception_type': type(exc).__name__},
+            '[ORCHESTRATION] Could not save a message.',
+            extra={'message_role': role, 'exception_type': type(exc).__name__},
             level=logging.ERROR,
         )
         return None
