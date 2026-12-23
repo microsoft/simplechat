@@ -495,6 +495,69 @@ function createFallbackNotice(message) {
     return fallback;
 }
 
+/** What an inline map shows, as an RFC 7946 feature collection. Photos and colours are left out. */
+export function inlineMapGeoJson(payload) {
+    const text = (value) => (typeof value === "string" ? value.trim() : "");
+    const facts = (item, fields = []) => {
+        const result = new Map();
+        if (text(item.label)) result.set("label", text(item.label));
+        if (text(item.description)) result.set("description", text(item.description));
+        for (const field of fields) {
+            if (!text(field?.label)) continue;
+            const base = ["label", "description"].includes(text(field.label)) ? `field: ${text(field.label)}` : text(field.label);
+            let name = base;
+            for (let count = 2; result.has(name); count += 1) name = `${base} (${count})`;
+            result.set(name, String(field.value ?? ""));
+        }
+        return Object.fromEntries(result);
+    };
+    const isPosition = (position) => Array.isArray(position) && position.length >= 2
+        && position.slice(0, 2).every((number) => typeof number === "number" && Number.isFinite(number))
+        && Math.abs(position[0]) <= 180 && Math.abs(position[1]) <= 90;
+    const list = (items) => (Array.isArray(items) ? items.filter((item) => item && typeof item === "object") : []);
+    const line = (item) => (Array.isArray(item.coordinates) ? item.coordinates.filter(isPosition).map((position) => position.slice(0, 2)) : []);
+    const features = [];
+    const add = (type, coordinates, properties) => features.push({ type: "Feature", geometry: { type, coordinates }, properties });
+    for (const item of list(payload.markers)) {
+        const position = [Number(item.longitude ?? item.lon ?? item.lng), Number(item.latitude ?? item.lat)];
+        if (isPosition(position)) add("Point", position, facts(item, list(item.fields)));
+    }
+    for (const item of list(payload.paths)) {
+        const positions = line(item);
+        if (positions.length >= 2) add("LineString", positions, facts(item));
+    }
+    for (const item of list(payload.areas)) {
+        const ring = line(item);
+        if (ring.length < 3) continue;
+        const [first, last] = [ring[0], ring[ring.length - 1]];
+        if (first[0] !== last[0] || first[1] !== last[1]) ring.push([...first]);
+        if (ring.length >= 4) add("Polygon", [ring], facts(item));
+    }
+    return JSON.stringify({ type: "FeatureCollection", name: text(payload.title) || "Interactive Map", features });
+}
+
+function createMapDownloadButton(payload) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-link btn-sm p-0 ms-auto";
+    const icon = document.createElement("i");
+    icon.className = "bi bi-download me-1";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon, "Download GeoJSON");
+    button.addEventListener("click", () => {
+        const words = String(payload.title || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+        const url = URL.createObjectURL(new Blob([inlineMapGeoJson(payload)], { type: "application/geo+json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${words || "map"}.geojson`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    });
+    return button;
+}
+
 function createMapCard(result, messageId, index) {
     const payload = result.map_payload || {};
     const card = document.createElement("section");
@@ -528,6 +591,8 @@ function createMapCard(result, messageId, index) {
             <span>${escapeHtml(payload.source_action_name || "Map action")}</span>
         </div>
     `;
+
+    card.querySelector(".inline-map-footer").append(createMapDownloadButton(payload));
 
     const badgesContainer = card.querySelector(".inline-map-badges");
     if (badgesContainer) {

@@ -443,7 +443,7 @@ for how it's built.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. | Off | `enable_shared_map_server` |
+| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. Downloading a map needs map server 0.9.0 or later. | Off | `enable_shared_map_server` |
 | Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
 | Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
 | Allow Ask AI on Maps | Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map in an answer in its editor. | Off | `enable_map_ask_ai` |

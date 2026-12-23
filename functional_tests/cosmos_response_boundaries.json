@@ -8364,10 +8364,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "b5a5d5edf58f44df1ef95ac65a616e21ecc9ff5b247097367b10934f13c9d4b7"
+        "module_sha256": "3a96d9d51c69a2f0ed0c6465228d9b1dc00a59e41ef798ce32688a315044d3f8"
       },
       "classification": "not-cosmos",
-      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine. Used for the change to undo; a missing item or another type answers 404. Re-review at 1.0.438: the boundary's own code is unchanged; only its module's imports and other definitions changed.",
+      "contract": "Reads through the map store interface (CosmosMapStore.read_item or the in-memory store), which returns plain dicts; no Cosmos SDK object reaches the engine. Used for the change to undo; a missing item or another type answers 404. Re-review at 1.0.438: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.449: the module now also exports a map as a file; this owner is unchanged.",
       "tests": []
     },
     "application/single_app/app_settings_cache.py::_append_stream_session_event_fallback": {
@@ -26717,10 +26717,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "87a0e9d4f4126ec8c1ffb3f3f1cb2fe42abb2158021389dc923a2983d6bd4671"
+        "module_sha256": "d0691b99d1db22ce2bd9bbed9229cf263b75f41981ab884e0528a2a51bf3102e"
       },
       "classification": "sdk-compatible",
-      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.434: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.438: the boundary's own code is unchanged; only other definitions in its module changed.",
+      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.434: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.438: the boundary's own code is unchanged; only other definitions in its module changed. Re-review at 1.0.449: the module now also exports a map as a file; this owner is unchanged.",
       "tests": [
         "functional_tests/test_shared_map_server_integration.py::test_map_scope_follows_the_conversation",
         "functional_tests/test_shared_map_server_integration.py::test_group_members_without_a_writing_role_only_read",

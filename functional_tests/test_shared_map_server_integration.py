@@ -199,7 +199,7 @@ def test_routes_are_secured_and_registered():
     print("Testing the shared map routes...")
     source = (APP_DIR / "route_backend_shared_maps.py").read_text(encoding="utf-8")
     routes = re.findall(r"@bp\.route\(([^)]*)\)\n(\s*@[^\n]+\n){3}", source)
-    assert len(routes) == 8, routes
+    assert len(routes) == 9, routes
     for block in re.finditer(r"@bp\.route\([^)]*\)\n((?:\s*@[^\n]+\n){3})", source):
         decorators = [line.strip() for line in block.group(1).strip().splitlines()]
         assert decorators == ["@swagger_route(security=get_auth_security())", "@login_required", "@user_required"], decorators

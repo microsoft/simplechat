@@ -8,7 +8,8 @@ doesn't change the version. Each build phase records the version it ships in.
 Status: **Phase 1 (map server core) built in 0.261.254**, scoped as a proof
 of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.75**, which also moved the
 map server to `application/external_apps/map_server/` and gave it a deployer. **Maps in Documents, sharing and archiving
-built in 1.0.367** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). No GitHub issue for phases 1 to 3.
+built in 1.0.367** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). **GeoJSON and KML export built in 1.0.449**
+(map server 0.9.0). No GitHub issue for phases 1 to 3.
 
 Dependencies: the Azure Maps action (`semantic_kernel_plugins/azure_maps_openlayers_plugin.py`,
 `functions_azure_maps.py`), the Simple Chat action (`semantic_kernel_plugins/simplechat_plugin.py`,
@@ -89,7 +90,7 @@ flowchart LR
     end
     subgraph SimpleChat["SimpleChat (Flask)"]
         ACT[Shared map action]
-        RTS[Map routes: snapshot, events, tiles]
+        RTS[Map routes: snapshot, export, events, tiles]
     end
     subgraph MapServer["Map server (container app)"]
         API[REST API /v1]
@@ -276,6 +277,7 @@ These are checked on the server:
 | `POST /v1/maps/{id}/layers`, `GET /v1/maps/{id}/layers` | Add an imagery layer, or list the ones on the map. |
 | `PATCH /v1/maps/{id}/layers/{layer_id}`, `POST /v1/maps/{id}/layers/{layer_id}:remove` | Change how a layer is shown, or remove it with a reason. |
 | `GET /v1/maps/{id}/snapshot` | A render-ready payload, as of a version and for chosen phases, in the shape today's `map_payload` uses, so existing renderers can draw it. |
+| `GET /v1/maps/{id}/export` | The map as a file: `format` is `geojson` or `kml`, as of a version and for chosen phases. `include_retracted=true` adds retracted features. From 0.7.0. |
 | `GET /v1/maps/{id}/changes` | The change log since a version. Paged. |
 | `GET /v1/maps/{id}/events` | Server-sent events, one per change: version, phase and counts. |
 | `GET /v1/tiles/{tileset}/{z}/{x}/{y}` | Cached Azure Maps tiles, for the basemaps the server offers. Answers 404 for any other, and when Azure Maps isn't configured. |
@@ -326,6 +328,7 @@ access, and is added to the route policy tests.
 - `GET /api/conversations/<conversation_id>/shared-maps` lists the maps linked to a conversation the user can open, and
   answers `enabled: false` when shared maps are off.
 - `GET /api/shared-maps/<map_id>/snapshot?conversation_id=` proxies a snapshot, optionally `as_of_version` and `phases`.
+- `GET /api/shared-maps/<map_id>/export?conversation_id=&format=` downloads the map, optionally `as_of_version` and `phases`.
 - `GET /api/shared-maps/<map_id>/changes?conversation_id=` proxies the change log.
 - `GET /api/shared-maps/<map_id>/events?conversation_id=` proxies the event stream and honours `Last-Event-ID`.
 - `GET /api/shared-maps/tiles/<tileset>/<z>/<x>/<y>` proxies tiles.
@@ -352,6 +355,7 @@ Nothing else a browser can call changes a map. Agents link maps to conversations
   - A timeline replays the map by version or by time observed.
   - A feature popup shows its photo, fields, source, phase and who added it.
   - Changes made since you last looked are highlighted.
+  - **Download** saves the version and phases on screen as GeoJSON or KML.
   - Live updates arrive as server-sent events, the same way `collaborationEvents.ts` follows collaboration conversations.
 - **Conversation header.** A map button, with a badge when the map changes.
 
@@ -360,7 +364,7 @@ a version ([Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md)). All feature tex
 
 ### Classic UI
 
-The change card renders as a compact card that opens a full-page viewer at `/maps/<map_id>`. The docked panel is V2
+The change card renders as a compact card that opens a full-page viewer at `/maps/<map_id>`, which has the same **Download** menu. The docked panel is V2
 only.
 
 ### Workflows
@@ -424,7 +428,7 @@ Out of scope for the proof of concept:
 - Retention.
 - Rate limiting per caller and per person.
 - Basemaps for clouds without Azure Maps.
-- GeoJSON and KML export, and a static map image for documents.
+- A static map image for documents.
 - Deployer modules and private networking.
 
 ### Location lookups
@@ -464,6 +468,7 @@ All under `application/external_apps/map_server/` (moved there in 1.0.75):
 | `mapserver/map_operations.py` | The typed operations of `:apply` and their checks. The same file is in SimpleChat. |
 | `mapserver/validation.py` | Normalizes features, enforces limits, and keeps photos and source links to safe https URLs. |
 | `mapserver/map_layer_contract.py` | What an imagery layer may hold. The same file is in SimpleChat. |
+| `mapserver/export.py` | Writes a map's features as GeoJSON or KML. |
 | `mapserver/store.py`, `mapserver/cosmos_store.py` | The storage interface, an in-memory store and the Cosmos DB store. |
 | `mapserver/tiles.py` | The Azure Maps tile proxy and its cache. |
 | `mapserver/settings.py`, `mapserver/models.py`, `mapserver/errors.py` | Configuration, request bodies and error codes. |

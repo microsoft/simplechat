@@ -475,6 +475,19 @@ export function sharedMapSnapshotPath(mapId: string, access: MapAccessRef, asOfV
     return `/api/shared-maps/${encodeURIComponent(mapId)}/snapshot?${query.toString()}`;
 }
 
+/** The map as a file, at a version. `phases` limits it to some phases; empty means every one. */
+export function sharedMapExportPath(
+    mapId: string, access: MapAccessRef, format: 'geojson' | 'kml', asOfVersion: number, phases: string[] = [],
+): string {
+    const query = mapAccessQuery(access);
+    query.set('format', format);
+    query.set('as_of_version', String(asOfVersion));
+    if (phases.length) {
+        query.set('phases', phases.join(','));
+    }
+    return `/api/shared-maps/${encodeURIComponent(mapId)}/export?${query.toString()}`;
+}
+
 /** The map's change events. `EventSource` resends the last version it saw when it reconnects. */
 export function sharedMapEventsPath(mapId: string, access: MapAccessRef, sinceVersion: number): string {
     const query = mapAccessQuery(access);

@@ -1,6 +1,6 @@
 # route_backend_shared_maps.py
-"""Routes for shared maps: the maps linked to a conversation, a map's snapshot, its changes, their events
-and its tiles, going back to an earlier version, and Ask AI on a map.
+"""Routes for shared maps: the maps linked to a conversation, a map's snapshot, its download as a file, its
+changes, their events and its tiles, going back to an earlier version, and Ask AI on a map.
 
 The browser only ever talks to SimpleChat. A map is opened through a conversation the signed-in person
 can open, or through the map's record in Documents. ``functions_map_artifacts.resolve_map_access``
@@ -33,6 +33,7 @@ from functions_map_layers import add_tile_tokens
 from functions_model_connection_requests import MODEL_UNAVAILABLE_MESSAGE, read_model_selection
 from functions_settings import get_settings
 from functions_shared_maps import (
+    EXPORT_MEDIA_TYPES,
     MAP_ID_PATTERN,
     TILESET_PATTERN,
     MapServerClient,
@@ -169,6 +170,37 @@ def register_route_backend_shared_maps(bp):
             return jsonify(snapshot), 200
         except SharedMapError as exc:
             return _error(exc)
+
+    @bp.route("/api/shared-maps/<map_id>/export", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def shared_map_export_api(map_id):
+        """The map's places, routes and areas as a GeoJSON or KML file, at a version and for chosen phases."""
+        file_format = str(request.args.get("format") or "").strip().lower()
+        if file_format not in EXPORT_MEDIA_TYPES:
+            return _bad_request("format must be geojson or kml.")
+        phases = str(request.args.get("phases") or "").strip()
+        if phases and not PHASES_PATTERN.fullmatch(phases):
+            return _bad_request("phases must be phase IDs such as P1,P2.")
+        try:
+            config = require_shared_map_server_config()
+            access = _requested_access(map_id)
+            file_name, content = MapServerClient(config).export(
+                access.actor, map_id, file_format,
+                # A reader whose access ended gets no later version, and no later title.
+                as_of_version=access.version_to_show(_optional_int("as_of_version", 1, 10_000_000)),
+                phases=phases,
+                include_retracted=request.args.get("include_retracted") == "true",
+                title="" if access.live else access.frozen_title,
+            )
+        except SharedMapError as exc:
+            return _error(exc)
+        return Response(content, mimetype=EXPORT_MEDIA_TYPES[file_format], headers={
+            "Content-Disposition": f'attachment; filename="{file_name}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        })
 
     @bp.route("/api/shared-maps/<map_id>/changes", methods=["GET"])
     @swagger_route(security=get_auth_security())

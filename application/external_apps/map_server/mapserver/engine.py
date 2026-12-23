@@ -9,7 +9,7 @@ import random
 import secrets
 import time
 from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from . import validation
 from .auth import Actor
@@ -23,6 +23,7 @@ from .draft import (
     new_phase,
 )
 from .errors import MapServerError, conflict, forbidden, invalid, not_found, precondition_failed, store_unavailable
+from .export import file_stem, write_export
 from .history import (
     Rewind,
     Step,
@@ -77,6 +78,8 @@ MAX_PAGE_SIZE = 500
 MAX_CHANGES_PAGE = 500
 MAX_CURSOR = 10_000_000
 DEFAULT_LINE_WIDTH = 4
+# A file of this many positions is about 50 MB of GeoJSON.
+MAX_EXPORT_POSITIONS = 2_000_000
 TILE_ATTRIBUTION = "© Microsoft Corporation © OpenStreetMap contributors"
 BACKGROUND_COLOR = "#000000"
 STATUS_ARCHIVED = "archived"
@@ -131,6 +134,13 @@ Build = Callable[[MapDraft, str], Awaitable[WritePlan]]
 
 def _plural(count: int, noun: str) -> str:
     return f"{count} {noun}{'' if count == 1 else 's'}"
+
+
+def _position_count(geometry: Dict[str, Any]) -> int:
+    coordinates = geometry["coordinates"]
+    if geometry["type"] == "Point":
+        return 1
+    return len(coordinates) if geometry["type"] == "LineString" else sum(len(ring) for ring in coordinates)
 
 
 def _translucent(color: str) -> str:
@@ -759,13 +769,16 @@ class MapEngine:
 
     async def _features_at(self, map_id: str, version: int, features: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """The ones of these features that were on the map at a version, each in the state it had then."""
-        present = [feature for feature in features if present_at(feature, version)]
-        stale_ids = [feature["id"] for feature in present if feature["version_start"] > version]
-        if stale_ids:
-            revisions = await self._guard(self._store.query_feature_revisions(map_id, stale_ids, version))
-            by_feature = {revision["feature_id"]: revision for revision in revisions}
-            present = [self._as_of(feature, by_feature.get(feature["id"])) for feature in present]
-        return present
+        return await self._states_at(map_id, version, [feature for feature in features if present_at(feature, version)])
+
+    async def _states_at(self, map_id: str, version: int, features: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Each of these features in the state it had at a version, on the map then or not."""
+        stale_ids = [feature["id"] for feature in features if feature["version_start"] > version]
+        if not stale_ids:
+            return list(features)
+        revisions = await self._guard(self._store.query_feature_revisions(map_id, stale_ids, version))
+        by_feature = {revision["feature_id"]: revision for revision in revisions}
+        return [self._as_of(feature, by_feature.get(feature["id"])) for feature in features]
 
     async def _layers_at(self, map_id: str, version: int) -> List[Dict[str, Any]]:
         """The layers on the map at a version, each in the state it had then, from the bottom one up."""
@@ -1239,11 +1252,9 @@ class MapEngine:
             text = f"{text}, as of version {target}"
         return f"{text}."
 
-    async def snapshot(
-        self, actor: Actor, map_id: str, *, as_of_version: Optional[int] = None, phase_ids: Iterable[str] = ()
-    ) -> Dict[str, Any]:
-        """The map as it stood at a version, in the shape today's inline map renderers draw."""
-        map_doc, _ = await self._load(actor, map_id)
+    @staticmethod
+    def _requested(map_doc: Dict[str, Any], as_of_version: Optional[int], phase_ids: Iterable[str]) -> Tuple[int, Set[str]]:
+        """The version and the phases a read asks for, checked."""
         current_version = int(map_doc["version"])
         target = current_version if as_of_version is None else int(as_of_version)
         if not 1 <= target <= current_version:
@@ -1252,12 +1263,68 @@ class MapEngine:
         for phase_id in wanted:
             if not validation.PHASE_ID_PATTERN.fullmatch(phase_id):
                 raise invalid("phases must be phase IDs such as P1,P2.")
+        return target, wanted
 
+    async def _requested_features(
+        self, map_id: str, target: int, wanted: Set[str], *, include_retracted: bool = False
+    ) -> List[Dict[str, Any]]:
+        """The features on the map at a version in the phases asked for, in the order they were added."""
         features = await self._guard(self._store.query_features(map_id))
-        visible = await self._features_at(map_id, target, features)
+        if include_retracted:
+            known = [feature for feature in features if feature["created_version"] <= target]
+            visible = await self._states_at(map_id, target, known)
+        else:
+            visible = await self._features_at(map_id, target, features)
         if wanted:
             visible = [feature for feature in visible if feature["phase_id"] in wanted]
-        visible.sort(key=lambda feature: (feature["created_version"], feature["id"]))
+        return sorted(visible, key=lambda feature: (feature["created_version"], feature["id"]))
+
+    async def export(
+        self, actor: Actor, map_id: str, file_format: str, *, as_of_version: Optional[int] = None,
+        phase_ids: Iterable[str] = (), include_retracted: bool = False, title: str = "",
+    ) -> Tuple[str, bytes]:
+        """The map's features at a version as a GeoJSON or KML file, with a name for it.
+
+        ``title`` stands in for the map's own, for a reader who may only see an earlier version of it.
+        """
+        map_doc, _ = await self._load(actor, map_id)
+        target, wanted = self._requested(map_doc, as_of_version, phase_ids)
+        features = await self._requested_features(map_id, target, wanted, include_retracted=include_retracted)
+        positions = sum(_position_count(feature["geometry"]) for feature in features)
+        if positions > MAX_EXPORT_POSITIONS:
+            raise invalid(
+                f"This map has more than {MAX_EXPORT_POSITIONS:,} positions to export. Export fewer phases at a time.",
+                "export_too_large",
+            )
+        phases = {phase["id"]: phase for phase in map_doc.get("phases", []) if phase["started_version"] <= target}
+        rows = []
+        for feature in features:
+            phase = phases.get(feature["phase_id"]) or {}
+            rows.append((
+                {**feature, "status": "active" if present_at(feature, target) else "retracted"}, phase, self._render_entry(feature, phase)[1],
+            ))
+        about = {
+            "map_id": map_id,
+            "title": title or map_doc["title"],
+            "version": target,
+            "exported_at": utc_now(),
+            "feature_count": len(rows),
+            "phases": sorted(wanted),
+            "includes_retracted": include_retracted,
+            "left_out_layers": [layer["title"] for layer in await self._layers_at(map_id, target)],
+            "left_out_photos": sum(1 for feature in features if (feature.get("media") or {}).get("image_url")),
+        }
+        content = await asyncio.to_thread(write_export, file_format, rows, about)
+        return f"{file_stem(about['title'], target)}.{file_format}", content
+
+    async def snapshot(
+        self, actor: Actor, map_id: str, *, as_of_version: Optional[int] = None, phase_ids: Iterable[str] = ()
+    ) -> Dict[str, Any]:
+        """The map as it stood at a version, in the shape today's inline map renderers draw."""
+        map_doc, _ = await self._load(actor, map_id)
+        current_version = int(map_doc["version"])
+        target, wanted = self._requested(map_doc, as_of_version, phase_ids)
+        visible = await self._requested_features(map_id, target, wanted)
 
         phases = [phase for phase in map_doc.get("phases", []) if phase["started_version"] <= target]
         phases_by_id = {phase["id"]: phase for phase in phases}

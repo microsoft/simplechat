@@ -124,6 +124,16 @@ From **1.0.434**, the map's **History** tab lists every change. Its owner, or an
 one change or restore an earlier version there. Agents can't do either; ask them to correct a feature instead. Each undo and
 restore is itself a change in the history.
 
+### Download a shared map
+
+{% include media.html src="reference/actions-azure-maps-download.png" alt="A shared map open in the new interface with its Download menu showing GeoJSON, for GIS tools and other apps, and KML, for Google Earth. A line below says the file holds the version and phases on screen, without imagery and photos." title="Download a shared map" capture="Capture the shared map panel with the Download menu open." %}
+
+From **1.0.449**, **Download** on the map saves its places, routes and areas as **GeoJSON**, for GIS tools, or **KML**, for
+Google Earth. The file holds the version and the phases on screen, so replay the timeline or hide a phase first to choose
+what goes in. It leaves out imagery, photos and the names of the people who added places, and it says what it left out.
+
+A map that belongs to one reply has **Download GeoJSON** below it.
+
 ## Location lookups
 
 From version **1.0.346**, an action can look places up in Azure Maps, with either map source. Without lookups, an agent
