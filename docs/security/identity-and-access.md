@@ -44,7 +44,7 @@ application under **Users and groups**.
 | `CreateGroups`, `CreatePublicWorkspaces` | Create group and public workspaces, when admins require these roles. |
 | `FeedbackAdmin`, `SafetyViolationAdmin` | Review user feedback and safety violations. |
 | `ControlCenterAdmin`, `ControlCenterDashboardReader` | Use the Control Center, or only read its dashboards. |
-| `DeepResearchUser`, `UrlAccessUser`, `ChatFileUploadUser`, `WorkflowUser` | Use Deep Research, URL Access, chat file uploads and personal workflows, when admins require these roles. |
+| `DeepResearchUser`, `UrlAccessUser`, `ChatFileUploadUser`, `WorkflowUser`, `OrchestrationUser`, `M365User` | Use Deep Research, URL Access, chat file uploads, personal workflows, Orchestrate and Microsoft 365 sources, when admins require these roles. |
 | `PersonalFileSyncUser`, `GroupFileSyncUser`, `PublicWorkspaceFileSyncUser` | Use File Sync in each kind of workspace, when admins require these roles. |
 | `ExternalApi` | Call SimpleChat's external API, as a person or an application. |
 
