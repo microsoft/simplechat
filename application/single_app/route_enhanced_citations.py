@@ -1229,8 +1229,8 @@ def serve_enhanced_citation_content(raw_doc, content_type=None, force_download=F
             force_download=force_download,
         )
 
-        # Download blob content directly
-        raw_doc, content = read_available_document_bytes(raw_doc, purpose="citation")
+        # Download blob content directly. A download is the original file; anything else may be its preview.
+        raw_doc, content = read_available_document_bytes(raw_doc, purpose="download" if force_download else "citation")
         
         # Determine content type if not provided
         if not content_type:

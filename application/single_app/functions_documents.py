@@ -140,7 +140,14 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
-from functions_geotiff import build_geotiff_summary, geotiff_document_metadata, read_geotiff
+from functions_geotiff import (
+    PREVIEW_FILE_NAME,
+    build_geotiff_summary,
+    geotiff_document_metadata,
+    preview_document_metadata,
+    read_geotiff,
+    render_preview,
+)
 from functions_image_formats import is_raster_too_large_to_load
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
@@ -1431,6 +1438,7 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
     for blob_path in [
         primary_blob_path, document_item.get("archived_blob_path"),
         document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+        document_item.get("raster_preview_blob_path"),
     ]:
         if not container_name or not blob_path:
             continue
@@ -6036,6 +6044,7 @@ def delete_from_blob_storage(
                 path for path in (
                     document_item.get("blob_path"), document_item.get("archived_blob_path"),
                     document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+                    document_item.get("raster_preview_blob_path"),
                 )
                 if isinstance(path, str) and path
             }
@@ -10389,12 +10398,64 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 
+def _add_raster_preview(preview, document_id, user_id, update_callback, group_id=None, public_workspace_id=None):
+    """Keep a raster's preview beside its original, and describe it when image analysis is on.
+
+    Neither is needed to index the file, so a failure is logged and the upload goes on.
+    """
+    if current_extraction(document_id) is not None:
+        return
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        blob_container = document.get("blob_container") or _get_blob_container_name(
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
+        path = f"{public_workspace_id or group_id or user_id}/geo-rasters/{document_id}/{PREVIEW_FILE_NAME}"
+        client = _ensure_blob_container_ready(_get_blob_service_client(), blob_container)
+        client.get_blob_client(path).upload_blob(preview.png, overwrite=True, metadata={"document_id": str(document_id)})
+        update_callback(raster_preview_blob_path=path, raster_has_preview=True)
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Raster preview could not be stored.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+
+    settings = get_settings()
+    if not settings.get('enable_multimodal_vision', False):
+        return
+    update_callback(status="Performing AI vision analysis...")
+    analysis = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="sc_raster_preview_") as directory:
+            picture = os.path.join(directory, PREVIEW_FILE_NAME)
+            with open(picture, "wb") as handle:
+                handle.write(preview.png)
+            analysis = analyze_image_with_vision_model(picture, user_id, document_id, settings)
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Raster preview could not be described.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+    if _is_usable_vision_analysis(analysis):
+        # Written before the index record is saved, which adds it to the record's text.
+        update_callback(
+            vision_analysis=analysis,
+            vision_description=analysis.get('description', ''),
+            vision_objects=analysis.get('objects', []),
+            vision_extracted_text=analysis.get('text', ''),
+        )
+
+
 def process_geotiff(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, details, group_id=None, public_workspace_id=None, stored_size_bytes=None):
     """
     Indexes a georeferenced TIFF by what it is and where, from its header.
 
-    ``details`` is what read_geotiff returned. The pixels are not decoded, and text extraction is
-    skipped: it returns little from imagery and is charged by the page.
+    ``details`` is what read_geotiff returned. Text extraction is skipped: it returns little from
+    imagery and is charged by the page. Image analysis reads the preview, never the original.
 
     ``stored_size_bytes`` is given instead of a temporary file when the original is already in storage.
     """
@@ -10435,9 +10496,16 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
         level=logging.INFO,
     )
 
+    update_callback(status="Drawing a preview...")
+    preview = render_preview(temp_file_path)
+    if preview is not None:
+        update_callback(**preview_document_metadata(preview))
+        if enable_enhanced_citations:
+            _add_raster_preview(preview, document_id, user_id, update_callback, group_id, public_workspace_id)
+
     update_callback(current_file_chunk=1, status="Saving chunk 1/1...")
     token_usage = save_chunks(
-        page_text_content=build_geotiff_summary(details, original_filename, size_bytes),
+        page_text_content=build_geotiff_summary(details, original_filename, size_bytes, preview),
         page_number=1,
         file_name=original_filename,
         user_id=user_id,

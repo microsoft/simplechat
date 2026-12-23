@@ -1090,6 +1090,8 @@ function getPublicDocumentIcon(fileName) {
     txt: 'bi-file-earmark-text',
     md: 'bi-file-earmark-text',
     json: 'bi-file-earmark-code',
+    tif: 'bi-file-earmark-image',
+    tiff: 'bi-file-earmark-image',
     geojson: 'bi-geo-alt',
     kml: 'bi-geo-alt',
     kmz: 'bi-geo-alt',
@@ -1319,7 +1321,8 @@ function isPublicImageDocument(doc) {
 }
 
 function supportsPublicExtractionModeChange(doc) {
-  return isPublicPdfDocument(doc) || isPublicImageDocument(doc);
+  // A GeoTIFF is indexed from its map data, so it has no text extraction to change.
+  return !doc?.geo_source_format && (isPublicPdfDocument(doc) || isPublicImageDocument(doc));
 }
 
 function getPublicDocumentExtractionEngine(doc) {
@@ -1444,7 +1447,7 @@ function createPublicDocumentCard(doc) {
   const iconWrap = document.createElement('div');
   iconWrap.className = 'item-card-icon';
   const icon = document.createElement('i');
-  icon.className = `bi ${getPublicDocumentIcon(doc.file_name || '')}`;
+  icon.className = `bi ${window.MapDataDetails?.isRaster(doc) ? 'bi-layers' : getPublicDocumentIcon(doc.file_name || '')}`;
   icon.style.fontSize = '1.75rem';
   iconWrap.appendChild(icon);
 
@@ -1811,6 +1814,7 @@ function renderPublicDocumentRow(doc) {
         <p class="mb-1"><strong>Publication Date:</strong> ${escapeHtml(doc.publication_date || 'N/A')}</p>
         <p class="mb-1"><strong>Keywords:</strong> ${escapeHtml(doc.keywords || 'N/A')}</p>
         <p class="mb-1"><strong>Tags:</strong> <span class="public-doc-tag-badges"></span></p>
+        ${window.MapDataDetails?.detailsHtml(doc, 'public', doc.public_workspace_id || activePublicId) || ''}
         <p class="mb-0"><strong>Abstract:</strong> ${escapeHtml(doc.abstract || 'N/A')}</p>
         <hr class="my-2">
         <div class="d-flex flex-wrap gap-2">

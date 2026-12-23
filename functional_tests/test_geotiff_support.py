@@ -2,7 +2,7 @@
 # test_geotiff_support.py
 """
 Functional test for GeoTIFF upload (#2269).
-Version: 1.0.393
+Version: 1.0.400
 Implemented in: 1.0.393
 
 This test ensures that a TIFF is told apart as map data by its bytes and never its name, that its
@@ -255,6 +255,7 @@ def test_process_geotiff_indexes_one_record_and_keeps_the_source(tmp_path, scope
         "logging": logging, "os": os, "log_event": lambda *args, **kwargs: calls.setdefault("log", []).append(kwargs),
         "upload_to_blob": lambda **kwargs: calls["blob"].append(kwargs),
         "retain_pdf_image_source_without_enhanced_citations": lambda **kwargs: calls["retain"].append(kwargs),
+        "render_preview": lambda _path: None,  # test_geotiff_preview.py covers the preview.
         "geotiff_document_metadata": geotiff.geotiff_document_metadata,
         "build_geotiff_summary": geotiff.build_geotiff_summary,
         "save_chunks": lambda **kwargs: calls["chunks"].append(kwargs) or {"total_tokens": 5, "model_deployment_name": "embed"},

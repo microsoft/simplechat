@@ -36,6 +36,7 @@ import {
     isDocumentOriginKind, originFallbackLabel, originSummaryText, uploadOriginText, usageEntryDetail,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
+import { buildWorkspaceImagePreviewUrl } from '../../lib/imageReferences';
 import { canDuplicateMap, canViewMap, isArtifactDocument, isLockedTag, isMapDocument } from '../../lib/mapArtifacts';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import {
@@ -99,6 +100,12 @@ function RasterFields({ document }: { document: WorkspaceDocument }) {
                 {document.raster_band_count} ({document.raster_dtype})
                 {named.length > 0 ? `: ${named.map((band) => band.description).join(', ')}` : ''}
             </Field>
+            {document.raster_render_low?.length === 1 && document.raster_render_high?.length === 1 ? (
+                <Field label="Most values">
+                    {Number(document.raster_render_low[0].toPrecision(6))} to {Number(document.raster_render_high[0].toPrecision(6))}
+                </Field>
+            ) : null}
+            {document.raster_acquired_at ? <Field label="Acquired">{document.raster_acquired_at.replace('T', ' ')}</Field> : null}
             <Field label="Extent">
                 {document.geo_bbox?.length === 4
                     ? `West ${document.geo_bbox[0]}, south ${document.geo_bbox[1]}, east ${document.geo_bbox[2]}, north ${document.geo_bbox[3]}`
@@ -109,12 +116,20 @@ function RasterFields({ document }: { document: WorkspaceDocument }) {
 }
 
 /** What a map file held and which coordinate system it came in. */
-function MapDataSection({ document }: { document: WorkspaceDocument }) {
+function MapDataSection({ document, scope }: { document: WorkspaceDocument; scope: DocumentReadAdapter['scope'] }) {
     const layers = document.geo_layers ?? [];
     const unlisted = (document.geo_layer_count ?? layers.length) - layers.length;
     const accuracy = document.geo_transformation_accuracy_m;
     return (
         <Section title="Map data">
+            {document.raster_has_preview ? (
+                <img
+                    className="mb-2 max-h-64 w-full rounded-lg border border-edge bg-surface-2 object-contain"
+                    src={buildWorkspaceImagePreviewUrl(documentId(document), scope.kind, scope.kind === 'personal' ? null : scope.id)}
+                    alt={`Preview of ${document.file_name ?? 'the raster'}`}
+                    loading="lazy"
+                />
+            ) : null}
             <dl>
                 <Field label="Format">{document.geo_source_format}</Field>
                 {document.raster_width ? (
@@ -883,7 +898,7 @@ export function DocumentDetailsPane({
                     </dl>
                 </Section>
 
-                {available && document.geo_source_format ? <MapDataSection document={document} /> : null}
+                {available && document.geo_source_format ? <MapDataSection document={document} scope={reader.scope} /> : null}
 
                 {available && (authors.length > 0 || keywords.length > 0 || document.publication_date) ? (
                     <Section title="Metadata">

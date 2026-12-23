@@ -2937,6 +2937,21 @@
         "functional_tests/test_geospatial_feature_store.py::test_upload_keeps_the_features_and_drops_the_ones_they_replace"
       ]
     },
+    "functional_tests/test_geotiff_preview.py::ingest::point-seam-1": {
+      "boundary": {
+        "sha256": "be10a39dd31fa3cb029d9693428636781abfb8f12923432c0d0efdf95e6eedcc",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "seam",
+        "imports_sha256": "a2f8a73acbe98480044130bcec6d1649676c6fdbfc0b7a53309e7453b81c581f"
+      },
+      "classification": "sdk-default",
+      "contract": "Review 1.0.400: the document is returned as the installed SDK's CosmosDict, as the real container's point read returns it.",
+      "tests": [
+        "functional_tests/test_geotiff_preview.py::test_the_preview_is_stored_beside_the_original"
+      ]
+    },
     "functional_tests/test_global_action_user_audit_fallback.py::FakeContainer": {
       "boundary": {
         "sha256": "67ba030b6e0fa75b55fdfd67eb6ef67e91ec7ff3d7ad8cb3488881e3783fdbfc",
@@ -16165,6 +16180,27 @@
       ],
       "evidence_scope": "owner-runtime"
     },
+    "application/single_app/functions_documents.py::_add_raster_preview": {
+      "boundary": {
+        "sha256": "5efcb00ed3fb6a0e1c73c6b6004fcaf45e8faaa84c0ee7f320e56194514f854a",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "22f97a7ca1ac9f4d653cf589a249f2c13b3f573ee6c5e4f718837d6664c264a5"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Review 1.0.400: the document's point read is used only through Mapping get (blob_container); it is never encoded, written back or type-checked. The test runs this owner with the installed SDK's CosmosDict.",
+      "tests": [
+        "functional_tests/test_geotiff_preview.py::test_the_preview_is_stored_beside_the_original"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
     "application/single_app/functions_documents.py::_complete_document_search_sync_pass": {
       "boundary": {
         "sha256": "654185c5c128616f6b63210b34e7c804cee3a0804b8287488b8cc46faa87d64e",
@@ -16538,7 +16574,7 @@
     },
     "application/single_app/functions_documents.py::delete_from_blob_storage": {
       "boundary": {
-        "sha256": "0fabe0a1ce0da33ff3906adc38762fda3e056cbfa9813f14da04baec38d5583f",
+        "sha256": "31fefac3ea1c13492e5dd88d790e507c518456d3be3397ee31613151c1cfde44",
         "points": [
           {
             "method": "read_item",
@@ -35791,7 +35827,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d2718922268e824b5e4799f767078d239d2e9ffb307788fcfc5f557234ef7531"
+        "module_sha256": "1658934a2a87060b63d6260749984b9a3dae45aa32a07177c43f2a4f3a3da431"
       },
       "classification": "response-unused",
       "contract": "Constructs and returns its own plain conversation dictionary; the SDK upsert response is discarded. Real-owner new/missing upload context tests verify persisted SDK responses retain ETags without changing the returned domain document. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-review at 1.0.343: the boundary's own AST is unchanged; the module imports upload_size_refusal and the chat upload size check calls it, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.366: the boundary's own AST is unchanged; only its module's imports and other definitions changed (map file formats).",
@@ -35812,7 +35848,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "d2718922268e824b5e4799f767078d239d2e9ffb307788fcfc5f557234ef7531"
+        "module_sha256": "1658934a2a87060b63d6260749984b9a3dae45aa32a07177c43f2a4f3a3da431"
       },
       "classification": "sdk-compatible",
       "contract": "Point conversation responses use mapping field access for backing detection, collaboration identity, and personal ownership; the returned upload context retains the mapping and ETag. Upload consumers read/mutate fields and upsert the mapping, without an exact-dictionary sink. Real-owner runtime checks cover SDK personal reads, cross-user denial, and new/missing context creation. Storage function is unchanged; module-level recovery wiring is covered by representative real-owner SDK runtime evidence, not exhaustive coverage of this function. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Re-review at 1.0.343: the boundary's own AST is unchanged; the module imports upload_size_refusal and the chat upload size check calls it, which changed only the module fingerprint. Re-review at 1.0.349: the boundary's own AST is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.366: the boundary's own AST is unchanged; only its module's imports and other definitions changed (map file formats).",
@@ -35823,7 +35859,7 @@
     },
     "application/single_app/route_frontend_chats.py::register_route_frontend_chats.upload_file": {
       "boundary": {
-        "sha256": "0664d81823f61fd4227004a8afb141c5e8a72b2bbae3657d2436c8e881b6ceac",
+        "sha256": "e7bfa535ccfd3ca93f448cf985cb4c704978116e9644696fe8ad96aeaa1b20d3",
         "points": [
           {
             "method": "upsert_item",
@@ -35884,7 +35920,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "d2718922268e824b5e4799f767078d239d2e9ffb307788fcfc5f557234ef7531"
+        "module_sha256": "1658934a2a87060b63d6260749984b9a3dae45aa32a07177c43f2a4f3a3da431"
       },
       "classification": "response-unused",
       "contract": "All six message/conversation upsert responses are discarded; upload responses project constructed message/workspace fields and conversation title/id, not the SDK write response. Query rows supply thread ids and counts separately. The unchanged body reads/mutates the SDK-compatible upload context mapping. Merge re-review at 0.261.483: the owner and Cosmos call/response AST exactly match the approved Development review; the merged module/import fingerprint changed only outside this boundary. Reviewed in 1.0.66: the documents readiness gate decides whether a chat upload is copied into a workspace; its Cosmos reads and writes and their response handling are unchanged. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.186: the boundary's own AST is unchanged; the module imports the names it used through `from config import *` directly, since config.py no longer imports them (CodeQL unused import), which changed only the module fingerprint. Re-review at 1.0.198: the boundary's own AST is unchanged; the module now imports the standard-library or SDK names it used to receive through `from config import *` itself, because config.py's new `__all__` exports only config's own names, which changed only the module fingerprint. Reviewed in 1.0.205: only log statements changed (fixed messages with identifiers in extra); the Cosmos calls and response handling are unchanged. Re-review at 1.0.206: the boundary's own AST is unchanged; the module now has an explicit `__all__` or imports directly the names it used to receive through another module's star import (functions_authentication, functions_settings, functions_documents and functions_logging now export only their own names), which changed only the module fingerprint. Re-review at 1.0.308: only other definitions or imports in its module changed (import layering); this function, its Cosmos calls and its response handling are unchanged. Re-review at 1.0.309: the boundary's own AST is unchanged; only its module's imports and other definitions changed (import layering part C, screening). Re-reviewed 1.0.312: the errors it raises for the person are now the public subclasses of the same built-in types (PublicValueError, PublicPermissionError, PublicLookupError), or a route handler returns public_error_message instead of the exception text; the Cosmos calls, their arguments and the use of each response are unchanged. Review renewed for 1.0.338: the body gains one inline `.geojson` branch that reads the temporary file and returns text or a 400; its Cosmos operations and their consumers are unchanged. Re-reviewed 1.0.343: only the file size check changed: it calls upload_size_refusal and answers 413 with that message instead of 400. Its Cosmos calls and the way their responses are consumed are unchanged. Re-reviewed 1.0.349: it also calls record_document_usage after the workspace upload is queued; its Cosmos calls, their arguments and the use of each response are unchanged. Re-reviewed 1.0.366: only the inline map file branch changed: it converts the file with convert_vector_file and renders the result. Its Cosmos calls and the way their responses are consumed are unchanged.",

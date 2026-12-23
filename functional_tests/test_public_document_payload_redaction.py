@@ -42,6 +42,7 @@ SECRET_FIELDS = {
     "source_ref": "canonical/doc-1",
     "canonical_ref": "canonical/doc-1/units",
     "original_blob_path": "group-a/original/q4.pdf",
+    "raster_preview_blob_path": "group-a/geo-rasters/doc-1/preview.png",
     "screening_provenance": {"scan_id": "internal-scan"},
     "group_document_projection_writer": {"operation_id": "op-1"},
     "group_document_collaboration_operation": {"operation_id": "op-1"},

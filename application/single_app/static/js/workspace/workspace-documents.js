@@ -357,6 +357,8 @@ function getDocumentCardIcon(fileName = "") {
         png: 'bi-file-earmark-image',
         jpg: 'bi-file-earmark-image',
         jpeg: 'bi-file-earmark-image',
+        tif: 'bi-file-earmark-image',
+        tiff: 'bi-file-earmark-image',
         gif: 'bi-file-earmark-image',
         txt: 'bi-file-earmark-text',
         md: 'bi-file-earmark-richtext',
@@ -408,7 +410,8 @@ function isImageDocument(doc) {
 }
 
 function supportsExtractionModeChange(doc) {
-    return isPdfDocument(doc) || isImageDocument(doc);
+    // A GeoTIFF is indexed from its map data, so it has no text extraction to change.
+    return !doc?.geo_source_format && (isPdfDocument(doc) || isImageDocument(doc));
 }
 
 const DOCUMENT_EXTRACTION_STANDARD_TOOLTIP = 'Standard extraction uses Document Intelligence Read for faster, lower-cost text extraction. Best for plain text PDFs and images.';
@@ -725,7 +728,7 @@ function createDocumentCard(doc) {
                     <div class="document-item-card__check">
                         <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
                     </div>
-                    <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+                    <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : window.MapDataDetails?.isRaster(doc) ? 'bi-layers' : getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
                     <div class="document-item-card__title-wrap">
                         <div class="document-item-card__eyebrow">Personal document</div>
                         <h6 class="card-title mb-1" title="${escapeHtml(displayTitle)}">${escapeHtml(truncateDocumentText(displayTitle, 60))}</h6>
@@ -2022,6 +2025,7 @@ function renderDocumentRow(doc) {
                     <p class="mb-1"><strong>Publication Date:</strong> ${escapeHtml(doc.publication_date || "N/A")}</p>
                     <p class="mb-1"><strong>Keywords:</strong> ${escapeHtml(Array.isArray(doc.keywords) ? doc.keywords.join(", ") : doc.keywords || "N/A")}</p>
                     <p class="mb-1"><strong>Tags:</strong> ${renderTagBadges(doc.tags || [])}</p>
+                    ${window.MapDataDetails?.detailsHtml(doc, 'personal') || ''}
                     <p class="mb-0"><strong>Abstract:</strong> ${escapeHtml(doc.abstract || "N/A")}</p>
                     <hr class="my-2">
                     <div class="d-flex flex-wrap gap-2">

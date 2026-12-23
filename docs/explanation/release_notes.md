@@ -32,6 +32,19 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A GeoTIFF over 64 MB downloads in pieces. A `.zip` of several files leaves it out and names it in `Files not included.txt`; download it by itself.
     *   (Ref: `functions_documents.py`, `content_screening/access.py`, `route_enhanced_citations.py`)
 
+### **(v1.0.400)**
+
+#### New Features
+
+*   **GeoTIFF Previews**
+    *   A GeoTIFF of any size gets a preview, scaled from its own values: an elevation raster shows relief, land cover keeps its class colours, and pixels with no data are transparent. It is drawn from a sample of the pixels, so memory does not grow with the file.
+    *   The preview is in the document details in V2 and in the classic personal, group and public pages, which now show a map file's coordinate system, extent, resolution and bands too. It needs Enhanced Citations, and it is deleted with the document.
+    *   When image analysis is on, it describes the preview. The range of most values is added to the indexed text.
+    *   A GeoTIFF attached to a chat shows the same preview, and its text says where it is instead of what text extraction found.
+    *   Viewing a GeoTIFF from a citation shows the preview; a download is still the original file.
+    *   GeoTIFFs have their own icon, and **Change extraction** is no longer offered for them.
+    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `content_screening/access.py`, `route_frontend_chats.py`, `DocumentDetailsPane.tsx`, `map-data-details.js`, `GEOTIFF_SUPPORT.md`, `test_geotiff_preview.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
 ### **(v1.0.393)**
 
 #### New Features
