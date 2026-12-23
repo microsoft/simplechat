@@ -105,11 +105,33 @@
         <h2 class="h6 text-uppercase text-muted small mb-2">Legend</h2>
         <div id="shared-map-legend" class="d-flex flex-wrap gap-1"></div>
       </section>
+      <section class="mb-3" aria-label="History">
+        <h2 class="h6 text-uppercase text-muted small mb-2"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>History</h2>
+        <div id="shared-map-history-outcome" class="d-none" role="status"></div>
+        <ol id="shared-map-history" class="list-group list-group-flush"></ol>
+        <button type="button" class="btn btn-link btn-sm p-0 mt-1 d-none" id="shared-map-history-more">Show earlier changes</button>
+      </section>
       <details class="small">
         <summary id="shared-map-list-summary">List what the map shows</summary>
         <ol id="shared-map-list" class="ps-3 mt-2"></ol>
       </details>
       <p class="small text-muted mt-3 mb-0" id="shared-map-attribution">Azure Maps</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="shared-map-confirm" tabindex="-1" aria-labelledby="shared-map-confirm-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5" id="shared-map-confirm-title"></h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="shared-map-confirm-text"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="shared-map-confirm-button"></button>
+      </div>
     </div>
   </div>
 </div>

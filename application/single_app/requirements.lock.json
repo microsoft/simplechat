@@ -1,13 +1,18 @@
 {
-  "selected_at": "2026-12-23T04:01:16.205576+00:00",
+  "selected_at": "2026-12-23T12:26:51.565358+00:00",
   "minimum_age_days": 14,
   "inputs": {
-    "application/single_app/requirements.txt": "adf9a47b69d9b6541f4db8c7b3505ad19e2c6065fbb020289c5f3e0b877dc6ff",
+    "application/single_app/requirements.txt": "c35d2de62cd23a50512d1fc5483e1d129a171e890429ce22c8a500231cb164a0",
     "requirements-dev.txt": "0b55b28a0cf8e8ef7dbfa4d08cca4783c65f081b8ffeaf5188b7c586c893b3a7",
     "ui_tests/requirements.txt": "3e9c0c14d869101fd009a0aa02f5631ff52de3b2ce36d37853633db62e60197c"
   },
-  "lock_sha256": "5eca19cbb32393211273fa7f956bad8d2c6b65d9f6a90759d02e408c36ab7b03",
+  "lock_sha256": "772c4adbbbde1be38897252b3531550b21fb0788371c1320dc69671adac99286",
   "packages": {
+    "affine==3.0.1": {
+      "released_at": "2026-08-28T18:38:12.837095Z",
+      "source": "https://pypi.org/pypi/affine/3.0.1/json",
+      "grandfathered_pin": true
+    },
     "aiohappyeyeballs==2.7.1": {
       "released_at": "2026-07-01T17:11:54.055058Z",
       "source": "https://pypi.org/pypi/aiohappyeyeballs/2.7.1/json",
@@ -936,6 +941,11 @@
     "pyyaml==6.0.2": {
       "released_at": "2024-08-06T20:31:40.178426Z",
       "source": "https://pypi.org/pypi/pyyaml/6.0.2/json",
+      "grandfathered_pin": true
+    },
+    "rasterio==1.5.2": {
+      "released_at": "2026-09-30T15:55:32.220850Z",
+      "source": "https://pypi.org/pypi/rasterio/1.5.2/json",
       "grandfathered_pin": true
     },
     "redis-entraid==1.2.2": {

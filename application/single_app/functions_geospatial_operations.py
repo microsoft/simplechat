@@ -22,12 +22,13 @@ import math
 import re
 from collections import namedtuple
 
+import numpy as np
 import shapely
 from pyproj import CRS, Geod, Transformer
 from pyproj.exceptions import ProjError
 from pyproj.network import set_network_enabled
 from shapely.errors import ShapelyError
-from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box, mapping, shape
+from shapely.geometry import GeometryCollection, LineString, MultiPolygon, Point, Polygon, box, mapping, shape
 from shapely.ops import nearest_points
 from shapely.validation import explain_validity
 
@@ -46,6 +47,8 @@ MAX_RESULT_VERTICES = 20_000
 # A larger shape is described and not returned: its coordinates would fill the conversation.
 MAX_RETURNED_VERTICES = 2_000
 MAX_DENSIFIED_VERTICES = 200_000
+# A stored feature can be larger than one passed to a call.
+MAX_FEATURE_EDGE_VERTICES = 5_000_000
 MAX_CONVERTED_POSITIONS = 1_000
 # A long edge is divided along its geodesic before it is drawn on the plane, so it stays that path.
 DENSIFY_METERS = 25_000
@@ -66,7 +69,15 @@ _AREA_UNITS = (("ha", 10_000.0), ("km2", 1_000_000.0), ("acres", 4_046.8564224),
 _CRS_CODE = re.compile(r"(?:(EPSG|ESRI)\s*:\s*)?(\d{4,6})", re.IGNORECASE)
 _CRS84 = re.compile(r"(?:OGC\s*:\s*)?CRS84|WGS\s*-?84", re.IGNORECASE)
 
+# An edge shorter than this in degrees is shorter than DENSIFY_METERS anywhere, so it is never divided.
+SHORT_EDGE_DEGREES = 0.15
+# Past a quarter of the way round the Earth the plane is stretched too far to test a shape on.
+MAX_PLANE_REACH_METERS = 10_000_000
+# A distance from the centre stays right almost to the other side of the Earth, 20,000 km away.
+MAX_RANKED_METERS = 19_900_000
+
 ParsedGeometry = namedtuple("ParsedGeometry", "shape notes")
+FeatureMeasures = namedtuple("FeatureMeasures", "type vertices bounds area length valid")
 
 
 class GeospatialInputError(PublicValueError):
@@ -168,6 +179,12 @@ def _polygons(geometry):
 
 def _parts(geometry):
     return list(geometry.geoms) if hasattr(geometry, "geoms") else [geometry]
+
+
+def _flattened(geometry):
+    """Every point, line and polygon in a geometry, however deeply it is nested."""
+    parts = _parts(geometry)
+    return parts if parts == [geometry] else [item for part in parts for item in _flattened(part)]
 
 
 def _rings(polygon):
@@ -306,6 +323,48 @@ def _geodesic_area(geometry):
     return max(total, 0.0)
 
 
+def _extent(parts):
+    """``[west, south, east, north]`` of where the edges run, which can pass outside the vertices.
+
+    A shape that crosses the 180th meridian gets the whole width of the map: this only has to be wide enough.
+    """
+    boxes = []
+    for part in parts:
+        positions = shapely.get_coordinates(part.exterior if part.geom_type == "Polygon" else part)
+        steps = np.abs(np.diff(positions, axis=0)) if len(positions) > 1 else np.zeros((1, 2))
+        south, north = positions[:, 1].min(), positions[:, 1].max()
+        west, east = positions[:, 0].min(), positions[:, 0].max()
+        if steps[:, 0].max() > 180:
+            west, east = -180.0, 180.0
+            flat = _unwrapped([tuple(position) for position in positions])
+            if part.geom_type == "Polygon" and abs(flat[0][0] - flat[-1][0]) > 1:
+                south, north = (south, 90.0) if positions[:, 1].sum() > 0 else (-90.0, north)
+        if steps.max() > SHORT_EDGE_DEGREES:
+            dense = np.array(_densified([tuple(position) for position in positions], MAX_FEATURE_EDGE_VERTICES))
+            south, north = min(south, dense[:, 1].min()), max(north, dense[:, 1].max())
+        boxes.append((west, south, east, north))
+    boxes = np.array(boxes)
+    return [float(boxes[:, 0].min()), float(boxes[:, 1].min()), float(boxes[:, 2].max()), float(boxes[:, 3].max())]
+
+
+def feature_measures(geometry):
+    """What is kept about one stored geometry. A shape that is not valid has no area or length."""
+    if not geometry:
+        return FeatureMeasures("none", 0, None, None, None, True)
+    kind = geometry.get("type", "none")
+    try:
+        flat = shapely.force_2d(shape(geometry))
+    except (ShapelyError, ValueError, TypeError):
+        return FeatureMeasures(kind, 0, None, None, None, False)
+    if flat.is_empty:
+        return FeatureMeasures(kind, 0, None, None, None, True)
+    parts = _flattened(flat)
+    valid = _validity_problem(flat) is None
+    area = sum(_geodesic_area(part) for part in parts) if valid else None
+    length = sum(_geodesic_length(part) for part in parts) if valid else None
+    return FeatureMeasures(kind, _vertex_count(flat), _extent(parts), area, length, valid)
+
+
 def _geodesic_length(geometry):
     return sum(_line_length(part.coords) for part in _parts(geometry) if part.geom_type in ("LineString", "LinearRing"))
 
@@ -374,7 +433,7 @@ def measure_geometry(geometry):
     elif kind in ("LineString", "MultiLineString"):
         result["length"] = length_quantity(_geodesic_length(geometry))
     try:
-        plane = _LocalPlane([geometry])
+        plane = LocalPlane([geometry])
         centre = plane.to_plane(geometry).centroid
         result["centroid"] = {
             "position": plane.to_position(centre), "method": plane.method, "order": "longitude, latitude",
@@ -403,6 +462,8 @@ def _divided(first, second):
     """
     if first == second:
         return [first, second]
+    if max(abs(first[0] - second[0]), abs(first[1] - second[1])) <= SHORT_EDGE_DEGREES:
+        return [first, second]
     start, end = sorted((first, second))
     meters = GEOD.inv(*start, *end)[2]
     pieces = math.ceil(meters / DENSIFY_METERS)
@@ -423,7 +484,7 @@ def _densified(positions, budget):
     return result
 
 
-class _LocalPlane:
+class LocalPlane:
     """An azimuthal equidistant projection centred on some geometries."""
 
     def __init__(self, geometries, reach=0.0):
@@ -486,7 +547,8 @@ class _LocalPlane:
             ),
         }
 
-    def to_plane(self, geometry):
+    def _project(self, geometry):
+        """The geometry on the plane with its long edges divided, valid there or not, and its parts."""
         budget = MAX_DENSIFIED_VERTICES
 
         def project(positions):
@@ -495,7 +557,7 @@ class _LocalPlane:
             return list(zip(x, y))
 
         flat = []
-        for part in _parts(geometry):
+        for part in _flattened(geometry):
             if part.geom_type == "Polygon":
                 shell, *holes = [project(ring.coords) for ring in _rings(part)]
                 flat.append(Polygon(shell, holes))
@@ -505,7 +567,15 @@ class _LocalPlane:
                 flat.append(LineString(project(part.coords)))
             if sum(_vertex_count(item) for item in flat) > budget:
                 raise GeospatialInputError("The shape has too many long edges to compute with.", error_type="too_large")
-        result = flat[0] if len(flat) == 1 else shapely.union_all(flat) if flat[0].geom_type != "Polygon" else MultiPolygon(flat)
+        if len(flat) == 1:
+            return flat[0], flat
+        kinds = {item.geom_type for item in flat}
+        if kinds == {"Polygon"}:
+            return MultiPolygon(flat), flat
+        return (shapely.union_all(flat) if len(kinds) == 1 else GeometryCollection(flat)), flat
+
+    def to_plane(self, geometry):
+        result, flat = self._project(geometry)
         if result.is_valid:
             return result
         if not _on_seam(geometry):
@@ -516,6 +586,70 @@ class _LocalPlane:
         # A flat map cuts a shape at the 180th meridian. On this plane the two sides meet again.
         joined = shapely.union_all([shapely.make_valid(part, method="structure", keep_collapsed=False) for part in flat])
         return MultiPolygon(_polygons(joined)) if len(_polygons(joined)) > 1 else _polygons(joined)[0]
+
+    def to_plane_many(self, geometries, *, for_ranking=False):
+        """Stored shapes on the plane, with how many were repaired and how many reach too far to place.
+
+        A shape that can't be placed is None. Shapes here are only tested against a place or ranked by
+        distance, never measured, so one that is not valid is repaired and counted. ``for_ranking`` is for
+        distances from the centre, which hold much further out than a test of one shape against another.
+        """
+        placed = np.array([None] * len(geometries), dtype=object)
+        present = [index for index, geometry in enumerate(geometries) if geometry is not None and not geometry.is_empty]
+        if not present:
+            return placed, 0, 0
+        shapes = np.array([None] * len(present), dtype=object)
+        shapes[:] = [geometries[index] for index in present]
+        coordinates, owner = shapely.get_coordinates(shapes, return_index=True)
+        steps = np.abs(np.diff(coordinates, axis=0)).max(axis=1) if len(coordinates) > 1 else np.array([])
+        long_edged = np.unique(owner[1:][(owner[1:] == owner[:-1]) & (steps > SHORT_EDGE_DEGREES)])
+        flat = shapely.transform(
+            shapes, lambda values: np.column_stack(self._forward.transform(values[:, 0], values[:, 1])),
+        )
+        for index in long_edged:
+            flat[index] = self._project(shapes[index])[0]
+        x_y, owner = shapely.get_coordinates(flat, return_index=True)
+        reach = np.zeros(len(flat))
+        np.maximum.at(reach, owner, np.nan_to_num(np.hypot(x_y[:, 0], x_y[:, 1]), nan=np.inf, posinf=np.inf))
+        far = reach > (MAX_RANKED_METERS if for_ranking else MAX_PLANE_REACH_METERS)
+        broken = ~shapely.is_valid(flat) & ~far
+        flat[broken] = shapely.make_valid(flat[broken])
+        if for_ranking:
+            # So far out, a ring round the centre can be one round the other side of the Earth.
+            distant = (reach > MAX_PLANE_REACH_METERS) & ~far
+            far[distant] = shapely.intersects(flat[distant], Point(0, 0))
+        flat[far] = None
+        placed[present] = flat
+        # A shape cut at the 180th meridian is only joined again here. It was valid in the file.
+        repaired = sum(_validity_problem(shapes[index]) is not None for index in np.flatnonzero(broken))
+        return placed, int(repaired), int(far.sum())
+
+    def search_area(self, geometry, meters=0.0):
+        """The place on the plane that features are tested against, widened by a distance when one is given."""
+        flat = self.to_plane(geometry)
+        return flat.buffer(meters, quad_segs=BUFFER_QUARTER_SEGMENTS) if meters else flat
+
+    def search_boxes(self, area):
+        """Boxes in degrees that hold the whole of a place, for finding candidates by their extent."""
+        margin = area.buffer(max(1.0, math.sqrt(area.area) * 1e-3), quad_segs=2)
+        return [part.bounds for part in self._geojson_parts(margin)]
+
+    @staticmethod
+    def meeting(shapes, area):
+        shapely.prepare(area)
+        return shapely.intersects(area, shapes)
+
+    @staticmethod
+    def covered_by(shapes, area):
+        """Which shapes lie inside the area. One that follows its edge to the centimetre is inside."""
+        area = area.buffer(PRECISION_METERS)
+        shapely.prepare(area)
+        return shapely.covers(area, shapes)
+
+    @staticmethod
+    def distances_from_centre(shapes):
+        """Ground metres from the centre to each shape. This projection keeps distances from its centre."""
+        return shapely.distance(Point(0, 0), shapes)
 
     def to_position(self, point):
         longitude, latitude = self._inverse.transform(point.x, point.y)
@@ -542,8 +676,8 @@ class _LocalPlane:
             _line_length(self._to_degrees(part.coords)) for part in _parts(geometry) if part.geom_type == "LineString"
         )
 
-    def to_geojson(self, geometry):
-        """A polygon on the plane as a GeoJSON geometry, cut at the 180th meridian as RFC 7946 asks."""
+    def _geojson_parts(self, geometry):
+        """The polygons of a shape on the plane in degrees, cut at the 180th meridian."""
         pieces = []
         for polygon in _polygons(geometry):
             rings = [_unwrapped(self._to_degrees(ring.coords)) for ring in _rings(polygon)]
@@ -568,7 +702,11 @@ class _LocalPlane:
                 )
             # A ring round a pole starts at any longitude, so its two pieces can meet inside the map.
             pieces.extend(_polygons(shapely.union_all(cut)))
-        rounded = [shapely.set_precision(piece, 10 ** -RESULT_DECIMALS) for piece in pieces]
+        return pieces
+
+    def to_geojson(self, geometry):
+        """A polygon on the plane as a GeoJSON geometry, cut at the 180th meridian as RFC 7946 asks."""
+        rounded = [shapely.set_precision(piece, 10 ** -RESULT_DECIMALS) for piece in self._geojson_parts(geometry)]
         polygons = [part for piece in rounded for part in _polygons(piece) if not part.is_empty]
         if not polygons:
             raise GeospatialInputError("The result is too small to write as a shape.", error_type="too_small")
@@ -590,7 +728,7 @@ def parse_meters(value, name, *, allow_zero=False):
 
 def buffer_geometry(geometry, meters):
     """The area within a ground distance of a geometry."""
-    plane = _LocalPlane([geometry], reach=meters)
+    plane = LocalPlane([geometry], reach=meters)
     buffered = plane.to_plane(geometry).buffer(meters, quad_segs=BUFFER_QUARTER_SEGMENTS)
     vertices = _vertex_count(buffered)
     if vertices > MAX_RESULT_VERTICES:
@@ -638,7 +776,7 @@ def relate_geometries(first, second, *, buffer_a_meters=0.0):
     With ``buffer_a_meters`` A is widened by that distance first, so an agent asking how much of a buffer
     overlaps an area never has to copy the buffer's coordinates from one call into the next.
     """
-    plane = _LocalPlane([first, second], reach=buffer_a_meters)
+    plane = LocalPlane([first, second], reach=buffer_a_meters)
     flat_a, flat_b = plane.to_plane(first), plane.to_plane(second)
     if buffer_a_meters:
         flat_a = flat_a.buffer(buffer_a_meters, quad_segs=BUFFER_QUARTER_SEGMENTS)

@@ -536,6 +536,28 @@ export interface BlockRevision {
     /** A short label for the change, which for an AI edit is the instruction that caused it. */
     note?: string;
     timestamp?: string;
+    /** Where the version was made. Only a saved chart or diagram has it. */
+    made_in?: RevisionPlace;
+}
+
+/** Where a version was made, named only when the reader can open that conversation. */
+export interface RevisionPlace {
+    place: 'conversation' | 'documents' | 'elsewhere';
+    conversation_id?: string;
+    title?: string;
+}
+
+/** On a block that is a saved item: which one, and what this reader may do with it. */
+export interface SavedBlockMarker {
+    document_id: string;
+    artifact_type?: string;
+    title?: string;
+    version?: number;
+    live?: boolean;
+    can_edit?: boolean;
+    can_open?: boolean;
+    complete?: boolean;
+    frozen_reason?: string;
 }
 
 /** One turn of the sub-conversation attached to a diagram. */
@@ -558,6 +580,7 @@ export interface BlockRevisionEntry {
     current?: number;
     revisions?: BlockRevision[];
     chat?: BlockRevisionChatTurn[];
+    artifact?: SavedBlockMarker;
 }
 
 /** Every edited block in a message, keyed by fence language then by block index. */
@@ -583,6 +606,8 @@ interface BlockRevisionTarget {
     block_index: number;
     /** Fingerprint of the block's *original* source, which is what the entry is filed under. */
     source_hash: string;
+    /** For a saved item: the version the change was made on. */
+    expected_version?: number;
 }
 
 /**

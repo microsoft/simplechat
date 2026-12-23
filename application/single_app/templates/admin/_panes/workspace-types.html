@@ -22,6 +22,12 @@
                         </label>
                         <i class="bi bi-info-circle ms-2" data-bs-toggle="tooltip" title="Allow users to create and manage their own private workspaces for document storage, knowledge bases, and personal AI interactions."></i>
                     </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="artifact_revision_limit">Versions kept per saved item</label>
+                        <input type="number" class="form-control" id="artifact_revision_limit" name="artifact_revision_limit" min="20" max="50" step="1"
+                            value="{{ settings.artifact_revision_limit if settings.artifact_revision_limit is not none else 30 }}">
+                        <div class="form-text">How many versions a chart or diagram saved to a workspace keeps. The first and the current version are always kept. A lower number applies to each item the next time it is changed. Shared maps are not affected.</div>
+                    </div>
                 </div>
 
                <div class="card mb-3 p-3" id="group-workspaces-section">

@@ -1,8 +1,8 @@
 # test_shared_map_download.py
 """
 UI test for downloading a shared map from the V2 map panel and the classic map page.
-Version: 1.0.388
-Implemented in: 1.0.388
+Version: 1.0.449
+Implemented in: 1.0.449
 
 This test ensures that both Download menus offer GeoJSON and KML, ask for the version and phases on
 screen, save the file under the server's name, say what is left out, can be used from the keyboard, and

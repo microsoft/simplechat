@@ -27,8 +27,10 @@ MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
-    "map_layer_contract", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
-    "functions_map_artifact_jobs", "functions_shared_map_action",
+    "map_layer_contract", "map_operations", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
+    "functions_map_history", "functions_map_artifact_jobs", "functions_shared_map_action",
+    "map_assist_geometry", "functions_model_connection_requests", "functions_block_revision_assist", "functions_assist_submissions",
+    "functions_azure_maps_services", "functions_map_assist",
 )
 
 # What the stubbed SimpleChat modules answer. Each test sets what it needs.
@@ -51,7 +53,7 @@ def reset_state():
             },
             "team-2": {"id": "team-2", "name": "Team Two", "status": "active", "owner": {"id": "owner-2"}, "admins": []},
         },
-        uses=[], notifications=[], chunks={}, chunk_saves=0, logs=[],
+        uses=[], notifications=[], chunks={}, chunk_saves=0, logs=[], lookups=[],
         conversations={
             PERSONAL_CONVERSATION: {"id": PERSONAL_CONVERSATION, "user_id": "user-1", "access": {}},
             GROUP_CONVERSATION: {
@@ -230,6 +232,13 @@ def _selected_source_ids(user_metadata, selected_document_ids=None):
     return list(selected_document_ids or [])
 
 
+class LookupCounter:
+    """Counts lookups in STATE, in place of the limiter's Cosmos counters."""
+
+    def count_lookup(self, user_id, conversation_id):
+        STATE["lookups"].append((user_id, conversation_id))
+
+
 def _passthrough_decorator(*args, **kwargs):
     def decorate(function):
         return function
@@ -291,6 +300,16 @@ def shared_map_modules():
             "functions_documents", save_chunks=_save_chunks,
             delete_document_chunks=lambda document_id, **kwargs: STATE["chunks"].pop(document_id, None),
         ),
+        "functions_azure_maps": _stub(
+            "functions_azure_maps", AZURE_MAPS_DEFAULT_ENDPOINT="https://atlas.microsoft.com", AZURE_MAPS_GEOCODE_API_VERSION="1",
+            AZURE_MAPS_ROUTE_API_VERSION="1", AZURE_MAPS_SEARCH_API_VERSION="1", AZURE_MAPS_SOURCE_DIRECT="azure_maps",
+            AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server", AZURE_MAPS_TIMEZONE_API_VERSION="1",
+        ),
+        "functions_azure_maps_lookup_limits": _stub(
+            "functions_azure_maps_lookup_limits", build_lookup_limiter=lambda settings: LookupCounter(),
+        ),
+        "functions_outbound_destinations": _stub("functions_outbound_destinations", OutboundDestinationError=type("OutboundDestinationError", (Exception,), {})),
+        "functions_outbound_http": _stub("functions_outbound_http", guarded_probe_request=None, create_guarded_session=None),
         "utils_cache": _stub("utils_cache", invalidate_document_cache=lambda *args, **kwargs: None),
         "functions_settings": _stub("functions_settings", get_settings=lambda: STATE["settings"]),
         "functions_authentication": _stub(

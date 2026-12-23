@@ -1,6 +1,6 @@
 // test_v2_map_download_logic.mjs
-// Version: 1.0.388
-// Implemented in: 1.0.388
+// Version: 1.0.449
+// Implemented in: 1.0.449
 // Runs the real map download helpers of both chats: an inline map becomes the same GeoJSON in each,
 // text and odd field names stay data, and a download is named only by a plain file name.
 

@@ -123,7 +123,7 @@ export function chatUploadValidationError(
     if (!CHAT_UPLOAD_ACCEPT.split(',').includes(extension)) {
         return 'This file type is not supported for chat uploads.';
     }
-    return uploadSizeRefusal(file, bootstrap);
+    return uploadSizeRefusal(file, bootstrap, 'chat');
 }
 
 export async function ensureChatUploadFileReadable(file: File): Promise<void> {
@@ -305,6 +305,9 @@ export function chatUploadDocumentStatus(document: WorkspaceDocument): UploadSta
     }
     if (status.state === 'pending_approval') {
         return { state: 'failed', error: 'This file is waiting for access approval.' };
+    }
+    if (status.state === 'needs_input') {
+        return { state: 'failed', error: "This file doesn't name its coordinate system. Open it in Documents and choose one." };
     }
     const rawProgress = document.percentage_complete;
     const progress = rawProgress === undefined || rawProgress === null
