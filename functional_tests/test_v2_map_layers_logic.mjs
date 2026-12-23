@@ -156,6 +156,17 @@ const tests = {
         assert.ok(sources[0].refreshed);
         await ask('catalog_failed', 502);
         assert.equal(events.problems['L-0001'], 'catalog_failed!');
+
+        // Answers that were on their way when it was tried again: a failure, and a picture for a dropped tile.
+        for (const late of [{ ok: false, status: 502, json: async () => ({ error: 'late' }) }, { ok: true, blob: async () => new Blob() }]) {
+            let answer;
+            globalThis.fetch = () => new Promise((done) => { answer = done; });
+            sources[0].tileLoadFunction({ setState() {}, getImage: () => null }, sources[0].url);
+            imagery.retry('L-0001');
+            answer(late);
+            await new Promise((done) => setTimeout(done, 5));
+            assert.equal(events.problems['L-0001'], '');
+        }
         assert.equal(sources.length, 1);
         imagery.dispose();
     },
