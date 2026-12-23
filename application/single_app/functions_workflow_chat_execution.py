@@ -8,6 +8,7 @@ workflow definitions or the scheduler must not initialize provider clients.
 
 import hashlib
 import json
+import logging
 import time
 import uuid
 from contextlib import contextmanager

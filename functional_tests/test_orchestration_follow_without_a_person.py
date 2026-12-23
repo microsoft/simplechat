@@ -20,6 +20,7 @@ import importlib
 import json
 import sys
 from copy import deepcopy
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -1014,6 +1015,32 @@ def one_try(runtime, task_try=1):
         conversation_id="conversation", run_id="workflow-run", configuration=deepcopy(CONFIGURATION),
         check_cancelled=lambda: None, runtime=runtime.runtime,
     )
+
+
+def test_a_failed_run_whose_reply_cannot_be_written_ends_with_its_own_failure(monkeypatch):
+    """What the task reports is why its run failed, and not that writing the reply failed too."""
+    execution = importlib.import_module("functions_workflow_chat_execution")
+    task, asked, logged = FailingTask([ANSWER_FAILED]), [], []
+    start = task.start
+
+    def start_unpublished(record):
+        ended = {**start(record), "finalization_status": "pending", "message_saved": False}
+        task.records[ended["id"]] = deepcopy(ended)
+        return ended
+
+    def advance(record):
+        asked.append(record["id"])
+        raise TimeoutError("storage")
+
+    task.runtime = replace(task.runtime, start=start_unpublished, advance=advance)
+    monkeypatch.setattr(execution, "log_event", lambda message, **facts: logged.append((message, facts)))
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        one_try(task)
+    [record] = task.records.values()
+    assert failure.value.code == "provider_timeout"
+    assert asked == [record["id"]] and task.plan_calls == 1
+    [(message, facts)] = logged
+    assert "could not be written" in message and facts["extra"] == {"error_type": "TimeoutError"}
 
 
 @pytest.mark.parametrize("steps", [*ACTED.values(), *DID_NOT_ACT.values()], ids=[*ACTED, *DID_NOT_ACT])
