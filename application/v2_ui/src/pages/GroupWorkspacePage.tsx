@@ -460,7 +460,7 @@ export function GroupWorkspacePage() {
                                 <div><dt className="text-xs text-text-3">About this group</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
-                            {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceNotice /> : null}
+                            {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceNotice keepsRecord={context.workspace.keeps_case_record === true} /> : null}
                             <WorkspaceConversationNotice scopeType="group" />
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
                                 description="Shared documents, prompts and automation for this group. A locked section shows why it's unavailable to you." />

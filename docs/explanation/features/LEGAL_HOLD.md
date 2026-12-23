@@ -28,7 +28,7 @@ A held group's prompts, its agent memory and the group itself are also held.
 
 | Action | Result |
 | --- | --- |
-| Delete a conversation | 409, code `conversation_retained` |
+| Delete a conversation | 409, code `conversation_retained`, unless every group that holds it is a legal workspace with a complete [case record](LEGAL_CASE_RECORDS.md) |
 | Delete several | Held ones are listed in `failures`; the rest are deleted |
 | Delete a message or a thread | 409, code `conversation_retained` |
 | Delete a shared conversation or message | 409, before participants are told it is gone |
@@ -37,7 +37,7 @@ A held group's prompts, its agent memory and the group itself are also held.
 | Reject or cancel a generated file waiting for approval | 409, code `item_retained`, because it would delete the file. It can still be approved. |
 | Delete a prompt or an agent memory | 409, code `item_retained` |
 | Delete the group, or all its documents | 409 when asked for. A deletion approved before the hold does not run. |
-| Retention | Conversations and documents are kept and checked again on the next run |
+| Retention | Conversations and documents are kept and checked again on the next run. The exception for case records applies here too |
 | File sync, when a file is gone from its source | The document is kept and the file is marked missing. A later run deletes it if the hold has ended. |
 | Delete a sync source together with its files | Refused, and the source is kept |
 

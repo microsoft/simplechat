@@ -115,6 +115,7 @@ The work is one saved item per document version and per conversation, plus one e
   conversations/<id>/usage.json           which of the group's documents it used
   conversations/<id>/<store>/conversation.json, messages.jsonl
   conversations/<id>/source/<id>/...      the hidden source of a shared conversation
+  conversations/<id>/case_record/         a legal workspace's own copy: record.json, conversations.jsonl, messages.jsonl, thoughts.jsonl
   conversations/<id>/thoughts.jsonl, agent_facts.jsonl
 ```
 
@@ -144,6 +145,8 @@ The requester can't accept the gaps. Whoever does must be an Owner or Admin at t
 A folder without `manifest.sha256` is unfinished and is not a package. If a file doesn't match the manifest when it is read back, the package is not sealed and the job fails. A retry copies the affected items again.
 
 ### Conversations that used other workspaces
+
+A legal workspace can keep its own copy of the conversations that use it ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)). The package includes that copy, brought up to date first. If a member removed the conversation from their list, the copy is all there is: the row in `conversations/index.json` then has `"copied_from": "case_record"`. Each line has a `case_record` field with when it was copied and the hash of the first and the latest copy. A copy that doesn't hold everything since the group was first used is a `case_record_incomplete` gap.
 
 The whole conversation is included. Its row in `conversations/index.json` lists the other workspaces it used, by type and ID. Their documents are not in the package.
 

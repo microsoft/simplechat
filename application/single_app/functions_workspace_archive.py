@@ -35,6 +35,10 @@ from content_screening.contracts import SCREENING_FIELD
 from cosmos_document_utils import normalize_cosmos_document
 from functions_activity_logging import log_workspace_archive_event
 from functions_appinsights import log_event
+from functions_case_records import (
+    KIND_CONVERSATION as RECORDED_CONVERSATION, KIND_MESSAGE, KIND_THOUGHT, iter_case_record, read_case_record,
+    record_is_complete,
+)
 from functions_document_status import is_document_being_processed
 from functions_document_version_receipt import VERSION_RECEIPT_FIELD
 from functions_group import find_group_by_id
@@ -613,6 +617,28 @@ def _write_conversation_stores(folder, conversation_id, files, item, plan):
     return records
 
 
+def _write_case_record(folder, files, item, plan, usage):
+    """Write a legal workspace's own copy of a conversation.
+
+    Returns ``None`` when it has none, else what the copy lacks, or ``''``. Bringing the copy up to
+    date writes only to the case record, so a locked group doesn't stop it.
+    """
+    header = read_case_record(find_group_by_id(plan['group_id']), usage['conversation_id'], usage)
+    if header is None:
+        return None
+    folder = f'{folder}/case_record'
+    files.json(f'{folder}/record.json', _stored_record(header))
+    conversations = list(iter_case_record(header, RECORDED_CONVERSATION))
+    files.lines(f'{folder}/conversations.jsonl', conversations)
+    files.lines(f'{folder}/messages.jsonl', _until_the_approval(iter_case_record(header, KIND_MESSAGE), item, plan))
+    files.lines(f'{folder}/thoughts.jsonl', _until_the_approval(iter_case_record(header, KIND_THOUGHT), item, plan))
+    if not record_is_complete(header, usage):
+        return 'case_record_incomplete'
+    copied = {conversation['id'] for conversation in conversations}
+    sources = {_text(conversation.get(name)) for conversation in conversations for name in SOURCE_CONVERSATION_FIELDS}
+    return 'source_conversation_missing' if sources - copied - {''} else ''
+
+
 def _write_workflow_run(folder, run_id, files):
     for container in WORKFLOW_RUN_CONTAINERS:
         for run in _container(container).query_items(
@@ -660,8 +686,17 @@ def _write_conversation(item, plan, files, _source_blobs):
     for source_id in sorted(sources - {'', conversation_id}):
         found = _write_conversation_stores(f'{folder}/source/{safe_segment(source_id)}', source_id, files, item, plan)
         missing_source = missing_source or not found
+    # The row counts what was left out of the copy the package relies on, not of both.
+    lacks = _write_case_record(
+        folder, files, item if not records else {'index': {'left_out_after_approval': 0, 'changed_after_approval': 0}},
+        plan, usage,
+    )
     if records:
         return (OUTCOME_GAP, 'source_conversation_missing') if missing_source else (OUTCOME_WRITTEN, '')
+    if lacks is not None:
+        # The person removed it from their list. The case kept its own copy.
+        item['index']['copied_from'] = 'case_record'
+        return (OUTCOME_GAP, lacks) if lacks else (OUTCOME_WRITTEN, '')
     if state in (USAGE_STATE_DELETED, USAGE_STATE_RETENTION_DELETED):
         return OUTCOME_ABSENT, 'deleted_before_the_archive'
     return OUTCOME_GAP, 'conversation_missing'

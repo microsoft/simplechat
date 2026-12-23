@@ -2,16 +2,17 @@
 """The case record: a legal workspace's own copy of the conversations that use it.
 
 A conversation that uses a legal workspace belongs to the case as well as to the person who had it.
-Having a copy shows nobody anything: nothing here answers a reader.
+The copy stays when that person removes the conversation from their own list. Having a copy shows
+nobody anything: nothing here answers a reader.
 
 ``sync_case_record`` is the only writer. It does not hook the places that save or change messages,
 because there are dozens and the next one would be missed. It reads back what was stored since the
 last time, by Cosmos's own ``_ts`` and ``_etag``, so a mask, a retry or a withdrawn answer is picked
 up whatever code wrote it. It can run twice, late, or at the same time as another one.
 
-It runs when a turn ends, which only keeps the copy fresh. Anything that relies on the copy has to run
-it again first. A copy that fails never fails a turn, but such a caller gets the exception and has to
-refuse.
+It runs when a turn ends, which only keeps the copy fresh, and again before anything relies on the
+copy: a delete, and an archive package. A copy that fails never fails a turn, but a caller that relies
+on it gets the exception and has to refuse.
 
 Items, in the container ``case_conversation_records``:
 
@@ -37,11 +38,12 @@ from azure.cosmos.exceptions import (
 
 from functions_appinsights import log_event
 from functions_case_record_policy import (
-    belongs_to_record, case_records_enabled, keeps_case_record, parse_time, turn_start,
+    belongs_to_record, case_records_enabled, holds_its_content, keeps_case_record, parse_time, turn_start,
 )
 from functions_group import find_group_by_id
-from functions_legal_workspace_policy import legal_since
+from functions_legal_workspace_policy import is_legal_workspace, legal_since
 from functions_settings import get_settings
+from functions_workspace_archive_state import archive_unfinished
 from functions_workspace_conversation_usage import (
     USAGE_KIND_COLLABORATION, USAGE_KIND_PERSONAL, usage_item_id, usage_scope_key,
 )
@@ -55,6 +57,12 @@ KIND_CONVERSATION = 'conversation'
 KIND_MESSAGE = 'message'
 KIND_THOUGHT = 'thought'
 ITEM_TYPE = 'case_record_item'
+# What a package says about each copy, beside the original.
+_COPY_FIELDS = ('store', 'first_copied_at', 'first_sha256', 'copied_at', 'sha256', 'copies', 'other_scopes')
+
+# Why a conversation's original has to stay.
+STILL_HELD = 'held'
+HAS_FILES = 'files'
 
 # (name, conversation container, message container). The archived copies are not a source: they are
 # made when a conversation is deleted, and by then the record already holds it.
@@ -633,6 +641,111 @@ def register_case_record_keeping(app):
         conversation_id = getattr(g, 'conversation_id', None)
         if conversation_id:
             keep_turn(conversation_id, used_workspace=bool(getattr(g, 'workspace_usage_groups', None)))
+
+
+# ---------------------------------------------------------------------------
+# What a record lacks
+# ---------------------------------------------------------------------------
+
+def record_is_complete(header, usage):
+    """Whether the record holds everything since the conversation first used the case.
+
+    ``usage`` is its row in the usage index. A row to which saved history was added shows use from
+    before the record began. The conversation may be gone, so a copy that failed can't be made up for.
+    """
+    synced_at, used_at = parse_time(header['sync'].get('synced_at')), parse_time(usage.get('last_used_at'))
+    return (
+        header['complete_from_first_use'] is True and not header['too_large'] and header['sync'].get('pending') is False
+        and usage.get('backfilled') is not True and bool(synced_at and used_at) and used_at <= synced_at
+    )
+
+
+# ---------------------------------------------------------------------------
+# Whether a person may remove the conversation from their own list
+# ---------------------------------------------------------------------------
+
+def _has_content_elsewhere(conversation_ids, charge):
+    """Whether deleting these conversations would destroy something a record can't hold yet."""
+    for conversation_id in conversation_ids:
+        for store_key, conversation in _live_conversations(conversation_id, charge).items():
+            if conversation.get('m365_working_memory'):
+                return True
+            container, stored_id = _messages_of(store_key)
+            # Every message, those from before the case included: one delete removes them all.
+            if any(not holds_its_content(message) for message in _query(
+                container,
+                'SELECT c.id, c.role, c.file_content_source, c.blob_path, c.workspace_document_id, c.artifact_kind, '
+                'LEFT(c.content, 5) AS content, LEFT(c.file_content, 1) AS file_content, '
+                '{"workspace_attachment": IS_DEFINED(c.metadata.workspace_attachment), '
+                '"image_revisions": IS_DEFINED(c.metadata.image_revisions), '
+                '"saved_analysis": c.metadata.saved_analysis != null, '
+                '"saved_analyses": ARRAY_LENGTH(c.metadata.saved_analyses) > 0, '
+                '"analysis_attempt_message_id": c.metadata.analysis_attempt_message_id} AS metadata '
+                'FROM c WHERE c.conversation_id = @conversation_id',
+                {'@conversation_id': stored_id}, charge, stored_id,
+            )):
+                return True
+    return False
+
+
+def why_cases_still_need(conversation_ids, held_group_ids, named_group_ids):
+    """Why the original of a held conversation has to stay, or ``''`` when every case has it all.
+
+    ``named_group_ids`` are the held groups the conversation itself names. Each group whose hold
+    covers it has to be a legal workspace whose record of it is complete as of now. Raises when that
+    can't be checked.
+    """
+    settings = get_settings()
+    if not case_records_enabled(settings):
+        return STILL_HELD
+    charge = _Charge()
+    rows = _usage_rows(conversation_ids, charge)
+    held_rows = [row for row in rows if row.get('scope_type') == 'group' and row.get('scope_id') in held_group_ids]
+    listed = {row['scope_id'] for row in held_rows}
+    # A hold can cover a conversation the index doesn't list. There is no record of that one.
+    if not listed or set(named_group_ids) - listed:
+        return STILL_HELD
+    groups = {group_id: find_group_by_id(group_id) for group_id in listed}
+    # While a package is built, everything stays where the package expects it.
+    if any(archive_unfinished(group) or not keeps_case_record(group, settings) for group in groups.values()):
+        return STILL_HELD
+    if _has_content_elsewhere(conversation_ids, charge):
+        return HAS_FILES
+    for row in held_rows:
+        header = sync_case_record(groups[row['scope_id']], row['conversation_id'], usage=row, rows=rows)
+        if header is None or not record_is_complete(header, row):
+            return STILL_HELD
+    return ''
+
+
+# ---------------------------------------------------------------------------
+# For an archive package
+# ---------------------------------------------------------------------------
+
+def read_case_record(group, conversation_id, usage):
+    """The header of a case's copy, brought up to date, or ``None`` when the group has none.
+
+    Raises when the copy can't be brought up to date while the conversation still exists. A record
+    made before copying was turned off is still the case's.
+    """
+    if not is_legal_workspace(group):
+        return None
+    return sync_case_record(group, conversation_id, usage=usage) or _read(
+        _container(), HEADER_ID, record_key(group['id'], conversation_id), None,
+    )
+
+
+def iter_case_record(header, kind):
+    """The stored originals of one kind, each with ``case_record``: when it was copied and its hashes."""
+    for item in _container().query_items(
+        query='SELECT * FROM c WHERE c.record_key = @record_key AND c.kind = @kind',
+        parameters=[{'name': '@record_key', 'value': header['record_key']}, {'name': '@kind', 'value': kind}],
+        partition_key=header['record_key'],
+    ):
+        yield {
+            **item[kind], '_ts': item.get('source_ts'),
+            'case_record': {name: item[name] for name in _COPY_FIELDS if name in item},
+        }
 
 
 # ---------------------------------------------------------------------------

@@ -101,7 +101,8 @@ your organization uses legal workspaces and lets you create them. Choose
   memory, or the conversations that use its documents. Check what you upload.
 - Your organization can have the workspace keep its own copy of the
   conversations that use it. Chat then shows a **Case record** line above the
-  message box.
+  message box. You can delete such a conversation from your own list if it has
+  no files or saved results, and the workspace keeps its copy.
 - The type can't be changed after the workspace is created.
 - Its page shows a **Legal workspace** badge and a notice to every member. The
   directory shows the badge only to members.

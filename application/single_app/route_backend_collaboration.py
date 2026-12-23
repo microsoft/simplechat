@@ -79,7 +79,7 @@ from functions_chat_stream_events import (
     build_user_message_persisted_stream_event,
 )
 from functions_group import assert_group_role, check_group_status_allows_operation, find_group_by_id, require_active_group
-from functions_legal_hold import ConversationHeldError, LegalHoldUnavailableError, assert_conversation_deletable
+from functions_legal_hold import ConversationHeldError, LegalHoldUnavailableError, assert_conversation_removable
 from functions_image_messages import decode_image_content, get_complete_image_content, is_blob_backed_image_message, is_external_image_url
 from functions_message_masking import (
     SUPPORTED_MESSAGE_MASK_ACTIONS,
@@ -1885,7 +1885,7 @@ def register_route_backend_collaboration(bp):
             if action == 'delete':
                 conversation_doc = get_collaboration_conversation(conversation_id)
                 # Participants are told it is gone before it is deleted, so a held one stops here.
-                assert_conversation_deletable(conversation_doc)
+                assert_conversation_removable(conversation_doc)
                 serialized = serialize_collaboration_conversation(
                     conversation_doc,
                     current_user_id=current_user['user_id'],

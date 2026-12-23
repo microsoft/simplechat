@@ -232,9 +232,12 @@ its documents. That includes administrators and retention. Turning legal workspa
 ones; existing ones stay legal and on hold.
 
 **Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
-conversations that use its documents. Members see a line in chat while a workspace keeps the
-conversation. Nobody can read or delete more than before. The copies add writes to Azure Cosmos DB for
-each turn in a legal workspace. Turning this off keeps the copies that exist and stops new ones. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
+conversations that use its documents. Members and retention can then remove a conversation, and the
+copy stays. A conversation with files or saved analysis results stored outside its messages still
+can't be removed. Members see a line in chat while a workspace keeps the conversation. Nobody can
+read more than before. The copies add writes to Azure Cosmos DB for each turn in a legal workspace.
+Turning this off keeps the copies that exist and stops new ones; those conversations then can't be
+removed. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |

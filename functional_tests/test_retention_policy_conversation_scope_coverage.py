@@ -45,6 +45,7 @@ def hold_check(held_ids=()):
     return {
         'ConversationHeldError': ConversationHeldError,
         'assert_conversation_deletable': assert_conversation_deletable,
+        'assert_conversation_removable': assert_conversation_deletable,
     }
 
 

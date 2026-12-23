@@ -6,8 +6,9 @@ Implemented in: 1.0.402
 
 This test ensures that chat says a legal workspace keeps the conversation as soon as the workspace is
 chosen and before anything is sent, that the line can't be dismissed and goes when the workspace is no
-longer a source, and that a workspace without a record shows none. It uses the built local bundle with
-intercepted APIs.
+longer a source, that a workspace without a record shows none, that the delete question says the copy
+stays, and that the workspace page describes the record only when there is one. It uses the built local
+bundle with intercepted APIs.
 """
 
 import re
@@ -91,3 +92,19 @@ def test_a_workspace_without_a_record_shows_no_line(page):
     choose_workspace(page)
     expect(page.get_by_role("note", name="Case record")).to_have_count(0)
 
+
+@pytest.mark.parametrize("keeps_record", [True, False])
+def test_the_delete_question_and_the_workspace_page_say_only_what_is_true(page, keeps_record):
+    ui = CaseRecordFixture(page, keeps_record=keeps_record)
+    ui.open("/chat")
+    page.get_by_role("button", name="Actions for Existing conversation").click()
+    page.get_by_role("menuitem", name=re.compile("^Delete")).or_(
+        page.get_by_role("button", name=re.compile("^Delete"))).first.click()
+    question = page.get_by_role("dialog", name="Delete conversation")
+    expect(question).to_contain_text("cannot be recovered")
+    expect(question.get_by_text("its copy stays")).to_have_count(1 if keeps_record else 0)
+
+    ui.open("/groups/group-a")
+    notice = page.get_by_role("note").filter(has_text="This is a legal workspace")
+    expect(notice).to_contain_text("Who can read your conversations has not changed.")
+    expect(notice.get_by_text("kept as part of its record")).to_have_count(1 if keeps_record else 0)

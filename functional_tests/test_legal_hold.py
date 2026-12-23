@@ -207,13 +207,14 @@ def test_the_admin_save_refuses_to_turn_protection_off_under_a_hold(world, monke
 
 # Every function that deletes a conversation or message record. A new one fails this test until it
 # checks for a hold ("checked"), is only reached through one that does, or removes work the
-# application did not finish.
+# application did not finish. Only a delete of a whole conversation ("checked, whole") may use the
+# check that allows it once a legal workspace has its own copy.
 DELETES = {
-    ("route_backend_conversations.py", "delete_conversation"): "checked",
-    ("route_backend_conversations.py", "delete_multiple_conversations"): "checked",
+    ("route_backend_conversations.py", "delete_conversation"): "checked, whole",
+    ("route_backend_conversations.py", "delete_multiple_conversations"): "checked, whole",
     ("route_backend_conversations.py", "delete_message"): "checked",
     ("functions_collaboration.py", "delete_collaboration_message"): "checked",
-    ("functions_retention_policy.py", "_delete_standard_conversation_for_retention"): "checked",
+    ("functions_retention_policy.py", "_delete_standard_conversation_for_retention"): "checked, whole",
     ("functions_collaboration.py", "_delete_item_if_present"): "reached through _delete_collaboration_conversation_records",
     ("functions_orchestration_backing_deletion.py", "delete_orchestration_backing"):
         "reached through _delete_collaboration_conversation_records",
@@ -262,8 +263,9 @@ def test_every_delete_of_conversation_data_is_decided():
                 undecided.append((path.name, owner.name))
                 continue
             seen.add(key)
-            if DELETES[key] == "checked":
-                assert "assert_conversation_deletable(" in ast.unparse(owner), f"{key} no longer checks for a hold"
+            check = {"checked": "deletable", "checked, whole": "removable"}.get(DELETES[key])
+            for name in ("deletable", "removable") if check else ():
+                assert (f"assert_conversation_{name}(" in ast.unparse(owner)) == (name == check), f"{key}: wrong check"
     assert not undecided, f"Decide whether a legal hold must stop these deletes: {undecided}"
     assert seen == set(DELETES), f"No longer deletes anything: {set(DELETES) - seen}"
     records = (APP / "functions_collaboration.py").read_text(encoding="utf-8-sig")
@@ -273,13 +275,13 @@ def test_every_delete_of_conversation_data_is_decided():
         if isinstance(node, ast.Call):
             lines.setdefault(ast.unparse(node.func), node.lineno)
     for later in ("_cancel_collaboration_pending_deliveries", "delete_orchestration_backing", "_delete_item_if_present"):
-        assert lines["assert_conversation_deletable"] < lines[later]
+        assert lines["assert_conversation_removable"] < lines[later]
 
 
 def test_participants_are_not_told_a_held_conversation_is_gone():
     source = (APP / "route_backend_collaboration.py").read_text(encoding="utf-8-sig")
     route = source[source.index("def collaboration_delete_action_api("):]
-    assert route.index("assert_conversation_deletable(") < route.index("'collaboration.deleted'")
+    assert route.index("assert_conversation_removable(") < route.index("'collaboration.deleted'")
 
 
 if __name__ == "__main__":

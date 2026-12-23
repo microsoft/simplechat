@@ -130,6 +130,10 @@ const FILE_DIFFERS = 'The package has the file as it is stored now.';
 
 /** Every reason the server gives for a gap, and what the package has instead. */
 const GAP_REASONS: Record<string, GapReasonText> = {
+    case_record_incomplete: {
+        title: (count) => plural(count, 'removed conversation was not kept in full', 'removed conversations were not kept in full'),
+        detail: 'The package has what the group\'s own record of the conversation holds.',
+    },
     changed_while_archiving: {
         title: (count) => plural(count, 'part changed after the archive started', 'parts changed after the archive started'),
         detail: 'The package has the changed copy, which is not what was approved.',

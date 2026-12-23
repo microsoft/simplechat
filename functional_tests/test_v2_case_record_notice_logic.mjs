@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
 
-const { caseRecordNotice, caseRecordWorkspaces } = await import(
+const { caseRecordDeleteNote, caseRecordNotice, caseRecordWorkspaces } = await import(
     '../application/v2_ui/src/lib/caseRecord.ts'
 );
 
@@ -44,7 +44,12 @@ assert.deepEqual(ids({ searchAll: true, metadata: { scope_locked: false, locked_
 assert.equal(caseRecordNotice([]), null);
 const one = caseRecordNotice([groups[0]]);
 assert.match(one, /^This conversation is kept as part of Case 12\u2019s record\./);
+assert.match(one, /if you remove it from your list/);
 assert.match(caseRecordNotice(groups.slice(0, 2)), /the records of Case 12 and Case 9\./);
 assert.doesNotMatch(`${one} ${caseRecordNotice(groups.slice(0, 2))}`, /\bread\b|\bsee\b/i);
+
+assert.match(caseRecordDeleteNote(groups), /its copy stays\.$/);
+assert.equal(caseRecordDeleteNote([groups[2]]), '');
+assert.equal(caseRecordDeleteNote(undefined), '');
 
 console.log('Case record notice logic passed.');

@@ -43,6 +43,12 @@ export function caseRecordNotice(workspaces: readonly WorkspaceRef[]): string | 
     const names = workspaces.map((workspace) => workspace.name);
     const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     return names.length === 1
-        ? `This conversation is kept as part of ${listed}\u2019s record.`
-        : `This conversation is kept as part of the records of ${listed}.`;
+        ? `This conversation is kept as part of ${listed}\u2019s record. It stays there if you remove it from your list.`
+        : `This conversation is kept as part of the records of ${listed}. It stays there if you remove it from your list.`;
+}
+
+/** Added to the question before a conversation is deleted, for someone in a workspace that keeps copies. */
+export function caseRecordDeleteNote(groups: readonly WorkspaceRef[] | undefined): string {
+    return (groups ?? []).some((group) => group.keeps_case_record === true)
+        ? ' If a legal workspace keeps a conversation as part of its record, its copy stays.' : '';
 }
