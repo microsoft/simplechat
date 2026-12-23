@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.394)**
+
+#### New Features
+
+*   **Spreadsheets Join the Knowledge Graph**
+    *   CSV, XLSX, XLS and XLSM files are now read into a workspace's knowledge graph when their original file is stored, which needs enhanced citations. Files without one stay out, as before.
+    *   The graph model is shown a summary of every column and says which hold names, identifiers, amounts or dates. The names and the links between them are then read from the file itself, and join the same names from other documents.
+    *   The graph records the file, table, column and value each name came from, so a calculation can be pointed at the right rows. Only people who can open the spreadsheet see these places.
+    *   Four settings under **Building the graph** limit how much one file adds. A column or relationship over its limit is listed without its values.
+    *   (Ref: microsoft/simplechat#2244, `functions_knowledge_graph_tabular.py`, `functions_knowledge_graph_tabular_jobs.py`, `functions_knowledge_graph_extraction.py`, `functions_knowledge_graph_build.py`, `test_knowledge_graph_tabular_build.py`, `KNOWLEDGE_GRAPH_TABULAR.md`)
+
 ### **(v1.0.377)**
 
 #### Bug Fixes

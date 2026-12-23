@@ -196,6 +196,8 @@ class Model:
     def __init__(self):
         self.calls, self.same, self.failures = [], set(), {}
         self.before_reply = None
+        # Answers a spreadsheet's table: ``classify(content)`` returns the reply.
+        self.classify = None
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def count(self, name):
@@ -212,7 +214,7 @@ class Model:
                 raise ConnectionError("Private test model failure")
         reply = {
             "knowledge_graph_ontology": self._ontology, "knowledge_graph_extraction": self._extract,
-            "knowledge_graph_merges": self._merge,
+            "knowledge_graph_merges": self._merge, "knowledge_graph_table_columns": self.classify,
         }[name](content)
         return SimpleNamespace(
             usage=SimpleNamespace(prompt_tokens=100, completion_tokens=10),

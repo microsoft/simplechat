@@ -57,6 +57,8 @@ MAX_DEPTH = 3
 # says that it may be incomplete.
 WALK_NODES = 1000
 MAX_PATHS = 3
+# Places in spreadsheets named for one entity.
+MAX_TABLE_LOCATIONS = 10
 # A path whose steps cannot be shown to the caller is looked for again without them.
 MAX_PATH_ATTEMPTS = 10
 MAX_CANDIDATES = 5
@@ -358,12 +360,21 @@ def _documents(rows):
     } for row in reversed(rows)}.values())
 
 
+def _table_locations(node, rows):
+    """Where the element's rows are in spreadsheets, of those files that were read for the caller."""
+    read = {row['document_id'] for row in rows}
+    return [
+        reference['locator'] for reference in node.get('source_refs') or []
+        if reference.get('locator') and reference.get('document_id') in read
+    ][:MAX_TABLE_LOCATIONS]
+
+
 def _entity(query, node, rows):
     return {
         'id': node['id'], **query.scope, 'name': node.get('name'), 'kind': node.get('node_kind'),
         'type': node.get('entity_type'), 'description': node.get('description'),
         'aliases': list(node.get('aliases') or []), 'connection_count': node.get('degree'),
-        'documents': _documents(rows),
+        'documents': _documents(rows), 'table_locations': _table_locations(node, rows),
     }
 
 

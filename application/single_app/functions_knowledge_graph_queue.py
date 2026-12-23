@@ -20,6 +20,7 @@ from config import (
     DOCUMENT_EXTENSIONS,
     EMAIL_EXTENSIONS,
     ONENOTE_EXTENSIONS,
+    TABULAR_EXTENSIONS,
     VISIO_EXTENSIONS,
     cosmos_group_documents_container,
     cosmos_public_documents_container,
@@ -45,10 +46,11 @@ GRAPH_STATUS_EXTRACTED = "extracted"
 GRAPH_STATUS_IN_GRAPH = "in_graph"
 GRAPH_STATUS_FAILED = "failed"
 
-# Text documents. Tabular files (#2244) and images, audio, video and schemas (#2243) are not
-# built yet, and a file type nobody has added here is left out rather than guessed at.
+# Text documents and tabular files. Images, audio, video and schemas (#2243) are not built yet,
+# and a file type nobody has added here is left out rather than guessed at.
 GRAPH_DOCUMENT_EXTENSIONS = frozenset(
     BASE_ALLOWED_EXTENSIONS | DOCUMENT_EXTENSIONS | EMAIL_EXTENSIONS | ONENOTE_EXTENSIONS | VISIO_EXTENSIONS
+    | TABULAR_EXTENSIONS
 )
 
 # Document fields that become part of the graph without a model call.
@@ -71,9 +73,18 @@ def get_document_container(scope_type):
     return _DOCUMENT_CONTAINERS[scope_type]
 
 
+def _extension(file_name):
+    return os.path.splitext(str(file_name or ""))[1].lower().lstrip(".")
+
+
 def is_graph_document_type(file_name):
     """Whether the graph can hold this file's content today."""
-    return os.path.splitext(str(file_name or ""))[1].lower().lstrip(".") in GRAPH_DOCUMENT_EXTENSIONS
+    return _extension(file_name) in GRAPH_DOCUMENT_EXTENSIONS
+
+
+def is_graph_tabular_type(file_name):
+    """Whether the file is read as tables (``functions_knowledge_graph_tabular_jobs``), not as text."""
+    return _extension(file_name) in TABULAR_EXTENSIONS
 
 
 def get_document_scope(document):
@@ -200,7 +211,8 @@ __all__ = [
     "BUILD_DELAY_SECONDS", "GRAPH_DOCUMENT_EXTENSIONS", "GRAPH_METADATA_FIELDS",
     "GRAPH_STATUS_EXTRACTED", "GRAPH_STATUS_EXTRACTING", "GRAPH_STATUS_FAILED", "GRAPH_STATUS_IN_GRAPH",
     "GRAPH_STATUS_NOT_INCLUDED", "GRAPH_STATUS_QUEUED",
-    "get_document_container", "get_document_scope", "is_graph_document_type", "notify_document_deleted",
+    "get_document_container", "get_document_scope", "is_graph_document_type", "is_graph_tabular_type",
+    "notify_document_deleted",
     "notify_document_metadata_changed", "notify_document_ready", "notify_scope_enabled",
     "queue_document_extraction", "queue_graph_build", "set_document_graph_status",
 ]
