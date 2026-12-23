@@ -102,7 +102,7 @@ def metadata_env(request):
         "SCREENING_FIELD": "content_screening", "CLIENTS": {},
         "screening_active": __import__("content_screening.contracts", fromlist=["screening_active"]).screening_active,
         "document_is_available": lambda value: True,
-        "TEMPLATE_EXTENSIONS": (),
+        "TEMPLATE_EXTENSIONS": (), "GEOSPATIAL_EXTENSIONS": {"geojson"},
         "begin_chunk_tracking": begin_chunk_tracking, "end_chunk_tracking": end_chunk_tracking,
         "_indexed_chunk_count_for_document": lambda document: len(env.search_results),
     }

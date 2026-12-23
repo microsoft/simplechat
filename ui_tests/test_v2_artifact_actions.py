@@ -1,16 +1,16 @@
 # test_v2_artifact_actions.py
 """
-Browser regressions for "Add to workspace" and "Create PowerPoint" on V2 generated-artifact cards.
-Version: 0.261.448
+Browser regressions for "Save to workspace" and "Create PowerPoint" on V2 generated-artifact cards.
+Version: 1.0.372
 Implemented in: 0.261.448
 
 Classic's generated-artifact card offers both actions; the V2 card offered only Download and View.
-The V2 actions call the same two routes: ``POST /api/chat_artifacts/promote`` (an explicit
-destination taken from the conversation, an approval flow for group and public workspaces) and
+The V2 actions call the same routes: ``POST /api/chat_artifacts/saves`` (where the conversation saves
+to and how far each file got, from 1.0.372), ``POST /api/chat_artifacts/promote`` (the save) and
 ``POST /api/message/export-powerpoint`` (a deck built from a stored Markdown file beside the reply
 that carries it).
 
-Exercises the real card, actions, promotion dialog, stores, toaster and export machinery, bundled
+Exercises the real card, actions, save control, workspace dialog, stores, toaster and export machinery, bundled
 by fixtures/artifact_actions. Only HTTP answers are replaced; no live application data is read or
 modified.
 """
@@ -86,21 +86,10 @@ def card(record, *, message_id=REPLY, embedded=False):
     return {"artifact": record, "conversationId": CONVERSATION, "messageId": message_id, "embedded": embedded}
 
 
-def conversation(chat_type="personal_single_user", **extra):
-    """The conversation's own metadata, which decides where a file can be added."""
-    record = {"conversation_id": CONVERSATION, "title": "Quarterly plan", "chat_type": chat_type, "context": []}
-    record.update(extra)
-    return record
-
-
-GROUP_CONVERSATION = conversation(
-    "group-single-user",
-    context=[{"type": "primary", "scope": "group", "id": GROUP, "name": "Marketing"}],
-)
-PUBLIC_CONVERSATION = conversation(
-    "public",
-    context=[{"type": "primary", "scope": "public", "id": PUBLIC_WORKSPACE, "name": "Public library"}],
-)
+PERSONAL = {"workspace_scope": "personal", "name": "My workspace", "approval_required": False, "open": True}
+TO_GROUP = {
+    "workspace_scope": "group", "group_id": GROUP, "name": "Marketing", "approval_required": True, "open": True,
+}
 
 
 def promotion_answer(status="queued", approval_required=False, **extra):
@@ -122,6 +111,13 @@ class ArtifactApi:
     def __init__(self, page):
         self.page = page
         self.promotions = []
+        self.cancellations = []
+        self.reads = []
+        # What POST /api/chat_artifacts/saves answers. Tests change it to move a file along.
+        self.mode = "ask"
+        self.destination = PERSONAL
+        self.personal_available = True
+        self.files = {}
         self.promote_answers = []
         self.exports = []
         self.export_answer = None
@@ -159,6 +155,16 @@ class ArtifactApi:
         elif method == "POST" and path == "/api/chat_artifacts/promote":
             self.promotions.append(request.post_data_json)
             self.answer_promotion(route)
+        elif method == "POST" and path == "/api/chat_artifacts/saves":
+            body = request.post_data_json
+            self.reads.append(body)
+            route.fulfill(status=200, json={
+                "mode": self.mode, "destination": self.destination, "personal_available": self.personal_available,
+                "files": {name: self.files.get(name, {"state": "not_saved"}) for name in body["message_ids"]},
+            })
+        elif method == "POST" and path == "/api/chat_artifacts/saves/cancel":
+            self.cancellations.append(request.post_data_json)
+            route.fulfill(status=200, json={"state": "not_saved"})
         elif method == "POST" and path == "/api/message/export-powerpoint":
             self.exports.append(request.post_data_json)
             self.answer_export(route)
@@ -217,9 +223,10 @@ SEED = r"""
         activeConversationKind: seed.kind,
         conversations: [],
         messages: [],
-        metadata: seed.metadata,
+        metadata: null,
     });
-    H.stores.actions.useGeneratedArtifactActionStore.setState({promotions: {}});
+    H.stores.saves.useWorkspaceSaveStore.setState({conversations: {}, files: {}, busy: {}});
+    H.stores.settings.useUserSettingsStore.setState({settings: {artifactSaveMode: seed.mode}, loading: false});
     H.mount(seed.cards);
 }
 """
@@ -235,7 +242,7 @@ class Harness(ArtifactApi):
         self.stylesheets = stylesheets
         self.seed = None
 
-    def open(self, cards, *, metadata=None, kind="personal", features=None):
+    def open(self, cards, *, kind="personal", features=None):
         self.page.route("**/*", self.handle)
         self.page.on("pageerror", lambda error: self.errors.append(str(error)))
         self.page.on("console", self.record_console)
@@ -245,7 +252,7 @@ class Harness(ArtifactApi):
         self.seed = {
             "conversation": CONVERSATION,
             "kind": kind,
-            "metadata": conversation() if metadata is None else metadata,
+            "mode": self.mode,
             "features": ALL_WORKSPACES if features is None else features,
             "groups": [{"id": GROUP, "name": "Marketing"}],
             "publicWorkspaces": [{"id": PUBLIC_WORKSPACE, "name": "Public library"}],
@@ -270,8 +277,16 @@ class Harness(ArtifactApi):
     def card_of(self, file_name):
         return self.page.locator("section").filter(has_text=file_name)
 
-    def add_button(self, file_name=MARKDOWN_NAME):
-        return self.card_of(file_name).get_by_role("button", name=re.compile(r"^(Add to workspace|Check again):"))
+    def save_button(self, file_name=MARKDOWN_NAME):
+        return self.card_of(file_name).get_by_role(
+            "button", name=re.compile(r"^(Save to workspace|Save to my workspace|Check again|Cancel request):"),
+        )
+
+    def status(self, text, file_name=MARKDOWN_NAME):
+        return self.card_of(file_name).get_by_role("status").filter(has_text=text)
+
+    def menu_button(self, file_name=MARKDOWN_NAME):
+        return self.card_of(file_name).get_by_role("button", name=f"Save options for {file_name}")
 
     def powerpoint_button(self, file_name=MARKDOWN_NAME):
         return self.card_of(file_name).get_by_role("button", name=re.compile("^Create PowerPoint"))
@@ -320,218 +335,181 @@ def test_a_markdown_file_offers_both_actions_and_a_spreadsheet_only_the_workspac
     markdown = harness.card_of(MARKDOWN_NAME)
     expect(markdown.get_by_role("button", name=re.compile("^Download MD"))).to_be_visible()
     expect(harness.powerpoint_button()).to_have_accessible_name(f"Create PowerPoint from {MARKDOWN_NAME}")
-    expect(harness.add_button()).to_have_accessible_name(f"Add to workspace: {MARKDOWN_NAME}")
+    expect(harness.save_button()).to_have_accessible_name(f"Save to workspace: {MARKDOWN_NAME}")
 
-    sheet = harness.card_of(CSV_NAME)
-    expect(sheet.get_by_role("button", name=re.compile("^Download CSV"))).to_be_visible()
-    expect(harness.add_button(CSV_NAME)).to_be_visible()
+    expect(harness.save_button(CSV_NAME)).to_be_visible()
     expect(harness.powerpoint_button(CSV_NAME)).to_have_count(0)
+    assert sorted(harness.reads[0]["message_ids"]) == ["art-csv", "art-md"], "One request asks for both files"
 
 
-def test_a_withheld_file_and_an_orchestration_file_card_offer_neither(harness):
-    harness.open([
-        card(artifact(approval={"state": "pending_approval", "viewer_can_approve": False})),
-        card(spreadsheet(), embedded=True),
-    ])
+def test_a_withheld_file_offers_neither(harness):
+    harness.open([card(artifact(approval={"state": "pending_approval", "viewer_can_approve": False}))])
 
     expect(harness.page.get_by_text("waiting for approval", exact=False).first).to_be_visible()
-    expect(harness.add_button()).to_have_count(0)
+    expect(harness.save_button()).to_have_count(0)
     expect(harness.powerpoint_button()).to_have_count(0)
-    # The embedded card still downloads; the two classic buttons are not part of it.
+    assert not harness.reads
+
+
+def test_an_orchestration_file_card_can_be_saved_too(harness):
+    harness.open([card(spreadsheet(), embedded=True)])
+
     expect(harness.page.get_by_role("button", name=re.compile("^Download CSV"))).to_be_visible()
-    expect(harness.page.get_by_role("button", name=re.compile("Add to workspace"))).to_have_count(0)
+    harness.page.get_by_role("button", name=f"Save to workspace: {CSV_NAME}").click()
+    expect(harness.page.get_by_role("status").filter(has_text="Saved to workspace")).to_be_visible()
+    assert harness.promotions[0]["message_id"] == "art-csv"
 
 
-def test_a_released_file_is_actionable_again(harness):
-    harness.open([card(artifact(approval={"state": "approved", "resolved_by_name": "Riley Chen"}))])
-
-    expect(harness.add_button()).to_be_visible()
-    expect(harness.powerpoint_button()).to_be_visible()
+# Save to workspace ----------------------------------------------------------------------------
 
 
-def test_a_conversation_that_has_not_loaded_offers_no_destination(harness):
+def test_saving_takes_one_press_and_opens_no_dialog(harness):
     harness.open([card(artifact())])
-    expect(harness.add_button()).to_be_visible()
+    harness.save_button().click()
 
-    # The destination is read from the conversation's own metadata. Until that has loaded, a
-    # default of "personal" could put a group's file in the reader's private workspace.
-    harness.reseed(metadata=None)
-    expect(harness.add_button()).to_have_count(0)
-    expect(harness.powerpoint_button()).to_be_visible()
-
-    harness.reseed(metadata=conversation())
-    expect(harness.add_button()).to_be_visible()
-
-
-def test_a_workspace_the_deployment_has_switched_off_is_not_offered(harness):
-    harness.open([card(artifact())], features={**ALL_WORKSPACES, "enable_user_workspace": False})
-
-    expect(harness.powerpoint_button()).to_be_visible()
-    expect(harness.add_button()).to_have_count(0)
-
-
-# Add to workspace -----------------------------------------------------------------------------
-
-
-def test_adding_a_file_to_the_personal_workspace_confirms_first_and_names_the_destination(harness):
-    harness.open([card(artifact())])
-    harness.add_button().click()
-
-    dialog = harness.dialog
-    expect(dialog).to_have_accessible_name("Add to Personal workspace?")
-    expect(dialog).to_contain_text(f"{MARKDOWN_NAME} will be saved to Personal workspace.")
-    expect(dialog).to_contain_text("Private to you.")
-    assert not harness.promotions, "Opening the dialog sends nothing"
-    dialog.get_by_role("button", name="Cancel").click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
     expect(harness.dialog).to_have_count(0)
-    assert not harness.promotions, "Cancelling sends nothing"
-
-    harness.add_button().click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
-    expect(harness.toast("Added to your personal workspace.")).to_be_visible()
     # An explicit destination and nothing else: no request_id, so a retry is not a second copy.
     assert harness.promotions == [{"conversation_id": CONVERSATION, "message_id": "art-md", "workspace_scope": "personal"}]
-    expect(harness.dialog).to_have_count(0)
-    status = harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Added to workspace")
-    expect(status).to_be_visible()
-    expect(harness.add_button()).to_have_count(0)
+    link = harness.status("Saved to workspace").get_by_role("link")
+    expect(link).to_have_attribute("href", "/workspace/documents?document_id=doc-1")
+    expect(harness.save_button()).to_have_count(0)
 
 
-def test_what_the_card_did_survives_the_thread_drawing_it_again(harness):
+@pytest.mark.parametrize("mode", ["ask", "always", "never"])
+def test_a_file_saved_earlier_says_so_after_a_reload_in_every_mode(harness, mode):
+    harness.mode = mode
+    harness.files["art-md"] = {
+        "state": "saved", "own": True, "workspace_scope": "group", "group_id": GROUP, "document_id": "doc-9",
+    }
     harness.open([card(artifact())])
-    harness.add_button().click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
-    expect(harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Added to workspace")).to_be_visible()
 
-    # Only the card is drawn again, as it is when the thread reloads; the store that remembers its
-    # state is left alone.
-    harness.page.evaluate("(cards) => { window.ArtifactHarness.unmount(); window.ArtifactHarness.mount(cards); }",
-                          harness.seed["cards"])
-    expect(harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Added to workspace")).to_be_visible()
-    expect(harness.add_button()).to_have_count(0)
-    assert len(harness.promotions) == 1
+    expect(harness.status("Saved to workspace").get_by_role("link")).to_have_attribute(
+        "href", re.compile(rf"{GROUP}/documents\?document_id=doc-9$"))
+    expect(harness.save_button()).to_have_count(0)
+    assert not harness.promotions
 
 
-def test_a_group_conversation_submits_its_file_to_the_group_for_approval(harness):
-    harness.promote_answers = [(202, promotion_answer(
-        "pending_approval", True, workspace_scope="group", group_id=GROUP,
-        message="Generated artifact submitted to the destination workspace for approval.",
-    ))]
-    harness.open([card(artifact())], metadata=GROUP_CONVERSATION)
-    harness.add_button().click()
+def test_someone_who_never_saves_sees_no_button_and_can_still_save_from_the_menu(harness):
+    harness.mode = "never"
+    harness.open([card(artifact())])
 
-    dialog = harness.dialog
-    expect(dialog).to_have_accessible_name("Add to Marketing?")
-    expect(dialog).to_contain_text("Group workspace approval request.")
-    expect(dialog).to_contain_text("once one of its approvers accepts the request")
-    dialog.get_by_role("button", name="Submit to Group").click()
+    expect(harness.menu_button()).to_be_visible()
+    expect(harness.save_button()).to_have_count(0)
+    harness.menu_button().click()
+    harness.page.get_by_role("button", name="Save to workspace", exact=True).click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
 
-    expect(harness.toast("Submitted to Marketing for approval.")).to_be_visible()
+
+def test_an_automatic_save_shows_up_without_a_reload(harness):
+    harness.mode = "always"
+    harness.open([card(artifact())])
+    expect(harness.save_button()).to_be_visible()
+
+    harness.files["art-md"] = {"state": "saved", "own": True, "workspace_scope": "personal", "document_id": "doc-1"}
+    expect(harness.status("Saved to workspace")).to_be_visible(timeout=8000)
+    assert not harness.promotions, "The server saved it"
+
+
+def test_a_group_request_waits_and_can_be_cancelled(harness):
+    harness.destination = TO_GROUP
+    harness.promote_answers = [(202, promotion_answer("pending_approval", True, workspace_scope="group", group_id=GROUP))]
+    harness.open([card(artifact())])
+    harness.save_button().click()
+
+    expect(harness.status("Waiting for approval")).to_be_visible()
     assert harness.promotions == [{
         "conversation_id": CONVERSATION, "message_id": "art-md", "workspace_scope": "group", "group_id": GROUP,
     }]
-    expect(harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Pending approval")).to_be_visible()
+    expect(harness.save_button()).to_have_accessible_name(f"Cancel request: {MARKDOWN_NAME}")
+    harness.save_button().click()
+    expect(harness.save_button()).to_have_accessible_name(f"Save to workspace: {MARKDOWN_NAME}")
+    assert harness.cancellations == [{"conversation_id": CONVERSATION, "message_id": "art-md"}]
 
 
-def test_a_public_conversation_submits_its_file_to_the_public_workspace(harness):
+def test_a_file_the_group_did_not_approve_can_go_to_the_readers_own_workspace(harness):
+    harness.destination = TO_GROUP
+    harness.files["art-md"] = {"state": "rejected", "own": True, "workspace_scope": "group", "group_id": GROUP}
+    harness.open([card(artifact())])
+
+    expect(harness.status("Not approved")).to_be_visible()
+    harness.save_button().click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
+    assert harness.promotions[0]["workspace_scope"] == "personal"
+
+
+def test_a_file_that_cannot_be_saved_says_why(harness):
+    harness.files["art-md"] = {"state": "blocked", "reason_code": "workspace_uploads_closed"}
+    harness.open([card(artifact())])
+
+    expect(harness.status("The group is not accepting files at the moment.")).to_be_visible()
+    expect(harness.save_button()).to_have_count(0)
+
+
+def test_a_document_deleted_from_the_workspace_can_be_saved_again(harness):
+    harness.files["art-md"] = {"state": "removed", "own": True, "workspace_scope": "personal"}
+    harness.open([card(artifact())])
+
+    expect(harness.status("No longer in the workspace")).to_be_visible()
+    harness.save_button().click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
+
+
+def test_another_workspace_is_chosen_from_the_menu(harness):
     harness.promote_answers = [(202, promotion_answer("pending_approval", True, workspace_scope="public"))]
-    harness.open([card(artifact())], metadata=PUBLIC_CONVERSATION)
-    harness.add_button().click()
-
-    expect(harness.dialog).to_have_accessible_name("Add to Public library?")
-    harness.dialog.get_by_role("button", name="Submit to Public").click()
-    expect(harness.toast("Submitted to Public library for approval.")).to_be_visible()
-    assert harness.promotions == [{
-        "conversation_id": CONVERSATION, "message_id": "art-md", "workspace_scope": "public",
-        "public_workspace_id": PUBLIC_WORKSPACE,
-    }]
-
-
-def test_a_conversation_that_does_not_name_its_workspace_lets_the_reader_choose(harness):
-    harness.promote_answers = [(202, promotion_answer("pending_approval", True, workspace_scope="group"))]
-    harness.open([card(artifact())], metadata=conversation("group-single-user"))
-    harness.add_button().click()
+    harness.open([card(artifact())])
+    harness.menu_button().click()
+    harness.page.get_by_role("button", name="Save to another workspace").click()
 
     dialog = harness.dialog
     expect(dialog).to_have_accessible_name("Choose workspace")
-    options = dialog.get_by_role("radio")
-    expect(options).to_have_count(3)
-    expect(options.first).to_be_checked()
-    expect(dialog.get_by_role("button", name="Add to selected workspace")).to_be_enabled()
-
-    dialog.get_by_role("radio", name=re.compile("Marketing")).check()
-    dialog.get_by_role("button", name="Add to selected workspace").click()
-    expect(harness.toast("Submitted to Marketing for approval.")).to_be_visible()
-    assert harness.promotions[0]["workspace_scope"] == "group" and harness.promotions[0]["group_id"] == GROUP
+    expect(dialog.get_by_role("radio")).to_have_count(2)
+    dialog.get_by_role("radio", name=re.compile("Public library")).check()
+    dialog.get_by_role("button", name="Save to selected workspace").click()
+    expect(harness.dialog).to_have_count(0)
+    expect(harness.status("Waiting for approval")).to_be_visible()
+    assert harness.promotions[0]["public_workspace_id"] == PUBLIC_WORKSPACE
 
 
-def test_a_refusal_stays_in_the_dialog_and_can_be_tried_again(harness):
+def test_a_refusal_is_shown_on_the_card_and_can_be_tried_again(harness):
     harness.promote_answers = [(403, {"error": REFUSED})]
     harness.open([card(artifact())])
-    harness.add_button().click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
+    harness.save_button().click()
 
     expect(harness.alert(REFUSED)).to_be_visible()
-    expect(harness.dialog).to_be_visible()
-    expect(harness.dialog.get_by_role("button", name="Add to Personal")).to_be_enabled()
-    expect(harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Added to workspace")).to_have_count(0)
-
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
-    expect(harness.toast("Added to your personal workspace.")).to_be_visible()
+    harness.save_button().click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
+    expect(harness.alert(REFUSED)).to_have_count(0)
     assert len(harness.promotions) == 2 and harness.promotions[0] == harness.promotions[1], (
-        "The retry is the same request, which the server answers with the publication that exists"
+        "The retry is the same request, which the server answers with the save that exists"
     )
 
 
-def test_an_unconfirmed_publication_stays_on_the_card_as_a_warning_not_a_success(harness):
+def test_an_unconfirmed_save_is_never_shown_as_saved(harness):
     harness.promote_answers = [
-        (409, promotion_answer("uncertain", False, message=UNCONFIRMED, publication={
-            "id": "receipt-1", "state": "uncertain", "document_id": "doc-1", "unresolved_stages": ["prepare"],
-        })),
+        (409, promotion_answer("uncertain", False, message=UNCONFIRMED)),
         (200, promotion_answer()),
     ]
     harness.open([card(artifact())])
-    harness.add_button().click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
+    harness.save_button().click()
 
-    expect(harness.dialog).to_have_count(0)
-    section = harness.card_of(MARKDOWN_NAME)
-    expect(section.get_by_role("status").filter(has_text=UNCONFIRMED)).to_be_visible()
-    expect(section.get_by_role("status").filter(has_text="Added to workspace")).to_have_count(0)
-    check = harness.add_button()
-    expect(check).to_have_accessible_name(f"Check again: {MARKDOWN_NAME}")
-
-    check.click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
-    expect(harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Added to workspace")).to_be_visible()
-    expect(section.get_by_role("status").filter(has_text=UNCONFIRMED)).to_have_count(0)
+    expect(harness.status("could not be confirmed")).to_be_visible()
+    expect(harness.status("Saved to workspace")).to_have_count(0)
+    expect(harness.save_button()).to_have_accessible_name(f"Check again: {MARKDOWN_NAME}")
+    harness.save_button().click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
 
 
-def test_the_dialog_cannot_be_dismissed_or_pressed_twice_while_the_request_runs(harness):
+def test_a_save_in_progress_cannot_be_pressed_twice(harness):
     held = harness.held_promotions = []
     harness.open([card(artifact())])
-    harness.add_button().click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
+    harness.save_button().click()
 
-    harness.page.wait_for_timeout(300)
+    expect(harness.status("Saving")).to_be_visible()
+    expect(harness.save_button()).to_have_count(0)
     assert len(held) == 1
-    expect(harness.dialog.get_by_role("button", name="Add to Personal")).to_be_disabled()
-    expect(harness.dialog.get_by_role("button", name="Cancel")).to_be_disabled()
-    harness.page.keyboard.press("Escape")
-    expect(harness.dialog).to_be_visible()
-
     held[0].fulfill(status=200, json=promotion_answer())
-    expect(harness.toast("Added to your personal workspace.")).to_be_visible()
-    expect(harness.dialog).to_have_count(0)
-
-
-def test_a_shared_conversation_can_still_add_a_file_to_a_workspace(harness):
-    harness.open([card(artifact())], metadata=conversation("personal_multi_user"), kind="collaborative")
-
-    harness.add_button().click()
-    harness.dialog.get_by_role("button", name="Add to Personal").click()
-    expect(harness.toast("Added to your personal workspace.")).to_be_visible()
-    assert harness.promotions[0]["conversation_id"] == CONVERSATION, "The file's own conversation is what the route reads"
+    expect(harness.status("Saved to workspace")).to_be_visible()
 
 
 # Create PowerPoint ----------------------------------------------------------------------------
@@ -586,58 +564,45 @@ def test_a_failed_powerpoint_says_why_and_can_be_tried_again(harness):
 
 
 def test_no_powerpoint_is_offered_in_a_shared_conversation_or_without_the_reply(harness):
-    harness.open([card(artifact())], metadata=conversation("personal_multi_user"), kind="collaborative")
-    expect(harness.add_button()).to_be_visible()
+    harness.open([card(artifact())], kind="collaborative")
+    expect(harness.save_button()).to_be_visible()
     expect(harness.powerpoint_button()).to_have_count(0)
 
-    harness.reseed(metadata=conversation(), kind="personal", cards=[card(artifact(), message_id="")])
+    harness.reseed(kind="personal", cards=[card(artifact(), message_id="")])
     expect(harness.powerpoint_button()).to_have_count(0)
-    expect(harness.add_button()).to_be_visible()
+    expect(harness.save_button()).to_be_visible()
 
 
 # Keyboard and a phone -------------------------------------------------------------------------
 
 
-def test_adding_a_file_is_operable_from_the_keyboard_and_returns_focus(harness):
+def test_the_control_and_its_menu_work_from_the_keyboard(harness):
     harness.open([card(artifact())])
 
-    harness.add_button().focus()
+    harness.menu_button().focus()
     harness.page.keyboard.press("Enter")
-    dialog = harness.dialog
-    expect(dialog).to_have_accessible_name("Add to Personal workspace?")
-    inside = "() => Boolean(document.activeElement && document.activeElement.closest('[role=dialog]'))"
-    assert harness.page.evaluate(inside)
-    for _ in range(4):
-        harness.page.keyboard.press("Tab")
-        assert harness.page.evaluate(inside), "Tab left the dialog"
-
+    expect(harness.page.get_by_role("button", name="Save to another workspace")).to_be_focused()
     harness.page.keyboard.press("Escape")
-    expect(harness.dialog).to_have_count(0)
-    expect(harness.add_button()).to_be_focused()
-    assert not harness.promotions
+    expect(harness.menu_button()).to_be_focused()
+
+    harness.save_button().focus()
+    harness.page.keyboard.press("Enter")
+    expect(harness.status("Saved to workspace")).to_be_visible()
 
 
 def test_the_actions_fit_a_phone_and_work_there(page, harness):
     page.set_viewport_size({"width": 390, "height": 844})
     harness.open([card(artifact())])
 
-    for button in (harness.powerpoint_button(), harness.add_button()):
+    for button in (harness.powerpoint_button(), harness.save_button(), harness.menu_button()):
         expect(button).to_be_visible()
         box = button.bounding_box()
         assert box and box["x"] >= 0 and box["x"] + box["width"] <= 390, box
         assert box["height"] >= 32, "A comfortable touch target"
     assert harness.no_horizontal_scroll()
 
-    harness.add_button().click()
-    dialog = harness.dialog
-    expect(dialog).to_be_visible()
-    for name in ("Cancel", "Add to Personal"):
-        edge = dialog.get_by_role("button", name=name).bounding_box()
-        assert edge and edge["x"] >= 0 and edge["x"] + edge["width"] <= 390, (name, edge)
-    assert harness.no_horizontal_scroll()
-    dialog.get_by_role("button", name="Add to Personal").click()
-    expect(harness.toast("Added to your personal workspace.")).to_be_visible()
-    expect(harness.card_of(MARKDOWN_NAME).get_by_role("status").filter(has_text="Added to workspace")).to_be_visible()
+    harness.save_button().click()
+    expect(harness.status("Saved to workspace")).to_be_visible()
     assert harness.no_horizontal_scroll()
 
     with page.expect_download():

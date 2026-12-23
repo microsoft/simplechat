@@ -55,6 +55,7 @@ import {
 } from '../../lib/documentExplorer';
 import { GlassButton } from '../ui/primitives';
 import { errorMessage } from '../workspace/useSectionResource';
+import { CoordinateSystemSection } from './CoordinateSystemSection';
 import {
     ClassificationBadge,
     DocumentIcon,
@@ -82,6 +83,32 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
+/** A GeoTIFF's size, resolution, bands and extent, as its header states them. */
+function RasterFields({ document }: { document: WorkspaceDocument }) {
+    const pixel = document.raster_pixel_size;
+    const named = (document.raster_bands ?? []).filter((band) => band.description);
+    return (
+        <>
+            <Field label="Pixels">{document.raster_width} × {document.raster_height}</Field>
+            {pixel?.length === 2 ? (
+                <Field label="Pixel size">
+                    {Number(pixel[0].toPrecision(6))} × {Number(pixel[1].toPrecision(6))}
+                    {document.raster_pixel_unit ? ` ${document.raster_pixel_unit}` : ''}
+                </Field>
+            ) : null}
+            <Field label="Bands">
+                {document.raster_band_count} ({document.raster_dtype})
+                {named.length > 0 ? `: ${named.map((band) => band.description).join(', ')}` : ''}
+            </Field>
+            <Field label="Extent">
+                {document.geo_bbox?.length === 4
+                    ? `West ${document.geo_bbox[0]}, south ${document.geo_bbox[1]}, east ${document.geo_bbox[2]}, north ${document.geo_bbox[3]}`
+                    : 'Position not known'}
+            </Field>
+        </>
+    );
+}
+
 /** What a map file held and which coordinate system it came in. */
 function MapDataSection({ document }: { document: WorkspaceDocument }) {
     const layers = document.geo_layers ?? [];
@@ -91,7 +118,11 @@ function MapDataSection({ document }: { document: WorkspaceDocument }) {
         <Section title="Map data">
             <dl>
                 <Field label="Format">{document.geo_source_format}</Field>
-                <Field label="Features">{document.geo_feature_count ?? '—'}</Field>
+                {document.raster_width ? (
+                    <RasterFields document={document} />
+                ) : (
+                    <Field label="Features">{document.geo_feature_count ?? '—'}</Field>
+                )}
                 {document.geo_geometry_types?.length ? (
                     <Field label="Shapes">{document.geo_geometry_types.join(', ')}</Field>
                 ) : null}
@@ -156,6 +187,7 @@ export interface DocumentPaneActions {
     onReview?: (document: WorkspaceDocument) => void;
     onViewMap: (document: WorkspaceDocument) => void;
     onDuplicate: (document: WorkspaceDocument) => void;
+    onCoordinateSystemChosen: () => void;
 }
 
 function ActionButtons({
@@ -853,7 +885,16 @@ export function DocumentDetailsPane({
                     </dl>
                 </Section>
 
-                {available && document.geo_source_format ? <MapDataSection document={document} /> : null}
+                {available ? <CoordinateSystemSection
+                    key={`crs:${documentId(document)}:${document.status ?? ''}`}
+                    document={document}
+                    scope={reader.scope}
+                    disabled={interactionDisabled || loading}
+                    onChosen={actions.onCoordinateSystemChosen}
+                /> : null}
+
+                {available && document.geo_source_format && document.geo_crs_state !== 'needed'
+                    ? <MapDataSection document={document} /> : null}
 
                 {available && (authors.length > 0 || keywords.length > 0 || document.publication_date) ? (
                     <Section title="Metadata">

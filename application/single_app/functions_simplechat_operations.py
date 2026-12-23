@@ -85,6 +85,7 @@ from functions_generated_file_approvals import (
     requires_generated_file_approval,
     user_can_approve_generated_file,
 )
+from functions_generated_file_events import announce_generated_file_ready
 from functions_generated_artifact_sources import (
     authorize_generated_artifact_preparation,
     authorize_generated_artifact_source,
@@ -3010,6 +3011,10 @@ def resolve_generated_file_approval_for_user(
     cosmos_messages_container.upsert_item(updated_message)
     _clear_generated_file_approval_notifications(normalized_message_id)
     _notify_generated_file_approval_resolved(updated_message, normalized_decision, resolver_summary)
+    if normalized_decision == APPROVAL_STATE_APPROVED:
+        announce_generated_file_ready(
+            metadata.get("generated_artifact_approval_requested_by_id"), normalized_conversation_id, normalized_message_id,
+        )
 
     log_event(
         "[GENERATED_FILE_APPROVALS] Resolved staged artifact",
@@ -3513,6 +3518,9 @@ def _upload_generated_chat_artifact_for_current_user(
 
     if approval_metadata and created:
         _notify_generated_file_approval_requested(message_doc, access_context)
+    elif created and not lifecycle_metadata and not is_orchestration_source:
+        # An export run or an orchestrated output is only staged here; its own commit says when it is ready.
+        announce_generated_file_ready(current_user_id, conversation_id, artifact_message_id)
 
     log_event(
         "[SIMPLE_CHAT] Generated chat artifact saved",
@@ -3729,6 +3737,7 @@ def commit_generated_chat_artifact_publication_for_user(
     })
     message_item["metadata"] = metadata
     cosmos_messages_container.upsert_item(message_item)
+    announce_generated_file_ready(current_user_id, normalized_conversation_id, normalized_message_id)
     return message_item
 
 

@@ -4518,6 +4518,33 @@ ADMIN_SETTINGS_FIELDS = {
             "suffix": " MB",
         },
         {
+            "key": "enable_geotiff_processing",
+            "type": "switch",
+            "label": "Read GeoTIFF Files as Map Data",
+            "help": (
+                "A TIFF that carries map coordinates is indexed by where it is, its resolution and "
+                "its bands, in place of text extraction. Other TIFF files stay pictures. With this "
+                "off, every TIFF is a picture."
+            ),
+            "default": True,
+        },
+        {
+            "key": "upload_limit_raster_mb",
+            "type": "number",
+            "label": "GeoTIFF Limit (MB)",
+            "help": (
+                "Refuses larger GeoTIFF files in a workspace. Only the header is read, so memory "
+                "does not grow with the file, but each upload needs about twice its size in "
+                "temporary disk. A TIFF without map coordinates, and any TIFF attached to a chat, "
+                "has the picture limit."
+            ),
+            "default": 5000,
+            "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_geotiff_processing", "equals": True},
+        },
+        {
             "key": "upload_limit_audio_mb",
             "type": "number",
             "label": "Audio Limit (MB)",
@@ -6353,6 +6380,42 @@ ADMIN_SETTINGS_FIELDS = {
             "min": 60,
             "max": 86400,
             "depends_on": {"key": "enable_azure_maps_lookups", "equals": True},
+        },
+    ],
+    "geospatial-card": [
+        {
+            "key": "enable_geospatial_action",
+            "type": "switch",
+            "label": "Enable Geospatial Actions",
+            "help": (
+                "Lets agents compute distances, areas, buffers and overlaps, and convert coordinates between systems. "
+                "The work is done inside SimpleChat and nothing is sent to another service. While this is off, the "
+                "action type cannot be created and saved actions of the type do not run."
+            ),
+            "default": True,
+        },
+        {
+            "key": "geospatial_max_vertices",
+            "type": "number",
+            "label": "Most Vertices per Geometry",
+            "help": "The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.",
+            "default": 20000,
+            "min": 100,
+            "max": 100000,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
+        },
+        {
+            "key": "geospatial_max_features_returned",
+            "type": "number",
+            "label": "Most Features per Answer",
+            "help": (
+                "The most features of an uploaded map file one call can return, from 1 to 500. Counts and totals always "
+                "cover every feature that matches. Reading a file's features needs Enhanced Citations."
+            ),
+            "default": 500,
+            "min": 1,
+            "max": 500,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
         },
     ],
     "planetary-computer-card": [

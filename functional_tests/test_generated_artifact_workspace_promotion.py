@@ -43,7 +43,8 @@ def test_backend_promotion_routes() -> None:
     assert "def promote_chat_artifact_to_workspace(" in route_content, (
         "Expected route_enhanced_citations.py to expose a workspace promotion handler."
     )
-    assert "publish_generated_chat_artifact_for_user(" in route_content, (
+    saves_content = read_text(ROOT / "application" / "single_app" / "functions_workspace_saves.py")
+    assert "save_generated_file(" in route_content and "publish_generated_chat_artifact_for_user(" in saves_content, (
         "Expected manual promotion to use the same publication service as workflows."
     )
     assert 'generated_artifact_promotion_status="pending_approval"' in publication_content, (
@@ -98,14 +99,12 @@ def test_workspace_promotion_ui_wiring() -> None:
     group_workspace_content = read_text(GROUP_WORKSPACE_FILE)
     public_workspace_content = read_text(PUBLIC_WORKSPACE_FILE)
 
-    assert "resolveGeneratedArtifactPromotionTarget" in chat_messages_content, (
-        "Expected chat-messages.js to resolve a single workspace target for artifact promotion."
+    save_control_content = read_text(CHAT_MESSAGES_FILE.with_name("chat-workspace-save.js"))
+    assert "createWorkspaceSaveControl(outputMetadata, fileName" in chat_messages_content, (
+        "Expected generated artifact cards to draw the Save to workspace control."
     )
-    assert "Add to Workspace" in chat_messages_content, (
-        "Expected generated artifact cards to render an Add to Workspace action."
-    )
-    assert "/api/chat_artifacts/promote" in chat_messages_content, (
-        "Expected generated artifact cards to call the backend promotion route."
+    assert "Save to workspace" in save_control_content and "/api/chat_artifacts/promote" in save_control_content, (
+        "Expected the control to save through the backend promotion route."
     )
 
     assert "approveGroupGeneratedArtifactDocument" in group_workspace_content, (

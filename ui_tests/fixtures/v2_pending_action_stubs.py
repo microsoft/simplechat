@@ -63,6 +63,24 @@ ADMIN_BACKGROUND_READ_PAYLOADS = {
 }
 
 
+# Where a generated file's card asks how far the file got into a workspace (1.0.372). An answer that
+# names no file draws no Save to workspace control, so a suite about something else sees none.
+WORKSPACE_SAVES_PATH = "/api/chat_artifacts/saves"
+
+
+def workspace_saves_payload():
+    return {"mode": "ask", "destination": None, "personal_available": False, "files": {}}
+
+
+def is_group_save_requests(method, path):
+    """The group documents page's read of files waiting for approval (1.0.372)."""
+    return method == "GET" and path.startswith("/api/groups/") and path.endswith("/documents/save-requests")
+
+
+def group_save_requests_payload():
+    return {"can_decide": False, "groups": [], "truncated": False}
+
+
 def background_poll_payload(method, path):
     """Return the empty answer for one of the chat's background polls, or None for other requests.
 
@@ -74,6 +92,10 @@ def background_poll_payload(method, path):
             route.fulfill(json=payload)
             return
     """
+    if method == "POST" and path == WORKSPACE_SAVES_PATH:
+        return workspace_saves_payload()
+    if is_group_save_requests(method, path):
+        return group_save_requests_payload()
     if method != "GET":
         return None
     if path == PENDING_ACTIONS_PATH:

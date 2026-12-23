@@ -115,7 +115,12 @@ for attachment processing and retry controls.
 - `.gpx` - GPS waypoints, routes and tracks
 - `.gpkg` - GeoPackage feature layers
 - `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
+  If a map file doesn't name its coordinate system, you
+  [choose it after the upload](add-documents.md#choosing-a-coordinate-system) (from version **1.0.399**).
   See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
+
+To let agents search a map file and measure its features, turn on Enhanced Citations before you upload it. See the
+[Geospatial action](../reference/actions/geospatial.md#read-an-uploaded-map-file).
 
 **Maps an agent made** (from version **1.0.367**, when your admins have set up shared maps): these aren't uploads.
 A map an agent makes in a chat appears in Documents by itself, with a map icon and the `map` tag. Open its details
@@ -151,7 +156,8 @@ for the enabled extraction paths and their dependencies.
 **Images** (with OCR):
 - `.jpg, .jpeg` - JPEG images
 - `.png` - PNG images
-- `.bmp, .tiff, .tif` - Other image formats
+- `.bmp, .tiff, .tif` - Other image formats. A TIFF with map coordinates is read as
+  [map data](../explanation/features/GEOTIFF_SUPPORT.md) in a workspace
 - `.heif` - High efficiency image format
 
 **Multimedia** (requires additional configuration):
