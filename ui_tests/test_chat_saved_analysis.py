@@ -44,6 +44,7 @@ sys.path.insert(0, str(REPO_ROOT / "functional_tests"))
 # Reuse the actual authorized reader fixture and the existing browser bundle.
 import harness_build as hb  # noqa: E402
 from playwright_connection import connect_options  # noqa: E402,F401
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 from test_saved_analysis_routes import analysis_client  # noqa: E402,F401
 from test_saved_analysis_service import read_options, saved, saved_chat  # noqa: E402,F401
 
@@ -272,6 +273,8 @@ class AnalysisApi:
                 )},
                 content_type="text/csv", body="control,finding\nControl 0,Owner unassigned\n",
             )
+            return
+        if answer_background_poll(route):
             return
         self.unexpected.append(f"{request.method} {path}")
         route.fulfill(status=404, json={"error": "Unexpected test endpoint."})
