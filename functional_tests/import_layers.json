@@ -735,6 +735,7 @@
     "json_schema_validation": "services",
     "legacy_action_validation": "base",
     "m365_interaction": "services",
+    "map_layer_contract": "base",
     "model_catalog_package": "base",
     "model_catalog_runtime": "base",
     "model_catalog_updates": "base",

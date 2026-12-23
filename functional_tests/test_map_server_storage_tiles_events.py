@@ -2,7 +2,7 @@
 # test_map_server_storage_tiles_events.py
 """
 Functional test for the map server's Cosmos DB store, tile proxy and live change events.
-Version: 1.0.367
+Version: 1.0.368
 Implemented in: 0.261.254
 
 This test ensures each map write reaches Cosmos DB as one ETag-conditioned transactional batch with parameterized
@@ -167,6 +167,14 @@ def test_cosmos_reads_and_queries_are_partitioned_and_parameterized():
     asyncio.run(store.query_feature_revisions(map_id, ["F-0001"], 4))
     _, parameters, _ = maps.queries[-1]
     assert {"name": "@version", "value": 4} in parameters
+
+    asyncio.run(store.query_layers(map_id))
+    assert maps.queries[-1] == ("SELECT * FROM c WHERE c.type = 'layer'", [], map_id)
+    asyncio.run(store.query_layer_revisions(map_id, ["L-0001"], 4))
+    query, parameters, partition_key = maps.queries[-1]
+    assert "c.type = 'layer_rev'" in query and partition_key == map_id
+    assert parameters == [{"name": "@ids", "value": ["L-0001"]}, {"name": "@version", "value": 4}]
+    assert asyncio.run(store.query_layer_revisions(map_id, [], 4)) == []
 
     asyncio.run(store.delete_link("conversation:c1", map_id))
     assert links.deletes == [(map_id, "conversation:c1")]

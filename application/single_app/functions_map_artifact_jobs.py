@@ -58,6 +58,7 @@ from functions_shared_maps import (
     require_shared_map_server_config,
 )
 from functions_workspace_artifacts import ARTIFACT_DOCUMENT_KIND, ARTIFACT_TYPE_MAP, ArtifactOperationError
+from map_layer_contract import LAYER_FIELDS
 
 
 SUMMARY_FEATURE_LIMIT = 300
@@ -90,6 +91,10 @@ def _iter_features(client: MapServerClient, actor: MapActor, map_id: str, *, sta
             return
 
 
+def _list_layers(client: MapServerClient, actor: MapActor, map_id: str) -> List[Dict[str, Any]]:
+    return (client.list_layers(actor, map_id) or {}).get("items") or []
+
+
 def _positions(coordinates: Any) -> Iterator[List[float]]:
     if isinstance(coordinates, list) and coordinates:
         if isinstance(coordinates[0], (int, float)):
@@ -112,7 +117,7 @@ def _bounds_text(features: List[Mapping]) -> str:
 
 def _layer_text(layer: Mapping) -> str:
     title = str(layer.get("title") or "").strip()
-    dates = [str(layer[name]) for name in ("acquired_at", "from", "to") if layer.get(name)]
+    dates = [str(layer[name]) for name in ("acquired_at", "acquired_from", "acquired_to") if layer.get(name)]
     return f"- {title} ({' to '.join(dates)})" if title and dates else f"- {title}" if title else ""
 
 
@@ -190,6 +195,8 @@ def refresh_map_record(client: MapServerClient, record: Mapping) -> None:
     actor = system_actor(scope)
     details = client.get_map(actor, map_id) or {}
     version = int(details.get("version") or 1)
+    if details.get("layer_count"):
+        details["layers"] = _list_layers(client, actor, map_id)
     page = client.list_features(actor, map_id, limit=SUMMARY_FEATURE_LIMIT) or {}
     text = build_map_summary(details, page.get("items") or [], int(page.get("total") or 0))
 
@@ -353,7 +360,7 @@ def _phase_orders(details: Mapping) -> Dict[str, int]:
 
 
 def copy_map_contents(client: MapServerClient, record: Mapping, *, on_batch=None) -> int:
-    """Fill a copy from its source: phases in order, each with its active places. Returns the version.
+    """Fill a copy from its source: phases in order, each with its active places, then its layers. Returns the version.
 
     What the copy already holds is skipped, so running it again after a stop finishes the rest.
     """
@@ -401,6 +408,11 @@ def copy_map_contents(client: MapServerClient, record: Mapping, *, on_batch=None
             version = int(result.get("version") or version)
             if on_batch is not None:
                 on_batch()
+    if source.get("layer_count"):
+        # The map server keeps one layer per source, so sending one the copy already has changes nothing.
+        for layer in _list_layers(client, reader, copy["source_map_id"]):
+            result = client.add_layer(writer, target_id, {name: layer[name] for name in LAYER_FIELDS if name in layer})
+            version = int(result.get("version") or version)
     return version
 
 

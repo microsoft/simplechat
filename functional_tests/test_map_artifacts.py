@@ -2,7 +2,7 @@
 # test_map_artifacts.py
 """
 Functional test for shared maps as records in Documents.
-Version: 1.0.367
+Version: 1.0.368
 Implemented in: 1.0.367
 
 This test ensures that a shared map is listed in Documents when it is made, that only people who can
@@ -357,6 +357,48 @@ def test_a_copy_that_stopped_half_way_finishes_without_repeating():
         client = artifacts.MapServerClient({"url": STATE["settings"]["shared_map_server_url"], "audience": harness.AUDIENCE})
         reader = artifacts.system_actor("user:user-1")
         assert contents(client, reader, copy["artifact_ref"]["map_id"]) == contents(client, reader, map_id)
+
+
+def test_imagery_layers_follow_the_map_into_its_summary_and_its_copy():
+    accepted = json.loads(
+        (ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8")
+    )["accepted"]
+    scene, mosaic = accepted[0]["layer"], accepted[1]["layer"]
+    with world() as (modules, session):
+        _action, map_id, record = make_map(modules, session)
+        jobs, artifacts = modules.functions_map_artifact_jobs, modules.functions_map_artifacts
+        client = artifacts.MapServerClient({"url": STATE["settings"]["shared_map_server_url"], "audience": harness.AUDIENCE})
+        own = artifacts.resolve_map_access("user-1", map_id, document_id=record["id"], workspace="personal").actor
+        client.add_layer(own, map_id, scene)
+        client.add_layer(own, map_id, {**mosaic, "title": "Mosaic"})
+        client.update_layer(own, map_id, "L-0002", {"opacity": 0.4, "visible": False})
+
+        jobs.refresh_map_record(client, record_of(modules, map_id))
+        text = STATE["chunks"][record["id"]]["text"]
+        assert f"- {scene['title']} ({scene['acquired_at']})" in text
+        assert f"- Mosaic ({mosaic['acquired_from']} to {mosaic['acquired_to']})" in text
+
+        copy = jobs.duplicate_map("user-1", record["id"], "personal")
+        fields = modules.map_layer_contract.LAYER_FIELDS
+
+        def layers(of_map):
+            items = client.list_layers(own, of_map)["items"]
+            return [{name: item.get(name) for name in fields} for item in items]
+
+        copied_id = copy["artifact_ref"]["map_id"]
+        for _ in range(2):
+            jobs.copy_map_contents(client, copy)
+            assert len(layers(copied_id)) == 2 and layers(copied_id) == layers(map_id)
+
+        # A deleted map keeps its layers and takes no more changes to them.
+        client.archive_map(own, map_id)
+        for call in (
+            lambda: client.add_layer(own, map_id, {**scene, "source": {**scene["source"], "item": "another"}}),
+            lambda: client.update_layer(own, map_id, "L-0001", {"opacity": 0.1}),
+            lambda: client.remove_layer(own, map_id, "L-0001", "Cloudy"),
+        ):
+            refused(modules, call, 409, "map_archived")
+        assert len(client.snapshot(own, map_id)["layers"]) == 2
 
 
 def test_only_group_writers_duplicate_into_a_group():
