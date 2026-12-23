@@ -47,7 +47,7 @@ from test_orchestration_workflow_run_capability import (  # noqa: F401,E402
     _run,
     planning,
 )
-from test_orchestration_workflow_run_planning_context import _workflows, wf  # noqa: F401,E402
+from test_orchestration_workflow_run_planning_context import wf  # noqa: F401,E402
 from test_support.orchestration_harness_execution import compose_step  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
