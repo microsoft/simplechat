@@ -187,6 +187,8 @@ capabilities:
   default: false
 - key: enable_multi_model_endpoints
   default: true
+- key: enable_map_raster_layers
+  default: false
 - key: enable_multimodal_vision
   default: false
 - key: enable_no_auth_external_healthcheck

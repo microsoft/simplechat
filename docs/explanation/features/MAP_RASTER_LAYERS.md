@@ -1,6 +1,6 @@
 # Map raster layers
 
-Implemented in version: **1.0.368** (the layer contract and the shared map server's part).
+Implemented in version: **1.0.368** (the layer contract and the shared map server's part) and **1.0.378** (tiles).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -16,12 +16,12 @@ basemap and its features. The feature is built in steps:
 | Part | State |
 |---|---|
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
-| The tile route, and the token that lets a browser load a layer's tiles | Not built yet |
+| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
 | Agent functions that add, change and remove layers | Not built yet |
 | The layers drawer in V2, and layers in the classic interface | Not built yet |
 
-**Nothing changes for people or agents yet.** The map server can hold layers, and SimpleChat's client can write
-them, but no agent function calls it and no map draws them.
+**Nothing changes for people or agents yet.** The map server can hold layers and SimpleChat can serve their tiles, but no
+agent function adds a layer and no map draws one.
 
 ## How a layer is described
 
@@ -104,6 +104,63 @@ A map's basemap is one the map server offers: `microsoft.base.road` and `microso
 black background. The map server refuses to set or fetch any other, and a map that has one from before is shown with the
 default. Change the list with `MAP_SERVER_ALLOWED_BASEMAPS`.
 
+## Tiles
+
+A browser never contacts an imagery catalog. It asks SimpleChat for each tile and sends a token and three numbers.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant S as SimpleChat
+    participant M as Shared map server
+    participant C as Imagery catalog
+    B->>S: Open a map
+    S->>S: May this person open it?
+    S->>M: Read the map
+    M-->>S: Layers as ids
+    S-->>B: Layers, each with a tile token
+    B->>S: GET /api/map-layers/tile?token&z&x&y
+    S->>S: Token current and theirs? Action still on?
+    S->>C: Tile address built from the ids
+    C-->>S: Picture
+    S-->>B: Picture, or a clear tile
+```
+
+- **The token** is encrypted, lasts 30 minutes and works only for the person it was made for. SimpleChat makes it when
+  it answers with a map, after checking that the person may open that map. It holds the layer's ids, bounds and zoom range.
+- **Who sees a layer.** Anyone who can open the map, including someone it was shared with, while the action that added
+  the layer still exists, is on, and still allows that collection and preset. An action is read again after a minute, so
+  turning one off stops its layers within a minute. Someone who loses access to a map can load its tiles until their
+  token ends.
+- **Drawing parameters** come from SimpleChat's own presets, or from the view the catalog publishes. A published view
+  that asks for anything outside a fixed list of parameters isn't drawn.
+- **Outside a layer** a tile is clear. SimpleChat doesn't ask the catalog for a tile outside the layer's bounds or zoom range.
+- **A mosaic** is combined in SimpleChat, with the first scene on top. The catalogs can combine scenes too, but only
+  after a search is saved on the service, and showing a map shouldn't write anything there. A mosaic tile can take one
+  request per scene, and stops when the tile is full.
+- **Limits.** Each worker process keeps up to 2,000 recent tiles or 64 MB for an hour, runs up to 8 catalog requests at a
+  time, and counts how many tiles it fetched for each person. A tile it already has doesn't count.
+- **Logs** name the catalog, the collection and the outcome. They hold no token, place, scene or tile number.
+
+| Answer | When |
+|---|---|
+| 200 | The tile as WebP, clear where there's no picture. The browser keeps it for an hour. |
+| 401 `token_expired` | The token ended. Reading the map again gives a new one. |
+| 403 `token_invalid` | The token was changed, or was made for someone else. |
+| 404 `layers_off`, `layer_unavailable` | Imagery layers are off, or the action behind the layer can't be used any more. |
+| 429 `too_many_tiles` | The person reached the limit. `Retry-After` says when to try again. |
+| 502, 503 | The catalog failed or is busy, or too much imagery is loading. |
+
+### Settings
+
+In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `enable_map_raster_layers` | Off | Serves tiles and gives out tokens. Planetary Computer actions must be on too. |
+| `map_layer_tile_limit_per_user` | 600 | Tiles fetched from a catalog for one person in the window. |
+| `map_layer_tile_limit_window_seconds` | 300 | The window. |
+
 ## Map server API
 
 | Method and path | Purpose |
@@ -127,6 +184,8 @@ default. Change the list with `MAP_SERVER_ALLOWED_BASEMAPS`.
 |---|---|
 | `application/single_app/map_layer_contract.py`, `application/external_apps/map_server/mapserver/map_layer_contract.py` | The contract. |
 | `mapserver/engine.py`, `store.py`, `cosmos_store.py` | Layers as `layer` and `layer_rev` items beside the map's features. |
+| `application/single_app/functions_map_layers.py`, `route_backend_map_layers.py` | Tokens, checks, limits, the tile cache and the tile route. |
+| `application/single_app/functions_planetary_computer.py` | Reads one scene's tile from either catalog. |
 | `application/single_app/functions_shared_maps.py` | The client's layer calls. It checks a layer before it sends it. |
 
 ## Testing and validation
@@ -135,9 +194,13 @@ default. Change the list with `MAP_SERVER_ALLOWED_BASEMAPS`.
   address.
 - `functional_tests/test_map_server_layers.py`: versions, as-of reads, the limit, repeated and simultaneous writes,
   access, basemaps, and maps from before layers.
+- `functional_tests/test_map_layer_tiles.py`: tokens, the action behind a layer, catalog addresses, mosaics, limits and
+  what is passed on when a catalog fails.
 - `functional_tests/test_shared_map_server_integration.py`: a layer sent by SimpleChat's client comes back unchanged.
 
 ## Known limitations
 
 - Imagery that crosses the 180° line can't be a layer.
-- GeoCatalog layers follow the same contract, but none has been drawn from a live GeoCatalog.
+- The tile limit is counted in each worker process, so with several workers a person can load more than the number set.
+- Single scenes and small mosaics were drawn from a live GeoCatalog and from the public catalog on 2026-12-22, with
+  read-only requests. SimpleChat's managed identity wasn't part of that check: it used a signed-in person's access.
