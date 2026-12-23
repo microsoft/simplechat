@@ -1663,7 +1663,7 @@ def _wait_line(sidecar, *, composed, as_written=False):
 
 
 def ended_workflow_runs(user_id, execution_steps):
-    """The runs these steps started that have ended by now, as ``{run_id: state}`` (from 1.0.421).
+    """The runs these steps started that have ended by now, as ``{run_id: state}`` (from 1.0.376).
 
     Read when the reply is written, because the steps keep only what the run was when they last saw
     it. A run that can't be read now is left out, so its line says what its step knows.

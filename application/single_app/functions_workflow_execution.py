@@ -53,7 +53,7 @@ def execution_fingerprint(value):
 
 
 class WorkflowWaitEnded(WorkflowStatedFailure):
-    """A wait on the run's own work reached its end and the work is still not done (from 1.0.421)."""
+    """A wait on the run's own work reached its end and the work is still not done (from 1.0.376)."""
 
     def __init__(self):
         super().__init__(FAILURE_MESSAGES[WAIT_LIMIT_CODE], code=WAIT_LIMIT_CODE)
@@ -154,7 +154,7 @@ class DurableWorkflowExecution:
         self.workflow = workflow
         self.run_id = run_id
         self.settings = settings or {}
-        # Set by the worker: called once, when this pass starts a unit's work (from 1.0.421).
+        # Set by the worker: called once, when this pass starts a unit's work (from 1.0.376).
         self.on_running = None
         self.save_result = save_result
         self.load_result = load_result
@@ -432,7 +432,7 @@ class DurableWorkflowExecution:
     def wait_for_output(self, key, references, *, kind=KIND_BACKGROUND_OUTPUT, waits_on=None, awaited=None):
         """Release the run until the awaited work ends. The unit keeps when the wait opened and ends.
 
-        Waiting again for the same thing is the same wait: one gate id and one end (from 1.0.421).
+        Waiting again for the same thing is the same wait: one gate id and one end (from 1.0.376).
         Raises ``WorkflowWaitEnded`` once that end has passed.
         """
         record = self.check()

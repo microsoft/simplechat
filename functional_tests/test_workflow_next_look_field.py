@@ -2,8 +2,8 @@
 # test_workflow_next_look_field.py
 """
 Functional test for the next look time a waiting workflow's record carries.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.376
+Implemented in: 1.0.376
 
 This test ensures that ``runtime_not_before`` belongs to the runtime: an editor's save neither
 loses nor sets it, it is no part of the definition's revision, and the store's three writers keep

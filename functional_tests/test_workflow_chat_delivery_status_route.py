@@ -2,7 +2,7 @@
 # test_workflow_chat_delivery_status_route.py
 """
 Functional test for the workflow chat delivery status route.
-Version: 1.0.421
+Version: 1.0.376
 Implemented in: 0.261.227
 A failed task's recovery gate reads as waiting on the person, with the gate's choices, from: 1.0.194
 
@@ -383,7 +383,7 @@ def test_global_query_includes_only_active_open_or_recent_owner_runs():
     ("waiting_approval", "waiting", "needs_you", "approval", status.WAITING_ACTION_APPROVE),
     ("awaiting_sign_in", "waiting", "needs_you", "microsoft_365_reconnect", status.WAITING_ACTION_RECONNECT),
     (sorted(M365_WAITING_STATES - {"awaiting_sign_in"})[0], "waiting", "needs_you", "microsoft_365_approval", status.WAITING_ACTION_OPEN_RUN),
-    # A run waiting on its own work is running (from 1.0.421; it read as an output to review).
+    # A run waiting on its own work is running (from 1.0.376; it read as an output to review).
     ("waiting_output", "running", "running", None, None),
     # A failed task's recovery gate waits on the person's decision (from 1.0.194; it read as running).
     ("waiting_recovery", "waiting", "needs_you", "recovery", status.WAITING_ACTION_DECIDE),
@@ -429,7 +429,7 @@ def test_status_phase_waiting_and_action_mappings(runtime_state, expected_status
 
 
 def test_a_run_waiting_on_its_own_work_is_running_and_says_on_what():
-    """From 1.0.421. Only a publication that awaits approval waits on the person."""
+    """From 1.0.376. Only a publication that awaits approval waits on the person."""
     def row(gate):
         return row_for(run_doc(RUN_ID, state="waiting_output", runtime={
             "version": 3, "state": "waiting_output", "can_resume": False, "gate": {"id": "gate-1", **gate},
@@ -445,7 +445,7 @@ def test_a_run_waiting_on_its_own_work_is_running_and_says_on_what():
 
 
 def test_a_failed_run_states_the_cause_its_record_carries():
-    """From 1.0.421 the harness's codes have their sentence; the row's code stays one pages know."""
+    """From 1.0.376 the harness's codes have their sentence; the row's code stays one pages know."""
     failed = row_for(run_doc(RUN_ID, state="failed", error_code="run_timeout"))[0]
     require(failed["error"] == "The run reached its total time limit before all work could finish.", f"no cause: {failed}")
     require(failed["error_code"] == "failed", "an older page must still be able to read the row")

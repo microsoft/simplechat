@@ -3981,10 +3981,8 @@ def finalize_resumed_agent_reply(*, user_message, reply, conversation_id, user_i
         if reply_files:
             content = _build_assistant_file_output_handoff(reply_files[0])
         generated = next((output for output in analysis_artifacts[made_before:] if output not in reply_files), None)
-        background_handoff = _build_active_tabular_background_handoff_content(tabular_outputs)
-        if background_handoff:
-            content = background_handoff
-        elif generated and not content.strip():
+        content = note_tabular_background_work(content, tabular_outputs, () if reply_files else owed)
+        if generated and not content.strip():
             # The file is the deliverable; an agent that wrote no words still gets a reply
             # that names it, as a file written from the reply does.
             content = _build_assistant_file_output_handoff(generated)
@@ -4965,11 +4963,49 @@ def build_search_augmentation_system_prompt(retrieved_content):
 
 
 def _build_active_tabular_background_handoff_content(generated_tabular_outputs):
-    for output_metadata in generated_tabular_outputs or []:
-        handoff_content = _build_tabular_background_handoff_content(output_metadata)
-        if handoff_content:
-            return handoff_content
-    return ''
+    """The server's status for every background run the turn started, one paragraph each.
+
+    With more than one run each paragraph names its table (before 1.0.371 only the first run was
+    named).
+    """
+    active = [
+        (output_metadata, handoff_content)
+        for output_metadata in generated_tabular_outputs or []
+        for handoff_content in [_build_tabular_background_handoff_content(output_metadata)]
+        if handoff_content
+    ]
+    if len(active) == 1:
+        return active[0][1]
+    paragraphs = []
+    for output_metadata, handoff_content in active:
+        source_name = str(output_metadata.get('source_file_name') or '').strip()
+        paragraph = f'{source_name}: {handoff_content}' if source_name else handoff_content
+        if paragraph not in paragraphs:
+            paragraphs.append(paragraph)
+    return '\n\n'.join(paragraphs)
+
+
+def note_tabular_background_work(content, generated_tabular_outputs, reply_file_formats=()):
+    """``content`` with the status of the turn's background table runs after it.
+
+    The reply is kept (from 1.0.371): the status used to replace it, so an agent that had read
+    its sources and answered was saved as one line about a job. ``reply_file_formats`` are the
+    files the reply was to be written as. A JSON or XML one that a run is making instead leaves
+    the reply's text as unused file content, which was held back from the stream, so the status
+    stands alone, as it does for a reply with no words.
+    """
+    status = _build_active_tabular_background_handoff_content(generated_tabular_outputs)
+    text = str(content or '').rstrip()
+    if not status:
+        return content
+    pending = [output for output in generated_tabular_outputs if _generated_output_pending(output)]
+    reply_is_unused_file = any(
+        has_generated_file_output(pending, output_format)
+        for output_format in reply_file_formats or () if output_format in {'json', 'xml'}
+    )
+    if not text or reply_is_unused_file:
+        return status
+    return content if status in text else f'{text}\n\n{status}'
 
 
 def _log_tabular_generated_output_handoff(conversation_id, user_question, output_metadata, injection_target):
@@ -13645,11 +13681,11 @@ def register_route_backend_chats(bp):
                 )
             if assistant_file_generated_output:
                 ai_message = _build_assistant_file_output_handoff(assistant_file_generated_output)
-            tabular_background_handoff_content = _build_active_tabular_background_handoff_content(
-                generated_tabular_outputs_list
+            # The status of a background table run follows the reply (from 1.0.371).
+            ai_message = note_tabular_background_work(
+                ai_message, generated_tabular_outputs_list,
+                () if assistant_file_generated_output else turn_owed_files,
             )
-            if tabular_background_handoff_content:
-                ai_message = tabular_background_handoff_content
             # A web search that gave up is stated by its typed cause, written by the server
             # (from 1.0.162): the person is told why whatever the reply model wrote.
             ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
@@ -18475,11 +18511,11 @@ def register_route_backend_chats(bp):
                             },
                             level=logging.WARNING,
                         )
-                    tabular_background_handoff_content = _build_active_tabular_background_handoff_content(
-                        generated_tabular_outputs_list
+                    # The status of a background table run follows the reply (from 1.0.371).
+                    accumulated_content = note_tabular_background_work(
+                        accumulated_content, generated_tabular_outputs_list,
+                        () if assistant_file_generated_output else turn_owed_files,
                     )
-                    if tabular_background_handoff_content:
-                        accumulated_content = tabular_background_handoff_content
                     # A web search that gave up is stated by its typed cause, written by the
                     # server (from 1.0.162): the person is told why whatever the model wrote.
                     accumulated_content = note_web_search_unavailable(

@@ -23,7 +23,7 @@ OUTPUT_FAILED_CODE = "background_output_failed"
 class WorkflowOutputUnavailable(WorkflowStatedFailure):
     """A child cannot supply the required final representation without new work.
 
-    It states the task's failure by a closed code (from 1.0.421). ``detail`` is for the log.
+    It states the task's failure by a closed code (from 1.0.376). ``detail`` is for the log.
     """
 
     def __init__(self, detail, *, code=OUTPUT_UNREADABLE_CODE):
@@ -60,7 +60,7 @@ def _child_status(workflow, reference):
 
 
 def workflow_child_verdict(workflow, record, *, get_status=None, now=None):
-    """What to do now about the chat run a task started, from that run as saved (from 1.0.421).
+    """What to do now about the chat run a task started, from that run as saved (from 1.0.376).
 
     Before, a chat run was taken as ready at every look, so a run waiting on a calculation
     restarted its workflow every few seconds until its own time limit.

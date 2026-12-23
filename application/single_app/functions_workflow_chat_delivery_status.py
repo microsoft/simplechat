@@ -430,7 +430,7 @@ def _deadline_paused(state, view):
 
 
 def _waits_on_its_own_work(state, view):
-    """A run waiting for work it started itself is running: the person has nothing to do (from 1.0.421)."""
+    """A run waiting for work it started itself is running: the person has nothing to do (from 1.0.376)."""
     return state == 'waiting_output' and not output_needs_review({'publication': view['gate_publication']})
 
 

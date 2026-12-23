@@ -1,11 +1,11 @@
 # functions_orchestration_waits.py
 """Every wait of a run: what it is for, who can end it, when to look next and when it is over.
 
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.376
+Implemented in: 1.0.376
 
 A chat run waits on a calculation, a file, a saved workflow's run or its person. A workflow run
-waits on a task's own chat run, a background output, a publication or its person. Until 1.0.421
+waits on a task's own chat run, a background output, a publication or its person. Until 1.0.376
 each driver kept its own partial list of these kinds, a workflow took every wait on its own chat
 run as finished, and a run whose saved results name an external source was refused to every caller
 but a signed-in page, the workflow that had started it included. In run 27 (WF-06) that made one

@@ -148,7 +148,7 @@ CANCELLATION_FUNCTIONS = {
     '_can_cancel_run',
     'cancel_tabular_generated_output_run',
 }
-# Who stopped a run, and what its record says of it (from 1.0.421).
+# Who stopped a run, and what its record says of it (from 1.0.376).
 CANCELLATION_CONSTANTS = {'CANCELED_BY_USER', 'CANCELED_BY_RUN_END', '_CANCELED_MESSAGES'}
 SUMMARY_FUNCTIONS = {
     '_build_generated_batch_summary',
@@ -599,6 +599,7 @@ def _load_generated_output_router(route_dependencies):
         and node.name in {
             '_settings_flag_enabled',
             '_get_tabular_generated_output_task_type',
+            '_tabular_analysis_answered_in_turn',
         }
     ]
     function_node = next(
@@ -633,6 +634,7 @@ def _load_direct_source_queue_helpers(route_dependencies):
     helper_names = {
         '_build_direct_tabular_generated_output_source',
         'maybe_queue_direct_tabular_generated_output',
+        '_tabular_analysis_answered_in_turn',
     }
     selected_nodes = [
         node
@@ -647,6 +649,7 @@ def _load_direct_source_queue_helpers(route_dependencies):
     _set_parity_defaults(namespace)
     namespace.setdefault('TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS', 'hierarchical_analysis')
     namespace.setdefault('TABULAR_RUN_TASK_COMBINED', 'combined')
+    namespace.setdefault('_resolve_tabular_source_batch_capacity', lambda rows, chars, row_chars=0: rows)
     namespace.setdefault('TABULAR_EXTENSIONS', {'csv', 'xlsx', 'xls', 'xlsm'})
     namespace.setdefault('question_requests_tabular_exhaustive_row_output', lambda question: False)
     namespace.setdefault(

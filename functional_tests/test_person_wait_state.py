@@ -2,7 +2,7 @@
 # test_person_wait_state.py
 """
 Functional test for waiting on the person as one typed state.
-Version: 1.0.421
+Version: 1.0.376
 Implemented in: 1.0.194
 
 This test ensures that every wait only the person can end is one typed record built by

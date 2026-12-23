@@ -2,8 +2,8 @@
 # test_workflow_child_run_wait.py
 """
 Functional test for a workflow that waits on the chat run one of its tasks started.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.376
+Implemented in: 1.0.376
 
 This test ensures that a workflow whose chat run waits on a calculation looks at it and leaves it
 alone, that it continues the run once the calculation ends, that a wait that never ends is closed
@@ -439,7 +439,7 @@ def test_a_step_that_acts_as_the_person_is_never_continued_by_the_workflow():
 
 
 def test_a_background_output_that_never_ends_fails_its_task_with_the_waits_own_cause(integration):  # noqa: F811
-    """From 1.0.421. The save handler took the ended wait for a result it could not save."""
+    """From 1.0.376. The save handler took the ended wait for a result it could not save."""
     workflow, runner, services, make_store, clock, requests = integration
     build = runner["build_workflow_task_result"]
 
@@ -481,7 +481,7 @@ def test_a_background_output_that_never_ends_fails_its_task_with_the_waits_own_c
 def test_a_background_output_that_gives_no_result_fails_its_task_and_says_why(  # noqa: F811
     integration, monkeypatch, status, code,
 ):
-    """From 1.0.421. Gone, without a final result, or failed: it paused with only cancel to choose."""
+    """From 1.0.376. Gone, without a final result, or failed: it paused with only cancel to choose."""
     workflow, runner, services, make_store, clock, requests = integration
     build, output, saved_items = runner["build_workflow_task_result"], {"status": {
         "run_id": "native-run", "status": "running",

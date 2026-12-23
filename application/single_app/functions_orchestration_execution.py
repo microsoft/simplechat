@@ -1472,7 +1472,7 @@ class HarnessExecution:
             ):
                 raise HarnessExecutionError("result_not_ready")
         self.context = None
-        # Its end goes into the turn's ledger like any other attempt's (from 1.0.421). Before, a
+        # Its end goes into the turn's ledger like any other attempt's (from 1.0.376). Before, a
         # run closed at its time limit left "ended waiting" as the last thing the ledger said.
         self._turn_ledger = self._open_turn_ledger()
         return self._finish(
@@ -1941,7 +1941,7 @@ class HarnessExecution:
             return True
 
     def _cancel_awaited_calculations(self, job_ids):
-        """Stop the calculations a run still waited on when it ended (from 1.0.421).
+        """Stop the calculations a run still waited on when it ended (from 1.0.376).
 
         A calculation belongs to its attempt, so once the attempt has ended nothing reads it: a
         later attempt runs its own. One that finished meanwhile is left as it is. A stop that

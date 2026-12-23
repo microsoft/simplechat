@@ -2,8 +2,8 @@
 # test_orchestration_waits.py
 """
 Functional test for the one record of a wait, its looks, its end and who may continue a run.
-Version: 1.0.421
-Implemented in: 1.0.421
+Version: 1.0.376
+Implemented in: 1.0.376
 
 This test ensures that every wait has an owner, a next look time and an end; that the looks come
 after 5, 10 and 20 seconds and then every 30; that opening the same wait again never extends it;

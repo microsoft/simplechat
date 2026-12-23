@@ -287,7 +287,7 @@ def _sync_person_wait_alert(workflow, run_id, existing, body, control):
 
     Keyed by the run and its gate, so projecting the same wait again raises nothing new. Covers
     approvals, output reviews, pauses, sign-ins and the decision after a failed task, and not a
-    wait on the run's own work, which the person can do nothing about (from 1.0.421). Never raises.
+    wait on the run's own work, which the person can do nothing about (from 1.0.376). Never raises.
     """
     try:
         user_id = body.get("user_id")
@@ -318,7 +318,7 @@ def _sync_person_wait_alert(workflow, run_id, existing, body, control):
 
 
 def runtime_not_before(control, now):
-    """When the worker next has something to do for this run, or None when it has now (from 1.0.421).
+    """When the worker next has something to do for this run, or None when it has now (from 1.0.376).
 
     A run waiting on its own work is due at its next look. One waiting on its person is looked at
     slowly, and at its deadline: the person's decision may be saved while this record of it was

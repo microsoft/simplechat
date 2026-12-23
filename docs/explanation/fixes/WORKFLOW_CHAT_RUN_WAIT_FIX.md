@@ -1,6 +1,6 @@
 # Workflow Waits on Its Own Work Fix
 
-**Version:** 1.0.421
+**Version:** 1.0.376
 
 ## Issue
 
