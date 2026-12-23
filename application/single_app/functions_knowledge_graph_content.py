@@ -2,8 +2,12 @@
 """What a workspace's knowledge graph holds beside its documents, and who may see it.
 
 A content source is a conversation, a memory, a generated file, a prompt or an agent. One rule
-is fixed: a source enters a graph only when everyone who can open that graph can already see the
-source. ``list_content_sources`` applies it and is the only place that does.
+is fixed: nobody gets anything out of a graph that comes from a source they cannot open.
+
+- ``list_content_sources`` decides which graph a source belongs to, from the stored records.
+- ``list_viewable_sources`` decides, for the sources marked ``per_viewer``, whether one person can
+  open them now. It asks the application's own conversation access check.
+
 ``list_included_sources`` then leaves out what an administrator, the owner or a person removed.
 The version build and every reader ask again, so an item that is deleted, removed or leaves the
 audience disappears from answers at once, and from the next version.
@@ -13,21 +17,24 @@ Who sees what, from the stored records:
 - ``conversations`` holds one person's conversations. Only their owner can open one, whatever
   ``chat_type`` and ``context`` say: those record which workspaces it searched. It enters the
   owner's personal graph and no other.
-- ``collaboration_conversations`` holds shared conversations. One whose visibility is
-  ``group_membership`` is open to every member of its group and enters the group's graph. Any
-  other shared conversation is open to invited people only and enters no graph.
+- ``collaboration_conversations`` holds shared conversations. One of a group enters the group's
+  graph, whether every member or only invited people can open it, and is ``per_viewer``. Even one
+  that is open to all can be narrowed later, so its text is never written as everyone's. A shared
+  conversation between people outside a group enters no graph.
 - No conversation is open to a whole public workspace.
 - ``agent_facts`` holds memories. A person's own enter that person's graph. Those saved for a
   group enter no graph.
 - A generated file is opened through its conversation, so it goes where its conversation goes.
 - A prompt or an agent belongs to one workspace, whose members can all read it.
 
-Every node and edge made from a source names it in ``source_document_ids``, so a rule that
-decides per reader can be applied where sources are read, without another build.
+Every node and edge made from a source names it in ``source_document_ids``, which is what the
+reads filter on. How the text of a ``per_viewer`` source is kept apart from the rest is in
+``functions_knowledge_graph_viewer.py``.
 """
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
@@ -45,7 +52,7 @@ from config import (
     cosmos_user_prompts_container,
 )
 from functions_collaboration_participation import (
-    get_collaboration_visibility_mode,
+    assert_user_can_view_collaboration_conversation,
     is_collaboration_conversation,
     is_collaboration_source_conversation,
     is_group_collaboration_conversation,
@@ -79,7 +86,8 @@ MAX_NAME_CHARS = 120
 MAX_UNIT_CHARS = 8000
 QUERY_BATCH = 200
 
-VISIBLE_TO_THE_GROUP = "group_membership"
+# Each check is a few point reads, so a group's conversations are checked side by side.
+ACCESS_CHECKS_AT_ONCE = 8
 APPROVAL_APPROVED = "approved"
 FILE_PUBLISHED = "published"
 CONVERSATION_FIELDS = (
@@ -88,7 +96,7 @@ CONVERSATION_FIELDS = (
 )
 SHARED_CONVERSATION_FIELDS = (
     "id", "title", "updated_at", "chat_type", "conversation_kind", "status", "scope", "created_by_user_id",
-    "source_conversation_id",
+    "source_conversation_id", "participants", "created_at",
 )
 # A workflow's conversation holds its runs, and "group" is the hidden side of a shared one.
 CHAT_TYPES_LEFT_OUT = ("workflow", "group")
@@ -111,6 +119,12 @@ class ContentSource:
     attributes: dict = field(default_factory=dict)
     # What the text is read from: the stored record's place, never the text itself.
     record: dict = field(default_factory=dict)
+    # The shared conversation that decides who can open this, when not every viewer of the graph can.
+    access_record: dict | None = None
+
+    @property
+    def per_viewer(self):
+        return self.access_record is not None
 
     @property
     def source_id(self):
@@ -166,7 +180,7 @@ def _personal_conversations(user_id, item_id=None):
 
 
 def _group_conversations(group_id, item_id=None):
-    """The shared conversations every member of the group can open."""
+    """The group's shared conversations, whoever can open them."""
     return [
         record for record in _select(
             cosmos_collaboration_conversations_container, SHARED_CONVERSATION_FIELDS, "c.scope.group_id = @scope_id",
@@ -174,12 +188,11 @@ def _group_conversations(group_id, item_id=None):
         )
         if is_collaboration_conversation(record) and is_group_collaboration_conversation(record)
         and record.get("status") == "active" and (record.get("scope") or {}).get("group_id") == group_id
-        and get_collaboration_visibility_mode(record) == VISIBLE_TO_THE_GROUP
     ]
 
 
-def _conversations_in_audience(scope_type, scope_id, item_id=None):
-    """The conversations everyone who can open this graph can open. This decides for files too."""
+def _conversations_of_graph(scope_type, scope_id, item_id=None):
+    """The conversations that belong to this graph. This decides for generated files too."""
     if scope_type == "personal":
         return _personal_conversations(scope_id, item_id)
     if scope_type == "group":
@@ -189,13 +202,14 @@ def _conversations_in_audience(scope_type, scope_id, item_id=None):
 
 def _conversation_sources(scope_type, scope_id, item_id=None):
     sources = []
-    for record in _conversations_in_audience(scope_type, scope_id, item_id):
+    for record in _conversations_of_graph(scope_type, scope_id, item_id):
         updated_at = record.get("last_updated") or record.get("updated_at") or ""
         name = _name(record.get("title"), "Conversation")
         sources.append(ContentSource(
             SOURCE_CONVERSATION, record["id"], name, marker=_marker(updated_at, name), updated_at=str(updated_at),
             owner_id=record.get("user_id") or record.get("created_by_user_id"),
             attributes={"conversation_id": record["id"], "shared": scope_type == "group"}, record=record,
+            access_record=record if scope_type == "group" else None,
         ))
     return sources
 
@@ -226,7 +240,7 @@ def _file_is_open(metadata, scope_type):
 def _generated_file_sources(scope_type, scope_id, item_id=None):
     # A shared conversation keeps its files under its hidden source conversation.
     holders = {}
-    for conversation in _conversations_in_audience(scope_type, scope_id):
+    for conversation in _conversations_of_graph(scope_type, scope_id):
         holder = conversation["id"] if scope_type == "personal" else conversation.get("source_conversation_id")
         if holder:
             holders[holder] = conversation
@@ -255,7 +269,7 @@ def _generated_file_sources(scope_type, scope_id, item_id=None):
                 owner_id=conversation.get("user_id") or conversation.get("created_by_user_id"),
                 conversation_source_id=build_content_source_id(SOURCE_CONVERSATION, conversation["id"]),
                 attributes={"file_name": message.get("filename") or "", "conversation_id": conversation["id"]},
-                record=message,
+                record=message, access_record=conversation if scope_type == "group" else None,
             ))
     return sources
 
@@ -406,8 +420,32 @@ def get_included_source(scope_type, scope_id, source_id, settings=None):
     return get_content_source(scope_type, scope_id, source_id)
 
 
-def read_readable_content_sources(scope_type, scope_id, source_ids):
-    """Return those of a version's content sources that its readers can see now, by source id.
+def _can_open(user_id, conversation):
+    try:
+        assert_user_can_view_collaboration_conversation(user_id, conversation, read_only=True)
+    except (PermissionError, LookupError):
+        return False
+    return True
+
+
+def list_viewable_sources(user_id, sources):
+    """Return those of the sources this person can open now. Any other failed check is raised."""
+    conversations = {
+        source.access_record["id"]: source.access_record for source in sources.values() if source.per_viewer
+    }
+    if not conversations:
+        return dict(sources)
+    with ThreadPoolExecutor(max_workers=ACCESS_CHECKS_AT_ONCE) as pool:
+        answers = pool.map(lambda conversation: _can_open(user_id, conversation), conversations.values())
+        open_ids = {key for key, is_open in zip(conversations, answers, strict=True) if is_open}
+    return {
+        source_id: source for source_id, source in sources.items()
+        if not source.per_viewer or source.access_record["id"] in open_ids
+    }
+
+
+def read_readable_content_sources(user_id, scope_type, scope_id, source_ids):
+    """Return those of a version's content sources that this person can see now, by source id.
 
     The caller's access to the workspace must already be checked. Nothing is read for a version
     that holds documents only.
@@ -416,7 +454,7 @@ def read_readable_content_sources(scope_type, scope_id, source_ids):
     if not wanted:
         return {}
     current = list_included_sources(scope_type, scope_id, {split_source_id(source_id)[0] for source_id in wanted})
-    return {source_id: current[source_id] for source_id in wanted if source_id in current}
+    return list_viewable_sources(user_id, {key: current[key] for key in wanted if key in current})
 
 
 def is_private_conversation_of(user_id, conversation_id):
@@ -517,5 +555,6 @@ def read_answers_with_file(source):
 __all__ = [
     "ContentSource", "build_text_units", "cited_document_ids", "conversation_text_units", "get_content_source",
     "get_included_source", "is_private_conversation_of", "list_content_sources", "list_included_sources",
+    "list_viewable_sources",
     "read_answers_with_file", "read_conversation_messages", "read_readable_content_sources",
 ]

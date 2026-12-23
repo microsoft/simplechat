@@ -95,7 +95,8 @@ export interface KnowledgeGraphStatus {
     building_version: number | null;
     node_count: number;
     edge_count: number;
-    size_bytes: number;
+    /** Null where it is not given: a group's version can hold more than this caller may know of. */
+    size_bytes: number | null;
     updated_at: string | null;
     build: KnowledgeGraphBuild | null;
     /** Null while the graph is turned off. */
@@ -194,7 +195,7 @@ export interface KnowledgeGraphVersion {
     status: KnowledgeGraphVersionStatus;
     node_count: number;
     edge_count: number;
-    size_bytes: number;
+    size_bytes: number | null;
     excluded_document_ids: string[];
     started_at: string | null;
     published_at: string | null;
@@ -240,6 +241,10 @@ export interface KnowledgeGraphClient {
 
 function invalid(what: string): Error {
     return new Error(`The knowledge graph returned an invalid ${what}. Refresh and try again.`);
+}
+
+function isSize(value: unknown): value is number | null {
+    return value === null || isCount(value);
 }
 
 function isCount(value: unknown): value is number {
@@ -390,7 +395,7 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
     if (!isRecord(value) || typeof value.enabled !== 'boolean'
         || !(value.published_version === null || isVersionNumber(value.published_version))
         || !(value.building_version === null || isVersionNumber(value.building_version))
-        || !isCount(value.node_count) || !isCount(value.edge_count) || !isCount(value.size_bytes)
+        || !isCount(value.node_count) || !isCount(value.edge_count) || !isSize(value.size_bytes)
         || !(value.status === null || KNOWLEDGE_GRAPH_STATES.includes(value.status as KnowledgeGraphState))) {
         throw invalid('status');
     }
@@ -485,7 +490,7 @@ export function readKnowledgeGraphVersions(value: unknown): KnowledgeGraphVersio
     return value.items.map((item) => {
         if (!isRecord(item) || !isIdentifier(item.id) || !isVersionNumber(item.version)
             || !KNOWLEDGE_GRAPH_VERSION_STATUSES.some((status) => status === item.status)
-            || !isCount(item.node_count) || !isCount(item.edge_count) || !isCount(item.size_bytes)) {
+            || !isCount(item.node_count) || !isCount(item.edge_count) || !isSize(item.size_bytes)) {
             throw invalid('version list');
         }
         return {

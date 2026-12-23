@@ -82,9 +82,8 @@ def answer(roles, relationships=()):
     return classify
 
 
-@pytest.fixture
-def world(monkeypatch):
-    world = World(monkeypatch)
+def add_spreadsheets(world, monkeypatch):
+    """Give the installation ``upload_table`` and a model that knows the columns of the tables above."""
     world.stored, world.downloads = {}, []
 
     def blob_client(document, settings):
@@ -104,6 +103,11 @@ def world(monkeypatch):
     world.upload_table = upload_table
     world.model.classify = answer({**VENDOR_ROLES, **INVOICE_ROLES})
     return world
+
+
+@pytest.fixture
+def world(monkeypatch):
+    return add_spreadsheets(World(monkeypatch), monkeypatch)
 
 
 def locators(node, document_id=None):

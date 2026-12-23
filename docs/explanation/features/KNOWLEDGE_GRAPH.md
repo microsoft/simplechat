@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.415 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.416 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -111,6 +111,7 @@ Every node and edge carries `source_document_ids`, with at least one document. R
 
 - **Node ids** are `<node_kind>-<hash>` and stay the same from version to version while the thing they stand for does. An entity's comes from its type and normalized name, a document's from the document id, a tag's or classification's from its normalized name.
 - **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1. The links of the other sources are under [Conversations and other content](#conversations-and-other-content).
+- **Text of a group's conversations** is kept apart in `viewer_text` and `viewer_links`; see [Conversations and other content](#conversations-and-other-content). Whatever shows an element to a person passes it through `compose_for_viewer` first.
 - **Edge ends:** the names and entity types of an edge's two nodes, with an empty type for a node that is not an entity. Each of an edge's `source_document_ids` is on both of its nodes too.
 - **Entity `attributes`:** `merged_from` lists the `[type, normalized name]` pairs that became this node, when there is more than one. `merge_pending` is true when the model could not be asked whether the entity is the same as another.
 - **Document `attributes`:** `file_name`, `title`, `authors`, `keywords`, `publication_date` and `organization`, those that are set. The abstract is the node's description.
@@ -189,7 +190,7 @@ list_versions(scope_key)
 measure_graph_size_bytes(scope_key)           # stored elements of the published version
 measure_workspace_graph_storage(scope_key)    # everything Cosmos DB holds for the workspace's graph
 index_graph_entities(graph_key, documents)    # [{node_id, name, entity_type, description, embedding}]
-search_graph_entities(graph_key, *, search_text=None, vector=None, top=20)
+search_graph_entities(graph_key, *, search_text=None, vector=None, top=20, denied_document_ids=None)
 delete_graph_index_entries(graph_key, node_ids=None)         # delete_version calls it without node_ids
 ```
 
@@ -218,7 +219,7 @@ Rules callers can rely on:
 - `query_nodes` and `query_edges` return `{items, page, page_size, total}`, as the read API does. Nodes come by name, or most connected first with `sort="degree"`. Edges come heaviest first.
 - `get_neighborhood` returns `{center_node_id, nodes, edges, truncated}`, the center first. `center_node_id` is `None` when the node is not found. Its `depth` is at most 3 and its `limit` at most 1,000; the read API allows less.
 - `edge_kind` keeps one kind of edge: `EDGE_KIND_RELATIONSHIP` (`"relationship"`) for edges between two entities, `EDGE_KIND_LINK` (`"link"`) for edges that touch a document, tag or classification. It is part of the query, so totals, pages and `limit` count only what was asked for, and a neighborhood follows only those edges. `None`, the default, keeps both. Any other value raises `ValueError`. The two kinds are told apart by the ends' stored entity types, which are empty for a node that is not an entity.
-- With `denied_document_ids`, a read leaves out the nodes and edges that come only from those documents, and `total` counts what is left. Without it nothing is filtered. `search_graph_entities` never filters: check its results with `get_node`.
+- With `denied_document_ids`, a read leaves out the nodes and edges that come only from those documents, and `total` counts what is left. Without it nothing is filtered. This holds for `search_graph_entities` too.
 - `get_denied_document_ids` takes the documents the caller can read and returns the version's other documents. It raises when the version does not list its documents, so a missing list never opens anything.
 - `write_graph_elements` accepts a version that is `building` or `published`. It fills in `graph_key`, `scope_key`, `version` and the normalized names. It refuses a node or edge without source documents, a node without a name or a known `node_kind`, and an edge without its type, its ends and their names.
 - One element must fit in a Cosmos item. `write_graph_elements` raises `KnowledgeGraphItemTooLargeError` over 1.8 MB, before it writes anything. The version build decides which `source_refs` to keep.
@@ -567,28 +568,51 @@ microsoft/simplechat#2245, without its theme summaries, which are not built.
 | `functions_knowledge_graph_jobs.py` | The scan, the reading and the build |
 | `functions_knowledge_graph_queue.py` | What deletion code calls |
 
-**The access rule.** A source enters a graph only when everyone who can open that graph can already see the source. No setting changes this. `list_content_sources(scope_type, scope_id)` applies it and is the only place that does. The scan, the build and every reader call it again, so an item that is deleted or loses its audience is hidden at once and is gone from the next version.
+**The access rule.** Nobody gets anything out of a graph that comes from a source they cannot open. No setting changes this. Two functions apply it, and nothing else decides it:
 
-| Source | Decided from | Goes into |
-|---|---|---|
-| A person's own conversation | `conversations.user_id`. Only the owner can open it. `chat_type`, `context` and `group_id` record which workspaces it searched, not who sees it | The owner's personal graph, also when it searched group or public documents |
-| Shared conversation of a group that every member can open | `collaboration_conversations`: `scope.group_id`, and a visibility of `group_membership` | The group's graph |
-| Any other shared conversation, also one of a group with invited members only | The same record: `scope.visibility_mode`, `participants` | No graph |
-| Workflow conversations and the hidden records behind shared ones | `chat_type`, `conversation_kind`, `collaboration_conversation_id` | No graph |
-| Memory | `agent_facts.scope_type` and `scope_id` | A person's own: their personal graph. One saved for a group: no graph |
-| Generated file | Its conversation. A file that waits for approval, was refused or is not published is left out, and so is one already saved to a workspace, where it is a document | Where its conversation goes. A file whose access is checked for each person never enters a group graph, and a personal one only when its owner may open it |
-| Prompt | `prompts.user_id`, `group_prompts.group_id`, `public_prompts.public_id` | Its workspace's graph |
-| Agent | `personal_agents.user_id`, `group_agents.group_id`. Global agents belong to no workspace | Its workspace's graph |
+- `list_content_sources(scope_type, scope_id)` says which graph a source belongs to, from the stored records.
+- `list_viewable_sources(user_id, sources)` says which of a group's conversations and their files one person can open now. It calls the application's own check, `assert_user_can_view_collaboration_conversation`.
 
-**Group conversations today.** The app now creates every group conversation for invited members only. Only older ones, stored without a visibility, are open to the whole group. So today a group graph gets those older conversations, and new group conversations enter no graph. No conversation is open to a whole public workspace, so a public graph holds prompts beside its documents and nothing else.
+The scan and the build ask the first, and every read asks both again. An item that is deleted is hidden at once, and someone removed from a conversation or from the group loses it at once, without a new version.
 
-**Choosing what is included.** Every source is on once the graph is on. Three levels can leave something out, and none can let in what the access rule keeps out.
+| Source | Decided from | Goes into | Seen by |
+|---|---|---|---|
+| A person's own conversation | `conversations.user_id`. Only the owner can open it. `chat_type`, `context` and `group_id` record which workspaces it searched, not who sees it | The owner's personal graph, also when it searched group or public documents | The owner |
+| Shared conversation of a group, for every member or for invited members | `collaboration_conversations.scope.group_id` | The group's graph | Each member who can open the conversation |
+| Shared conversation between people, outside a group | The same record | No graph | |
+| Workflow conversations and the hidden records behind shared ones | `chat_type`, `conversation_kind`, `collaboration_conversation_id` | No graph | |
+| Memory | `agent_facts.scope_type` and `scope_id` | A person's own: their personal graph. One saved for a group: no graph | The person |
+| Generated file | Its conversation. A file that waits for approval, was refused or is not published is left out, and so is one already saved to a workspace, where it is a document | Where its conversation goes. A file whose access is checked for each person never enters a group graph, and a personal one only when its owner may open it | Whoever can open the conversation |
+| Prompt | `prompts.user_id`, `group_prompts.group_id`, `public_prompts.public_id` | Its workspace's graph | Everyone who can open the workspace |
+| Agent | `personal_agents.user_id`, `group_agents.group_id`. Global agents belong to no workspace | Its workspace's graph | Everyone who can open the workspace |
+
+No conversation belongs to a public workspace, so a public graph holds prompts beside its documents and nothing else.
+
+**What a member outside a conversation can tell.** Nothing from the graph, and this holds for the group's owner and admins too.
+
+- **Elements.** A node or edge is left out unless the caller can open one of its sources. A link that names two sources needs both. An edge is never returned without its two ends.
+- **Text.** What a group's conversation says is never written into the text every member reads. The build stores it apart on the element, by source, and `compose_for_viewer` adds the parts the caller can open:
+
+    ```
+    node, edge: viewer_text:  [{source_id, description, aliases (node) | weight (edge)}]
+    node:       viewer_links: [{source_ids, count}]     # edges seen only by someone who can open one of these
+    ```
+
+    `description`, `aliases`, `weight` and `degree` on the element itself come from the sources every member has.
+- **Names.** A node takes its name from a source every member has. Names that only conversations use become one node only when the same conversations use all of them. Otherwise they stay apart, because one node would show each reader a name from the others' conversation.
+- **Spreadsheets.** An identifier or alias that a spreadsheet gives also joins a name from a conversation, and only people who can open the conversation are told. `possible_same_as` never lists a name that only conversations use, except on that name's own node. `merged_from`, `merged_by_alias` and `merge_pending` are not returned to anyone. A name found only in spreadsheets is not put to the model because a conversation uses it too.
+- **Numbers.** Lists, totals, connection counts, type counts, `/status` and `/versions` are counted for the caller. `size_bytes` is `null` for a group, because it is that of the whole version. `excluded_document_ids` names only conversations the caller can open.
+- **Types.** A group's types are proposed from its documents only. When a conversation is read before any document, the group gets a fixed general list, so that a type cannot tell what a conversation is about.
+- **Search.** `search_graph_entities` checks its matches against the denied sources before it returns them. The index holds only the text every member has. A document search leaves out what comes from conversations alone for everyone, so its cached result is the same for each member.
+- **Activity.** The group's owner and admins can read its activity. Records of reading or removing a conversation give the kind of source and the tokens spent, not which conversation, and a version that holds conversations is recorded without its totals.
+
+**Choosing what is included.** Every source is on once the graph is on. Three levels can leave something out, and none can show anybody what they cannot open.
 
 | Level | Who | Where | Stored in |
 |---|---|---|---|
 | A kind of source, for a kind of workspace | Administrator | Admin Settings, Knowledge Graph, both interfaces | `knowledge_graph_<type>_include_<source>` |
 | A kind of source, for one workspace | Owner of the group or public workspace; a user for their own | Workspace **Settings**; **Preferences** > **Memory and data** | `knowledge_graph.include_<source>`; `knowledge_graph_include_<source>` |
-| One conversation, memory or generated file | The user for their own graph; in a group its owner, its admins, and whoever started the conversation | The graph's **Sources** tab | `source_exclusions` |
+| One conversation, memory or generated file | The user for their own graph; in a group its owner and admins, for the conversations they can open, and whoever started the conversation | The graph's **Sources** tab | `source_exclusions` |
 
 What is left out is hidden from answers and from the graph view at once, what was read from it is deleted, and the next version is built without it. Adding it back reads it again. Removing a conversation does not remove its generated files; they are on the list too. Every change is recorded: an owner's or person's as `knowledge_graph_settings_change`, an administrator's with `knowledge_graph_access_updated`.
 
@@ -619,7 +643,9 @@ A link is made only when both ends are in the graph. Something outside it, such 
 
 - An item removed in another way than those above, such as a prompt, is hidden at once but leaves the stored version at the next build.
 - When an owner loses access to what a generated file was made from, the file stays in their own graph until it is read again.
-- A merged entity keeps the name most of its sources use, which can be one from a conversation.
+- In a personal graph, a merged entity keeps the name most of its sources use, which can be one from a conversation. An answer in a shared conversation can show that name.
+- Each read of a group's graph checks every conversation the version holds, with about three point reads each and eight at a time. The cost for a group with hundreds of conversations is not measured.
+- A member who can open a conversation cannot find an entity by a name that only the conversation uses for it. The name shows on the entity itself.
 - Retained earlier versions keep what they held until later versions replace them, as for documents.
 
 ### Settings and enablement
@@ -938,6 +964,7 @@ Jobs, build and publish:
 Conversations and other content:
 
 - `functional_tests/test_knowledge_graph_content_sources.py`: every source from its record to the published version, attempts to get each one into a graph it does not belong in, an audience that shrinks after reading, the schedule, deletion, and which answers may use them.
+- `functional_tests/test_knowledge_graph_conversation_viewers.py`: a member in a conversation beside one outside it, one removed after publishing, and the group's owner, over every route, the index, a document search, every graph question and the activity records. An outsider's answers are compared with those of a graph that never held the conversation.
 - `functional_tests/test_knowledge_graph_source_controls.py`: the three levels of control through the real resolver and routes, who may change what, and that no control lets in what the audience cannot see.
 - `functional_tests/test_knowledge_graph_removal_hooks.py`: retention and memory deletion report what they deleted.
 

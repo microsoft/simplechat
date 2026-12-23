@@ -15,6 +15,11 @@ How entities become one node:
 A spreadsheet can hold thousands of names, so an entity found only in tables is never put to the
 model. It is one of the candidates an entity from a text is compared with, and an identifier or
 alias the table gives for it joins it to an entity of that exact name (``merge_aliases``).
+
+Sources that only some viewers of the graph can open (``per_viewer``) can add to a node but never
+decide what the others see: a node takes its name from a source everyone has, their text is kept
+apart (``functions_knowledge_graph_viewer.py``), and names that only such sources use become one
+node only when the same sources use all of them.
 """
 
 import hashlib
@@ -74,13 +79,22 @@ def _source_node_id(source_id):
     return _element_id(*split_source_id(source_id))
 
 
+def _add_text(texts, text):
+    used = sum(len(entry) + 1 for entry in texts)
+    if text and text not in texts and used + len(text) <= MAX_DESCRIPTION_CHARS:
+        texts.append(text)
+
+
 class _Evidence:
-    """What the documents say about one entity or relationship."""
+    """What the sources say about one entity or relationship.
+
+    ``separate`` holds the text of sources that only some viewers can open, by source id.
+    """
 
     def __init__(self):
-        self.descriptions, self.refs = [], {}
+        self.descriptions, self.refs, self.separate = [], {}, {}
 
-    def add(self, document_id, description, source_refs):
+    def add(self, document_id, description, source_refs, per_viewer=False):
         refs = self.refs.setdefault(document_id, [])
         for ref in source_refs:
             entry = {"document_id": document_id, "chunk_id": ref["chunk_id"], "page_number": ref.get("page_number")}
@@ -90,12 +104,7 @@ class _Evidence:
                 entry["locator"] = ref["locator"]
             if len(refs) < MAX_REFS_PER_DOCUMENT and entry not in refs:
                 refs.append(entry)
-        self.add_description(description)
-
-    def add_description(self, description):
-        used = sum(len(text) + 1 for text in self.descriptions)
-        if description and description not in self.descriptions and used + len(description) <= MAX_DESCRIPTION_CHARS:
-            self.descriptions.append(description)
+        _add_text(self.separate.setdefault(document_id, []) if per_viewer else self.descriptions, description)
 
     def absorb(self, other):
         for document_id, refs in other.refs.items():
@@ -103,11 +112,21 @@ class _Evidence:
             own.extend(ref for ref in refs if ref not in own)
             del own[MAX_REFS_PER_DOCUMENT:]
         for description in other.descriptions:
-            self.add_description(description)
+            _add_text(self.descriptions, description)
+        for source_id, texts in other.separate.items():
+            own = self.separate.setdefault(source_id, [])
+            for text in texts:
+                _add_text(own, text)
 
     @property
     def description(self):
+        """What the sources every viewer has say."""
         return "\n".join(self.descriptions)
+
+    @property
+    def is_shared(self):
+        """Whether a source every viewer has is among the sources."""
+        return len(self.refs) > len(self.separate)
 
     @property
     def document_ids(self):
@@ -135,7 +154,31 @@ class _Entity(_Evidence):
 class _Relationship(_Evidence):
     def __init__(self):
         super().__init__()
-        self.weight = 0
+        self.weight, self.separate_weights = 0, {}
+
+    def add_weight(self, source_id, weight, per_viewer):
+        if per_viewer:
+            self.separate_weights[source_id] = max(self.separate_weights.get(source_id, 0), weight)
+        else:
+            self.weight = max(self.weight, weight)
+
+    def absorb(self, other):
+        super().absorb(other)
+        self.weight = max(self.weight, other.weight)
+        for source_id, weight in other.separate_weights.items():
+            self.add_weight(source_id, weight, True)
+
+    @property
+    def shared_weight(self):
+        """The weight to store. With none that every viewer has, the lowest, which only orders lists."""
+        return self.weight if self.is_shared else min(self.separate_weights.values(), default=0)
+
+    @property
+    def viewer_text(self):
+        return [
+            {"source_id": source_id, "description": "\n".join(texts), "weight": self.separate_weights.get(source_id, 0)}
+            for source_id, texts in self.separate.items()
+        ]
 
 
 class GraphDraft:
@@ -150,6 +193,7 @@ class GraphDraft:
         self._alias_merged, self._ambiguous = set(), {}
         self._tables, self._column_values = [], {}
         self.settled, self.merge_pending = set(), set()
+        self._per_viewer = set()
         # Entities read from structure. What they are is known exactly, so no model is asked.
         self.structural = set()
 
@@ -165,6 +209,8 @@ class GraphDraft:
     def add_source(self, source, extraction=None, cited_ids=()):
         """Add a content source, with what the model read from it and the documents it cites."""
         self.sources.append((source, list(cited_ids or ())))
+        if source.per_viewer:
+            self._per_viewer.add(source.source_id)
         if extraction is not None:
             self._add_extraction(source.source_id, extraction)
 
@@ -173,7 +219,7 @@ class GraphDraft:
         def complete(source_refs):
             return located.complete(source_refs) if located else source_refs
 
-        keys = {}
+        keys, per_viewer = {}, document_id in self._per_viewer
         for item in extraction["entities"]:
             key = (item["type"], item.get("identity") or _normalize_name(item["name"]))
             if item.get("structural"):
@@ -184,10 +230,12 @@ class GraphDraft:
                 entity = self.entities[key] = _Entity(item["name"], item["type"])
                 self._parent[key], self._group_size[key] = key, 1
             entity.mentions += 1
-            entity.in_text = entity.in_text or located is None
+            # Whether the model is asked about it can change what everyone sees, so a conversation
+            # only some can open does not decide that for a name everyone has.
+            entity.in_text = entity.in_text or (located is None and not per_viewer)
             for alias in item.get("aliases") or []:
                 entity.aliases.setdefault(_normalize_name(alias), alias)
-            entity.add(document_id, item["description"], complete(item["source_refs"]))
+            entity.add(document_id, item["description"], complete(item["source_refs"]), per_viewer)
             for locator in (ref["locator"] for ref in item["source_refs"] if ref.get("locator")):
                 self._column_values.setdefault(
                     (document_id, locator["table_key"], locator["column"]), Counter(),
@@ -196,8 +244,8 @@ class GraphDraft:
             source, target = keys.get(item["source_local_id"]), keys.get(item["target_local_id"])
             if source and target:
                 relationship = self.relationships.setdefault((source, target, item["type"]), _Relationship())
-                relationship.weight = max(relationship.weight, item["weight"])
-                relationship.add(document_id, item["description"], complete(item["source_refs"]))
+                relationship.add_weight(document_id, item["weight"], per_viewer)
+                relationship.add(document_id, item["description"], complete(item["source_refs"]), per_viewer)
 
     def carry_forward(self, previous_nodes):
         """Keep what the version before already decided."""
@@ -255,7 +303,8 @@ class GraphDraft:
                     self._ambiguous.setdefault(key, set()).add(named)
 
     def _needs_no_question(self, key):
-        return key in self.settled or key in self._alias_merged or not self.entities[key].in_text
+        entity = self.entities[key]
+        return key in self.settled or key in self._alias_merged or (entity.is_shared and not entity.in_text)
 
     def ordered_keys(self):
         """Entities that need no question, then the new ones. A new one is only compared with those
@@ -269,10 +318,11 @@ class GraphDraft:
         return entity_embedding_text(entity.name, entity.type, entity.description)
 
     def _describe(self, key):
+        # The model decides from everything known. Only its answer is kept.
         entity = self.entities[key]
+        texts = [*entity.descriptions, *(text for texts in entity.separate.values() for text in texts)]
         return {
-            "name": entity.name, "type": entity.type,
-            "description": entity.description[:MERGE_DESCRIPTION_CHARS],
+            "name": entity.name, "type": entity.type, "description": "\n".join(texts)[:MERGE_DESCRIPTION_CHARS],
         }
 
     def _nearest(self, keys, matrix, row):
@@ -326,12 +376,8 @@ class GraphDraft:
     def build(self):
         """Return ``(nodes, edges, entity_keys)``; ``entity_keys`` maps an entity node's id to the
         entity whose name and embedding stand for it."""
-        groups = {}
-        for key in self.entities:
-            groups.setdefault(self._root(key), []).append(key)
-
         nodes, edges, node_ids, entity_keys = {}, {}, {}, {}
-        for members in groups.values():
+        for members in self._groups():
             node, chosen, evidence = self._entity_node(members)
             nodes[node["id"]] = node
             entity_keys[node["id"]] = chosen
@@ -348,19 +394,22 @@ class GraphDraft:
             if ends[0] == ends[1]:
                 continue  # The two ends turned out to be one thing.
             merged = combined.setdefault((*ends, relationship_type), _Relationship())
-            merged.weight = max(merged.weight, relationship.weight)
             merged.absorb(relationship)
         for (source, target, relationship_type), relationship in combined.items():
             self._add_edge(
-                edges, source, target, relationship_type, weight=relationship.weight,
+                edges, source, target, relationship_type, weight=relationship.shared_weight,
                 description=relationship.description, document_ids=relationship.document_ids,
-                refs=relationship.capped_refs(),
+                refs=relationship.capped_refs(), viewer_text=relationship.viewer_text,
             )
 
         for key, others in self._ambiguous.items():
-            candidates = {node_ids[other] for other in others} - {node_ids[key]}
+            node = nodes[node_ids[key]]
+            if not self.entities[key].is_shared and not self._per_viewer.issuperset(node["source_document_ids"]):
+                continue  # The name in question comes from a source that some viewers of this node cannot open.
+            # A name only such a source uses is not listed: the id of its node would tell of it.
+            candidates = {node_ids[other] for other in others if self.entities[other].is_shared} - {node["id"]}
             if candidates:
-                attributes = nodes[node_ids[key]]["attributes"]
+                attributes = node["attributes"]
                 attributes["possible_same_as"] = sorted(candidates.union(attributes.get("possible_same_as", ())))
 
         for document in self.documents:
@@ -372,18 +421,49 @@ class GraphDraft:
         for source, cited in self.sources:
             self._link_source(nodes, edges, source, cited)
 
+        links = {}
         for edge in edges.values():
+            viewers = self._viewer_sources(edge)
             for end in ("source", "target"):
                 node = nodes[edge[f"{end}_node_id"]]
-                node["degree"] += 1
+                if viewers:
+                    counts = links.setdefault(node["id"], {})
+                    counts[viewers] = counts.get(viewers, 0) + 1
+                else:
+                    node["degree"] += 1
                 # A published version never changes, so its edges can carry their ends' names.
                 edge[f"{end}_node_name"], edge[f"{end}_entity_type"] = node["name"], node["entity_type"] or ""
+        for node_id, counts in links.items():
+            nodes[node_id]["viewer_links"] = [
+                {"source_ids": list(source_ids), "count": count} for source_ids, count in counts.items()
+            ]
         return list(nodes.values()), list(edges.values()), entity_keys
 
+    def _groups(self):
+        """The entities that become one node each, as lists of keys."""
+        groups = {}
+        for key in self.entities:
+            groups.setdefault(self._root(key), []).append(key)
+        for members in groups.values():
+            sources = {frozenset(self.entities[key].refs) for key in members}
+            if len(sources) == 1 or any(self.entities[key].is_shared for key in members):
+                yield members
+            else:
+                # Every name here comes from a source some viewers cannot open, and not from the
+                # same ones. As one node it would show a viewer a name from the others.
+                yield from ([key] for key in members)
+
+    def _viewer_sources(self, edge):
+        """The sources of which a viewer must be able to open one to see this edge; empty when all can."""
+        source_ids = edge.get("required_source_ids") or edge["source_document_ids"]
+        separate = tuple(sorted(self._per_viewer.intersection(source_ids)))
+        return separate if edge.get("required_source_ids") or len(separate) == len(source_ids) else ()
+
     def _entity_node(self, members):
-        preferred = [key for key in members if key in self._preferred]
+        shared = [key for key in members if self.entities[key].is_shared]
+        preferred = [key for key in shared or members if key in self._preferred]
         # The name the version before used, else the one the documents use most.
-        chosen = max(preferred or members, key=lambda key: self.entities[key].mentions)
+        chosen = max(preferred or shared or members, key=lambda key: self.entities[key].mentions)
         entity, evidence = self.entities[chosen], _Evidence()
         for key in [chosen, *(key for key in members if key != chosen)]:
             evidence.absorb(self.entities[key])
@@ -400,9 +480,16 @@ class GraphDraft:
         node = _node(
             _element_id("entity", *chosen), "entity", entity.name, entity_type=entity.type,
             description=evidence.description, attributes=attributes,
-            aliases=self._aliases(members, entity),
+            aliases=self._aliases(shared, entity),
             document_ids=evidence.document_ids, refs=evidence.capped_refs(),
         )
+        if evidence.separate:
+            known = {entity.name, *node["aliases"]}
+            node["viewer_text"] = [{
+                "source_id": source_id, "description": "\n".join(texts), "aliases": sorted({
+                    self.entities[key].name for key in members if source_id in self.entities[key].refs
+                } - known),
+            } for source_id, texts in evidence.separate.items()]
         return node, chosen, evidence
 
     def _aliases(self, members, entity):
@@ -563,7 +650,7 @@ class GraphDraft:
     @staticmethod
     def _add_edge(
         edges, source, target, relationship_type, *, weight, document_ids, refs, description="", required_ids=(),
-        attributes=None,
+        attributes=None, viewer_text=(),
     ):
         # Two columns can be related in more than one way.
         declared = [attributes["relationship_type"]] if attributes and "relationship_type" in attributes else []
@@ -573,6 +660,7 @@ class GraphDraft:
             "relationship_type": relationship_type, "description": description, "weight": weight,
             "source_document_ids": document_ids, "source_refs": refs, "attributes": attributes or {},
             **({"required_source_ids": list(required_ids)} if required_ids else {}),
+            **({"viewer_text": list(viewer_text)} if viewer_text else {}),
         }
 
 

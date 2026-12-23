@@ -36,6 +36,7 @@ from functions_knowledge_graph_store import (
     get_node,
     get_published_graph_key,
     is_document_source,
+    list_version_source_ids,
     query_edges,
     search_graph_entities,
 )
@@ -148,8 +149,13 @@ def collect_graph_references(query, query_vector, graph_key):
     Returns ``(references, contexts, entity_count)``: chunk references best first, and for
     each one the entities and relationships that cite it.
     """
+    # Only a document's passage can join a search, so what comes from conversations and the like
+    # alone is left out for everyone. That keeps one result for all, which the search cache needs,
+    # and nothing found or counted here depends on a conversation some of them cannot open.
+    content = [key for key in list_version_source_ids(graph_key) if not is_document_source(key)]
+    denied = {'denied_document_ids': content} if content else {}
     matches = search_graph_entities(
-        graph_key, search_text=query, vector=query_vector, top=SEARCH_MATCHED_ENTITIES,
+        graph_key, search_text=query, vector=query_vector, top=SEARCH_MATCHED_ENTITIES, **denied,
     )
     references, contexts, relationship_references = {}, {}, {}
 
@@ -162,7 +168,7 @@ def collect_graph_references(query, query_vector, graph_key):
 
     entity_count = 0
     for match in matches:
-        entity = get_node(graph_key, match['node_id'])
+        entity = get_node(graph_key, match['node_id'], **denied)
         if entity is None:
             continue
         entity_count += 1
@@ -171,7 +177,7 @@ def collect_graph_references(query, query_vector, graph_key):
         # its references already do.
         for edge in query_edges(
             graph_key, node_id=entity['id'], edge_kind=EDGE_KIND_RELATIONSHIP,
-            page_size=SEARCH_RELATIONSHIPS_PER_ENTITY,
+            page_size=SEARCH_RELATIONSHIPS_PER_ENTITY, **denied,
         )['items']:
             cite(edge, SEARCH_REFERENCES_PER_RELATIONSHIP, 'relationships', {
                 'source': edge['source_node_name'],

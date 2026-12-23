@@ -81,7 +81,7 @@ class FakeGraph:
         self.keys_read.append(graph_key)
         assert graph_key == self.key, 'Only the published version may be read.'
 
-    def search_graph_entities(self, graph_key, *, search_text=None, vector=None, top=20):
+    def search_graph_entities(self, graph_key, *, search_text=None, vector=None, top=20, denied_document_ids=None):
         self._read(graph_key)
         return [{'node_id': item} for item in self.matches[:top]]
 

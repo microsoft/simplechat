@@ -62,7 +62,7 @@ export function SourcesTab({ client, status }: { client: KnowledgeGraphClient; s
                     ))}
                 </ul>
                 <p className="text-xs text-text-3">
-                    New and changed items are read about once an hour. Removing one hides it from answers at once, and the next version leaves it out.
+                    Only items you can open are listed. New and changed ones are read about once an hour. Removing one hides it from answers at once, and the next version leaves it out.
                 </p>
             </GlassPanel>
             {types.length ? (

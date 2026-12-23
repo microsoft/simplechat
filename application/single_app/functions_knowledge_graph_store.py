@@ -95,6 +95,7 @@ MAX_NEIGHBORHOOD_NODES = 1000
 NEIGHBORHOOD_EDGES_PER_NODE = 5
 QUERY_ID_BATCH = 200
 SEARCH_BATCH_DOCUMENTS = 200
+DENIED_SEARCH_FACTOR = 5
 MAX_WRITE_ATTEMPTS = 8
 
 GRAPH_SEARCH_CLIENT = 'search_client_graph'
@@ -1070,8 +1071,21 @@ def index_graph_entities(graph_key, documents):
     return len(entries)
 
 
-def search_graph_entities(graph_key, *, search_text=None, vector=None, top=20):
-    """Return the entities of one version that match the text, the vector, or both."""
+def search_graph_entities(graph_key, *, search_text=None, vector=None, top=20, denied_document_ids=None):
+    """Return the entities of one version that match the text, the vector, or both.
+
+    The index does not know an entity's sources, so with ``denied_document_ids`` the matches are
+    checked against the stored nodes, and more are asked for than ``top`` to have enough left.
+    """
+    if denied_document_ids and graph_key:
+        wanted = min(MAX_PAGE_SIZE, max(1, int(top)))
+        found = search_graph_entities(
+            graph_key, search_text=search_text, vector=vector, top=wanted * DENIED_SEARCH_FACTOR,
+        )
+        readable = _nodes_by_id(
+            graph_key, [row['node_id'] for row in found], denied_document_ids, select='c.id, c.degree',
+        )
+        return [row for row in found if row['node_id'] in readable][:wanted]
     if not graph_key or (not search_text and vector is None):
         return []
     scope_key, version = _parse_graph_key(graph_key)

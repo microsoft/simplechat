@@ -167,9 +167,10 @@ def test_one_conversation_is_removed_and_added_back(world):
     assert change(world, "conversation:c1", True).get_json() == {"id": "conversation:c1", "removed": False}
     world.run()
     assert {"Ada", "Chat c1"} <= names(world)
+    named = {"source_type": "conversation", "source_id": "conversation:c1"}
     assert [entry[3:] for entry in world.changes] == [
-        ({"source_id": "conversation:c1", "included": True}, {"source_id": "conversation:c1", "included": False}),
-        ({"source_id": "conversation:c1", "included": False}, {"source_id": "conversation:c1", "included": True}),
+        ({**named, "included": True}, {**named, "included": False}),
+        ({**named, "included": False}, {**named, "included": True}),
     ]
     change(world, "conversation:c1", True)
     assert len(world.changes) == 2, "Asking again changes nothing and logs nothing."
@@ -215,6 +216,7 @@ def test_only_a_manager_or_whoever_started_it_changes_a_group_conversation(world
     world.converse_in_group("g1", "Hello", ADA, created_by_user_id="starter")
     world.scan()
     scope, world.role = f"group/{GROUP}", "User"
+    world.join_group("somebody", "starter")
     world.caller = "somebody"
     assert change(world, "conversation:g1", False, scope).status_code == 403
     listed = world.client.get(f"/api/knowledge-graph/{scope}/sources").get_json()["items"]
@@ -230,18 +232,18 @@ def test_only_a_manager_or_whoever_started_it_changes_a_group_conversation(world
 def test_adding_back_never_lets_in_what_the_audience_cannot_see(world):
     """The answer for something outside the audience is that of something that does not exist."""
     world.converse("mine", "Private", "Secret | Person | Private", group_id=GROUP)
-    world.converse_in_group("invited", "Between us", "Secret | Person | Private", visibility_mode="invited_members")
+    world.converse_in_group("other", "Elsewhere", "Secret | Person | Private", group_id="g-2")
     world.records["agent_facts"].add(id="f1", scope_type="user", scope_id=USER, value="Secret", memory_type="fact")
     world.records["group_prompts"].add(id="p1", group_id=GROUP, type="group_prompt", name="Ours")
     scope = f"group/{GROUP}"
     for source_id in (
-        "conversation:mine", "conversation:invited", "memory:f1", "conversation:none", "prompt:p1", "d1", "planet:x",
+        "conversation:mine", "conversation:other", "memory:f1", "conversation:none", "prompt:p1", "d1", "planet:x",
     ):
         for included in (True, False):
             assert change(world, source_id, included, scope).status_code == 404, source_id
     world.scan()
     assert names(world, SCOPE) == {"Ours", "Finance team"} and world.changes == []
-    assert change(world, "conversation:invited", True).status_code == 404
+    assert change(world, "conversation:other", True).status_code == 404
 
 
 def test_a_malformed_change_and_a_graph_that_is_off_are_refused(world):

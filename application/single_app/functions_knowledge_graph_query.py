@@ -14,7 +14,8 @@ could not be answered is a typed finding, not an error and not an empty list on 
 Conversations, memories, generated files, prompts and agents have no chunk. What comes from them
 is answered only in a conversation nobody else reads (``private_conversation_id``) and only by a
 question that is not limited to chosen documents or tags. Everywhere else it is left out, with
-descriptions that may have been written from it.
+descriptions that may have been written from it. A group's conversations are also checked for the
+caller, and each element is written from the sources this answer may use.
 """
 
 import logging
@@ -41,6 +42,7 @@ from functions_knowledge_graph_store import (
     query_nodes,
     search_graph_entities,
 )
+from functions_knowledge_graph_viewer import compose_for_viewer, separate_source_ids
 from functions_search import open_workspace_chunk_reader
 from functions_settings import get_settings
 
@@ -166,12 +168,16 @@ class _ScopeQuery:
             for key in element.get('source_document_ids') or [] if key in self.sources
         ]
 
-    def written_text(self, element):
-        """An element's description and other names, unless a source this answer may not use had a part in them."""
-        hidden = any(
-            not is_document_source(key) and key not in self.sources for key in element.get('source_document_ids') or []
-        )
-        return ('', []) if hidden else (element.get('description'), list(element.get('aliases') or []))
+    def written(self, element):
+        """The element as this answer may give it: its text comes only from sources the answer may use."""
+        shown = compose_for_viewer(element, self.sources.__contains__)
+        # A personal graph's text is one, so a source the answer may not use can have a part in it.
+        if any(
+            not is_document_source(key) and key not in self.sources
+            for key in set(element.get('source_document_ids') or []) - separate_source_ids(element)
+        ):
+            shown.update(description='', aliases=[])
+        return shown
 
     # --- Naming an entity ---
 
@@ -201,7 +207,9 @@ class _ScopeQuery:
         embedded = generate_embedding(text, purpose='query', profile=profile)
         vector = embedded[0] if isinstance(embedded, tuple) else embedded
         try:
-            matches = search_graph_entities(self.graph_key, search_text=text, vector=vector, top=limit)
+            matches = search_graph_entities(
+                self.graph_key, search_text=text, vector=vector, top=limit, denied_document_ids=self.denied,
+            )
         except ResourceNotFoundError:
             # The version was published before an administrator created the entity index.
             self.finding(FINDING_INDEX_MISSING, value=text)
@@ -399,22 +407,23 @@ def _table_locations(node, rows):
 
 
 def _entity(query, node, rows):
-    description, aliases = query.written_text(node)
+    shown = query.written(node)
     return {
         'id': node['id'], **query.scope, 'name': node.get('name'), 'kind': node.get('node_kind'),
-        'type': node.get('entity_type'), 'description': description,
-        'aliases': aliases, 'connection_count': node.get('degree'),
+        'type': node.get('entity_type'), 'description': shown.get('description'),
+        'aliases': list(shown.get('aliases') or []), 'connection_count': shown.get('degree'),
         'documents': _documents(rows), 'sources': query.named_sources(node),
         'table_locations': _table_locations(node, rows),
     }
 
 
 def _relationship(query, edge, names, rows):
+    shown = query.written(edge)
     return {
         'id': edge['id'], **query.scope, 'type': edge.get('relationship_type'),
         'source_id': edge['source_node_id'], 'source': names.get(edge['source_node_id']),
         'target_id': edge['target_node_id'], 'target': names.get(edge['target_node_id']),
-        'description': query.written_text(edge)[0], 'weight': edge.get('weight'),
+        'description': shown.get('description'), 'weight': shown.get('weight'),
         'documents': _documents(rows), 'sources': query.named_sources(edge),
     }
 
@@ -443,7 +452,7 @@ def _usable_sources(user_id, scope_type, scope_id, graph_key, whole_workspace, p
     source_ids = [key for key in list_version_source_ids(graph_key) if not is_document_source(key)]
     if not source_ids or not whole_workspace or not is_private_conversation_of(user_id, private_conversation_id):
         return {}
-    return read_readable_content_sources(scope_type, scope_id, source_ids)
+    return read_readable_content_sources(user_id, scope_type, scope_id, source_ids)
 
 
 def run_graph_query(

@@ -6197,7 +6197,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "0d8b75ae6b29629654168a41347466d9129061bf7a54dcb44acef64ffa5e0911"
+        "imports_sha256": "aebc03547cf3fb26008a0fadcfc45b07db0479fa8a297a9b29a2b91815aaf63e"
       },
       "classification": "sdk-default",
       "contract": "Point reads return the installed SDK's CosmosDict. patch_item accepts only set operations on graph_* paths, at most ten as Cosmos does, and query_items answers only the owner query.",
@@ -6213,7 +6213,7 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "0d8b75ae6b29629654168a41347466d9129061bf7a54dcb44acef64ffa5e0911"
+        "imports_sha256": "aebc03547cf3fb26008a0fadcfc45b07db0479fa8a297a9b29a2b91815aaf63e"
       },
       "classification": "sdk-default",
       "contract": "Point reads return the installed SDK's CosmosDict and query rows are plain copies. A query must name its partition or say that it has none, and only the conditions the content module uses are evaluated.",
@@ -19021,12 +19021,12 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4755b167ede470868ede5098622ba99d2ab1f832473f41e7a7945b838b73ce66"
+        "module_sha256": "333670ca9904d4c8501b8808824c9d20ac659e4058b95dba7eb16b709bd55c82"
       },
       "classification": "sdk-compatible",
       "contract": "A parameterized query for named fields. The plain rows are read with .get by the source listers and never written back; a projection of one nested field is a plain dictionary. An SDK error propagates, so a failed read is never an empty audience.",
       "tests": [
-        "functional_tests/test_knowledge_graph_content_sources.py::test_a_group_conversation_enters_only_when_the_whole_group_can_open_it",
+        "functional_tests/test_knowledge_graph_content_sources.py::test_only_the_groups_own_conversations_enter_its_graph",
         "functional_tests/test_knowledge_graph_content_sources.py::test_memories_stay_personal",
         "functional_tests/test_knowledge_graph_content_sources.py::test_prompts_and_agents_stay_in_their_workspace"
       ],
@@ -19044,7 +19044,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "4755b167ede470868ede5098622ba99d2ab1f832473f41e7a7945b838b73ce66"
+        "module_sha256": "333670ca9904d4c8501b8808824c9d20ac659e4058b95dba7eb16b709bd55c82"
       },
       "classification": "sdk-compatible",
       "contract": "The point document goes only to conversation_is_private, which reads fields with .get and accepts the dict subclass. A missing conversation means not private; any other SDK error propagates.",
@@ -19066,7 +19066,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4755b167ede470868ede5098622ba99d2ab1f832473f41e7a7945b838b73ce66"
+        "module_sha256": "333670ca9904d4c8501b8808824c9d20ac659e4058b95dba7eb16b709bd55c82"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows of one conversation partition, filtered on their nested artifact cards with .get and used only for the document ids their citations name.",
@@ -19087,7 +19087,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "4755b167ede470868ede5098622ba99d2ab1f832473f41e7a7945b838b73ce66"
+        "module_sha256": "333670ca9904d4c8501b8808824c9d20ac659e4058b95dba7eb16b709bd55c82"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows of one conversation partition. _public_message checks each as a Mapping and copies out text; nothing is written back.",
@@ -19109,7 +19109,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "eb1d1ebb40aa2282706058aa841ae4c1ee45e7d8e9f36cc40f4ebe0fd9ed0d20"
+        "module_sha256": "78070e52b163c31c4818a09cd692548a77b0b368b4b5ed85c021b06d86f39c83"
       },
       "classification": "sdk-compatible",
       "contract": "A parameterized query on the scope's owner field; the field name comes from a fixed map. Rows are plain dictionaries, read only, and kept only when this scope owns them.",
@@ -19131,7 +19131,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "eb1d1ebb40aa2282706058aa841ae4c1ee45e7d8e9f36cc40f4ebe0fd9ed0d20"
+        "module_sha256": "78070e52b163c31c4818a09cd692548a77b0b368b4b5ed85c021b06d86f39c83"
       },
       "classification": "sdk-compatible",
       "contract": "Returns the point document, whose fields callers read as a mapping and never write back. A missing document becomes None; every other SDK error propagates and the job is retried.",
@@ -19153,7 +19153,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "eb1d1ebb40aa2282706058aa841ae4c1ee45e7d8e9f36cc40f4ebe0fd9ed0d20"
+        "module_sha256": "78070e52b163c31c4818a09cd692548a77b0b368b4b5ed85c021b06d86f39c83"
       },
       "classification": "sdk-compatible",
       "contract": "Three constant queries that project ids. The values are used as scope ids only, and each is checked against the administrator's settings before it is queued.",
@@ -19192,7 +19192,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0d2d78bfaf34bd0438934971313cb24e01d3bb7ebe3ce29d8b1c31c2af10e0ea"
+        "module_sha256": "ec4b08c743e7965ddb6e8730c5c919e82b34e992a234d9fce6393de8ad43fd7c"
       },
       "classification": "sdk-compatible",
       "contract": "One parameterized query over a workspace's document records that selects only the fields deciding access, plus the file name and title. The rows are plain dictionaries that are read with .get, never changed or written back; only the id, file name and title are copied out. Any SDK error propagates, so a failed read is never an empty list of readable documents.",
@@ -19214,7 +19214,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "Queries are parameterized and pinned to one partition key. Rows are plain dictionaries; every caller that returns an item passes it through _clean, which copies it and drops the Cosmos system fields, and scalar projections return ids or a count.",
@@ -19236,7 +19236,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "normalized-strict",
       "contract": "The point response is normalized with normalize_cosmos_document and keeps _etag for the conditional write in _update_item. A missing item becomes None; every other SDK error propagates.",
@@ -19263,7 +19263,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "response-unused",
       "contract": "Batches of at most 100 operations and the item byte limit in one partition. The SDK raises CosmosBatchOperationError when a batch is refused, so the returned operation list is not read.",
@@ -19290,7 +19290,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "normalized-strict",
       "contract": "The current item is read with its _etag and replaced only if unchanged; a missing item is created. A 409 or 412 rereads and applies the change again. The returned document is normalized by _clean before it leaves the module.",
@@ -19312,7 +19312,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "One parameterized cross-partition COUNT whose single value is taken from the iterator, or 0 when it is empty. Only shown to administrators as progress.",
@@ -19333,7 +19333,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "The created item passes through _clean, which copies it and drops the Cosmos system fields. When the id exists, the stored ontology is read and returned.",
@@ -19354,7 +19354,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "normalized-strict",
       "contract": "The create reserves the version number: a 409 moves on to the next number. The returned document is normalized by _clean, and the workspace state is written afterwards through _update_item. Reviewed at 1.0.352: the new record also starts with an empty document_ids list; nothing else about the write changed.",
@@ -19376,7 +19376,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows hold id and source_id only and are grouped into partition-scoped deletes. An SDK error propagates to the caller, which logs it.",
@@ -19397,7 +19397,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "The one query across workspaces. It is parameterized and limited; each row passes through _clean and is only a hint, because claim_graph_job reads and conditionally writes the job again.",
@@ -19424,7 +19424,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "Two fixed cross-partition queries that select named fields, each consumed once. A version is returned only when its workspace's state names it as published, so a stale published mark is left out. The rows are a hint for queueing: the index job reads the version again.",
@@ -19446,7 +19446,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "e01b4bff164dceb1ffbb0f5bbed16882fd23e6c01d17fdaef2239b831a3b0a42"
+        "module_sha256": "90924f45218fb8caa24dd1d52c2b04bbc8c89b34f8d70acfb3372873ea99e8aa"
       },
       "classification": "sdk-compatible",
       "contract": "Reads one graph_versions partition through _query and copies each row with _clean before it is measured, so Cosmos system fields are not counted. Its own query sums size_bytes over a workspace's extractions across partitions and returns one number, or nothing, which counts as 0.",
