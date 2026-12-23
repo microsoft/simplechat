@@ -1019,6 +1019,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
         record['task_completeness'] = deepcopy(result['task_completeness'])
+    if isinstance(result.get('held_result'), dict):
+        # The answer this step holds, as it was retained, for whoever ends the hold (from 1.0.426).
+        # Server-only: public_step_record does not name it.
+        record['held_result'] = deepcopy(result['held_result'])
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
@@ -2410,6 +2414,7 @@ def _execute_dependency_plan(
             context.pending_results.pop(step_id, None)
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
+            held_result = result.get('held_result')
             observation = result.get('observation')
             # A waited run that failed, was cancelled or was left running when the user stopped the
             # plan was started: its step keeps saying so, for the answer's facts and the reply's note.
@@ -2432,6 +2437,8 @@ def _execute_dependency_plan(
                 result['workflow_run'] = deepcopy(run_sidecar)
             if completeness:
                 result['task_completeness'] = completeness
+            if isinstance(held_result, dict):
+                result['held_result'] = held_result
             if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
                 # A step that failed on what it observed keeps the observation, so its step
                 # record carries it to the plan revision (from 1.0.58: a filter whose values

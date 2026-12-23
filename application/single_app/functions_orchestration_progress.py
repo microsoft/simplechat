@@ -75,6 +75,8 @@ GATHER_AGAIN_STEP_AFTER_ANSWER = 'step_after_answer'
 # The attempt delivers the answer an earlier attempt held, because the attempts after the hold
 # ended without one (from 1.0.223). It is the hold's end, so it holds nothing again.
 GATHER_AGAIN_HOLD_ENDED = 'hold_ended'
+# How an answer's report records that it was delivered and not held.
+GATHER_AGAIN_DELIVERED = 'delivered'
 
 # What follows the last attempt of a turn whose answer was held to gather again, when no later
 # attempt completed (from 1.0.223): an attempt that delivers the held answer from its saved check.
@@ -95,6 +97,26 @@ HOLD_ENDING_REASONS = frozenset({
 OUTCOME_CLOSED = 'closed'
 CLOSED_START_REFUSED = 'start_refused'
 CLOSED_NOT_FOLLOWED = 'next_attempt_unavailable'
+# A prepared attempt left to a later selection, which came to it past its start-by time, or once a
+# newer turn of the conversation had begun.
+CLOSED_START_LATE = 'start_late'
+CLOSED_NEWER_TURN = 'newer_turn'
+
+# How long the server may take to start an attempt it has prepared, or to prepare one it has decided
+# on. Readers count the turn as going on for that long, and an attempt left to a later selection is
+# not started after it (from 1.0.426).
+SERVER_START_WINDOW_SECONDS = 600
+
+
+def within_start_window(timestamp, now=None):
+    """Whether the server may still start what it prepared or decided at this moment."""
+    try:
+        moment = datetime.fromisoformat(str(timestamp))
+    except (TypeError, ValueError):
+        return False
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return 0 <= ((now or datetime.now(timezone.utc)) - moment).total_seconds() <= SERVER_START_WINDOW_SECONDS
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -304,6 +326,21 @@ def answer_held(record):
         and (step.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE
         for step in (record or {}).get('execution_steps') or []
     )
+
+
+def held_result(record):
+    """The step that holds this attempt's answer, and that answer as it was retained, or (None, None).
+
+    Kept on the step when the answer was held (from 1.0.426). An answer held before has none.
+    """
+    for step in (record or {}).get('execution_steps') or []:
+        if (
+            isinstance(step, dict) and step.get('status') == 'failed'
+            and (step.get('failure') or {}).get('code') == ANSWER_STATES_GAP_CODE
+            and isinstance(step.get('held_result'), dict)
+        ):
+            return step, step['held_result']
+    return None, None
 
 
 def round_limit(settings):

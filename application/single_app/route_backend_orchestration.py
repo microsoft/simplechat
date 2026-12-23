@@ -251,7 +251,7 @@ from functions_orchestration_progress import (
     OFFER_PATH_RETRY_REQUEST,
     OFFER_PATH_RUN_READ,
     log_automatic_continuation,
-    log_continuation_offer, one_turn_enabled, reactive_loop_enabled,
+    log_continuation_offer, one_turn_enabled, reactive_loop_enabled, within_start_window,
 )
 from functions_orchestration_turn_ledger import (
     open_turn_ledger, read_turn_ledger,
@@ -2023,29 +2023,13 @@ def _turn_continuation(record, decision, user_id, settings):
     return None
 
 
-# How long the server may take to start an attempt it has prepared, or to prepare one it has
-# decided on, before readers stop counting the turn as going on. It only bounds a worker
-# that died in between; the attempt itself is not stopped by it.
-_SERVER_START_GRACE_SECONDS = 600
-
-
-def _within_start_grace(timestamp):
-    try:
-        moment = datetime.fromisoformat(str(timestamp))
-    except (TypeError, ValueError):
-        return False
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
-    return 0 <= (datetime.now(timezone.utc) - moment).total_seconds() <= _SERVER_START_GRACE_SECONDS
-
-
 def _server_start_pending(record):
     """Whether this attempt was prepared by the server and is about to be started by it."""
     return (
         isinstance(record, dict) and record.get('server_continuation') is True
         and not record.get('started_at') and not record.get('completed_at')
         and not record.get('cancellation_requested_at')
-        and _within_start_grace(record.get('created_at'))
+        and within_start_window(record.get('created_at'))
     )
 
 
@@ -2077,7 +2061,7 @@ def _turn_in_progress(conversation_id, user_id, settings, turn_id):
             elif (
                 run.get('status') == PLAN_STATUS_FAILED and not run.get('latest_attempt_run_id')
                 and not run.get('server_continuation_ended_at')
-                and _within_start_grace(run.get('completed_at'))
+                and within_start_window(run.get('completed_at'))
                 and _automatic_continuation(run, recovery_projection(run), user_id, settings)[0] is not None
             ):
                 return 'attempt_decided'

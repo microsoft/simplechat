@@ -100,7 +100,9 @@ from functions_orchestration_result_runtime import (
 from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, ResultUnavailableError
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
 from functions_orchestration_final_attempt import deliver_on_final_attempt
-from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held, gap_not_held_reason
+from functions_orchestration_progress import (
+    ANSWER_STATES_GAP_CODE, answer_is_held, gap_not_held_reason, GATHER_AGAIN_DELIVERED,
+)
 from functions_orchestration_turn_ledger import ledger_of
 from functions_orchestration_schema import (
     STEP_STATUS_COMPLETED, STEP_STATUS_FAILED, STEP_STATUS_PARTIAL, access_failure, build_failure,
@@ -1036,8 +1038,8 @@ GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # The gather-again decision on an answer that states a gap, as its report records it beside the
 # requirements it met that way (from 1.0.96): held for another gather, or delivered with the
 # reason in ``gather_again_skipped``. The turn's ledger records the same outcome.
+# ``GATHER_AGAIN_DELIVERED`` is functions_orchestration_progress's.
 GATHER_AGAIN_HELD = 'held'
-GATHER_AGAIN_DELIVERED = 'delivered'
 
 
 def _gap_kinds(stated_gaps):
@@ -1809,7 +1811,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             reader.recheck()
 
     workflow_results_error = ()
-    completeness_report = None
+    completeness_report, held = None, None
     # Inputs an answer on a turn's last attempt did not use, by name (from 1.0.86).
     inputs_left_out = ()
     # True while the inputs are resolved and checked: a contract refusal then is about what the
@@ -2842,9 +2844,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 step, context, completeness_state, completeness_report, stated_gaps,
                 delivered_with_gaps=delivered_with_gaps, emit=emit,
             )
-            if held is not None:
-                return held
-            if delivered_with_gaps:
+            # A held answer is retained as well, exactly as it would be delivered (from 1.0.426).
+            # Whoever ends the hold without an attempt that can run publishes that result.
+            if delivered_with_gaps and held is None:
                 completeness_report['delivered_with_gaps'] = True
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
@@ -3002,7 +3004,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             limitations += ('calculation_unavailable',)
         if inputs_left_out:
             limitations += (CALCULATION_INPUTS_LEFT_OUT,)
-        if (completeness_report or {}).get('delivered_with_gaps') is True:
+        if (completeness_report or {}).get('delivered_with_gaps') is True or (held is not None and delivered_with_gaps):
             limitations += (ANSWER_CHECK_LIMITATION,)
         if len(limitations) > 32:
             # A result holds at most 32 limitations. Each input keeps its own in full.
@@ -3057,8 +3059,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             guard_token=guard_token,
             upstream=tuple(dict.fromkeys(reader.reference for reader in readers.values())),
             allow_partial_inputs=partial,
-            input_fingerprint=input_fingerprint,
+            # A held answer leaves no receipt: the step it belongs to did not complete.
+            input_fingerprint=None if held is not None else input_fingerprint,
         )
+        if held is not None:
+            held['held_result'] = {
+                'task_result': task.to_dict(), 'delivered_with_gaps': bool(delivered_with_gaps),
+                **({'charts_left_out': charts_left_out} if charts_left_out else {}),
+            }
+            return held
         result = build_step_result(
             status=STEP_STATUS_PARTIAL if partial else STEP_STATUS_COMPLETED,
             summary=(

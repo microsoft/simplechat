@@ -123,6 +123,12 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
                 {**row["payload"], "effect_certainty": "possible", "replay_safe": False},
             )
 
+    def unit_reviewed(self, key):
+        """Whether the running unit's start is the one a person's recovery decision allowed."""
+        self.check()
+        row = self.store.journal_read("unit", key)
+        return bool(row) and row["payload"].get("reviewed") is True
+
     def selectors(self, *, attempt=None):
         task_id = self.node.get("task_id") if self.node else None
         unit = self.unit(f"task:{task_id}") if task_id else {}
@@ -261,11 +267,13 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
                 consumed_inputs=inputs.get("consumed_inputs") or [],
                 reference_sources=inputs.get("references") or [],
             )
+        reviewed = False
         if unit and unit.get("state") in {"running", "failed"} and (
             not unit.get("replay_safe") or previous_attempt >= 3
         ):
             self._gate(key, digest, previous_attempt, "recovery",
                        "Review any external effects before retrying the interrupted task.", inputs)
+            reviewed = True
         if approval and approval.get("required") is True:
             self._gate(key, digest, attempt, "approval",
                        str(approval.get("message") or "Review this exact task attempt before execution.")[:1000], inputs)
@@ -276,6 +284,10 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
             # A try the runner asked for after this unit failed. A pass that resumes a wait, or a
             # unit a worker that is gone left running, is the same try (from 1.0.426).
             "try": int(unit.get("try") or 1) + (1 if unit.get("state") == "failed" else 0),
+            # A person's decision holds for the start it allowed, until that start fails.
+            **({"reviewed": True} if reviewed or (
+                unit.get("reviewed") is True and unit.get("state") != "failed"
+            ) else {}),
             **({"wait": unit["wait"]} if unit.get("wait") and unit.get("state") == "waiting_output" else {}),
         }
         if task_operation:

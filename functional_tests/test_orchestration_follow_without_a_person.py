@@ -7,7 +7,9 @@ Implemented in: 1.0.426
 
 This test ensures, through the real task runtime, scheduler tick and planner checks, that an answer
 held to gather again is never lost: a plan that needs approval does not hold it where nobody can
-approve, and it is delivered when the next attempt is refused or cannot be prepared. It ensures
+approve, and it is delivered when the next attempt is refused or cannot be prepared, and when the
+attempt that delivers it is refused, cannot be prepared or fails as well. It ensures that a prepared
+attempt is not started after its window or beside a newer turn, and leaves the person their retry. It ensures
 that an attempt is decided once whoever asks, that one the server closed is not followed, that a
 refused start ends a task at once, that the scheduler leaves a run's next attempt to a later
 selection, that a driver without what the next attempt needs records why, and that a task which may
@@ -71,11 +73,24 @@ def gathers(monkeypatch):
     return admit
 
 
+def plan_that_gathers(harness):  # noqa: F811
+    """The planner's decision to gather again, which is saved on the attempt before the answer is held."""
+    accepted = {"status": "accepted", "written_by": "planner", "plan": {"steps": []}, "plan_digest": "changed"}
+
+    def decide(run_id, conversation_id, user_id, *args, **facts):
+        harness.run_store.update_orchestration_run(
+            run_id, user_id, {"plan_revision": deepcopy(accepted)}, conversation_id=conversation_id,
+        )
+        return {"outcome": "gather", "gather_step_ids": ["look"]}
+
+    return decide
+
+
 @pytest.fixture
 def held(workflow_harness, follow, gathers, monkeypatch):  # noqa: F811
     """A task whose first attempt holds its answer to gather again, as WF-09's did."""
     gathers()
-    monkeypatch.setattr(follow, "_decide_gap", lambda *args, **facts: {"outcome": "gather", "gather_step_ids": ["look"]})
+    monkeypatch.setattr(follow, "_decide_gap", plan_that_gathers(workflow_harness))
     workflow_harness.claim_gaps = {GAP: "information_missing"}
     workflow_harness.replies = [plan_reply(), GAP]
     return workflow_harness
@@ -144,20 +159,115 @@ def test_the_held_answer_is_the_tasks_when_the_follower_cannot_prepare_an_attemp
             raise RuntimeError("storage") if fault == "storage" else recovery.RecoveryError("No.", code="not_retryable")
         return real(run_id, *args, **options)
 
-    accepted = {"status": "accepted", "written_by": "planner", "plan": {"steps": []}, "plan_digest": "changed"}
-
-    def decide(run_id, conversation_id, user_id, *args, **facts):
-        held.run_store.update_orchestration_run(
-            run_id, user_id, {"plan_revision": deepcopy(accepted)}, conversation_id=conversation_id,
-        )
-        return {"outcome": "gather", "gather_step_ids": ["look"]}
-
-    monkeypatch.setattr(follow, "_decide_gap", decide)
     monkeypatch.setattr(follow, "prepare_retry", prepare)
     result = run_task(held)
     first, delivery = attempts(held, FIRST)
     assert first["plan_revision"]["status"] == "not_accepted" and len(tried) == 2
     assert delivery["status"] == "completed" and result["reply"].startswith(GAP)
+
+
+def reply_of(harness, record):  # noqa: F811
+    return harness.messages.read_item(record["assistant_message_id"], partition_key=CONVERSATION)
+
+
+def published_unrun(harness, record):  # noqa: F811
+    """The attempt was never admitted, and the held answer is its saved reply."""
+    [answer] = [row for row in record["execution_steps"] if row["step_id"] == "prepare"]
+    assert (record["status"], record["outcome"], record["message_saved"]) == ("completed", "completed", True)
+    assert answer["task_completeness"]["gather_again"] == "delivered" and "held_result" not in answer
+    return reply_of(harness, record)
+
+
+@pytest.mark.parametrize("code", ["recovery_unavailable", "plan_changed", "capability_context_unavailable"])
+def test_the_held_answer_is_the_tasks_when_its_own_delivery_is_refused_too(held, follow, monkeypatch, code):  # noqa: F811
+    asked = refuse(follow, monkeypatch, code=code)
+    result = run_task(held)
+    first, refused, delivery = attempts(held, FIRST)
+    assert (refused["status"], refused["closed_for"], refused["started_at"]) == ("failed", "start_refused", None)
+    assert delivery["hold_delivery"] == {"held_run_id": first["id"]} and asked == [refused["id"], delivery["id"]]
+    message = published_unrun(held, delivery)
+    assert result["reply"].startswith(GAP) and result["orchestration_run_id"] == delivery["id"]
+    assert importlib.import_module("functions_orchestration_deliverables").HELD_ANSWER_NOTE in message["content"]
+    # The plan and the answer.
+    assert len(held.model_calls) == 2
+
+
+def test_the_held_answer_is_the_tasks_when_no_attempt_can_be_prepared(held, follow, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(follow, "prepare_retry", lambda *args, **options: (_ for _ in ()).throw(RuntimeError("storage")))
+    result = run_task(held)
+    [only] = attempts(held, FIRST)
+    published_unrun(held, only)
+    assert result["reply"].startswith(GAP) and result["orchestration_run_id"] == only["id"]
+
+
+@pytest.mark.parametrize("other_plan", [False, True])
+def test_the_held_answer_is_the_tasks_when_its_delivery_cannot_be_prepared(
+    held, follow, monkeypatch, other_plan,  # noqa: F811
+):
+    """It goes on the last attempt when that has the holder's plan, and otherwise on one saved as ended."""
+    recovery = importlib.import_module("functions_orchestration_recovery")
+    real = follow.prepare_held_answer
+
+    def prepare(*args, **options):
+        if options.get("ended_code") is None:
+            last = held.runs.read_item(attempts(held, FIRST)[-1]["id"], partition_key=CONVERSATION)
+            if other_plan:
+                last["plan"]["steps"][0]["arguments"]["instruction"] = "Look somewhere else."
+                held.runs.upsert_item(last)
+            raise recovery.RecoveryError("The saved steps changed.", code="recovery_unavailable")
+        return real(*args, **options)
+
+    monkeypatch.setattr(follow, "prepare_held_answer", prepare)
+    asked = refuse(follow, monkeypatch, times=1)
+    result = run_task(held)
+    line = attempts(held, FIRST)
+    published_unrun(held, line[-1])
+    assert len(line) == (3 if other_plan else 2) and bool(line[-1].get("hold_delivery")) is other_plan
+    assert result["reply"].startswith(GAP) and asked == [line[1]["id"]]
+
+
+def test_the_held_answer_is_the_tasks_when_its_delivery_starts_and_fails(held, follow, monkeypatch):  # noqa: F811
+    real, started = follow._start_next_attempt, []
+    refuse(follow, monkeypatch, times=1)
+
+    def start(child, *args):
+        if not child.get("hold_delivery"):
+            return real(child, *args)
+        started.append(child["id"])
+        held.run_store.update_orchestration_run(child["id"], "owner", {
+            "status": "failed", "outcome": "failed", "started_at": "2026-12-23T00:00:00+00:00",
+            "server_continuation": False, "closed_for": "run_timeout",
+            "failure": {"code": "run_timeout", "message": "It ran out of time."},
+        }, conversation_id=CONVERSATION)
+        return None
+
+    monkeypatch.setattr(follow, "_start_next_attempt", start)
+    result = run_task(held)
+    delivery = attempts(held, FIRST)[-1]
+    published_unrun(held, delivery)
+    assert started == [delivery["id"]] and result["reply"].startswith(GAP)
+
+
+def test_a_held_answer_the_person_may_no_longer_read_is_not_published(held, follow, monkeypatch):  # noqa: F811
+    results = importlib.import_module("functions_orchestration_results")
+    refuse(follow, monkeypatch)
+
+    def denied(*args, **options):
+        raise results.ResultUnavailableError("result_external_source_unavailable")
+
+    monkeypatch.setattr(held.execution, "read_result_document_citations", denied)
+    with pytest.raises(WorkflowChatExecutionError):
+        run_task(held)
+    last = attempts(held, FIRST)[-1]
+    assert last["status"] == "failed" and GAP not in reply_of(held, last)["content"]
+
+
+def test_an_answer_held_before_it_was_retained_ends_as_before(held, follow, monkeypatch):  # noqa: F811
+    asked = refuse(follow, monkeypatch)
+    monkeypatch.setattr(follow, "held_result", lambda record: (None, None))
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        run_task(held)
+    assert len(asked) == 2 and failure.value.code == "recovery_unavailable"
 
 
 def test_the_held_answer_follows_an_attempt_nobody_can_approve_or_start(follow, monkeypatch):  # noqa: F811
@@ -225,7 +335,9 @@ def failed_run(harness, **settings):  # noqa: F811
     })
 
 
-def paused_run_the_tick_fails(harness, follow, monkeypatch, **settings):  # noqa: F811
+def paused_run_the_tick_fails(
+    harness, follow, monkeypatch, *, claim_replies=UNREADABLE_CHECK * 4, **settings,  # noqa: F811
+):
     """A run paused on a calculation, whose answer's check is then unavailable, ended by a real tick."""
     from test_orchestration_harness_scheduler import tick
 
@@ -237,7 +349,7 @@ def paused_run_the_tick_fails(harness, follow, monkeypatch, **settings):  # noqa
             "binding": input_binding("compute", "records"), "allow_partial": False,
         }})],
         replies=["All 37 rows were prepared."], final_response=input_binding("prepare"),
-        claim_replies=UNREADABLE_CHECK * 4,
+        claim_replies=claim_replies,
         seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
         original_seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
     )
@@ -387,28 +499,144 @@ def test_the_attempt_a_tick_prepares_waits_behind_the_other_runs(harness, follow
         native.__exit__(None, None, None)
 
 
-def test_an_attempt_started_after_the_window_still_answers_in_the_conversation(harness, follow, monkeypatch):  # noqa: F811
-    """Chat shows the turn as working for ten minutes. With many paused runs its attempt starts later."""
+def age(harness, record, minutes):  # noqa: F811
+    saved = harness.runs.read_item(record["id"], partition_key=CONVERSATION)
+    created = datetime.fromisoformat(saved["created_at"]) - timedelta(minutes=minutes)
+    harness.runs.upsert_item({**saved, "created_at": created.isoformat()})
+
+
+def ask_something_else(harness):  # noqa: F811
+    harness.messages.upsert_item({
+        "id": "another-question", "conversation_id": CONVERSATION, "role": "user", "content": "And the other site?",
+        "timestamp": (datetime.now().astimezone() + timedelta(seconds=1)).isoformat(), "metadata": {},
+    })
+
+
+@pytest.mark.parametrize("cause", ["start_late", "newer_turn", "start_refused"])
+def test_a_prepared_attempt_that_is_never_started_leaves_the_person_their_retry(
+    harness, follow, monkeypatch, cause,  # noqa: F811
+):
+    """Chat shows the turn as working for ten minutes. Past it, or beside a newer turn, nothing starts."""
     routes = importlib.import_module("route_backend_orchestration")
     native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch, enable_chat_orchestration_one_turn=True)
     try:
         failed, prepared = attempts(harness, "run-1")
         read = lambda: routes._turn_continuation(attempts(harness, "run-1")[0], None, "owner", harness.settings)
         assert read() == {"run_id": prepared["id"]}
-        saved = harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)
-        created = datetime.fromisoformat(saved["created_at"]) - timedelta(minutes=11)
-        harness.runs.upsert_item({**saved, "created_at": created.isoformat()})
-        # Past the window nothing says that the turn goes on, and another message is accepted.
-        assert read() is None
-        assert routes._turn_in_progress(CONVERSATION, "owner", harness.settings, "another-turn") is None
-        harness.replies = ["All 37 rows were prepared."]
-        harness.claim_replies = []
+        calls = len(harness.model_calls)
+        if cause == "start_late":
+            age(harness, prepared, 11)
+        elif cause == "newer_turn":
+            ask_something_else(harness)
+        else:
+            inputs = importlib.import_module("functions_orchestration_attempt_inputs")
+            monkeypatch.setattr(follow, "_admit_attempt", lambda *args: (_ for _ in ()).throw(inputs.AttemptRefused(
+                {"error": "Changed.", "code": "recovery_unavailable", "reason_code": "recovery_changed"}, 409,
+            )))
         result, _, _ = tick()
         assert not result["errors"], result["errors"]
-        late = attempts(harness, "run-1")[1]
-        assert late["started_at"] and late["status"] == "completed", late.get("failure")
-        message = harness.messages.read_item(late["assistant_message_id"], partition_key=CONVERSATION)
-        assert "37 rows" in message["content"] and read() == {"run_id": late["id"]}
+        [last] = attempts(harness, "run-1")
+        closed = harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)
+        assert (closed["status"], closed["closed_for"], closed["started_at"]) == ("failed", cause, None)
+        assert closed["retry_of_run_id"] == last["id"] == failed["id"] and len(harness.model_calls) == calls
+        # The turn has ended for every reader, and the failed attempt offers its retry.
+        assert last["server_continuation_ended_at"] and last["server_continuation_end_reason"] == cause
+        assert read() is None and routes._turn_in_progress(CONVERSATION, "owner", harness.settings, "another") is None
+        recovery = harness.recovery.recovery_projection(last)
+        assert recovery["eligible"] is True and "current_run_id" not in recovery
+        # Nothing takes it up again.
+        assert tick()[0]["runs"] == [] and attempts(harness, "run-1") == [last]
+        retried = harness.recovery.prepare_retry(
+            "run-1", "owner", {
+                "conversation_id": CONVERSATION, "submission_id": "their-retry", "expected_version": last["recovery_version"],
+            }, authorize=lambda: harness.conversation, message_container=harness.messages,
+            validate=lambda record: follow._validate_retry_context(record, "owner", harness.settings, preparing=True),
+        )
+        assert retried["status"] == "awaiting_approval" and retried["retry_of_run_id"] == "run-1"
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_a_prepared_attempt_is_started_until_its_window_ends(harness, follow, monkeypatch):  # noqa: F811
+    native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch)
+    try:
+        prepared = attempts(harness, "run-1")[1]
+        age(harness, prepared, 9)
+        tick()
+        assert attempts(harness, "run-1")[1]["started_at"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+def paused_run_the_tick_holds(harness, follow, gathers, monkeypatch):  # noqa: F811
+    """A paused run a tick completes, whose answer states a gap and is held for another gather."""
+    gathers()
+    monkeypatch.setattr(follow, "_decide_gap", plan_that_gathers(harness))
+    harness.claim_gaps = {"All 37 rows were prepared.": "information_missing"}
+    native, tick = paused_run_the_tick_fails(
+        harness, follow, monkeypatch, claim_replies=[], enable_chat_orchestration_one_turn=True,
+        enable_chat_orchestration_plan_revision=True, enable_chat_orchestration_gather_again=True,
+    )
+    holder, prepared = attempts(harness, "run-1")
+    assert holder["failure"]["code"] == "answer_states_gap" and prepared["scheduler_starts"] is True
+    return native, tick, holder, prepared
+
+
+@pytest.mark.parametrize("cause", ["start_late", "newer_turn"])
+def test_the_scheduler_gives_the_held_answer_when_the_next_attempt_is_too_late(
+    harness, follow, gathers, monkeypatch, cause,  # noqa: F811
+):
+    native, tick, holder, prepared = paused_run_the_tick_holds(harness, follow, gathers, monkeypatch)
+    try:
+        age(harness, prepared, 11) if cause == "start_late" else ask_something_else(harness)
+        calls = len(harness.model_calls)
+        result, _, _ = tick()
+        last = attempts(harness, "run-1")[-1]
+        assert not result["errors"] and last["status"] == "completed", (result, last.get("failure"))
+        assert "37 rows" in reply_of(harness, last)["content"] and len(harness.model_calls) == calls
+        assert harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)["started_at"] in (None, last["started_at"])
+        assert reply_of(harness, holder)["metadata"]["orchestration"]["superseded_by_run_id"] == last["id"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_the_scheduler_gives_the_held_answer_when_every_start_is_refused(
+    harness, follow, gathers, monkeypatch,  # noqa: F811
+):
+    native, tick, _holder, prepared = paused_run_the_tick_holds(harness, follow, gathers, monkeypatch)
+    try:
+        asked = refuse(follow, monkeypatch)
+        tick()
+        delivery = attempts(harness, "run-1")[-1]
+        assert delivery["hold_delivery"] and delivery["started_at"] is None
+        tick()
+        last = attempts(harness, "run-1")[-1]
+        assert last["id"] == delivery["id"] and asked == [prepared["id"], delivery["id"]]
+        assert last["status"] == "completed" and "37 rows" in reply_of(harness, last)["content"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_a_held_answer_whose_publication_was_lost_is_published_by_a_later_tick(
+    harness, follow, gathers, monkeypatch,  # noqa: F811
+):
+    native, tick, _holder, prepared = paused_run_the_tick_holds(harness, follow, gathers, monkeypatch)
+    try:
+        age(harness, prepared, 11)
+        monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+        with monkeypatch.context() as outage:
+            outage.setattr(
+                harness.execution, "refresh_harness_delivery",
+                lambda *args, **options: (_ for _ in ()).throw(TimeoutError("storage")),
+            )
+            tick()
+        pending = attempts(harness, "run-1")[-1]
+        assert (pending["status"], pending["finalization_status"]) == ("completed", "pending")
+        harness.runs.upsert_item({
+            **harness.runs.read_item(pending["id"], partition_key=CONVERSATION), "execution_lease": None,
+        })
+        tick()
+        assert "37 rows" in reply_of(harness, attempts(harness, "run-1")[-1])["content"]
     finally:
         native.__exit__(None, None, None)
 

@@ -30,6 +30,7 @@ from semantic_kernel.contents import ChatHistory
 from semantic_kernel.functions import kernel_function
 
 from test_workflow_runtime_integration import integration
+from test_workflow_chat_execution import CONFIGURATION, WORKFLOW as CHAT_WORKFLOW, ChildRuntime
 from test_workflow_context_budget import ToolCallingCompletion
 import functions_workflow_runtime as runtime
 import functions_workflow_runtime_worker as runtime_worker
@@ -38,7 +39,7 @@ from functions_model_endpoint_diagnostics import SanitizedModelEndpointError
 from functions_workflow_context import WorkflowModelClient, wrap_workflow_chat_service, workflow_context_budget_scope
 from functions_workflow_policy_errors import workflow_policy_failure
 from functions_workflow_result_store import WorkflowResultStore
-from functions_workflow_chat_execution import WorkflowChatExecutionError
+from functions_workflow_chat_execution import WorkflowChatExecutionError, execute_workflow_chat_task
 from functions_workflow_execution import note_workflow_effect, workflow_unit
 from functions_workflow_results import persist_workflow_task_result, authorize_workflow_task_result_read
 from model_endpoint_profiles import GenAIMilRequestError
@@ -811,3 +812,147 @@ def test_a_persons_review_still_gives_a_chat_task_its_new_try(integration, monke
     runtime_worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
     record = services["runs"].read_item(item=run_id, partition_key="owner")
     assert tries == [1, 2] and record["status"] == "failed"
+
+
+# --- a chat task that acted is planned again only after a person's review (from 1.0.426) ----------------
+
+
+class ChatRunThatFails(ChildRuntime):
+    """A task whose chat run sent something and then failed, with one fault after that failure."""
+
+    def __init__(self, fault=None, *, status="completed", code="provider_timeout"):
+        super().__init__()
+        self.fault, self.status, self.code = fault, status, code
+        object.__setattr__(self.runtime, "read", self.read)
+        self.authorize.side_effect = lambda: self.fail_once("authorize")
+
+    def fail_once(self, point):
+        if self.fault == point and any(row["status"] == "failed" for row in self.records.values()):
+            self.fault = None
+            raise RuntimeError("The service did not answer.")
+
+    def read(self, key):
+        self.fail_once("read")
+        return copy.deepcopy(self.records.get(key))
+
+    def start(self, record):
+        record.update(
+            status="failed", started_at="2026-12-22T12:00:00Z",
+            failure={"code": self.code, "message": "It failed."},
+            execution_steps=[{"step_id": "send", "capability_id": "action_invoke", "status": self.status}],
+        )
+        self.records[record["id"]] = copy.deepcopy(record)
+        self.fail_once("continuation")
+        return record
+
+    def dispatch(self, attempt, *args, **kwargs):
+        return execute_workflow_chat_task(
+            {**copy.deepcopy(CHAT_WORKFLOW), "_task_try": attempt["_task_try"]}, {"enable_chat_orchestration": True},
+            conversation_id="conversation", run_id="workflow-run", configuration=copy.deepcopy(CONFIGURATION),
+            check_cancelled=lambda: None, runtime=self.runtime,
+        )
+
+
+def saved_unit(store, structured, change):
+    """Change the task's saved unit as an earlier release left it."""
+    if not structured:
+        for key, row in store.container.items.items():
+            if "task:check" in (row.get("units") or {}):
+                change(row["units"]["task:check"])
+                return
+    for row in store.container.items.values():
+        payload = row.get("payload") or {}
+        if row.get("record_kind") == "unit" and "replay_safe" in payload:
+            change(payload)
+            return
+    raise AssertionError("The task has no saved unit.")
+
+
+@pytest.mark.parametrize("structured", [False, True])
+@pytest.mark.parametrize("fault", ["read", "authorize", "continuation"])
+def test_a_task_that_acted_is_not_planned_again_whatever_failed_after_it(integration, monkeypatch, structured, fault):
+    workflow, runner, services, make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=2, strategy="halt",
+    )
+    task = ChatRunThatFails(fault)
+    runner["_execute_workflow_dispatch"] = task.dispatch
+    run_id, record = run_once(workflow, services)
+    assert task.fault is None, "The fault was never met."
+    assert (record["status"], task.plan_calls, task.search_calls) == ("waiting_recovery", 1, 0)
+    # The person's decision allows one new plan. It acts and fails too, so they are asked again.
+    decide(make_store, workflow, run_id, "retry")
+    runtime_worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
+    record = services["runs"].read_item(item=run_id, partition_key="owner")
+    assert (record["status"], task.plan_calls) == ("waiting_recovery", 2)
+
+
+@pytest.mark.parametrize("structured", [False, True])
+def test_a_task_an_earlier_release_left_failed_is_not_planned_again(integration, monkeypatch, structured):
+    workflow, runner, services, make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=2, strategy="halt",
+    )
+    task, save_item = ChatRunThatFails("read"), runner["_save_workflow_run_item_record"]
+
+    class Lost(BaseException):
+        pass
+
+    def dispatch(attempt, *args, **kwargs):
+        if task.records:
+            raise Lost()
+        return task.dispatch(attempt)
+
+    runner["_execute_workflow_dispatch"] = dispatch
+    run_id = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")["run"]["id"]
+    with pytest.raises(Lost):
+        runtime_worker.continue_durable_workflow_run(workflow, run_id)
+    runner.update({"_execute_workflow_dispatch": task.dispatch, "_save_workflow_run_item_record": save_item})
+
+    def as_saved_before(unit):
+        for name in ("try", "reviewed", "effect_certainty"):
+            unit.pop(name, None)
+        unit.update(state="failed", attempt=1, replay_safe=True)
+
+    saved_unit(make_store(workflow, run_id), structured, as_saved_before)
+    integration[4].advance()
+    runtime_worker.continue_durable_workflow_run(services["load_workflow"](), run_id)
+    record = services["runs"].read_item(item=run_id, partition_key="owner")
+    assert (record["status"], task.plan_calls) == ("waiting_recovery", 1)
+
+
+@pytest.mark.parametrize("structured", [False, True])
+def test_a_task_that_did_not_act_is_planned_again_after_a_lost_read(integration, monkeypatch, structured):
+    workflow, runner, services, _make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=1, strategy="halt",
+    )
+    task = ChatRunThatFails("read", status="pending")
+    runner["_execute_workflow_dispatch"] = task.dispatch
+    _run_id, record = run_once(workflow, services)
+    assert (record["status"], task.plan_calls) == ("failed", 2)
+
+
+@pytest.mark.parametrize("structured", [False, True])
+def test_a_code_the_application_does_not_know_opens_the_gate_too(integration, monkeypatch, structured):
+    workflow, runner, services, _make_store = chat_then_note(
+        integration, monkeypatch, structured=structured, retries=2, strategy="halt",
+    )
+    task = ChatRunThatFails(code="a_code_of_a_later_release")
+    runner["_execute_workflow_dispatch"] = task.dispatch
+    _run_id, record = run_once(workflow, services)
+    assert (record["status"], task.plan_calls) == ("waiting_recovery", 1)
+
+
+@pytest.mark.parametrize("fault, code", [
+    (None, "a_code_of_a_later_release"), ("read", "provider_timeout"), ("authorize", "provider_timeout"),
+    ("continuation", "a_code_of_a_later_release"),
+])
+def test_without_a_gate_a_task_that_acted_is_never_planned_again(fault, code):
+    """A run without saved checkpoints has nobody to ask, so another try is refused for good."""
+    task = ChatRunThatFails(fault, code=code)
+    if fault:
+        with pytest.raises(RuntimeError, match="did not answer"):
+            task.dispatch({"_task_try": 1})
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        task.dispatch({"_task_try": 2 if fault else 1})
+    facts = workflow_policy_failure(failure.value)
+    assert (facts["terminal_failure"], facts["effect_certainty"], task.plan_calls) == (True, "possible", 1)
+    assert facts["error_code"] == ("workflow_task_exception" if code.startswith("a_code") else code)

@@ -165,9 +165,10 @@ def _workflow_policy_failure(error):
         if isinstance(error, WorkflowTaskPolicyError):
             failure.update(safe_workflow_failure_summary(error.details))
         return failure
-    if isinstance(error, WorkflowStatedFailure) and error.code:
+    # A refusal of another try stands whether or not the failure has a code of its own.
+    if isinstance(error, WorkflowStatedFailure) and (error.code or not error.retryable):
         return {
-            "error_code": error.code,
+            "error_code": error.code or WORKFLOW_TASK_EXCEPTION_CODE,
             "error": error.public_message,
             "failure_phase": "execution",
             **({"effect_certainty": error.effect_certainty} if error.effect_certainty else {}),

@@ -24,7 +24,9 @@ from functions_orchestration_waits import (
 )
 from functions_workflow_alert_records import retained_record_sets
 from functions_workflow_chat_cancellation import WorkflowChatExecutionError
-from functions_workflow_execution import WorkflowWaitEnded, current_workflow_execution, note_workflow_effect
+from functions_workflow_execution import (
+    WorkflowWaitEnded, current_workflow_execution, note_workflow_effect, workflow_start_reviewed,
+)
 from functions_workflow_readiness import workflow_child_verdict
 from public_source_policy import current_public_source_policy
 
@@ -273,6 +275,24 @@ def _task_failure(record, attempts):
     return _chat_run_failure(record)
 
 
+def _require_new_try_allowed(replaced):
+    """Refuse a new plan for a task whose earlier tries, as saved, do not allow one (from 1.0.426).
+
+    Asked where the new try would be planned, of every attempt it would replace, so it does not
+    matter how an earlier try's failure left the task: a read, an authorization or a continuation
+    that failed after the run did, a release that did not mark the unit, or a code of its own.
+    """
+    from functions_orchestration_progress import may_have_acted
+
+    if not replaced:
+        return
+    last = replaced[-1]
+    if (last.get("failure") or {}).get("code") == PERSON_NEEDED_CODE or (
+        any(may_have_acted(attempt) for attempt in replaced) and not workflow_start_reviewed()
+    ):
+        raise _task_failure(last, replaced)
+
+
 def workflow_chat_result(record, answer):
     if record.get("status") != "completed" or record.get("outcome") != "completed":
         raise _chat_run_failure(record)
@@ -390,12 +410,16 @@ def execute_workflow_chat_task(
     with workflow_chat_identity(workflow, conversation_id):
         # The runner asks for another try after any failure of the task. Only a run that ended without
         # its outcome is replaced: one the worker lost sight of is taken up again.
+        replaced = []
         for task_try in range(1, int(workflow.get("_task_try") or 1) + 1):
             child_id = child_execution_id(run_id, execution_id, task_try)
             record = runtime.read(child_id)
-            if record is None or not _ended_without_outcome(last_attempt(record)):
+            line = attempts_of(record) if record is not None else []
+            if not line or not _ended_without_outcome(line[-1]):
                 break
+            replaced.extend(line)
         if record is None:
+            _require_new_try_allowed(replaced)
             check_cancelled()
             plan, turn = runtime.plan(child_id, configuration)
             validate_required_outputs(plan, configuration)
