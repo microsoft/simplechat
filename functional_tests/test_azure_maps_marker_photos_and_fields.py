@@ -85,6 +85,7 @@ def _load_plugin():
         "functions_shared_map_action": _module(
             "functions_shared_map_action",
             SHARED_MAP_FUNCTION_NAMES=(),
+            MAP_EXPORT_FORMATS=("geojson", "kml"),
             SharedMapActionFunctions=type("SharedMapActionFunctions", (), {}),
         ),
         # This action turned no location lookups on (test_azure_maps_location_services.py covers those).
