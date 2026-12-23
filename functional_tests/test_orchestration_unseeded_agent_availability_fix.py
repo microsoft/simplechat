@@ -3,7 +3,7 @@
 """
 Functional test for V2 orchestration unseeded agent availability, workflow catalog
 ranking, and group chat upload attachment status sync.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.378
 
 This test ensures that:

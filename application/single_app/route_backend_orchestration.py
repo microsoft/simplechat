@@ -897,7 +897,7 @@ def _attempt_hooks(run_id, conversation_id, user_id, settings):
     Both are bound to this request's identity now, because they run after its response was
     returned: ``after`` follows the attempt (``follow_ended_attempt``), and ``terminal`` says on a
     failed attempt's last frame that its turn goes on. Every request that runs an attempt uses
-    them: the one that starts it, its page, and a form's or a credential's answer (from 1.0.426).
+    them: the one that starts it, its page, and a form's or a credential's answer (from 1.0.413).
     """
     @copy_current_request_context
     def after():
@@ -2051,7 +2051,7 @@ def _turn_in_progress(conversation_id, user_id, settings, turn_id):
             continue
         try:
             if reply_being_written(run):
-                # A turn whose reply is being written is still being worked on (from 1.0.426).
+                # A turn whose reply is being written is still being worked on (from 1.0.413).
                 return 'attempt_running'
             if run.get('status') == PLAN_STATUS_RUNNING:
                 if recovery_projection(run).get('reason_code') == 'execution_live':
@@ -2059,7 +2059,7 @@ def _turn_in_progress(conversation_id, user_id, settings, turn_id):
             elif _server_start_pending(run):
                 return 'attempt_prepared'
             elif run.get('status') == PLAN_STATUS_FAILED and follow_claimed(run):
-                # Its reply may be written again until what follows it is decided (from 1.0.426).
+                # Its reply may be written again until what follows it is decided (from 1.0.413).
                 return 'attempt_decided'
             elif (
                 run.get('status') == PLAN_STATUS_FAILED and not run.get('latest_attempt_run_id')

@@ -2336,7 +2336,7 @@ def _held_lineage(record, held, user_id, conversation_id, authorize, *, through_
 
     Every link is the attempt its parent names as its next one, in the same turn, and none of
     them delivered a held answer already (its hold has ended). With ``through_deliveries`` one that
-    was to deliver it and failed does not break the line (from 1.0.426).
+    was to deliver it and failed does not break the line (from 1.0.413).
     """
     if record['id'] == held['id']:
         return
@@ -2377,7 +2377,7 @@ def prepare_held_answer(
     The same fences, compare-and-swap and idempotent submission as ``prepare_retry``.
 
     ``ended_code`` creates it as an attempt that has already ended, for a delivery that could not be
-    prepared to run (from 1.0.426): nothing of the holder is proved or inherited, because nothing
+    prepared to run (from 1.0.413): nothing of the holder is proved or inherited, because nothing
     runs, and the held answer is published on it as it was retained (``settle_held_answer``). It may
     follow the holder itself, and an attempt that was to deliver the answer and failed.
     """
@@ -2420,7 +2420,7 @@ def prepare_held_answer(
 
     authorize_now = read_now(authorize)
     checkpoint_store(record, authorize, authorize_write=authorize_now).fence(
-        # An attempt that was refused before it started has no checkpoints of its own (from 1.0.426).
+        # An attempt that was refused before it started has no checkpoints of its own (from 1.0.413).
         allow_missing=bool(
             record.get('inherited_checkpoints') or record.get('continuation_source_checkpoints')
             or not record.get('started_at')
@@ -2484,7 +2484,7 @@ def runs_plan_of(record, other):
 
 
 def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authorize, deadline_at, message_container):
-    """Save the answer an attempt held as what this ended attempt came to (from 1.0.426).
+    """Save the answer an attempt held as what this ended attempt came to (from 1.0.413).
 
     ``run_id`` is the turn's last attempt, which failed, is followed by nothing and was to run the
     holder's plan. It has no reply of its own yet, so the answer changes no message that exists. The steps the holder completed
@@ -2592,7 +2592,7 @@ def _create_attempt(
         # message with the first failure's time.
         'assistant_message_created_at', 'server_continuation_ended_at', 'server_continuation_end_reason',
         'replaces_run_id',
-        # What was decided about that attempt, and how it was closed (from 1.0.426).
+        # What was decided about that attempt, and how it was closed (from 1.0.413).
         'follow_claimed_until', 'turn_recorded_at', 'closed_for', 'start_refusal_code', 'scheduler_starts',
         'retry_submission', 'latest_attempt_run_id', 'recovery_blocked_code', 'message_saved',
         'edit_claim', 'edit_pending', 'edit_narrowing', 'terminal_publication', 'finalization_status',
@@ -2632,7 +2632,7 @@ def _create_attempt(
         # Until it starts, readers still count the turn as going on (from 0.261.514).
         **({'server_continuation': True} if server_continuation is True else {}),
         # Prepared by the scheduler, which starts it when its own selection comes to it, behind the
-        # runs that have waited longer (from 1.0.426).
+        # runs that have waited longer (from 1.0.413).
         **({'scheduler_starts': True, 'updated_at': prepared_at} if scheduler_starts else {}),
         'inherited_checkpoints': {
             step_id: {
@@ -2772,7 +2772,7 @@ def _closed_unstarted(closed_for, refusal_code=None):
     return {
         'server_continuation': False, 'status': 'failed', 'outcome': 'failed',
         'failure': build_failure('context_unavailable'), 'completed_at': _now().isoformat(),
-        # It never started and is not tried again; why it was refused (from 1.0.426).
+        # It never started and is not tried again; why it was refused (from 1.0.413).
         'closed_for': closed_for,
         **({'start_refusal_code': refusal_code} if isinstance(refusal_code, str) else {}),
     }
@@ -2793,7 +2793,7 @@ def close_server_continuation(
     to start, is left as it is.
 
     ``closed_for`` is why it ended. With ``return_retry`` the attempt it was to follow is, in the same
-    write, the turn's last one again, so the person's retry is offered on it (from 1.0.426). The
+    write, the turn's last one again, so the person's retry is offered on it (from 1.0.413). The
     closed attempt is kept and still names the one it was prepared to follow.
 
     Returns what happened: ``closed``, ``not_pending`` or ``busy``.

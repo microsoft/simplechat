@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for prompt attachments at actual message persistence boundaries.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.096
 Turn-reuse integration coverage expanded in: 0.261.097
 Frozen turn-context persistence integration: 0.261.099

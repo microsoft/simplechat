@@ -1,7 +1,7 @@
 # test_orchestration_agent_selection.py
 """
 Functional test for orchestration agent selection.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.087
 
 An agent's configuration is not all equally safe to show a planner. Its naming fields are
@@ -268,7 +268,7 @@ def test_route_resolves_the_catalog_once_per_plan():
                 owner = parents[owner]
             resolutions[owner.name] = resolutions.get(owner.name, 0) + 1
         # bec830218 moved execution into _run_saved_plan, which orchestration_run calls; its
-        # admission is _admit_attempt from 1.0.426.
+        # admission is _admit_attempt from 1.0.413.
         expected = {'generate': 1, '_admit_attempt': 1, '_validate_retry_context': 1}
         if resolutions != expected:
             raise AssertionError(

@@ -1,10 +1,10 @@
 # test_action_credentials_orchestration_continuation.py
 """Real orchestration leases/checkpoints and independent credential waits.
 
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.333
 Worker authorization and durable outcome regressions added in: 0.261.343
-The answered attempt is followed by its request's driver: 1.0.426
+The answered attempt is followed by its request's driver: 1.0.413
 
 Only external action/model/storage I/O is doubled. Retained completed steps,
 conditional continuation admission and immutable execution guards remain real.

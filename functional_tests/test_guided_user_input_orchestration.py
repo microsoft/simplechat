@@ -1,11 +1,11 @@
 # test_guided_user_input_orchestration.py
 """Functional tests for durable user-input waits in real orchestration execution.
 
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.411
 Question recovery cache coverage added in: 0.261.412
 The initialized question validator says where a specification is wrong: 0.261.495
-The route that continues an answered form follows the attempt as its request: 1.0.426
+The route that continues an answered form follows the attempt as its request: 1.0.413
 Uses the existing initialized application and SDK-default offline harness.
 """
 

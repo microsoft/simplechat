@@ -1,7 +1,7 @@
 # functions_workflow_chat_execution.py
 """Workflow-owned planning and execution through the existing chat runtime.
 
-Version: 1.0.426
+Version: 1.0.413
 The application factories are deliberately deferred until task dispatch. Importing
 workflow definitions or the scheduler must not initialize provider clients.
 """
@@ -196,7 +196,7 @@ class WorkflowChatRuntime:
     verdict: Callable[[dict], WaitVerdict]
     stop: Callable[[dict, str], dict]
     # Following a run that ended failed with its next attempt, run to where it ends or waits, as
-    # the server does for a chat turn (from 1.0.426).
+    # the server does for a chat turn (from 1.0.413).
     follow: Callable[[dict], None] = lambda record: None
 
 
@@ -260,7 +260,7 @@ def _task_failure(record, attempts):
     """The failure of a task whose chat run ended without an outcome, and whether it may be tried again.
 
     A new try is a new plan, so it could repeat what this one did outside the conversation (from
-    1.0.426). Where the saved steps of any attempt say that one acted or may have, the run records it
+    1.0.413). Where the saved steps of any attempt say that one acted or may have, the run records it
     before the task fails, and its recovery gate asks a person before another try. A run without
     saved checkpoints has no gate, so its task is not tried again. Neither is one that needs
     its person: no other try can supply one.
@@ -280,7 +280,7 @@ def _task_failure(record, attempts):
 
 
 def _require_new_try_allowed(replaced):
-    """Refuse a new plan for a task whose earlier tries, as saved, do not allow one (from 1.0.426).
+    """Refuse a new plan for a task whose earlier tries, as saved, do not allow one (from 1.0.413).
 
     Asked where the new try would be planned, of every attempt it would replace, so it does not
     matter how an earlier try's failure left the task: a read, an authorization or a continuation
@@ -366,7 +366,7 @@ def execute_workflow_chat_task(
 ):
     """Run one try of a task as a chat run, and return its saved outcome.
 
-    A pass that resumes the task resumes the same run. From 1.0.426 a run that fails is followed by
+    A pass that resumes the task resumes the same run. From 1.0.413 a run that fails is followed by
     its next attempt here, by the decision and the round limit of a chat turn, and the task has the
     last attempt's outcome. When that is a failure too and the runner tries the task again
     (``retry_count``), the new try is a new run with a new plan (``_task_failure``).
@@ -446,9 +446,12 @@ def execute_workflow_chat_task(
             if asking and runtime.verdict(record).state == READY:
                 # Whether anything follows it, and whether that was decided before this worker, is
                 # read from the attempt. What follows is followed there too, until one completes or waits.
-                asked.add(record["id"])
+                failed_id = record["id"]
                 runtime.follow(record)
-                record = last_attempt(runtime.read(record["id"]) or record)
+                record = last_attempt(runtime.read(failed_id) or record)
+                # One that a worker held again meanwhile was left undecided, and is asked about after that.
+                if record["id"] != failed_id or runtime.verdict(record).state == READY:
+                    asked.add(failed_id)
                 continue
             # A run can end before its reply is written: the publication failed, or its worker was lost.
             # The scheduler makes that publication for a chat run, and here the task's own pass does.

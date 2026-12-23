@@ -177,7 +177,7 @@ class AgentExecutionFrame:
 _execution_frame = ContextVar("agent_execution_frame", default=None)
 _workflow_identity = ContextVar("workflow_execution_identity", default=None)
 # Whether the scope that bound that principal is still open. A copy of the context keeps the
-# principal after the scope has ended; this says so to work that was handed on (from 1.0.426).
+# principal after the scope has ended; this says so to work that was handed on (from 1.0.413).
 _workflow_scope = ContextVar("workflow_execution_scope", default=None)
 
 

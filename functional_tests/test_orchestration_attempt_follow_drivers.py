@@ -2,8 +2,8 @@
 # test_orchestration_attempt_follow_drivers.py
 """
 Functional test for one follower of a failed attempt, whoever runs the attempt.
-Version: 1.0.426
-Implemented in: 1.0.426
+Version: 1.0.413
+Implemented in: 1.0.413
 
 This test ensures that a chat run ended by the scheduler or by a workflow's task is followed as
 one a signed-in request ended: a failed attempt by its next one, and an answer that states a gap

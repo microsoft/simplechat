@@ -93,9 +93,9 @@ HOLD_ENDING_REASONS = frozenset({
 })
 # The server ended the attempt itself: its time or its wait was over, or it could not start
 # (``closed_for`` on the attempt names which). No attempt follows one that ended so, whoever asks
-# (from 1.0.426).
+# (from 1.0.413).
 OUTCOME_CLOSED = 'closed'
-# The attempt was given the answer its turn held, so nothing follows it (from 1.0.426).
+# The attempt was given the answer its turn held, so nothing follows it (from 1.0.413).
 OUTCOME_ANSWER_GIVEN = 'held_answer_given'
 CLOSED_START_REFUSED = 'start_refused'
 CLOSED_NOT_FOLLOWED = 'next_attempt_unavailable'
@@ -106,7 +106,7 @@ CLOSED_NEWER_TURN = 'newer_turn'
 
 # How long the server may take to start an attempt it has prepared, or to prepare one it has decided
 # on. Readers count the turn as going on for that long, and an attempt left to a later selection is
-# not started after it (from 1.0.426).
+# not started after it (from 1.0.413).
 SERVER_START_WINDOW_SECONDS = 600
 
 
@@ -240,7 +240,7 @@ def gather_again_decision(
     - ``setting_off``: the setting is off, or the loop or the planner's revision it needs.
     - ``not_followed``: whoever runs this attempt could not run its next one: the loop is off, or
       the plan needs the person's session or their roles and its driver does not hold them
-      (functions_orchestration_attempt_follow.attempt_needs). Until 1.0.426 it was every attempt a
+      (functions_orchestration_attempt_follow.attempt_needs). Until 1.0.413 it was every attempt a
       page's request did not run.
     - ``not_first_attempt``: a later attempt that does not run a round of the gap loop
       (``gap_round``; from 1.0.145), such as a retry after another failure. Before 1.0.145 the
@@ -337,7 +337,7 @@ def answer_held(record):
 def held_result(record):
     """The step that holds this attempt's answer, and that answer as it was retained, or (None, None).
 
-    Kept on the step when the answer was held (from 1.0.426). An answer held before has none.
+    Kept on the step when the answer was held (from 1.0.413). An answer held before has none.
     """
     for step in (record or {}).get('execution_steps') or []:
         if (
@@ -636,7 +636,7 @@ def held_answer_continuation(record, reason, held, settings, *, ending=HOLD_ENDI
     round limit nor the call budget stops it.
 
     ``ending`` is the reasons that end the hold for whoever asks: a driver with nobody to approve a
-    plan or to start an attempt adds those reasons to the server's own (from 1.0.426).
+    plan or to start an attempt adds those reasons to the server's own (from 1.0.413).
     """
     if (
         reason not in ending or not gather_again_enabled(settings)
@@ -676,7 +676,7 @@ def stopped_without_effects(step):
 
 
 def may_have_acted(record):
-    """Whether a step of this attempt acted outside the conversation, or may have (from 1.0.426).
+    """Whether a step of this attempt acted outside the conversation, or may have (from 1.0.413).
 
     Read from the saved steps, whatever the attempt came to: a step that completed did act, and
     one that was cut off may have. An action recorded as only reading did not.

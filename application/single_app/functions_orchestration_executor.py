@@ -1020,7 +1020,7 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if result.get('task_completeness'):
         record['task_completeness'] = deepcopy(result['task_completeness'])
     if isinstance(result.get('held_result'), dict):
-        # The answer this step holds, as it was retained, for whoever ends the hold (from 1.0.426).
+        # The answer this step holds, as it was retained, for whoever ends the hold (from 1.0.413).
         # Server-only: public_step_record does not name it.
         record['held_result'] = deepcopy(result['held_result'])
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:

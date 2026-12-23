@@ -664,7 +664,7 @@ def _write_once(run_id, user_id, conversation_id, decide):
 
 
 def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
-    """Claim the one decision about what follows a failed attempt (from 1.0.426).
+    """Claim the one decision about what follows a failed attempt (from 1.0.413).
 
     Whoever runs attempts may ask about any that failed, any number of times. The attempt itself
     says whether it was decided: it names its next attempt, or records that the server is not

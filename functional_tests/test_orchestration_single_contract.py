@@ -1,7 +1,7 @@
 # test_orchestration_single_contract.py
 """
 Functional tests for Gather / Reason / Render as the only chat orchestration contract.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.139
 Per-source preparation guidance for mixed comparisons covered in: 0.261.191
 

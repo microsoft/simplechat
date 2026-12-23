@@ -277,7 +277,6 @@ from functions_workflow_validation import (
     workflow_run_outcome,
 )
 from functions_workflow_execution import (
-    WorkflowSuspended,
     WorkflowWaitEnded,
     assert_workflow_execution_owned,
     current_workflow_execution,
@@ -12128,7 +12127,7 @@ def _chat_task_tries_used(task_workflow, unit, retry_count):
     with a new plan. Its tries are counted on its saved unit, so ``retry_count`` holds for the whole
     run and not for each pass. A unit that may have acted is not decided here: only a person's
     review lets it run again. Nor is one with no failure of its own (no ``error_code``), whose chat
-    run completed and whose result was refused: a later pass reads that same run (from 1.0.426).
+    run completed and whose result was refused: a later pass reads that same run (from 1.0.413).
     """
     return (
         (task_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}
@@ -12154,7 +12153,7 @@ def _workflow_task_effect_free(execution_workflow):
         and not execution_workflow.get('_saved_analysis_input_only')
     ):
         # The child's saved steps say whether it acted. One that did, and failed, marks the
-        # task as possibly acted before it fails (``_task_failure``; from 1.0.426), so its next try,
+        # task as possibly acted before it fails (``_task_failure``; from 1.0.413), so its next try,
         # a new plan, waits at the recovery gate.
         return True
     return (
@@ -12999,7 +12998,7 @@ def _execute_workflow_task_sequence(
                 def dispatch_task():
                     nonlocal analysis_checkpoints
                     if (attempt_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}:
-                        # Which try of the task this is: a new try is a new chat run (from 1.0.426).
+                        # Which try of the task this is: a new try is a new chat run (from 1.0.413).
                         attempt_workflow['_task_try'] = (
                             durable.unit(task_unit_key).get('try') or 1 if durable is not None else attempt_index + 1
                         )

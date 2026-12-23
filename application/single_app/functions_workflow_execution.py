@@ -124,7 +124,7 @@ def workflow_start_reviewed():
     """Whether a person reviewed the running unit's last attempt and asked for this start of it.
 
     True only for the start their decision allowed, and for a pass that takes that same start up
-    again. A start the runner made on its own is not reviewed (from 1.0.426).
+    again. A start the runner made on its own is not reviewed (from 1.0.413).
     """
     parent = _operation.get()
     return bool(parent) and parent[0].unit_reviewed(parent[1])
@@ -330,7 +330,7 @@ class DurableWorkflowExecution:
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe),
             # A try the runner asked for after this unit failed. A pass that resumes a wait, or a
-            # unit a worker that is gone left running, is the same try (from 1.0.426).
+            # unit a worker that is gone left running, is the same try (from 1.0.413).
             "try": int(previous.get("try") or 1) + (1 if previous.get("state") == "failed" else 0),
             # A person's decision holds for the start it allowed, until that start fails.
             **({"reviewed": True} if reviewed or (

@@ -74,7 +74,7 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         '(c.record_type = "run" OR c.record_type = "orchestration_run") '
         "AND c.planner_contract_version = 2 AND c.plan.planner_contract_version = 2 "
         "AND ((IS_DEFINED(c.started_at) AND NOT IS_NULL(c.started_at)) "
-        # The next attempt this scheduler prepared for a run it ended, not started yet (from 1.0.426).
+        # The next attempt this scheduler prepared for a run it ended, not started yet (from 1.0.413).
         "OR (c.scheduler_starts = true AND c.server_continuation = true)) "
         "AND (NOT IS_DEFINED(c.checkpoints_deleted) OR c.checkpoints_deleted != true) "
         "AND (NOT IS_DEFINED(c.outputs_deleted) OR c.outputs_deleted != true) "
@@ -237,7 +237,7 @@ class _Tick:
         # What this tick holds for a run it continues: a workflow's worker runs under that
         # workflow's own principal, the chat scheduler under none (from 1.0.381).
         self.holder = HOLDS_WORKFLOW_PRINCIPAL if workflow_owned else HOLDS_NOTHING
-        # Who follows a run this tick ends (functions_orchestration_attempt_follow; from 1.0.426).
+        # Who follows a run this tick ends (functions_orchestration_attempt_follow; from 1.0.413).
         # A workflow gives its own driver and follows its task's run itself.
         self.driver = driver
         # The code a workflow ends its own run with, when its wait is over unmet.
@@ -418,7 +418,7 @@ class _Tick:
     def follow(self, selector):
         """Ask the follower about a run that has ended, as the request that started it would have.
 
-        From 1.0.426. Before, a failure here was the turn's last word: nobody else was there to see
+        From 1.0.413. Before, a failure here was the turn's last word: nobody else was there to see
         it. The follower reads from the run whether anything follows it and whether that was
         decided already. What follows is left to a later selection of this scheduler.
         """

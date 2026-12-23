@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **1.0.426**.
+Updated in version: **1.0.413**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -147,7 +147,7 @@ calculation**.
 
 ### When a task's chat run fails
 
-From 1.0.426 a chat run that a task started is followed as a chat turn is
+From 1.0.413 a chat run that a task started is followed as a chat turn is
 ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)):
 
 - The next attempt runs with the workflow's own principal, up to the limit a chat has. The task

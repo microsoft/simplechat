@@ -101,7 +101,7 @@ the run as the first request did:
 - A run that pauses again is continued from there.
 - A failed attempt is followed by its next one, where the reactive loop is on.
 
-The scheduler did not make these attempts (item 83). From 1.0.426 it follows a run it ended when
+The scheduler did not make these attempts (item 83). From 1.0.413 it follows a run it ended when
 the next attempt needs neither the person nor their roles ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
 
 **The page.** `reconcileOrchestrationRun` (in `orchestrationController.ts`) reads an unfinished

@@ -282,7 +282,7 @@ class StructuredWorkflowExecution(DurableWorkflowExecution):
             "state": "running", "attempt": attempt, "input_digest": digest,
             "replay_safe": bool(replay_safe), "selectors": selectors, "execution_id": self.execution_id(),
             # A try the runner asked for after this unit failed. A pass that resumes a wait, or a
-            # unit a worker that is gone left running, is the same try (from 1.0.426).
+            # unit a worker that is gone left running, is the same try (from 1.0.413).
             "try": int(unit.get("try") or 1) + (1 if unit.get("state") == "failed" else 0),
             # A person's decision holds for the start it allowed, until that start fails.
             **({"reviewed": True} if reviewed or (

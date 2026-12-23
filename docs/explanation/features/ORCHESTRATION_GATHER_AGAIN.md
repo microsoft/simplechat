@@ -1,11 +1,11 @@
 # Gather Again When the Answer States a Gap
 
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.555
 The hold ends with its answer when the attempts after it end without one: 1.0.223
 The planner is given the earlier rounds, every statement and how each input was read: 1.0.253
 A round revises the held answer from its saved check, and each call is timed: 1.0.321
-Every driver of a run asks the planner, not only a chat request: 1.0.426
+Every driver of a run asks the planner, not only a chat request: 1.0.413
 
 ## Overview
 
@@ -66,7 +66,7 @@ held, and they are read in this order:
 | Code | Condition not met |
 | --- | --- |
 | `setting_off` | The setting, the reactive loop or the planner's revision is off. |
-| `not_followed` | Nothing follows the attempt when it ends. From 1.0.426: recovery is off, or whoever runs the attempt does not hold what a next one needs. |
+| `not_followed` | Nothing follows the attempt when it ends. From 1.0.413: recovery is off, or whoever runs the attempt does not hold what a next one needs. |
 | `not_first_attempt` | It is not the turn's first attempt, and from 1.0.145 it runs no round of the gap loop. |
 | `no_rounds` | No further attempt is allowed: the attempt that would follow is past the round limit. |
 | `acting_step` | A step acts outside the conversation or runs only when the person starts it. |
@@ -80,11 +80,11 @@ In more detail:
 - It is the turn's first attempt, or from 1.0.145 an attempt that runs a round of the gap loop
   (below).
 - Whoever runs the attempt follows it when it ends, and holds what a next attempt of its plan
-  needs. From 1.0.426 that is a chat request, a form's answer, a workflow's task or the
+  needs. From 1.0.413 that is a chat request, a form's answer, a workflow's task or the
   scheduler. The scheduler has no roles, so a plan that reads a web search, for example, is not
   held there ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
 - Whoever runs the attempt can start the plan it is held for. A plan that needs approval holds the
-  answer only for a chat request or a form's answer, where a person can give it (from 1.0.426).
+  answer only for a chat request or a form's answer, where a person can give it (from 1.0.413).
 - The plan has a step that gathers.
 - No step of the plan acts outside the conversation or runs only when the person starts it.
   The server never runs such a step again by itself.
@@ -436,13 +436,13 @@ test run 19):
 - Before 1.0.223, if the revised attempt failed and its own retries failed, the turn ended
   without an answer although the first attempt had prepared one (run 24, OWEB-08). The held
   answer is now delivered by the server ([fix](../fixes/HELD_ANSWER_DELIVERED_FIX.md)). It is
-  delivered by the worker that follows the failed attempt. From 1.0.426 that includes the
+  delivered by the worker that follows the failed attempt. From 1.0.413 that includes the
   scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed by a
-  cancellation is not followed, so its held answer is not delivered. From 1.0.426 the answer is also saved
+  cancellation is not followed, so its held answer is not delivered. From 1.0.413 the answer is also saved
   as it would be delivered when it is held, and is given when the attempt that should deliver it cannot.
 - In a chat request, a hold whose own gather plan waits for the person's approval ends with no answer
   shown until they approve or retry. Whether to deliver the held answer there is an open decision.
-  The scheduler and a workflow's task deliver the answer instead (from 1.0.426).
+  The scheduler and a workflow's task deliver the answer instead (from 1.0.413).
 - If the request's worker is lost between the held attempt and the next one, the held attempt
   stays as a failed attempt. From 1.0.175 only the reply names a next step; the step's own
   failure states the gap, and a page watching the turn does not show the held attempt's reply

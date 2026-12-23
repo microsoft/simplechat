@@ -1,7 +1,7 @@
 # test_orchestration_harness_routes.py
 """
 Real authenticated routes and bootstrap for orchestration file admission.
-Version: 1.0.426
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Paused run continued by the request that started it: 0.261.482
@@ -723,7 +723,7 @@ def test_the_request_continues_its_own_paused_run_until_it_is_no_longer_paused(r
 
 def test_the_request_hook_continues_a_paused_run_before_following_a_failed_one():
     source = (APP / "route_backend_orchestration.py").read_text(encoding="utf-8")
-    # The hook of every request calls the one ending function (from 1.0.426).
+    # The hook of every request calls the one ending function (from 1.0.413).
     assert "    @copy_current_request_context\n    def after():\n        follow_ended_attempt(" in source
     hook = attempt_source()
     hook = hook[hook.index("def follow_ended_attempt("):]

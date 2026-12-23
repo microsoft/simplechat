@@ -1,8 +1,8 @@
 # functions_orchestration_attempt_inputs.py
 """The authorized inputs an orchestration attempt is planned, checked and run with.
 
-Version: 1.0.426
-Implemented in: 1.0.426
+Version: 1.0.413
+Implemented in: 1.0.413
 
 The conversation a run belongs to, its saved history, the caller's identity, the ledger of the
 conversation's earlier runs, and the proof that a failed attempt's saved work may be used again
@@ -606,7 +606,7 @@ def _request_identity(user_id=None, seeded_agent=None, conversation_id=None):
     which keeps one source of truth for what a role claim looks like.
 
     A workflow's task has no session. It runs under the principal its worker bound for this
-    ``conversation_id``, and that principal's roles are the ones used (from 1.0.426). A caller
+    ``conversation_id``, and that principal's roles are the ones used (from 1.0.413). A caller
     with neither has no roles.
     """
     principal = current_workflow_identity(user_id, conversation_id) if conversation_id else None
@@ -913,7 +913,7 @@ def _validate_retry_context(record, user_id, settings, *, preparing=False):
             seeds=seeds,
             original_seeds=record.get('original_seeds') or {},
             resolved_message=record.get('resolved_message') or record.get('user_message'),
-            # A workflow's task is bound to its own search words (from 1.0.426: without them no
+            # A workflow's task is bound to its own search words (from 1.0.413: without them no
             # next attempt of a task matched the binding it was saved with).
             web_search_request=record.get('web_search_request'),
             request_resolution=record.get('request_resolution'),

@@ -2,7 +2,7 @@
 # test_orchestration_gather_again.py
 """
 Functional test for a turn that goes back to gather when its answer states a gap.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.555
 The planner decides about the gap while the answer step waits in: 1.0.145
 The answer checked claim by claim, its calls answered by the claim check stand-in: 1.0.201
@@ -213,7 +213,7 @@ def test_the_setting_is_on_by_default_and_an_administrator_can_turn_it_off():
     route = attempt_source()
     # The request's worker follows the attempt, and says so to the attempt before it runs, with
     # the planner's decision in a copy of the request's context (from 1.0.145). The fourth call is
-    # for an attempt the server starts itself, which had passed the first one until 1.0.426.
+    # for an attempt the server starts itself, which had passed the first one until 1.0.413.
     assert "followed=after is not None and reactive_loop_enabled(settings)," in route
     assert route.count("_follow_attempt(\n") == 4
     follow = route[route.index("def _follow_attempt("):route.index("def _decide_gap(")]

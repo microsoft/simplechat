@@ -2905,7 +2905,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 step, context, completeness_state, completeness_report, stated_gaps,
                 delivered_with_gaps=delivered_with_gaps, emit=emit,
             )
-            # A held answer is retained as well, exactly as it would be delivered (from 1.0.426).
+            # A held answer is retained as well, exactly as it would be delivered (from 1.0.413).
             # Whoever ends the hold without an attempt that can run publishes that result.
             if delivered_with_gaps and held is None:
                 completeness_report['delivered_with_gaps'] = True

@@ -90,7 +90,7 @@ class DueQueryContainer:
                     item.get("record_type") not in {"run", "orchestration_run"}
                     or item.get("planner_contract_version") != 2
                     or (item.get("plan") or {}).get("planner_contract_version") != 2
-                    # Not started, unless this scheduler prepared it and is to start it (from 1.0.426).
+                    # Not started, unless this scheduler prepared it and is to start it (from 1.0.413).
                     or not (item.get("started_at") or (
                         item.get("scheduler_starts") is True and item.get("server_continuation") is True
                     )) or item.get("checkpoints_deleted")

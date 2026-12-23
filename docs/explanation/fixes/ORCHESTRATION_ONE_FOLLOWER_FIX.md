@@ -1,6 +1,6 @@
 # One Follower for Every Run Fix
 
-**Version:** 1.0.426
+**Version:** 1.0.413
 
 ## Issue
 
@@ -159,6 +159,16 @@ the turn's last one again, and the person can retry it from its reply. Both chan
 together or not at all. If the conversation's messages cannot be read, the attempt is neither
 started nor ended, and the next selection looks again.
 
+A failed attempt is different: only a workflow's pass asks about the same one again. The scheduler
+and a request ask once, so they never leave it undecided:
+
+| What the follower meets | A workflow's pass | The scheduler, or a request |
+|---|---|---|
+| The attempt's worker still holds it after ten looks | Leaves it undecided and asks again once the lease has ended | Ends the turn, and the person has their retry |
+| The conversation's messages cannot be read (only the scheduler reads them here) | Does not apply | Reads them up to three times. Then it starts nothing, and gives the held answer if there is one |
+
+A look that leaves the attempt undecided does not write the turn's record.
+
 How many paused runs ahead of it end a turn this way depends on how long each takes. The scheduler
 takes four runs, then pauses for 30 seconds. This is calculated from those numbers, not measured:
 
@@ -172,11 +182,11 @@ takes four runs, then pauses for 30 seconds. This is calculated from those numbe
 
 ### Runs that were in progress at the upgrade
 
-- An attempt prepared before 1.0.426 is not marked for the scheduler (`scheduler_starts`), so the
+- An attempt prepared before 1.0.413 is not marked for the scheduler (`scheduler_starts`), so the
   scheduler never starts or ends it. If its worker was lost at the upgrade, the turn stops showing as
   working after 10 minutes. The attempt stays as it was: the person reaches it with **View current
   attempt** and can start it.
-- An answer held before 1.0.426 has no saved copy to give. It is still delivered by an attempt, as
+- An answer held before 1.0.413 has no saved copy to give. It is still delivered by an attempt, as
   before. If that attempt is refused, the turn ends without it.
 
 ### The workflow's principal ends with its task
@@ -363,7 +373,7 @@ The tests of the moved code read it where it is now. What they check is the same
 - When a held answer is given and a step after it did not run, the answer is shown without its file.
   That attempt cannot be retried, because the answer's step has no checkpoint. The person asks for the
   file again. A workflow's task fails, because it has no complete result.
-- A held answer is not given while storage cannot be read or written. The failed attempt then keeps
+- A held answer is not given while storage stays unreadable or unwritable through every try. The failed attempt then keeps
   its retry.
 - A task that needs the person's answer or session still fails and says so
   (`person_needed_in_workflow`). It cannot pause and ask.

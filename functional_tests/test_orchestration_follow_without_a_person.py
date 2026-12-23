@@ -2,8 +2,8 @@
 # test_orchestration_follow_without_a_person.py
 """
 Functional test for how an ended attempt is followed when nobody is there to act on it.
-Version: 1.0.426
-Implemented in: 1.0.426
+Version: 1.0.413
+Implemented in: 1.0.413
 
 This test ensures, through the real task runtime, scheduler tick and planner checks, that an answer
 held to gather again is never lost: a plan that needs approval does not hold it where nobody can
@@ -578,7 +578,7 @@ def test_an_attempt_its_preparation_closed_is_followed_too(workflow_harness, fol
     with pytest.raises(WorkflowChatExecutionError):
         run_task(harness)
     _first, second = attempts(harness, FIRST)[:2]
-    # It was decided about, which before 1.0.426 it was not.
+    # It was decided about, which before 1.0.413 it was not.
     assert closed == [second["id"]] and (second.get("latest_attempt_run_id") or second["server_continuation_ended_at"])
 
 
@@ -949,7 +949,67 @@ def test_a_failed_run_is_asked_about_once_its_lost_worker_has_let_it_go(monkeypa
     assert order == ["waited", "asked"] and failure.value.code == "provider_timeout"
 
 
-def test_a_failed_attempt_still_held_is_left_undecided(harness, follow, monkeypatch):  # noqa: F811
+def test_an_attempt_left_undecided_is_asked_about_again(monkeypatch):
+    """A worker held it again between the task's look and the follower's."""
+    task, order = FailingTask([ANSWER_FAILED]), []
+    ready = task.runtime.verdict
+    not_ready = importlib.import_module("functions_orchestration_waits").WaitVerdict("not_ready")
+    held = []
+
+    def ask(record):
+        order.append("asked")
+        if len(order) == 1:
+            held.extend([not_ready] * 2)
+
+    task.runtime = replace(
+        task.runtime, verdict=lambda record: held.pop() if held else ready(record), follow=ask,
+    )
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        execute_workflow_chat_task(
+            {**deepcopy(WORKFLOW), "_task_try": 1}, {"enable_chat_orchestration": True},
+            conversation_id="conversation", run_id="workflow-run", configuration=deepcopy(CONFIGURATION),
+            check_cancelled=lambda: None, runtime=task.runtime, sleep=lambda seconds: order.append("waited"),
+        )
+    assert order == ["asked", "waited", "asked"] and failure.value.code == "provider_timeout"
+
+
+@pytest.mark.parametrize("failures", [1, 3])
+def test_a_conversation_that_cannot_be_read_does_not_lose_the_held_answer(
+    harness, follow, gathers, monkeypatch, failures,  # noqa: F811
+):
+    """The scheduler asks about a failed run once. What it cannot read must not end the turn without its answer."""
+    monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+    native, ask = failed_and_not_followed(harness, follow, gathers, monkeypatch, held=True)
+    try:
+        # The person moved on, so nothing may be started, read or not.
+        ask_something_else(harness)
+        real, failed = follow._conversation_source_scopes, []
+
+        def read(*args, **options):
+            if len(failed) < failures:
+                failed.append(True)
+                raise RuntimeError("storage")
+            return real(*args, **options)
+
+        monkeypatch.setattr(follow, "_conversation_source_scopes", read)
+        ask()
+        assert len(failed) == failures
+        holder, last = attempts(harness, "run-1")
+        assert last["hold_delivery"] and (last["status"], last["finalization_status"]) == ("completed", "saved")
+        assert "37 rows" in reply_of(harness, last)["content"]
+        assert shown(harness, "run-1") == [last["assistant_message_id"]]
+        line = attempts(harness, "run-1")
+        ask()
+        assert attempts(harness, "run-1") == line
+    finally:
+        native.__exit__(None, None, None)
+
+
+@pytest.mark.parametrize("returns", [False, True])
+def test_a_failed_attempt_still_held_is_left_undecided_only_by_a_driver_that_returns(
+    harness, follow, monkeypatch, returns,  # noqa: F811
+):
+    """Nobody asks after the scheduler or a request, so the turn ends there and the person has their retry."""
     monkeypatch.setattr(follow, "_CONTINUATION_RELEASE_PAUSE_SECONDS", 0)
     harness.settings["enable_chat_orchestration_reactive_loop"] = True
     record = harness.create([compose_step()], replies=[], final_response=input_binding("prepare"))
@@ -961,9 +1021,20 @@ def test_a_failed_attempt_still_held_is_left_undecided(harness, follow, monkeypa
         "checkpoint_version": importlib.import_module("functions_orchestration_checkpoints").CHECKPOINT_VERSION,
         "execution_binding": "a" * 64,
     })
-    follow.follow_ended_attempt(record["id"], CONVERSATION, "owner", follow.scheduler_driver(harness.settings))
+    harness.settings["enable_chat_orchestration_turn_ledger"] = True
+    driver = replace(follow.scheduler_driver(harness.settings), returns=returns)
+    follow.follow_ended_attempt(record["id"], CONVERSATION, "owner", driver)
     [only] = attempts(harness, record["id"])
-    assert not only.get("server_continuation_ended_at") and not harness.run_store.follow_claimed(only)
+    # The turn's one record is written when the turn has ended, and not by a look that decided nothing.
+    assert bool(only.get("server_continuation_ended_at")) is not returns
+    assert bool(only.get("turn_recorded_at")) is not returns
+    assert bool(only.get("follow_claimed_until")) is not returns
+
+
+def test_only_a_workflows_pass_asks_about_a_failed_attempt_again(follow, monkeypatch):
+    monkeypatch.setattr(follow, "current_workflow_identity", lambda *args: object())
+    assert follow.workflow_driver("owner", CONVERSATION, {}).returns
+    assert not follow.scheduler_driver({}).returns and not follow.request_driver().returns
 
 
 def test_a_task_reports_its_runs_own_failure_and_not_an_earlier_refusal():

@@ -1,12 +1,12 @@
 # functions_orchestration_attempt_follow.py
 """Following an orchestration attempt, whoever drives it.
 
-Version: 1.0.426
-Implemented in: 1.0.426
+Version: 1.0.413
+Implemented in: 1.0.413
 
 An attempt that pauses is continued, an attempt that fails is followed by the next one, and an
 answer that states a gap may be held while the planner decides whether to gather again. Until
-1.0.426 this lived in ``route_backend_orchestration`` and only a signed-in request did it: a run
+1.0.413 this lived in ``route_backend_orchestration`` and only a signed-in request did it: a run
 the scheduler resumed, a run a form's answer continued and a workflow's task ended with their
 first failure.
 
@@ -116,6 +116,8 @@ class AttemptDriver:
       workflow's task whose plan has to keep what the task requires; or None.
     - ``starts_next``: it runs the next attempt it prepares, or leaves it saved for its own next
       selection.
+    - ``returns``: it asks about the same failed attempt again, so it may leave one undecided. The
+      others ask once, and decide with what they see: nobody would decide after them.
     """
 
     holder: str
@@ -124,6 +126,7 @@ class AttemptDriver:
     authorize: Callable | None = None
     check_plan: Callable | None = None
     starts_next: bool = True
+    returns: bool = False
 
     @property
     def person(self):
@@ -157,7 +160,9 @@ def workflow_driver(user_id, conversation_id, settings, authorize=None, check_pl
     """A workflow's worker, under the principal bound for its task's conversation."""
     if current_workflow_identity(user_id, conversation_id) is None:
         raise PermissionError('The workflow execution identity is unavailable.')
-    return AttemptDriver(HOLDS_WORKFLOW_PRINCIPAL, lambda: settings, _in_this_context, authorize, check_plan)
+    return AttemptDriver(
+        HOLDS_WORKFLOW_PRINCIPAL, lambda: settings, _in_this_context, authorize, check_plan, returns=True,
+    )
 
 
 def _in_this_context(function):
@@ -180,7 +185,7 @@ def _in_this_context(function):
 
 
 def attempt_needs(plan, settings, *, run_step_ids=None):
-    """What whoever runs an attempt of this plan has to hold (from 1.0.426).
+    """What whoever runs an attempt of this plan has to hold (from 1.0.413).
 
     Read from the plan, before anything runs. A step that acts as the person needs their session
     when it is among ``run_step_ids``, or anywhere in the plan when they are not known. A step that
@@ -596,7 +601,7 @@ def _follow_attempt(execution, *, run_id, conversation_id, user_id, settings, fo
     (``turn_disposition``). It is the decision ``_continue_failed_run`` applies once the attempt
     is released; an attempt nothing follows is given none.
 
-    From 1.0.426 every driver calls this, and ``driver`` says what it holds. An answer is held
+    From 1.0.413 every driver calls this, and ``driver`` says what it holds. An answer is held
     only for a driver that holds what any next attempt of this plan needs (``attempt_needs``),
     because an answer held for an attempt nobody can start would never be delivered. For the same
     reason a driver without a person does not hold one for a plan that needs approval.
@@ -796,7 +801,7 @@ def _release_server_continuation(
     An attempt admission refused because its saved context changed is never handed back:
     running it would be refused again, so it ends as a failed attempt (from 1.0.61).
 
-    From 1.0.426 so does one with nobody to be handed to: a workflow's, and one that a driver
+    From 1.0.413 so does one with nobody to be handed to: a workflow's, and one that a driver
     without a person prepared while the turn holds a prepared answer, which is then delivered. The
     attempt that delivers a held answer always ends, and that answer is published on it. An attempt
     left to a later selection that ends with nothing to deliver gives the person back the retry of
@@ -887,7 +892,7 @@ def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recover
     it) keeps its text and the change is logged. A message saved without the fact (before
     1.0.190) gets the mark only. Returns whether the message holds both facts.
 
-    Once a newer turn has begun the message stays as it is (from 1.0.426): that turn saved the
+    Once a newer turn has begun the message stays as it is (from 1.0.413): that turn saved the
     conversation as it read it, and its answer is refused when a message of it changed. The next
     attempt's own message names this one, so readers leave it out all the same.
     """
@@ -1199,7 +1204,7 @@ def start_prepared_attempt(child, conversation_id, user_id, driver):
 def _too_late(attempt, since, conversation_id, user_id):
     """The closed code for why a prepared attempt is not started, or a failed one not followed, or None.
 
-    From 1.0.426. ``since`` names when the attempt was prepared, or ended.
+    From 1.0.413. ``since`` names when the attempt was prepared, or ended.
     A newer turn is a question the person asked after this turn began, whichever way it was
     answered. A conversation that cannot be read raises: the attempt is looked at again.
     """
@@ -1225,7 +1230,7 @@ def _moment(value):
 
 
 def follow_ended_attempt(run_id, conversation_id, user_id, driver):
-    """What the server does once an attempt has ended, for every driver (from 1.0.426).
+    """What the server does once an attempt has ended, for every driver (from 1.0.413).
 
     A run that paused on results needing this request's session is continued first. Then a failed
     attempt is followed by its next one, which is also how a run that fails after its pause is.
@@ -1279,7 +1284,7 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
 
     The next attempt runs here to its end, and is itself followed the same way, unless its driver
     leaves it to its next selection (``starts_next``). Returns whether the turn goes on past this
-    attempt, or another worker is deciding that.
+    attempt, or that is still to be decided: by another worker, or by this driver when it returns.
 
     When the attempt that should follow cannot be prepared and the driver has no person, the turn's
     held answer is what it has: the hold is ended (``_end_hold``) and the attempt asked about once
@@ -1294,15 +1299,12 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
     )
     if claim != FOLLOW_CLAIMED:
         return claim == FOLLOW_BUSY
-    child_id, started, reason, prepared, released = None, False, None, True, True
+    child_id, started, reason, prepared, undecided = None, False, None, True, False
     try:
         # Nothing is started for a turn the person has moved on from; an answer it holds is given.
-        ended = {} if driver.starts_next else get_orchestration_run(
-            run_id, user_id, conversation_id=conversation_id, strict=True,
-        ) or {}
-        late = _too_late(ended, 'completed_at', conversation_id, user_id) if ended else None
+        late = None if driver.starts_next else _late_to_follow(run_id, conversation_id, user_id)
         if late is not None:
-            reason, prepared = OUTCOME_CLOSED if ended.get('closed_for') else late, False
+            reason, prepared = late, False
             return False
         try:
             child_id, started, reason = _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings)
@@ -1312,12 +1314,12 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
                 child_id, started, reason = _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings)
                 prepared = True
     except _StillHeld:
-        released = False
+        undecided = True
         release_run_follow(run_id, user_id, conversation_id)
     except _NotPrepared as exc:
         reason, prepared = exc.code, False
     finally:
-        if child_id is None and released:
+        if child_id is None and not undecided:
             # A hold ends for the reasons it always did, and when what should follow cannot be prepared.
             # The person's own stop, or a setting turned off, delivers nothing.
             ends_a_hold = not prepared or reason in (
@@ -1327,7 +1329,35 @@ def _continue_failed_run(run_id, conversation_id, user_id, driver):
                 _mark_turn_not_continued(run_id, user_id, conversation_id, reason)
     if started and driver.starts_next:
         driver.carry(follow_ended_attempt)(child_id, conversation_id, user_id, driver)
-    return started
+    return started or undecided
+
+
+def _late_to_follow(run_id, conversation_id, user_id):
+    """The closed code for why a failed attempt is not followed by a new one at this time, or None.
+
+    Its driver asks once, so a conversation that cannot be read is read again here, and then counts
+    as an attempt that could not be prepared (``_NotPrepared``): nothing is started, and an answer
+    the turn holds is given.
+    """
+    for read_try in range(1, _PREPARE_NEXT_TRIES + 1):
+        try:
+            ended = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+            if not isinstance(ended, dict):
+                return None
+            late = _too_late(ended, 'completed_at', conversation_id, user_id)
+            return OUTCOME_CLOSED if late is not None and ended.get('closed_for') else late
+        except Exception as exc:
+            if read_try == _PREPARE_NEXT_TRIES:
+                log_event(
+                    '[ORCHESTRATION_RUNS] Whether a failed attempt can still be followed could not be read.',
+                    level=logging.ERROR, extra={
+                        **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                        'stage': 'automatic_continuation', **exception_log_fields(exc),
+                    },
+                )
+                raise _NotPrepared('follow_failed') from exc
+            time.sleep(_PREPARE_NEXT_PAUSE_SECONDS * read_try)
+    return None
 
 
 # How often the publication of a held answer is tried here. One that stays unmade is saved as pending,
@@ -1336,7 +1366,7 @@ _PUBLISH_HELD_TRIES = 3
 
 
 def _retained_answer_holder(record, user_id):
-    """The attempt of this turn that holds an answer retained with it, or None (from 1.0.426).
+    """The attempt of this turn that holds an answer retained with it, or None (from 1.0.413).
 
     The attempt itself, or the nearest earlier one, read as ``_answer_holder`` reads it but through an
     attempt that was to deliver the answer: one that could not is not the end of the answer. None
@@ -1363,7 +1393,7 @@ def _retained_answer_holder(record, user_id):
 
 
 def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
-    """Make a turn's held answer what its last attempt came to. Returns whether it is (from 1.0.426).
+    """Make a turn's held answer what its last attempt came to. Returns whether it is (from 1.0.413).
 
     Asked when a hold has ended and nothing follows: the attempt that was to deliver the answer could
     not be prepared, was refused or failed, or the holder itself can be followed by nothing. The
@@ -1528,14 +1558,16 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
     """Decide what follows a failed attempt, save it and start it.
 
     Returns ``(next attempt's id, whether the turn goes on through it, the code for why nothing
-    follows)``. Raises ``_NotPrepared`` when something should and could not be prepared.
+    follows)``. Raises ``_NotPrepared`` when something should and could not be prepared, and
+    ``_StillHeld`` when a driver that asks again found the attempt still held by its worker.
     """
     # Every check of the hand-over that only reads accepts the conversation's authorization
     # from the last second (functions_orchestration_confirmation; from 1.0.165).
     authorize = Confirmation(lambda: _authorize_context_conversation(conversation_id, user_id))
     entered_at = time.monotonic()
     try:
-        for _check in range(_CONTINUATION_RELEASE_CHECKS):
+        checks = 0
+        while True:
             record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
             if not record or record.get('status') != PLAN_STATUS_FAILED:
                 return None, False, None
@@ -1543,10 +1575,14 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
             recovery = recovery_projection(record)
             if recovery.get('reason_code') != 'execution_live':
                 break
+            checks += 1
+            if checks == _CONTINUATION_RELEASE_CHECKS:
+                if driver.returns:
+                    raise _StillHeld()
+                # Nobody asks after this driver: the turn ends, and the person has their retry.
+                break
             # The attempt is released just after its outcome is saved.
             time.sleep(_CONTINUATION_RELEASE_PAUSE_SECONDS)
-        else:
-            raise _StillHeld()
         released_at = time.monotonic()
         decision, reason = _driver_continuation(record, recovery, user_id, settings, driver)
         turn_ledger = open_turn_ledger(
@@ -1574,7 +1610,7 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
             if recovery.get('revised_plan_needs_approval') is True:
                 # The plan adds a capability or a source to the approved plan. It is saved
                 # and offered; the server stops here and the person decides (from 1.0.3). With
-                # nobody to decide, an answer the turn holds is delivered (from 1.0.426).
+                # nobody to decide, an answer the turn holds is delivered (from 1.0.413).
                 delivery, _why = _driver_continuation(record, recovery, user_id, settings, driver)
                 if delivery is None:
                     log_automatic_continuation(None, OUTCOME_NEEDS_APPROVAL, record, path=OFFER_PATH_STREAM_END)
@@ -1767,7 +1803,7 @@ def _mark_turn_not_continued(run_id, user_id, conversation_id, reason=None):
 
     From 1.0.190 the attempt's reply is first settled on who acts next now that the server does
     not go on (``_settle_attempt_reply``), so the reply is as the person can act on it by the
-    time any reader sees the turn end. From 1.0.426 ``reason``, the code for why nothing follows, is
+    time any reader sees the turn end. From 1.0.413 ``reason``, the code for why nothing follows, is
     saved with it.
     """
     try:

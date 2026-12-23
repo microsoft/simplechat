@@ -231,7 +231,7 @@ def _orchestration_continue(item, user_id):
             execution_identity=capture_execution_identity(user_id, conversation_id),
             lease=lease, checkpoint_factory=ContinuationCheckpoints,
         )
-        # The attempt an answer continues is followed as one its request started (from 1.0.426).
+        # The attempt an answer continues is followed as one its request started (from 1.0.413).
         _follow_attempt(
             execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id,
             settings=settings, followed=reactive_loop_enabled(settings), driver=request_driver(),

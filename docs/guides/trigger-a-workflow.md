@@ -272,7 +272,7 @@ capabilities or Microsoft 365 sources) never waits here: a failure ends the task
 with its reason in the task results, or retries within the workflow's retry
 setting.
 
-Since **1.0.426**, a task that uses chat capabilities recovers as a chat reply does.
+Since **1.0.413**, a task that uses chat capabilities recovers as a chat reply does.
 If a step fails, or the answer says that something wasn't found, the task can try
 again or search another way before it ends. Its result is the last answer. This can
 make a task take longer.

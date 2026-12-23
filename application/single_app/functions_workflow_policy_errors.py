@@ -88,7 +88,7 @@ class WorkflowStatedFailure(ValueError):
     From 1.0.381. The code goes with the failure to the task, the run and the chat. It says
     nothing of what the task did before it failed, and nothing against trying the task again,
     unless ``retryable`` is False: another try cannot change the cause, or could repeat what this one
-    did outside the run (from 1.0.426). ``effect_certainty`` says the second, when it is known.
+    did outside the run (from 1.0.413). ``effect_certainty`` says the second, when it is known.
     """
 
     def __init__(self, public_message, *, code=None, retryable=True, effect_certainty=None):

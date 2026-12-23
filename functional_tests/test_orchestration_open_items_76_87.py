@@ -2,7 +2,7 @@
 # test_orchestration_open_items_76_87.py
 """
 Functional test for two open items of the orchestration loop proposal.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 1.0.3
 
 This test ensures that a question whose plan the person approved by hand says its run

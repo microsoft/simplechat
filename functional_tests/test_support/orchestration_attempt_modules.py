@@ -1,10 +1,10 @@
 # orchestration_attempt_modules.py
 """
 The orchestration route and the two modules its recovery code moved to, seen as one.
-Version: 1.0.426
-Implemented in: 1.0.426
+Version: 1.0.413
+Implemented in: 1.0.413
 
-Until 1.0.426 the code that admits an attempt and follows a failed one lived in
+Until 1.0.413 the code that admits an attempt and follows a failed one lived in
 ``route_backend_orchestration``. It now lives in ``functions_orchestration_attempt_inputs`` and
 ``functions_orchestration_attempt_follow``. A test that replaces a name such as ``get_settings``
 for "the route" means every one of the three modules that uses it, and a test that reads "the
@@ -29,7 +29,7 @@ MODULE_NAMES = (
 class AttemptModules:
     """Reads a name from the first module that has it, and replaces it in every one that does.
 
-    A name none of them has can be set too, on the route module alone, as before 1.0.426. pytest
+    A name none of them has can be set too, on the route module alone, as before 1.0.413. pytest
     gets that far only with ``raising=False``: without it, a missing name fails the test. Such a
     patch changes nothing the three modules call, so
     ``test_orchestration_attempt_modules_helper.py`` lists each one and fails for a new one.

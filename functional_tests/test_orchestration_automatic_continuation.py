@@ -2,7 +2,7 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.458
 The delivery of a held answer is a kind of the decision: 1.0.223
 

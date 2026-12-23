@@ -1,7 +1,7 @@
 # test_workflow_policy_failures.py
 """
 Functional regressions for deterministic workflow policy failures.
-Version: 1.0.426
+Version: 1.0.413
 Implemented in: 0.261.362
 
 Real request budgets, durable controllers, task sequence bodies and runtime projections
@@ -696,7 +696,7 @@ if "config" in sys.modules or "functions_settings" in sys.modules:
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-# --- a chat task's Retry count holds for the whole durable run (from 1.0.426) -------------------------
+# --- a chat task's Retry count holds for the whole durable run (from 1.0.413) -------------------------
 
 
 def chat_then_note(integration, monkeypatch, *, structured, retries, strategy="continue"):
@@ -814,7 +814,7 @@ def test_a_persons_review_still_gives_a_chat_task_its_new_try(integration, monke
     assert tries == [1, 2] and record["status"] == "failed"
 
 
-# --- a chat task that acted is planned again only after a person's review (from 1.0.426) ----------------
+# --- a chat task that acted is planned again only after a person's review (from 1.0.413) ----------------
 
 
 class ChatRunThatFails(ChildRuntime):
