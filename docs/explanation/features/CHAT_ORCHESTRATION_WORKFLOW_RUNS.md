@@ -431,7 +431,7 @@ separately, so the step neither states it nor calls it missing.
 No id or handle is included. The answer states the workflow's status only from
 there and never says a listed workflow is only proposed or not yet created, or
 that a result posted to the chat is missing. The answer's claim check reads
-the same facts as a source, and from 1.0.424 as the run step's outcome on the
+the same facts as a source, and from 1.0.391 as the run step's outcome on the
 run's record, which is where a statement about the run's own work is checked.
 Before that, a correct "is saved and enabled" was shown as not confirmed.
 Before 1.0.313 an answer that couldn't read the

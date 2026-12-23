@@ -1330,7 +1330,7 @@ def _gap_step(step, context, state, report, stated_gaps, *, delivered_with_gaps,
 
 
 def _earlier_proposals(context):
-    """Each workflow this conversation proposed in an earlier turn, and what the person decided (from 1.0.424).
+    """Each workflow this conversation proposed in an earlier turn, and what the person decided (from 1.0.391).
 
     ``{'workflow', 'state'}``, the state being the card's own closed one, as the turn's planning context
     keeps it. The person decides on the card after the answer is written, so no step's outcome holds it.
@@ -1354,7 +1354,7 @@ def _turn_context_piece(context, step):
     was prepared for was checked against the sources, which know nothing of the person, and was
     reported as not supported.
 
-    From 1.0.424 also what no step of the plan stands for: ``earlier_proposals``, what the person
+    From 1.0.391 also what no step of the plan stands for: ``earlier_proposals``, what the person
     decided on this conversation's workflow cards, and ``refused``, what the run was refused before it
     had a step (``refused_requests``). The piece is asked with every claim, so a statement of either is
     checked against it however it is labeled. Empty when the run holds none of these.
@@ -1389,7 +1389,7 @@ def _citation_markers(inputs):
 
 
 def _step_outcomes(step, context):
-    """What came of each step that committed a typed outcome, by step id (from 1.0.424).
+    """What came of each step that committed a typed outcome, by step id (from 1.0.391).
 
     A started workflow and a proposed one as the executor recorded them when the step ended, and each
     file a render step made. A step whose producer records no outcome has none.
@@ -1445,7 +1445,7 @@ def _run_record(step, context, pieces=None):
     "this run's record shows", under an answer with no chart. The check is given the plan's
     deliverables apart (``_claim_scope``).
 
-    From 1.0.424 a step also says what came of it, as its producer recorded it (``_step_outcomes``).
+    From 1.0.391 a step also says what came of it, as its producer recorded it (``_step_outcomes``).
     """
     pieces = pieces or {}
     outcomes = _step_outcomes(step, context)

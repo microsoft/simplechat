@@ -4,7 +4,7 @@ The run's own record: what a statement about the run's own work is checked again
 
 One builder for the chat answer check (``functions_orchestration_composition``) and a workflow
 task's answer check (``functions_workflow_answer_check``). The record lists the steps in order, each
-with its state and, from 1.0.424, the typed ``outcome`` it committed.
+with its state and, from 1.0.391, the typed ``outcome`` it committed.
 
 A step's state says only that it ran. A step that prepared a proposal nobody has approved is
 ``completed``, and so is one that could not start a workflow. In run 27 a statement that a workflow
@@ -15,8 +15,8 @@ An outcome is the producer's own typed fields plus ``statement``, one applicatio
 written from them. The producer writes both, so a new kind of step needs no change here or in the
 check: a contradiction that names the step's outcome is shown with that sentence.
 
-Version: 1.0.424
-Implemented in: 1.0.424
+Version: 1.0.391
+Implemented in: 1.0.391
 """
 
 OUTCOME_FIELD = "outcome"

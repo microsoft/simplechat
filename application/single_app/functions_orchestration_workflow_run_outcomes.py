@@ -71,7 +71,7 @@ WORKFLOW_RUN_RESULT_NONE = 'none'
 
 
 def workflow_run_step_outcome(fact):
-    """What came of a workflow_run step, for the run's record (from 1.0.424).
+    """What came of a workflow_run step, for the run's record (from 1.0.391).
 
     ``fact`` is what the answer is told of the step (``workflow_run_answer_fact``): the same typed
     values, so an answer and the record it is checked against cannot differ. The sentence states what

@@ -134,6 +134,8 @@ start it once that run finishes. If a run the plan started waits for a Microsoft
 approval or sign-in, its status shows **Needs you**, and for a sign-in the card offers
 **Reconnect Microsoft 365**; follow
 [Microsoft 365 authorization waits](#microsoft-365-authorization-waits) to continue it.
+While a run waits on its own work, its status says what it waits on, such as
+**Running: waiting on a calculation**. You don't need to do anything.
 If one of its tasks failed and the run waits for you to retry or cancel it, the status
 shows **Needs your decision** and the card offers **Review and decide**, which opens the
 run where you can see what failed. You also get a notification for each run that waits

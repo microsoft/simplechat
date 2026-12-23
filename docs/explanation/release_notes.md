@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.424)**
+### **(v1.0.391)**
 
 #### Bug Fixes
 
@@ -11,6 +11,20 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A reply that said nothing is created until you approve the proposal was shown as differing from the run's record. The check now sees that a proposal is waiting for approval, or why it cannot be created.
     *   The check also knows how many rows an exported table has, what the run could not provide and why, and what you decided on earlier workflow proposals. A statement that really differs is still shown, with what the application recorded.
     *   (Ref: `functions_orchestration_run_record.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_typed_outcome_checks.py`, `ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md`)
+
+### **(v1.0.381)**
+
+#### Bug Fixes
+
+*   **Workflows Wait on Their Own Work Without Asking You**
+    *   A workflow whose task waits on a background calculation now continues when the calculation ends. Before, it could restart itself every few seconds until its time limit and then fail.
+    *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
+    *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
+    *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
+    *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
+    *   Queued workflows are no longer held back by waiting ones.
+    *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)
 
 ### **(v1.0.377)**
 

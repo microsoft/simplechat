@@ -1535,7 +1535,7 @@ def proposed_workflow_reports(step, workflow_proposals):
 
 
 def workflow_proposal_step_outcome(outcome):
-    """What came of a workflow_propose step, for the run's record (from 1.0.424).
+    """What came of a workflow_propose step, for the run's record (from 1.0.391).
 
     ``outcome`` is ``functions_orchestration_workflows.workflow_proposal_outcome``. The step ends
     ``completed`` whether its proposal waits for approval or cannot be created, so the state alone
@@ -1559,7 +1559,7 @@ def workflow_proposal_step_outcome(outcome):
 
 
 def refused_requests(step, workflow_planning=None):
-    """What the run was refused before it had a step, each with its closed code (from 1.0.424).
+    """What the run was refused before it had a step, each with its closed code (from 1.0.391).
 
     The deliverables the plan marks unavailable, as the answer step was told them, and the limit on
     workflows created from chat when it is reached, by the finding stored with the turn. No step of the

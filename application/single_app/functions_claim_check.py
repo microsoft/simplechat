@@ -237,7 +237,7 @@ RECORD_STATE = "state"
 RECORD_READS = "reads"
 RECORD_MAKES_FILE = "makes_file"
 RECORD_FILES = "files"
-# What came of the step, as its producer recorded it (from 1.0.424; ``functions_orchestration_run_record``).
+# What came of the step, as its producer recorded it (from 1.0.391; ``functions_orchestration_run_record``).
 RECORD_OUTCOME = OUTCOME_FIELD
 RECORD_FIELDS = (RECORD_STATE, RECORD_READS, RECORD_MAKES_FILE, RECORD_OUTCOME, RECORD_FILES)
 SHOWN_STATES = {

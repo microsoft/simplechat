@@ -2,8 +2,8 @@
 # test_orchestration_typed_outcome_checks.py
 """
 Functional test for the answer check reading what each step of a run committed.
-Version: 1.0.424
-Implemented in: 1.0.424
+Version: 1.0.391
+Implemented in: 1.0.391
 
 This test ensures, with statements and plans that turns of test run 27 saved
 (fixtures/orchestration_typed_outcome_cases.json), that:
@@ -109,7 +109,7 @@ def _contradicts(step_id, field):
 
 
 def _without_outcomes(record):
-    """The record as it was built before 1.0.424."""
+    """The record as it was built before 1.0.391."""
     record = deepcopy(record)
     for step in record["steps"]:
         step.pop("outcome", None)
@@ -145,7 +145,7 @@ def _proposed_turn(case, outcome):
 
 
 def test_version_is_at_least_the_implementation():
-    assert_app_version_at_least("1.0.424")
+    assert_app_version_at_least("1.0.391")
 
 
 @pytest.mark.parametrize("case", CASES["started"], ids=lambda case: case["case"])
