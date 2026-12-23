@@ -56,6 +56,7 @@ Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 | `describe_collection` | A collection's bands or assets with resolution, the fields a search can filter on, its licence, and its render presets. |
 | `search_scenes` | Scenes over an area and period, with date, cloud cover and extent. The area is a bounding box or a GeoJSON geometry. |
 | `describe_scene` | One scene's properties, footprint and assets. |
+| `prepare_map_layer` | From 1.0.385. One scene, or 2 to 10 as a mosaic, ready for the Azure Maps action to put on a map. It changes no map itself. Offered only while **Imagery Layers on Maps** is on in Admin Settings. |
 
 Dates are read as UTC. A date with no time means the whole day.
 

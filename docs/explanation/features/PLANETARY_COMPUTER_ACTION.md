@@ -11,8 +11,8 @@ is the first imagery source for raster layers on maps (microsoft/simplechat#2268
 - **Off by default:** `enable_planetary_computer_action`
 
 This version holds the action type, both catalog sources, `list_collections`, `describe_collection`, `search_scenes`,
-`describe_scene`, the render preset definitions and the scene list. Adding a scene to a map, mosaics, pixel values and area
-statistics need the layer contract of #2268 and come after it.
+`describe_scene`, the render preset definitions and the scene list. Since **1.0.385**, `prepare_map_layer` prepares a scene
+or a mosaic for a map ([Map raster layers](MAP_RASTER_LAYERS.md)). Pixel values and area statistics come later.
 
 ## How a call flows
 
@@ -36,7 +36,7 @@ flowchart LR
 | --- | --- |
 | `planetary_computer_settings.py` | The two sources, configuration checks, the switch and the scope rule |
 | `functions_planetary_computer.py` | Input checks, presets, normalization, the client |
-| `semantic_kernel_plugins/planetary_computer_plugin.py` | The four functions |
+| `semantic_kernel_plugins/planetary_computer_plugin.py` | The functions |
 | `static/json/schemas/planetary_computer.definition.json`, `planetary_computer_plugin.additional_settings.schema.json` | Sign-in types and additional fields |
 | `route_backend_plugins.py` | Defaults on save, the switch and scope checks, `POST /api/plugins/test-planetary-computer-connection` |
 | `functions_action_catalog.py`, `semantic_kernel_loader.py` | A turned-off action is neither offered to a plan nor loaded |
