@@ -85,6 +85,7 @@ flowchart LR
 | In a workspace, uploaded with Enhanced Citations off | No. Turn it on and upload the file again. |
 | Uploaded before version 1.0.387 | No. Upload the file again. |
 | Attached only to a chat | No. Upload it to a workspace. |
+| A shared map an agent made, listed in Documents | No. It has no file. |
 
 The agent asks for the file's layers and properties first, then filters on them. A filter can combine:
 

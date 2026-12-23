@@ -37,6 +37,7 @@ from functions_geospatial_operations import (
 )
 from functions_geospatial_store import FeatureStore, feature_shape
 from functions_search_service import resolve_document_context
+from functions_workspace_artifacts import is_artifact_document
 
 
 DEFAULT_PAGE_FEATURES = 50
@@ -120,6 +121,11 @@ def open_feature_store(document_id, user_id, *, conversation_id=None):
             "This file was attached to the chat and not kept, so its features can't be read. Upload it to a workspace."
         )
     file_name = str(document.get("file_name") or "")
+    if is_artifact_document(document):
+        raise _unavailable(
+            f"{document.get('title') or 'This'} is something a conversation made, such as a shared map, and not an uploaded "
+            "map file, so it has no file to read."
+        )
     if not document.get("geo_source_format"):
         raise _unavailable(f"{file_name or 'This document'} is not a map file.")
     features_path, index_path = document.get("geo_features_blob_path"), document.get("geo_features_index_path")
