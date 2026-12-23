@@ -406,8 +406,8 @@ export function GroupWorkspacePage() {
             </div>
             {ready && context.workspace.workspace_type === 'legal' ? (
                 <LegalWorkspaceBar key={context.scope.id}
-                    holdPath={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
-                        ? groupWorkspacePath(context.scope.id, 'legal-hold') : undefined} />
+                    holdGroupId={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
+                        ? context.scope.id : undefined} />
             ) : null}
         </>
     );

@@ -6,6 +6,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Lock, Scale, UserCheck, type LucideIcon } from 'lucide-react';
+import { groupWorkspacePath } from '../../lib/groupWorkspaceNavigation';
 import { ActionPopover } from '../ui/ActionPopover';
 import { Pill } from './primitives';
 
@@ -45,9 +46,9 @@ export function LegalWorkspaceBadge() {
 
 /**
  * On every section of the workspace, because that is where people delete. It can't be dismissed.
- * `holdPath` is given only to someone who has the Legal hold section.
+ * `holdGroupId` is the group, given only to someone who has its Legal hold section.
  */
-export function LegalWorkspaceBar({ holdPath }: { holdPath?: string }) {
+export function LegalWorkspaceBar({ holdGroupId }: { holdGroupId?: string }) {
     const [open, setOpen] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
     const close = useCallback((returnFocus: boolean) => {
@@ -67,8 +68,8 @@ export function LegalWorkspaceBar({ holdPath }: { holdPath?: string }) {
             {open ? (
                 <ActionPopover id="legal-workspace-meaning" label="What a legal workspace means" anchorRef={anchor} onClose={close}>
                     <p className="p-2 text-xs leading-relaxed text-text-2">{LEGAL_WORKSPACE_NOTICE}</p>
-                    {holdPath ? (
-                        <Link to={holdPath} onClick={() => close(false)}
+                    {holdGroupId ? (
+                        <Link to={groupWorkspacePath(holdGroupId, 'legal-hold')} onClick={() => close(false)}
                             className="block rounded-lg px-2 py-1.5 text-xs text-accent underline focus-visible:outline-2 focus-visible:outline-accent">
                             Open Legal hold
                         </Link>

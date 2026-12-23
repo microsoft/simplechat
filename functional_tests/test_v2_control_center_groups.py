@@ -22,6 +22,7 @@ from io import StringIO
 from pathlib import Path
 
 import pytest
+from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from flask import Blueprint, Flask, Response
 
@@ -58,7 +59,7 @@ class InventoryGroups:
                 for row in self.env.groups.records.values()]
 
     def read_item(self, **kwargs):
-        return self.env.groups.read_item(**kwargs)
+        return CosmosDict(self.env.groups.read_item(**kwargs), response_headers={})
 
 
 class InventoryDocuments:
