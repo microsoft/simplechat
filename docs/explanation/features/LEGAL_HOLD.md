@@ -87,6 +87,8 @@ An item that should not be in the group, such as a file uploaded by mistake, can
 | `GET`, `POST /api/v2/control-center/groups/<group_id>/legal-hold` | Control Center administrators |
 | `POST /api/groups/<group_id>/legal-hold/release-request` | The group's Owner and Admins |
 | `POST /api/v2/control-center/groups/<group_id>/legal-hold/release-request` | Control Center administrators |
+| `GET /api/groups/<group_id>/legal-hold/history` | The group's Owner and Admins |
+| `GET /api/v2/control-center/groups/<group_id>/legal-hold/history` | Control Center administrators |
 | `POST /api/groups/<group_id>/legal-hold/item-delete-request` | The group's Owner and Admins |
 | `POST /api/v2/control-center/groups/<group_id>/legal-hold/item-delete-request` | Control Center administrators |
 | `POST /api/approvals/<id>/approve` or `/deny` | The people who can decide the request |
@@ -105,6 +107,7 @@ An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` 
 - `functions_held_item_delete.py`: deleting one held item after approval
 - `functions_approvals.py`: the requests, who can decide it, and saving one decision
 - `route_backend_legal_hold.py`: the API
+- `v2_ui/src/components/workspace/LegalHoldPanel.tsx`, `LegalHoldHistory.tsx`, `AskToDeleteHeldItem.tsx` and `v2_ui/src/lib/legalHold.ts`: the screens
 - `route_backend_conversations.py`, `functions_collaboration.py`, `route_backend_collaboration.py`, `functions_retention_policy.py`: the conversation deletes that check it
 - `functions_documents.py`, `functions_file_sync.py`, `functions_prompts.py`, `semantic_kernel_fact_memory_store.py`, `functions_artifact_publication.py`, `functions_group_document_publication.py`, `content_screening/document_scans.py`: the document, prompt and memory deletes that check it
 - `route_backend_groups.py`, `route_backend_control_center.py`: deleting a group or all its documents
@@ -113,8 +116,10 @@ An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` 
 
 1. Turn on **Record which conversations use workspace documents** and let **Past conversations** complete.
 2. Turn on **Legal hold on group workspaces**.
-3. Place the hold with a reason and, if there is one, a case number.
-4. To end it, ask for a release with a reason. Another Owner or Admin, or a platform admin, approves it on the **Approvals** page.
+3. In the group, open **Legal hold**. Only its Owner and Admins see it. An administrator can use the group's **Legal hold** tab in Control Center instead. Choose **Place on legal hold** and enter a reason and, if there is one, a case number.
+4. To end it, choose **Ask to release the hold** in the same place and enter a reason. Another Owner or Admin, or a platform admin, approves it on the **Approvals** page.
+5. To delete one document or prompt while the hold stays, an Owner or Admin selects the item, marked **Kept: legal hold**, chooses **Ask to delete** and enters a reason. Documents are asked for one at a time. The approver sees the item's name.
+6. **History** in the same place lists every hold and every request to release one or delete an item, newest first, with who asked, who decided and why. It shows the newest 100 requests.
 
 ## Testing and validation
 
@@ -124,13 +129,13 @@ An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` 
 - `functional_tests/test_legal_hold_delete_item.py`: the real approvals, routes and deletes remove one held item only with two people, and nothing else
 - `functional_tests/test_legal_hold_delete_routes.py`: the real delete routes refuse a held conversation and change nothing
 - `functional_tests/test_legal_hold_group_data.py`: the real document, prompt, memory, retention, file sync and group deletes keep held data, and a list of every delete of group data
+- `ui_tests/test_v2_legal_hold.py`: the screens in the group's Legal hold section, Control Center, documents, prompts and Approvals
 
 ### Limitations
 
 - A document in a personal workspace, a public workspace or another group is not held because a held conversation used it. It is held only when it is shared with the held group or was uploaded in the conversation.
 - Editing a document's details, a prompt or an agent memory is not blocked, and neither is ending a share.
 - A held conversation, or a document another group owns, can't be deleted one at a time. Release the hold first. In a legal workspace, that isn't possible.
-- Asking to delete one item is through the API in this version.
-- Placing a hold and asking for its release are through the API.
+- The screens are in the React interface only. Asking to delete an agent memory, or asking as a Control Center administrator to delete one item, is through the API.
 - Changing or hiding a message is not blocked.
 - A document used in a turn that is still running is held once that turn ends, unless the conversation names the group.

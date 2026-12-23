@@ -216,13 +216,14 @@ recording, and neither can be turned off while a group is on hold. Let **Past co
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
 and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
 One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
-Placing a hold and making these requests are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+In the group, its Owner and Admins use the **Legal hold** section, which also lists the history; in Control Center, use the
+group's **Legal hold** tab. To ask for one item, open the document or prompt, marked **Kept: legal hold**, and choose **Ask to delete**. An agent memory is requested through the API; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
 hold first. The hold of a legal workspace can't be released, even by two people, so for now nobody
-can delete the workspace, its documents, prompts or agent memory, or the conversations that used
-its documents. That includes administrators and retention. Turning legal workspaces off stops new
+can delete the workspace or the conversations that used its documents. One document, prompt or agent
+memory can still be deleted by two people. This includes administrators, and retention removes nothing. Turning legal workspaces off stops new
 ones; existing ones stay legal and on hold.
 
 | Setting | What it does | Default | Notes |

@@ -175,6 +175,29 @@ def find_pending_group_request(group_id: str, request_type: str, **metadata: Any
     return next(iter(list_pending_group_requests(group_id, request_type, **metadata)), None)
 
 
+def list_group_requests(group_id: str, request_types: List[str], limit: int) -> List[Dict[str, Any]]:
+    """The group's newest requests of these types, whatever was decided about them.
+
+    A request that ran out before anyone decided is returned as auto-denied, because the job that
+    records that may not have run yet.
+    """
+    requests = cosmos_approvals_container.query_items(
+        query=(
+            'SELECT TOP @limit * FROM c WHERE ARRAY_CONTAINS(@request_types, c.request_type) '
+            'ORDER BY c.created_at DESC'
+        ),
+        parameters=[
+            {'name': '@limit', 'value': limit}, {'name': '@request_types', 'value': list(request_types)},
+        ],
+        partition_key=group_id,
+    )
+    return [
+        {**approval, 'status': STATUS_AUTO_DENIED, 'approved_at': approval.get('expires_at')}
+        if approval.get('status') == STATUS_PENDING and _has_expired(approval) else dict(approval)
+        for approval in requests
+    ]
+
+
 def _has_expired(approval: Dict[str, Any]) -> bool:
     expires_at = _parse_approval_time(approval.get('expires_at'))
     return bool(expires_at and datetime.utcnow() >= expires_at)

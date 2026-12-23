@@ -50,6 +50,12 @@ import {
 } from './ConversationAccessDetails';
 import { M365ApprovalDetail } from './M365ApprovalDetail';
 
+/** A value the request recorded about what it is for, or nothing. */
+function metadataText(approval: ApprovalRequest, key: string): string {
+    const value = approval.metadata?.[key];
+    return typeof value === 'string' ? value : '';
+}
+
 const PAGE_SIZE = 20;
 
 const STATUS_OPTIONS: Array<[ApprovalStatusFilter, string]> = [
@@ -444,6 +450,8 @@ function GenericApprovalDetail({
             {readsConversations ? <ConversationAccessDetails approval={approval} /> : (
                 <Facts>
                     <Fact label="Group">{approval.group_name || approval.group_id}</Fact>
+                    <Fact label="Item">{metadataText(approval, 'item_title')}</Fact>
+                    <Fact label="Case number">{metadataText(approval, 'case_number')}</Fact>
                     <Fact label="Requested by">{requester}</Fact>
                     <Fact label="Requested">{formatDateTime(approval.created_at)}</Fact>
                     <Fact label="Expires">{isPending ? formatDateTime(approval.expires_at) : ''}</Fact>

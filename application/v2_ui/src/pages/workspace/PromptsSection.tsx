@@ -11,6 +11,8 @@
 // fork -- the M9B documentOperations pattern applied to prompts.
 
 import { useMemo } from 'react';
+import { HeldItemProvider } from '../../components/workspace/AskToDeleteHeldItem';
+import { HOLD_ROLES } from '../../lib/legalHold';
 import { PromptWorkbench } from '../../components/prompts/PromptWorkbench';
 import { createGroupPromptWorkbench, createPublicPromptWorkbench } from '../../lib/promptWorkbench';
 import type { GroupWorkspaceContext, PublicWorkspaceContext } from '../../lib/workspaceContext';
@@ -35,7 +37,11 @@ export function GroupPromptsSection({ context }: { context: GroupWorkspaceContex
             ),
         [context.scope.id, context.workspace.name, context.prompt_management],
     );
-    return <PromptWorkbench adapter={adapter} />;
+    return (
+        <HeldItemProvider groupId={HOLD_ROLES.includes(context.role) ? context.scope.id : null}>
+            <PromptWorkbench adapter={adapter} />
+        </HeldItemProvider>
+    );
 }
 
 /**

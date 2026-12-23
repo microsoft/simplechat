@@ -16,6 +16,7 @@ import {
     promptUpdatedLabel,
     promptVariableCount,
 } from '../../lib/promptLibrary';
+import { KeptMark, useGroupIsKept } from '../workspace/AskToDeleteHeldItem';
 import { FavoriteButton, VariableCountPill } from './promptPresentation';
 
 export function PromptList({
@@ -34,6 +35,7 @@ export function PromptList({
     /** Group prompts have no per-user favourite, so the star is hidden in that scope. */
     showFavorite?: boolean;
 }) {
+    const kept = useGroupIsKept();
     return (
         <ul className="space-y-1" role="list">
             {prompts.map((prompt) => {
@@ -83,6 +85,7 @@ export function PromptList({
                                 <span className="mt-0.5 block text-[11px] text-text-3">
                                     {promptUpdatedLabel(prompt)}
                                 </span>
+                                {kept ? <KeptMark /> : null}
                             </button>
 
                             {showFavorite ? (

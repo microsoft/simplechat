@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.422)**
+
+#### New Features
+
+*   **A Legal Hold Section In Group Workspaces**
+    *   A group's Owner and Admins get a **Legal hold** section where they place a hold, see its reason, case number and what it keeps, and ask for its release. Control Center has the same in the group's **Legal hold** tab.
+    *   **History** lists every hold and every request to release one or delete an item, newest first, with who asked, who decided and why.
+    *   For the Owner and Admins, kept documents and prompts are marked **Kept: legal hold**, and **Delete** becomes **Ask to delete**. A different person approves the request on the **Approvals** page, which shows the item's name.
+    *   A refused delete says that the organization is keeping the item. A legal workspace shows that its hold can't be released.
+    *   The section appears only while legal hold is turned on, and is in the React interface only.
+    *   (Ref: `LegalHoldPanel.tsx`, `LegalHoldHistory.tsx`, `AskToDeleteHeldItem.tsx`, `route_backend_legal_hold.py`, `functions_approvals.py`, `LEGAL_HOLD.md`)
+
 ### **(v1.0.420)**
 
 #### New Features

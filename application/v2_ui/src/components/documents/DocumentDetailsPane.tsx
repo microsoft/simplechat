@@ -51,6 +51,7 @@ import {
     type ExtractionMode,
 } from '../../lib/documentExplorer';
 import { GlassButton } from '../ui/primitives';
+import { useKeptItems } from '../workspace/AskToDeleteHeldItem';
 import { DocumentVersionList } from './DocumentVersionList';
 import {
     ClassificationBadge,
@@ -128,6 +129,8 @@ function ActionButtons({
     selectionReason: (document: WorkspaceDocument) => string | null;
 }) {
     const single = documents.length === 1 ? documents[0] : null;
+    const kept = useKeptItems();
+    const deleteLabel = single && kept(single.group_id) ? 'Ask to delete' : 'Delete';
     const review = single && actions.onReview && availability.canReview?.(single) ? (
         <GlassButton variant="subtle" size="sm" onClick={() => actions.onReview?.(single)}>
             <Share2 size={14} />Sharing and review
@@ -150,7 +153,7 @@ function ActionButtons({
                         {removable ? (
                             <GlassButton variant="danger" size="sm" onClick={() => actions.onDelete(documents)}>
                                 <Trash2 size={14} />
-                                Delete
+                                {deleteLabel}
                             </GlassButton>
                         ) : null}
                     </div>
@@ -215,7 +218,7 @@ function ActionButtons({
 
             {availability.deleteDocuments ? <GlassButton variant="danger" size="sm" disabled={!availability.allows('delete', documents)} onClick={() => actions.onDelete(documents)}>
                 <Trash2 size={14} />
-                Delete
+                {deleteLabel}
             </GlassButton> : null}
         </div>
         </>
