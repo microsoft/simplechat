@@ -153,7 +153,6 @@ def test_compose_names_saved_workflows_by_their_catalog_handles(registry):
     assert rule["items"] == {"type": "string", "pattern": registry.WORKFLOW_HANDLE_PATTERN}
     assert rule["maxItems"] == registry.COMPOSE_WORKFLOWS_MAX
     # The bound is the number of workflows the planner's catalog describes in full.
-    context = importlib.import_module("functions_orchestration_workflow_context")
     assert registry.COMPOSE_WORKFLOWS_MAX == 20
 
 

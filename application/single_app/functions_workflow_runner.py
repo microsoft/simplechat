@@ -277,7 +277,6 @@ from functions_workflow_validation import (
     workflow_run_outcome,
 )
 from functions_workflow_execution import (
-    WorkflowSuspended,
     WorkflowWaitEnded,
     assert_workflow_execution_owned,
     current_workflow_execution,

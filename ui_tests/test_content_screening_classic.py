@@ -27,8 +27,11 @@ from playwright.sync_api import expect
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
 from content_screening_classic import ClassicScreeningFixture, USER_ID, content_unit
-from playwright_connection import connect_options  # noqa: F401
+from playwright_connection import connect_options
 from ui_tests.fixtures.bootstrap_modal import wait_for_modal_shown
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 
 pytestmark = pytest.mark.ui
