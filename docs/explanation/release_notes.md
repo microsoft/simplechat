@@ -14,6 +14,36 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Administrators turn it on with **Hash each document version and show every version** under Data Lifecycle. It is off by default.
     *   (Ref: `functions_document_version_receipt.py`, `functions_documents.py`, `DocumentVersionList.tsx`, `DOCUMENT_VERSION_HASHES.md`)
 
+### **(v1.0.381)**
+
+#### Bug Fixes
+
+*   **Workflows Wait on Their Own Work Without Asking You**
+    *   A workflow whose task waits on a background calculation now continues when the calculation ends. Before, it could restart itself every few seconds until its time limit and then fail.
+    *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
+    *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
+    *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
+    *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
+    *   Queued workflows are no longer held back by waiting ones.
+    *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)
+
+### **(v1.0.377)**
+
+#### Bug Fixes
+
+*   **The Workflow Limit Stops Only New Workflows**
+    *   A person at the limit on workflows created from chat can again change a workflow made in that conversation, and can run and read the results of the ones they have. Only creating another is refused.
+    *   The refusal now says how many are used of how many allowed, and what to do: delete one, or ask an administrator to raise the limit. The answer, the proposal card and a refused save say the same thing.
+    *   Chat no longer asks for a schedule, or whether to create a workflow, when the limit was reached while it was planning.
+    *   (Ref: `functions_orchestration_workflow_availability.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflows.py`, `WorkflowProposalCard.tsx`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
+*   **Chat Sees Every Saved Workflow**
+    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
+    *   Running one workflow no longer pushes another out of the list.
+    *   Chat can wait for the result of quick workflows past the first 20 in the list, while their descriptions fit the size limit.
+    *   A card that proposes changes to a workflow now shows the new name when the change renames it.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
 ### **(v1.0.375)**
 
 #### New Features

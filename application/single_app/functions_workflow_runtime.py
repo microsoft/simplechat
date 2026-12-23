@@ -11,6 +11,7 @@ from azure.core import MatchConditions
 from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExistsError, CosmosResourceNotFoundError
 
 from functions_appinsights import log_event
+from functions_orchestration_waits import next_look_at, next_person_look_at
 from functions_person_wait import workflow_person_wait
 from functions_person_wait_alerts import alert_person_wait, close_person_wait_alerts
 from functions_workflow_chat_delivery import (
@@ -91,7 +92,7 @@ def _bind_active_run(services, workflow, run_id, *, runtime_version=1):
             raise WorkflowRuntimeConflict("workflow_definition_changed")
         body = {key: value for key, value in current.items() if not key.startswith("_")}
         body.update(active_run_id=run_id, status="queued", cancellation_requested_at=None,
-                    cancellation_requested_by="", active_runtime_version=runtime_version, updated_at=_now())
+                    cancellation_requested_by="", active_runtime_version=runtime_version, runtime_not_before=None, updated_at=_now())
         try:
             return services["definitions"].replace_item(
                 item=current["id"], body=body, etag=current["_etag"],
@@ -285,7 +286,8 @@ def _sync_person_wait_alert(workflow, run_id, existing, body, control):
     """One alert when a run starts waiting on the person; removed when that wait ends (from 1.0.194).
 
     Keyed by the run and its gate, so projecting the same wait again raises nothing new. Covers
-    approvals, output reviews, pauses, sign-ins and the decision after a failed task. Never raises.
+    approvals, output reviews, pauses, sign-ins and the decision after a failed task, and not a
+    wait on the run's own work, which the person can do nothing about (from 1.0.381). Never raises.
     """
     try:
         user_id = body.get("user_id")
@@ -313,6 +315,49 @@ def _sync_person_wait_alert(workflow, run_id, existing, body, control):
             "[WORKFLOW_RUNTIME] The waiting alert was not updated.",
             extra={"error_type": type(exc).__name__}, level=logging.WARNING,
         )
+
+
+def runtime_not_before(control, now):
+    """When the worker next has something to do for this run, or None when it has now (from 1.0.381).
+
+    A run waiting on its own work is due at its next look. One waiting on its person is looked at
+    slowly, and at its deadline: the person's decision may be saved while this record of it was
+    not, and the look puts that right. Until then the run takes no place in the worker's scan.
+    """
+    if control["state"] == "waiting_output":
+        wait = (control.get("gate") or {}).get("wait") or {}
+        return next_look_at(
+            wait.get("opened_at") or control.get("updated_at"), now,
+            ends_at=wait.get("ends_at") or control.get("deadline_at"),
+        )
+    if control["state"] in WAITING_STATES:
+        return next_person_look_at(now, ends_at=control.get("deadline_at"))
+    return None
+
+
+def claim_output_look(services, workflow, run_id, control, now):
+    """Whether this worker is the one to look at the awaited work now.
+
+    The next look is written before this one is taken, so of the workers that saw the run due
+    only one looks, and a look that finds nothing new writes nothing else.
+    """
+    current = services["definitions"].read_item(item=workflow["id"], partition_key=services["partition"])
+    if current.get("active_run_id") != run_id or current.get("deleting"):
+        return False
+    due_at = current.get("runtime_not_before")
+    if isinstance(due_at, str) and datetime.fromisoformat(due_at) > now:
+        return False
+    body = {key: value for key, value in current.items() if not key.startswith("_")}
+    body["runtime_not_before"] = runtime_not_before(control, now)
+    try:
+        services["definitions"].replace_item(
+            item=current["id"], body=body, etag=current["_etag"], match_condition=MatchConditions.IfNotModified,
+        )
+    except CosmosHttpResponseError as exc:
+        if exc.status_code != 412:
+            raise
+        return False
+    return True
 
 
 def _project_runtime_run(services, workflow, run_id, control, *, result=None, attempt=0):
@@ -387,6 +432,7 @@ def _project_runtime_run(services, workflow, run_id, control, *, result=None, at
             updated.update(status=control["state"], last_run_status=control["state"])
         updated["updated_at"] = _now()
         updated["active_runtime_version"] = control["version"]
+        updated["runtime_not_before"] = runtime_not_before(control, datetime.now(timezone.utc))
         updated["last_run_started_at"] = body.get("started_at")
         updated["last_run_trigger_source"] = body.get("trigger_source")
         if body.get("conversation_id"):

@@ -30,6 +30,11 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
+
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
 prompt tells an agent step that may send to state person_fields, and the person-field instructions

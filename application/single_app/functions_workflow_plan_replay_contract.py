@@ -32,7 +32,7 @@ REFUSAL_MESSAGES = {
     'plan_replay_read_only': 'A saved plan can\'t be edited. Create it again from chat.',
     'workflow_replay_run_managed': 'This plan runs as part of a saved workflow. Open the workflow to run or cancel it.',
     'model_unavailable': 'The model this plan used is no longer available. Create it again from chat.',
-    'quota_exceeded': 'You already have the most saved chat-plan workflows allowed. Delete one before adding another.',
+    'quota_exceeded': 'The limit on workflows created from chat is reached.',
     'workflow_conflict': 'This workflow is being changed or deleted. Reload and try again.',
     'workflow_unavailable': 'This workflow was deleted or is being deleted, so the saved plan didn\'t run.',
     'run_not_found': 'That plan could not be found.',
