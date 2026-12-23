@@ -24,7 +24,10 @@ ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP))
 
-HOOK_CALLERS = ("functions_settings.py", "functions_keyvault.py", "functions_generated_artifact_sources.py")
+HOOK_CALLERS = (
+    "functions_settings.py", "functions_keyvault.py", "functions_generated_artifact_sources.py",
+    "functions_generated_file_events.py",
+)
 PROCESS_ENTRIES = ("app.py", "simplechat_scheduler.py")
 
 
@@ -131,6 +134,7 @@ def test_registration_module_registers_every_hook_from_its_owner():
         "authorize_orchestration_output_artifact": "functions_orchestration_artifacts",
         "authorize_workflow_saved_output_artifact": "functions_workflow_artifacts",
         "embedding_settings_write_guard": "functions_embedding_compatibility",
+        "generated_file_ready": "functions_workspace_saves",
         "get_all_global_agents": "functions_global_agents",
         "get_current_user_id": "functions_authentication",
         "get_user_profile_image": "functions_authentication",
@@ -158,7 +162,7 @@ def test_registering_imports_no_owner_module():
     owner_modules = {
         "functions_embedding_compatibility", "functions_global_agents",
         "content_screening.service", "functions_keyvault_reminders",
-        "functions_model_endpoint_app_identity",
+        "functions_model_endpoint_app_identity", "functions_workspace_saves",
     }
     script = (
         "import sys; sys.path.insert(0, sys.argv[1]); before = set(sys.modules); "

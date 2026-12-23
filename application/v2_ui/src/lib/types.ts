@@ -324,6 +324,15 @@ export interface WorkspaceDocument {
     geo_geometry_types?: string[];
     geo_layers?: { name: string; feature_count: number; geometry_types: string[] }[];
     geo_layer_count?: number;
+    geo_bbox?: number[] | null;
+    /** GeoTIFF only: what the file's header says about the raster. */
+    raster_width?: number;
+    raster_height?: number;
+    raster_band_count?: number;
+    raster_bands?: { band: number; description: string | null }[];
+    raster_dtype?: string;
+    raster_pixel_size?: number[] | null;
+    raster_pixel_unit?: string | null;
     _ts?: number;
     [key: string]: unknown;
 }

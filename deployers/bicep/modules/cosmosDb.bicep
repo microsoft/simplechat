@@ -384,6 +384,11 @@ var cosmosContainers = [
     defaultTtl: null
   }
   {
+    name: 'upload_sessions'
+    partitionKeyPath: '/user_id'
+    defaultTtl: -1
+  }
+  {
     name: 'content_screening'
     partitionKeyPath: '/partition_key'
     defaultTtl: null

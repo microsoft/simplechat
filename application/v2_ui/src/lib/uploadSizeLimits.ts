@@ -19,6 +19,8 @@ interface UploadSizeCategory {
     extensions: string[];
     limit_mb: number;
     reason: string;
+    /** A chat holds the file to the next category that lists it. */
+    workspace_only?: boolean;
 }
 
 /** The part of the bootstrap this reads. An older server sends the general limit without the table. */
@@ -36,6 +38,7 @@ function formatMegabytes(sizeBytes: number): string {
 export function uploadSizeRefusal(
     file: { name: string; size: number },
     bootstrap: UploadLimitSource | null | undefined,
+    target: 'workspace' | 'chat' = 'workspace',
 ): string | null {
     const limits = bootstrap?.upload_size_limits;
     const generalMb = Number(limits?.max_file_size_mb ?? bootstrap?.settings?.max_file_size_mb);
@@ -44,7 +47,9 @@ export function uploadSizeRefusal(
     }
     const dot = file.name.lastIndexOf('.');
     const extension = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
-    const category = limits?.categories.find((item) => item.extensions.includes(extension));
+    const category = limits?.categories.find((item) => (
+        item.extensions.includes(extension) && !(target === 'chat' && item.workspace_only)
+    ));
     const applied = category && category.limit_mb < generalMb ? category : null;
     const limitMb = applied ? applied.limit_mb : generalMb;
     if (file.size <= limitMb * BYTES_PER_MB) {

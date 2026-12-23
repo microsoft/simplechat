@@ -32,6 +32,11 @@ def embedding_settings_write_guard(*args, **kwargs):
     return owner(*args, **kwargs)
 
 
+def generated_file_ready(*args, **kwargs):
+    from functions_workspace_saves import generated_file_ready as owner
+    return owner(*args, **kwargs)
+
+
 def get_all_global_agents(*args, **kwargs):
     from functions_global_agents import get_all_global_agents as owner
     return owner(*args, **kwargs)
@@ -97,6 +102,7 @@ register_platform_hooks(
     authorize_orchestration_output_artifact=authorize_orchestration_output_artifact,
     authorize_workflow_saved_output_artifact=authorize_workflow_saved_output_artifact,
     embedding_settings_write_guard=embedding_settings_write_guard,
+    generated_file_ready=generated_file_ready,
     get_all_global_agents=get_all_global_agents,
     get_current_user_id=get_current_user_id,
     get_user_profile_image=get_user_profile_image,

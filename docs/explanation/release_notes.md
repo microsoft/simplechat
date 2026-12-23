@@ -15,6 +15,36 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   An admin turns imagery on with **Imagery Layers on Maps** in **Admin Settings > Actions**. The background, phases and legend work without it.
     *   (Ref: `MapLayersDrawer.tsx`, `mapImagery.ts`, `useMapLayers.ts`, `mapLayers.ts`, `mapLayerPreferences.ts`, `SharedMapPanel.tsx`, `InlineMapCard.tsx`, `test_v2_shared_map_layers_drawer.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
 
+### **(v1.0.404)**
+
+#### New Features
+
+*   **GeoTIFF Uploads Over 5 GB, Server Side**
+    *   A GeoTIFF can be sent to a workspace in small blocks and resumed after a lost connection, up to 50 GB by default. Every block is checked against its SHA-256, and the document is made only when the whole file has arrived and is a georeferenced TIFF. This version has the routes and settings; the upload pages use them in a later one.
+    *   The file goes through SimpleChat into blob storage, so the browser holds no storage address or credential. It is not written to temporary disk, and it is indexed by reading a few megabytes of it.
+    *   It is off by default. An admin turns it on with **Allow GeoTIFF Uploads Over 5 GB** under Document Extraction, and it needs Enhanced Citations. Limits cover file size, block size, and each person's unfinished uploads. Abandoned uploads are removed.
+    *   A new Cosmos DB container, `upload_sessions`, holds the uploads in progress. The application creates it at startup, and the deployers include it. Deployers are now version 1.0.51.
+    *   (Ref: `functions_upload_sessions.py`, `route_backend_upload_sessions.py`, `functions_blob_ranges.py`, `functions_documents.py`, `background_tasks.py`, `LARGE_GEOSPATIAL_UPLOADS.md`, `test_large_geospatial_uploads.py`, [#2270](https://github.com/microsoft/simplechat/issues/2270))
+
+#### Bug Fixes
+
+*   **Downloading a Large GeoTIFF No Longer Loads It Into Memory**
+    *   A GeoTIFF over 64 MB downloads in pieces. A `.zip` of several files leaves it out and names it in `Files not included.txt`; download it by itself.
+    *   (Ref: `functions_documents.py`, `content_screening/access.py`, `route_enhanced_citations.py`)
+
+### **(v1.0.393)**
+
+#### New Features
+
+*   **GeoTIFF Files Are Read as Map Data**
+    *   A TIFF that carries map coordinates is indexed in a workspace by its coordinate system, extent, resolution, bands and data type, so it can be found by asking for it. The file's bytes decide; a TIFF without map coordinates is a picture, as before.
+    *   Only the header is read, so memory does not grow with the file. A GeoTIFF may be up to 5000 MB in a workspace and is no longer held to the 64 MB picture limit. A TIFF attached to a chat keeps the picture limit.
+    *   Text extraction and vision analysis are skipped for a GeoTIFF. One over 64 MB has no preview yet; that and map display come later.
+    *   The V2 details pane shows the raster's size, pixel size, bands and extent under **Map data**.
+    *   Admins can turn it off with **Read GeoTIFF Files as Map Data**, or lower **GeoTIFF Limit (MB)**, under Document Extraction.
+    *   New dependencies: `rasterio` 1.5.2 and `affine` 3.0.1. The container image grows by about 119 MB.
+    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `functions_upload_limits.py`, `functions_settings.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_support.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
 ### **(v1.0.390)**
 
 #### New Features
@@ -38,6 +68,30 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   It is off by default. An admin turns on **Allow Ask AI on Maps** in **Admin Settings > Actions > Shared Map Server**. Finding places by name also needs **Allow Location Lookups**.
     *   This needs shared map server version 0.8.0. Until you deploy the map server again, the tab isn't shown.
     *   (Ref: `functions_map_assist.py`, `map_assist_geometry.py`, `route_backend_shared_maps.py`, `MapAssistPanel.tsx`, `mapPopup.ts`, `mapserver/engine.py`, `test_map_assist.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.387)**
+
+#### New Features
+
+*   **Agents Can Find, Count and Rank the Features of an Uploaded Map File**
+    *   The **Geospatial** action has three new functions. They find features inside an area, crossing a shape or within a distance of one, by property values too; count them and total their area and length, by the values of a property; and list the ones closest to a point.
+    *   Every match is counted, and only the features near the place asked about are read. The file never passes through the model.
+    *   A calculation can name a feature by its number, so an agent never copies its coordinates.
+    *   **This needs Enhanced Citations**, because SimpleChat keeps uploaded files only while it is on. It works for map files uploaded to a workspace from this version on. Upload an earlier file again to use it. For any other file the action says what to do.
+    *   An admin can lower how many features one answer lists under Admin Settings, Actions, **Geospatial**.
+    *   (Ref: `functions_geospatial_features.py`, `functions_geospatial_store.py`, `functions_geospatial_operations.py`, `functions_documents.py`, `geospatial_plugin.py`, `test_geospatial_feature_store.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
+### **(v1.0.386)**
+
+#### New Features
+
+*   **Distances, Areas, Buffers and Overlaps Computed in Code**
+    *   A new action type, **Geospatial**, gives an agent five calculations: distance, area and length, buffer, how two shapes lie to each other, and coordinate conversion. Every number names its unit and how it was computed.
+    *   Distances and areas are geodesic on the WGS 84 ellipsoid. Buffers and overlaps use a projection centred on the shapes, and the result gives its largest scale error. Shapes across the 180th meridian or round a pole are handled.
+    *   A shape that is not valid is reported and not measured. It is repaired only when that is asked for, and the result says what changed.
+    *   It is on by default, needs no sign-in and sends nothing to another service. An admin can turn it off, or change the largest shape allowed, under Admin Settings, Actions, **Geospatial**.
+    *   New dependency: `shapely` 2.2.0.
+    *   (Ref: `functions_geospatial_operations.py`, `geospatial_settings.py`, `geospatial_plugin.py`, `route_backend_plugins.py`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_geospatial_operations.py`, `test_geospatial_plugin.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
 
 ### **(v1.0.385)**
 
@@ -72,6 +126,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
     *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
     *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
 ### **(v1.0.378)**
 
 #### New Features
@@ -81,6 +136,24 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This is more groundwork. Agents can't add layers yet and maps don't draw them; both come in later versions.
     *   A new section in Admin Settings, **Actions**, **Imagery Layers on Maps**, turns it on and limits how many tiles one person can load. It is off by default.
     *   (Ref: `functions_map_layers.py`, `route_backend_map_layers.py`, `functions_planetary_computer.py`, `test_map_layer_tiles.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
+### **(v1.0.372)**
+
+#### New Features
+
+*   **Choose Whether Generated Files Are Saved to Your Workspace**
+    *   Each person chooses **Always save**, **Ask every time** or **Never save** for files a conversation makes, such as Word, Excel and PowerPoint files. It is **Ask every time** until changed, so nothing is saved by itself for existing users. The choice is in User Settings and in the header of My workspace documents, in both interfaces.
+    *   **Save to workspace** replaces **Add to workspace** and saves in one press, without a dialog. Orchestrated files have it too. A menu beside it reaches other workspaces.
+    *   The card says how far a file got, also after a reload: saved, with a link to the document; waiting for approval, with **Cancel request**; not approved, with **Save to my workspace**; or why it cannot be saved.
+    *   A public workspace conversation now saves to the person's own workspace. The public workspace is in the menu.
+    *   (Ref: `functions_artifact_save_mode.py`, `functions_workspace_saves.py`, `functions_generated_file_events.py`, `route_enhanced_citations.py`, `SaveToWorkspaceControl.tsx`, `chat-workspace-save.js`, `test_generated_file_workspace_saves.py`, `SAVE_GENERATED_FILES_TO_WORKSPACE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+#### User Interface Enhancements
+
+*   **Group Saves Follow Roles, and Requests Are Decided Together**
+    *   An Owner, Admin or Document Manager saves a generated file to their group directly. Before, their own files waited for approval too. Other members' files still wait.
+    *   The group's documents page lists waiting files grouped by conversation, with **Approve all** and **Reject all**. The group gets one unread notification per conversation, not one per file.
+    *   (Ref: `functions_artifact_publication.py`, `functions_group_save_requests.py`, `GroupSaveRequestsPanel.tsx`, `group-save-requests.js`)
 
 ### **(v1.0.368)**
 

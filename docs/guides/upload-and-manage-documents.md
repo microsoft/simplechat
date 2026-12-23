@@ -117,6 +117,9 @@ for attachment processing and retry controls.
 - `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
   See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
 
+To let agents search a map file and measure its features, turn on Enhanced Citations before you upload it. See the
+[Geospatial action](../reference/actions/geospatial.md#read-an-uploaded-map-file).
+
 **Maps an agent made** (from version **1.0.367**, when your admins have set up shared maps): these aren't uploads.
 A map an agent makes in a chat appears in Documents by itself, with a map icon and the `map` tag. Open its details
 to **View** the live map, chat with it, share it or **Duplicate** it. People you share it with can view it but
@@ -151,7 +154,8 @@ for the enabled extraction paths and their dependencies.
 **Images** (with OCR):
 - `.jpg, .jpeg` - JPEG images
 - `.png` - PNG images
-- `.bmp, .tiff, .tif` - Other image formats
+- `.bmp, .tiff, .tif` - Other image formats. A TIFF with map coordinates is read as
+  [map data](../explanation/features/GEOTIFF_SUPPORT.md) in a workspace
 - `.heif` - High efficiency image format
 
 **Multimedia** (requires additional configuration):

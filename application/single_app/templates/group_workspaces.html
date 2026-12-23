@@ -847,6 +847,8 @@ app_settings.app_title }} {% endblock %} {% block head %}
           </div>
         </div>
 
+        <section id="group-save-requests" class="mb-3 d-none" aria-label="Files waiting for approval"></section>
+
         <!-- Bulk Actions Bar (shown when documents are selected) -->
         <div id="groupBulkActionsBar" class="alert alert-info py-2 mb-2" style="display: none;">
           <div class="d-flex align-items-center justify-content-between">
@@ -5517,8 +5519,21 @@ app_settings.app_title }} {% endblock %} {% block head %}
   // Make the function globally available for other components to use
   window.onGroupDocsClearFilters = onGroupDocsClearFilters;
 
+  function showGroupSaveRequests() {
+    const container = document.getElementById("group-save-requests");
+    const groupId = activeGroupId;
+    if (!container || !groupId) return;
+    import("{{ url_for('static', filename='js/workspace/group-save-requests.js') }}?v={{ config['VERSION'] }}")
+      .then(module => module.loadGroupSaveRequests(container, groupId, {
+        onDecided: refreshCurrentGroupDocumentView,
+        showMessage: showGroupWorkspaceMessage,
+      }))
+      .catch(error => console.error("The files waiting for approval could not be shown.", error));
+  }
+
   function fetchGroupDocuments() {
     if (!groupDocumentsTableBody || !activeGroupId) return; // Need table and active group
+    showGroupSaveRequests();
 
     groupDocumentsTableBody.innerHTML = `
       <tr class="table-loading-row">

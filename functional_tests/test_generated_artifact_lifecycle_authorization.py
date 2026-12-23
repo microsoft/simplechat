@@ -90,6 +90,7 @@ def load_operation_helpers(conversation_item, message_item, run_item=None):
     namespace = {
         "has_generated_artifact_source": artifact_sources.has_generated_artifact_source,
         "authorize_generated_artifact_source": artifact_sources.authorize_generated_artifact_source,
+        "announce_generated_file_ready": lambda *identity: None,
         "require_generated_file_publication_allowed": file_policy.require_generated_file_publication_allowed,
         "Any": Any,
         "Dict": Dict,

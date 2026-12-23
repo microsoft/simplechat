@@ -47,7 +47,13 @@ LOGIC_CHECK_TS = Path(__file__).resolve().parent / "test_v2_artifact_actions_log
 
 NEW_SOURCES = [
     V2_SRC / "lib" / "generatedArtifactActions.ts",
-    V2_SRC / "stores" / "generatedArtifactActionStore.ts",
+    V2_SRC / "lib" / "artifactSaveMode.ts",
+    V2_SRC / "lib" / "groupSaveRequests.ts",
+    V2_SRC / "lib" / "workspaceSaves.ts",
+    V2_SRC / "stores" / "workspaceSaveStore.ts",
+    V2_SRC / "components" / "chat" / "SaveToWorkspaceControl.tsx",
+    V2_SRC / "components" / "documents" / "GroupSaveRequestsPanel.tsx",
+    V2_SRC / "components" / "settings" / "ArtifactSaveModeChoice.tsx",
     V2_SRC / "components" / "chat" / "GeneratedArtifactActions.tsx",
     V2_SRC / "components" / "chat" / "ArtifactPromotionDialog.tsx",
 ]
@@ -94,7 +100,8 @@ def test_the_promote_route_is_what_the_client_calls():
     assert 'raise ValueError("Choose an explicit destination for this analysis artifact.")' in body, (
         "The route requires `workspace_scope`, so the client always names a destination"
     )
-    assert 'request_id=payload.get("request_id") or "manual"' in body, (
+    saves = _read(CITATIONS_ROUTE.parent / "functions_workspace_saves.py")
+    assert "request_id=request_id or workspace_save_request_id(" in saves, (
         "Without a request_id the route uses one fixed id, which makes a repeat request return the "
         "existing publication instead of creating a second copy. V2 relies on that and sends none."
     )
@@ -138,16 +145,9 @@ def test_the_v2_rules_are_the_classic_cards_rules():
 
     classic = _read(CLASSIC_MESSAGES)
 
-    # "Add to Workspace": any finished file on its own message, after the early returns for an
-    # approval-blocked file and for a background export.
-    promote_button = re.search(
-        r"const normalizedArtifactMessageId = String\(outputMetadata\?\.artifact_message_id \|\| ''\)\.trim\(\);\s*"
-        r"const normalizedConversationId = String\(outputMetadata\?\.conversation_id \|\| window\.currentConversationId \|\| ''\)\.trim\(\);\s*"
-        r"if \(normalizedArtifactMessageId && normalizedConversationId\) \{\s*"
-        r"const promoteButton = document\.createElement\('button'\);",
-        classic,
-    )
-    assert promote_button, "Classic offers Add to Workspace for a file with an artifact message id and a conversation"
+    # The save control: any finished file, after the early returns for an approval-blocked file and
+    # for a background export. The control itself leaves out a file with no message of its own.
+    assert "const saveControl = createWorkspaceSaveControl(outputMetadata, fileName" in classic
     assert "if (generatedFileApprovalBlocksDownload(outputMetadata)) {\n      return card;" in classic
     assert "if (outputMetadata?.background_export) {" in classic
 
@@ -156,15 +156,12 @@ def test_the_v2_rules_are_the_classic_cards_rules():
         "Classic offers Create PowerPoint for Markdown files that are not completed tabular exports"
     )
 
-    promote_body = re.search(r"const requestPayload = \{(?P<body>.*?)\};", classic, re.S)
-    assert promote_body, "Could not find classic's promote request body"
+    save = _read(CLASSIC_MESSAGES.with_name("chat-workspace-save.js"))
     for field in ("conversation_id:", "message_id:", "workspace_scope:"):
-        assert field in promote_body.group("body")
-    assert "requestPayload.group_id = target.group_id;" in classic
-    assert "requestPayload.public_workspace_id = target.public_workspace_id;" in classic
-    assert "request_id" not in classic[classic.index("const requestPayload"):classic.index("fetch('/api/chat_artifacts/promote'")], (
-        "Classic sends no request_id either"
-    )
+        assert field in save
+    assert "target.group_id = destination.group_id;" in save
+    assert "target.public_workspace_id = destination.public_workspace_id;" in save
+    assert "request_id" not in save, "Classic sends no request_id either"
 
     export = _read(CLASSIC_EXPORT)
     assert "requestBody.artifact_message_id = preferredArtifactSource.artifactMessageId;" in export
@@ -176,10 +173,9 @@ def test_the_v2_rules_are_the_classic_cards_rules():
     rules = _read(V2_SRC / "lib" / "generatedArtifactActions.ts")
     assert "isMarkdownArtifact(artifact)" in rules and "!isCompletedTabularArtifact(artifact)" in rules
     assert "approvalBlocksDownload(artifact)" in rules and "artifact.background_export" in rules
-    assert "'Add to Personal'" in rules and "'Submit to Group'" in rules and "'Submit to Public'" in rules, (
-        "The confirm wording is classic's"
-    )
-    assert "Private to you" in rules and "Group workspace approval request" in rules and "Public workspace approval request" in rules
+    states = _read(V2_SRC / "lib" / "workspaceSaves.ts")
+    for words in ("Save to workspace", "Waiting for approval", "Not approved", "No longer in the workspace", "Check again"):
+        assert words in states and words in save, f"Both interfaces say {words!r}"
 
     print("  ok  the V2 rules match what the classic card does")
 
@@ -216,9 +212,10 @@ def test_the_card_draws_the_actions_and_gets_the_replys_id():
     print("Testing wiring...")
 
     card = _read(V2_SRC / "components" / "chat" / "GeneratedArtifactCard.tsx")
-    assert re.search(r"\{!embedded && \(\s*<GeneratedArtifactActions\s+artifact=\{artifact\}\s+conversationId=\{conversationId\}\s+messageId=\{messageId\}", card), (
-        "The actions are drawn inside the file controls and not in an orchestration file card"
-    )
+    assert re.search(
+        r"\{embedded \? \(\s*<SaveToWorkspaceControl artifact=\{artifact\} conversationId=\{conversationId\} />\s*\) : \(\s*"
+        r"<GeneratedArtifactActions\s+artifact=\{artifact\}\s+conversationId=\{conversationId\}\s+messageId=\{messageId\}", card,
+    ), "Every finished file can be saved; only a standalone card also offers a PowerPoint"
     assert card.count("messageId={messageId}") >= 3, "The reply's id reaches finished run members and the wrapper too"
 
     messages = _read(V2_SRC / "components" / "chat" / "MessageList.tsx")
@@ -231,9 +228,6 @@ def test_the_card_draws_the_actions_and_gets_the_replys_id():
     )
 
     actions = _read(V2_SRC / "components" / "chat" / "GeneratedArtifactActions.tsx")
-    assert "metadata?.conversation_id === activeConversationId" in actions, (
-        "The destination is not offered until the conversation's own metadata has loaded"
-    )
     assert "activeConversationKind === 'collaborative'" in actions, "Shared conversations are told apart"
 
     dialog = _read(V2_SRC / "components" / "chat" / "ArtifactPromotionDialog.tsx")

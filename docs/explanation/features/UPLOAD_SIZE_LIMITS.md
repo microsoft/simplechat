@@ -1,6 +1,6 @@
 # Upload Size Limits
 
-Version: 1.0.343
+Version: 1.0.393
 Implemented in: 1.0.343
 Depends on: the Document Extraction settings and the document upload routes
 Issue: [microsoft/simplechat#2266](https://github.com/microsoft/simplechat/issues/2266), part of [microsoft/simplechat#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -31,13 +31,16 @@ The limit for a file is the lower of the general limit and its type's ceiling.
 | Pictures | 64 MB | 500 MB | `MAX_INPUT_IMAGE_BYTES`, the bound for previews and image analysis | `upload_limit_picture_mb` |
 | CSV and Excel | 250 MB | 5000 MB | Measured, [below](#spreadsheet-measurements) | `upload_limit_tabular_mb` |
 | Map files: GeoJSON, KML, KMZ, GPX, GeoPackage, shapefile `.zip` | 100 MB | 5000 MB | Measured, [below](#geojson-measurements) | `upload_limit_geospatial_mb` |
+| GeoTIFF in a workspace | 5000 MB | 5000 MB | Only the header is read. See [GeoTIFF support](GEOTIFF_SUPPORT.md) | `upload_limit_raster_mb` |
 | Audio | 300 MB | 500 MB | The limit the audio reader already had. [Fast transcription accepts under 500 MB](https://learn.microsoft.com/azure/ai-services/speech-service/speech-services-quotas-and-limits) | `upload_limit_audio_mb` |
 | Video | 2000 MB | 2000 MB | Video Indexer, [2 GB for a file uploaded from a device](https://learn.microsoft.com/azure/azure-video-indexer/avi-support-matrix). The application sends the file itself, not a URL | `upload_limit_video_mb` |
 | OneNote | 128 MB | Not adjustable | `ONENOTE_MAX_INPUT_BYTES` | none |
 
 - With Enhanced Citations on, a PDF over 500 MB is split into parts that fit, so only the general limit
   applies to it.
-- A TIFF is a picture. A GeoTIFF cannot be told from it by name, so it has the picture limit too.
+- A TIFF is a picture unless its bytes carry map coordinates. Its name doesn't say which, so while it
+  arrives in a workspace it may be as large as either limit allows. A TIFF attached to a chat always has
+  the picture limit.
 - Any type not in the table has the general limit.
 
 MB is 1024 x 1024 bytes throughout. The request ceiling (`MAX_CONTENT_LENGTH` in `config.py`) is 5 GiB
@@ -53,9 +56,11 @@ plus 16 MiB for the multipart framing around the file.
 3. **While the body arrives.** A workspace request may carry several files, so its total says nothing
    about one of them. Each file is counted as it is written to disk and the request stops at the byte
    where a file passes its own limit. No file of that request is kept.
-4. **In the background job**, for files that arrive another way, such as File Sync.
+4. **When the body has been read**, for a TIFF over the picture limit that turned out to have no map
+   coordinates. No file of that request is kept.
+5. **In the background job**, for files that arrive another way, such as File Sync.
 
-Steps 2 and 3 are `UploadLimitedRequest`, the Flask request class in `functions_upload_limits.py`. A
+Steps 2 to 4 are `UploadLimitedRequest`, the Flask request class in `functions_upload_limits.py`. A
 check inside the route would be too late: Werkzeug writes every file of a request to a temporary file
 the first time a route reads `request.files`. The class acts at that moment, after the route's sign-in
 checks. `UPLOAD_ROUTE_RULES` lists the routes, and a test fails if an upload route is missing from it.
@@ -199,4 +204,4 @@ compares their messages with the server's.
   browser is still sending. The browser check covers the normal case.
 - A chat attachment that is not saved to a workspace is sent to extraction whole, so a PDF over 500 MB
   fails there even with Enhanced Citations on.
-- Files over 5 GB and chunked upload are [microsoft/simplechat#2270](https://github.com/microsoft/simplechat/issues/2270).
+- A file over 5 GB can be sent only when it is a GeoTIFF, in blocks. See [Large GeoTIFF uploads](LARGE_GEOSPATIAL_UPLOADS.md).
