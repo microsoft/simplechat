@@ -725,7 +725,7 @@ function createDocumentCard(doc) {
                     <div class="document-item-card__check">
                         <input type="checkbox" class="form-check-input document-checkbox${checkboxClass}" data-document-id="${docId}" ${selected ? 'checked' : ''} />
                     </div>
-                    <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.isArtifact(doc) ? 'bi-map' : getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
+                    <div class="item-card-icon"><i class="bi ${window.WorkspaceArtifacts?.iconClass(doc) || getDocumentCardIcon(doc.file_name || '')}" style="font-size: 1.75rem;"></i></div>
                     <div class="document-item-card__title-wrap">
                         <div class="document-item-card__eyebrow">Personal document</div>
                         <h6 class="card-title mb-1" title="${escapeHtml(displayTitle)}">${escapeHtml(truncateDocumentText(displayTitle, 60))}</h6>

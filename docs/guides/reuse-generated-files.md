@@ -1,10 +1,10 @@
 ---
 layout: page
-title: "Reuse a generated file"
-description: "Save a file a reply created to a workspace, or turn a generated Markdown file into a PowerPoint deck."
+title: "Reuse a generated file, chart or diagram"
+description: "Save a file, chart or diagram a reply created to a workspace, or turn a generated Markdown file into a PowerPoint deck."
 section: "Guides"
 audience: user
-version: "1.0.372"
+version: "1.0.408"
 ---
 
 ## What this does
@@ -14,8 +14,11 @@ conversation offers more than **Download** and **View**. **Save to workspace** s
 document, where it can be searched and cited like any other. **Create PowerPoint** turns a
 generated Markdown file into a slide deck and downloads it.
 
-You choose whether files are saved always, when you ask, or never. Both interfaces follow the same
-choice.
+Charts and diagrams in a reply have **Save to workspace** too. A saved one can be shown and edited in
+several conversations, with one history.
+
+You choose whether files, charts and diagrams are saved always, when you ask, or never. Both interfaces
+follow the same choice.
 
 ## Why you would use this
 
@@ -53,8 +56,8 @@ copy it into slides yourself.
                       alt="The Files from conversations card in User Settings, with Ask every time selected above Always save and Never save, and a line saying what each one does."
                       title="Choose what happens to new files" %}
 
-The choice applies to files made from then on. In a shared conversation it applies to the files you
-ask for, not to anyone else's.
+The choice applies to files, charts and diagrams made from then on. In a shared conversation it applies
+to what you ask for, not to anyone else's.
 
 ### Save one file
 
@@ -84,6 +87,42 @@ You can keep using the file while it waits, and withdraw the request with **Canc
 
 If the group does not approve the file, the card says **Not approved** and offers **Save to my
 workspace**.
+
+### Save a chart or diagram
+
+1. Below the chart or diagram, select **Save to workspace**. It goes to the same workspace a file would.
+2. Select **Saved to workspace** to open it in **Documents**.
+
+{% include media.html src="guides/reuse-generated-files-saved-chart.png"
+                      alt="A bar chart in a reply with Saved to workspace below it, and under it a diagram with a Save to workspace button."
+                      title="A saved chart and a diagram that isn't saved yet" %}
+
+Every conversation that shows the saved item now shows its current version:
+
+```mermaid
+flowchart LR
+    A["The conversation<br/>it was made in"] <-->|show and edit| S["One saved chart<br/>one history"]
+    B["Another conversation"] <-->|show and edit| S
+    D["Documents"] <-->|view and edit| S
+```
+
+- **Use it in another conversation.** Choose **Chat** on it in Documents, or select it as a source. It
+  appears as a card, and you can ask about it or edit it there.
+- **See who changed it.** Open **Edit**, then **History**. You can restore any version kept.
+- **Keep a version of a new reply.** If a reply revises a chart you selected, the revised one is separate.
+  Open its menu and choose **Save as a new version of "…"** to add it to the saved chart.
+- **Make a separate copy.** Choose **Duplicate** in its details in Documents.
+
+If someone else changes the item while you are editing it, your save is held back and your draft stays:
+
+{% include media.html src="guides/reuse-generated-files-conflict.png"
+                      alt="The diagram editor with a banner saying that Blake Ortiz changed this diagram while you were editing, in Planning, with buttons to review their version, save yours as the newest version, or discard yours and use theirs."
+                      title="Two people changed the same diagram" %}
+
+Look at their version, then save yours as the newest version or use theirs. Both stay in the history
+if you save yours.
+
+The classic interface can save charts and diagrams. Editing one opens in the modern interface.
 
 ### Approve files members saved to your group
 
@@ -124,6 +163,8 @@ downloads.
 | The card says you are not permitted to publish | Your role in the workspace cannot add documents, or the workspace does not currently allow uploads | Ask the workspace owner, or choose another workspace. |
 | The card says the save could not be confirmed | The server could not confirm that every step finished | Select **Check again**. It returns the existing save and does not create a second copy. |
 | "PowerPoint export failed" | The server could not build the deck, for example because the file or reply is no longer available | Try again; if it keeps failing, refresh the conversation and retry. |
+| A chart says it is no longer shared with you | Someone stopped sharing it, or you left the group | The conversation keeps the version it last showed. Ask the owner to share it again. |
+| Someone else's edit to a chart isn't there | A conversation loads the newest version when you open it | Reload the conversation. |
 | The card says **No longer in the workspace** | The document was deleted from the workspace | Select **Save to workspace** to save it again. |
 
 ## Related

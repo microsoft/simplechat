@@ -150,6 +150,12 @@ from admin_settings_secret_utils import (
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    ARTIFACT_REVISION_LIMIT_MAX,
+    ARTIFACT_REVISION_LIMIT_MIN,
+    validate_artifact_revision_limit,
+)
 from functions_color_schemes import ColorSchemeError, normalize_color_scheme
 from functions_ai_notice import (
     AI_NOTICE_MAX_MESSAGE_LENGTH,
@@ -237,6 +243,7 @@ from functions_workflow_limits import (
     validate_workflow_max_repeat_iterations,
     validate_workflow_min_schedule_interval_seconds,
 )
+from public_errors import PublicValueError
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from support_menu_config import (
     get_support_latest_feature_catalog,
@@ -1351,6 +1358,20 @@ ADMIN_SETTINGS_FIELDS = {
                 "storage, knowledge bases and personal AI interactions."
             ),
             "default": True,
+        },
+        {
+            "key": "artifact_revision_limit",
+            "type": "number",
+            "label": "Versions Kept Per Saved Item",
+            "help": (
+                "How many versions a chart or diagram saved to a workspace keeps, from 20 to 50. "
+                "The first and the current version are always kept. A lower number applies to each "
+                "item the next time it is changed. Shared maps are not affected. 30 by default."
+            ),
+            "default": ARTIFACT_REVISION_LIMIT_DEFAULT,
+            "min": ARTIFACT_REVISION_LIMIT_MIN,
+            "max": ARTIFACT_REVISION_LIMIT_MAX,
+            "step": 1,
         },
     ],
     "model-catalog-section": [
@@ -11090,6 +11111,12 @@ def _normalize_field_value(key, value, field):
             return validate_workflow_min_schedule_interval_seconds(value), None, None
         except WorkflowLoopLimitError as error:
             return None, error.public_message, None
+
+    if key == "artifact_revision_limit":
+        try:
+            return validate_artifact_revision_limit(value), None, None
+        except PublicValueError as error:
+            return None, str(error), None
 
     if key == "chat_orchestration_max_workflows_per_user":
         try:

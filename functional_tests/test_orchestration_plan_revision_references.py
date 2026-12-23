@@ -188,6 +188,10 @@ class PlanReferenceRouteTests(unittest.TestCase):
                 importlib.import_module('functions_orchestration_source_access'),
                 'resolve_orchestration_source_manifest', manifest,
             ),
+            # None of these documents is a saved chart or diagram.
+            patch.dict(sys.modules, {
+                'functions_saved_blocks': types.SimpleNamespace(attach_selected_blocks=lambda *args, **kwargs: None),
+            }),
         ]
         for patcher in patchers:
             patcher.start()

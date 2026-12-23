@@ -134,8 +134,20 @@ SUBMISSION_NAMES = {
     'classify_submission': submissions.classify_submission,
     'normalize_submission_id': submissions.normalize_submission_id,
 }
+class SavedBlockError(Exception):
+    """Stands in for functions_saved_blocks. None of these blocks is saved to a workspace."""
+
+
+SAVED_BLOCK_NAMES = {
+    'SavedBlockError': SavedBlockError,
+    '_open_saved_block': lambda *args: None,
+    '_open_collaboration_saved_block': lambda *args: None,
+    'note_block_changed': lambda *args: None,
+    'shown_block_revisions': lambda message, *args: blocks.read_block_revisions(message),
+}
 
 BLOCK_NAMES = {
+    **SAVED_BLOCK_NAMES,
     'BLOCK_MAX_CHAT_CONTENT_LENGTH': blocks.MAX_CHAT_CONTENT_LENGTH,
     'ORIGIN_AI': blocks.ORIGIN_AI,
     'BlockRevisionConflictError': blocks.BlockRevisionConflictError,
@@ -401,6 +413,7 @@ class PersonalBlockAssistRouteTests(BlockAssistContract, RouteHarness):
         }
         load_route_function('route_backend_chats.py', '_read_expected_revision_count', namespace)
         load_route_function('route_backend_chats.py', '_answer_raced_block_submission', namespace)
+        load_route_function('route_backend_chats.py', '_store_block_change', namespace)
         self.handler = load_route_function('route_backend_chats.py', 'assist_message_block_revision_api', namespace)
 
     def _load(self, user_id, conversation_id, message_id):
@@ -513,6 +526,7 @@ class SharedBlockAssistRouteTests(BlockAssistContract, RouteHarness):
             '_load_collaboration_block_revision_message': self._load,
             '_find_collaboration_originating_request': Mock(return_value=''),
             '_save_collaboration_block_revisions': self._save,
+            'get_collaboration_conversation': lambda conversation_id: {'id': conversation_id},
             'get_settings': lambda: {},
             'request_block_edit': self.edit,
             'CosmosResourceNotFoundError': LookupError,
@@ -527,7 +541,7 @@ class SharedBlockAssistRouteTests(BlockAssistContract, RouteHarness):
             raise PermissionError('Only participants can change this conversation')
         return copy.deepcopy(self.stored)
 
-    def _save(self, conversation_id, message_id, message_doc, user_id):
+    def _save(self, conversation_id, message_id, message_doc, user_id, *, saved_block=None, block=None):
         self.stored = copy.deepcopy(message_doc)
         revisions = blocks.read_block_revisions(message_doc)
         self.events.append({
