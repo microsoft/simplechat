@@ -58,7 +58,9 @@ from functions_orchestration_checkpoints import (
 )
 from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
-from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_held
+from functions_orchestration_progress import (
+    ANSWER_STATES_GAP_CODE, answer_held, CLOSED_START_REFUSED, stopped_without_effects,
+)
 from functions_orchestration_plan_successor import (
     PLAN_REVISION_ACCEPTED, PLAN_REVISION_NOT_ACCEPTED, WRITTEN_BY_PLANNER, check_successor_plan,
     wider_scope,
@@ -74,7 +76,7 @@ from functions_orchestration_registry import (
 )
 from functions_orchestration_capability_allowlist import CAPABILITY_WORKFLOW_RESULTS
 from functions_orchestration_schema import (
-    LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, M365_STEP_FAILURE_CODES, PlanValidationError, build_failure,
+    LEGACY_PLAN_CODE, LEGACY_PLAN_MESSAGE, PlanValidationError, build_failure,
     COMPLETED_WORK_ANSWER_ID, available_information_plan, build_step_result, completed_work_answer_plan,
     completed_workflow_run, failure_is_transient, failure_repeats_on_retry, generated_plan_admission_stamp,
     is_legacy_plan,
@@ -157,27 +159,6 @@ def _partial_dependency_recovery(record):
     return rerun, blocked
 
 
-def _stopped_without_effects(step):
-    """Whether a failed step is known to have changed nothing outside the plan.
-
-    An action step that stopped for Microsoft 365 sign-in, approval or policy ran only its
-    one Microsoft 365 action. In a step that gathers, that action can only read:
-    ``functions_m365_runtime.step_m365_context`` removes the send, invite and read-state
-    functions. Retrying it repeats no change, so it needs no confirmation. A step that performs
-    an operation keeps those functions, so it may have acted before it stopped (from 1.0.269).
-
-    The intent is read from the step as the executor saved it. A step that saved neither intent
-    is not known to have only read.
-    """
-    failure = step.get('failure')
-    arguments = step.get('arguments')
-    return (
-        step.get('capability_id') == CAPABILITY_ACTION_INVOKE
-        and isinstance(arguments, dict) and arguments.get('execution_intent') == 'gather'
-        and isinstance(failure, dict) and failure.get('code') in M365_STEP_FAILURE_CODES
-    )
-
-
 def read_only_action_step_ids(steps):
     """The steps of an attempt that ran an action whose functions only read.
 
@@ -195,7 +176,7 @@ def _effects_uncertain(step):
     return (
         step.get('capability_id') in EFFECT_CAPABILITIES and bool(step.get('effects_uncertain'))
         and step.get('action_read_only') is not True
-        and not _stopped_without_effects(step)
+        and not stopped_without_effects(step)
     )
 
 
@@ -1748,7 +1729,7 @@ def claim_waiting_continuation(run_id, user_id, data, *, authorize, message_cont
             stopped = _replace(record, {
                 'status': 'failed', 'outcome': 'failed', 'failure': failure,
                 'error': failure['message'], 'execution_lease': None, 'completed_at': _now().isoformat(),
-                'recovery_version': uuid.uuid4().hex,
+                'recovery_version': uuid.uuid4().hex, 'closed_for': 'run_timeout',
             })
         except exceptions.CosmosAccessConditionFailedError as exc:
             raise RecoveryError(
@@ -2226,6 +2207,7 @@ def reconcile_for_reading(record, authorize):
 
 def prepare_retry(
     run_id, user_id, data, *, authorize, validate, message_container=None, server_continuation=False,
+    scheduler_starts=False,
 ):
     if (
         not isinstance(data, dict) or set(data) - _RETRY_FIELDS
@@ -2338,7 +2320,7 @@ def prepare_retry(
     return _create_attempt(
         record, record, user_id, conversation_id, data, request_digest, authorize, payloads, recovery,
         server_continuation=server_continuation, inherited=inherited, use_available=use_available,
-        continuation_plan=continuation_plan,
+        continuation_plan=continuation_plan, scheduler_starts=scheduler_starts,
     )
 
 
@@ -2374,7 +2356,7 @@ def _held_lineage(record, held, user_id, conversation_id, authorize):
 
 def prepare_held_answer(
     run_id, user_id, data, *, held_run_id, authorize, validate, confirm=None, message_container=None,
-    server_continuation=False,
+    server_continuation=False, scheduler_starts=False,
 ):
     """Prepare the attempt that delivers the answer an earlier attempt held (from 1.0.223).
 
@@ -2455,7 +2437,11 @@ def prepare_held_answer(
 
     authorize_now = read_now(authorize)
     checkpoint_store(record, authorize, authorize_write=authorize_now).fence(
-        allow_missing=bool(record.get('inherited_checkpoints') or record.get('continuation_source_checkpoints')),
+        # An attempt that was refused before it started has no checkpoints of its own (from 1.0.426).
+        allow_missing=bool(
+            record.get('inherited_checkpoints') or record.get('continuation_source_checkpoints')
+            or not record.get('started_at')
+        ),
     )
     fence_publication(record, message_container)
     current = _owned(run_id, user_id, conversation_id, authorize_now)
@@ -2464,13 +2450,14 @@ def prepare_held_answer(
     return _create_attempt(
         record, held, user_id, conversation_id, data, request_digest, authorize, payloads, recovery,
         server_continuation=server_continuation, inherited=inherited,
-        hold_delivery={'held_run_id': held['id']},
+        hold_delivery={'held_run_id': held['id']}, scheduler_starts=scheduler_starts,
     )
 
 
 def _create_attempt(
     record, source, user_id, conversation_id, data, request_digest, authorize, payloads, recovery, *,
     server_continuation, inherited, use_available=False, continuation_plan=None, hold_delivery=None,
+    scheduler_starts=False,
 ):
     """Save the attempt that follows ``record`` and mark ``record`` as followed by it.
 
@@ -2492,7 +2479,9 @@ def _create_attempt(
         # The time of an attempt's own message, and whether the server stopped following
         # that attempt (from 0.261.554). Inherited, they stamped every later attempt's
         # message with the first failure's time.
-        'assistant_message_created_at', 'server_continuation_ended_at',
+        'assistant_message_created_at', 'server_continuation_ended_at', 'server_continuation_end_reason',
+        # What was decided about that attempt, and how it was closed (from 1.0.426).
+        'follow_claimed_until', 'turn_recorded_at', 'closed_for', 'start_refusal_code', 'scheduler_starts',
         'retry_submission', 'latest_attempt_run_id', 'recovery_blocked_code', 'message_saved',
         'edit_claim', 'edit_pending', 'edit_narrowing', 'terminal_publication', 'finalization_status',
         'inherited_checkpoints', 'chat_content_checked_output', 'chat_content_output_pending',
@@ -2530,6 +2519,9 @@ def _create_attempt(
         # Prepared by the server to follow a failed attempt, which it then starts itself.
         # Until it starts, readers still count the turn as going on (from 0.261.514).
         **({'server_continuation': True} if server_continuation is True else {}),
+        # Prepared by the scheduler, which starts it when its own selection comes to it, behind the
+        # runs that have waited longer (from 1.0.426).
+        **({'scheduler_starts': True, 'updated_at': prepared_at} if scheduler_starts else {}),
         'inherited_checkpoints': {
             step_id: {
                 'source_run_id': source['id'], 'payload_digest': fingerprint(payload),
@@ -2661,7 +2653,7 @@ def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize
     return 'busy'
 
 
-def close_server_continuation(run_id, user_id, conversation_id, *, authorize):
+def close_server_continuation(run_id, user_id, conversation_id, *, authorize, refusal_code=None):
     """End an attempt the server prepared and execution admission refused to run (from 1.0.61).
 
     Admission refuses an attempt whose saved context no longer matches it with a code that
@@ -2685,6 +2677,9 @@ def close_server_continuation(run_id, user_id, conversation_id, *, authorize):
             _replace(record, {
                 'server_continuation': False, 'status': 'failed', 'outcome': 'failed',
                 'failure': build_failure('context_unavailable'), 'completed_at': _now().isoformat(),
+                # It never started and is not tried again; why it was refused (from 1.0.426).
+                'closed_for': CLOSED_START_REFUSED,
+                **({'start_refusal_code': refusal_code} if isinstance(refusal_code, str) else {}),
             })
         except exceptions.CosmosAccessConditionFailedError:
             continue

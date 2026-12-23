@@ -155,7 +155,7 @@ from functions_orchestration_acts_on import (
 from functions_orchestration_attempt_follow import (
     _automatic_continuation, _calculation_authoring_row,
     _follow_attempt, _PREPARE_NEXT_TRIES, _session_continuation_due,
-    _SESSION_CONTINUATION_MAX_PAUSE_SECONDS, follow_ended_attempt,
+    _SESSION_CONTINUATION_MAX_PAUSE_SECONDS, follow_ended_attempt, request_driver,
 )
 from functions_orchestration_attempt_inputs import (
     _admit_attempt, _answers_as_they_stand, _authorize_context_conversation, _conversation_context_for_run,
@@ -904,7 +904,7 @@ def _attempt_hooks(run_id, conversation_id, user_id, settings):
     """
     @copy_current_request_context
     def after():
-        follow_ended_attempt(run_id, conversation_id, user_id)
+        follow_ended_attempt(run_id, conversation_id, user_id, request_driver())
 
     @copy_current_request_context
     def terminal(frames):
@@ -933,7 +933,7 @@ def _prepare_execution_stream(
     # has decided to gather again for it (from 1.0.145).
     _follow_attempt(
         prepared.execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
-        followed=after is not None and reactive_loop_enabled(settings),
+        followed=after is not None and reactive_loop_enabled(settings), driver=request_driver(),
     )
     return _stream_execution(
         prepared.execution, run_id=run_id, conversation_id=conversation_id, settings=settings, after=after,
@@ -4165,7 +4165,7 @@ def register_route_backend_orchestration(bp):
         # Continued on this request's worker, which follows the attempt when it ends.
         _follow_attempt(
             execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id, settings=settings,
-            followed=reactive_loop_enabled(settings),
+            followed=reactive_loop_enabled(settings), driver=request_driver(),
         )
         lease_before = due.get('execution_lease') if isinstance(due.get('execution_lease'), dict) else {}
         log_event(

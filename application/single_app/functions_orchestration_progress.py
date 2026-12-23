@@ -31,7 +31,9 @@ from datetime import datetime, timezone
 
 from functions_appinsights import log_event, workflow_log_context
 from functions_claim_check import GAP_INFORMATION, GAP_PERSON
-from functions_orchestration_failures import SIGNATURE_COMPARED_ON_THE_STEP, failure_signature
+from functions_orchestration_failures import (
+    M365_STEP_FAILURE_CODES, SIGNATURE_COMPARED_ON_THE_STEP, failure_signature,
+)
 from functions_orchestration_registry import (
     DEPENDENCY_PLAN_CONTRACT_VERSION, ROLE_GATHER, approval_floor_capability_ids,
     external_effect_capability_ids, get_capability,
@@ -85,8 +87,14 @@ RECOVERY_DELIVER_HELD_ANSWER = 'deliver_held_answer'
 # the server's side, or ended on the person's.
 HOLD_ENDING_REASONS = frozenset({
     'not_eligible', 'confirmation_required', 'external_effect', 'repeats', 'turn_call_budget',
-    'round_limit', 'stalled',
+    'round_limit', 'stalled', 'closed',
 })
+# The server ended the attempt itself: its time or its wait was over, or it could not start
+# (``closed_for`` on the attempt names which). No attempt follows one that ended so, whoever asks
+# (from 1.0.426).
+OUTCOME_CLOSED = 'closed'
+CLOSED_START_REFUSED = 'start_refused'
+CLOSED_NOT_FOLLOWED = 'next_attempt_unavailable'
 
 OUTCOME_APPLIED = 'applied'
 OUTCOME_RECOVERED = 'recovered'
@@ -436,6 +444,8 @@ def automatic_continuation(record, recovery, settings, *, parent=None):
         return None, 'disabled'
     if record.get('status') != 'failed' or record.get('cancellation_requested_at'):
         return None, 'not_failed'
+    if record.get('closed_for'):
+        return None, OUTCOME_CLOSED
     revised = recovery.get('revised_plan_ready') is True
     if revised and recovery.get('revised_plan_needs_approval') is True:
         # The planner's plan adds a capability or a source to the approved plan. Scope
@@ -564,7 +574,7 @@ def is_hold_delivery(record):
     return isinstance(held, dict) and isinstance(held.get('held_run_id'), str) and bool(held['held_run_id'])
 
 
-def held_answer_continuation(record, reason, held, settings):
+def held_answer_continuation(record, reason, held, settings, *, ending=HOLD_ENDING_REASONS):
     """The hold's end: the attempt that delivers a held answer, or None (from 1.0.223).
 
     An attempt that held an answer to gather again kept it as the turn's answer unless a later
@@ -581,9 +591,12 @@ def held_answer_continuation(record, reason, held, settings):
     approval, and a setting turned off are not ends the server reached, so nothing is delivered
     for them. The delivery is not a round of the turn and makes no model call, so neither the
     round limit nor the call budget stops it.
+
+    ``ending`` is the reasons that end the hold for whoever asks: a driver with nobody to approve a
+    plan or to start an attempt adds those reasons to the server's own (from 1.0.426).
     """
     if (
-        reason not in HOLD_ENDING_REASONS or not gather_again_enabled(settings)
+        reason not in ending or not gather_again_enabled(settings)
         or not isinstance(record, dict) or not isinstance(held, dict)
         or record.get('status') != 'failed' or record.get('cancellation_requested_at')
         or is_hold_delivery(record) or answer_held(record)
@@ -596,6 +609,44 @@ def held_answer_continuation(record, reason, held, settings):
         'kind': HELD_ANSWER_KIND, 'recovery': RECOVERY_DELIVER_HELD_ANSWER, 'held_run_id': held['id'],
         'round': rounds + 1, 'round_limit': round_limit(settings),
     }
+
+
+def stopped_without_effects(step):
+    """Whether a failed step is known to have changed nothing outside the plan.
+
+    An action step that stopped for Microsoft 365 sign-in, approval or policy ran only its
+    one Microsoft 365 action. In a step that gathers, that action can only read:
+    ``functions_m365_runtime.step_m365_context`` removes the send, invite and read-state
+    functions. Retrying it repeats no change, so it needs no confirmation. A step that performs
+    an operation keeps those functions, so it may have acted before it stopped (from 1.0.269).
+
+    The intent is read from the step as the executor saved it. A step that saved neither intent
+    is not known to have only read.
+    """
+    failure = step.get('failure')
+    arguments = step.get('arguments')
+    return (
+        step.get('capability_id') == 'action_invoke'
+        and isinstance(arguments, dict) and arguments.get('execution_intent') == 'gather'
+        and isinstance(failure, dict) and failure.get('code') in M365_STEP_FAILURE_CODES
+    )
+
+
+def may_have_acted(record):
+    """Whether a step of this attempt acted outside the conversation, or may have (from 1.0.426).
+
+    Read from the saved steps, whatever the attempt came to: a step that completed did act, and
+    one that was cut off may have. An action recorded as only reading did not.
+    """
+    effects = external_effect_capability_ids()
+    return any(
+        isinstance(step, dict) and step.get('capability_id') in effects
+        and step.get('status') not in (None, 'pending', 'skipped')
+        and step.get('action_read_only') is not True
+        and (step.get('failure') or {}).get('code') != 'dependency_unavailable'
+        and not stopped_without_effects(step)
+        for step in (record or {}).get('execution_steps') or ()
+    )
 
 
 def continuation_decided(record):

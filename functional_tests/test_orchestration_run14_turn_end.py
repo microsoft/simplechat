@@ -67,7 +67,7 @@ def test_a_preparation_that_lost_a_write_is_tried_again():
     body = source[source.index("def _continue_failed_run("):source.index("def _mark_turn_not_continued(")]
     assert "for prepare_try in range(1, _PREPARE_NEXT_TRIES + 1):" in body
     assert "exc.code != 'recovery_changed' or prepare_try == _PREPARE_NEXT_TRIES" in body
-    assert "_mark_turn_not_continued(run_id, user_id, conversation_id)" in body
+    assert "_mark_turn_not_continued(run_id, user_id, conversation_id, reason)" in body
 
 
 def test_a_next_attempt_does_not_inherit_the_first_attempts_message_time():

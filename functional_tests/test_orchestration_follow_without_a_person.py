@@ -1,0 +1,599 @@
+#!/usr/bin/env python3
+# test_orchestration_follow_without_a_person.py
+"""
+Functional test for how an ended attempt is followed when nobody is there to act on it.
+Version: 1.0.426
+Implemented in: 1.0.426
+
+This test ensures, through the real task runtime, scheduler tick and planner checks, that an answer
+held to gather again is never lost: a plan that needs approval does not hold it where nobody can
+approve, and it is delivered when the next attempt is refused or cannot be prepared. It ensures
+that an attempt is decided once whoever asks, that one the server closed is not followed, that a
+refused start ends a task at once, that the scheduler leaves a run's next attempt to a later
+selection, that a driver without what the next attempt needs records why, and that a task which may
+have acted outside the conversation is not tried again by the server.
+"""
+
+import importlib
+import json
+import sys
+from copy import deepcopy
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
+
+# Application imports follow the worktree module path setup.
+from agent_execution_context import workflow_scope_check
+from functions_workflow_chat_execution import (
+    WorkflowChatExecutionError, child_execution_id, execute_workflow_chat_task, workflow_chat_identity,
+)
+from functions_workflow_execution import DurableWorkflowExecution
+from functions_workflow_execution_context import workflow_execution_scope
+from functions_workflow_policy_errors import workflow_policy_failure
+from test_orchestration_attempt_follow_drivers import (  # noqa: F401 (fixtures)
+    ANY_TASK, CONVERSATION, SAVED_SEARCH_TASK, UNREADABLE_CHECK, attempts, follow, plan_reply, run_task, workflow_harness,
+)
+from test_orchestration_gather_again import _revision_reply
+from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401 (fixtures)
+from test_support.orchestration_harness_execution import compose_step, input_binding, native_step
+from test_workflow_chat_execution import CONFIGURATION, WORKFLOW, ChildRuntime
+
+GAP = "No updates were found."
+LOOK = {
+    "step_id": "look", "capability_id": "document_search", "title": "Look for the notice elsewhere",
+    "rationale": "The site did not list one.", "arguments": {"query": "new notice"},
+}
+FIRST = child_execution_id("parent-run", "events")
+
+
+def facts_and_answer():
+    facts = compose_step("facts")
+    facts["arguments"] = {
+        "instruction": "State what the site lists.", "knowledge_basis": "general_knowledge", "semantic_review": "off",
+    }
+    return facts, compose_step(inputs={"facts": {"binding": input_binding("facts"), "allow_partial": False}})
+
+
+@pytest.fixture
+def gathers(monkeypatch):
+    """The scripted plans have no step that gathers; every other condition is the real one."""
+    def admit():
+        progress = importlib.import_module("functions_orchestration_progress")
+        real = progress.gather_again_decision
+        monkeypatch.setattr(
+            importlib.import_module("functions_orchestration_executor"), "gather_again_decision",
+            lambda settings, steps, **facts: real(settings, [SAVED_SEARCH_TASK["steps"][0], *steps], **facts),
+        )
+    return admit
+
+
+@pytest.fixture
+def held(workflow_harness, follow, gathers, monkeypatch):  # noqa: F811
+    """A task whose first attempt holds its answer to gather again, as WF-09's did."""
+    gathers()
+    monkeypatch.setattr(follow, "_decide_gap", lambda *args, **facts: {"outcome": "gather", "gather_step_ids": ["look"]})
+    workflow_harness.claim_gaps = {GAP: "information_missing"}
+    workflow_harness.replies = [plan_reply(), GAP]
+    return workflow_harness
+
+
+def refuse(follow, monkeypatch, *, times=None, code="recovery_unavailable"):  # noqa: F811
+    """Admission refuses the next attempts, ``times`` of them or all. Returns what was asked."""
+    inputs = importlib.import_module("functions_orchestration_attempt_inputs")
+    real, asked = follow._admit_attempt, []
+
+    def admit(data, *args):
+        asked.append(data["run_id"])
+        if times is None or len(asked) <= times:
+            raise inputs.AttemptRefused({"error": "Refused.", "code": code, "reason_code": "not_now"}, 409)
+        return real(data, *args)
+
+    monkeypatch.setattr(follow, "_admit_attempt", admit)
+    return asked
+
+
+# --- an answer is held only for a plan its driver can get started -----------------------------------
+
+
+def test_a_tasks_answer_is_not_held_for_a_plan_nobody_can_approve(workflow_harness, gathers):  # noqa: F811
+    harness = workflow_harness  # noqa: F811
+    gathers()
+    harness.claim_gaps = {GAP: "information_missing"}
+    # Told once that the search adds to the approved plan, the planner keeps it.
+    harness.replies = [
+        plan_reply(*facts_and_answer()), "The site lists no notice.", GAP, _revision_reply(LOOK), _revision_reply(LOOK),
+    ]
+    result = run_task(harness)
+    [only] = attempts(harness, FIRST)
+    [report] = [row["task_completeness"] for row in only["execution_steps"] if row["step_id"] == "prepare"]
+    assert report["gather_again"] == "delivered"
+    assert report["gap_decision"] == {"outcome": "no_plan_accepted", "round": 1, "code": "approval_required"}
+    assert result["reply"].startswith(GAP) and harness.replies == [] and "plan_revision" not in only
+
+
+def test_the_held_answer_is_the_tasks_when_the_next_attempt_is_refused(held, follow, monkeypatch):  # noqa: F811
+    asked = refuse(follow, monkeypatch, times=1)
+    result = run_task(held)
+    first, refused, delivery = attempts(held, FIRST)
+    assert first["failure"]["code"] == "answer_states_gap"
+    assert (refused["status"], refused["closed_for"], refused["started_at"]) == ("failed", "start_refused", None)
+    assert refused["start_refusal_code"] == "recovery_unavailable"
+    assert delivery["status"] == "completed" and delivery["hold_delivery"] == {"held_run_id": first["id"]}
+    assert result["reply"].startswith(GAP) and asked == [refused["id"], delivery["id"]]
+    # The plan and the answer: delivering it asks no model.
+    assert len(held.model_calls) == 2
+
+
+@pytest.mark.parametrize("fault", ["storage", "refused"])
+def test_the_held_answer_is_the_tasks_when_the_follower_cannot_prepare_an_attempt(
+    held, follow, monkeypatch, fault,  # noqa: F811
+):
+    recovery = importlib.import_module("functions_orchestration_recovery")
+    real, tried = follow.prepare_retry, []
+
+    def prepare(run_id, *args, **options):
+        tried.append(run_id)
+        if len(tried) == 1:
+            # The planner's plan is saved on the attempt when this is reached.
+            raise RuntimeError("storage") if fault == "storage" else recovery.RecoveryError("No.", code="not_retryable")
+        return real(run_id, *args, **options)
+
+    accepted = {"status": "accepted", "written_by": "planner", "plan": {"steps": []}, "plan_digest": "changed"}
+
+    def decide(run_id, conversation_id, user_id, *args, **facts):
+        held.run_store.update_orchestration_run(
+            run_id, user_id, {"plan_revision": deepcopy(accepted)}, conversation_id=conversation_id,
+        )
+        return {"outcome": "gather", "gather_step_ids": ["look"]}
+
+    monkeypatch.setattr(follow, "_decide_gap", decide)
+    monkeypatch.setattr(follow, "prepare_retry", prepare)
+    result = run_task(held)
+    first, delivery = attempts(held, FIRST)
+    assert first["plan_revision"]["status"] == "not_accepted" and len(tried) == 2
+    assert delivery["status"] == "completed" and result["reply"].startswith(GAP)
+
+
+def test_the_held_answer_follows_an_attempt_nobody_can_approve_or_start(follow, monkeypatch):  # noqa: F811
+    """The attempt after a hold fails, and what would follow it needs a person."""
+    progress = importlib.import_module("functions_orchestration_progress")
+    settings = {
+        "enable_chat_orchestration_reactive_loop": True, "enable_chat_orchestration_plan_revision": True,
+        "enable_chat_orchestration_gather_again": True,
+    }
+    holder = {
+        "id": "run-1", "turn_id": "turn-1", "status": "failed", "latest_attempt_run_id": "run-2", "plan": {"steps": []},
+        "execution_steps": [{"step_id": "write", "status": "failed", "failure": {"code": "answer_states_gap"}}],
+    }
+    assert progress.answer_held(holder)
+    record = {"id": "run-2", "turn_id": "turn-1", "status": "failed", "retry_of_run_id": "run-1", "attempt_index": 2}
+    monkeypatch.setattr(follow, "_answer_holder", lambda *args: holder)
+    for reason in ("needs_approval", "driver_without_session"):
+        monkeypatch.setattr(follow, "_automatic_continuation", lambda *args, reason=reason: (None, reason))
+        for driver, kind in (
+            (follow.scheduler_driver(settings), "held_answer"), (follow.request_driver(), None),
+        ):
+            decision, why = follow._driver_continuation(record, {}, "owner", settings, driver)
+            assert ((decision or {}).get("kind"), why) == (kind, None if kind else reason)
+
+
+# --- a refused start ends at once ------------------------------------------------------------------------
+
+
+def test_a_refused_start_ends_the_task_at_once_with_its_own_code(workflow_harness, follow, monkeypatch):  # noqa: F811
+    harness = workflow_harness  # noqa: F811
+    harness.replies = [plan_reply(), "The scheduled outcome."]
+    harness.claim_replies = UNREADABLE_CHECK * 2
+
+    class Lost(BaseException):
+        pass
+
+    # The worker is lost after it prepared the next attempt and before it started it.
+    real = follow._start_next_attempt
+    monkeypatch.setattr(follow, "_start_next_attempt", lambda *args: (_ for _ in ()).throw(Lost()))
+    with pytest.raises(Lost):
+        run_task(harness)
+    monkeypatch.setattr(follow, "_start_next_attempt", real)
+    asked, slept = refuse(follow, monkeypatch), []
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        run_task(harness, sleep=slept.append)
+    _first, second = attempts(harness, FIRST)
+    assert failure.value.code == "recovery_unavailable" and second["closed_for"] == "start_refused"
+    assert asked == [second["id"]] and slept == []
+
+
+# --- one decision for an ended attempt ---------------------------------------------------------------
+
+
+def failed_run(harness, **settings):  # noqa: F811
+    harness.settings.update({
+        "enable_chat_orchestration_reactive_loop": True, "enable_chat_orchestration_completeness_check": True,
+        "chat_orchestration_max_recovery_rounds": 1, "enable_tabular_generation_plan": False,
+        "enable_tabular_completion_driven_checkpointing": False, "tabular_generated_output_inline_max_rows": 1,
+        **settings,
+    })
+
+
+def store_on(harness, follow, monkeypatch):  # noqa: F811
+    inputs = importlib.import_module("functions_orchestration_attempt_inputs")
+    for module in (follow, inputs):
+        for name, container in (
+            ("cosmos_messages_container", harness.messages), ("cosmos_conversations_container", harness.conversations),
+            ("cosmos_orchestration_runs_container", harness.runs),
+        ):
+            if hasattr(module, name):
+                monkeypatch.setattr(module, name, container)
+
+
+def paused_run_the_tick_fails(harness, follow, monkeypatch, **settings):  # noqa: F811
+    """A run paused on a calculation, whose answer's check is then unavailable, ended by a real tick."""
+    from test_orchestration_harness_scheduler import tick
+
+    failed_run(harness, **settings)
+    store_on(harness, follow, monkeypatch)
+    native = harness.native_io()
+    engine = native.__enter__()
+    harness.create(
+        [native_step(), compose_step(inputs={"rows": {
+            "binding": input_binding("compute", "records"), "allow_partial": False,
+        }})],
+        replies=["All 37 rows were prepared."], final_response=input_binding("prepare"),
+        claim_replies=UNREADABLE_CHECK * 4,
+        seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
+        original_seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
+    )
+    harness.prepare().execute()
+    job_id = harness.read()["pending_results"]["compute"]["handle"]["job_id"]
+    engine.engine.process_tabular_generated_output_run(job_id, "owner")
+    result, _, _ = tick(harness, max_outputs=0)
+    assert not result["errors"], result["errors"]
+    return native, lambda: tick(harness, max_outputs=0)
+
+
+def test_a_tick_without_the_roles_prepares_nothing_and_says_why(harness, follow, monkeypatch):  # noqa: F811
+    native, _tick = paused_run_the_tick_fails(
+        harness, follow, monkeypatch, require_member_of_orchestration_user=True,
+    )
+    try:
+        [only] = attempts(harness, "run-1")
+        assert only["status"] == "failed" and not only.get("latest_attempt_run_id")
+        assert only["server_continuation_end_reason"] == "driver_without_roles"
+        # The next attempt stays the person's: their retry is offered.
+        assert harness.recovery.recovery_projection(only)["eligible"] is True
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_an_ended_attempt_is_decided_and_recorded_once_whoever_asks(harness, follow, monkeypatch):  # noqa: F811
+    logged = []
+    ledgers = importlib.import_module("functions_orchestration_turn_ledger")
+    monkeypatch.setattr(ledgers.TurnLedger, "log_summary", lambda self, outcome=None: logged.append(outcome))
+    native, _tick = paused_run_the_tick_fails(
+        harness, follow, monkeypatch, require_member_of_orchestration_user=True,
+        enable_chat_orchestration_turn_ledger=True,
+    )
+    try:
+        [before] = attempts(harness, "run-1")
+        ended = logged.count("failed")
+        assert ended == 1 and before["turn_recorded_at"]
+        # The decision has since changed: a signed-in request holds the roles. It was made already.
+        for driver in (follow.scheduler_driver(harness.settings), follow.request_driver()):
+            follow.follow_ended_attempt("run-1", CONVERSATION, "owner", driver)
+        assert attempts(harness, "run-1") == [before] and logged.count("failed") == ended
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_only_one_worker_decides_what_follows(harness, follow, monkeypatch):  # noqa: F811
+    failed_run(harness)
+    store_on(harness, follow, monkeypatch)
+    harness.create([compose_step()], final_response=input_binding("prepare"))
+    harness.run_store.update_orchestration_run("run-1", "owner", {"status": "failed"}, conversation_id=CONVERSATION)
+    claim = harness.run_store.claim_run_follow
+    assert claim("run-1", "owner", CONVERSATION) == "claimed"
+    assert claim("run-1", "owner", CONVERSATION) == "busy"
+    # A workflow's worker is the only one that drives its run: the claim it finds is a lost worker's.
+    assert claim("run-1", "owner", CONVERSATION, sole_driver=True) == "claimed"
+    assert claim("run-1", "someone-else", CONVERSATION) is None
+    harness.run_store.update_orchestration_run(
+        "run-1", "owner", {"follow_claimed_until": "2020-01-01T00:00:00+00:00"}, conversation_id=CONVERSATION,
+    )
+    assert claim("run-1", "owner", CONVERSATION) == "claimed"
+    harness.run_store.update_orchestration_run(
+        "run-1", "owner", {"server_continuation_ended_at": "2026-12-23T00:00:00+00:00"}, conversation_id=CONVERSATION,
+    )
+    assert claim("run-1", "owner", CONVERSATION, sole_driver=True) == "decided"
+
+
+@pytest.mark.parametrize("code", ["run_timeout", "wait_limit", "person_needed_in_workflow", "start_refused"])
+def test_an_attempt_the_server_closed_is_not_followed_by_anyone(follow, code):  # noqa: F811
+    settings = {"enable_chat_orchestration_reactive_loop": True}
+    record = {"id": "run-1", "status": "failed", "plan": {"steps": []}, "execution_steps": []}
+    recovery = {"eligible": True, "requires_confirmation": False, "retry_step_ids": []}
+    for driver in (follow.request_driver(), follow.scheduler_driver(settings)):
+        assert follow._driver_continuation(record, recovery, "owner", settings, driver)[0]["kind"] == "retry"
+        closed = {**record, "closed_for": code}
+        assert follow._driver_continuation(closed, recovery, "owner", settings, driver) == (None, "closed")
+
+
+def test_a_run_closed_at_its_deadline_is_not_followed(harness, follow, monkeypatch):  # noqa: F811
+    from datetime import datetime, timedelta
+    from test_orchestration_harness_scheduler import tick
+
+    failed_run(harness)
+    store_on(harness, follow, monkeypatch)
+    with harness.native_io():
+        harness.create(
+            [native_step(), compose_step(inputs={"rows": {
+                "binding": input_binding("compute", "records"), "allow_partial": False,
+            }})],
+            final_response=input_binding("prepare"),
+            seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
+            original_seeds={"document_ids": ["document-1"], "doc_scope": "personal"},
+        )
+        harness.prepare().execute()
+        assert harness.read()["status"] == "waiting"
+        late = datetime.fromisoformat(harness.read()["execution_deadline_at"]) + timedelta(seconds=1)
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return late.astimezone(tz) if tz is not None else late.replace(tzinfo=None)
+
+        for name in ("recovery", "leases", "continuation"):
+            monkeypatch.setattr(importlib.import_module(f"functions_orchestration_{name}"), "_now", lambda: late)
+        monkeypatch.setattr(harness.execution, "datetime", Clock)
+        tick(harness, max_outputs=0, clock=lambda: late)
+    [only] = attempts(harness, "run-1")
+    assert (only["status"], only["failure"]["code"], only["closed_for"]) == ("failed", "run_timeout", "run_timeout")
+    assert only["server_continuation_end_reason"] == "closed"
+
+
+def test_an_attempt_its_preparation_closed_is_followed_too(workflow_harness, follow, monkeypatch):  # noqa: F811
+    harness = workflow_harness  # noqa: F811
+    harness.settings["chat_orchestration_max_recovery_rounds"] = 2
+    harness.replies = [plan_reply(), "The scheduled outcome."]
+    harness.claim_replies = UNREADABLE_CHECK * 2
+    real, closed = follow._start_next_attempt, []
+
+    def start(child, *args):
+        if closed:
+            return real(child, *args)
+        # As preparation leaves an attempt it could not build: ended, with no execution to run.
+        closed.append(child["id"])
+        harness.run_store.update_orchestration_run(child["id"], "owner", {
+            "status": "failed", "outcome": "failed", "started_at": child["prepared_at"] if "prepared_at" in child
+            else "2026-12-23T00:00:00+00:00", "server_continuation": False,
+            "failure": {"code": "provider_timeout", "message": "It failed."},
+        }, conversation_id=CONVERSATION)
+        return None
+
+    monkeypatch.setattr(follow, "_start_next_attempt", start)
+    with pytest.raises(WorkflowChatExecutionError):
+        run_task(harness)
+    _first, second = attempts(harness, FIRST)[:2]
+    # It was decided about, which before 1.0.426 it was not.
+    assert closed == [second["id"]] and (second.get("latest_attempt_run_id") or second["server_continuation_ended_at"])
+
+
+def test_the_attempt_a_tick_prepares_waits_behind_the_other_runs(harness, follow, monkeypatch):  # noqa: F811
+    native, tick = paused_run_the_tick_fails(harness, follow, monkeypatch)
+    try:
+        failed, prepared = attempts(harness, "run-1")
+        assert (prepared["status"], prepared["started_at"], prepared["scheduler_starts"]) == ("approved", None, True)
+        # Its place in the selection is by when it was prepared, not by its parent's last write.
+        assert prepared["updated_at"] >= failed["completed_at"]
+        result, _, _ = tick()
+        assert [row["action"] for row in result["runs"]] == ["start"] and not result["errors"], result
+        assert attempts(harness, "run-1")[1]["started_at"]
+    finally:
+        native.__exit__(None, None, None)
+
+
+# --- a run with an action step, continued after the server's form ------------------------------------------
+
+
+def waiting_form(harness, follow, monkeypatch, **settings):  # noqa: F811
+    """A run that waits on the server's form before an email, whose answer's check then fails."""
+    from test_orchestration_step_field_form import World, one_email
+
+    harness.continuation = importlib.import_module("functions_orchestration_continuation")
+    world = World(harness, monkeypatch)
+    inputs = importlib.import_module("functions_orchestration_attempt_inputs")
+    monkeypatch.setattr(inputs, "resolve_action_catalog", lambda *args, **facts: deepcopy(world.catalog))
+    store_on(harness, follow, monkeypatch)
+    failed_run(harness, **settings)
+    one_email(world)
+    world.start()
+    assert harness.read()["status"] == "waiting"
+    harness.claim_replies = UNREADABLE_CHECK * 4
+    return world
+
+
+def test_a_form_the_scheduler_ends_is_followed_only_with_what_it_holds(harness, follow, monkeypatch):  # noqa: F811
+    from test_orchestration_harness_scheduler import tick
+
+    form = waiting_form(harness, follow, monkeypatch, require_member_of_orchestration_user=True)
+    form.expire()
+    result, _queries, _logs = tick(harness)
+    [only] = attempts(harness, "run-1")
+    assert result["errors"] == [] and only["status"] == "failed", (result, only.get("failure"))
+    assert only["server_continuation_end_reason"] == "driver_without_roles"
+    assert harness.recovery.recovery_projection(only)["eligible"] is True and form.made == []
+
+
+def test_a_form_the_person_answers_is_followed_by_their_request(harness, follow, monkeypatch):  # noqa: F811
+    form = waiting_form(harness, follow, monkeypatch)
+    form.answer({form.named("to_recipients"): "reader@example.test"})
+    form.continue_answered()
+    assert harness.read()["status"] == "failed" and len(form.made) == 1
+    prepared = []
+    monkeypatch.setattr(follow, "get_settings", lambda: harness.settings)
+    monkeypatch.setattr(follow, "_start_and_run", lambda child, *args, **facts: prepared.append(child) or False)
+    follow.follow_ended_attempt("run-1", CONVERSATION, "owner", follow.request_driver())
+    [first, second] = attempts(harness, "run-1")
+    # The email was sent once and is kept; only the answer is written again.
+    assert prepared[0]["id"] == second["id"] and len(form.made) == 1
+    assert not first.get("server_continuation_end_reason")
+
+
+def test_a_task_whose_next_attempt_would_act_as_the_person_is_not_followed(
+    harness, workflow_harness, monkeypatch,  # noqa: F811
+):
+    """An action that only reads fails, so the same plan again would run it, as the person."""
+    from test_orchestration_step_field_form import ACTION, World
+
+    world = World(harness, monkeypatch)
+    world.catalog = [deepcopy(ACTION)]
+    contexts = importlib.import_module("functions_orchestration_context")
+    monkeypatch.setattr(contexts, "resolve_action_catalog", lambda *args, **facts: deepcopy(world.catalog))
+
+    async def invoke(action_ref, task, context, *, on_read_only, **facts):
+        on_read_only()
+        raise TimeoutError("The telemetry service did not answer.")
+
+    monkeypatch.setattr(importlib.import_module("functions_orchestration_actions"), "invoke_action", invoke)
+    read = {
+        "step_id": "read", "capability_id": "action_invoke", "title": "Read the telemetry",
+        "arguments": {"action_ref": ACTION["action_ref"], "task": "Read the latest samples."},
+    }
+    harness.replies = [json.dumps({"steps": [read, compose_step("answer", inputs={
+        "read": {"binding": input_binding("read", "prepared"), "allow_partial": False},
+    })], "final_response": input_binding("answer")})]
+    with pytest.raises(WorkflowChatExecutionError):
+        run_task(harness)
+    [only] = attempts(harness, FIRST)
+    assert only["server_continuation_end_reason"] == "driver_without_session", only.get("failure")
+
+
+# --- the identity a workflow's work is given -------------------------------------------------------------
+
+
+def test_work_handed_on_is_refused_once_the_task_has_ended(workflow_harness, follow):  # noqa: F811
+    with workflow_chat_identity(WORKFLOW, CONVERSATION):
+        carried = follow.workflow_driver("owner", CONVERSATION, {}).carry(lambda: "done")
+        assert carried() == "done"
+    with pytest.raises(PermissionError):
+        carried()
+    workflow_scope_check()()
+
+
+def test_a_task_is_followed_inside_the_runners_own_request_context(workflow_harness, monkeypatch):  # noqa: F811
+    """The runner pushes a request context with an assembled session for its worker."""
+    from flask import has_request_context, session
+
+    harness = workflow_harness  # noqa: F811
+    runner = importlib.import_module("functions_workflow_runner")
+    monkeypatch.setattr(runner, "_workflow_owner_identity", lambda user_id: ("", ""))
+    # A session makes the settings read look for the person's picture, which is on the network.
+    authentication = importlib.import_module("functions_authentication")
+    monkeypatch.setattr(authentication, "get_user_profile_image", lambda *args, **kwargs: None)
+    prepared = []
+    real = harness.execution.prepare_harness_execution
+    monkeypatch.setattr(
+        harness.execution, "prepare_harness_execution",
+        lambda record, **options: prepared.append(options.get("execution_identity")) or real(record, **options),
+    )
+    harness.replies = [plan_reply(), "The scheduled outcome."]
+    harness.claim_replies = UNREADABLE_CHECK * 2
+    with runner._ensure_execution_context("owner"):
+        assert has_request_context() and session["user"]["roles"] == ["User"]
+        result = run_task(harness)
+    first, second = attempts(harness, FIRST)
+    assert (first["status"], second["status"]) == ("failed", "completed")
+    assert result["orchestration_run_id"] == second["id"]
+    # The workflow's principal, not the session the runner assembled.
+    assert prepared[-1].conversation_id == CONVERSATION and prepared[-1].roles == ("User",)
+    assert prepared[-1].supports_user_input is False
+
+
+# --- a task that may have acted is not tried again by the server ---------------------------------------------
+
+
+class FailingTask(ChildRuntime):
+    """A task whose chat run ends failed, with these saved steps."""
+
+    def __init__(self, steps, code="provider_timeout"):
+        super().__init__()
+        self.steps, self.code = steps, code
+
+    def start(self, record):
+        record.update(
+            status="failed", started_at="2026-12-22T12:00:00Z", execution_steps=deepcopy(self.steps),
+            failure={"code": self.code, "message": "It failed."},
+        )
+        self.records[record["id"]] = deepcopy(record)
+        return record
+
+
+def row(capability_id, status, **fields):
+    return {"step_id": capability_id, "capability_id": capability_id, "status": status, **fields}
+
+
+ANSWER_FAILED = row("compose", "failed", failure={"code": "completeness_unavailable"})
+ACTED = {
+    "an action that completed": [row("action_invoke", "completed"), ANSWER_FAILED],
+    "an agent that operates": [row("agent_invoke", "completed", arguments={"execution_intent": "operate"}), ANSWER_FAILED],
+    "an action that was cut off": [row("action_invoke", "failed", failure={"code": "step_timeout"})],
+}
+DID_NOT_ACT = {
+    "no such step": [row("web_search", "completed"), ANSWER_FAILED],
+    "an action that only read": [row("action_invoke", "completed", action_read_only=True), ANSWER_FAILED],
+    "an action never reached": [ANSWER_FAILED, row("action_invoke", "pending")],
+    "an action whose input failed": [row("action_invoke", "failed", failure={"code": "dependency_unavailable"})],
+}
+
+
+def one_try(runtime, task_try=1):
+    return execute_workflow_chat_task(
+        {**deepcopy(WORKFLOW), "_task_try": task_try}, {"enable_chat_orchestration": True},
+        conversation_id="conversation", run_id="workflow-run", configuration=deepcopy(CONFIGURATION),
+        check_cancelled=lambda: None, runtime=runtime.runtime,
+    )
+
+
+@pytest.mark.parametrize("steps", [*ACTED.values(), *DID_NOT_ACT.values()], ids=[*ACTED, *DID_NOT_ACT])
+def test_a_saved_run_opens_the_gate_only_when_its_task_may_have_acted(steps):
+    record, gates = {"units": {}}, []
+    durable = SimpleNamespace(
+        check=lambda: record, run_id="run", settings={}, workflow={}, lease=None, store=None,
+        _approval=lambda *args: None, report_running=lambda: None, _recovery=lambda *args: gates.append(args),
+        _update=lambda _record, fields: record.update(deepcopy(fields)),
+        note_parent_effect=lambda *args, **facts: None,
+    )
+    durable.note_unit_acted = lambda key: DurableWorkflowExecution.note_unit_acted(durable, key)
+    durable.invoke_unit_operation = lambda key, operation, replay_safe: (
+        DurableWorkflowExecution.invoke_unit_operation(durable, key, operation, replay_safe=replay_safe)
+    )
+    runtime = FailingTask(steps)
+    with workflow_execution_scope(durable), pytest.raises(WorkflowChatExecutionError):
+        DurableWorkflowExecution.run_unit(
+            durable, "task:events", lambda: one_try(runtime), inputs={"task": 1}, replay_safe=True,
+        )
+    unit = record["units"]["task:events"]
+    acted = steps in list(ACTED.values())
+    assert (len(gates), unit["replay_safe"], unit["effect_certainty"]) == (
+        (1, False, "possible") if acted else (0, True, "none")
+    )
+
+
+@pytest.mark.parametrize("steps", [*ACTED.values(), *DID_NOT_ACT.values()], ids=[*ACTED, *DID_NOT_ACT])
+def test_a_run_without_a_gate_does_not_try_a_task_that_acted_again(steps):
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        one_try(FailingTask(steps))
+    # The runner stops at a failure that is terminal, whatever its retry count.
+    assert workflow_policy_failure(failure.value)["terminal_failure"] is (steps in list(ACTED.values()))
+
+
+def test_a_task_that_needs_its_person_is_not_tried_again():
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        one_try(FailingTask([ANSWER_FAILED], code="person_needed_in_workflow"))
+    facts = workflow_policy_failure(failure.value)
+    assert (facts["error_code"], facts["terminal_failure"]) == ("person_needed_in_workflow", True)
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

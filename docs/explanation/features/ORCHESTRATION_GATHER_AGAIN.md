@@ -83,6 +83,8 @@ In more detail:
   needs. From 1.0.426 that is a chat request, a form's answer, a workflow's task or the
   scheduler. The scheduler has no roles, so a plan that reads a web search, for example, is not
   held there ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
+- Whoever runs the attempt can start the plan it is held for. A plan that needs approval holds the
+  answer only for a chat request or a form's answer, where a person can give it (from 1.0.426).
 - The plan has a step that gathers.
 - No step of the plan acts outside the conversation or runs only when the person starts it.
   The server never runs such a step again by itself.
@@ -437,8 +439,9 @@ test run 19):
   delivered by the worker that follows the failed attempt. From 1.0.426 that includes the
   scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed at its deadline or by a
   cancellation is not followed, so its held answer is not delivered.
-- A hold whose own gather plan waits for the person's approval ends with no answer shown until
-  they approve or retry. Whether to deliver the held answer there is an open decision.
+- In a chat request, a hold whose own gather plan waits for the person's approval ends with no answer
+  shown until they approve or retry. Whether to deliver the held answer there is an open decision.
+  The scheduler and a workflow's task deliver the answer instead (from 1.0.426).
 - If the request's worker is lost between the held attempt and the next one, the held attempt
   stays as a failed attempt. From 1.0.175 only the reply names a next step; the step's own
   failure states the gap, and a page watching the turn does not show the held attempt's reply

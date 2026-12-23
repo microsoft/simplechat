@@ -56,6 +56,43 @@ a paused run ([Workflow Waits on Its Own Work](WORKFLOW_CHAT_RUN_WAIT_FIX.md)):
 | An action step still to run | The person's session | Not followed (`driver_without_session`) | Not followed | Followed |
 
 A deployment that requires a role to use orchestration also needs roles for every next attempt.
+An attempt that is not followed saves why (`server_continuation_end_reason`). In chat, the person's
+retry stays on its reply.
+
+### Decided once, from the attempt
+
+Whether an ended attempt is followed is read from the attempt, so any caller may ask about any
+attempt and gets the same answer. A second ask does nothing.
+
+| Saved on the attempt | Meaning |
+|---|---|
+| `closed_for` | The server closed it: its deadline, the end of a wait, a workflow task that needs its person, a refused start, or a next attempt that could not be prepared. It is not tried again. |
+| `follow_claimed_until` | One worker is deciding. Another worker leaves it alone for 10 minutes, then may take over. A workflow's own worker takes over at once, because no other worker runs its task. |
+| `server_continuation_ended_at`, `server_continuation_end_reason` | Decided: nothing follows, and why. |
+| `turn_recorded_at` | The turn's summary record was written. It is written once. |
+
+### A held answer is never lost
+
+An answer that states a gap is held only for a next attempt that its driver can start.
+
+| What happens | A request | The scheduler or a workflow's task |
+|---|---|---|
+| The planner's plan adds a capability or a source, so a person must approve it | Held. The plan is offered to the person, as before. | Not held. The answer is delivered with the gap it states. |
+| The next attempt is refused at its start | Left for the person to start, unless its saved context changed | The attempt ends (`start_refused`) and the held answer is delivered. |
+| The next attempt cannot be prepared | The failed attempt keeps its retry | The hold ends and the held answer is delivered. |
+
+A person who comes back to a chat that the scheduler finished finds the answer with its gap, and can
+ask again. No approval is waiting for them.
+
+### The scheduler hands the next attempt back
+
+The scheduler prepares the next attempt and leaves it to its next selection, by when it was last
+updated. Before it returns to that run, it works on the others that were waiting longer.
+
+### The workflow's principal ends with its task
+
+Work that a task hands to another thread carries the task's principal. A call made after the task has
+ended is refused with `PermissionError`.
 
 ### Identity
 
@@ -71,9 +108,36 @@ A deployment that requires a role to use orchestration also needs roles for ever
 - Every next plan must keep what the task requires. One that does not is refused with
   `task_requirement_missing`.
 - A run that was closed because its wait ended, or because it was cancelled, is not followed.
+- A next attempt that is refused at its start ends the task at once, with the refusal's code.
 - **Retry count** is now a whole new try: a new chat run with a new plan. It starts only after the
   try before it ended without an outcome. A task that resumes after a wait, or on another worker,
   takes up the run it has.
+- A new try could repeat what the one before it did. When the saved steps show that a step acted
+  outside the conversation, or may have, the server does not try again by itself. A run with saved
+  checkpoints opens its recovery gate and a person decides, also when **Retry count** is 0. A run
+  without them ends with the failure.
+- A task that needs its person (`person_needed_in_workflow`) is not tried again.
+
+### How long a task can take
+
+| | Before | Now, saved checkpoints | Now, no saved checkpoints |
+|---|---|---|---|
+| Tries, at the largest **Retry count** (5) | 1 that ran | 3, then a person decides | 6 |
+| Attempts in each try, with the default of 2 recovery rounds | 1 | 3, and 1 that only delivers a held answer | The same |
+| Attempts in all | 1 | 12 | 24 |
+| Model calls, at 48 for each try | 48 | 144 | 288 |
+| Longest run time, at 15 minutes for each attempt | 15 minutes | 3 hours | 6 hours |
+
+These are limits, not usual times: with **Retry count** 0, the default, a task has one try. An
+administrator changes the rounds (`chat_orchestration_max_recovery_rounds`, at most 5), the model calls
+(`chat_orchestration_turn_call_budget`) and the time of an attempt
+(`chat_orchestration_total_timeout_seconds`). No other limit stops a task that keeps running.
+Cancelling the workflow does.
+
+### Also changed for a chat request
+
+A next attempt that ended while it was being prepared is now followed like any other failed attempt.
+Before, the turn ended there.
 
 ### Files modified
 
@@ -100,7 +164,8 @@ From saved runs, with ids, names and questions replaced:
 
 ## Performance
 
-A turn that ends without a failure or a stated gap costs what it did. The added work, using the times
+A turn that ends without a failure or a stated gap costs one more write, which marks its summary
+as recorded. A failed attempt costs one more, which claims the decision. The other added work, using the times
 recorded in the saved runs (a planner reply about 20 seconds, a web search 22, an answer 51), is
 calculated, not measured under load:
 
@@ -117,8 +182,10 @@ calculated, not measured under load:
 | 100 | 0 → 100 | About 2.6 hours, across all instances |
 | 1,000 | 0 → 1,000 | About 26 hours, across all instances |
 
-A next attempt runs on the worker that ran the one before it: a workflow worker, or the scheduler. A
-deployment with many failing tasks at the same time needs more instances to keep the same pace.
+A workflow task's next attempt runs on the same worker. The scheduler takes up to four runs, one after
+another, and then pauses for 30 seconds. A next attempt takes one of those places, like a paused run
+that is ready. A deployment with many failing tasks at the same time needs more workflow workers to
+keep the same pace.
 
 ## Validation
 
@@ -132,10 +199,24 @@ deployment with many failing tasks at the same time needs more instances to keep
 - A run that the scheduler ends is followed when recovery is on, and not when it is off.
 - A new try is a new run with a new plan, and a try after a lost worker takes up the same run.
 
+`test_orchestration_follow_without_a_person.py`:
+
+- A held answer is the task's answer when the next plan needs approval, when the next attempt is
+  refused, and when it cannot be prepared.
+- A scheduler tick, a workflow's task and a form that ended each stop where the next attempt needs
+  what they lack, with the reason saved. The person's retry is still offered in chat.
+- A second ask changes nothing, one worker decides, and a run closed at its deadline is not followed.
+- The scheduler starts the attempt it prepared at its next selection.
+- A task that may have acted opens the recovery gate, or is not tried again. One that only read is.
+- A task inside the runner's own request context runs with the workflow's principal.
+
 The tests of the moved code read it where it is now. What they check is the same.
 
 ## Limitations
 
+- For 10 minutes after the scheduler prepares a next attempt, chat shows the turn as still working.
+  With many runs waiting it can start later than that. Until it starts, the chat shows the failed
+  attempt.
 - A task that needs the person's answer or session still fails and says so
   (`person_needed_in_workflow`). It cannot pause and ask.
 - A chat run that needs roles, whose worker was lost and whose page is closed, still ends at its

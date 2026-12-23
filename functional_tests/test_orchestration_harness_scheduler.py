@@ -90,7 +90,10 @@ class DueQueryContainer:
                     item.get("record_type") not in {"run", "orchestration_run"}
                     or item.get("planner_contract_version") != 2
                     or (item.get("plan") or {}).get("planner_contract_version") != 2
-                    or not item.get("started_at") or item.get("checkpoints_deleted")
+                    # Not started, unless this scheduler prepared it and is to start it (from 1.0.426).
+                    or not (item.get("started_at") or (
+                        item.get("scheduler_starts") is True and item.get("server_continuation") is True
+                    )) or item.get("checkpoints_deleted")
                     or item.get("outputs_deleted") or item.get("superseded_by_run_id")
                     or item.get("latest_attempt_run_id")
                 ):
@@ -103,6 +106,8 @@ class DueQueryContainer:
                 if not_before and not_before > now.isoformat() and not item.get("cancellation_requested_at"):
                     continue
                 due = item.get("status") in {"waiting", "running"} or (
+                    item.get("status") == "approved" and item.get("scheduler_starts") is True
+                ) or (
                     item.get("status") in {"completed", "failed", "cancelled"}
                     and item.get("finalization_status") == "pending"
                 )

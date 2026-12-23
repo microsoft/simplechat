@@ -1299,7 +1299,12 @@ for approval, recovery, and cancellation limits.
 
 9. In **Reliability**, choose retry and failure behavior, then review and save. For a task that
    uses chat capabilities, each retry plans and runs the task again from the start (from
-   **1.0.426**).
+   **1.0.426**). A retry isn't made when the task needs your answer or sign-in. If the task may
+   already have acted, such as sending an email, the workflow asks you to check first, or ends.
+
+   A high retry count can make a failing task run for a long time. With the default settings, one
+   try can take up to an hour. A run that can be resumed stops after three tries and asks you. Any
+   other run can make six, which is up to six hours. Cancel the run to stop it sooner.
 
 ## Microsoft 365 Run as
 

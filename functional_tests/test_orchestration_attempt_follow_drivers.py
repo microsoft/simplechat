@@ -152,7 +152,14 @@ def test_whether_a_saved_answers_gap_reaches_the_planner(follow, holder, plan, b
         )
 
     assert decision(False) == before
-    assert decision(can_continue(holder, follow.attempt_needs(plan, ON))) == after
+    # What the attempt is given by the code that attaches it to its driver.
+    execution = SimpleNamespace(context=SimpleNamespace(), record={"plan": plan})
+    follow._follow_attempt(
+        execution, run_id="run-1", conversation_id=CONVERSATION, user_id="owner", settings=ON, followed=True,
+        driver=follow.AttemptDriver(holder, lambda: ON, lambda function: function),
+    )
+    assert decision(execution.context.failure_followed) == after
+    assert (execution.context.gap_decider is not None) is execution.context.failure_followed
 
 
 @pytest.mark.parametrize("holder, retried, started, reason", [
@@ -371,6 +378,14 @@ def test_a_run_the_scheduler_ends_is_followed_as_one_a_request_ended(
         result, _, _ = tick(harness, max_outputs=0)
         assert not result["errors"], result["errors"]
         found = attempts(harness, "run-1")
+        if loop:
+            # The tick prepared the next attempt and left it to a later selection, so that a
+            # run's further attempts never keep the other paused runs waiting.
+            assert [item["status"] for item in found] == ["failed", "approved"]
+            assert found[1]["scheduler_starts"] is True and found[1]["started_at"] is None
+            result, _, _ = tick(harness, max_outputs=0)
+            assert not result["errors"], result["errors"]
+            found = attempts(harness, "run-1")
     assert found[0]["status"] == "failed"
     assert [item["status"] for item in found[1:]] == (["completed"] if loop else [])
     # The calculation is kept: the next attempt neither runs it nor writes the answer again.

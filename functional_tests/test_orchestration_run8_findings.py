@@ -302,9 +302,9 @@ def test_a_turn_is_not_admitted_beside_an_attempt_of_the_turn_before(modules, mo
     source = attempt_source()
     assert "'code': 'turn_in_progress'" in source and "server_continuation=True," in source
     # An attempt the server could not start goes back to the person; a plan refused at
-    # admission is left as it was, for their own retry. Its second caller is the workflow's task
-    # that finds an attempt a worker prepared and never started (from 1.0.426).
-    assert source.count("_release_server_continuation(") == 3 and "if not followed:" in source
+    # admission is left as it was, for their own retry. One function starts every prepared attempt,
+    # so it is the only caller (from 1.0.426).
+    assert source.count("_release_server_continuation(") == 2 and "if not followed:" in source
     assert "_close_unstarted_run" not in source
     recovery = _read("functions_orchestration_recovery.py")
     assert "**({'server_continuation': True} if server_continuation is True else {})" in recovery
@@ -418,7 +418,7 @@ def test_the_records_added_for_the_next_run_are_written():
         "A new request waited on the turn before it.",
     ):
         assert record in route
-    assert "'release_wait_ms'" in route and "'prepare_ms'" in route and "'admission_ms'" in route
+    assert "release_wait_ms=" in route and "prepare_ms=" in route and "**timings," in route and "'admission_ms'" in route
     assert "'calculation_authoring'" in route and "'answer_check'" in route
     composition = _read("functions_orchestration_composition.py")
     assert "f'requirement_{status}_count'" in composition

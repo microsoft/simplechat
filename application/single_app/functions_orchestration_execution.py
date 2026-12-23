@@ -1475,6 +1475,9 @@ class HarnessExecution:
         # Its end goes into the turn's ledger like any other attempt's (from 1.0.381). Before, a
         # run closed at its time limit left "ended waiting" as the last thing the ledger said.
         self._turn_ledger = self._open_turn_ledger()
+        if failure_code == "run_timeout" or failure_code in WAIT_END_CODES:
+            # The server ended it, so nothing follows it, whoever asks (from 1.0.426).
+            self.lease.update({"closed_for": failure_code})
         return self._finish(
             {"capabilities_used": current.get("capabilities_used") or []},
             HarnessExecutionError(failure_code),

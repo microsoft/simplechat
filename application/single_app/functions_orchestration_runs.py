@@ -32,7 +32,7 @@ import json
 import logging
 import uuid
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from azure.core import MatchConditions
 from azure.cosmos import exceptions
@@ -619,6 +619,76 @@ def update_orchestration_run(run_id, user_id, updates, conversation_id=None):
         except exceptions.CosmosAccessConditionFailedError:
             continue
     raise exceptions.CosmosAccessConditionFailedError(status_code=412, message='Run changed.')
+
+
+# How long one worker may take to decide what follows a failed attempt before another may ask. It
+# covers the planner's revision; once the next attempt is saved the claim no longer matters.
+FOLLOW_CLAIM_SECONDS = 600
+FOLLOW_CLAIMED = 'claimed'
+FOLLOW_DECIDED = 'decided'
+FOLLOW_BUSY = 'busy'
+
+
+def _write_once(run_id, user_id, conversation_id, decide):
+    """Write what ``decide(record)`` returns, if it returns fields; it is asked again after a lost write."""
+    for _ in range(8):
+        try:
+            current = cosmos_orchestration_runs_container.read_item(item=run_id, partition_key=conversation_id)
+        except exceptions.CosmosResourceNotFoundError:
+            return None
+        if not _is_run_record(current) or current.get('user_id') != user_id or current.get('checkpoints_deleted'):
+            return None
+        outcome, fields = decide(current)
+        if not fields:
+            return outcome
+        try:
+            cosmos_orchestration_runs_container.replace_item(
+                item=run_id, body={**_strip_cosmos_metadata(deepcopy(current)), **fields},
+                etag=current['_etag'], match_condition=MatchConditions.IfNotModified,
+            )
+            return outcome
+        except exceptions.CosmosAccessConditionFailedError:
+            continue
+    raise exceptions.CosmosAccessConditionFailedError(status_code=412, message='Run changed.')
+
+
+def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
+    """Claim the one decision about what follows a failed attempt (from 1.0.426).
+
+    Whoever runs attempts may ask about any that failed, any number of times. The attempt itself
+    says whether it was decided: it names its next attempt, or records that the server is not
+    going on. Returns ``claimed``, ``decided``, or ``busy`` while another worker decides, and None
+    for a run that is gone or did not fail. ``sole_driver`` is a workflow's worker: nobody else
+    drives its task's run, so a claim found there is a lost worker's.
+    """
+    now = datetime.now(timezone.utc)
+
+    def decide(record):
+        if record.get('status') != 'failed':
+            return None, None
+        if record.get('latest_attempt_run_id') or record.get('server_continuation_ended_at'):
+            return FOLLOW_DECIDED, None
+        try:
+            held_until = datetime.fromisoformat(str(record.get('follow_claimed_until')))
+        except ValueError:
+            held_until = None
+        if held_until is not None and held_until > now and not sole_driver:
+            return FOLLOW_BUSY, None
+        return FOLLOW_CLAIMED, {
+            'follow_claimed_until': (now + timedelta(seconds=FOLLOW_CLAIM_SECONDS)).isoformat(),
+        }
+
+    return _write_once(run_id, user_id, conversation_id, decide)
+
+
+def claim_turn_record(run_id, user_id, conversation_id):
+    """Whether the turn's one summary is still to be written for this ended run, which marks it so."""
+    def decide(record):
+        if record.get('turn_recorded_at'):
+            return False, None
+        return True, {'turn_recorded_at': _utc_now_iso()}
+
+    return _write_once(run_id, user_id, conversation_id, decide) is True
 
 
 class ProposalDecisionBusy(Exception):

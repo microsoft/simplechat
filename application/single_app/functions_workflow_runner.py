@@ -12137,7 +12137,9 @@ def _workflow_task_effect_free(execution_workflow):
         (execution_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}
         and not execution_workflow.get('_saved_analysis_input_only')
     ):
-        # Child checkpoints own uncertain effects; never replan/repeat the child.
+        # The child's saved steps say whether it acted. One that did, and failed, marks the
+        # task as possibly acted before it fails (``_task_failure``; from 1.0.426), so its next try,
+        # a new plan, waits at the recovery gate.
         return True
     return (
         execution_workflow.get('runner_type') == 'model'

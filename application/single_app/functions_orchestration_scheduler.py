@@ -39,6 +39,8 @@ SCHEDULER_DEFERRED_RECORD = "[ORCHESTRATION_RUNS] The scheduler selected a run i
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}\Z")
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,79}\Z")
 _STATES = frozenset({"running", "waiting", "completed", "failed", "cancelled"})
+# The selected run is a next attempt this scheduler prepared and nothing has started yet.
+PREPARED_NEXT = "prepared_next"
 
 
 def _utc_now():
@@ -71,7 +73,9 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         f"SELECT TOP {limit} c.id, c.user_id, c.conversation_id FROM c WHERE "
         '(c.record_type = "run" OR c.record_type = "orchestration_run") '
         "AND c.planner_contract_version = 2 AND c.plan.planner_contract_version = 2 "
-        "AND IS_DEFINED(c.started_at) AND NOT IS_NULL(c.started_at) "
+        "AND ((IS_DEFINED(c.started_at) AND NOT IS_NULL(c.started_at)) "
+        # The next attempt this scheduler prepared for a run it ended, not started yet (from 1.0.426).
+        "OR (c.scheduler_starts = true AND c.server_continuation = true)) "
         "AND (NOT IS_DEFINED(c.checkpoints_deleted) OR c.checkpoints_deleted != true) "
         "AND (NOT IS_DEFINED(c.outputs_deleted) OR c.outputs_deleted != true) "
         "AND (NOT IS_DEFINED(c.superseded_by_run_id) OR IS_NULL(c.superseded_by_run_id)) "
@@ -91,6 +95,7 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         "OR c.scheduler_not_before <= @now OR (IS_DEFINED(c.cancellation_requested_at) "
         "AND NOT IS_NULL(c.cancellation_requested_at))) "
         'AND (c.status IN ("waiting", "running") OR '
+        '(c.status = "approved" AND c.scheduler_starts = true) OR '
         '(c.status IN ("completed", "failed", "cancelled") AND c.finalization_status = "pending")) '
         "ORDER BY c.updated_at ASC"
     )
@@ -411,21 +416,35 @@ class _Tick:
         return self.driver
 
     def follow(self, selector):
-        """Follow a run this tick ended, as the request that started it would have (from 1.0.426).
+        """Ask the follower about a run that has ended, as the request that started it would have.
 
-        Before, a failure here was the turn's last word: nobody else was there to see it. A
-        run closed because its time was over, or because it was cancelled, is not followed.
+        From 1.0.426. Before, a failure here was the turn's last word: nobody else was there to see
+        it. The follower reads from the run whether anything follows it and whether that was
+        decided already. What follows is left to a later selection of this scheduler.
         """
         if self.workflow_owned:
             return
         from functions_orchestration_attempt_follow import follow_ended_attempt
 
+        follow_ended_attempt(
+            selector["run_id"], selector["conversation_id"], selector["user_id"], self.attempt_driver(),
+        )
+
+    def start_next(self, selector):
+        """Start the attempt this scheduler prepared at an earlier look, and follow it."""
+        from functions_orchestration_attempt_follow import start_prepared_attempt
+
         try:
-            follow_ended_attempt(
-                selector["run_id"], selector["conversation_id"], selector["user_id"], self.attempt_driver(),
+            self.result["counts"]["runs_executed"] += 1
+            start_prepared_attempt(
+                self.read_run(selector), selector["conversation_id"], selector["user_id"], self.attempt_driver(),
             )
+            state = self.read_run(selector).get("status")
+            self.result["runs"].append({
+                **selector, "action": "start", "state": state if state in _STATES else "unconfirmed",
+            })
         except Exception as exc:
-            self.failure("follow", exc, selector)
+            self.failure("run", exc, selector)
 
     def refresh(self, record, lease, services):
         from functions_orchestration_execution import finalize_harness_failure, refresh_harness_delivery
@@ -549,9 +568,8 @@ class _Tick:
                 except Exception as exc:
                     self.failure(f"output_{action}", exc, selected)
             record = reconcile_run_outputs(lease.read(), services=services, lease=lease)
-            out_of_time = self.terminal_condition(record) is not None
             self.refresh(record, lease, services)
-            ended = self.published(selector, "outputs") and not out_of_time
+            ended = self.published(selector, "outputs")
         except Exception as exc:
             self.failure("output_run", exc, selector)
         finally:
@@ -565,11 +583,13 @@ class _Tick:
 
         with strict_source_authority():
             ended = self._process_run(selector)
-        if ended:
+        if ended == PREPARED_NEXT:
+            self.start_next(selector)
+        elif ended:
             self.follow(selector)
 
     def _process_run(self, selector):
-        """Work on one run. Returns whether an attempt ended here that the follower looks at."""
+        """Work on one run. Returns whether it has ended, for the follower to look at, or ``PREPARED_NEXT``."""
         from functions_orchestration_continuation import (
             ContinuationCheckpoints,
             ContinuationExecutionLease,
@@ -586,6 +606,11 @@ class _Tick:
                 # The owning workflow run drives, cancels and fences its plan replay.
                 self.deferred(selector, "workflow_replay")
                 return False
+            if (
+                not record.get("started_at") and record.get("scheduler_starts") is True
+                and record.get("server_continuation") is True
+            ):
+                return PREPARED_NEXT
             states = {row["step_id"]: row["status"] for row in record.get("execution_steps") or []}
             execution_work = any(
                 step.get("enabled", True) and step["role"] != "render"
@@ -651,8 +676,7 @@ class _Tick:
                     )
                 else:
                     self.refresh(record, lease, services)
-                ended = self.published(selector, "delivery")
-                return ended and terminal is None and not publication_only
+                return self.published(selector, "delivery")
         except Exception as exc:
             self.failure("run", exc, selector)
         finally:
