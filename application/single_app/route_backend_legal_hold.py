@@ -1,10 +1,11 @@
 # route_backend_legal_hold.py
-"""Read and place a group's legal hold.
+"""Read and place a group's legal hold, and ask for its release.
 
 - ``/api/groups/<group_id>/legal-hold`` is for the group's Owner and Admins.
 - ``/api/v2/control-center/groups/<group_id>/legal-hold`` is for Control Center administrators.
 
-One person can place a hold. Releasing one needs two people and is not offered here.
+One person can place a hold. ``.../legal-hold/release-request`` only asks: a different person
+approves it through the approvals API, which releases the hold.
 """
 
 import logging
@@ -13,12 +14,13 @@ from flask import jsonify, request, session
 
 from functions_activity_logging import log_legal_hold_placed
 from functions_appinsights import log_event
+from functions_approvals import TYPE_RELEASE_LEGAL_HOLD, create_approval_request, find_pending_group_request
 from functions_authentication import (
     control_center_required, get_current_user_id, login_required, user_required,
 )
 from functions_group import assert_group_role, find_group_by_id
 from functions_legal_hold import (
-    LegalHoldConflictError, active_hold, legal_hold_enabled, place_legal_hold,
+    LegalHoldConflictError, active_hold, legal_hold_enabled, place_legal_hold, validate_release_reason,
 )
 from functions_settings import get_settings
 from functions_workspace_conversation_usage_backfill import get_usage_backfill_status
@@ -29,15 +31,47 @@ from swagger_wrapper import swagger_route, get_auth_security
 LEGAL_HOLD_ROLES = ('Owner', 'Admin')
 
 
-def _hold_payload(hold):
+def _pending_release(group_id, hold):
+    """The pending request to release this hold, or None."""
+    request_item = find_pending_group_request(group_id, TYPE_RELEASE_LEGAL_HOLD) if hold else None
+    if not request_item or (request_item.get('metadata') or {}).get('hold_placed_at') != hold.get('placed_at'):
+        return None
+    return {
+        'id': request_item['id'], 'reason': request_item.get('reason'),
+        'requested_by': request_item.get('requester_name') or request_item.get('requester_email'),
+        'created_at': request_item.get('created_at'), 'expires_at': request_item.get('expires_at'),
+    }
+
+
+def _hold_payload(group_id, hold):
     # Until past conversations have been read once, the index does not know all of them.
     return {
         'hold': hold,
+        'release_request': _pending_release(group_id, hold),
         'past_conversations_read': bool(get_usage_backfill_status().get('full_completed_at')),
     }
 
 
-def _legal_hold_response(group_id, *, from_control_center):
+def _ask_to_release(group_id, *, user_id, email, name):
+    body = request.get_json(silent=True)
+    reason = validate_release_reason(body.get('reason') if isinstance(body, dict) else None)
+    group = find_group_by_id(group_id)
+    if not group:
+        raise PublicLookupError('Group not found.')
+    hold = active_hold(group)
+    if not hold:
+        raise LegalHoldConflictError('This group is not on legal hold.')
+    if _pending_release(group_id, hold):
+        raise LegalHoldConflictError('Someone already asked to release this hold.')
+    create_approval_request(
+        request_type=TYPE_RELEASE_LEGAL_HOLD, group_id=group_id, requester_id=user_id,
+        requester_email=email, requester_name=name or email, reason=reason,
+        metadata={'hold_placed_at': hold['placed_at'], 'case_number': hold.get('case_number', '')},
+    )
+    return jsonify(_hold_payload(group_id, hold)), 201
+
+
+def _legal_hold_response(group_id, *, from_control_center, release=False):
     user = session.get('user', {})
     user_id = get_current_user_id()
     try:
@@ -45,15 +79,17 @@ def _legal_hold_response(group_id, *, from_control_center):
             return jsonify({'error': 'Legal hold is not turned on.'}), 403
         if not from_control_center:
             assert_group_role(user_id, group_id, allowed_roles=LEGAL_HOLD_ROLES)
+        email = user.get('preferred_username', user.get('email', ''))
+        if release:
+            return _ask_to_release(group_id, user_id=user_id, email=email, name=user.get('name', ''))
         if request.method == 'GET':
             group = find_group_by_id(group_id)
             if not group:
                 return jsonify({'error': 'Group not found.'}), 404
-            return jsonify(_hold_payload(active_hold(group)))
+            return jsonify(_hold_payload(group_id, active_hold(group)))
         body = request.get_json(silent=True)
         if not isinstance(body, dict):
             return jsonify({'error': 'Enter a reason for the hold.'}), 400
-        email = user.get('preferred_username', user.get('email', ''))
         hold = place_legal_hold(
             group_id, user_id=user_id, user_email=email, user_name=user.get('name', ''),
             reason=body.get('reason'), case_number=body.get('case_number'),
@@ -62,7 +98,7 @@ def _legal_hold_response(group_id, *, from_control_center):
             group_id=group_id, user_id=user_id, user_email=email, reason=hold['reason'],
             case_number=hold['case_number'], from_control_center=from_control_center,
         )
-        return jsonify(_hold_payload(hold)), 201
+        return jsonify(_hold_payload(group_id, hold)), 201
     except (PublicValueError, LegalHoldConflictError, PublicPermissionError, PublicLookupError) as error:
         status = {PublicValueError: 400, LegalHoldConflictError: 409, PublicPermissionError: 403}.get(type(error), 404)
         return jsonify({'error': error.public_message}), status
@@ -87,9 +123,23 @@ def register_route_backend_legal_hold(bp):
     def api_group_legal_hold(group_id):
         return _legal_hold_response(group_id, from_control_center=False)
 
+    @bp.route('/api/groups/<group_id>/legal-hold/release-request', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def api_group_legal_hold_release_request(group_id):
+        return _legal_hold_response(group_id, from_control_center=False, release=True)
+
     @bp.route('/api/v2/control-center/groups/<group_id>/legal-hold', methods=['GET', 'POST'])
     @swagger_route(security=get_auth_security())
     @login_required
     @control_center_required('admin')
     def api_v2_control_center_group_legal_hold(group_id):
         return _legal_hold_response(group_id, from_control_center=True)
+
+    @bp.route('/api/v2/control-center/groups/<group_id>/legal-hold/release-request', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @control_center_required('admin')
+    def api_v2_control_center_group_legal_hold_release_request(group_id):
+        return _legal_hold_response(group_id, from_control_center=True, release=True)

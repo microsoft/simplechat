@@ -220,8 +220,9 @@ administrator, put a group on hold. The group, its documents, prompts and agent 
 conversations that used its documents then can't be deleted by people, by retention or by file
 sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
-finish before relying on a hold for older conversations. Placing a hold is through the API in this
-version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
+and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
+Placing a hold and asking to end it are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal

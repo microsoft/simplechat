@@ -49,6 +49,7 @@ ACTIVITY_TYPES = {
     "conversation_list_viewed": ("Conversation list viewed", "chat"),
     "conversation_list_exported": ("Conversation list exported", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
+    "legal_hold_released": ("Legal hold released", "groups"),
     "legal_workspace_created": ("Legal workspace created", "groups"),
     "document_creation": ("Document created", "documents"),
     "document_deletion": ("Document deleted", "documents"),
@@ -497,10 +498,14 @@ def _describe_conversation_list(record, facts):
 def _describe_legal_hold(record, facts):
     hold = record.get("legal_hold") if isinstance(record.get("legal_hold"), dict) else {}
     case_number = _text(hold.get("case_number"))
-    facts.add("Placed by", _value(record, "actor", "email"))
+    released = record.get("activity_type") == "legal_hold_released"
+    if released:
+        facts.add("Requested by", hold.get("requested_by"))
+    facts.add("Approved by" if released else "Placed by", _value(record, "actor", "email"))
     facts.add("Case number", case_number)
     facts.add("Reason", hold.get("reason"))
-    facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
+    if not released:
+        facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
     return "", case_number
 
 
@@ -567,7 +572,7 @@ def describe_activity(record):
         summary, detail = _describe_data_management(record, facts)
     elif activity_type in ("conversation_list_viewed", "conversation_list_exported"):
         summary, detail = _describe_conversation_list(record, facts)
-    elif activity_type == "legal_hold_placed":
+    elif activity_type in ("legal_hold_placed", "legal_hold_released"):
         summary, detail = _describe_legal_hold(record, facts)
     elif activity_type == "governance":
         summary, detail = _describe_governance(record, facts)

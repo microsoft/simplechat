@@ -2,6 +2,28 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.368)**
+
+#### Bug Fixes
+
+*   **Approved Group Deletions Remove Everything They Report**
+    *   An approved **Delete all documents** for a group left the documents' search index entries behind and reported 0 documents deleted. The entries are now removed and the count is right.
+    *   An approved **Delete group** left the group's legacy conversations and messages behind while reporting the group as completely deleted. They are now deleted.
+    *   When something cannot be deleted, the approval is marked failed, and its result and the activity record say how much remains. Items under a legal hold are kept, and counted separately.
+    *   Data left behind by earlier versions is not cleaned up by this update.
+    *   (Ref: `route_backend_control_center.py`, `_execute_delete_documents`, `_execute_delete_group`, `test_control_center_group_delete_cleanup.py`, `CONTROL_CENTER_GROUP_DELETE_CLEANUP_FIX.md`)
+
+### **(v1.0.366)**
+
+#### New Features
+
+*   **Release a Legal Hold With Two People**
+    *   A group's Owner or Admin, or a Control Center administrator, can ask to release a legal hold. A different Owner or Admin of the group, or a platform admin, approves it. The person who asked can never approve.
+    *   A request releases only the hold it was made for, expires after three days and stays on record.
+    *   The group keeps each released hold with the reason and both people.
+    *   Asking is through the API in this version, and requests are decided on the Approvals page.
+    *   (Ref: `functions_approvals.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `LEGAL_HOLD.md`)
+
 ### **(v1.0.361)**
 
 #### New Features

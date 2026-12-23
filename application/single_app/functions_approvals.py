@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, List, Dict, Any
 from urllib.parse import quote
 from azure.core import MatchConditions
+from azure.cosmos.exceptions import CosmosAccessConditionFailedError
 from content_screening.contracts import (
     ScreeningConflictError,
     ScreeningError,
@@ -27,7 +28,7 @@ from functions_notifications import (
     create_m365_approval_notification,
     delete_notifications_by_metadata,
 )
-from functions_group import find_group_by_id
+from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
 from functions_debug import debug_print
 from functions_m365_approvals import (
@@ -37,6 +38,7 @@ from functions_m365_approvals import (
     is_m365_approval_subject,
     sanitize_m365_approval,
 )
+from public_errors import PublicError
 from functions_safety_remediation import (
     SAFETY_REQUEST_DENIED,
     SAFETY_REQUEST_EXPIRED,
@@ -52,10 +54,12 @@ __all__ = [
     "TYPE_DELETE_DOCUMENTS",
     "TYPE_DELETE_GROUP",
     "TYPE_DELETE_USER_DOCUMENTS",
+    "TYPE_RELEASE_LEGAL_HOLD",
     "TYPE_SUSPEND_USER",
     "TYPE_TAKE_OWNERSHIP",
     "TYPE_TRANSFER_OWNERSHIP",
     "TYPE_WARN_USER",
+    "ApprovalDecisionConflict",
     "approve_request",
     "create_approval_request",
     "deny_request",
@@ -83,6 +87,13 @@ TYPE_WARN_USER = "warn_user"
 TYPE_SUSPEND_USER = "suspend_user"
 TYPE_BLOCK_USER = "block_user"
 TYPE_CONTENT_SCREENING_REVIEW = "content_screening_review"
+TYPE_RELEASE_LEGAL_HOLD = "release_legal_hold"
+
+# The group's current Owner and Admins decide these, with a platform admin as fallback. Who that is
+# is read from the group when someone looks or decides, not from the request. A decision is saved
+# only if nobody decided first, and the request is kept after it expires.
+GROUP_ADMIN_APPROVAL_TYPES = frozenset({TYPE_RELEASE_LEGAL_HOLD})
+GROUP_ADMIN_APPROVER_ROLES = ('Owner', 'Admin')
 
 USER_TARGETED_APPROVAL_TYPES = {
     TYPE_DELETE_USER_DOCUMENTS,
@@ -102,6 +113,52 @@ TTL_AUTO_DENY_DAYS = 3
 TTL_AUTO_DENY_SECONDS = TTL_AUTO_DENY_DAYS * 24 * 60 * 60  # 3 days in seconds
 
 PENDING_APPROVAL_ADMIN_NOTIFICATION_TYPES = ['approval_request_pending']
+
+
+class ApprovalDecisionConflict(PublicError):
+    """Someone else decided the request first, or it expired."""
+
+
+def _is_group_admin_approval(approval: Dict[str, Any]) -> bool:
+    return approval.get('request_type') in GROUP_ADMIN_APPROVAL_TYPES
+
+
+def _is_current_group_admin(group_id: str, user_id: str) -> bool:
+    """Whether the user is the group's Owner or an Admin now."""
+    return bool(user_id) and get_user_role_in_group(find_group_by_id(group_id), user_id) in GROUP_ADMIN_APPROVER_ROLES
+
+
+def _save_decision(approval: Dict[str, Any]) -> Dict[str, Any]:
+    """Store a decision. One on a group admin request fails if the request changed since it was read."""
+    if not _is_group_admin_approval(approval):
+        cosmos_approvals_container.upsert_item(approval)
+        return approval
+    try:
+        return dict(cosmos_approvals_container.replace_item(
+            item=approval['id'], body=approval,
+            etag=approval['_etag'], match_condition=MatchConditions.IfNotModified,
+        ))
+    except CosmosAccessConditionFailedError as error:
+        raise ApprovalDecisionConflict('Someone else already decided this request. Refresh to see it.') from error
+
+
+def find_pending_group_request(group_id: str, request_type: str) -> Optional[Dict[str, Any]]:
+    """The group's newest pending request of this type that has not expired, or None."""
+    pending = [
+        approval for approval in cosmos_approvals_container.query_items(
+            query='SELECT * FROM c WHERE c.request_type = @request_type AND c.status = @status',
+            parameters=[
+                {'name': '@request_type', 'value': request_type}, {'name': '@status', 'value': STATUS_PENDING},
+            ],
+            partition_key=group_id,
+        ) if not _has_expired(approval)
+    ]
+    return max(pending, key=_get_approval_sort_value, default=None)
+
+
+def _has_expired(approval: Dict[str, Any]) -> bool:
+    expires_at = _parse_approval_time(approval.get('expires_at'))
+    return bool(expires_at and datetime.utcnow() >= expires_at)
 
 
 def get_approval_roles_for_request_type(request_type: str) -> List[str]:
@@ -404,7 +461,8 @@ def create_approval_request(
             'group_owner_name': group_owner.get('displayName', group_owner.get('email')),
             'created_at': now.isoformat(),
             'expires_at': (now + timedelta(days=TTL_AUTO_DENY_DAYS)).isoformat(),
-            'ttl': TTL_AUTO_DENY_SECONDS,  # Auto-deny after 3 days
+            # Auto-deny after 3 days. A request about held material is kept as a record.
+            'ttl': -1 if request_type in GROUP_ADMIN_APPROVAL_TYPES else TTL_AUTO_DENY_SECONDS,
             'approved_by_id': None,
             'approved_by_email': None,
             'approved_by_name': None,
@@ -603,6 +661,11 @@ def approve_request(
                 raise ValueError("An explicit Microsoft 365 decision is required.")
             return get_m365_approval_service().decide(approval_id, approver_id, decision)
 
+        if _is_group_admin_approval(approval) and (
+            approval['status'] != STATUS_PENDING or _has_expired(approval)
+        ):
+            raise ApprovalDecisionConflict('This request was already decided or has expired. Refresh to see it.')
+
         # Validate status
         if approval['status'] != STATUS_PENDING:
             debug_print(f"Cannot approve request with status: {approval['status']}")
@@ -619,9 +682,9 @@ def approve_request(
         approval['approved_at'] = datetime.utcnow().isoformat()
         approval['approval_comment'] = comment
         approval['ttl'] = -1  # Remove TTL so it doesn't auto-delete
-        
+
         # Save updated approval
-        cosmos_approvals_container.upsert_item(approval)
+        approval = _save_decision(approval)
         
         # Log event
         log_event("[APPROVALS] Request approved", {
@@ -715,6 +778,9 @@ def deny_request(
                 decision = {'choice': 'fast' if approval['request_type'] == 'm365_extended_analysis' else 'deny'}
             return service.decide(approval_id, denier_id, decision)
 
+        if _is_group_admin_approval(approval) and approval['status'] != STATUS_PENDING:
+            raise ApprovalDecisionConflict('This request was already decided. Refresh to see it.')
+
         # Validate status (allow denying pending requests)
         if approval['status'] not in [STATUS_PENDING]:
             debug_print(f"Cannot deny request with status: {approval['status']}")
@@ -728,9 +794,9 @@ def deny_request(
         approval['approved_at'] = datetime.utcnow().isoformat()
         approval['approval_comment'] = comment
         approval['ttl'] = -1  # Remove TTL
-        
+
         # Save updated approval
-        cosmos_approvals_container.upsert_item(approval)
+        approval = _save_decision(approval)
         
         # Log event
         log_event("[APPROVALS] Request denied", {
@@ -1095,7 +1161,9 @@ def _can_user_view(
     
     # Check if user is the group owner
     is_group_owner = approval.get('group_owner_id') == user_id
-    
+    if _is_group_admin_approval(approval):
+        is_group_owner = _is_current_group_admin(approval['group_id'], user_id)
+
     # Check if user is the personal workspace owner (for user document deletion)
     is_personal_workspace_owner = False
     if approval.get('request_type') == TYPE_DELETE_USER_DOCUMENTS:
@@ -1164,6 +1232,8 @@ def _can_user_approve(
 
     # Check if user is the group owner (for group-based approvals)
     is_group_owner = approval.get('group_owner_id') == user_id
+    if _is_group_admin_approval(approval):
+        is_group_owner = _is_current_group_admin(approval['group_id'], user_id)
     
     # Check if user is the personal workspace owner (for user document deletion)
     is_personal_workspace_owner = False
@@ -1355,6 +1425,12 @@ def _create_approval_notifications(
                     'approval_id': approval['id']
                 })
                 debug_print(f"Added personal workspace owner {user_id} to notification assignment")
+        elif _is_group_admin_approval(approval):
+            # The people who can decide it. The requester has their own notice.
+            assignment['user_ids'] = sorted(
+                {(group.get('owner') or {}).get('id'), *(group.get('admins') or [])}
+                - {None, '', approval['requester_id']}
+            )
         else:
             # For group operations: notify the group owner
             if group:
@@ -1550,5 +1626,6 @@ def _format_request_type(request_type: str) -> str:
         TYPE_SUSPEND_USER: "Suspend User",
         TYPE_BLOCK_USER: "Block User",
         TYPE_CONTENT_SCREENING_REVIEW: "Content Screening Review",
+        TYPE_RELEASE_LEGAL_HOLD: "Release Legal Hold",
     }
     return type_labels.get(request_type, request_type)
