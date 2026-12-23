@@ -33,9 +33,7 @@ from functions_knowledge_graph_settings import (
 from functions_knowledge_graph_store import (
     EDGE_KIND_RELATIONSHIP,
     build_knowledge_graph_scope_key,
-    get_cluster,
     get_node,
-    get_nodes,
     get_published_graph_key,
     is_document_source,
     list_version_source_ids,
@@ -54,9 +52,6 @@ SEARCH_REFERENCES_PER_RELATIONSHIP = 1
 # A full page of search results gives up at most one place in this many.
 SEARCH_SHARE_DIVISOR = 4
 CONTEXT_ITEMS_PER_CHUNK = 5
-# Passages of the matched entities' themes: how many themes, and central entities of each.
-SEARCH_THEMES = 2
-SEARCH_ENTITIES_PER_THEME = 3
 
 SOURCE_SEARCH = 'search'
 SOURCE_GRAPH = 'graph'
@@ -162,8 +157,7 @@ def collect_graph_references(query, query_vector, graph_key):
     matches = search_graph_entities(
         graph_key, search_text=query, vector=query_vector, top=SEARCH_MATCHED_ENTITIES, **denied,
     )
-    references, contexts, relationship_references, theme_references = {}, {}, {}, {}
-    theme_ids = {}
+    references, contexts, relationship_references = {}, {}, {}
 
     def cite(element, limit, field, description, into):
         for reference in element_references(element, limit):
@@ -178,7 +172,6 @@ def collect_graph_references(query, query_vector, graph_key):
         if entity is None:
             continue
         entity_count += 1
-        theme_ids.update(dict.fromkeys((entity.get('cluster_ids') or [])[:1]))
         cite(entity, SEARCH_REFERENCES_PER_ENTITY, 'entities', _describe(entity), references)
         # Heaviest first. A link to a document or tag says only where the entity was read, which
         # its references already do.
@@ -191,19 +184,7 @@ def collect_graph_references(query, query_vector, graph_key):
                 'type': edge.get('relationship_type'),
                 'target': edge['target_node_name'],
             }, relationship_references)
-    # Last, what is central to the subjects those entities belong to. Themes come from documents
-    # only, so this too is one result for everyone.
-    for theme_id in list(theme_ids)[:SEARCH_THEMES]:
-        theme = get_cluster(graph_key, theme_id)
-        central = (theme or {}).get('top_node_ids', [])[:SEARCH_ENTITIES_PER_THEME]
-        members = get_nodes(graph_key, central, **denied)
-        for node_id in central:
-            if node_id in members:
-                cite(
-                    members[node_id], SEARCH_REFERENCES_PER_RELATIONSHIP, 'entities', _describe(members[node_id]),
-                    theme_references,
-                )
-    ordered = list({**references, **relationship_references, **theme_references})[:SEARCH_MAX_REFERENCES]
+    ordered = list({**references, **relationship_references})[:SEARCH_MAX_REFERENCES]
     return ordered, contexts, entity_count
 
 

@@ -626,7 +626,7 @@ flowchart LR
 - **Who gets it.** Only someone who can read every document it was written from. After a document is deleted, summaries that used it are withheld until the next version. A question limited to chosen documents or tags gets no summary. An agent that was given certain documents gets a summary only when it was written from those alone.
 - **Counted and recorded.** Its bytes are in the graph's storage in Control Center and in `size_bytes` of `/status`. The activity record holds the number written and the tokens, no title or name.
 
-A document search writes no summary and shows none. After the passages of the matched entities and their relationships, it adds those of the 3 most connected entities of up to 2 of their themes, within the same limit of 40 references.
+A document search does not use themes: it writes no summary, shows none, and returns what it returned before. The graph's read API writes none either.
 
 **Known limits.**
 

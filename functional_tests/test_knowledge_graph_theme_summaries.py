@@ -358,13 +358,15 @@ def test_other_questions_have_no_themes_field(two_themes):
     assert "themes" not in answer and two_themes.model.count(CALL) == 0
 
 
-def test_a_document_search_adds_what_is_central_to_the_subject_and_writes_nothing(two_themes):
-    key = published(two_themes)
-    references, contexts, entity_count = retrieval.collect_graph_references("Oslo", [0.1], key)
-    assert entity_count == 1 and references[0] == ("d1", "d1_1")
-    assert {item["name"] for item in contexts[("d1", "d1_1")]["entities"]} == {"Oslo", "Ada", "Contoso"}
-    assert {document_id for document_id, _chunk in references} == {"d1"}
-    assert two_themes.model.count(CALL) == 0
+def test_a_document_search_does_not_use_themes(two_themes):
+    """Only a graph question does, until it is measured what themes would do to a search."""
+    ask(two_themes)
+    written = two_themes.model.count(CALL)
+    references, contexts, entity_count = retrieval.collect_graph_references("Oslo", [0.1], published(two_themes))
+    assert entity_count == 1 and {document_id for document_id, _chunk in references} == {"d1"}
+    named = {item["name"] for context in contexts.values() for item in context["entities"]}
+    assert named == {"Oslo"}, "Not the other entities of its theme."
+    assert "About" not in repr((references, contexts)) and two_themes.model.count(CALL) == written
 
 
 # --- What is counted and recorded -------------------------------------------------------

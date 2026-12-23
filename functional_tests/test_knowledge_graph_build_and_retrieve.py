@@ -113,10 +113,7 @@ def test_a_search_gets_the_passages_of_the_built_graph(built):
     ]
     context = rows[1]['graph_context']
     assert context['graph_version'] == 1
-    # The match first, then what is central to its theme and is named in this passage too.
-    assert [(entity['name'], entity['type']) for entity in context['entities']] == [
-        ('Contoso', 'Company'), ('Fabrikam', 'Company'),
-    ]
+    assert [(entity['name'], entity['type']) for entity in context['entities']] == [('Contoso', 'Company')]
     assert context['relationships'] == [{'source': 'Contoso', 'type': 'owns', 'target': 'Fabrikam'}]
     assert [(item['status'], item['entity_count'], item['added_chunk_count']) for item in findings] == [('merged', 1, 1)]
 
