@@ -1426,6 +1426,57 @@ def test_a_decision_a_lost_worker_left_open_is_made_by_a_later_tick(
         native.__exit__(None, None, None)
 
 
+@pytest.mark.parametrize("turn", ["never started", "never started, another plan"])
+def test_a_decision_left_open_ends_with_a_retry_when_next_attempts_are_turned_off(
+    harness, follow, gathers, monkeypatch, turn,  # noqa: F811
+):
+    """The worker was lost right after it ended the prepared attempt, and the setting was turned off since."""
+    from test_orchestration_harness_scheduler import tick as scheduler_tick
+
+    native, _act = turn_that_holds(turn, harness, follow, gathers, monkeypatch)
+    try:
+        [ran, prepared] = attempts(harness, "run-1")
+        assert follow.close_server_continuation(
+            prepared["id"], "owner", CONVERSATION, authorize=lambda: None, closed_for="start_late",
+        ) == "closed"
+        harness.settings["enable_chat_orchestration_reactive_loop"] = False
+        result, _, _ = scheduler_tick(harness, max_outputs=0)
+        assert [row["action"] for row in result["runs"]] == ["follow"] and not result["errors"]
+        ended = harness.runs.read_item(ran["id"], partition_key=CONVERSATION)
+        assert ended["server_continuation_ended_at"] and not ended.get("latest_attempt_run_id")
+        assert harness.recovery.recovery_projection(ended)["eligible"] is True
+        assert scheduler_tick(harness, max_outputs=0)[0]["runs"] == []
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_a_reply_that_cannot_be_settled_is_not_looked_at_sooner_or_more_often_with_next_attempts_off(
+    harness, follow, gathers, monkeypatch,  # noqa: F811
+):
+    from test_orchestration_harness_scheduler import tick as scheduler_tick
+
+    native, _act = failed_and_not_followed(harness, follow, gathers, monkeypatch, held=False)
+    try:
+        assert harness.run_store.claim_run_follow("run-1", "owner", CONVERSATION) == "claimed"
+        later(harness)
+        harness.settings["enable_chat_orchestration_reactive_loop"] = False
+        monkeypatch.setattr(
+            follow, "_settle_attempt_reply", lambda *args, **options: (_ for _ in ()).throw(RuntimeError("storage")),
+        )
+        looks = 0
+        while scheduler_tick(harness, max_outputs=0)[0]["runs"]:
+            looks += 1
+            assert looks <= harness.run_store.FOLLOW_TRIES + 1
+            # Not before its wait is over.
+            assert scheduler_tick(harness, max_outputs=0)[0]["runs"] == []
+            later(harness)
+        [ended] = attempts(harness, "run-1")
+        assert looks == harness.run_store.FOLLOW_TRIES + 1
+        assert ended["server_continuation_end_reason"] == "disabled"
+    finally:
+        native.__exit__(None, None, None)
+
+
 def test_a_reply_that_could_not_say_who_acts_next_is_settled_by_a_later_tick(
     harness, follow, gathers, monkeypatch,  # noqa: F811
 ):

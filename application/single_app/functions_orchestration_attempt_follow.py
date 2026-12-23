@@ -1285,12 +1285,15 @@ def follow_ended_attempt(run_id, conversation_id, user_id, driver):
 def follow_open_attempt(run_id, conversation_id, user_id, driver):
     """Decide about a failed attempt whose decision was left open (``follow_left_open``; from 1.0.417).
 
-    With next attempts turned off since, nothing follows it and the turn's end is recorded.
+    With next attempts turned off since, nothing follows it and no held answer is given. The turn
+    ends as every turn does (``_end_turn``): with a retry the person can use, and looked at again as
+    often as any other when that cannot be saved.
     """
-    if reactive_loop_enabled(driver.read_settings()):
+    settings = driver.read_settings()
+    if reactive_loop_enabled(settings):
         follow_ended_attempt(run_id, conversation_id, user_id, driver)
-    else:
-        _mark_turn_not_continued(run_id, user_id, conversation_id, 'disabled')
+    elif claim_run_follow(run_id, user_id, conversation_id) == FOLLOW_CLAIMED:
+        _end_turn(run_id, conversation_id, user_id, driver, settings, 'disabled', False)
 
 
 # What following an attempt came to when nothing about it could be decided, or saved.
