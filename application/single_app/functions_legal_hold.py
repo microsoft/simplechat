@@ -178,7 +178,8 @@ def _stored_conversation(conversation_id):
     return {'id': conversation_id}
 
 
-def _document_is_held(document):
+def _document_is_held(document, held_group_ids=None):
+    # ``held_group_ids`` is read here unless the caller already has it.
     # A share is stored as "<group id>,<status>".
     groups = {_text(document.get('group_id'))} | {
         _text(entry).split(',', 1)[0].strip() for entry in document.get('shared_group_ids') or []
@@ -187,7 +188,8 @@ def _document_is_held(document):
     conversation_id = _text(document.get('conversation_id')) if document.get('created_from_chat_upload') else ''
     if not groups and not conversation_id:
         return False
-    held_group_ids = list_held_group_ids()
+    if held_group_ids is None:
+        held_group_ids = list_held_group_ids()
     if groups & held_group_ids:
         return True
     return bool(held_group_ids and conversation_id) and conversation_is_held(
@@ -208,9 +210,26 @@ def assert_group_data_deletable(group_id):
         _refuse_when_held(lambda: group_id in list_held_group_ids(), ItemHeldError, group_id=group_id)
 
 
+def _owns_held_document(group_id):
+    """Whether another group's hold covers one of this group's documents."""
+    held_group_ids = list_held_group_ids()
+    if not held_group_ids:
+        return False
+    from config import cosmos_group_documents_container
+    return any(_document_is_held(document, held_group_ids) for document in cosmos_group_documents_container.query_items(
+        query=(
+            'SELECT c.id, c.group_id, c.shared_group_ids, c.conversation_id, c.created_from_chat_upload '
+            'FROM c WHERE c.group_id = @group_id'
+        ),
+        parameters=[{'name': '@group_id', 'value': group_id}],
+        enable_cross_partition_query=True,
+    ))
+
+
 def assert_group_deletable(group_id):
-    """Refuse to delete a held group. Return its ETag, for a delete that fails if a hold is placed
-    in between, or None when legal hold is off or the group is gone."""
+    """Refuse to delete a held group, or one that owns a held document: the document would be left
+    without its group. Return the group's ETag, for a delete that fails if a hold is placed in
+    between, or None when legal hold is off or the group is gone."""
     group = {}
 
     def is_held():
@@ -220,7 +239,7 @@ def assert_group_deletable(group_id):
             group.update(cosmos_groups_container.read_item(item=group_id, partition_key=group_id))
         except CosmosResourceNotFoundError:
             return False
-        return active_hold(group) is not None
+        return active_hold(group) is not None or _owns_held_document(group_id)
 
     _refuse_when_held(is_held, ItemHeldError, group_id=_text(group_id))
     return group.get('_etag')
