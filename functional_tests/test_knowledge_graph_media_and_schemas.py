@@ -2,7 +2,7 @@
 # test_knowledge_graph_media_and_schemas.py
 """
 Functional test for images, audio, video and XML schemas in the knowledge graph.
-Version: 1.0.396
+Version: 1.0.445
 Implemented in: 1.0.396
 
 This test ensures that each of these file types goes through the ordinary job, cache, build and
@@ -108,7 +108,23 @@ def test_images_and_audio_are_read_from_their_chunks(world, file_name):
     works = edges[("Ada", "works_for", "Contoso")]
     assert (works["source_document_ids"], works["source_refs"][0]["chunk_id"]) == (["m1"], "m1_2")
     assert status(world, "m1") == ("in_graph", None)
-    assert all(not fields for _, fields in world.requested), "Only a video asks for the video fields."
+    asked = {tuple(fields) for _, fields in world.requested}
+    assert asked == {("start_time",) if file_name.endswith("mp3") else ()}, "Only a recording asks for more fields."
+
+
+def test_audio_keeps_the_time_where_a_stretch_starts(world):
+    """One transcribed before its times were kept still joins the graph, without them."""
+    upload(world, "a1", "call.mp3", [
+        {**page("a1", 1, ADA), "start_time": "00:00:01.500"}, {**page("a1", 2, CONTOSO), "start_time": "00:09:00.250"},
+    ])
+    upload(world, "a2", "older.wav", [{**page("a2", 1, ADA), "start_time": None}])
+    world.run()
+    nodes, _ = world.graph()
+    assert nodes["Ada"]["source_refs"] == [
+        {"document_id": "a1", "chunk_id": "a1_1", "page_number": 1, "start_seconds": 1},
+        {"document_id": "a2", "chunk_id": "a2_1", "page_number": 1},
+    ]
+    assert nodes["Contoso"]["source_refs"][0]["start_seconds"] == 540
 
 
 def test_a_video_keeps_the_time_and_the_text_on_screen(world):
@@ -133,7 +149,7 @@ def test_a_video_keeps_the_time_and_the_text_on_screen(world):
     ({**video_row("v", 0, "Said"), "start_time": None}, {"text": "Said"}),
 ])
 def test_one_stretch_of_a_video_as_text(row, expected):
-    unit = sources.build_video_text_unit(row)
+    unit = sources.build_recording_text_unit(row)
     assert {key: value for key, value in unit.items() if key not in ("chunk_id", "page_number")} == expected
 
 
