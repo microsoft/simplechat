@@ -85,7 +85,7 @@ with offline_app_imports(), ExitStack() as stack:
     for group_id in ("archiving", "gaps", "archived", "team"):
         group_docs.create_item({**done, "id": f"doc-{group_id}", "group_id": group_id})
     prompt_rows.create_item({"id": "p", "name": "Prompt"})
-    for scope in ("archiving", "team", "uma"):
+    for scope in ("archiving", "gaps", "archived", "team", "uma"):
         facts.create_item({"id": "f", "scope_id": scope, "scope_type": "group", "value": "Before"})
 
     def new_document(group_id):
@@ -111,6 +111,8 @@ with offline_app_imports(), ExitStack() as stack:
         refused(lambda: prompts.create_prompt_doc("n", "c", "group_prompt", "uma", group_id=group_id), f"A new prompt in {group_id}")
         refused(lambda: prompts.update_prompt_doc("uma", "p", "group_prompt", {"name": "x"}, group_id=group_id), f"A prompt edit in {group_id}")
         refused(lambda: store.set_fact("group", group_id, "New"), f"A new memory in {group_id}")
+        refused(lambda: store.delete_fact(group_id, "f"), f"Deleting a memory in {group_id}")
+        refused(lambda: prompts.delete_prompt_doc("uma", "p", group_id=group_id), f"Deleting a prompt in {group_id}")
     refused(lambda: store.update_fact("archiving", "f", value="After"), "A memory edit")
 
     # A failed document is finished too. One that is still being processed may go on.

@@ -74,6 +74,7 @@ NOT_INCLUDED = (
     'readable_transcripts', 'workflow_definitions', 'workflow_run_steps',
 )
 NOTE_GROUP_WAS_READ_ONLY = 'group_was_read_only_while_building'
+NOTE_LATER_MESSAGES_LEFT_OUT = 'messages_after_the_approval_were_left_out'
 NOTE_CHAT_STAYED_OPEN = 'group_documents_could_be_used_in_chat_while_building'
 NOTE_PAST_CONVERSATIONS_FAILED = 'some_past_conversations_could_not_be_read'
 
@@ -131,6 +132,26 @@ def _text(value):
 
 def _now():
     return datetime.now(timezone.utc).isoformat()
+
+
+def _moment(value):
+    """A saved time as an aware datetime, or ``None``. Records without a time zone are in UTC."""
+    try:
+        moment = datetime.fromisoformat(_text(value).replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def _is_later(record, names, plan):
+    """Whether a record was made after the approval. One without a date counts as earlier."""
+    made = next(filter(None, (_moment(record.get(name)) for name in names)), None)
+    return made is not None and made > _moment(plan['content_until'])
+
+
+def _state_of(records):
+    """A value that changes when any of these stored records is changed, added or removed."""
+    return hash_chunks([json_bytes(sorted([record['id'], record.get('_etag')] for record in records))])[0]
 
 
 def _container(name):
@@ -317,13 +338,29 @@ def _document_location(document):
     return _text(document.get('blob_container')) or _container('storage_account_group_documents_container_name'), path
 
 
+def _group_prompts(plan):
+    return list(_container('cosmos_group_prompts_container').query_items(
+        query="SELECT * FROM c WHERE c.group_id = @group_id AND c.type = 'group_prompt'",
+        parameters=[{'name': '@group_id', 'value': plan['group_id']}], enable_cross_partition_query=True,
+    ))
+
+
+def _group_memory(plan):
+    return list(_container('cosmos_agent_facts_container').query_items(
+        query="SELECT * FROM c WHERE c.scope_id = @group_id AND c.scope_type = 'group'",
+        parameters=[{'name': '@group_id', 'value': plan['group_id']}], partition_key=plan['group_id'],
+    ))
+
+
 def _planned_items(plan, archive_id):
+    """List the parts of the package. ``listed_as`` is how a part was then, so a later change is noticed."""
     group_id = plan['group_id']
-    for kind in (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY):
-        yield _item(archive_id, kind, group_id)
+    yield _item(archive_id, KIND_WORKSPACE, group_id)
+    yield _item(archive_id, KIND_PROMPTS, group_id, listed_as=_state_of(_group_prompts(plan)))
+    yield _item(archive_id, KIND_AGENT_MEMORY, group_id, listed_as=_state_of(_group_memory(plan)))
     documents = list(_container('cosmos_group_documents_container').query_items(
         query=(
-            'SELECT c.id, c.blob_container, c.blob_path, c.blob_path_mode, c.archived_blob_path '
+            'SELECT c.id, c.blob_container, c.blob_path, c.blob_path_mode, c.archived_blob_path, c.status, c._etag '
             'FROM c WHERE c.group_id = @group_id'
         ),
         parameters=[{'name': '@group_id', 'value': group_id}], enable_cross_partition_query=True,
@@ -334,13 +371,16 @@ def _planned_items(plan, archive_id):
         yield _item(
             archive_id, KIND_DOCUMENT, document['id'],
             shared_location=location is not None and locations[location] > 1,
+            # A document that was still being processed may finish.
+            listed_as=None if is_document_being_processed(document.get('status')) else document.get('_etag'),
         )
-    for conversation_id in _container('cosmos_workspace_conversation_usage_container').query_items(
-        query='SELECT VALUE c.conversation_id FROM c WHERE c.scope_key = @scope_key',
+    for used in _container('cosmos_workspace_conversation_usage_container').query_items(
+        query='SELECT c.conversation_id, c.first_used_at FROM c WHERE c.scope_key = @scope_key',
         parameters=[{'name': '@scope_key', 'value': usage_scope_key('group', group_id)}],
         partition_key=usage_scope_key('group', group_id),
     ):
-        yield _item(archive_id, KIND_CONVERSATION, conversation_id)
+        if not _is_later(used, ('first_used_at',), plan):
+            yield _item(archive_id, KIND_CONVERSATION, used['conversation_id'])
 
 
 def _read_items(archive_id):
@@ -423,26 +463,30 @@ def _write_workspace(item, plan, files, _source_blobs):
     return OUTCOME_WRITTEN, ''
 
 
+def _written_unless_changed(item, state_now):
+    """The group is read-only, so a part that changed since it was listed was changed some other way.
+
+    What is stored now is in the package. It is a named gap, because it isn't what was approved.
+    """
+    if item.get('listed_as') not in (None, state_now):
+        return OUTCOME_GAP, 'changed_while_archiving'
+    return OUTCOME_WRITTEN, ''
+
+
 def _write_prompts(item, plan, files, _source_blobs):
-    prompts = _container('cosmos_group_prompts_container').query_items(
-        query="SELECT * FROM c WHERE c.group_id = @group_id AND c.type = 'group_prompt'",
-        parameters=[{'name': '@group_id', 'value': plan['group_id']}], enable_cross_partition_query=True,
-    )
-    prompts = sorted((_stored_record(prompt) for prompt in prompts), key=lambda prompt: prompt['id'])
+    stored = _group_prompts(plan)
+    prompts = sorted((_stored_record(prompt) for prompt in stored), key=lambda prompt: prompt['id'])
     item['index'] = {'count': len(prompts)}
     files.json('prompts/prompts.json', prompts)
-    return OUTCOME_WRITTEN, ''
+    return _written_unless_changed(item, _state_of(stored))
 
 
 def _write_agent_memory(item, plan, files, _source_blobs):
-    facts = _container('cosmos_agent_facts_container').query_items(
-        query="SELECT * FROM c WHERE c.scope_id = @group_id AND c.scope_type = 'group'",
-        parameters=[{'name': '@group_id', 'value': plan['group_id']}], partition_key=plan['group_id'],
-    )
-    facts = sorted((_stored_record(fact, FACT_FIELDS_LEFT_OUT) for fact in facts), key=lambda fact: fact['id'])
+    stored = _group_memory(plan)
+    facts = sorted((_stored_record(fact, FACT_FIELDS_LEFT_OUT) for fact in stored), key=lambda fact: fact['id'])
     item['index'] = {'count': len(facts)}
     files.json('agent_memory/facts.json', facts)
-    return OUTCOME_WRITTEN, ''
+    return _written_unless_changed(item, _state_of(stored))
 
 
 def _received_hash(document):
@@ -516,10 +560,26 @@ def _write_document(item, plan, files, source_blobs):
         return OUTCOME_GAP, 'original_differs_from_recorded_hash'
     if screened not in ('', original['sha256']):
         return OUTCOME_GAP, 'original_differs_from_recorded_hash'
-    return OUTCOME_WRITTEN, ''
+    return _written_unless_changed(item, document.get('_etag'))
 
 
-def _write_conversation_stores(folder, conversation_id, files):
+def _until_the_approval(records, item, plan):
+    """Leave out records made after the approval, and count them and the ones changed after it.
+
+    Chat goes on while a group is archived. Without this, what a conversation has in the package
+    would depend on when it was copied, and a retry would add to it.
+    """
+    until = _moment(plan['content_until']).timestamp()
+    for record in records:
+        if _is_later(record, ('timestamp', 'created_at'), plan):
+            item['index']['left_out_after_approval'] += 1
+            continue
+        if (record.get('_ts') or 0) > until:
+            item['index']['changed_after_approval'] += 1
+        yield record
+
+
+def _write_conversation_stores(folder, conversation_id, files, item, plan):
     """Write every stored copy of one conversation. Returns its records."""
     records = []
     for store, conversations, messages in CONVERSATION_STORES:
@@ -527,15 +587,15 @@ def _write_conversation_stores(folder, conversation_id, files):
         if record is not None:
             records.append(record)
             files.json(f'{folder}/{store}/conversation.json', _stored_record(record))
-        files.lines(f'{folder}/{store}/messages.jsonl', _container(messages).query_items(
+        files.lines(f'{folder}/{store}/messages.jsonl', _until_the_approval(_container(messages).query_items(
             query='SELECT * FROM c WHERE c.conversation_id = @conversation_id',
             parameters=[{'name': '@conversation_id', 'value': conversation_id}], partition_key=conversation_id,
-        ))
+        ), item, plan))
     for name, container, leave_out in CONVERSATION_RECORDS:
-        files.lines(f'{folder}/{name}', _container(container).query_items(
+        files.lines(f'{folder}/{name}', _until_the_approval(_container(container).query_items(
             query='SELECT * FROM c WHERE c.conversation_id = @conversation_id',
             parameters=[{'name': '@conversation_id', 'value': conversation_id}], enable_cross_partition_query=True,
-        ), leave_out)
+        ), item, plan), leave_out)
     return records
 
 
@@ -572,18 +632,19 @@ def _write_conversation(item, plan, files, _source_blobs):
         'turn_count': usage.get('turn_count') or 0, 'document_count': usage.get('document_count') or 0,
         # The whole conversation is here. The documents of these other workspaces are not.
         'other_workspaces': usage.get('other_workspaces') or [],
+        'left_out_after_approval': 0, 'changed_after_approval': 0,
     })
     # Which of the group's documents it used. Kept even when the conversation itself is gone.
     files.json(f'{folder}/usage.json', _stored_record(usage))
     if usage.get('conversation_kind') == USAGE_KIND_WORKFLOW_RUN:
         return (OUTCOME_WRITTEN, '') if _write_workflow_run(folder, conversation_id, files) else (OUTCOME_GAP, 'workflow_run_missing')
 
-    records = _write_conversation_stores(folder, conversation_id, files)
+    records = _write_conversation_stores(folder, conversation_id, files, item, plan)
     # A shared conversation runs its AI turns in a hidden conversation of its own.
     sources = {_text(record.get(name)) for record in records for name in SOURCE_CONVERSATION_FIELDS}
     missing_source = False
     for source_id in sorted(sources - {'', conversation_id}):
-        found = _write_conversation_stores(f'{folder}/source/{safe_segment(source_id)}', source_id, files)
+        found = _write_conversation_stores(f'{folder}/source/{safe_segment(source_id)}', source_id, files, item, plan)
         missing_source = missing_source or not found
     if records:
         return (OUTCOME_GAP, 'source_conversation_missing') if missing_source else (OUTCOME_WRITTEN, '')
@@ -674,6 +735,7 @@ def _write_manifest(archive_id, plan, items, destination, progress):
     manifest = build_manifest(
         archive={
             'id': archive_id, 'manifest_written_at': _now(), 'planned_at': progress.state['planned_at'],
+            'content_until': plan['content_until'],
             **{name: plan[name] for name in (
                 'reason', 'case_number', 'requested_by', 'requested_at', 'approval_id', 'approved_by', 'approved_at',
                 'past_conversations',
@@ -682,7 +744,7 @@ def _write_manifest(archive_id, plan, items, destination, progress):
         group={'id': plan['group_id'], 'name': plan['group_name']},
         sections=ITEM_KINDS, items=items, files=files,
         built_with={'application': 'SimpleChat', 'version': VERSION},
-        notes=[NOTE_GROUP_WAS_READ_ONLY, NOTE_CHAT_STAYED_OPEN, *([NOTE_PAST_CONVERSATIONS_FAILED] if plan['past_conversations']['failed'] else [])],
+        notes=[NOTE_GROUP_WAS_READ_ONLY, NOTE_CHAT_STAYED_OPEN, NOTE_LATER_MESSAGES_LEFT_OUT, *([NOTE_PAST_CONVERSATIONS_FAILED] if plan['past_conversations']['failed'] else [])],
     )
     manifest['not_included'] = list(NOT_INCLUDED)
     # An attempt that failed can have left files that the finished item did not write again.
@@ -755,12 +817,15 @@ def run_workspace_archive(archive_id, plan, state, *, destination, source_blobs,
     and raises ``WorkspaceArchiveIncompleteError`` when it could not be sealed.
     """
     state.setdefault('phase', PHASE_PLAN)
+    state.setdefault('planned_at', _now())
+    # Fixed by the approval, so it is the same however often the package is tried.
+    approved_at = plan['approved_at']
+    plan = {**plan, 'content_until': approved_at if _moment(approved_at) else state['planned_at']}
     progress = _Progress(state, checkpoint)
     try:
         destination.prepare()
         if state['phase'] == PHASE_PLAN:
             progress.save('Listing what the group holds', event='planning')
-            state.setdefault('planned_at', _now())
             for item in _planned_items(plan, archive_id):
                 try:
                     _container('cosmos_data_management_job_items_container').create_item(body=item)

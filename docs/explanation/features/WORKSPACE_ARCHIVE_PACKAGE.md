@@ -32,20 +32,33 @@ Archiving uses the existing `locked` status, with a record in the group's `lifec
 | `gaps` | Read-only | Someone other than the requester accepts the gaps, or stop |
 | `archived` | Read-only, with the package's SHA-256 | A Control Center administrator can set the group active again |
 
-- **A failed package** leaves the group read-only, so a retry carries on from what was copied. Stopping it puts the group back to the status it had, and needs one person.
+- **A failed package** leaves the group read-only, so a retry carries on from what was copied. Stopping it puts the group back to the status it had, and needs one person. If someone changed the status in between, their status stays.
+- **A job whose worker disappears** counts as stopped after 20 minutes without a sign of life. It can then be retried or stopped like one that failed.
 - **A group that is being archived can't be deleted, and its status can't be changed.** Stop the archive first.
-- **Reopening an archived group** is recorded, and the archive stays in `lifecycle.archive_history`. Archiving it again needs a new request.
+- **Reopening an archived group** ends the archived mark, because the group can differ from its package from then on. Only a Control Center administrator can do it; the group's Owner and Admins can't change its status. The record stays in `lifecycle.archive_history`: the package and its hash, who asked, approved and accepted gaps, and who reopened it and when. Archiving it again needs a new request.
 - If the group was locked but its job was never saved, the group is opened again automatically.
 
 ### What read-only covers
 
 While a group is being archived or is archived, nobody can add or change its documents, versions, tags, sharing, prompts or agent memory, and file sync doesn't run for it. The check is in the functions that write, so it covers every route and agent. A document that was already being processed when the archive began may finish.
 
-Chat stays on. Members can still use the documents, and those conversations stay outside the package if they start after it is planned.
+Deleting is refused too, for people and agents. Retention is the exception: see the limitations.
+
+Search normally corrects which version of a document is the current one. It doesn't do that in an archived group.
+
+### What the package holds
+
+The package is what the group had when the archive was approved, however often it is retried.
+
+- **Conversations:** one that first used the group's documents after the approval is left out, and so are messages from after it. The conversation's row in `conversations/index.json` counts the messages left out, and the ones that were changed after the approval.
+- **Documents, prompts and agent memory:** the group is read-only, so these shouldn't change. If one did change after the package was planned and before it was copied, the package has the changed copy and names it as a gap, `changed_while_archiving`.
+- **Storage:** the storage account is fixed when the archive starts. If backup storage is changed after that, the archive can't go on until it is changed back.
+
+Chat stays on. Members can still use the documents. Later conversations are recorded in the usage index and covered by a legal hold on the group, but they aren't in the package.
 
 ### Legal hold
 
-If legal hold is on, the group is placed on hold when the archive is approved, with the same reason and case number. If it is off, no hold is placed, and the request says so. If legal hold is turned off between the request and the approval, the approval is refused and a new request is needed. Stopping or finishing an archive does not end the hold.
+If legal hold is on, the group is placed on hold when the archive is approved, with the same reason and case number. If it is off, no hold is placed, and the request says so. If legal hold is turned off between the request and the approval, the approval is refused and a new request is needed. Stopping or finishing an archive does not end the hold: releasing it needs its own request and a second person.
 
 ### Architecture
 
@@ -88,12 +101,14 @@ The group record can hold connection credentials, so only listed fields are copi
 | --- | --- | --- |
 | `written` | Copied and hashed | |
 | `absent` | The record says there is nothing to copy: the file was not kept at upload, or the conversation was deleted before the archive | Listed in the section's index with its reason |
-| `gap` | Something that should be there is missing, or belongs to another version | The package is sealed with `"completeness": "gaps"` and names each gap. The job completes with warnings |
+| `gap` | Something that should be there is missing, belongs to another version, or changed after the archive started | The package is sealed with `"completeness": "gaps"` and names each gap. The job completes with warnings |
 | `failed` | An error that a retry may fix | The package is not sealed. The job fails |
 
 When a version has a hash from its arrival (`enable_document_version_hashes`), the stored file is compared with it, and `documents/index.json` shows it as `received_sha256`. It is empty for a version that arrived without one. A hash the archive calculated is never shown as the received one.
 
 A document held by content screening is included with its record and `screening_state`. Its file stays in screening's own storage, so it is a gap. A file whose text was changed in a review is included as published, and is a gap because it isn't the file that arrived.
+
+The requester can't accept the gaps. Whoever does must be an Owner or Admin at that moment, or a Control Center administrator. The activity record names them, the manifest's hash and the gaps they were shown.
 
 A folder without `manifest.sha256` is unfinished and is not a package. If a file doesn't match the manifest when it is read back, the package is not sealed and the job fails. A retry copies the affected items again.
 
@@ -119,7 +134,7 @@ Requests are approved and denied through the existing approvals API. No route st
 
 `ready` is true only for a package that was read back, matched and sealed.
 
-Each step writes a `workspace_archive_*` activity record on the group: requested, approved, sealed, archived, failed, retried, canceled. The activity log in Control Center shows them. The group's own activity feed doesn't. The two people who agreed to the archive are notified when it is archived, has gaps or fails.
+Each step writes a `workspace_archive_*` activity record on the group: requested, approved, sealed, gaps accepted, archived, failed, retried, canceled. The activity log in Control Center shows them. The group's own activity feed doesn't. The two people who agreed to the archive are notified when it is archived, has gaps or fails.
 
 ### Configuration
 
@@ -158,12 +173,14 @@ To check a package without SimpleChat, download its folder and run `sha256sum -c
 - `functional_tests/test_workspace_archive_routes.py`: who can use the API, and what is recorded
 - `functional_tests/test_workspace_archive_approval.py`: request, approval, package, gaps, failure, stop and reopen through the real routes
 - `functional_tests/test_workspace_archive_read_only.py`: that documents, prompts, memory and file sync refuse changes
+- `functional_tests/test_workspace_archive_writes_refused.py`: that every document and prompt route, and files saved by workflows and agents, write nothing in an archived group and do write in an open one
 - `ui_tests/test_v2_workspace_archive.py`: the panel, Control Center and the approval page
 
 ### Limitations
 
 - A document still being processed when the package is planned is a gap: its file was not stored yet. Let uploads finish before asking.
-- Conversations that start after the package is planned are not in it.
+- An upload that is waiting in the queue when the archive is approved may not be processed. It is then a gap.
+- Editing or masking a message after the approval but before it is copied changes what is copied. The conversation's row counts such messages.
 - The checks in the functions that write run only while archiving is turned on. If it is turned off later, an archived group stays locked, but file sync and agent memory no longer check it.
 - Retention can still remove content from a finished archived group unless the group is on legal hold.
 - The group's profile, members, agents, actions and workflows can still be changed. Agents, actions and workflows are not in the package.

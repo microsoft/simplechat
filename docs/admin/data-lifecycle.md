@@ -260,11 +260,13 @@ platform admin, approves on the **Approvals** page within three days.
 After approval:
 
 1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts or agent memory. Let uploads finish first: a document still being processed is listed as a gap.
-2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had.
+2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had. It does not release the legal hold: that needs its own request and a second person.
 3. If something is missing, the panel lists it, and someone other than the requester has to accept it.
 4. The group is marked archived, with the package's hash.
 
 An archived group stays read-only until a Control Center administrator sets its status to active.
+Members can still use its documents in chat. Conversations from after the approval are recorded, but they aren't in the package.
+Don't change backup storage while a group is being archived: the archive can't go on until it is changed back.
 Retention can still remove content from an archived group that isn't on legal hold. The screens are
 in the new interface. For the package's contents and the API, see
 [Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).

@@ -21,9 +21,9 @@ from functions_authentication import (
 from functions_data_management import (
     DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE, DataManagementSettingsValidationError,
     get_data_management_job, request_data_management_job_cancellation, require_workspace_archive_storage,
-    retry_data_management_workspace_archive_job, submit_data_management_job,
+    retry_data_management_workspace_archive_job, submit_data_management_job, workspace_archive_job_is_stalled,
 )
-from functions_group import assert_group_role
+from functions_group import assert_group_role, get_user_role_in_group
 from functions_settings import get_settings
 from functions_workspace_archive import (
     WorkspaceArchiveConflictError, list_workspace_archives, public_workspace_archive,
@@ -87,13 +87,13 @@ def _archive_job(archive_id, group_id=None):
     return job
 
 
-def _ask(group_id, actor, body):
+def _ask(group_id, actor, body, _from_control_center):
     require_workspace_archive_storage()
     ask_to_archive_group(group_id, **actor, reason=body.get('reason'), case_number=body.get('case_number'))
     return 201
 
 
-def _retry(group_id, actor, body):
+def _retry(group_id, actor, body, _from_control_center):
     archive_id = body.get('archive_id')
     _archive_job(archive_id, group_id)
     job = retry_data_management_workspace_archive_job(archive_id)
@@ -106,15 +106,21 @@ def _retry(group_id, actor, body):
     return 202
 
 
-def _stop(group_id, actor, body):
+def _stop(group_id, actor, body, _from_control_center):
     stop_group_archive(
         group_id, body.get('archive_id'), **actor, cancel_job=request_data_management_job_cancellation,
     )
     return 202
 
 
-def _accept_gaps(group_id, actor, body):
-    accept_archive_gaps(group_id, body.get('archive_id'), **actor)
+def _accept_gaps(group_id, actor, body, from_control_center):
+    def check_rights(group):
+        if get_user_role_in_group(group, actor['user_id']) not in ARCHIVE_ROLES:
+            raise PermissionError()
+
+    accept_archive_gaps(
+        group_id, body.get('archive_id'), **actor, check_rights=None if from_control_center else check_rights,
+    )
     return 200
 
 
@@ -126,9 +132,10 @@ def _group_archive(group_id, *, from_control_center, change=None):
             assert_group_role(actor['user_id'], group_id, allowed_roles=ARCHIVE_ROLES)
         if change:
             body = request.get_json(silent=True)
-            status = change(group_id, actor, body if isinstance(body, dict) else {})
+            status = change(group_id, actor, body if isinstance(body, dict) else {}, from_control_center)
         return jsonify(group_archive_view(
             group_id, user_id=actor['user_id'], with_location=from_control_center,
+            job_stalled=workspace_archive_job_is_stalled,
         )), status
     return _answer(respond, group_id=group_id)
 

@@ -57,6 +57,7 @@ ACTIVITY_TYPES = {
     "workspace_archive_requested": ("Archive requested", "groups"),
     "workspace_archive_approved": ("Archive approved and started", "groups"),
     "workspace_archive_sealed": ("Archive package sealed", "groups"),
+    "workspace_archive_gaps_accepted": ("Archive gaps accepted", "groups"),
     "workspace_archive_archived": ("Group archived", "groups"),
     "workspace_archive_failed": ("Archive package not finished", "groups"),
     "workspace_archive_retried": ("Archive package retried", "groups"),

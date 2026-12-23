@@ -144,7 +144,7 @@ with offline_app_imports(), ExitStack() as stack:
         return client.put("/api/admin/control-center/groups/case/status", json={"status": status, "reason": "Test"})
 
     def finish(archive_id, gaps=0):
-        jobs.upsert_item({**jobs.read_item(archive_id, archive_id), "status": "completed", "archive_state": {
+        jobs.upsert_item({**jobs.read_item(archive_id, archive_id), "status": "completed", "archive_state": {"failed_items": [], "gaps": [{"kind": "documents", "id": "v1", "reason": "original_missing"}] * gaps,
             "phase": "done", "verification": {"verified": True}, "manifest_sha256": "f" * 64, "gap_count": gaps, "sealed_at": "today"}})
         archive_approval.after_archive_job(jobs.read_item(archive_id, archive_id))
 
@@ -251,12 +251,28 @@ with offline_app_imports(), ExitStack() as stack:
     except hold.GroupArchivedError:
         pass
 
+    # The people who archive a group can't open it again. Only a Control Center administrator can.
+    for person in ("olga", "ada", "dora", "uma"):
+        as_user(person)
+        check(set_status("active").status_code == 403, f"{person} opened an archived group.")
+        client.patch("/api/groups/case", json={"name": "Case", "description": "", "status": "active"})
+        check(group()["status"] == "locked" and state() == "archived", f"{person} changed the status another way.")
+
     # Making it inactive keeps it archived. Opening it again is recorded, and it can then be archived again.
     as_admin()
     check(set_status("inactive").status_code == 200 and state() == "archived", "An inactive group lost its archive.")
     check(set_status("active").status_code == 200 and state() is None, "The group was not opened again.")
     check([entry["outcome"] for entry in group()["lifecycle"]["archive_history"]] == ["stopped", "reopened"], str(group()["lifecycle"]))
+    ended = group()["lifecycle"]["archive_history"][-1]
+    check((ended["archive_id"], ended["manifest_sha256"], ended["requested_by"]["user_id"], ended["approved_by"]["user_id"],
+           ended["gaps_accepted_by"]["user_id"], ended["closed_by"]["user_id"], bool(ended["closed_at"]))
+          == (package, "f" * 64, "root", "ada", "olga", "root", True), str(ended))
+    shown = client.get(base).get_json()
+    check(shown["archive"] is None and shown["package"] is None, f"A reopened group still looks archived: {shown}")
     hold.assert_group_editable("case")
+    as_user("olga")
+    for change_name in ("stop", "accept-gaps"):
+        check(change(change_name, archive_id=package).status_code == 409 and state() is None, f"{change_name} worked on a closed archive.")
 
     # What changed since the request was made stops the start: the approval fails and the group stays open.
     group_rows.upsert_item({**group(), "lifecycle": {}})
@@ -280,7 +296,7 @@ with offline_app_imports(), ExitStack() as stack:
     check(decide(fifth, "deny").status_code == 200 and state() is None and len(jobs.items) == 2, "A denied request started an archive.")
 
     recorded = [row["activity_type"] for row in activity.items.values() if row["activity_type"].startswith("workspace_archive_")]
-    for event, times in (("requested", 5), ("approved", 2), ("canceled", 1), ("archived", 1)):
+    for event, times in (("requested", 5), ("approved", 2), ("canceled", 1), ("gaps_accepted", 1), ("archived", 1)):
         check(recorded.count(f"workspace_archive_{event}") == times, f"{event}: {recorded}")
     print("WORKSPACE_ARCHIVE_APPROVAL_OK")
 '''

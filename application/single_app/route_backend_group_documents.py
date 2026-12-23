@@ -97,7 +97,7 @@ from functions_activity_logging import log_document_upload
 from flask import current_app, g
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_document_readiness import documents_ready_required
-from functions_legal_hold import GroupArchivedError, LegalHoldRefusal
+from functions_legal_hold import GroupArchivedError, LegalHoldRefusal, assert_group_editable
 from functions_route_errors import log_route_exception
 from functions_workspace_archive_state import group_archive
 from public_errors import public_error_message
@@ -298,6 +298,9 @@ def _save_group_tag_definitions(group_id, user_id, change):
     def apply_change(fresh):
         if get_user_role_in_group(fresh, user_id) not in GROUP_TAG_MANAGER_ROLES:
             raise _GroupTagAnswer(({'error': GROUP_TAG_PERMISSION_MESSAGE}, 403))
+        if group_archive(fresh):
+            refusal = GroupArchivedError()
+            raise _GroupTagAnswer(({'error': str(refusal), 'code': refusal.code}, refusal.status_code))
         definitions = fresh.get('tag_definitions') or {}
         if not change(definitions):
             raise _GroupTagAnswer()
@@ -2254,6 +2257,7 @@ def register_route_backend_group_documents(bp):
                 active_group_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager"),
             )
+            assert_group_editable(active_group_id)
             group_doc = find_group_by_id(group_id=active_group_id)
             if not group_doc:
                 return jsonify({'error': 'Active group not found'}), 404
@@ -2345,6 +2349,7 @@ def register_route_backend_group_documents(bp):
                 active_group_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
             )
+            assert_group_editable(active_group_id)
 
             document_item = get_document_metadata(
                 document_id=document_id,

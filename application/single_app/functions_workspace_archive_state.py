@@ -57,14 +57,38 @@ def _change_status(group, new_status, *, by, at, reason):
     }]
 
 
+def _set_archive(group, marker, history=None):
+    """Set the group's archive marker, or clear it with ``None``.
+
+    Every change of the marker goes through here. Whatever else has to follow whether a group is
+    archived, such as a status on a legal workspace's case details, belongs here:
+    ``marker['state'] == STATE_ARCHIVED`` sets it, and anything else clears it.
+    """
+    lifecycle = group.get('lifecycle')
+    lifecycle = {**lifecycle} if isinstance(lifecycle, dict) else {}
+    lifecycle.pop('archive', None)
+    if marker is not None:
+        lifecycle['archive'] = marker
+    if history is not None:
+        lifecycle['archive_history'] = history
+    group['lifecycle'] = lifecycle
+    return group
+
+
+def _still_has_our_lock(group, marker):
+    """Whether the group's last status change is the lock this archive set."""
+    changes = group.get('statusHistory') or []
+    return bool(
+        group.get('status') == READ_ONLY_STATUS and changes
+        and changes[-1].get('new_status') == READ_ONLY_STATUS
+        and changes[-1].get('changed_at') == marker.get('started_at')
+    )
+
+
 def begin_archive(group, marker, *, by, at):
     """Make the group read-only and mark it as being archived."""
     status = group.get('status') or 'active'
-    lifecycle = group.get('lifecycle')
-    group['lifecycle'] = {
-        **(lifecycle if isinstance(lifecycle, dict) else {}),
-        'archive': {**marker, 'state': STATE_ARCHIVING, 'previous_status': status, 'started_at': at},
-    }
+    _set_archive(group, {**marker, 'state': STATE_ARCHIVING, 'previous_status': status, 'started_at': at})
     if status not in STATUSES_WITHOUT_CHANGES:
         _change_status(group, READ_ONLY_STATUS, by=by, at=at, reason='The group is being archived.')
     return group
@@ -72,21 +96,22 @@ def begin_archive(group, marker, *, by, at):
 
 def update_archive(group, **changes):
     """Change the marker in place."""
-    group['lifecycle'] = {**group['lifecycle'], 'archive': {**group_archive(group), **changes}}
-    return group
+    return _set_archive(group, {**group_archive(group), **changes})
 
 
 def close_archive(group, outcome, *, by, at, restore_status=True):
-    """Move the marker to the history. ``restore_status`` puts back the status from before the archive."""
+    """Move the marker to the history, with the package, the people, the outcome and who ended it.
+
+    ``restore_status`` puts back the status from before the archive, but only while the group still
+    has the lock the archive set. A status someone chose in between stays.
+    """
     marker = group_archive(group)
-    lifecycle = {key: value for key, value in group['lifecycle'].items() if key != 'archive'}
-    history = lifecycle.get('archive_history')
-    lifecycle['archive_history'] = [
+    history = group['lifecycle'].get('archive_history')
+    _set_archive(group, None, [
         *(history if isinstance(history, list) else []),
         {**marker, 'outcome': outcome, 'closed_at': at, 'closed_by': by},
-    ]
-    group['lifecycle'] = lifecycle
-    if restore_status:
+    ])
+    if restore_status and _still_has_our_lock(group, marker):
         _change_status(
             group, marker.get('previous_status') or 'active', by=by, at=at, reason='The archive of the group was stopped.',
         )

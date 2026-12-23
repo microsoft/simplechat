@@ -388,22 +388,42 @@ def stop_group_archive(group_id, archive_id, *, user_id, user_email, user_name, 
     )
 
 
-def accept_archive_gaps(group_id, archive_id, *, user_id, user_email, user_name):
-    """Mark the group archived with a package that has gaps. The requester can't accept them."""
+def accept_archive_gaps(group_id, archive_id, *, user_id, user_email, user_name, check_rights=None):
+    """Mark the group archived with a package that has gaps. The requester can't accept them.
+
+    ``check_rights(group)`` raises when the person may not do this. It gets the copy of the group that
+    is being changed, so a role removed a moment earlier counts.
+    """
     refusal = 'This archive has no gaps to accept. Refresh to see its state.'
     marker = _open_marker(group_id, archive_id, (STATE_GAPS,), refusal)
     if marker['requested_by']['user_id'] == user_id:
         raise PublicPermissionError('Someone other than the person who asked for the archive has to accept its gaps.')
     person = _person(user_id, user_email, user_name)
-    group, _before = _change(group_id, archive_id, (STATE_GAPS,), lambda current: update_archive(
-        current, state=STATE_ARCHIVED, gaps_accepted_by=person, gaps_accepted_at=_now(),
-    ))
+    job = _read('cosmos_data_management_jobs_container', archive_id, archive_id)
+    if not job:
+        # Without the job nobody can say which gaps are being accepted.
+        raise WorkspaceArchiveConflictError('The list of gaps could not be read. Try again.')
+
+    def accept(current):
+        if check_rights:
+            check_rights(current)
+        return update_archive(current, state=STATE_ARCHIVED, gaps_accepted_by=person, gaps_accepted_at=_now())
+
+    group, before = _change(group_id, archive_id, (STATE_GAPS,), accept)
     if group is None:
         raise WorkspaceArchiveConflictError(refusal)
-    job = _read('cosmos_data_management_jobs_container', archive_id, archive_id)
-    if job:
-        _log_archived(job, person)
-        _notify(job, STATE_ARCHIVED)
+    package = public_workspace_archive(job)
+    log_workspace_archive_event(
+        'gaps_accepted', group_id=group_id, archive_id=archive_id, user_id=person['user_id'], user_email=person['email'],
+        reason=package['reason'], case_number=package['case_number'],
+        # The manifest with this hash lists every gap. The record names the ones the person was shown.
+        details={
+            'manifest_sha256': before['marker'].get('manifest_sha256'), 'gap_count': package['gap_count'],
+            'gaps': package['gaps'],
+        },
+    )
+    _log_archived(job, person)
+    _notify(job, STATE_ARCHIVED)
 
 
 # ---------------------------------------------------------------------------
@@ -422,8 +442,12 @@ def _pending_request(group_id):
     }
 
 
-def group_archive_view(group_id, *, user_id, with_location):
-    """What the people who may archive a group see about it."""
+def group_archive_view(group_id, *, user_id, with_location, job_stalled):
+    """What the people who may archive a group see about it.
+
+    ``job_stalled(job)`` says whether a job's worker stopped without saying so. Such a job can be
+    retried or stopped like one that failed.
+    """
     group = settle_group_archive(group_id)
     if not group:
         raise PublicLookupError('Group not found.')
@@ -431,7 +455,7 @@ def group_archive_view(group_id, *, user_id, with_location):
     if marker:
         job = _read('cosmos_data_management_jobs_container', marker['archive_id'], marker['archive_id'])
         if job:
-            package = public_workspace_archive(job)
+            package = {**public_workspace_archive(job), 'stalled': job_stalled(job)}
             if not with_location:
                 package.pop('location')
     return {

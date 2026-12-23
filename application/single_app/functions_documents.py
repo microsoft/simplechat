@@ -138,7 +138,8 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
-from functions_legal_hold import assert_document_deletable, assert_group_editable
+from functions_legal_hold import GroupArchivedError, assert_document_deletable, assert_group_editable
+from functions_workspace_archive_state import group_archive
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
     assert_group_document_source_writable,
@@ -14142,6 +14143,8 @@ def get_or_create_tag_definition(user_id, tag_name, workspace_type='personal', c
                 fresh_defs = fresh.get('tag_definitions') or {}
                 if tag_name in fresh_defs:
                     raise _GroupTagDefinitionPresent(fresh_defs[tag_name])
+                if group_archive(fresh):
+                    raise GroupArchivedError()
                 fresh_defs[tag_name] = {
                     'color': safe_color,
                     'created_at': created_at

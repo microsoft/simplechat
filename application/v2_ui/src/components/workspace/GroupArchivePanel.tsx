@@ -29,7 +29,7 @@ const DIALOGS: Record<'ask' | 'stop' | 'accept-gaps', { title: string; descripti
     },
     stop: {
         title: 'Stop this archive?',
-        description: 'The group goes back to the status it had. A legal hold stays. Archiving the group later needs a new request.',
+        description: 'The group goes back to the status it had. A legal hold placed for the archive stays: releasing it needs its own request and a second person. Archiving the group later needs a new request.',
         confirm: 'Stop the archive',
         done: 'The archive is being stopped.',
     },
@@ -54,7 +54,7 @@ function summary(state: GroupArchiveState): { label: string; warn: boolean } {
     const { archive, request } = state;
     if (archive?.state === 'archived') return { label: 'Archived', warn: false };
     if (archive?.state === 'gaps') return { label: 'Gaps to accept', warn: true };
-    if (archive && state.package?.status === 'failed') return { label: 'Not finished', warn: true };
+    if (archive && packageStopped(state)) return { label: 'Not finished', warn: true };
     if (archive && state.package?.cancel_requested) return { label: 'Stopping', warn: true };
     if (archive) return { label: 'Being archived', warn: true };
     if (request) return { label: 'Waiting for approval', warn: true };
@@ -77,10 +77,15 @@ function Step({ state, title, children }: { state: StepState; title: string; chi
     );
 }
 
+/** Whether building the package ended, or its worker went away, before it was finished. */
+function packageStopped(state: GroupArchiveState): boolean {
+    return state.package?.status === 'failed' || state.package?.stalled === true;
+}
+
 function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: string }) {
     const { archive, request } = state;
     const work = state.package;
-    const failed = Boolean(archive) && archive?.state === 'archiving' && work?.status === 'failed';
+    const failed = Boolean(archive) && archive?.state === 'archiving' && packageStopped(state);
     const built = archive?.state === 'gaps' || archive?.state === 'archived';
     const percent = Math.min(100, Math.max(0, Math.round(Number(work?.progress?.percent_complete ?? 0))));
     const reason = archive ? work?.reason : request?.reason;
@@ -134,7 +139,7 @@ function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: s
             ) : null}
             <Step state={archive?.state === 'archived' ? 'done' : 'later'} title="Archived">
                 {archive?.state === 'archived' ? <>
-                    <p className="text-xs text-text-3">{when(archive.gaps_accepted_at || archive.finished_at)}. The group stays read-only.</p>
+                    <p className="text-xs text-text-3">{when(archive.gaps_accepted_at || archive.finished_at)}. The group stays read-only. Conversations from after the approval are recorded, but they are not in the package.</p>
                     <p className="text-xs text-text-3">Package hash (SHA-256)<span className="block break-all font-mono text-text-2">{archive.manifest_sha256}</span></p>
                     {work?.location ? <p className="text-xs text-text-3">Stored in<span className="block break-all font-mono text-text-2">{work.location.container}/{work.location.folder}</span></p> : null}
                 </> : null}
@@ -174,7 +179,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
         return () => controller.abort();
     }, [groupId, controlCenter, revision]);
 
-    const working = state?.archive?.state === 'archiving' && state.package?.status !== 'failed';
+    const working = state?.archive?.state === 'archiving' && !packageStopped(state);
     useEffect(() => {
         if (!working || busy || loading) return;
         const timer = window.setTimeout(() => setRevision((value) => value + 1), REFRESH_MS);
@@ -246,10 +251,10 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
             {state && (archive || state.request) ? <ArchiveSteps state={state} groupId={groupId} /> : null}
             {state ? <div className="flex flex-wrap gap-2">
                 {!archive && !state.request ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => open('ask')}>Ask to archive this group</GlassButton> : null}
-                {archive?.state === 'archiving' && state.package?.status === 'failed'
+                {archive?.state === 'archiving' && packageStopped(state)
                     ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => change('retry', 'The package is being built again.')}>Retry</GlassButton> : null}
                 {archive?.can_accept_gaps ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => open('accept-gaps')}>Accept the gaps</GlassButton> : null}
-                {unfinished && !state.package?.cancel_requested ? <GlassButton size="sm" disabled={locked} onClick={() => open('stop')}>Stop the archive</GlassButton> : null}
+                {unfinished && (packageStopped(state) || !state.package?.cancel_requested) ? <GlassButton size="sm" disabled={locked} onClick={() => open('stop')}>Stop the archive</GlassButton> : null}
             </div> : null}
             {archive?.state === 'archived' && controlCenter ? <p className="text-xs text-text-3">
                 To open the group again, set its status to active in the Status tab. The archive stays on the group&apos;s record.

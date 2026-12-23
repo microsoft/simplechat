@@ -149,6 +149,7 @@ def marked(world):
 
 class Blobs:
     """One storage account: containers of blobs with metadata."""
+    url = "https://Packages.example/?sig=SECRET"
 
     def __init__(self):
         self.data, self.metadata, self.writes, self.on_write, self.on_read = {}, {}, [], None, None
@@ -235,7 +236,7 @@ def world(monkeypatch):
            log_group_status_change=lambda **fields: state.activity.append((fields["new_status"], fields)),
            log_legal_hold_placed=lambda **fields: state.activity.append(("held", fields)))
     module("functions_approvals", TYPE_ARCHIVE_WORKSPACE="archive_workspace", create_approval_request=None,
-           find_pending_group_request=None)
+           find_pending_group_request=lambda *_scope: None)
     module("functions_notifications", create_notification=lambda **fields: state.notices.append((fields["user_id"], fields["title"])))
     module("functions_group", find_group_by_id=groups.find, update_group_document_with_etag_guard=groups.change)
     module("functions_settings", get_settings=lambda: state.settings)
@@ -313,7 +314,7 @@ def approved(world, archive_id="a1", legal_hold="turned_off", **fields):
     approval = {
         "id": f"approval-{archive_id}", "group_id": "g1", "request_type": "archive_workspace", "status": "approved",
         "requester_id": "ada", "requester_email": "ada@example.com", "requester_name": "Ada", "reason": "Case closed",
-        "approved_by_id": "olga", "approved_by_email": "olga@example.com", "approved_by_name": "Olga", "approved_at": "today",
+        "approved_by_id": "olga", "approved_by_email": "olga@example.com", "approved_by_name": "Olga", "approved_at": "2026-12-02T12:00:00",
         "metadata": {"archive_id": archive_id, "case_number": "7", "legal_hold": legal_hold}, **fields,
     }
     world.cosmos["cosmos_approvals_container"].add(approval)
@@ -329,6 +330,9 @@ def queue(world):
 
 def start(world, **request):
     return world.approval.start_approved_archive(approved(world, **request), queue(world))["id"]
+
+
+OLGA = {"user_id": "olga", "user_email": "", "user_name": "Olga"}
 
 
 def events(world):
@@ -386,7 +390,9 @@ def test_the_indexes_and_the_manifest_say_what_is_in_the_package(world):
     manifest = json.loads(files["manifest.json"])
     assert {entry["path"] for entry in manifest["files"]} == set(files) - {"manifest.json", "manifest.sha256"}
     assert "chat_attachment_files" in manifest["not_included"]
-    assert manifest["notes"] == ["group_was_read_only_while_building", "group_documents_could_be_used_in_chat_while_building"]
+    assert manifest["notes"] == ["group_was_read_only_while_building", "group_documents_could_be_used_in_chat_while_building",
+                                 "messages_after_the_approval_were_left_out"]
+    assert manifest["archive"]["content_until"] == "2026-12-02T12:00:00"
     assert manifest["archive"]["case_number"] == "7" and manifest["archive"]["requested_by"]["user_id"] == "ada"
     assert archive["manifest_sha256"] in files["manifest.sha256"].decode()
     # The seal is the last thing written.
@@ -783,7 +789,7 @@ def test_a_start_that_fails_leaves_the_group_open(world):
     world.cosmos["cosmos_data_management_jobs_container"].rows.clear()
     world.approval.settle_open_archives()
     assert marked(world)["archive_id"] == "a2"
-    marked(world)["started_at"] = "2020-01-01T00:00:00+00:00"
+    marked(world)["started_at"] = world.group["statusHistory"][-1]["changed_at"] = "2020-01-01T00:00:00+00:00"
     world.approval.settle_open_archives()
     assert world.group["status"] == "active" and marked(world) is None
 
@@ -822,7 +828,130 @@ def test_gaps_are_accepted_by_someone_other_than_the_requester(world):
     assert marked(world)["state"] == "gaps"
     world.approval.accept_archive_gaps("g1", archive_id, user_id="olga", user_email="", user_name="Olga")
     assert marked(world)["state"] == "archived" and marked(world)["gaps_accepted_by"]["user_id"] == "olga"
-    assert events(world)[-1] == "archived"
+    # The record names the gaps the person was shown, and the package they belong to.
+    assert events(world)[-2:] == ["gaps_accepted", "archived"]
+    accepted = world.activity[-2][1]
+    assert accepted["user_id"] == "olga" and accepted["details"]["manifest_sha256"] == marked(world)["manifest_sha256"]
+    assert [(gap["id"], gap["reason"]) for gap in accepted["details"]["gaps"]] == [("v1", "original_missing")]
+
+
+def test_a_role_removed_a_moment_before_the_gaps_are_accepted_counts(world):
+    world.documents.data.pop(("group-documents", "g1/v1/v1/report.pdf"))
+    archive_id, _ = run(world)
+    seen = []
+
+    def no_longer_an_admin(group):
+        seen.append(group["id"])
+        raise PermissionError()
+    with pytest.raises(PermissionError):
+        world.approval.accept_archive_gaps("g1", archive_id, **OLGA, check_rights=no_longer_an_admin)
+    assert seen == ["g1"] and marked(world)["state"] == "gaps" and "gaps_accepted" not in events(world)
+
+
+def stop(world, archive_id):
+    world.approval.stop_group_archive("g1", archive_id, **OLGA, cancel_job=world.engine.request_data_management_job_cancellation)
+
+
+@pytest.mark.parametrize("since", ["inactive", "active", "locked"])
+def test_stopping_leaves_a_status_someone_chose_in_between(world, since):
+    world.group["status"] = "upload_disabled"
+    archive_id = start(world)
+    world.group["status"] = since
+    world.group["statusHistory"].append({"old_status": "locked", "new_status": since, "changed_at": "later"})
+    stop(world, archive_id)
+    assert world.group["status"] == since and marked(world) is None
+
+
+def test_the_package_is_what_the_group_had_when_it_was_approved(world):
+    messages = world.cosmos["cosmos_messages_container"]
+    messages.add(
+        {"id": "m0", "conversation_id": "mine", "content": "Before", "timestamp": "2026-12-02T11:59:00"},
+        {"id": "m9", "conversation_id": "mine", "content": "After", "timestamp": "2026-12-02T12:01:00+00:00"},
+    )
+    messages.rows[("mine", "m0")]["_ts"] = 4_000_000_000
+    use(world, "later", first_used_at="2026-12-03T00:00:00+00:00")
+    use(world, "mine", first_used_at="2026-12-01T00:00:00+00:00")
+    messages.fail = RuntimeError("down")
+    archive_id, _ = run(world)
+    messages.fail = None
+    world.engine.retry_data_management_workspace_archive_job(archive_id)
+    _, archive = run(world, archive_id)
+    files = package(world, archive_id)
+    index = {row["conversation_id"]: row for row in json.loads(files["conversations/index.json"])}
+    assert archive["ready"] is True and "later" not in index
+    copied = {row["id"] for name, data in files.items() if name.startswith("conversations/mine/") and name.endswith("messages.jsonl") for row in rows(data)}
+    assert "m0" in copied and "m9" not in copied
+    assert (index["mine"]["left_out_after_approval"], index["mine"]["changed_after_approval"]) == (1, 1)
+
+
+@pytest.mark.parametrize("container, key, change, gap", [
+    ("cosmos_group_documents_container", ("v2", "v2"), {"title": "Changed"}, "v2"),
+    ("cosmos_group_prompts_container", ("p1", "p1"), {"content": "Changed"}, "g1"),
+    ("cosmos_agent_facts_container", ("g1", "f1"), {"value": "Changed"}, "g1"),
+])
+def test_a_retry_names_what_changed_since_the_archive_started(world, container, key, change, gap):
+    world.archives.on_write = lambda name: (_ for _ in ()).throw(RuntimeError("down"))
+    archive_id, archive = run(world)
+    assert archive["status"] == "failed"
+    store = world.cosmos[container]
+    key = next(stored for stored in store.rows if stored[1] == key[1])
+    store.replace_item(key[1], {**store.rows[key], **change})
+    world.archives.on_write = None
+    world.engine.retry_data_management_workspace_archive_job(archive_id)
+    _, archive = run(world, archive_id)
+    assert [(entry["id"], entry["reason"]) for entry in archive["gaps"]] == [(gap, "changed_while_archiving")]
+    assert marked(world)["state"] == "gaps"
+
+
+def test_a_retry_does_not_go_on_in_another_storage_account(world):
+    world.cosmos["cosmos_messages_container"].fail = RuntimeError("down")
+    archive_id, _ = run(world)
+    assert "SECRET" not in str(world.engine.get_data_management_job(archive_id))
+    world.cosmos["cosmos_messages_container"].fail = None
+    writes, world.archives.url = len(world.archives.writes), "https://other.example/"
+    with pytest.raises(world.engine.DataManagementSettingsValidationError, match="Change it back"):
+        world.engine.retry_data_management_workspace_archive_job(archive_id)
+    # A job that recovery starts again without a retry is refused as well.
+    job = world.engine.get_data_management_job(archive_id)
+    world.cosmos["cosmos_data_management_jobs_container"].upsert_item({**job, "status": "queued"})
+    assert run(world, archive_id)[1]["status"] == "failed" and len(world.archives.writes) == writes
+    # Another way to sign in to the same account is not another account.
+    world.archives.url = "https://packages.example?sig=OTHER"
+    world.engine.retry_data_management_workspace_archive_job(archive_id)
+    assert run(world, archive_id)[1]["ready"] is True
+
+
+LONG_AGO = "2020-01-01T00:00:00+00:00"
+
+
+@pytest.mark.parametrize("job_status", ["queued", "running"])
+@pytest.mark.parametrize("stop_was_asked", [False, True])
+def test_a_job_whose_worker_disappeared_can_be_retried_or_stopped(world, job_status, stop_was_asked):
+    def disappear(archive_id):
+        jobs = world.cosmos["cosmos_data_management_jobs_container"]
+        jobs.upsert_item({
+            **world.engine.get_data_management_job(archive_id), "status": job_status, "updated_at": LONG_AGO,
+            "last_heartbeat_at": LONG_AGO if job_status == "running" else None, "lease_holder_id": "dead",
+            "lease_expires_at": LONG_AGO, "cancel_requested_at": LONG_AGO if stop_was_asked else None,
+        })
+
+    def shown():
+        return world.approval.group_archive_view(
+            "g1", user_id="ada", with_location=False, job_stalled=world.engine.workspace_archive_job_is_stalled,
+        )["package"]["stalled"]
+    archive_id = start(world)
+    assert shown() is False
+    with pytest.raises(world.engine.DataManagementSettingsValidationError):
+        world.engine.retry_data_management_workspace_archive_job(archive_id)
+    disappear(archive_id)
+    assert shown() is True
+    world.engine.retry_data_management_workspace_archive_job(archive_id)
+    assert shown() is False
+    disappear(archive_id)
+    stop(world, archive_id)
+    assert world.group["status"] == "active" and marked(world) is None
+    assert world.engine.get_data_management_job(archive_id)["status"] == "canceled"
+    assert run(world, archive_id)[1]["status"] == "canceled" and world.archives.writes == []
 
 
 def test_the_hold_is_placed_with_the_lock_when_legal_hold_is_on(world):

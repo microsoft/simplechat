@@ -534,6 +534,7 @@ def delete_prompt_doc(user_id, prompt_id, group_id=None, public_workspace_id=Non
     if not item:
         return False
     assert_group_data_deletable(group_id)
+    assert_group_editable(group_id)
 
     try:
         if expected_etag is not None:

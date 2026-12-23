@@ -43,7 +43,7 @@ REQUEST = {
 def standing(state, status="completed", **changes):
     """What the server answers for an approved archive in this state."""
     package = {
-        "status": status, "progress": {"percent_complete": 42}, "cancel_requested": False, "reason": REASON,
+        "status": status, "progress": {"percent_complete": 42}, "cancel_requested": False, "stalled": False, "reason": REASON,
         "case_number": "OIG-2026-7", "gap_count": 0, "gaps": [], "file_count": 128,
     }
     archive = {
@@ -147,12 +147,16 @@ def test_an_owner_asks_and_a_different_person_has_to_approve(page, theme, width,
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
-def test_a_package_that_failed_can_be_retried_or_stopped(page):
-    server = ArchiveServer(standing("archiving", "failed"))
+@pytest.mark.parametrize("status, changes", [
+    ("failed", {}), ("running", {"stalled": True, "cancel_requested": True}), ("queued", {"stalled": True}),
+])
+def test_a_package_that_stopped_can_be_retried_or_stopped(page, status, changes):
+    server = ArchiveServer(standing("archiving", status, **changes))
     ui = group_page(page, server)
     ui.open("/groups/group-a/settings")
     badge(page, "Not finished")
     expect(panel(page).get_by_text("The group stays read-only so a retry can carry on")).to_be_visible()
+    expect(panel(page).get_by_role("button", name="Stop the archive")).to_be_visible()
     shot(page, "failed")
     panel(page).get_by_role("button", name="Retry").click()
     badge(page, "Being archived")
@@ -161,6 +165,7 @@ def test_a_package_that_failed_can_be_retried_or_stopped(page):
     shot(page, "building")
     panel(page).get_by_role("button", name="Stop the archive").click()
     dialog = page.get_by_role("dialog", name="Stop this archive?")
+    expect(dialog).to_contain_text("releasing it needs its own request and a second person")
     dialog.get_by_role("button", name="Stop the archive").click()
     badge(page, "Not archived")
     assert [(path.rsplit("/", 1)[-1], body) for _, path, body in server.changes()] == [
@@ -271,6 +276,7 @@ def test_an_approver_sees_the_case_number_and_the_legal_hold(page):
     expect(page.get_by_text("OIG-2026-7")).to_be_visible()
     expect(page.get_by_text("Legal hold is turned off, so no hold is placed.")).to_be_visible()
     expect(page.get_by_text("The group becomes read-only, and everything it holds is copied")).to_be_visible()
+    expect(page.get_by_text("later conversations about its documents are still recorded")).to_be_visible()
     expect(page.get_by_text("Archive Group").first).to_be_visible()
     expect(page.get_by_test_id("v2-approval-approve")).to_be_visible()
     SCREENSHOTS.mkdir(parents=True, exist_ok=True)

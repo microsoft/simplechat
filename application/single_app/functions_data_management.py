@@ -8944,8 +8944,10 @@ def queue_data_management_job(operation, backup_type=None, requested_by=None, re
             restore_plan,
         )
     elif normalized_operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
-        archive_plan = normalized_options.pop("archive_plan")
-        require_workspace_archive_storage()
+        # Kept with the plan, so a retry can't go on in another storage account.
+        archive_plan = {
+            **normalized_options.pop("archive_plan"), "storage": require_workspace_archive_storage(),
+        }
     job = {
         "id": job_id,
         "type": DATA_MANAGEMENT_JOB_TYPE,
@@ -10034,13 +10036,34 @@ def get_data_management_job(job_id):
 
 
 def require_workspace_archive_storage():
-    """Refuse an archive while there is nowhere to keep its package."""
+    """Return the address of the storage account for packages, or refuse when there is none."""
     try:
-        build_backup_storage_client(get_data_management_settings())
+        client = build_backup_storage_client(get_data_management_settings())
     except ValueError as exc:
         raise DataManagementSettingsValidationError(
             "Set up backup storage in Data Management first. Archive packages are kept there."
         ) from exc
+    return _workspace_archive_storage(client)
+
+
+def _workspace_archive_storage(client):
+    # A client made from a shared access signature has it in its address.
+    return _safe_text(client.url).split("?", 1)[0].rstrip("/").lower()
+
+
+def _assert_workspace_archive_storage_unchanged(job, storage):
+    """Half a package in one account and half in another would not be a package."""
+    if job["archive_plan"].get("storage") != storage:
+        raise DataManagementSettingsValidationError(
+            "Backup storage changed since this archive started. Change it back, or stop the archive and ask for a new one."
+        )
+
+
+def workspace_archive_job_is_stalled(job):
+    """Whether an archive's worker stopped without saying so, or never started."""
+    return job.get("status") in {
+        DATA_MANAGEMENT_STATUS_QUEUED, DATA_MANAGEMENT_STATUS_RUNNING,
+    } and _is_stale_job(job)
 
 
 def _after_workspace_archive(job):
@@ -10088,6 +10111,11 @@ def request_data_management_job_cancellation(
     if job.get("status") in DATA_MANAGEMENT_TERMINAL_STATUSES:
         raise DataManagementSettingsValidationError("Only queued or running jobs can be canceled.")
 
+    # A worker that stopped can't act on the request. If it is only slow, it finds that it lost the job.
+    worker_is_gone = (
+        operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE
+        and job.get("status") == DATA_MANAGEMENT_STATUS_RUNNING and _is_stale_job(job)
+    )
     now = _now_iso()
     safe_reason = _safe_text(reason)[:500]
     migration_state = job.get("migration_state")
@@ -10132,12 +10160,15 @@ def request_data_management_job_cancellation(
         "Archive" if operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE else
         "Migration"
     )
-    if job.get("status") == DATA_MANAGEMENT_STATUS_QUEUED:
+    if job.get("status") == DATA_MANAGEMENT_STATUS_QUEUED or worker_is_gone:
         job.update({
             "status": DATA_MANAGEMENT_STATUS_CANCELED,
             "completed_at": now,
             "last_heartbeat_at": now,
-            "last_message": f"Queued {operation} canceled before execution started.",
+            "last_message": (
+                f"The worker of this {operation} had stopped, so it was canceled at once." if worker_is_gone else
+                f"Queued {operation} canceled before execution started."
+            ),
             "lease_holder_id": None,
             "lease_expires_at": None,
         })
@@ -10483,12 +10514,14 @@ def retry_data_management_workspace_archive_job(job_id):
     job = get_data_management_job(job_id)
     if not job or job.get("operation") != DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
         raise DataManagementSettingsValidationError("The archive was not found.")
-    if job.get("status") not in {DATA_MANAGEMENT_STATUS_FAILED, DATA_MANAGEMENT_STATUS_CANCELED} and not (
-        job.get("status") == DATA_MANAGEMENT_STATUS_RUNNING and _is_stale_job(job)
+    if (
+        job.get("status") not in {DATA_MANAGEMENT_STATUS_FAILED, DATA_MANAGEMENT_STATUS_CANCELED}
+        and not workspace_archive_job_is_stalled(job)
     ):
         raise DataManagementSettingsValidationError(
             "Only failed, canceled, or stale archives can be retried."
         )
+    _assert_workspace_archive_storage_unchanged(job, require_workspace_archive_storage())
     # Loaded when an archive is retried, so the engine does not need the group modules for its other work.
     from functions_workspace_archive_approval import assert_archive_approved
     from public_errors import PublicError
@@ -19197,7 +19230,9 @@ def execute_workspace_archive_job(job, settings):
                 job.get("id"), f"archive-{event}", job, status=DATA_MANAGEMENT_STATUS_RUNNING, message=message,
             )
 
-    container_client = build_backup_storage_client(settings).get_container_client(WORKSPACE_ARCHIVE_CONTAINER_NAME)
+    storage_client = build_backup_storage_client(settings)
+    _assert_workspace_archive_storage_unchanged(job, _workspace_archive_storage(storage_client))
+    container_client = storage_client.get_container_client(WORKSPACE_ARCHIVE_CONTAINER_NAME)
     warnings = run_workspace_archive(
         job.get("id"),
         job["archive_plan"],

@@ -49,6 +49,7 @@ class RefusedByEngine(ValueError):
 def world(monkeypatch):
     state = types.SimpleNamespace(
         admin=True, person="ada", enabled=True, recorded=[], submitted=[], calls=[], jobs={}, storage_error=None, error=None,
+        stalled=lambda job: False, check_rights=None,
     )
 
     def control_center_required(level):
@@ -72,6 +73,7 @@ def world(monkeypatch):
             if state.error:
                 raise state.error
             fields.pop("cancel_job", None)
+            state.check_rights = fields.pop("check_rights", None)
             state.calls.append((name, group_id, *args, fields.get("user_id")))
         return call
 
@@ -85,7 +87,8 @@ def world(monkeypatch):
         state.jobs[job_id]["status"] = "queued"
         return state.jobs[job_id]
 
-    def view(group_id, *, user_id, with_location):
+    def view(group_id, *, user_id, with_location, job_stalled):
+        assert job_stalled is state.stalled
         return {"group_id": group_id, "user_id": user_id, "with_location": with_location}
 
     def module(name, **values):
@@ -100,7 +103,8 @@ def world(monkeypatch):
            log_workspace_archive_event=lambda event, **fields: state.recorded.append((event, fields["user_id"], fields["archive_id"])))
     module("functions_authentication", login_required=passthrough, user_required=passthrough,
            get_current_user_id=lambda: state.person, control_center_required=control_center_required)
-    module("functions_group", find_group_by_id=None, assert_group_role=assert_group_role)
+    module("functions_group", find_group_by_id=None, assert_group_role=assert_group_role,
+           get_user_role_in_group=lambda group, user_id: group.get(user_id))
     module("functions_settings", get_settings=lambda: {
         "enable_workspace_archive": state.enabled, "enable_workspace_conversation_usage_index": True,
     })
@@ -111,6 +115,7 @@ def world(monkeypatch):
            DataManagementSettingsValidationError=RefusedByEngine, get_data_management_job=state.jobs.get,
            require_workspace_archive_storage=require_storage, request_data_management_job_cancellation=None,
            retry_data_management_workspace_archive_job=retry,
+           workspace_archive_job_is_stalled=state.stalled,
            submit_data_management_job=lambda app, job_id: state.submitted.append(job_id))
     module("swagger_wrapper", get_auth_security=lambda: None, swagger_route=lambda **_kwargs: passthrough)
     for name in NAMES:
@@ -223,6 +228,16 @@ def test_a_storage_error_is_not_shown(world):
     world.error = RuntimeError("AccountKey=abc")
     answer = send(world, "post", f"{GROUP}/request")
     assert answer.status_code == 500 and "abc" not in answer.get_data(as_text=True)
+
+
+def test_the_role_is_read_again_from_the_group_that_is_changed(world):
+    assert send(world, "post", f"{GROUP}/accept-gaps").status_code == 200
+    world.check_rights({"ada": "Admin"})
+    for role in ("DocumentManager", None):
+        with pytest.raises(PermissionError):
+            world.check_rights({"ada": role})
+    # An administrator's right does not come from the group.
+    assert send(world, "post", f"{CONTROL_CENTER}/accept-gaps").status_code == 200 and world.check_rights is None
 
 
 if __name__ == "__main__":

@@ -23,6 +23,8 @@ export interface ArchivePackage {
     status: string;
     phase?: string | null;
     cancel_requested?: boolean;
+    /** The worker stopped without saying so. It can be retried or stopped like one that failed. */
+    stalled?: boolean;
     progress?: { percent_complete?: number } | null;
     completeness?: string | null;
     gaps?: ArchiveGap[];
@@ -93,7 +95,7 @@ export const askToArchiveGroup = (source: GroupArchiveSource, reason: string, ca
 export const changeGroupArchive = (source: GroupArchiveSource, change: ArchiveChange, archiveId: string) =>
     api.post<GroupArchiveState>(`${archivePath(source)}/${change}`, { archive_id: archiveId });
 
-export const ARCHIVE_APPROVAL_TEXT = 'The group becomes read-only, and everything it holds is copied into one package and checked.';
+export const ARCHIVE_APPROVAL_TEXT = 'The group becomes read-only, and everything it holds is copied into one package and checked. The package has what the group held when it was approved: later conversations about its documents are still recorded, but they are not in the package.';
 
 const HOLD_PLAN_TEXT: Record<HoldPlan, string> = {
     already_placed: 'The group is on legal hold already.',
@@ -106,6 +108,7 @@ export function holdPlanText(plan: unknown): string {
 }
 
 const GAP_TEXT: Record<string, string> = {
+    changed_while_archiving: 'It changed after the archive started. The package has the changed copy.',
     conversation_missing: 'The conversation could not be found.',
     group_missing: 'The group could not be found.',
     original_changed_by_screening_review: 'The file was changed in a content review.',
