@@ -1,8 +1,8 @@
 # test_v2_conversation_access_requests.py
 """
 Browser test for asking to read a group's conversations, approving it and ending the access.
-Version: 1.0.366
-Implemented in: 1.0.366
+Version: 1.0.420
+Implemented in: 1.0.420
 
 This test ensures that each conversation in the group's list can be put in a request beside it and says
 whether it waits, can be read or can't be, that the request says what it covers and keeps what was

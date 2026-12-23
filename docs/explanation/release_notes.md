@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.420)**
+
+#### New Features
+
+*   **Ask To Read A Group's Conversations, With A Second Person's Approval**
+    *   In a group's **Conversations** list, an Owner or Admin chooses **Ask to read** on the conversations they need, or asks for all of them, and gives a reason and how long. Each conversation shows whether it can be asked for, is waiting, can be read, or why it can't be.
+    *   A different Owner or Admin of the group, or a platform administrator, decides it on the **Approvals** page. The page says who wants to read what and why, until when, and what the reader can and can't do. A request nobody decides expires after three days.
+    *   A person whose own conversation is in a request is not shown it and can't decide it, whatever roles they have.
+    *   Before approving, the approver chooses whether the people in the conversations are told, and sees the exact notification. It doesn't name the reader. Administrators can set this to always or never.
+    *   The reader, the approver, the group's Owner and Admins, and platform administrators can end access early. The reader can do it from the open conversation.
+    *   Administrators also choose who can approve. Approved access is off by default and covers group workspaces only.
+    *   (Ref: `functions_conversation_access_requests.py`, `functions_conversation_access_review.py`, `route_backend_conversation_access_requests.py`, `ConversationAccessPanel.tsx`, `ConversationAccessDetails.tsx`, `CONVERSATION_CONTENT_ACCESS.md`)
+
 ### **(v1.0.419)**
 
 #### New Features

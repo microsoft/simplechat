@@ -2,8 +2,8 @@
 # test_conversation_access_requests.py
 """
 Functional test for asking to read a group's conversations, approving it and ending the access.
-Version: 1.0.366
-Implemented in: 1.0.366
+Version: 1.0.420
+Implemented in: 1.0.420
 
 This test ensures that only a group's Owner or Admin can ask, that a different person approves under
 the setting that says who may, that a person whose own conversation is in the request neither sees nor

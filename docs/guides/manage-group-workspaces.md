@@ -417,8 +417,8 @@ masked, and attached files and images are shown by name only. Every conversation
 open is recorded, and the people in it may be told that it can be read.
 
 **Who can read** lists the access that has been given. Any owner or admin who sees it
-can choose **End access**. You can also end your own while you read. If a request or access covers one of your own
-conversations, it isn't shown to you.
+can choose **End access**. You can also end your own while you read. If a request or
+access covers one of your own conversations, it isn't shown to you.
 
 ## Use the classic workspace
 
