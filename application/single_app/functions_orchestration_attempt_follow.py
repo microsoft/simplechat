@@ -1394,14 +1394,17 @@ def _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
             error = exc
             if publish_try < _PUBLISH_HELD_TRIES:
                 time.sleep(_PREPARE_NEXT_PAUSE_SECONDS * publish_try)
-    log_event(
-        '[ORCHESTRATION_RUNS] A held answer was given as its turn\'s answer.' if error is None
-        else '[ORCHESTRATION_RUNS] A held answer could not be published.',
-        level=logging.INFO if error is None else logging.ERROR, extra={
-            **correlation, 'stage': 'gather_again', 'saved_status': (saved or {}).get('status'),
-            **(exception_log_fields(error) if error is not None else {}),
-        },
-    )
+    facts = {**correlation, 'stage': 'gather_again', 'saved_status': (saved or {}).get('status')}
+    if error is None:
+        log_event(
+            '[ORCHESTRATION_RUNS] A held answer was given as the answer of its turn.',
+            level=logging.INFO, extra=facts,
+        )
+    else:
+        log_event(
+            '[ORCHESTRATION_RUNS] A held answer could not be published.',
+            level=logging.ERROR, extra={**facts, **exception_log_fields(error)},
+        )
     if saved is None:
         return False
     if one_turn_enabled(settings):
