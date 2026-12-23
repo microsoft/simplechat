@@ -360,7 +360,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 ## Known limitations
 
 - Compare shows two layers at a time. It doesn't play through dates or measure what changed.
-- Compare is in the V2 interface only. The classic interface doesn't draw layers yet.
+- Compare is in the V2 interface only.
 
 - The drawer was tested with synthetic tiles. It hasn't been run against a live catalog or a deployed SimpleChat yet.
 - A map in an answer whose result isn't stored separately can't get a new token by itself. After 30 minutes its imagery
