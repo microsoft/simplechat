@@ -35,7 +35,8 @@ from functions_authentication import login_required, user_required, get_current_
 from functions_appinsights import log_event
 from functions_workspace_saves import cancel_save_request, read_workspace_saves, save_generated_file
 from functions_settings import get_max_file_size_mb, get_settings, enabled_required
-from functions_documents import build_document_download_response, get_document_blob_storage_info, get_document_record
+from functions_documents import build_document_download_response
+from functions_documents import get_document_blob_storage_info, get_document_record
 from functions_image_formats import (
     ImageFormatError,
     PREVIEW_VARIANTS,

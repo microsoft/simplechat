@@ -27268,7 +27268,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f86ccfbad9a1b393ebddd31ea29d71c58cebe4596a89020310f2e84f38411ffe"
+        "module_sha256": "5856ee4a2151c486f4b30ebd357e1930a3f074e2d36335350685f7a62a20e067"
       },
       "classification": "sdk-compatible",
       "contract": "Review 1.0.404: query rows are plain dictionaries, copied and read through their own fields.",
@@ -27289,7 +27289,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f86ccfbad9a1b393ebddd31ea29d71c58cebe4596a89020310f2e84f38411ffe"
+        "module_sha256": "5856ee4a2151c486f4b30ebd357e1930a3f074e2d36335350685f7a62a20e067"
       },
       "classification": "normalized-strict",
       "contract": "Review 1.0.404: the point read is normalized with normalize_cosmos_document before the owner is checked and the session is used; its ETag is kept for the conditional write.",
@@ -27310,7 +27310,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f86ccfbad9a1b393ebddd31ea29d71c58cebe4596a89020310f2e84f38411ffe"
+        "module_sha256": "5856ee4a2151c486f4b30ebd357e1930a3f074e2d36335350685f7a62a20e067"
       },
       "classification": "normalized-strict",
       "contract": "Review 1.0.404: the conditional replace answers with the stored session, normalized with normalize_cosmos_document so its new ETag guards the next write.",
@@ -27331,7 +27331,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f86ccfbad9a1b393ebddd31ea29d71c58cebe4596a89020310f2e84f38411ffe"
+        "module_sha256": "5856ee4a2151c486f4b30ebd357e1930a3f074e2d36335350685f7a62a20e067"
       },
       "classification": "sdk-compatible",
       "contract": "Review 1.0.404: query rows are plain dictionaries, copied before each is moved on under its own ETag.",
@@ -27352,7 +27352,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "f86ccfbad9a1b393ebddd31ea29d71c58cebe4596a89020310f2e84f38411ffe"
+        "module_sha256": "5856ee4a2151c486f4b30ebd357e1930a3f074e2d36335350685f7a62a20e067"
       },
       "classification": "response-unused",
       "contract": "Review 1.0.404: the created session is not read from the response; the browser is told from the record that was sent.",
@@ -35603,7 +35603,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "ade76615cba70d0892d6f1767c4b1bf086bb999f8bb2d17c7c9a7ff862774166"
+        "module_sha256": "50c0f2e4bee93b1aba4fe11b0db4b73703874a9d89ed81a1153ac7d21c08fbe0"
       },
       "classification": "sdk-compatible",
       "contract": "The SDK conversation owner check precedes file discovery. Partitioned file query rows remain plain dictionaries through approval/provenance checks and blob-field projection; the SDK conversation never enters strict JSON admission. Public discovery now uses the bootstrap-free owner-configured boundary; this storage function and SDK response consumption are unchanged, with representative owner-runtime evidence retained. Review renewed for 0.261.405: exact owner AST, referenced import bindings, and SDK point/query/batch operations are unchanged. Module-only Excel helper/caller additions do not change this response consumer; existing specific runtime/source evidence is retained. Re-reviewed 1.0.105: only this owner's broad exception handlers changed. They now log the unexpected error through log_route_exception and return a fixed message instead of the exception text. Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.343: the boundary's own AST is unchanged; the Visio preview reads its size limit through the shared helper, which changed only the module fingerprint. Re-review at 1.0.367: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.372: the boundary's own AST is unchanged; only its module's imports and other definitions changed.",

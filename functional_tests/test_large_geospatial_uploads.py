@@ -475,15 +475,29 @@ def test_a_file_that_cannot_be_queued_says_so_on_its_record(world, raster):
     assert world.updates[0]["status"] == "Error: Upload could not be queued."
 
 
+def test_storage_trouble_while_the_stored_file_is_checked_ends_the_upload(world, raster, monkeypatch):
+    session, digests = send(world, raster)
+
+    def fetch(*_args):
+        raise RuntimeError("storage client")
+
+    monkeypatch.setattr(ranges.BlobRangeOpener, "fetch", fetch)
+    response = complete(world, session, digests)
+    assert response.status_code == 503
+    assert stored(world, session)["state"] == "failed" and world.storage.committed == {}
+
+
 def test_cancelling_removes_the_blocks(world, raster):
     session, digests = send(world, raster)
-    assert world.client.delete(f"/api/uploads/sessions/{session['id']}").get_json()["session"]["state"] == "cancelled"
+    cancelled = world.client.delete(f"/api/uploads/sessions/{session['id']}")
+    assert cancelled.get_json()["session"]["state"] == "cancelled"
     assert world.storage.staged == {} and world.storage.committed == {}
     assert complete(world, session, digests).status_code == 410
     assert stored(world, session)["ttl"] == sessions.FINISHED_SESSION_TTL_SECONDS
     done, digests = send(world, raster)
     complete(world, done, digests)
-    assert world.client.delete(f"/api/uploads/sessions/{done['id']}").status_code == 409
+    refused = world.client.delete(f"/api/uploads/sessions/{done['id']}")
+    assert refused.status_code == 409
     assert len(world.storage.committed) == 1
 
 
@@ -502,7 +516,8 @@ def test_an_abandoned_upload_is_removed_and_a_busy_one_kept(world, raster):
 def test_a_removal_that_failed_is_tried_again(world, raster):
     session, _ = send(world, raster)
     world.storage.down = True
-    assert world.client.delete(f"/api/uploads/sessions/{session['id']}").status_code == 200
+    cancelled = world.client.delete(f"/api/uploads/sessions/{session['id']}")
+    assert cancelled.status_code == 200
     assert stored(world, session)["staged"] is True and "ttl" not in stored(world, session)
     world.storage.down = False
     assert sessions.clean_up_upload_sessions() == 1 and world.storage.staged == {}
@@ -544,9 +559,24 @@ def test_a_range_reader_is_a_file(tmp_path):
 def test_reading_stops_at_its_budget():
     _storage, blob = blob_of(bytes(5 * MB))
     source = ranges.BlobRangeOpener(blob, max_transfer_bytes=2 * MB)
-    with pytest.raises(ranges.BlobRangeBudgetError):
+    with pytest.raises(ranges.BlobRangeBudgetError), source.reading():
         source.open("label").read()
     assert source.fetched_bytes <= 2 * MB
+
+
+@pytest.mark.parametrize("trouble", [OSError("reset"), RuntimeError("storage client")])
+def test_storage_trouble_in_the_middle_of_a_read_is_reported_as_what_it_is(tmp_path, monkeypatch, trouble):
+    """An error raised inside the native library would come out as a SystemError, which nothing expects."""
+    _storage, blob = blob_of(raster_files.write_geotiff(tmp_path / "dem.tif").read_bytes())
+    source = ranges.BlobRangeOpener(blob)
+
+    def fetch(_offset, _length):
+        raise trouble
+
+    monkeypatch.setattr(source, "fetch", fetch)
+    with pytest.raises(OSError) as raised, source.reading():
+        geotiff.read_geotiff("dem.tif", opener=source)
+    assert raised.value is trouble or raised.value.__cause__ is trouble
 
 
 def test_a_stored_header_reads_the_same_as_a_local_one(tmp_path):
