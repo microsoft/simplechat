@@ -1,0 +1,35 @@
+# Development CodeQL Unused Names Fix
+
+**Issue:** CodeQL reported seven note-level alerts on the `Development` branch that are not on `Staging`: six `py/unused-import` and one `py/unused-local-variable`. They would appear on the next Development to Staging pull request, where the rule is zero open alerts.
+
+**Root cause:** Two application modules imported a name they no longer use. One functional test assigned a module to a local variable and never read it. Four browser tests imported a pytest fixture that is requested only by name, so nothing in the file referenced the imported name.
+
+**Fixed in version: 1.0.440**
+
+## Technical details
+
+### Files modified
+
+| File | Rule | Change |
+|---|---|---|
+| `application/single_app/functions_workflow_runner.py` | `py/unused-import` | Removed `WorkflowSuspended` from the `functions_workflow_execution` import. |
+| `application/single_app/functions_orchestration_workflow_context.py` | `py/unused-import` | Removed `WORKFLOW_WEB_TASK_KINDS` from the `functions_orchestration_registry` import. |
+| `functional_tests/test_orchestration_existing_workflow_answer.py` | `py/unused-local-variable` | Removed the unread `context` module import. The registry assertion beside it is unchanged. |
+| `ui_tests/test_m365_pending_action_cards.py` | `py/unused-import` | Kept `m365_browser`, which the imported `ui` fixture takes by name, and listed it in `IMPORTED_FIXTURES`. |
+| `ui_tests/test_content_screening_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
+| `ui_tests/test_admin_shared_ai_connections_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
+| `ui_tests/test_v2_group_document_collaboration.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
+| `functional_tests/cosmos_response_boundaries.json` | | New module digest and a review sentence for the 18 storage owners in the two application modules. Their bodies are unchanged. |
+| `application/single_app/config.py` | | Version. |
+
+### Code changes
+
+- No other module reads either removed name through the module that imported it. Both names are still defined and used where they belong.
+- `connect_options` is the fixture pytest-playwright's browser fixture takes by name, so the import has to stay. `IMPORTED_FIXTURES = (connect_options,)` is the form other browser tests already use to reference such a fixture.
+- No behavior changes.
+
+## Validation
+
+- The five changed test files were run one process per file.
+- The repository-wide checks were run: names before assignment, fixed `log_event` messages, import layering, the known-failures list, and the Cosmos document boundary inventory.
+- Before: seven alerts open on `Development` and not on `Staging`. After: CodeQL on the pull request reports none of them.

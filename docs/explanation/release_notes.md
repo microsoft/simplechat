@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.440)**
+
+#### Bug Fixes
+
+*   **Seven CodeQL Notes On Development Are Cleared**
+    *   Two application modules no longer import a name they do not use, and one functional test no longer assigns a variable it never reads.
+    *   Four browser tests keep the pytest fixture they import and now reference it in `IMPORTED_FIXTURES`, the form other browser tests use.
+    *   No behavior changes.
+    *   (Ref: `functions_workflow_runner.py`, `functions_orchestration_workflow_context.py`, `test_orchestration_existing_workflow_answer.py`, `ui_tests/`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
 ### **(v1.0.407)**
 
 #### New Features
