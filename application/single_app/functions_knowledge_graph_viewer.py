@@ -18,7 +18,7 @@ and drops the rest. Everything that shows an element to a person goes through it
 
 VIEWER_FIELDS = ('viewer_text', 'viewer_links')
 # How the build tracks merges. They name other spellings, whoever they came from.
-BUILD_ATTRIBUTES = ('merged_from', 'merge_pending')
+BUILD_ATTRIBUTES = ('merged_from', 'merged_by_alias', 'merge_pending')
 
 
 def separate_source_ids(element):
@@ -41,7 +41,8 @@ def compose_for_viewer(element, can_open):
         return shown
     if entries:
         aliases = {alias for entry in entries for alias in entry.get('aliases') or []}
-        shown['aliases'] = sorted(aliases.union(element.get('aliases') or []) - {element.get('name')})
+        known = list(element.get('aliases') or [])
+        shown['aliases'] = [*known, *sorted(aliases - {element.get('name'), *known})]
     shown['degree'] = (element.get('degree') or 0) + sum(
         link['count'] for link in element.get('viewer_links') or [] if any(map(can_open, link['source_ids']))
     )

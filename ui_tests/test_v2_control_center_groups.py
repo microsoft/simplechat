@@ -23,6 +23,7 @@ from playwright.sync_api import expect
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
+from fixtures.control_center_graph import GRAPH_SIZE, expect_graph_overview, graph_overview
 from playwright_connection import connect_options
 from test_v2_control_center_users import ORIGIN, UsersFixture
 
@@ -35,7 +36,7 @@ def group_row():
     return {
         "id": GROUP_ID, "name": GROUP_NAME, "description": "Research documents",
         "owner": {"id": "owner-1", "display_name": "Olive Owner", "email": "owner@example.test"},
-        "status": "active", "members": 2, "documents": 3, "tokens": 120,
+        "status": "active", "members": 2, "documents": 3, "knowledge_graph_size": GRAPH_SIZE, "tokens": 120,
         "created_at": "2026-09-01T00:00:00Z", "last_activity": "2026-10-06T00:00:00Z",
         "metrics_calculated_at": None,
     }
@@ -74,6 +75,7 @@ class GroupsFixture(UsersFixture):
                 "group": self.group, "members": self.members, "status_history": self.status_history,
                 "retention": {**self.retention, "enabled": True, "can_edit": self.member_manager},
                 "permissions": {"can_edit_members": self.member_manager, "current_role": "Admin" if self.member_manager else None},
+                "knowledge_graph": graph_overview(),
                 "documents_summary": {"count": 3, "cached_metrics": {"total_documents": 3}, "metrics_calculated_at": None},
                 "tokens": 120, "metrics_calculated_at": "2026-10-07T00:00:00Z",
                 "activity": [{"id": "activity-1", "timestamp": "2026-10-06T00:00:00Z",
@@ -206,6 +208,7 @@ def test_detail_tabs_status_history_raw_json_and_approval(groups_ui, mobile):
     groups_ui.open(query="?id=group-1", mobile=mobile)
     page = groups_ui.page
     expect(page.get_by_role("dialog", name=GROUP_NAME)).to_be_visible()
+    expect_graph_overview(page)
     expect(page.locator("img[src=x]")).to_have_count(0)
     page.get_by_role("tab", name="Status", exact=True).click()
     page.get_by_label("Group status", exact=True).select_option("locked")

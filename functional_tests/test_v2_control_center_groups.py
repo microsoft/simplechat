@@ -27,6 +27,7 @@ from flask import Blueprint, Flask, Response
 
 from test_support.control_center_group_harness import control_center_group_environment
 from test_support.cosmos_query_guard import assert_cosmos_query_supported
+from test_support.knowledge_graph_metrics_stub import knowledge_graph_metrics_stubs
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -116,6 +117,7 @@ def group_routes():
             approvals.append(kwargs)
             return {"id": f"approval-{len(approvals)}"}
         ns.update({
+            **knowledge_graph_metrics_stubs(),
             "bp": blueprint, "Response": Response, "StringIO": StringIO, "time": time,
             "csv": __import__("csv"), "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
             "cosmos_groups_container": groups, "cosmos_group_documents_container": documents,
@@ -291,6 +293,7 @@ def test_detail_shape_is_allowlisted_and_fresh_membership_has_roles(routes):
     assert response.status_code == 200
     assert {member["role"] for member in data["members"]} == {"Owner", "Admin", "DocumentManager", "User"}
     assert data["documents_summary"]["count"] == 2 and data["tokens"] == 120
+    assert data["knowledge_graph"]["total_size"] == 4096
     assert data["activity"][0]["id"] == "event-1"
     assert data["status_history"] == []
     assert not data["permissions"]["can_edit_members"]

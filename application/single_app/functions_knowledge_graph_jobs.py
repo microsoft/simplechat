@@ -7,6 +7,7 @@ loop can move to a separate worker app as it is.
 
 - A ``backfill_scope`` job queues every document a workspace already has.
 - An ``extract_source`` job has the model read one document, unless this exact content was read before.
+   An XML schema is read from its document record instead, without the model.
 - A ``scan_sources`` job compares a workspace's conversations, memories, generated files, prompts
   and agents with what was read before, on a schedule, and queues the changed ones.
 - A ``build_version`` job merges what was read into a new version and publishes it. It waits
@@ -80,6 +81,8 @@ from functions_knowledge_graph_queue import (
     get_document_container,
     get_document_scope,
     is_graph_document_type,
+    is_graph_tabular_type,
+    mark_document_not_held,
     queue_document_extraction,
     queue_graph_build,
     queue_source_scan,
@@ -90,6 +93,13 @@ from functions_knowledge_graph_settings import (
     get_knowledge_graph_extraction_model_selection,
     is_knowledge_graph_allowed_for_scope,
     is_knowledge_graph_enabled_for_scope,
+)
+from functions_knowledge_graph_sources import (
+    REASON_NO_STORED_FILE,
+    build_schema_extraction,
+    describe_missing_content,
+    is_schema_file,
+    schema_revision,
 )
 from functions_knowledge_graph_store import (
     JOB_BACKFILL_SCOPE,
@@ -138,6 +148,11 @@ from functions_knowledge_graph_store import (
     save_reconciled_settings_fingerprint,
     set_build_progress,
     write_graph_elements,
+)
+from functions_knowledge_graph_tabular_jobs import (
+    get_tabular_source_revision,
+    is_tabular_without_file,
+    read_tabular_document,
 )
 from functions_settings import get_settings
 from functions_simplechat_operations import (
@@ -207,6 +222,8 @@ RECONCILED_SETTINGS = (
     "knowledge_graph_require_user_assignment", "knowledge_graph_allowed_user_ids",
     "knowledge_graph_extraction_model", "knowledge_graph_extraction_model_selection",
     "enable_multi_model_endpoints", *KNOWLEDGE_GRAPH_SOURCE_SETTINGS,
+    "knowledge_graph_tabular_max_values_per_column", "knowledge_graph_tabular_max_entities_per_file",
+    "knowledge_graph_tabular_max_pairs_per_relationship", "knowledge_graph_tabular_max_tables_per_file",
 )
 
 # Two documents of a new workspace must not both propose its types. The store settles it
@@ -292,7 +309,10 @@ def _list_own_documents(scope):
 
 def _belongs_in_graph(document):
     """Whether a current document is of a kind, and in a state, that the graph holds."""
-    return is_graph_document_type(document.get("file_name")) and not group_document_approval_pending(document)
+    return (
+        is_graph_document_type(document.get("file_name")) and not is_tabular_without_file(document)
+        and not group_document_approval_pending(document)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -308,8 +328,11 @@ def _source_revision(text_units):
     return digest.hexdigest()
 
 
-def _load_text_units(scope, document_id):
-    return load_document_text_units(document_id, scope_type=scope.type, scope_id=scope.id, user_id=scope.user_id)
+def _load_text_units(scope, document):
+    return load_document_text_units(
+        document["id"], scope_type=scope.type, scope_id=scope.id, user_id=scope.user_id,
+        file_name=document.get("file_name"),
+    )
 
 
 def _log_tokens(scope, step, usage, selection, **context):
@@ -323,20 +346,21 @@ def _log_tokens(scope, step, usage, selection, **context):
         )
 
 
-def _ontology_samples(scope, first_document_id, first_units, lease):
+def _ontology_samples(scope, first_document, first_units, lease):
     """Text from the start, middle and end of a dozen documents, the one at hand first.
 
     ``first_units`` is None for a source whose text not every viewer of the graph may see.
     """
     others = [
-        document["id"] for document in select_current_documents(_list_own_documents(scope))
-        if document["id"] != first_document_id and _belongs_in_graph(document)
+        document for document in select_current_documents(_list_own_documents(scope))
+        if document["id"] != first_document["id"] and _belongs_in_graph(document)
+        and not is_schema_file(document.get("file_name"))
         and is_document_processing_complete(document.get("status"))
     ][:ONTOLOGY_SAMPLE_DOCUMENTS - 1]
     samples = []
-    for document_id in ([first_document_id] if first_units is not None else []) + others:
+    for document in ([first_document] if first_units is not None else []) + others:
         try:
-            units = first_units if document_id == first_document_id else _load_text_units(scope, document_id)
+            units = first_units if document is first_document else _load_text_units(scope, document)
         except Exception as error:
             # The document's own job records why it cannot be read.
             log_event(
@@ -354,7 +378,7 @@ def _ontology_samples(scope, first_document_id, first_units, lease):
     return samples
 
 
-def _get_or_propose_ontology(scope, document_id, text_units, selection, settings, lease):
+def _get_or_propose_ontology(scope, document, text_units, selection, settings, lease):
     ontology = get_ontology(scope.key)
     if ontology is not None:
         return ontology
@@ -362,7 +386,7 @@ def _get_or_propose_ontology(scope, document_id, text_units, selection, settings
         ontology = get_ontology(scope.key)
         if ontology is not None:
             return ontology
-        samples = _ontology_samples(scope, document_id, text_units, lease)
+        samples = _ontology_samples(scope, document, text_units, lease)
         if not samples and text_units is None:
             return create_proposed_ontology(scope.key, {**GENERAL_ONTOLOGY, "origin": "proposed"})
         proposal = propose_ontology_detailed(
@@ -409,43 +433,73 @@ def _read_all_groups(text_units, ontology, lease, usage, **model_arguments):
 
 
 def _extract_with_model(
-    job, scope, settings, lease, source_id, text_units, source_type=SOURCE_DOCUMENT, per_viewer=False,
+    job, scope, settings, lease, document, text_units, source_type=SOURCE_DOCUMENT, per_viewer=False,
 ):
     """Have the model read a source, unless it read this exact content before. Returns the revision.
 
+    ``document`` is a document's record, or ``{"id": source_id}`` for any other source.
     ``per_viewer`` is for a source that only some viewers of the graph can open.
     """
+    source_id = document["id"]
     selection = get_knowledge_graph_extraction_model_selection(settings)
     ontology = _get_or_propose_ontology(
-        scope, source_id, None if per_viewer else text_units, selection, settings, lease,
+        scope, document, None if per_viewer else text_units, selection, settings, lease,
     )
-    revision = _source_revision(text_units)
+    tabular = is_graph_tabular_type(document.get("file_name"))
+    revision = (
+        get_tabular_source_revision(document, text_units, settings) if tabular else _source_revision(text_units)
+    )
     cached = get_extraction(source_id, revision)
     if cached is None or cached["ontology_revision"] != ontology["revision"]:
-        named = _named_in_activity(source_type, source_id, per_viewer)
-        usage = Counter(empty_token_usage())
+        usage, tables = Counter(empty_token_usage()), []
+        model_arguments = {
+            "model_selection": selection, "settings": settings, "identity_context": {"user_id": scope.user_id},
+        }
         try:
-            entities, relationships = _read_all_groups(
-                text_units, ontology, lease, usage, model_selection=selection, settings=settings,
-                identity_context={"user_id": scope.user_id},
-            )
+            if tabular:
+                read = read_tabular_document(document, text_units, ontology, lease, usage, **model_arguments)
+                entities, relationships, tables = read["entities"], read["relationships"], read["tables"]
+            else:
+                entities, relationships = _read_all_groups(text_units, ontology, lease, usage, **model_arguments)
         finally:
-            _log_tokens(scope, "extract", usage, selection, **named)
-        renew_graph_job(job, JOB_LEASE_SECONDS)
-        save_extraction_parts(source_type, source_id, revision, scope.key, [{
-            "extraction_model": selection["model_id"], "ontology_revision": ontology["revision"],
-            "entities": entities, "relationships": relationships, "token_usage": dict(usage),
-        }])
-        delete_source_extractions(source_id, keep_revision=revision)
-        log_knowledge_graph_activity(
-            "knowledge_graph_extraction", scope.user_id, scope.type, scope.id, "succeeded", {
-                **named, "model": selection["model_id"], "token_usage": dict(usage),
-                **({} if per_viewer else {
-                    "entity_count": len(entities), "relationship_count": len(relationships),
-                }),
-            },
+            _log_tokens(
+                scope, "extract", usage, selection, **_named_in_activity(source_type, source_id, per_viewer),
+            )
+        _save_extraction(
+            job, scope, source_id, revision, entities, relationships, tables=tables, source_type=source_type,
+            model=selection["model_id"], ontology_revision=ontology["revision"], usage=dict(usage),
+            per_viewer=per_viewer,
         )
     return revision
+
+
+def _extract_schema(job, scope, document, extraction):
+    """Store what an XML schema declares, unless it is stored. No model call. Returns the revision."""
+    revision = schema_revision(extraction)
+    if get_extraction(document["id"], revision) is None:
+        _save_extraction(
+            job, scope, document["id"], revision, extraction["entities"], extraction["relationships"],
+            model=None, ontology_revision=None, usage=empty_token_usage(),
+        )
+    return revision
+
+
+def _save_extraction(job, scope, source_id, revision, entities, relationships, *, model, ontology_revision, usage,
+                     tables=(), source_type=SOURCE_DOCUMENT, per_viewer=False):
+    renew_graph_job(job, JOB_LEASE_SECONDS)
+    save_extraction_parts(source_type, source_id, revision, scope.key, [{
+        "extraction_model": model, "ontology_revision": ontology_revision,
+        "entities": entities, "relationships": relationships, "tables": list(tables), "token_usage": usage,
+    }])
+    delete_source_extractions(source_id, keep_revision=revision)
+    log_knowledge_graph_activity(
+        "knowledge_graph_extraction", scope.user_id, scope.type, scope.id, "succeeded", {
+            **_named_in_activity(source_type, source_id, per_viewer), "model": model, "token_usage": usage,
+            **({} if per_viewer else {
+                "entity_count": len(entities), "relationship_count": len(relationships),
+            }),
+        },
+    )
 
 
 def _run_extract_source(job, scope, settings, lease):
@@ -460,23 +514,34 @@ def _run_extract_source(job, scope, settings, lease):
         return None
     scope.user_id = scope.user_id or document.get("user_id")
 
-    text_units = []
+    text_units, schema = [], None
+    reason = REASON_NO_STORED_FILE if is_tabular_without_file(document) else None
+    is_schema = is_schema_file(document.get("file_name"))
     if (
         get_document_scope(document) == (scope.type, scope.id)
         and document.get("is_current_version") is not False and _belongs_in_graph(document)
         and is_document_processing_complete(document.get("status"))
     ):
         set_document_graph_status(scope.type, document_id, GRAPH_STATUS_EXTRACTING)
-        text_units = _load_text_units(scope, document_id)
+        text_units = _load_text_units(scope, document)
         if not text_units and document.get("num_chunks"):
             # AI Search has not shown the new chunks yet. Retried like any other failure.
             raise KnowledgeGraphExtractionError(CODE_NO_TEXT)
-    if not text_units:
-        set_document_graph_status(scope.type, document_id, GRAPH_STATUS_NOT_INCLUDED, graph_version=None)
+        if is_schema and text_units:
+            schema = build_schema_extraction(document, text_units)
+        if not (schema if is_schema else text_units):
+            reason = describe_missing_content(document.get("file_name"))
+    if not (schema if is_schema else text_units):
+        set_document_graph_status(
+            scope.type, document_id, GRAPH_STATUS_NOT_INCLUDED, reason=reason, graph_version=None,
+        )
         queue_graph_build(scope.key, job.get("requested_by"))
         return {"outcome": OUTCOME_NOT_INCLUDED, "source_revision": None}
 
-    revision = _extract_with_model(job, scope, settings, lease, document_id, text_units)
+    if is_schema:
+        revision = _extract_schema(job, scope, document, schema)
+    else:
+        revision = _extract_with_model(job, scope, settings, lease, document, text_units)
     set_document_graph_status(scope.type, document_id, GRAPH_STATUS_EXTRACTED)
     queue_graph_build(scope.key, job.get("requested_by"))
     return {"outcome": OUTCOME_EXTRACTED, "source_revision": revision}
@@ -584,7 +649,7 @@ def _run_extract_content(job, scope, settings, lease):
         results.update(
             outcome=OUTCOME_EXTRACTED,
             source_revision=_extract_with_model(
-                job, scope, settings, lease, source_id, text_units, source_type=source.source_type,
+                job, scope, settings, lease, {"id": source_id}, text_units, source_type=source.source_type,
                 per_viewer=source.per_viewer,
             ),
         )
@@ -652,7 +717,9 @@ def _run_backfill_scope(job, scope, _settings, lease):
     """Queue the workspace's documents. Those read before cost no model call."""
     for document in select_current_documents(_list_own_documents(scope)):
         if not is_graph_document_type(document.get("file_name")):
-            set_document_graph_status(scope.type, document["id"], GRAPH_STATUS_NOT_INCLUDED)
+            mark_document_not_held(scope.type, document["id"])
+        elif is_tabular_without_file(document):
+            mark_document_not_held(scope.type, document["id"], REASON_NO_STORED_FILE)
         elif _belongs_in_graph(document) and is_document_processing_complete(document.get("status")):
             queue_document_extraction(
                 scope.type, scope.id, document["id"], requested_by=job.get("requested_by") or document.get("user_id"),
@@ -868,6 +935,7 @@ def _run_build_version(job, scope, settings, lease):
             draft.workspace_name = _workspace_name(scope)
         files = get_knowledge_graph_files(settings)
         draft.carry_forward(list_entity_nodes(published_key))
+        draft.merge_aliases()
         keys = draft.ordered_keys()
         profile, vectors = _embed_entities(
             scope, [draft.embedding_text(key) for key in keys], files, lease,

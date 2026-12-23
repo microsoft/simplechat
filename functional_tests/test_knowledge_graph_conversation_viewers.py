@@ -2,8 +2,8 @@
 # test_knowledge_graph_conversation_viewers.py
 """
 Functional test for what each member sees of a group's conversations in its knowledge graph.
-Version: 1.0.403
-Implemented in: 1.0.403
+Version: 1.0.416
+Implemented in: 1.0.416
 
 This test ensures that a group's graph can hold conversations only some members may open without
 telling the others anything about them: not by an element, a link, a name, a description, a count,
@@ -33,6 +33,7 @@ import functions_knowledge_graph_retrieval as retrieval
 import functions_knowledge_graph_source_items as items
 import functions_knowledge_graph_store as store
 import route_backend_knowledge_graph as routes
+from test_knowledge_graph_tabular_build import INVOICES, VENDORS, add_spreadsheets
 from test_support.knowledge_graph_world import GROUP, SCOPE, World
 
 INSIDER, OUTSIDER, OWNER = "insider", "outsider", "user-1"
@@ -313,6 +314,71 @@ def test_another_name_joins_a_shared_entity_only_for_those_who_know_it(world):
         assert "Zephyr" not in everything(world, OUTSIDER)
         world.upload("d2", "Ada | Person | Engineer")
         world.run()
+
+
+@pytest.fixture
+def supplies(world, monkeypatch):
+    """Two spreadsheets, a letter, and a conversation that names what the spreadsheets give as other names."""
+    add_spreadsheets(world, monkeypatch)
+    world.upload_table("vendors", VENDORS)
+    # Without its last row, only the conversation uses the name that two vendors share.
+    world.upload_table("invoices", INVOICES.replace("4,Cedar Services,7\n", ""))
+    world.upload("letter", "Juniper Systems LLC | Company | Our supplier")
+    world.converse_in_group(
+        "deal", "Hello",
+        "Cedar Services | Company | Secret supplier\nN7-VB | Company | Secret code name\n"
+        "Cedar Ledger Supply LLC | Company | Secret target",
+        visibility_mode="invited_members", title="Merger talks",
+    )
+    world.invite("deal", INSIDER)
+    world.scan()
+    return world
+
+
+def test_spreadsheets_and_a_conversation_meet_without_telling_an_outsider(supplies):
+    """An outsider's graph is, to the last attribute, the one of a workspace that never held the conversation."""
+    def answers():
+        pages = [get(supplies, f"{name}?page_size=200", OUTSIDER) for name in ("nodes", "edges")]
+        return pages, [get(supplies, f"nodes/{node['id']}", OUTSIDER) for node in pages[0]["items"]]
+
+    held, told = answers(), everything(supplies, OUTSIDER)
+    assert "vendors.csv" in told and "row_count" in told, "What spreadsheets give is there."
+    assert [word for word in HIDDEN_WORDS if word in told] == []
+    unclear = supplies.graph()[0]["Cedar Services"]
+    assert unclear["id"] not in told, "Not even as the id of a possible match."
+    del supplies.records["collaboration_conversations"].items["deal"]
+    supplies.scan()
+    assert "Cedar Services" not in supplies.graph()[0]
+    assert answers() == held
+
+
+def test_someone_in_the_conversation_sees_it_join_the_spreadsheets(supplies):
+    found = {item["name"]: item for item in get(supplies, "nodes?page_size=200", INSIDER)["items"]}
+    juniper, cedar, unclear = (
+        found[name] for name in ("Juniper Systems LLC", "Cedar Ledger Supply LLC", "Cedar Services")
+    )
+    assert "N7-VB" not in found and "N7-VB" in juniper["aliases"], "The identifier joins it to the vendor."
+    assert juniper["description"].splitlines() == ["Our supplier", "Secret code name"]
+    assert cedar["description"] == "Secret target"
+    assert set(unclear["attributes"]["possible_same_as"]) == {juniper["id"], cedar["id"]}
+    assert not {"merged_from", "merged_by_alias"} & set(juniper["attributes"])
+    places = [ref["locator"]["file_name"] for ref in juniper["source_refs"] if ref.get("locator")]
+    assert set(places) == {"vendors.csv", "invoices.csv"}
+
+
+def test_a_conversation_does_not_have_the_model_asked_about_a_name_from_a_spreadsheet(world, monkeypatch):
+    """The answer could join two names for everyone, so only a text everyone has brings the question."""
+    add_spreadsheets(world, monkeypatch)
+    world.upload_table("vendors", VENDORS)
+    vendors = {"Juniper Systems LLC", "Cedar Ledger Supply LLC"}
+    world.model.same.add(frozenset(vendors))
+    world.converse_in_group("deal", "Hello", "Juniper Systems LLC | Company | Secret", visibility_mode="invited_members")
+    world.invite("deal", INSIDER)
+    world.scan()
+    assert world.model.count("knowledge_graph_merges") == 0
+    assert vendors <= names(world, OUTSIDER)
+    juniper = next(item for item in get(world, "nodes", INSIDER)["items"] if item["name"] == "Juniper Systems LLC")
+    assert juniper["description"] == "Secret", "The conversation did join it."
 
 
 def test_the_weight_of_a_relationship_is_that_of_the_callers_sources():

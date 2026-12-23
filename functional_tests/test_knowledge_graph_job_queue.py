@@ -49,10 +49,11 @@ def test_a_finished_document_is_queued_once(world):
     assert len(world.versions.items) == 1
 
 
-@pytest.mark.parametrize("file_name", ["a.xlsx", "a.csv", "a.png", "a.mp3", "a.mp4", "a.xsd", "a.newtype", "noextension"])
+@pytest.mark.parametrize("file_name", ["a.newtype", "noextension"])
 def test_other_file_types_are_not_included(world, file_name):
     world.upload("d1", "text", file_name=file_name)
     assert world.document("d1")["graph_status"] == "not_included"
+    assert world.document("d1")["graph_reason"] == "The knowledge graph does not read this type of file."
     assert world.job(EXTRACT, "d1") is None
     assert world.job(BUILD)["status"] == "queued", "The file may replace a revision that is in the graph."
 

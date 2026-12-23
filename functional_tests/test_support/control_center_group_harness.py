@@ -41,6 +41,7 @@ from flask import Blueprint, Flask, jsonify, request, session
 from test_file_sync_concurrent_write_safety import FakeContainer
 from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.group_directory_harness import group_directory_environment
+from test_support.knowledge_graph_metrics_stub import knowledge_graph_metrics_stubs
 
 
 SOURCE = "route_backend_control_center.py"
@@ -142,6 +143,7 @@ def control_center_group_environment():
 
         blueprint = Blueprint("backend_control_center_groups", __name__)
         namespace = {
+            **knowledge_graph_metrics_stubs(),
             "bp": blueprint,
             "swagger_route": lambda **kwargs: (lambda function: function),
             "get_auth_security": lambda: [{"sessionAuth": []}],

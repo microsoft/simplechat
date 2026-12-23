@@ -2,8 +2,8 @@
 # test_knowledge_graph_source_controls.py
 """
 Functional test for choosing what a knowledge graph includes.
-Version: 1.0.398
-Implemented in: 1.0.398
+Version: 1.0.415
+Implemented in: 1.0.415
 
 This test ensures that the three levels of control work: an administrator allows a kind of source
 for a kind of workspace, an owner or user switches a kind off, and a person removes a single

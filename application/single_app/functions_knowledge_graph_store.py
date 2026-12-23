@@ -74,6 +74,12 @@ EDGE_KIND_CONDITIONS = {
 VERSION_BUILDING = 'building'
 VERSION_PUBLISHED = 'published'
 VERSION_SUPERSEDED = 'superseded'
+# What a workspace's graph is doing, for people who run the installation.
+WORKSPACE_BUILDING = 'building'
+WORKSPACE_QUEUED = 'queued'
+WORKSPACE_FAILED = 'failed'
+WORKSPACE_READY = 'ready'
+WORKSPACE_NOT_BUILT = 'not_built'
 ONTOLOGY_ORIGINS = frozenset({'proposed', 'edited'})
 
 RETAINED_VERSIONS_SETTING = 'knowledge_graph_retained_versions'
@@ -94,7 +100,8 @@ MAX_WRITE_ATTEMPTS = 8
 
 GRAPH_SEARCH_CLIENT = 'search_client_graph'
 GRAPH_SEARCH_SELECT = ['node_id', 'name', 'entity_type', 'description']
-EXTRACTION_LISTS = ('entities', 'relationships')
+# ``tables`` is only filled for a tabular file.
+EXTRACTION_LISTS = ('entities', 'relationships', 'tables')
 TOKEN_FIELDS = ('prompt_tokens', 'completion_tokens')
 
 
@@ -287,18 +294,20 @@ def get_published_graph_key(scope_key):
 
 
 def _split_extraction_part(base, part):
-    """Split one part's entities and relationships so that each stored item fits in Cosmos."""
-    empty = {**base, 'entities': [], 'relationships': []}
+    """Split one part's lists so that each stored item fits in Cosmos."""
+    def new_piece():
+        return {**base, **{field: [] for field in EXTRACTION_LISTS}}
+
     # Digits of part and part_count are the only fields that change size later.
-    empty_bytes = _wire_bytes(empty) + 32
-    split, used = [{**empty, 'entities': [], 'relationships': []}], empty_bytes
+    empty_bytes = _wire_bytes(new_piece()) + 32
+    split, used = [new_piece()], empty_bytes
     for field in EXTRACTION_LISTS:
         for entry in part.get(field) or []:
             size = _wire_bytes(entry) + 1
             if empty_bytes + size > MAX_ITEM_BYTES:
                 raise KnowledgeGraphItemTooLargeError('One extracted entry is too large to store.')
             if used + size > MAX_ITEM_BYTES:
-                split.append({**empty, 'entities': [], 'relationships': []})
+                split.append(new_piece())
                 used = empty_bytes
             split[-1][field].append(entry)
             used += size
@@ -309,7 +318,7 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
     """Store the model output of one source revision, replacing an earlier save of it.
 
     ``parts`` holds one or more ``{extraction_model, ontology_revision, entities,
-    relationships, token_usage}``. A part over the Cosmos item limit is split further.
+    relationships, tables, token_usage}``. A part over the Cosmos item limit is split further.
     Returns the number of items stored.
     """
     if source_type not in SOURCE_TYPES:
@@ -348,6 +357,8 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
         item.update({
             'id': f'{source_id}:{source_revision}:{index}', 'part': index, 'part_count': len(items),
         })
+        # Lets storage be summed by a query. Set last, so it is the size of everything else.
+        item['size_bytes'] = _stored_bytes(item)
     _run_batches(
         cosmos_graph_extractions_container, source_id,
         ((('upsert', (item,)), _wire_bytes(item)) for item in items),
@@ -383,9 +394,10 @@ def get_extraction(source_id, source_revision):
     ):
         return None
 
-    extraction = {key: value for key, value in first.items() if key not in ('id', 'part', 'save_id')}
+    extraction = {key: value for key, value in first.items() if key not in ('id', 'part', 'save_id', 'size_bytes')}
     for field in EXTRACTION_LISTS:
-        extraction[field] = [entry for part in parts for entry in part[field]]
+        # An extraction saved before a list was added to the contract does not have it.
+        extraction[field] = [entry for part in parts for entry in part.get(field) or []]
     extraction['token_usage'] = {
         field: sum(part['token_usage'][field] for part in parts) for field in TOKEN_FIELDS
     }
@@ -840,6 +852,93 @@ def measure_graph_size_bytes(scope_key):
     """Measure the stored elements of the workspace's published version, in bytes."""
     graph_key = get_published_graph_key(scope_key)
     return _measure_graph(graph_key)[0]['size_bytes'] if graph_key else 0
+
+
+def _summarize_workspace(records, sources_waiting):
+    """Return the published version, the running build and one status from a workspace's records.
+
+    ``sources_waiting`` says whether documents are still to be read; ``records`` may leave out
+    the jobs that read them.
+    """
+    state = next((item for item in records if item['item_type'] == 'workspace_state'), {})
+    published = state.get('published_version')
+    versions = {item['version']: item for item in records if item['item_type'] == 'version'}
+    # A workspace has one build job, so its status is that of the last build.
+    last_build = next((
+        item['status'] for item in records
+        if item['item_type'] == 'job' and item['job_type'] == JOB_BUILD_VERSION
+    ), None)
+    build_unfinished = last_build in (JOB_QUEUED, JOB_RUNNING)
+    # A worker that stopped for good leaves building_version behind, so its job decides.
+    building = bool(state.get('building_version')) and build_unfinished
+    if building:
+        status = WORKSPACE_BUILDING
+    elif build_unfinished or sources_waiting:
+        status = WORKSPACE_QUEUED
+    elif last_build == JOB_FAILED:
+        status = WORKSPACE_FAILED
+    else:
+        status = WORKSPACE_READY if published else WORKSPACE_NOT_BUILT
+    return {
+        'status': status,
+        'published_version': published,
+        'published_at': versions.get(published, {}).get('published_at'),
+        'building_version': state.get('building_version') if building else None,
+        'build': state.get('build') if building else None,
+    }
+
+
+def get_workspace_graph_summary(scope_key):
+    """Return ``{status, published_version, published_at, building_version, build}`` of a workspace."""
+    return _summarize_workspace(list(_query(
+        cosmos_graph_versions_container, _require_scope_key(scope_key),
+        'SELECT c.item_type, c.version, c.published_at, c.published_version, c.building_version, c.build, '
+        "c.job_type, c.status FROM c WHERE (c.item_type != 'job' OR c.job_type = @build_job)",
+        (('@build_job', JOB_BUILD_VERSION),),
+    )), has_unfinished_source_jobs(scope_key))
+
+
+def measure_workspace_graph_storage(scope_key):
+    """Measure everything Cosmos DB holds for a workspace's graph, with its summary.
+
+    Returns ``cosmos_bytes``, ``indexed_entity_count`` (over the versions in the search index)
+    and ``summary``. A published version cannot change its elements, so the size recorded when
+    it was published is used; a version that is being built is read. A workspace that never had
+    a graph costs one query.
+    """
+    records = [_clean(item) for item in _query(
+        cosmos_graph_versions_container, _require_scope_key(scope_key), 'SELECT * FROM c',
+    )]
+    measured = {
+        'cosmos_bytes': sum(_stored_bytes(record) for record in records),
+        'indexed_entity_count': 0,
+        'summary': _summarize_workspace(records, any(
+            record['item_type'] == 'job' and record['job_type'] in SOURCE_JOB_TYPES
+            and record['status'] in (JOB_QUEUED, JOB_RUNNING)
+            for record in records
+        )),
+    }
+    if not records:
+        return measured
+    for record in records:
+        if record['item_type'] != 'version':
+            continue
+        if record['status'] in (VERSION_PUBLISHED, VERSION_SUPERSEDED):
+            measured['cosmos_bytes'] += record['size_bytes']
+        else:
+            measured['cosmos_bytes'] += _measure_graph(record['id'])[0]['size_bytes']
+        if record.get('entity_index_ready') is True:
+            measured['indexed_entity_count'] += next(iter(_query(
+                cosmos_graph_elements_container, record['id'],
+                "SELECT VALUE COUNT(1) FROM c WHERE c.item_type = 'node' AND c.node_kind = 'entity'",
+            )), 0)
+    # Extractions are partitioned by source, so a workspace's are found across partitions.
+    measured['cosmos_bytes'] += next(iter(cosmos_graph_extractions_container.query_items(
+        query='SELECT VALUE SUM(c.size_bytes) FROM c WHERE c.scope_key = @scope_key AND IS_NUMBER(c.size_bytes)',
+        parameters=[{'name': '@scope_key', 'value': scope_key}],
+        enable_cross_partition_query=True,
+    )), 0) or 0
+    return measured
 
 
 def _retained_versions():

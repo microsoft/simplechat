@@ -25,7 +25,7 @@ export interface ActivityTrends {
     conversations?: { creates?: DayCount[]; deletes?: DayCount[] };
     documents?: { uploads?: DayCount[]; deletes?: DayCount[] };
     tokens?: DayCount[];
-    storage?: { ai_search_size?: number; storage_account_size?: number };
+    storage?: { ai_search_size?: number; storage_account_size?: number; knowledge_graph_size?: number };
     /** Every day in the window, including the ones with nothing on them. */
     dateRange?: string[];
     /** The window the server actually resolved, which may not be the one asked for. */
@@ -50,6 +50,7 @@ export interface UserMetrics {
         total_documents?: number;
         ai_search_size?: number;
         storage_account_size?: number;
+        knowledge_graph_size?: number;
     };
 }
 
@@ -389,6 +390,7 @@ export function buildActivityCsv({
                     metrics.document_metrics.storage_account_size || 0,
                 ]),
             );
+            rows.push(csvRow(['Knowledge Graph Size (bytes)', metrics.document_metrics.knowledge_graph_size || 0]));
         }
         if (metrics.calculated_at) {
             rows.push(csvRow(['Metrics Calculated At', metrics.calculated_at]));

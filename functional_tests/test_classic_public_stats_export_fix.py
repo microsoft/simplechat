@@ -56,7 +56,7 @@ STATS_RESPONSE = {
     "window": {"label": "Last 30 Days"},
     "documentActivity": {"labels": ["9/20", "9/21"], "uploads": [2, 1], "deletes": [0, 1]},
     "tokenUsage": {"labels": ["9/20", "9/21"], "data": [1200, 3000]},
-    "storage": {"ai_search_size": 1536, "storage_account_size": 2251799813685248},
+    "storage": {"ai_search_size": 1536, "storage_account_size": 2251799813685248, "knowledge_graph_size": 1024},
 }
 
 # The classic byte format, the same as the classic group export's and the V2 export's
@@ -194,6 +194,7 @@ def test_default_export_writes_the_classic_columns():
     assert storage[1:4] == [
         "Metric,Bytes,Formatted", "AI Search,1536,1.5 KB", "Blob Storage,2251799813685248,2048 TB",
     ], storage[:4]
+    assert storage[4] == "Knowledge Graph,1024,1 KB"
     assert "undefined" not in downloaded["content"] and "NaN" not in downloaded["content"]
     assert "Limit" not in downloaded["content"]
     print("Test passed!")

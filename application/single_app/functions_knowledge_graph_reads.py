@@ -41,6 +41,7 @@ from functions_knowledge_graph_settings import (
     get_knowledge_graph_sources_for_scope,
     is_knowledge_graph_enabled_for_scope,
 )
+from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
     count_elements,
@@ -50,6 +51,7 @@ from functions_knowledge_graph_store import (
     get_ontology,
     get_published_graph_key,
     get_workspace_graph_state,
+    get_workspace_graph_summary,
     is_document_source,
     list_version_source_ids,
     list_versions,
@@ -75,7 +77,7 @@ DOCUMENT_FIELDS = (
 NODE_FIELDS = (
     'id', 'node_kind', 'entity_type', 'name', 'description', 'aliases', 'degree', 'cluster_ids', 'attributes',
 )
-EDGE_FIELDS = ('id', 'source_node_id', 'target_node_id', 'relationship_type', 'description', 'weight')
+EDGE_FIELDS = ('id', 'source_node_id', 'target_node_id', 'relationship_type', 'description', 'weight', 'attributes')
 EDGE_END_FIELDS = ('source_node_name', 'source_entity_type', 'target_node_name', 'target_entity_type')
 VERSION_FIELDS = (
     'id', 'version', 'status', 'node_count', 'edge_count', 'size_bytes', 'excluded_document_ids',
@@ -248,11 +250,14 @@ def read_graph_status(user_id, scope_type, scope_id):
         'enabled': False, 'published_version': None, 'building_version': None,
         'node_count': 0, 'edge_count': 0, 'size_bytes': 0, 'updated_at': None, 'build': None,
         'sources': [],
+        'status': None, 'published_at': None,
     }
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         return status
     graph = _open_graph(user_id, scope_type, scope_id)
     state = get_workspace_graph_state(graph.scope_key)
+    # The summary also knows about work that has not reached a build yet, and about a failed one.
+    state.update(get_workspace_graph_summary(graph.scope_key))
     status.update({field: state.get(field) for field in status if field not in ('enabled', 'build', 'sources')})
     included = get_knowledge_graph_sources_for_scope(scope_type, scope_id)
     held = Counter(source.source_type for source in graph.sources.values())
@@ -288,10 +293,24 @@ def read_graph_schema(user_id, scope_type, scope_id):
             ),
         } for entry in ontology.get(field) or []]
 
+    def schema_types(field, item_type, fixed):
+        """What XML schemas brought in. It is not part of the ontology, so only what is there is listed."""
+        own = {entry['name'] for entry in ontology.get(field) or []}
+        return [entry for entry in ({
+            **item, 'count': count_elements(
+                graph.graph_key, item_type, type_name=item['name'],
+                denied_document_ids=graph.denied_document_ids,
+            ),
+        } for item in fixed if item['name'] not in own) if entry['count']]
+
+    entity_types = schema_types('entity_types', 'node', SCHEMA_ENTITY_TYPES)
+    relationship_types = schema_types(
+        'relationship_types', 'edge', SCHEMA_RELATIONSHIP_TYPES,
+    ) if entity_types else []
     return {
         'revision': ontology.get('revision') or 0,
-        'entity_types': types('entity_types', 'node'),
-        'relationship_types': types('relationship_types', 'edge'),
+        'entity_types': types('entity_types', 'node') + entity_types,
+        'relationship_types': types('relationship_types', 'edge') + relationship_types,
         'origin': ontology.get('origin'),
     }
 

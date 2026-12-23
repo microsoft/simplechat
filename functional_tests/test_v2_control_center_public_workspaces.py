@@ -23,6 +23,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from test_control_center_public_writers import _build_env, seed_workspace
 from test_support.app_source import definitions
 from test_support.agent_delegation import module_stub
+from test_support.knowledge_graph_metrics_stub import knowledge_graph_metrics_stubs
 
 
 APP = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -138,6 +139,7 @@ def routes(monkeypatch):
         "select_workspace_ids", "workspace_members", "workspace_row",
     )})
     ns.update({
+        **knowledge_graph_metrics_stubs(),
         "bp": blueprint, "request": request, "session": session, "jsonify": jsonify, "Response": Response,
         "StringIO": StringIO, "csv": csv, "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "login_required": auth["login_required"], "control_center_required": auth["control_center_required"],
@@ -264,6 +266,7 @@ def test_details_roles_and_live_totals_without_raw_settings(routes):
     assert result.status_code == 200
     data = result.get_json()
     assert data["documents_summary"]["count"] == 2 and data["tokens"] == 120
+    assert data["knowledge_graph"]["total_size"] == 4096
     assert {member["role"] for member in data["members"]} == {"Owner", "Admin", "DocumentManager"}
     assert not data["permissions"]["can_edit_members"]
     assert not data["retention"]["can_edit"]

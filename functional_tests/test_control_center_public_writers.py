@@ -52,6 +52,7 @@ from azure.cosmos import exceptions as cosmos_exceptions
 from test_file_sync_concurrent_write_safety import FakeContainer
 from test_support.agent_delegation import APP_ROOT, module_stub
 from test_support.app_source import definitions as source_definitions
+from test_support.knowledge_graph_metrics_stub import knowledge_graph_metrics_stubs
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -217,6 +218,7 @@ def _build_env():
             return lambda function: function
 
     route_ns = {
+        **knowledge_graph_metrics_stubs(),
         "bp": _Blueprint(),
         "swagger_route": lambda **kwargs: (lambda function: function),
         "get_auth_security": lambda: [{"sessionAuth": []}],

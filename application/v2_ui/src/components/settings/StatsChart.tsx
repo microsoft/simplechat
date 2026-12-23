@@ -159,4 +159,5 @@ export const SERIES_COLORS = {
     tokens: { line: '#198754', fill: 'rgba(25, 135, 84, 0.18)' },
     aiSearch: '#0d6efd',
     blobStorage: '#17a2b8',
+    knowledgeGraph: '#6f42c1',
 } as const;

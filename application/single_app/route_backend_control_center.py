@@ -134,6 +134,11 @@ from utils_cache import invalidate_group_search_cache
 from swagger_wrapper import swagger_route, get_auth_security
 from datetime import datetime, timedelta, timezone
 from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
+from functions_knowledge_graph_storage import (
+    apply_cached_knowledge_graph_metrics,
+    read_knowledge_graph_overview,
+    refresh_knowledge_graph_metrics,
+)
 from functions_debug import debug_print
 from functions_appinsights import log_event
 from functions_route_errors import log_route_exception
@@ -1091,6 +1096,7 @@ def _control_center_user_row(user, now=None):
         "total_logins": login_metrics.get("total_logins"),
         "conversations": chat_metrics.get("total_conversations"),
         "documents": document_metrics.get("total_documents"),
+        "knowledge_graph_size": document_metrics.get("knowledge_graph_size"),
         "tokens": token_metrics.get("total_tokens"),
         "metrics_calculated_at": metrics.get("calculated_at"),
     }
@@ -1150,7 +1156,8 @@ def enhance_public_workspace_with_activity(workspace, force_refresh=False):
                 'document_metrics': {
                     'total_documents': 0,
                     'ai_search_size': 0,  # pages × 80KB  
-                    'storage_account_size': 0  # Actual file sizes from storage
+                    'storage_account_size': 0,  # Actual file sizes from storage
+                    'knowledge_graph_size': 0  # Everything the workspace's knowledge graph stores
                 },
                 'member_metrics': {
                     'total_members': len(workspace.get('admins', [])) + len(workspace.get('documentManagers', [])) + (1 if owner_info else 0),
@@ -1173,11 +1180,13 @@ def enhance_public_workspace_with_activity(workspace, force_refresh=False):
                         debug_print(f"🌐 [PUBLIC WORKSPACE DEBUG] Using cached metrics for workspace {workspace_id} (cached at {cache_time})")
                         if 'document_metrics' in cached_metrics:
                             doc_metrics = cached_metrics['document_metrics']
-                            enhanced['activity']['document_metrics'] = doc_metrics
+                            enhanced['activity']['document_metrics'] = dict(doc_metrics)
                             # Update flat fields
                             enhanced['document_count'] = doc_metrics.get('total_documents', 0)
                             enhanced['storage_size'] = doc_metrics.get('storage_account_size', 0)
                         
+                        apply_cached_knowledge_graph_metrics(enhanced['activity'], cached_metrics)
+
                         # Apply cached activity metrics if available
                         if 'last_activity' in cached_metrics:
                             enhanced['last_activity'] = cached_metrics['last_activity']
@@ -1340,6 +1349,10 @@ def enhance_public_workspace_with_activity(workspace, force_refresh=False):
                     enhanced['activity']['document_metrics']['storage_account_size'] = 0
                     enhanced['storage_size'] = 0
         
+        refresh_knowledge_graph_metrics(
+            enhanced['activity'], 'public', workspace_id, workspace.get('metrics'), app_settings,
+        )
+
         # Cache the computed metrics in the workspace document. The figures are computed
         # above, so the guarded write only sets them on the copy it reads: membership and
         # every other field come from that copy, even when the caller listed the workspace
@@ -1349,6 +1362,7 @@ def enhance_public_workspace_with_activity(workspace, force_refresh=False):
             try:
                 metrics_cache = {
                     'document_metrics': enhanced['activity']['document_metrics'],
+                    'knowledge_graph': enhanced['activity']['knowledge_graph'],
                     'last_activity': enhanced.get('last_activity'),
                     'recent_activity_count': enhanced.get('recent_activity_count', 0),
                     'calculated_at': datetime.now(timezone.utc).isoformat()
@@ -3256,9 +3270,15 @@ def register_route_backend_control_center(bp):
                     "total_logins": login_metrics.get("total_logins"),
                     "conversations": chat_metrics.get("total_conversations"),
                     "documents": document_metrics.get("total_documents"),
+                    "ai_search_size": document_metrics.get("ai_search_size"),
+                    "storage_account_size": document_metrics.get("storage_account_size"),
+                    "knowledge_graph_size": document_metrics.get("knowledge_graph_size"),
                     "tokens": total_tokens,
                     "metrics_calculated_at": metrics.get("calculated_at"),
                 },
+                "knowledge_graph": read_knowledge_graph_overview(
+                    "personal", normalized_user_id, metrics, get_settings(),
+                ),
                 "activity": [
                     {
                         "id": item.get("id", ""),
@@ -3436,7 +3456,7 @@ def register_route_backend_control_center(bp):
                 headers = (
                     "id", "display_name", "email", "access_status", "access_expires_at",
                     "file_upload_status", "file_upload_expires_at", "last_login",
-                    "conversations", "documents", "tokens", "metrics_calculated_at",
+                    "conversations", "documents", "tokens", "metrics_calculated_at", "knowledge_graph_size_bytes",
                 )
                 writer.writerow(headers)
                 yield buffer.getvalue()
@@ -3449,7 +3469,7 @@ def register_route_backend_control_center(bp):
                         row["access"]["status"], row["access"]["expires_at"],
                         row["file_uploads"]["status"], row["file_uploads"]["expires_at"],
                         row["last_login"], row["conversations"], row["documents"],
-                        row["tokens"], row["metrics_calculated_at"],
+                        row["tokens"], row["metrics_calculated_at"], row["knowledge_graph_size"],
                     )
                     writer.writerow(_control_center_csv_safe_cell(value) for value in values)
                     yield buffer.getvalue()
@@ -3551,6 +3571,7 @@ def register_route_backend_control_center(bp):
                     "can_edit": can_edit_members and bool(settings.get("enable_retention_policy_group")),
                 },
                 "permissions": {"can_edit_members": can_edit_members, "current_role": role},
+                "knowledge_graph": read_knowledge_graph_overview("group", group_id, group.get("metrics"), settings),
                 "documents_summary": {
                     "count": row["documents"],
                     "cached_metrics": (group.get("metrics") or {}).get("document_metrics") or {},
@@ -3619,11 +3640,11 @@ def register_route_backend_control_center(bp):
             rows = filter_group_inventory(_control_center_group_inventory()["rows"], filters)
             buffer = StringIO()
             writer = csv.writer(buffer)
-            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity"])
+            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity", "knowledge_graph_size_bytes"])
             for row in rows:
                 writer.writerow(_control_center_csv_safe_cell(value) for value in (
                     row["id"], row["name"], row["owner"]["email"], row["status"],
-                    row["members"], row["documents"], row["tokens"], row["last_activity"],
+                    row["members"], row["documents"], row["tokens"], row["last_activity"], row["knowledge_graph_size"],
                 ))
             return Response(buffer.getvalue(), mimetype="text/csv",
                             headers={"Content-Disposition": 'attachment; filename="control-center-groups.csv"'}), 200
@@ -4606,6 +4627,9 @@ def register_route_backend_control_center(bp):
                     "enabled": bool(settings.get("enable_retention_policy_public")),
                     "can_edit": can_edit and bool(settings.get("enable_retention_policy_public")),
                 },
+                "knowledge_graph": read_knowledge_graph_overview(
+                    "public", workspace_id, workspace.get("metrics"), settings,
+                ),
                 "documents_summary": {"count": documents,
                                       "cached_metrics": (workspace.get("metrics") or {}).get("document_metrics") or {},
                                       "metrics_calculated_at": row["metrics_calculated_at"]},
@@ -4672,11 +4696,12 @@ def register_route_backend_control_center(bp):
                 rows.extend(query_workspaces(cosmos_public_workspaces_container, {**filters, "page": page})["workspaces"])
             buffer = StringIO()
             writer = csv.writer(buffer)
-            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity", "metrics_calculated_at"])
+            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity", "metrics_calculated_at", "knowledge_graph_size_bytes"])
             for row in rows:
                 writer.writerow(_control_center_csv_safe_cell(value) for value in (
                     row["id"], row["name"], row["owner"]["email"], row["status"], row["members"],
                     row["documents"], row["tokens"], row["last_activity"], row["metrics_calculated_at"],
+                    row["knowledge_graph_size"],
                 ))
             return Response(buffer.getvalue(), mimetype="text/csv",
                             headers={"Content-Disposition": 'attachment; filename="control-center-public-workspaces.csv"'}), 200

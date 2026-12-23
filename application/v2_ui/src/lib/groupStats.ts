@@ -110,17 +110,18 @@ export function tokenUsageConfig(stats: GroupStatsPayload): StatsChartConfigBuil
     });
 }
 
-/** The storage split: AI Search index versus blob storage. */
+/** The storage split: AI Search index, blob storage and, for a workspace that has one, the knowledge graph. */
 export function storageBreakdownConfig(stats: GroupStatsPayload): StatsChartConfigBuilder {
+    const { ai_search_size: aiSearch, storage_account_size: blobStorage, knowledge_graph_size: graph } = stats.storage;
     return (theme) => ({
         type: 'doughnut',
         data: {
-            labels: ['AI Search', 'Blob storage'],
+            labels: ['AI Search', 'Blob storage', ...(graph > 0 ? ['Knowledge graph'] : [])],
             datasets: [
                 {
                     label: 'Storage',
-                    data: [stats.storage.ai_search_size, stats.storage.storage_account_size],
-                    backgroundColor: [SERIES_COLORS.aiSearch, SERIES_COLORS.blobStorage],
+                    data: [aiSearch, blobStorage, ...(graph > 0 ? [graph] : [])],
+                    backgroundColor: [SERIES_COLORS.aiSearch, SERIES_COLORS.blobStorage, SERIES_COLORS.knowledgeGraph],
                     borderWidth: 0,
                 },
             ],
@@ -143,7 +144,7 @@ export const GROUP_EXPORT_SECTIONS = [
     { key: 'summary', label: 'Summary totals', hint: 'Documents, storage, tokens and members' },
     { key: 'documents', label: 'Document activity', hint: 'Uploads and deletes per day' },
     { key: 'tokens', label: 'Token usage', hint: 'Total tokens per day' },
-    { key: 'storage', label: 'Storage usage', hint: 'AI Search and blob storage sizes' },
+    { key: 'storage', label: 'Storage usage', hint: 'AI Search, blob storage and knowledge graph sizes' },
 ] as const;
 
 export const DEFAULT_GROUP_EXPORT_SECTIONS: Record<string, boolean> = {
@@ -234,6 +235,9 @@ export function buildGroupStatsCsv({
         ]));
         rows.push(classicCsvRow([
             'Blob Storage', stats.storage.storage_account_size, formatClassicBytes(stats.storage.storage_account_size),
+        ]));
+        rows.push(classicCsvRow([
+            'Knowledge Graph', stats.storage.knowledge_graph_size, formatClassicBytes(stats.storage.knowledge_graph_size),
         ]));
         rows.push('');
     }
