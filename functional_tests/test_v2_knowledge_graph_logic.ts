@@ -302,6 +302,29 @@ check('every document graph status has a badge, and no status has none', () => {
         assert.equal(markup(document), ''));
 });
 
+check('a file that is left out says why, and only then', () => {
+    const reason = 'No speech was found in this recording.';
+    assert.equal(documentGraphStatusView({ graph_status: 'not_included', graph_reason: reason })!.detail, reason);
+    assert.match(documentGraphStatusView({ graph_status: 'not_included', graph_reason: null })!.detail, /isn't part of/);
+    assert.ok(documentGraphStatusView({ graph_status: 'queued', graph_reason: reason })!.detail.startsWith('Waiting'));
+    const html = renderToStaticMarkup(createElement(GraphStatusBadge, {
+        document: { id: 'd1', graph_status: 'not_included', graph_reason: reason },
+    }));
+    assert.ok(html.includes(`title="${reason}"`), html);
+});
+
+check('a video source keeps its start time and no other source gains one', () => {
+    const refs = readKnowledgeGraphNode({
+        id: 'n1', node_kind: 'entity', entity_type: 'Person', name: 'Ada', degree: 1, source_document_ids: ['v1', 'd1'],
+        source_refs: [
+            { document_id: 'v1', chunk_id: 'v1_30', page_number: null, start_seconds: 30 },
+            { document_id: 'd1', chunk_id: 'd1_1', page_number: 1 },
+        ],
+    }).source_refs;
+    assert.equal(refs[0].start_seconds, 30);
+    assert.ok(!('start_seconds' in refs[1]));
+});
+
 check('a failed file gives its reason and a file in the graph names its version', () => {
     assert.equal(documentGraphStatusView({ graph_status: 'failed', graph_error: 'The model declined.' })!.detail, 'The model declined.');
     assert.match(documentGraphStatusView({ graph_status: 'in_graph', graph_version: 3 })!.detail, /version 3/);

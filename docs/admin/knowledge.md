@@ -584,8 +584,9 @@ which uses tokens. It is off by default.
 
 These settings decide which workspaces may have one. Once a workspace's owner turns it on,
 its documents are read in the background and the graph is published, then kept up to date
-as documents change. Nothing in the app shows or uses the graph yet. Spreadsheets, CSV
-files, images, audio, video and XSD files are not read.
+as documents change. Images, audio and video are read from the text,
+description or transcript made at upload. Spreadsheets and CSV files are not read. A file that
+is not in the graph says why in its details.
 
 Once a workspace has a published graph, there is nothing more to choose. Every search of that
 workspace also returns the passages the graph points at, in chat, agents and workflows, and

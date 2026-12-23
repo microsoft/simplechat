@@ -5661,8 +5661,11 @@ def get_document_record(user_id, document_id, group_id=None, public_workspace_id
     return _normalize_document_enhanced_citations(document_item)
 
 
-def get_ordered_document_chunks(document_id, user_id, group_id=None, public_workspace_id=None, max_chunks=None, *, native_only=False):
-    """Return ordered chunk records for a document after access has been verified."""
+def get_ordered_document_chunks(document_id, user_id, group_id=None, public_workspace_id=None, max_chunks=None, *, native_only=False, extra_fields=()):
+    """Return ordered chunk records for a document after access has been verified.
+
+    ``extra_fields`` names further index fields to return with each chunk.
+    """
     document_item = get_document_record(
         user_id=user_id,
         document_id=document_id,
@@ -5702,7 +5705,7 @@ def get_ordered_document_chunks(document_id, user_id, group_id=None, public_work
     search_kwargs = {
         'search_text': '*',
         'filter': f"document_id eq '{escaped_document_id}'",
-        'select': ','.join(select_fields),
+        'select': ','.join([*select_fields, *extra_fields]),
     }
     if max_chunks is not None:
         search_kwargs['top'] = max(1, int(max_chunks))
@@ -5739,6 +5742,7 @@ def get_ordered_document_chunks(document_id, user_id, group_id=None, public_work
             'chunk_keywords': result.get('chunk_keywords'),
             'title': result.get('title'),
             'chunk_summary': result.get('chunk_summary'),
+            **{field: result.get(field) for field in extra_fields},
         })
 
     ordered_chunks.sort(

@@ -24,6 +24,8 @@ SCREENSHOTS = Path(os.environ.get(
 ))
 STATES = [
     ({"graph_status": "not_included"}, "Not in graph", "isn't part of the workspace's knowledge graph"),
+    ({"graph_status": "not_included", "graph_reason": "No speech was found in this recording."}, "Not in graph",
+     "No speech was found in this recording."),
     ({"graph_status": "queued"}, "Graph: queued", "Waiting for its entities"),
     ({"graph_status": "extracting"}, "Graph: extracting", "are being extracted"),
     ({"graph_status": "extracted"}, "Graph: extracted", "when the next version is published"),

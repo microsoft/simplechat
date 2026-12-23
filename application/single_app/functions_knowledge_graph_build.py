@@ -7,7 +7,8 @@ How entities become one node:
 
 1. Same type and same normalized name: always one.
 2. Merged in the version before: stays merged, so a node does not come apart between builds.
-3. Anything else is the model's decision. Each entity that is new since the version before is
+3. Read from structure, such as an XML schema: never put to the model.
+4. Anything else is the model's decision. Each entity that is new since the version before is
    put to it with the nearest entities by embedding. Nearness only chooses what is asked about;
    no score is ever read as "the same".
 """
@@ -54,6 +55,8 @@ class _Evidence:
         refs = self.refs.setdefault(document_id, [])
         for ref in source_refs:
             entry = {"document_id": document_id, "chunk_id": ref["chunk_id"], "page_number": ref.get("page_number")}
+            if ref.get("start_seconds") is not None:
+                entry["start_seconds"] = ref["start_seconds"]
             if len(refs) < MAX_REFS_PER_DOCUMENT and entry not in refs:
                 refs.append(entry)
         self.add_description(description)
@@ -111,6 +114,8 @@ class GraphDraft:
         self.documents, self.entities, self.relationships = [], {}, {}
         self._parent, self._group_size, self._preferred = {}, {}, set()
         self.settled, self.merge_pending = set(), set()
+        # Entities read from structure. What they are is known exactly, so no model is asked.
+        self.structural = set()
 
     # --- Input ---------------------------------------------------------------------------
 
@@ -118,7 +123,9 @@ class GraphDraft:
         self.documents.append(document)
         document_id, keys = document["id"], {}
         for item in extraction["entities"]:
-            key = (item["type"], _normalize_name(item["name"]))
+            key = (item["type"], item.get("identity") or _normalize_name(item["name"]))
+            if item.get("structural"):
+                self.structural.add(key)
             keys[item["local_id"]] = key
             entity = self.entities.get(key)
             if entity is None:
@@ -199,8 +206,11 @@ class GraphDraft:
         ``decide(questions)`` returns one answer per question, or None when the model could not
         be asked. Those entities stay apart and are asked about again at the next build.
         """
-        if len(keys) < 2:
+        rows = [row for row, key in enumerate(keys) if key not in self.structural]
+        if len(rows) < 2:
             return
+        if len(rows) < len(keys):
+            keys, vectors = [keys[row] for row in rows], vectors[rows]
         norms = numpy.linalg.norm(vectors, axis=1, keepdims=True)
         matrix = vectors / numpy.where(norms == 0, 1, norms)
         first_new = max(1, sum(key in self.settled for key in keys))
@@ -281,6 +291,8 @@ class GraphDraft:
             attributes["merged_from"] = [list(key) for key in members]
         if any(key in self.merge_pending for key in members):
             attributes["merge_pending"] = True
+        if chosen in self.structural:
+            attributes["structural"] = True
         node = _node(
             _element_id("entity", *chosen), "entity", entity.name, entity_type=entity.type,
             description=evidence.description, attributes=attributes,
