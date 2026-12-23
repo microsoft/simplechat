@@ -302,9 +302,9 @@ def test_a_turn_is_not_admitted_beside_an_attempt_of_the_turn_before(modules, mo
     source = attempt_source()
     assert "'code': 'turn_in_progress'" in source and "server_continuation=True," in source
     # An attempt the server could not start goes back to the person; a plan refused at
-    # admission is left as it was, for their own retry. One function starts every prepared attempt,
-    # so it is the only caller (from 1.0.426).
-    assert source.count("_release_server_continuation(") == 2 and "if not followed:" in source
+    # admission is left as it was, for their own retry. The function that starts every prepared
+    # attempt calls it, and so does the one that finds an attempt too late to start (from 1.0.426).
+    assert source.count("_release_server_continuation(") == 3 and "if not followed:" in source
     assert "_close_unstarted_run" not in source
     recovery = _read("functions_orchestration_recovery.py")
     assert "**({'server_continuation': True} if server_continuation is True else {})" in recovery
