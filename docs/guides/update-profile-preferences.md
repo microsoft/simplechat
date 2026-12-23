@@ -106,9 +106,11 @@ turned on:
   something else, such as another conversation, another page, or another window. Pick a
   sound and volume, and use **Preview** to hear it. **Mute for now** silences it without losing
   your choice.
-- **Spoken replies** sets the voice and speed used when a reply is read aloud, with a
-  sample you can play. Turn on **Read replies aloud automatically** to hear each reply in
-  the open conversation as soon as it finishes.
+- **Spoken replies** sets the voice, quality (**HD**, the most natural, or **SD**, which
+  starts sooner) and speed used when a reply is read aloud, with a sample you can play. Turn
+  on **Read replies aloud automatically** to hear each reply in the open conversation as soon
+  as it finishes. The speaker beside the microphone in the message box changes the same
+  settings without leaving the chat. See [Listen to replies]({{ '/guides/listen-to-replies/' | relative_url }}).
 - **Microphone** shows whether this browser lets the site use your microphone for voice
   input, and lets you allow it.
 
@@ -130,6 +132,17 @@ recalled only when it is relevant to what you ask. The list beside the editor le
 search and filter your memories; select one to change its wording or type, or to delete
 it. If your administrator has turned fact memory off, the card says so: you can still tidy
 your memories, but they are not used until it is turned back on.
+
+Under **Memory and data**, **Suggestions after each answer** has two switches. **Suggest follow-up questions**
+shows up to four questions you might ask next under the latest answer; select one to
+send it. **Suggest things to remember** lets the assistant offer to save something you mentioned,
+such as your role or a project, as a line under the answer with **Save**, **Edit** and
+**Not now**. Nothing is saved until you choose **Save**. When you ask the assistant to
+remember, change or forget something, it does so whatever this switch says, and the line
+under the answer offers **Undo**. You can also turn either one off from the chat, with
+**Turn off suggestions** beside the questions or **Don't suggest memories** beside an offer;
+these switches turn it back on. In the classic interface the same switches are on
+**Profile > Chat Suggestions**.
 
 **Retention** sets how long your own conversations and
 documents are kept. You can follow your organization's default, keep them indefinitely, or

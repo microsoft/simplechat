@@ -16,6 +16,7 @@ import { clsx } from 'clsx';
 import {
     BarChart3,
     Bell,
+    Lightbulb,
     ListTree,
     Siren,
     Sparkles,
@@ -279,6 +280,10 @@ export function PreferencesTab() {
     const { settings, loading, error, update, saveError } = useUserSettingsStore();
     const features = useBootstrapStore((state) => state.data?.features ?? {});
     const enabled = (key: string) => features[key] === true;
+    // On unless an administrator has turned them off: absent means available.
+    const followUpsAvailable = features.enable_suggested_follow_ups !== false;
+    const memorySuggestionsAvailable = features.enable_memory_suggestions !== false
+        && features.enable_fact_memory_plugin !== false;
     // The same test the composer uses before it shows the Orchestrate toggle.
     const orchestrationConfigured = useBootstrapStore((state) => Boolean(state.data?.orchestration?.enabled));
     const orchestrationAvailable = enabled('enable_chat_orchestration') && orchestrationConfigured;
@@ -488,6 +493,36 @@ export function PreferencesTab() {
                 label="Memory and data"
                 description="What the assistant remembers about you, and how long your own conversations and documents are kept."
             >
+                {(followUpsAvailable || memorySuggestionsAvailable) && (
+                    <SettingsCard
+                        title="Suggestions after each answer"
+                        Icon={Lightbulb}
+                        description="Next questions to ask, and things from the conversation worth remembering."
+                    >
+                        <div className="admin-switch-grid">
+                            {followUpsAvailable && (
+                                <div className="py-2 first:pt-0">
+                                    <Toggle
+                                        checked={settings.suggestedFollowUpsEnabled !== false}
+                                        onChange={(next) => update({ suggestedFollowUpsEnabled: next })}
+                                        label="Suggest follow-up questions"
+                                        description="Show suggested next questions under the latest answer."
+                                    />
+                                </div>
+                            )}
+                            {memorySuggestionsAvailable && (
+                                <div className="py-2 first:pt-0">
+                                    <Toggle
+                                        checked={settings.memorySuggestionsEnabled !== false}
+                                        onChange={(next) => update({ memorySuggestionsEnabled: next })}
+                                        label="Suggest things to remember"
+                                        description="Offer details and preferences from your chats to save to memory. Nothing is saved until you choose Save."
+                                    />
+                                </div>
+                            )}
+                        </div>
+                    </SettingsCard>
+                )}
                 <FactMemoryBench />
                 {enabled('enable_retention_policy_personal') && <RetentionCard settings={settings} />}
             </SettingsGroup>

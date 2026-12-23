@@ -84,6 +84,8 @@ export interface SelectedContextModel {
      * model the next message would.
      */
     selectionKey: string;
+    /** The model connection it belongs to, which is what a gateway's token quota is kept for. */
+    connection: string;
 }
 
 export interface ContextTurn {

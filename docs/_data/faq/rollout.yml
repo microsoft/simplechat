@@ -52,7 +52,7 @@
     personal workspace and to group workspaces, both on by default, and get
     answers that cite them. Public workspaces, agents and actions, Orchestrate,
     workflows, web search, URL Access, Deep Research, image generation, File
-    Sync, Enhanced Citations, Content Safety, and Content Screening are all off
+    Sync, Enhanced Citations, and Content Safety are all off
     until an admin turns them on.
   links:
     - { title: "First configuration", url: /guides/admin-first-configuration/ }

@@ -19,12 +19,20 @@ export const WORKFLOW_ALERT_SIZES = ['small', 'medium', 'large'] as const;
 export const WORKFLOW_ALERT_AUDIENCES = ['owner', 'group'] as const;
 export const WORKFLOW_ALERT_SCOPE_TYPES = ['final', 'any_task', 'task'] as const;
 export const WORKFLOW_ALERT_CONDITION_TYPES = [
-    'run_status', 'task_status', 'text_match', 'file_sync', 'no_output', 'model_evaluation', 'agent_signal',
+    'run_status', 'task_status', 'text_match', 'record_value', 'file_sync', 'no_output', 'model_evaluation', 'agent_signal',
 ] as const;
 export const WORKFLOW_ALERT_RUN_STATUSES = ['failed', 'completed', 'completed_with_task_errors', 'cancelled'] as const;
 export const WORKFLOW_ALERT_TASK_STATUSES = ['failed', 'succeeded'] as const;
 export const WORKFLOW_ALERT_TEXT_MATCH_MODES = ['contains_any', 'contains_all', 'not_contains', 'regex'] as const;
 export const WORKFLOW_ALERT_FILE_SYNC_OUTCOMES = ['changes_found', 'no_changes', 'sync_failed'] as const;
+/** How a record value condition compares a record's field with the rule's value (WORKFLOW_ALERT_RECORD_OPERATORS). */
+export const WORKFLOW_ALERT_RECORD_OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'ne'] as const;
+export const WORKFLOW_ALERT_RECORD_OPERATOR_LABELS: Readonly<Record<typeof WORKFLOW_ALERT_RECORD_OPERATORS[number], string>> = {
+    gt: 'greater than', gte: 'greater than or equal to', lt: 'less than', lte: 'less than or equal to',
+    eq: 'equal to', ne: 'not equal to',
+};
+/** True and false have no order, so they are only equal to a value or not. */
+export const WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS = ['eq', 'ne'] as const;
 export const WORKFLOW_ALERT_EVALUATION_ERROR_MODES = ['skip', 'alert'] as const;
 /** Conditions that read run-level facts, so a rule scope does not apply (classic hides it too). */
 export const WORKFLOW_ALERT_SCOPELESS_CONDITIONS = new Set<string>(['run_status', 'file_sync', 'agent_signal']);
@@ -34,6 +42,7 @@ export const WORKFLOW_ALERT_MAX_TEXT_VALUES = 25;
 export const WORKFLOW_ALERT_TEXT_VALUE_MAX_LENGTH = 400;
 export const WORKFLOW_ALERT_REGEX_MAX_LENGTH = 200;
 export const WORKFLOW_ALERT_EVALUATION_PROMPT_MAX_LENGTH = 2000;
+export const WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH = 256;
 /** Where a rule's alert goes when its delivery is `default` (WORKFLOW_ALERT_SEVERITY_DELIVERY). */
 export const WORKFLOW_ALERT_SEVERITY_DELIVERY: Record<WorkflowAlertSeverity, 'notify_only' | 'popup'> = {
     info: 'notify_only', low: 'notify_only', medium: 'popup', high: 'popup', critical: 'popup',
@@ -48,6 +57,7 @@ const CONDITION_LABELS: Record<string, string> = {
     run_status: 'Run status',
     task_status: 'Task status',
     text_match: 'Output text',
+    record_value: 'Record value',
     file_sync: 'File Sync result',
     no_output: 'No output produced',
     model_evaluation: 'Model evaluated condition',
@@ -325,6 +335,7 @@ export function workflowAlertRuleWithSelectOption(
 // Condition fields some condition type uses; any other key on a condition is carried across a type change.
 const WORKFLOW_ALERT_CONDITION_KEYS = new Set([
     'type', 'statuses', 'mode', 'pattern', 'values', 'case_sensitive', 'outcome', 'prompt', 'signal_name', 'min_severity',
+    'field', 'operator', 'value',
 ]);
 
 /** The condition for a new type, keeping any field the editor does not model. */
@@ -344,6 +355,8 @@ export function newWorkflowAlertCondition(type: WorkflowAlertConditionType): Rec
             return { type, statuses: ['failed'] };
         case 'text_match':
             return { type, mode: 'contains_any', values: [], case_sensitive: false };
+        case 'record_value':
+            return { type, field: '', operator: 'gt', value: null };
         case 'file_sync':
             return { type, outcome: 'changes_found' };
         case 'model_evaluation':
@@ -394,6 +407,27 @@ function matchValues(values: unknown, position: number): string[] {
     return normalized;
 }
 
+function recordValueCondition(condition: Record<string, unknown>, position: number): Record<string, unknown> {
+    const field = pyStrip(pyText(condition.field));
+    if (!field) refuse(`Alert rule ${position} needs the name of the record field to compare.`);
+    if (textLength(field) > WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH) {
+        refuse(`Alert rule ${position} record field must be ${WORKFLOW_ALERT_RECORD_FIELD_MAX_LENGTH} characters or fewer.`);
+    }
+    const operator = pyStrip(pyText(condition.operator)).toLowerCase();
+    if (!includes(WORKFLOW_ALERT_RECORD_OPERATORS, operator)) {
+        refuse(`Alert rule ${position} record comparison must be gt, gte, lt, lte, eq or ne.`);
+    }
+    const { value } = condition;
+    if (typeof value === 'boolean') {
+        if (!includes(WORKFLOW_ALERT_BOOLEAN_RECORD_OPERATORS, operator)) {
+            refuse(`Alert rule ${position} can only compare true or false with equal to or not equal to.`);
+        }
+    } else if (typeof value !== 'number' || !Number.isFinite(value)) {
+        refuse(`Alert rule ${position} needs a number, true or false to compare with.`);
+    }
+    return { type: 'record_value', field, operator, value };
+}
+
 /** The condition as the server normalizes it (`_normalize_alert_condition`). */
 function normalizedCondition(raw: unknown, position: number): Record<string, unknown> {
     const condition = isRecord(raw) ? raw : {};
@@ -419,6 +453,7 @@ function normalizedCondition(raw: unknown, position: number): Record<string, unk
         }
         return { type, mode, pattern: '', values: matchValues(condition.values, position), case_sensitive: Boolean(condition.case_sensitive) };
     }
+    if (type === 'record_value') return recordValueCondition(condition, position);
     if (type === 'file_sync') {
         const outcome = pyStrip(pyText(condition.outcome)).toLowerCase();
         if (!includes(WORKFLOW_ALERT_FILE_SYNC_OUTCOMES, outcome)) {
@@ -456,6 +491,19 @@ function normalizedScope(raw: unknown, taskIds: string[] | null, position: numbe
     return { type, task_id: taskId };
 }
 
+/** A rule's number written out in full, as the server writes it: JavaScript alone uses 1e-7 and 1e+21. */
+function plainNumber(value: number): string {
+    if (value === 0) return '0';
+    const text = String(value);
+    const parts = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(text);
+    if (!parts) return text;
+    const digits = parts[2] + (parts[3] ?? '');
+    const point = 1 + Number(parts[4]);
+    if (point <= 0) return `${parts[1]}0.${'0'.repeat(-point)}${digits}`;
+    if (point >= digits.length) return `${parts[1]}${digits}${'0'.repeat(point - digits.length)}`;
+    return `${parts[1]}${digits.slice(0, point)}.${digits.slice(point)}`;
+}
+
 /** The name the server gives a rule saved without one (`describe_alert_condition`). */
 export function describeWorkflowAlertCondition(raw: unknown): string {
     const condition = isRecord(raw) ? raw : {};
@@ -473,6 +521,14 @@ export function describeWorkflowAlertCondition(raw: unknown): string {
         };
         return `${label} ${modes[String(condition.mode)] ?? 'contains'} ${list(condition.values)}`;
     }
+    if (type === 'record_value') {
+        const { value } = condition;
+        const isNumber = typeof value === 'number' && Number.isFinite(value);
+        if (!pyText(condition.field) || !(isNumber || typeof value === 'boolean')) return label;
+        const operators: Record<string, string> = WORKFLOW_ALERT_RECORD_OPERATOR_LABELS;
+        return `${label}: ${format(condition.field)} is ${operators[String(condition.operator)] ?? 'compared with'} ${
+            isNumber ? plainNumber(value) : String(value)}`;
+    }
     if (type === 'file_sync') return `${label} is ${format(condition.outcome)}`;
     if (type === 'model_evaluation') return `${label}: ${format(condition.prompt)}`;
     if (type === 'agent_signal') return pyText(condition.signal_name) ? `${label} named ${format(condition.signal_name)}` : label;
@@ -483,7 +539,10 @@ export function describeWorkflowAlertCondition(raw: unknown): string {
 function checkRule(raw: unknown, taskIds: string[] | null, position: number, workflowScope?: WorkflowAlertScope): void {
     if (!isRecord(raw)) refuse(`Alert rule ${position} is invalid.`);
     const condition = normalizedCondition(raw.condition, position);
-    normalizedScope(raw.scope, taskIds, position);
+    const scope = normalizedScope(raw.scope, taskIds, position);
+    if (condition.type === 'record_value' && scope.type !== 'task') {
+        refuse(`Alert rule ${position} must look at the task that calculates the records.`);
+    }
     const name = pyStrip(pyText(raw.name)) || describeWorkflowAlertCondition(condition);
     if (textLength(name) > WORKFLOW_ALERT_RULE_NAME_MAX_LENGTH) {
         refuse(`Alert rule ${position} name must be ${WORKFLOW_ALERT_RULE_NAME_MAX_LENGTH} characters or fewer.`);
@@ -585,7 +644,7 @@ export function workflowAlertErrors(
     const evaluation = Object.hasOwn(sent, 'alert_evaluation') ? sent.alert_evaluation : stored.alert_evaluation;
     const onError = pyStrip(pyText(isRecord(evaluation) ? evaluation.on_error : undefined, 'skip')).toLowerCase() || 'skip';
     if (!includes(WORKFLOW_ALERT_EVALUATION_ERROR_MODES, onError)) {
-        errors.push('Choose skip or alert for model-evaluated conditions that cannot be judged.');
+        errors.push('Choose skip or alert for conditions that cannot be checked.');
     }
     return errors;
 }

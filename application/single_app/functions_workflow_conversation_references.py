@@ -1,5 +1,5 @@
 # functions_workflow_conversation_references.py
-"""Private conversation reference bindings and send approval checks for personal workflows.
+"""Private conversation reference bindings for personal workflows.
 
 Version: 0.261.381
 """
@@ -8,11 +8,8 @@ from copy import deepcopy
 import hashlib
 import json
 
+from functions_conversation_reference_runtime import resolve_conversation_snapshot
 from functions_conversation_references import ConversationReferenceError, normalize_conversation_references
-from functions_orchestration_conversation_capabilities import (
-    normalize_conversation_send,
-    resolve_conversation_snapshot,
-)
 from functions_workflow_definitions import (
     WorkflowDefinitionError,
     normalize_workflow_conversation_references,
@@ -21,7 +18,7 @@ from functions_workflow_definitions import (
 
 
 def _input_error(message):
-    from functions_workflow_bindings import WorkflowInputError
+    from functions_workflow_definition_contract import WorkflowInputError
 
     return WorkflowInputError(message)
 
@@ -140,167 +137,3 @@ def resolve_workflow_conversation_inputs(
             if resolved_items else ""
         ),
     }
-
-
-def _send_matches(destination_conversation_id, instruction, references, configured):
-    try:
-        requested = normalize_conversation_send({
-            "destination_conversation_id": destination_conversation_id,
-            "instruction": instruction,
-            "conversation_references": references,
-        })
-        expected = normalize_conversation_send(configured)
-    except ConversationReferenceError:
-        return False
-    return requested == expected
-
-
-def _load_personal_workflow(user_id, workflow_id):
-    from functions_personal_workflows import get_personal_workflow
-
-    return get_personal_workflow(user_id, workflow_id)
-
-
-def _check_runtime_approval(workflow, run_id, unit_id, input_digest, runtime_store_factory=None):
-    if runtime_store_factory is None:
-        from functions_workflow_runtime_store import workflow_runtime_store
-
-        runtime_store_factory = workflow_runtime_store
-    store = runtime_store_factory(workflow, run_id)
-    control = store.read()
-    if control.get("state") in ("cancelled", "failed", "invalid", "tombstoned"):
-        return False
-    decisions = ((control.get("memory") or {}).get("decisions") or [])
-    if any(
-        decision.get("unit_id") == unit_id
-        and (not input_digest or decision.get("input_digest") == input_digest)
-        and decision.get("choice") == "approve"
-        for decision in decisions
-    ):
-        return True
-    if hasattr(store, "journal_read") and hasattr(store, "container"):
-        rows = getattr(store.container, "items", None)
-        if isinstance(rows, dict):
-            for row in rows.values():
-                payload = row.get("payload") if isinstance(row, dict) else None
-                if (
-                    isinstance(payload, dict)
-                    and payload.get("choice") == "approve"
-                    and (not input_digest or payload.get("input_digest") == input_digest)
-                ):
-                    return True
-    return False
-
-
-def validate_workflow_conversation_send_approval(
-    user_id, source_conversation_id, destination_conversation_id, instruction, references, approval,
-    *, load_workflow=None, runtime_store_factory=None,
-):
-    """Verify that a workflow conversation send matches an approved durable personal workflow task."""
-    if type(approval) is not dict or approval.get("kind") != "workflow":
-        return False
-    workflow_id = approval.get("workflow_id")
-    run_id = approval.get("run_id")
-    task_id = approval.get("task_id")
-    if not all(isinstance(value, str) and value.strip() for value in (user_id, workflow_id, run_id, task_id)):
-        return False
-    workflow = approval.get("workflow") if isinstance(approval.get("workflow"), dict) else None
-    if workflow is None:
-        reader = load_workflow or _load_personal_workflow
-        try:
-            workflow = reader(user_id, workflow_id)
-        except Exception:
-            return False
-    if (
-        not isinstance(workflow, dict)
-        or workflow.get("id") != workflow_id
-        or workflow.get("user_id") != user_id
-        or workflow.get("group_id")
-        or workflow.get("deleting")
-        or workflow.get("durable_execution") is not True
-    ):
-        return False
-    try:
-        validate_private_workflow_conversations(workflow)
-    except WorkflowDefinitionError:
-        return False
-    if (
-        workflow.get("definition_revision")
-        and approval.get("definition_revision")
-        and workflow.get("definition_revision") != approval.get("definition_revision")
-    ):
-        return False
-    task = next((item for item in workflow.get("tasks") or [] if item.get("id") == task_id), None)
-    if not isinstance(task, dict):
-        return False
-    task_approval = task.get("approval") or {}
-    if task_approval.get("required") is not True or not task.get("conversation_send"):
-        return False
-    if not _send_matches(destination_conversation_id, instruction, references, task.get("conversation_send")):
-        return False
-    if approval.get("approved_by") == user_id and approval.get("state") == "approved":
-        if runtime_store_factory is None and "unit_id" not in approval:
-            return True
-    unit_id = approval.get("unit_id") or f"task:{task_id}"
-    input_digest = approval.get("input_digest") or ""
-    try:
-        return _check_runtime_approval(
-            workflow, run_id, unit_id, input_digest, runtime_store_factory=runtime_store_factory,
-        )
-    except Exception:
-        return False
-
-
-def enqueue_workflow_conversation_send(
-    workflow, run_id, task, *, actor_user_id=None, source_conversation_id=None,
-    input_digest="", approval_override=None, enqueuer=None,
-):
-    """Queue an approved personal workflow conversation_send handoff."""
-    if not isinstance(workflow, dict) or workflow.get("group_id") or workflow.get("durable_execution") is not True:
-        raise _input_error("Conversation sends require a durable personal workflow and task approval.")
-    validate_private_workflow_conversations(workflow)
-    owner_id = str(workflow.get("user_id") or "")
-    actor = str(actor_user_id or owner_id)
-    if not owner_id or actor != owner_id:
-        raise _input_error("Conversation sends can be executed only by the workflow owner.")
-    task_approval = (task or {}).get("approval") or {}
-    if task_approval.get("required") is not True or not (task or {}).get("conversation_send"):
-        raise _input_error("Conversation sends require task approval.")
-    configured = normalize_conversation_send(task["conversation_send"])
-    source_id = source_conversation_id or workflow.get("conversation_id")
-    if not source_id and configured.get("conversation_references"):
-        source_id = configured["conversation_references"][0]["id"]
-    if not source_id:
-        raise _input_error("A source conversation is required for a workflow conversation send.")
-    if enqueuer is None:
-        from functions_conversation_handoff_runtime import enqueue_conversation_handoff
-
-        enqueuer = enqueue_conversation_handoff
-    approval = approval_override or {
-        "kind": "workflow",
-        "workflow_id": workflow["id"],
-        "run_id": run_id,
-        "task_id": task["id"],
-        "unit_id": f"task:{task['id']}",
-        "input_digest": input_digest,
-        "definition_revision": workflow.get("definition_revision"),
-        "approved_by": owner_id,
-        "state": "approved",
-    }
-    request_id = hashlib.sha256(f"workflow:{workflow['id']}:{run_id}:{task['id']}".encode("utf-8")).hexdigest()
-    return enqueuer(
-        owner_id,
-        source_id,
-        configured["destination_conversation_id"],
-        configured["instruction"],
-        references=configured["conversation_references"],
-        request_id=request_id,
-        approval=approval,
-        origin={
-            "kind": "workflow",
-            "workflow_id": workflow["id"],
-            "run_id": run_id,
-            "visited_conversation_ids": [source_id],
-            "hop_count": 0,
-        },
-    )

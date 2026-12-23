@@ -18,12 +18,15 @@ def test_ai_search_calculation_consistency():
     try:
         backend_path = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-            'application', 'single_app', 'route_backend_control_center.py'
+            'application', 'single_app', 'functions_control_center_metrics.py'
         )
         
         if os.path.exists(backend_path):
-            with open(backend_path, 'r', encoding='utf-8') as f:
-                content = f.read()
+            content = ''
+            # The user and group metrics are in one module, the public workspace's in the route.
+            for path in (backend_path, backend_path.replace('functions_control_center_metrics', 'route_backend_control_center')):
+                with open(path, 'r', encoding='utf-8') as f:
+                    content += f.read()
             
             # Check user AI search pattern
             print("   🔍 Checking user AI search pattern...")

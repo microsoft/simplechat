@@ -26,6 +26,7 @@ import pytest
 
 from test_orchestration_harness_routes import OUTPUT_ID, RETRY_ID, login, modules, runtime  # noqa: F401
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -342,12 +343,13 @@ def test_new_plans_always_use_the_single_contract(modules):
         },
         "conversation", "owner", settings={"enable_chat_orchestration": True},
         available_capability_ids=["compose"],
+        workflow_step_preparers=workflow_step_preparers(),
     )
     assert plan["planner_contract_version"] == 2
     assert plan["steps"][0]["role"] == "reason"
     assert "phase" not in plan["steps"][0]
     with pytest.raises(schema.LegacyPlanError):
-        schema.normalize_plan({}, "conversation", "owner", contract_version=1)
+        schema.normalize_plan({}, "conversation", "owner", contract_version=1, workflow_step_preparers=workflow_step_preparers())
 
 
 # ------------------------------------------------------------------------------------------
@@ -364,7 +366,7 @@ def test_legacy_plans_are_detected_and_never_read_as_the_current_contract(module
     assert refused.value.code == "legacy_plan" and str(refused.value) == MESSAGE
     assert schema.build_failure("legacy_plan")["message"] == MESSAGE
     with pytest.raises(schema.LegacyPlanError):
-        schema.validate_plan(deepcopy(plan) if plan else plan)
+        schema.validate_plan(deepcopy(plan) if plan else plan, workflow_step_preparers=workflow_step_preparers())
     with pytest.raises(schema.LegacyPlanError):
         schema.apply_plan_edits(deepcopy(plan) if plan else plan, {"disabled_step_ids": []})
 

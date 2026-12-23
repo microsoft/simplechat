@@ -1,6 +1,6 @@
 # Multi-file tabular calculations
 
-Version: **0.261.500**
+Version: **1.0.176**
 
 Implemented in version: **0.261.437**
 
@@ -18,6 +18,12 @@ allocation/cumulative operations were added in version: **0.261.446**.
 Date measures, date differences and shifts, comparison of a date and time, and a
 correction loop that follows the author's progress were added in version:
 **0.261.500**.
+
+A closer look at a finding given before, rule statements judged by what the author holds,
+and figures kept across turns were added in version: **1.0.161**.
+
+Long text values listed in the preparation, and a revised plan that keeps the calculation,
+were added in version: **1.0.176**.
 
 Application version tracking remains in `application/single_app/config.py`.
 
@@ -157,8 +163,10 @@ without a time is read as its midnight.
 
 **Correction.** A program its checks or its data refuse is returned to its
 author with what was wrong. The author is asked again while that finding is one
-it has not been given before, and at most six times. A reply cut at its output
-limit is asked for again with twice the limit, up to the model's own.
+it has not been given before, up to 24 calls within the turn's call budget. From
+1.0.161 a finding given before goes back once more with a closer look at the place
+it names (see "What the author is told and held to" below). A reply cut at its
+output limit is asked for again with twice the limit, up to the model's own.
 
 ## Example: match orders to prices
 
@@ -293,6 +301,136 @@ model-supplied text is recorded; see the
 [logging reference](../../reference/logging-tags.md). These additions do not
 change what a valid plan can calculate, and no limit is raised.
 
+## What the author is told and held to
+
+Fixed/Implemented in version: **1.0.161**. See
+[RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md](../fixes/RUN21_CALCULATION_CLOSER_LOOK_RULES_AND_FIGURES_FIX.md).
+
+**A field with no value.** Every field of a program is computed by its expression. A field
+written with a null expression, like one written `{"value": null}`, holds no value.
+
+**A closer look.** A finding the author has been given before, or one that holds nothing to
+act on, goes back with `feedback.closer_look`. It includes:
+
+- the part of the program the finding names, as written;
+- what the schema allows there;
+- for a row the data refused, how each column the field reads is read;
+- for a finding given before, whether that part changed since.
+
+The same closer look coming back ends the step. Only which part was shown is kept with the
+step.
+
+**A rule the sources do not define** is stated in the program's `rules_not_defined`, and
+everything else is calculated. Whether a statement that no program can be written stands
+depends on what the author holds:
+
+| The author holds | A rule statement |
+| --- | --- |
+| A program that ran, which states the rule | Keeps that result |
+| A program that ran, which does not state the rule | Is refused with how to keep the result or state the rule with it |
+| A program returned for a finding | Is refused with that finding and what the program lacks to state the rule |
+| No program, after being told what a program can do | Stands: `calculation_rule_undefined` |
+
+A statement that stands, of any kind, is the step's observation (from 1.0.222): the kind,
+the name the server checked, what its check established, and the reason marked as the
+author's own words. The planner's revision reads it there.
+
+**Columns no record holds a value in.** From **1.0.229** (see
+[RUN24_EMPTY_RESULT_COLUMNS_FIX.md](../fixes/RUN24_EMPTY_RESULT_COLUMNS_FIX.md)), a result with
+records and one or more output columns that hold no value in any record (null or empty text)
+says so wherever it is read:
+
+| Reader | What it is given |
+| --- | --- |
+| The author, reviewing its result | `output_fields_without_a_value_in_any_record` |
+| The answer | `columns_without_a_value` in the calculation's coverage |
+| The step record | `columns_without_a_value` in its observation, or the observation `calculation_columns_without_a_value` when it has no other. Where the author kept the result by stating its rule, `statement_at_review`, with the author's reason marked as its own words |
+| The step summary | "4 of 9 columns hold no value in any record." |
+| A later turn's planner | `rows_with_a_value` for each column of the retained records |
+
+The step still completes: a column can rightly hold nothing, for example the fields of a rule
+the sources do not define.
+
+**Figures kept across turns.** A figure is a number field that holds one value in every
+record of a result. When an earlier question of the conversation was calculated over these
+sources, the author is given that program with the figures it publishes on today's data.
+A result that writes one of those field names with another value is returned as
+`relational_established_figure_changed`. The finding gives both values and each step that
+both programs define differently. A different figure takes another field name.
+
+## Long text values and a retry that keeps the calculation
+
+Fixed/Implemented in version: **1.0.176**. See
+[RUN22_RETRY_KEEPS_CALCULATION_FIX.md](../fixes/RUN22_RETRY_KEEPS_CALCULATION_FIX.md).
+
+**Long text values are listed.** The preparation lists each column's distinct text values
+(`column_values[].text_values`) when they are at most 120 characters. A longer value is now
+listed too, apart, under `long_text_values`, with how often it occurs:
+
+- within the same count (50 distinct values) and the table's 24 KB budget, after every list of
+  shorter values, a column whole or not at all;
+- a column whose long values are not listed keeps the count (`text_longer_than_listed`) and
+  says why in `long_text_values_not_listed`, with the same closed reasons as `text_values`;
+- a context column lists none: its cells are given whole in `context_columns`;
+- the preparation's 96 KB limit withdraws long lists first, so a preparation that fit before
+  keeps everything it had.
+
+In run 22 (TRE-10) a rule written in one 535 to 814 character cell of each of nine files
+reached the calculation's author only as "1 value too long to list".
+
+**A revised plan keeps the calculation.** When an attempt fails, the plan that follows it
+must still require a calculation (`calculation` or `calculation_answer`) for every document
+the approved plan did. A plan that answers from the prepared rows instead is refused
+`calculation_requirement_dropped`, and the planner is told the documents
+(`plan_revision.calculation_required_for`). A calculation that keeps failing ends the turn
+failed at the round limit.
+
+## Resource bounds (from 1.0.208)
+
+A calculation is bounded by what it uses, not by how many tables it reads:
+
+| Bound | Limit | Reported as |
+|---|---|---|
+| One table's retained context values | 96 KB | `table_context_values_bytes` |
+| One prepared table | 96 KB | `table_preparation_bytes` |
+| The whole preparation, after value lists give way | 96 KB | `preparation_bytes` |
+| Rows read across all tables | the administrator's chat Merge row limit | a finding for the program's author |
+| Memory, work and program time | 100 MB, rows x 64 x 3, 180 s | a finding for the program's author |
+| Program datasets | 100 (program schema) | a schema finding |
+
+A preparation over its bound fails with `calculation_bound_passed`, and the step's
+record keeps a typed observation the planner's revision is given: the bound, its
+limit, the measure, the table count, and for up to 20 of the largest tables their
+bytes, rows and parts (context column bytes, column value bytes, key profile bytes).
+With it the planner can ask for fewer context columns, or give the tables to more
+than one calculation in the same plan: `tabular_analyze` has no per-plan step limit
+from 1.0.208 (one calculation is two steps, so the earlier limit of two allowed one
+calculation per plan), and is bounded by the plan's step budget and run time. A
+calculation still reads original tables only; a calculation that reads another
+calculation's kept records is a later change.
+
+The Merge document action, `tabular_merge` and `tabular_inspect` keep the
+administrator's chat Merge document limit.
+
+### Measurements (run 23 data)
+
+Real tables read through the document download route and run through the
+preparation and engine locally (TRIB-10's 17 tables are 52 KB and 169 rows):
+
+| Tables | Before 1.0.208 | Preparation, keys only | Preparation, every column as context | Engine |
+|---|---|---|---|---|
+| 10 | ran | 48% of 96 KB | 93% | 0.02 s |
+| 15 | refused (count) | 53% | 99.9% | 0.02 s |
+| 17 | refused (count) | 59% | 112%, fits at 99% after 70 value lists give way | 0.02 s |
+| 20 | refused (count) | 73% | over the bound | 0.02 s |
+| 27 | refused (count) | fits after 12 lists give way | over the bound | 0.03 s |
+| 41 | refused (count) | fits after 163 lists give way | over the bound | 0.04 s |
+
+With every row of the 17 tables repeated, the engine took 0.14 s at 1,690 rows,
+1.3 s at 16,900 and 6.6 s at 84,500; at 253,500 rows (76 MB) it stopped on its
+memory bound. Table count costs the engine nothing; the first real bound is the
+preparation's size, which depends on what the plan asks to see of each table.
+
 ## Retention, exports and limits
 
 The Reason step retains three outputs atomically:
@@ -318,6 +456,21 @@ the one native `relate` producer's records, lineage and coverage. At runtime the
 retained evidence is rechecked before composition; old saved plans without this
 optional argument keep their existing contract.
 
+From 1.0.177 the plan rules read the requirement's sources the way the run time
+does. A result an earlier turn kept counts as a source: an earlier calculation's
+records, lineage and coverage, an earlier preparation and earlier complete
+records satisfy the requirement, so a follow-up can export what was already
+calculated without calculating it again. A composed earlier answer is still its
+text, not the tables behind it. A refusal lists the earlier results that hold
+each named document (`earlier_results_holding_named_documents`). See
+`docs/explanation/fixes/EARLIER_RESULTS_AS_SOURCES_FIX.md`.
+
+From 1.0.248 the run time follows what each input was made from, as the plan rules do. A
+table read by a step that feeds an agent or action step reaches the answer that reads the
+agent's or action's result. Before, the plan had to declare that table and the run refused
+the answer step. The modes that need complete records or a calculation still read direct
+inputs only. See `docs/explanation/fixes/RUN25_TABLE_REACH_FIX.md`.
+
 The requirement is admitted from the server-resolved source kind, not only from
 the producer capability ID. A `document_search` step that reads selected CSV or
 Excel sources must therefore declare the purpose too. `overview` can prepare
@@ -325,9 +478,12 @@ narrative content from bounded excerpts, but it cannot emit records or structure
 datasets, and it cannot stand in for an explicitly selected complete native
 tabular operation.
 
-The operation uses the administrator's existing chat Merge file/row limits,
-with a maximum of 100 distinct source bindings in this contract. The reader
-also enforces source, workbook, column and cell limits. Graph work and cumulative
+The operation uses the administrator's chat Merge **row** limit. Until
+**1.0.208** it also reused the chat Merge **document** limit (10 by default) as a
+count of the tables one calculation may read; that count protected nothing and is
+gone (see [Resource bounds](#resource-bounds-from-1-0-192)). The contract's own
+structural bound is 100 distinct source bindings. The reader also enforces
+source, workbook, column and cell limits. Graph work and cumulative
 materialized values are bounded. Oversized work fails explicitly; it is not
 silently shortened or automatically queued/replayed. This is a synchronous,
 bounded extension, not unrestricted code execution or an unlimited database
@@ -344,5 +500,12 @@ tables/ranges, missing formula caches and limits.
 `functional_tests/test_orchestration_relational_results.py` exercises real
 authorization, retained outputs, source changes/revocation, attempt fencing,
 cancellation, storage failures, the compiler/executor and exact CSV rendering.
+
+`functional_tests/test_orchestration_run21_calculations.py` replays the saved programs and
+findings of two run 21 cases (TRE-14 and TRE-09) for the closer look, rule statements and
+figures kept across turns.
+`functional_tests/test_orchestration_run22_retry_keeps_calculation.py` runs TRE-10's saved
+plans and its ten source files for long text values and a revised plan that keeps the
+calculation.
 Existing merge and precise-transformation suites remain compatibility controls.
 These are offline regressions, not evidence of deployment or live acceptance.

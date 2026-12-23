@@ -2,11 +2,14 @@
 # test_functional_suite_ci_runner.py
 """
 Functional test for the full-suite CI workflow and its helpers.
-Version: 0.261.531
+Version: 1.0.336
 Implemented in: 0.261.494
 Test selection, the Development/Staging split and prune_known_failures.py added in: 0.261.496
 Selection through helper code, module objects and same-module uses added in: 0.261.530
 Changed decorators seen as a change to the definition in: 0.261.531
+Non-Python probes in test_support read as the text of the tests that run them in: 1.0.184
+Tests that list a folder selected for every change in: 1.0.234
+The shrink guard passes the change that creates a list in: 1.0.336
 
 This test ensures that the known-failures list guard reports only new entries and,
 like the JavaScript runner, reads the list without pytest,
@@ -17,7 +20,8 @@ select_tests.py follows changed names through the application and test support
 modules, including a name used inside its own module, a name called on a module
 object (planner.plan_request) and a module a test reaches only through the
 helper code it imports, that a changed decorator counts as a change to the
-function or class it decorates, and that prune_known_failures.py removes only entries
+function or class it decorates, that a test that lists a folder is selected for every
+change with no list to edit, and that prune_known_failures.py removes only entries
 for tests that pass.
 """
 
@@ -59,6 +63,13 @@ def test_guard_passes_against_the_checked_in_list():
     guard = _load("check_known_failures_shrink")
     text = (REPO_ROOT / guard.LIST_PATH).read_text(encoding="utf-8")
     assert guard.new_entries(text, text) == []
+
+
+def test_guard_passes_the_change_that_creates_a_list():
+    """A list that does not exist at the base revision is being created, so nothing is new."""
+    guard = _load("check_known_failures_shrink")
+    assert guard.text_at("HEAD", "ui_tests/no_such_known_failures.txt") is None
+    assert guard.main(["--base", "HEAD", "--list", "ui_tests/no_such_known_failures.txt"]) == 0
 
 
 def test_list_readers_work_without_pytest():
@@ -117,7 +128,10 @@ def test_selector_runs_everything_when_test_infrastructure_changes():
     for path in ("functional_tests/conftest.py", "scripts/run_tests.py",
                  "application/single_app/requirements.txt", ".github/workflows/functional-test-suite.yml"):
         assert select.select([path]) == "all", path
-    assert select.select(["docs/README.md"]) == list(select.ALWAYS_RUN)
+    chosen = set(select.select(["docs/README.md"]))
+    listings = select.FolderListings(select.Helpers())
+    listing = {path.name for path in select.FUNCTIONAL.glob("test_*.py") if listings.made_by(path)}
+    assert chosen == listing | set(select.ALWAYS_RUN)
 
 
 def test_selector_follows_test_support_modules_at_any_depth():
@@ -127,11 +141,13 @@ def test_selector_follows_test_support_modules_at_any_depth():
     assert "test_group_agent_apis.py" in chosen
     assert "test_public_file_source_apis.py" in chosen
     assert "test_functional_suite_ci_runner.py" in chosen
-    # Two test files import fixtures from test_group_agent_apis, so its change selects them too.
-    assert select.select(["functional_tests/test_group_agent_apis.py"]) == sorted({
+    # Two test files import fixtures from test_group_agent_apis, so its change selects them too,
+    # beside the files that every change selects.
+    every_change = set(select.select(["docs/README.md"]))
+    assert set(select.select(["functional_tests/test_group_agent_apis.py"])) - every_change == {
         "test_group_agent_apis.py", "test_group_agent_assertion_execution.py",
-        "test_group_agent_runtime_compat.py", *select.ALWAYS_RUN,
-    })
+        "test_group_agent_runtime_compat.py",
+    }
 
 
 def test_selector_follows_test_files_that_import_a_changed_test_file():
@@ -369,6 +385,30 @@ def test_selector_sees_a_changed_decorator_as_a_change_to_its_definition(tmp_pat
     assert code["loaded"][0].startswith("@pytest.fixture\ndef loaded():")
 
 
+def test_selector_follows_the_server_modules_a_node_probe_reads(tmp_path):
+    """A test that runs a probe in test_support depends on the server modules the probe reads as
+    text, and on the names it reads from them (1.0.184: the hand-off client probe was missed
+    when the plan schema's constants moved)."""
+    select, changed = _tiny_selector(tmp_path)
+    support = tmp_path / "functional_tests" / "test_support"
+    (support / "planner_probe.mjs").write_text(
+        "import './shared_probe.mjs';\nconst MODULES = { planner: 'planner' };\n", encoding="utf-8",
+    )
+    (support / "shared_probe.mjs").write_text("const REQUEST = ['PROMPT'];\n", encoding="utf-8")
+    (support / "other_probe.mjs").write_text("const MODULES = { planner: 'planner' };\n", encoding="utf-8")
+    (tmp_path / "functional_tests" / "test_probe_client.py").write_text(
+        'PROBE = "planner_probe.mjs"\n\n\ndef test_probe():\n    assert PROBE\n', encoding="utf-8",
+    )
+    (tmp_path / "functional_tests" / "test_other_probe.py").write_text(
+        'PROBE = "other_probe.mjs"\n\n\ndef test_probe():\n    assert PROBE\n', encoding="utf-8",
+    )
+    # PROMPT is read through the script the probe imports; other_probe never reads PROMPT.
+    selected = changed("planner", "Plan the request.", "Answer the request.")
+    assert "test_probe_client.py" in selected
+    assert "test_other_probe.py" not in selected
+    assert "test_other_probe.py" in set(select.select(["application/single_app/planner.py"]))
+
+
 def test_selector_selects_the_planner_goldens_and_the_alias_test():
     """The change that showed the gap: a planner prompt edit and discover_result_aliases.
 
@@ -400,6 +440,83 @@ def test_selector_selects_the_planner_goldens_and_the_alias_test():
         "test_orchestration_workflow_handoff_off_golden.py",
         "test_orchestration_workflow_results_aliases.py",
     } <= chosen
+
+
+LISTING_TESTS = {
+    "functional_tests/test_walks.py": (
+        "import os\n\n\ndef test_walks():\n    assert list(os.walk('application'))\n"
+    ),
+    "functional_tests/test_globs.py": (
+        "from pathlib import Path\n\nAPP = Path('application')\n\n\n"
+        "def test_globs():\n    assert [path for path in APP.rglob('*.py')]\n"
+    ),
+    "functional_tests/test_renamed.py": (
+        "from os import listdir as entries\n\n\ndef test_renamed():\n    assert entries('application')\n"
+    ),
+    # Through a helper: only the test that can run the definition that lists.
+    "functional_tests/test_support/sources.py": (
+        "import glob\n\n\ndef every_source():\n    return glob.glob('application/**/*.py', recursive=True)\n\n\n"
+        "def one_source():\n    return 'application/single_app/config.txt'\n"
+    ),
+    "functional_tests/test_by_helper.py": (
+        "from test_support.sources import every_source\n\n\ndef test_all():\n    assert every_source()\n"
+    ),
+    "functional_tests/test_by_other_helper.py": (
+        "from test_support.sources import one_source\n\n\ndef test_one():\n    assert one_source()\n"
+    ),
+    # Through a script, and through a script that runs it.
+    "scripts/check_sources.py": "import os\n\n\ndef check():\n    return os.listdir('application')\n",
+    "scripts/check_everything.py": "import check_sources\n\n\ndef main():\n    return check_sources.check()\n",
+    "scripts/print_version.py": "def main():\n    return '1.0.0'\n",
+    "functional_tests/test_by_script.py": (
+        "SCRIPT = 'scripts/check_sources.py'\n\n\ndef test_script():\n    assert SCRIPT\n"
+    ),
+    "functional_tests/test_by_outer_script.py": (
+        "def test_script(load):\n    assert load('check_everything').main()\n"
+    ),
+    # None of these lists a folder.
+    "functional_tests/test_other_script.py": (
+        "SCRIPT = 'scripts/print_version.py'\n\n\ndef test_script():\n    assert SCRIPT\n"
+    ),
+    "functional_tests/test_tree_walk.py": (
+        "import ast\n\n\ndef test_tree():\n    assert list(ast.walk(ast.parse('x = 1')))\n"
+    ),
+    "functional_tests/test_mentions.py": (
+        '"""Run with scripts/check_sources.py; os.walk is not called here."""\n\n\n'
+        "def test_mentions():\n    assert True\n"
+    ),
+}
+
+
+def test_selector_picks_up_a_new_test_that_lists_a_folder_without_a_list_to_edit(tmp_path):
+    """Writing the test file is enough: it is selected for a change it has no other link to."""
+    select, changed = _tiny_selector(tmp_path)
+    assert select.select(["docs/README.md"]) == []
+    assert changed("config", "1.0.1", "1.0.2") == {"test_reads_version.py"}
+    for name, text in LISTING_TESTS.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    select, changed = _tiny_selector(tmp_path)
+    expected = {
+        "test_walks.py", "test_globs.py", "test_renamed.py", "test_by_helper.py",
+        "test_by_script.py", "test_by_outer_script.py",
+    }
+    assert set(select.select(["docs/README.md"])) == expected
+    assert changed("config", "1.0.1", "1.0.2") == expected | {"test_reads_version.py"}
+    assert not expected & set(select.ALWAYS_RUN)
+
+
+def test_selector_selects_the_whole_tree_guards_for_a_planner_change():
+    """The change that showed the gap: pull request 2228 added a built log_event message to the
+    planner, and no check of that pull request ran the test that counts them."""
+    select = _load("select_tests")
+    planner = "application/single_app/functions_orchestration_planner.py"
+    text = (REPO_ROOT / planner).read_text(encoding="utf-8")
+    before = text.replace("PLANNER_PROMPT_SECTIONS = (", "PLANNER_PROMPT_SECTIONS = (  ", 1)
+    assert before != text
+    chosen = set(select.select([planner], old_source=lambda path: before if path == planner else None))
+    assert {"test_log_event_fixed_messages.py", "test_import_layering.py"} <= chosen
+    assert select.ALWAYS_RUN == ("test_functional_suite_ci_runner.py",)
 
 
 def test_selector_shards_and_runner_file_lists(tmp_path):

@@ -3,6 +3,7 @@
 import { showToast } from "./chat/chat-toast.js";
 import * as agentsCommon from "./agents_common.js";
 import { getModelSupportedLevels } from "./chat/chat-reasoning.js";
+import { randomUuid } from "./chat/chat-utils.js";
 import { AgentInstructionMentions, buildActionToken, buildKnowledgeToken } from "./agent_instruction_mentions.js";
 import { SharedCredentialEditor } from "./shared-credential-editor.js";
 
@@ -4720,10 +4721,10 @@ export class AgentModalStepper {
                 const guidData = await guidResp.json();
                 agentData.id = guidData.id;
               } else {
-                agentData.id = crypto.randomUUID();
+                agentData.id = randomUuid();
               }
             } catch (guidErr) {
-              agentData.id = crypto.randomUUID();
+              agentData.id = randomUuid();
             }
           }
           else {

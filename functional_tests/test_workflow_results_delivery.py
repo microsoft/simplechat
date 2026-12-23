@@ -1,7 +1,7 @@
 # test_workflow_results_delivery.py
 """Real-owner workflow audit and result-publication regressions.
 
-Version: 0.261.343
+Version: 1.0.236
 Implemented in: 0.261.343
 
 The installed Cosmos SDK shapes every point/write response. Only external I/O
@@ -35,6 +35,7 @@ def delivery(initialized_application, monkeypatch):
     runner = importlib.import_module('functions_workflow_runner')
     publisher = importlib.import_module('functions_workflow_results_delivery')
     collaboration = importlib.import_module('functions_collaboration')
+    participation = importlib.import_module('functions_collaboration_participation')
     operations = importlib.import_module('functions_simplechat_operations')
     notifications = importlib.import_module('functions_notifications')
     groups = importlib.import_module('functions_group')
@@ -53,9 +54,10 @@ def delivery(initialized_application, monkeypatch):
     for module in (runner, operations, collaboration):
         monkeypatch.setattr(module, 'cosmos_conversations_container', conversations)
         monkeypatch.setattr(module, 'cosmos_messages_container', messages)
-    monkeypatch.setattr(collaboration, 'cosmos_collaboration_conversations_container', shared_conversations)
+    for module in (collaboration, participation):
+        monkeypatch.setattr(module, 'cosmos_collaboration_conversations_container', shared_conversations)
+        monkeypatch.setattr(module, 'cosmos_collaboration_user_state_container', states)
     monkeypatch.setattr(collaboration, 'cosmos_collaboration_messages_container', shared_messages)
-    monkeypatch.setattr(collaboration, 'cosmos_collaboration_user_state_container', states)
     monkeypatch.setattr(runner, 'cosmos_collaboration_messages_container', shared_messages)
     monkeypatch.setattr(notifications, 'cosmos_notifications_container', notification_store)
     monkeypatch.setattr(groups, 'cosmos_groups_container', group_store)
@@ -228,7 +230,9 @@ def test_results_accept_ordinary_followup_context_and_keep_delivered_answer_in_m
     """Use actual chat authorization/history owners, not a fabricated result link."""
     chats = importlib.import_module('route_backend_chats')
     shared_routes = importlib.import_module('route_backend_collaboration')
-    monkeypatch.setattr(chats, 'cosmos_conversations_container', delivery.conversations)
+    access = importlib.import_module('functions_personal_conversation_access')
+    for module in (chats, access.config):
+        monkeypatch.setattr(module, 'cosmos_conversations_container', delivery.conversations)
     monkeypatch.setattr(chats, 'cosmos_messages_container', delivery.messages)
     monkeypatch.setattr(chats, 'debug_print', lambda *_args, **_kwargs: None)
     for module in (delivery.operations, delivery.collaboration):
@@ -251,30 +255,30 @@ def test_results_accept_ordinary_followup_context_and_keep_delivered_answer_in_m
                 conversation['id'], MEMBER, 'accept',
             )
             assert participant['status'] == 'accepted'
-        access = delivery.collaboration.assert_user_can_participate_in_collaboration_conversation(actor, conversation)
-        assert access is not None
+        participation = delivery.collaboration.assert_user_can_participate_in_collaboration_conversation(actor, conversation)
+        assert participation is not None
         backing, conversation = delivery.collaboration.ensure_collaboration_source_conversation(
             conversation, current_user,
         )
         request_payload = shared_routes._build_collaboration_stream_request_payload({}, backing['id'], question)
         continued_id = request_payload['conversation_id']
         assert continued_id == conversation['source_conversation_id'] and continued_id != run['conversation_id']
-        resolved, context = chats._resolve_authorized_conversation_context(actor, continued_id)
+        resolved, context = access._resolve_authorized_conversation_context(actor, continued_id)
         assert context['is_collaboration_source'] is True
         assert context['collaboration_conversation_id'] == receipt['conversation_id']
     else:
         resolved, continued_id = chats._resolve_or_create_authorized_personal_conversation(actor, conversation['id'])
         assert continued_id == receipt['conversation_id']
-        _resolved, context = chats._resolve_authorized_conversation_context(actor, continued_id)
+        _resolved, context = access._resolve_authorized_conversation_context(actor, continued_id)
         assert context['is_owner'] is True
     assert resolved['chat_type'] != 'workflow'
     if conversation_type.startswith('group'):
         primary = next(item for item in resolved['context'] if item.get('type') == 'primary')
         assert primary['scope'] == 'group' and primary['id'] == GROUP
     with pytest.raises(PermissionError):
-        chats._resolve_authorized_conversation_context(OTHER, continued_id)
+        access._resolve_authorized_conversation_context(OTHER, continued_id)
     with pytest.raises(PermissionError):
-        chats._resolve_authorized_conversation_context(MEMBER, run['conversation_id'])
+        access._resolve_authorized_conversation_context(MEMBER, run['conversation_id'])
     session['user'] = {'oid': actor, 'name': current_user['display_name'], 'roles': ['User']}
     followup, updated = delivery.operations._persist_personal_conversation_message(
         conversation_item=resolved,

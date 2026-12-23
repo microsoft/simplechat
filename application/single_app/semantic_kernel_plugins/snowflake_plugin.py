@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_snowflake_operations import (
@@ -34,6 +35,16 @@ class SnowflakePlugin(BasePlugin):
     (``functions_argument_refusal``) that names the argument, the check's code and what is
     valid: the statements a query may start with, or the identifier form (from 1.0.102).
     """
+
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_databases", "get_schemas", "get_tables", "describe_table",
+    })
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A statement only reads while the action refuses every other kind (``read_only``)."""
+        if function_name == "execute_sql_query":
+            return bool(self.read_only)
+        return super().call_only_reads(function_name, arguments)
 
     MAX_IDENTIFIER_PARTS = 3
     _SQL_COMMENT_PATTERN = re.compile(r"(--[^\r\n]*|/\*.*?\*/)", re.DOTALL)
@@ -478,13 +489,13 @@ class SnowflakePlugin(BasePlugin):
                     pass  # Closing is best effort; the connection is discarded either way.
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     @plugin_function_logger("SnowflakePlugin")
     @kernel_function(description="Execute a read-only SQL query against the configured Snowflake account.", name="execute_sql_query")

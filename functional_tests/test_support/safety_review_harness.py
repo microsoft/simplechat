@@ -466,6 +466,7 @@ def build_gate_app(stack, shell_path):
     """The real access gate, Access restricted routes and V2 shell routes, guarded as app.py does."""
     import functions_authentication as auth
     import route_access_restriction as restricted
+    import functions_v2_bundle as v2_bundle
     import route_frontend_v2 as frontend_v2
 
     state = SimpleNamespace(
@@ -476,7 +477,8 @@ def build_gate_app(stack, shell_path):
     get_settings = _patch_app_settings(stack, state.settings)
     _patch_user_settings(stack, state.user_docs, state.access_writes)
     stack.enter_context(patch.object(restricted, "get_settings", get_settings))
-    stack.enter_context(patch.object(frontend_v2, "get_v2_index_path", lambda: str(shell_path)))
+    for module in (v2_bundle, frontend_v2):
+        stack.enter_context(patch.object(module, "get_v2_index_path", lambda: str(shell_path)))
     for module in (auth, frontend_v2):
         stack.enter_context(patch.object(module, "log_event", _quiet))
 

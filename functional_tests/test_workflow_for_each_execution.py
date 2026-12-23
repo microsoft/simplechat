@@ -1,7 +1,7 @@
 # test_workflow_for_each_execution.py
 """
 Production-backed serial For each, frozen membership, and exact Collect regression tests.
-Version: 0.261.117
+Version: 1.0.235
 Implemented in: 0.261.117
 
 Real compiler, runner, journal, authorization, and result transport run against
@@ -33,6 +33,7 @@ from functions_workflow_results import build_workflow_task_result, persist_workf
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, WorkflowRuntimeLease
 from functions_workflow_structured_execution import StructuredWorkflowExecution
 from functions_workflow_validation import validate_workflow_task_output
+from functions_workflow_repeat_state import prepare_repeat_grant
 from test_workflow_structured_flow import JournalContainer, binding, create_structured_runtime, task
 
 
@@ -102,7 +103,11 @@ def loop_definition(*, maximum=500, second_task=False):
 def loop_runtime(monkeypatch, *, definition=None, **definition_options):
     monkeypatch.setattr("test_workflow_structured_flow.JournalContainer", LoopJournalContainer)
     workflow, store, container, clock = create_structured_runtime(definition or loop_definition(**definition_options), monkeypatch)
-    for module in ("functions_workflow_iterations", "functions_workflow_loop_history", "functions_workflow_execution_history"):
+    for module in (
+        "functions_workflow_runtime_store",
+        "functions_workflow_iterations", "functions_workflow_loop_proofs", "functions_workflow_repeat_proofs",
+        "functions_workflow_loop_history", "functions_workflow_execution_history",
+    ):
         monkeypatch.setattr(f"{module}.workflow_runtime_store", lambda *args: store)
     return workflow, store, container, clock
 
@@ -314,6 +319,7 @@ def test_identical_values_still_have_item_bound_approval_and_membership(monkeypa
     store.decide(
         expected_version=control["version"], gate_id=first["id"],
         choice="approve", actor_user_id="owner", request_id="approve-first-item",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     clock.advance()
     with pytest.raises(WorkflowSuspended):
@@ -326,6 +332,7 @@ def test_identical_values_still_have_item_bound_approval_and_membership(monkeypa
         store.decide(
             expected_version=control["version"], gate_id=first["id"],
             choice="approve", actor_user_id="owner", request_id="stale-item-approval",
+            prepare_repeat_grant=prepare_repeat_grant,
         )
     forged = copy.deepcopy(second)
     forged["iteration_path"][0]["index"] = 0

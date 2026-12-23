@@ -29,7 +29,7 @@ An empty baseline is valid configuration, but cannot produce a passed chat inspe
 `chat_content_output_mode` has two values:
 
 - `stream_then_check` is the default. Text streams normally, then the complete reply is checked. A finding replaces provisional text with a content-check notice.
-- `check_before_display` withholds answer-bearing stream events until the decision is available. Processing-note polling follows the hold; authentication and approval handoffs remain usable.
+- `check_before_display` withholds answer-bearing stream events until the decision is available. Processing-note polling follows the hold; authentication and approval handoffs remain usable. From 1.0.194 a frame that carries the server's typed wait on the person (an agent's question, a credential request or an action review, and the terminal `waiting_on_person` frame) is never withheld: the rule reads the typed record, not frame names. Before, an agent's question was held back like reply text and the turn ended with nothing on screen ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)). The question's own text is not scanned before display.
 
 Streaming first is not prevention of initial exposure. A person may read or copy text before it is removed. A held response still follows the failure setting if checking cannot finish.
 
@@ -46,6 +46,10 @@ Document admission retains its separate fail-closed hold-and-review behavior.
 `functions_chat_content_checks.py` owns shared decisions, safe notices, private metadata, and the terminal replacement contract. It reuses `content_screening.engine.inspect_text_units()` and the Azure adapter in `functions_content_safety.py`.
 
 Submitted text is checked before ordinary message publication and answering/planning work. Normal, agent, retry/edit, saved-analysis, document-action, collaboration, and orchestration chat paths use the shared checkpoints. Reply checks inspect complete assembled text, including patterns split across stream chunks. Retained partial replies also require a decision.
+
+Since **1.0.195**, in check-before-display mode, model-written text shown outside a reply passes the same output check, once, where it is saved (`check_display_text`). It starts with an agent's question: its message, field titles and choices are checked before the question is saved, and its saved decision (`display_check`) is used wherever it is served. It is checked again only when its text or the content settings change. A withheld question is not shown. Its author is told through the question function's finding, and past the finding limit the turn ends with the removed-reply notice. The planner's questions and plan card, image titles, and processing notes are not yet covered (see [the fix](../fixes/QUESTION_TEXT_CONTENT_CHECK_FIX.md)).
+
+Since **1.0.255**, a finished step's result listed under a reply with no answer is checked like the reply it stands in for: in both output modes, whenever a scanner checks chat output. It is checked when the reply is saved, and again when it is opened only if its text or the content settings changed. A withheld result is named without its text.
 
 Since **0.261.131**, Gather / Reason / Render replies use the output checkpoint inside the headless publisher, so web streams and scheduler continuations are covered, including model-free file-status republication. A removed reply publishes only the safety notice, without citations or file cards, and later publication never overwrites an administrator's retraction. Run history hides that run's files while a check-before-display reply is pending or after removal; the private file records are not deleted.
 

@@ -1,7 +1,7 @@
 # functions_tabular_merge.py
 """Deterministic merging and inspection of CSV and Excel files.
 
-Version: 0.261.446
+Version: 1.0.189
 Implemented in: 0.261.239
 Reconciliation policies, sheet modes, duplicate removal, sorting and inspection added in: 0.261.240
 Single-file merges for workflow files found at run time (min_sources=1) added in: 0.261.241
@@ -897,6 +897,7 @@ _NUMERIC_VALUE_KINDS = ("number", "numeric_text", "comma_decimal_text")
 
 def _column_values(
     value_kinds, two_readings, text_values, long_text, point_only=None, date_ranges=None, date_formats=None,
+    *, long_text_values=None, long_text_cut=None,
 ):
     """What each column's cells hold, and the distinct text values a column holds.
 
@@ -911,8 +912,20 @@ def _column_values(
     most TABULAR_COLUMN_TEXT_VALUES_MAX distinct values per column, values no longer than
     TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH characters, and TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES
     for one table. ``withdraw_text_column_listings`` reports the fourth, the preparation's size.
+
+    Text longer than TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH is listed too from 1.0.176, under
+    ``long_text_values``, after every list of shorter values and from the table budget they
+    left, a column whole or not at all. Until then it was only counted
+    (``text_longer_than_listed``), and in run 22 a calculation author was given a rule written
+    in one long cell of each of nine files only as "1 value too long to list", said so, and
+    declared every classification the question asked for a rule the sources do not define
+    (TRE-10 t2). A column whose long values are not listed says why in
+    ``long_text_values_not_listed`` with the same closed reasons, and keeps its count. A
+    context column lists none: its cells are given whole in ``context_columns``.
     """
-    described, pending = [], []
+    long_text_values = long_text_values or {}
+    long_text_cut = long_text_cut or {}
+    described, pending, pending_long = [], [], []
     for column, kinds in value_kinds.items():
         entry = {"column": column, **{kind: count for kind, count in kinds.items() if count}}
         # How every program reads this column, decided from all of its cells: the same
@@ -942,6 +955,11 @@ def _column_values(
             listed = text_values[column]
             if long_text[column]:
                 entry["text_longer_than_listed"] = long_text[column]
+                long_listed = long_text_values.get(column)
+                if column in long_text_cut:
+                    entry["long_text_values_not_listed"] = long_text_cut[column]
+                elif long_listed:
+                    pending_long.append((entry, long_listed))
             if listed is None:
                 entry["text_values_not_listed"] = _MORE_THAN_LISTED
             elif listed:
@@ -960,7 +978,35 @@ def _column_values(
         else:
             remaining -= size
             entry["text_values"] = values
+    # Long values from what the shorter lists left, in column order (from 1.0.176). A column
+    # whose long values are listed no longer counts them apart: the list holds them.
+    for entry, listed in pending_long:
+        values = [
+            {"value": value, "count": count}
+            for value, count in sorted(listed.items(), key=lambda item: (-item[1], item[0]))
+        ]
+        size = len(json.dumps(values, ensure_ascii=False).encode("utf-8"))
+        if size > remaining:
+            entry["long_text_values_not_listed"] = _TABLE_LIMIT
+        else:
+            remaining -= size
+            del entry["text_longer_than_listed"]
+            entry["long_text_values"] = values
     return described
+
+
+def prepared_table_parts(dataset, measure):
+    """What one prepared table's size is made of, in bytes, and its rows (from 1.0.208).
+
+    The parts the preparation request controls: the whole cells of its context columns, the
+    description of every column (with its listed text values), and its key profiles. ``measure`` counts a JSON value.
+    """
+    return {
+        "rows": dataset.get("physical_row_count"),
+        "context_column_bytes": measure(dataset.get("context_columns") or []),
+        "column_values_bytes": measure(dataset.get("column_values") or []),
+        "key_profile_bytes": measure(dataset.get("key_profiles") or []),
+    }
 
 
 def withdraw_text_column_listings(datasets, total, limit, measure):
@@ -973,7 +1019,27 @@ def withdraw_text_column_listings(datasets, total, limit, measure):
     The text values of a column of text alone are listed from 1.0.88. A preparation that fit
     its size limit before they were listed still fits: only those lists give way, and each one
     says why (``preparation_limit``). A list is withdrawn only when that makes its entry smaller.
+
+    Lists of long text values (from 1.0.176) give way first, in any column, last first: a
+    preparation that fit its limit before they were listed keeps everything it had.
     """
+    long_listed = [
+        entry for dataset in datasets for entry in (dataset.get("column_values") or ())
+        if isinstance(entry, dict) and "long_text_values" in entry
+    ]
+    for entry in reversed(long_listed):
+        if total <= limit:
+            break
+        withdrawn = {key: value for key, value in entry.items() if key != "long_text_values"}
+        withdrawn["text_longer_than_listed"] = sum(
+            item.get("count", 0) for item in entry["long_text_values"] if isinstance(item, dict)
+        )
+        withdrawn["long_text_values_not_listed"] = _PREPARATION_LIMIT
+        before, after = measure(entry), measure(withdrawn)
+        if after < before:
+            entry.clear()
+            entry.update(withdrawn)
+            total += after - before
     listed = [
         entry for dataset in datasets for entry in (dataset.get("column_values") or ())
         if isinstance(entry, dict) and "text_values" in entry
@@ -1031,7 +1097,20 @@ def prepare_tabular_source_context(
                 )
             requested.update(profile["columns"])
         if not requested.issubset(set(columns)):
-            raise TabularMergeError("column_not_found", "A requested calculation context column is unavailable.")
+            # Which columns were asked for and are not in the table, and the table's own header,
+            # so the request's author can write it again (from 1.0.189). Run 23 (NASA-09 t2)
+            # asked for "quality_status" of a table whose column is "quality" four times.
+            raise TabularMergeError(
+                "column_not_found", "A requested calculation context column is unavailable.",
+                details={
+                    "names_not_found": [
+                        column for column in list(context_columns) + [
+                            name for profile in key_profiles for name in profile["columns"]
+                        ] if column not in set(columns)
+                    ],
+                    "names_that_exist": list(columns),
+                },
+            )
         values = {column: {} for column in context_columns}
         # Counts only, for every column: their size does not grow with the number of rows.
         value_kinds = {column: dict.fromkeys(TABULAR_VALUE_KINDS, 0) for column in columns}
@@ -1044,6 +1123,14 @@ def prepare_tabular_source_context(
         # column has more distinct text values than can be listed.
         text_values = {column: {} for column in columns}
         long_text = dict.fromkeys(columns, 0)
+        # The distinct text longer than TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH (from 1.0.176), kept
+        # within the same count and the table's byte budget while reading: None once a column
+        # passes either, with the reason in ``long_text_cut``. A context column's cells are
+        # given whole in ``context_columns``, so none is kept for it.
+        context_set = set(context_columns)
+        long_text_values = {column: (None if column in context_set else {}) for column in columns}
+        long_text_bytes = dict.fromkeys(columns, 0)
+        long_text_cut = {}
         profile_names = [profile["name"] for profile in key_profiles]
         if len(profile_names) != len(set(profile_names)):
             raise TabularMergeError(
@@ -1080,6 +1167,19 @@ def prepare_tabular_source_context(
                     listed = text_values[column]
                     if len(text) > TABULAR_COLUMN_TEXT_VALUE_MAX_LENGTH:
                         long_text[column] += 1
+                        kept = long_text_values[column]
+                        if kept is not None:
+                            if text not in kept:
+                                long_text_bytes[column] += len(json.dumps(
+                                    {"value": text, "count": 1}, ensure_ascii=False,
+                                ).encode("utf-8")) + 2
+                            kept[text] = kept.get(text, 0) + 1
+                            if len(kept) > TABULAR_COLUMN_TEXT_VALUES_MAX:
+                                long_text_values[column] = None
+                                long_text_cut[column] = _MORE_THAN_LISTED
+                            elif long_text_bytes[column] > TABULAR_COLUMN_TEXT_VALUES_MAX_BYTES:
+                                long_text_values[column] = None
+                                long_text_cut[column] = _TABLE_LIMIT
                     elif listed is not None:
                         listed[text] = listed.get(text, 0) + 1
                         if len(listed) > TABULAR_COLUMN_TEXT_VALUES_MAX:
@@ -1137,10 +1237,17 @@ def prepare_tabular_source_context(
                         "calculation_context_work_limit",
                         "The complete profile statistics exceed the tabular working limit.",
                     )
-            if retained_bytes > 96 * 1024:
+            if retained_bytes > TABULAR_CALCULATION_CONTEXT_MAX_BYTES:
                 raise TabularMergeError(
                     "calculation_context_too_large",
                     "The complete calculation context exceeds its retained-value limit.",
+                    # The bound, its limit and the measure, so the request's author can ask for
+                    # fewer context columns (from 1.0.208). Counts and closed names only.
+                    details={
+                        "bound": "table_context_values_bytes",
+                        "limit": TABULAR_CALCULATION_CONTEXT_MAX_BYTES, "measure": retained_bytes,
+                        "rows_read": row_count, "context_columns": len(context_columns),
+                    },
                 )
         profiles = []
         for profile in key_profiles:
@@ -1176,7 +1283,7 @@ def prepare_tabular_source_context(
                 value_kinds, two_readings, text_values, long_text, point_only, date_ranges, {
                     column: candidates.formats()
                     for column, candidates in date_candidates.items() if candidates is not None
-                },
+                }, long_text_values=long_text_values, long_text_cut=long_text_cut,
             ),
         }
         def encoded_size(value):
@@ -1189,6 +1296,11 @@ def prepare_tabular_source_context(
             raise TabularMergeError(
                 "calculation_context_too_large",
                 "The complete calculation context exceeds its retained-value limit.",
+                details={
+                    "bound": "table_preparation_bytes",
+                    "limit": TABULAR_CALCULATION_CONTEXT_MAX_BYTES, "measure": encoded_size(result),
+                    **prepared_table_parts(result, encoded_size),
+                },
             )
         return result
 
@@ -1221,7 +1333,16 @@ def _named_workbook_table_range(content, sheet, table_id, limits):
                 node for node in workbook.findall(f".//{{{main}}}sheet") if node.get("name") == sheet
             ]
             if len(selected) != 1:
-                raise TabularMergeError("sheet_not_found", "The selected worksheet is unavailable.")
+                raise TabularMergeError(
+                    "sheet_not_found", "The selected worksheet is unavailable.",
+                    details={
+                        "names_not_found": [sheet] if isinstance(sheet, str) else [],
+                        "names_that_exist": [
+                            node.get("name") for node in workbook.findall(f".//{{{main}}}sheet")
+                            if isinstance(node.get("name"), str)
+                        ],
+                    },
+                )
             identifier = selected[0].get(f"{{{document_relationships}}}id")
             reference = [
                 node for node in references.findall(f"{{{relationships}}}Relationship")
@@ -1465,6 +1586,7 @@ class _Merger:
         if missing:
             raise TabularMergeError(
                 code, f"The column(s) to {purpose} by aren't in the merged table: {', '.join(_quoted(missing))}.",
+                details={"names_not_found": list(missing), "names_that_exist": list(self.data_index)},
             )
 
     # -- tables ------------------------------------------------------------
@@ -2811,7 +2933,7 @@ def _select_sheet(sheets: List[Tuple[str, str]], requested, source):
             "sheet_not_found",
             f'{_safe_name(source)} has no sheet named "{requested}". Its sheets are: '
             f"{', '.join(_quoted(names))}.",
-            details={"available_sheets": names},
+            details={"available_sheets": names, "names_not_found": [requested], "names_that_exist": list(names)},
         )
     for name, state in sheets:
         if state == "visible":

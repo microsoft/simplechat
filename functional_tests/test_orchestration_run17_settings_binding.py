@@ -2,7 +2,7 @@
 # test_orchestration_run17_settings_binding.py
 """
 Functional test for the run 17 settings binding, next-attempt and SDK logging fixes.
-Version: 1.0.61
+Version: 1.0.201
 Implemented in: 1.0.61
 
 This test ensures that:
@@ -24,7 +24,6 @@ This test ensures that:
 import ast
 import importlib
 import importlib.util
-import json
 import logging
 import os
 import sys
@@ -37,8 +36,9 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from test_orchestration_dependency_runtime import compose, runtime  # noqa: E402,F401 (fixture)
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: E402,F401 (fixtures)
 from test_orchestration_server_continuation_approval import (  # noqa: E402
-    CONVERSATION, _answer_report, _attempts, _failing_replies, _run, _wait_for,
+    CONVERSATION, _attempts, _run, _wait_for,
 )
+from test_orchestration_server_continuation import _check_unavailable  # noqa: E402
 from test_support.app_stubs import import_app_module  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
@@ -141,12 +141,9 @@ def _failing_turn(harness):
     })
     return harness.create(
         steps=[compose_step()],
-        replies=[
-            *_failing_replies(),
-            _answer_report("unsupported"), json.dumps({"candidate": "Evaluation third"}), _answer_report("unsupported"),
-            json.dumps({"candidate": "Evaluation fourth"}), _answer_report("unsupported"),
-            _answer_report("satisfied"),
-        ],
+        # The check is unavailable, and again in the one round inside the run; the attempt the
+        # server starts by itself checks the retained answer again, and it passes.
+        replies=["Evaluation"], claim_replies=_check_unavailable(2),
         final_response=input_binding("prepare"),
     )
 

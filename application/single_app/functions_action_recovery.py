@@ -2,82 +2,24 @@
 """Private pre-model action recovery, using the existing expiring interaction store.
 
 Authentication, settings, chat loading and reporting imports stay request-local:
-their owners depend on completed web/scheduler bootstrap. This defers dependency
-cycles rather than removing them, while keeping discovery bootstrap-free.
+their owners depend on completed web/scheduler bootstrap, and discovery stays
+bootstrap-free. The decision the loader applies is in
+``functions_action_recovery_decision``, below the loader.
 """
 
-from hashlib import sha256
-import hmac
-import json
 import logging
 import time
 from urllib.parse import quote
 
 from azure.cosmos.exceptions import CosmosResourceExistsError
-from flask import current_app, g, has_request_context, request, session
+from flask import current_app, g, session
 
 from action_runtime_contracts import (
     ActionLoadRequired, ActionRecoveryError, ActionRecoveryRequired, action_binding_key,
 )
 from functions_action_manifest import get_action_origin
+from functions_action_recovery_decision import _actor, _digest, manifest_fingerprint, request_fingerprint
 import functions_action_credential_state as state
-
-
-def _digest(value):
-    return sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
-
-
-def request_fingerprint(body):
-    return _digest({key: value for key, value in body.items() if key != "action_recovery"})
-
-
-def manifest_fingerprint(manifests):
-    return _digest(sorted(
-        [(action_binding_key(manifest), dict(manifest)) for manifest in manifests],
-        key=lambda item: item[0],
-    ))
-
-
-def _actor():
-    # Authentication and interaction services are initialized by the web owner.
-    from functions_authentication import get_current_user_id
-
-    return get_current_user_id()
-
-
-def apply_action_recovery(manifests):
-    """Reauthorize the unchanged action set before consuming a one-shot decision."""
-    if not has_request_context() or getattr(g, "action_health_probe", False):
-        return manifests
-    body = request.get_json(silent=True) or {}
-    decision = body.get("action_recovery")
-    if decision is None:
-        return manifests
-    expected = session.get("action_credentials_csrf_token") or ""
-    if not expected or not hmac.compare_digest(expected, request.headers.get("X-CSRFToken") or ""):
-        raise ActionRecoveryError()
-    if type(decision) is not dict or set(decision) != {"id", "decision"} or decision["decision"] != "continue":
-        raise ActionRecoveryError()
-    from functions_action_credentials import authorize_conversation
-
-    user_id = _actor()
-    authorize_conversation(user_id, body.get("conversation_id"))
-    item = state.read(user_id, decision["id"], record_type="action_recovery")
-    if (
-        item["conversation_id"] != body.get("conversation_id")
-        or item["request_fingerprint"] != request_fingerprint(body)
-        or item["manifest_fingerprint"] != manifest_fingerprint(manifests)
-    ):
-        raise ActionRecoveryError()
-    claim = getattr(g, "action_recovery_claim", None)
-    if claim != item["id"]:
-        if item["status"] != "pending":
-            raise ActionRecoveryError()
-        state.replace(user_id, item, {"status": "continued"}, item["_etag"])
-        g.action_recovery_claim = item["id"]
-    failed = set(item["failed"])
-    g.action_recovery_excluded_keys = failed
-    return [manifest for manifest in manifests if action_binding_key(manifest) not in failed]
 
 
 def _remediation(manifest, user_id):
@@ -183,7 +125,7 @@ def recovery_payload(error, body, *, check_only=False):
 def check_chat_actions(body, *, check_only=False, admit=False):
     """Construction is a local availability check, not a remote credential test."""
     from semantic_kernel import Kernel
-    from route_backend_chats import _resolve_canonical_chat_agent
+    from functions_chat_agent_selection import _resolve_canonical_chat_agent
     from semantic_kernel_loader import load_agent_core_plugins, load_agent_specific_plugins
     from functions_action_credentials import authorize_conversation
     from functions_settings import get_settings
@@ -227,7 +169,7 @@ def check_chat_actions(body, *, check_only=False, admit=False):
         if shared_admission:
             raise
         if admit and getattr(g, "m365_new_conversation", False):
-            from route_backend_chats import _create_personal_conversation
+            from functions_personal_conversation_access import _create_personal_conversation
 
             g.m365_initial_conversation = _create_personal_conversation(user_id, body["conversation_id"])
             g.m365_new_conversation = False

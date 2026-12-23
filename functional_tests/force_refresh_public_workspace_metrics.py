@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Force refresh public workspace metrics to test the field name fix.
-Version: 0.230.081
+Version: 1.0.215
+Compile fix (no import * inside a function) in: 1.0.215
 
 This script forces a refresh of public workspace metrics to bypass the cache
 and verify that the field name fix properly counts documents.
@@ -22,7 +23,7 @@ def force_refresh_public_workspace_metrics():
     
     try:
         # Import required modules
-        from config import *
+        from config import cosmos_public_workspaces_container
         from route_backend_control_center import enhance_public_workspace_with_activity
         
         print("✅ Successfully imported required modules")

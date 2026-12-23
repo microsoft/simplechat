@@ -118,7 +118,7 @@ class OrchestratorAgent(MagenticOrchestration):
 
     def log_agent_event(self, event: str, **kwargs):
         """Log orchestration-level events."""
-        self._logger.info(f"[ORCHESTRATOR_EVENT] {event} | {kwargs}")
+        log_event("[ORCHESTRATOR_EVENT] Agent event", extra={"event": event, "detail_count": len(kwargs)})
 
     def agent_response_callback(self, message: ChatMessageContent) -> None:
         """Observer function to print the messages from the agents."""

@@ -133,6 +133,19 @@ except ModuleNotFoundError as _error:
         raise
 
 
+# The test process is a process entry, like app.py and simplechat_scheduler.py: it registers
+# the platform hooks that settings and Key Vault call (see platform_hooks.py). Registering
+# imports no owner module; each hook imports its owner when it is called.
+try:
+    from platform_hook_registration import require_registered_platform_hooks  # noqa: E402
+except ModuleNotFoundError as _error:
+    # This conftest copied outside the repository runs without the application folder.
+    if _error.name not in ("platform_hook_registration", "platform_hooks"):
+        raise
+else:
+    require_registered_platform_hooks()
+
+
 # With no Cosmos DB account configured, let tests import the real config.py against an
 # in-memory Cosmos client. See test_support/offline_cosmos.py.
 try:

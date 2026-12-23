@@ -134,11 +134,10 @@
 - id: check-what-people-send
   q: Can we check what people send and what SimpleChat replies?
   a: >-
-    Yes. Content Safety checks for harmful content by category and severity,
-    and Content Screening checks against your own rules, such as personal
-    information or account numbers. Each can check messages and replies, and
-    screening can also hold uploads for review. Reviewers act on findings in
-    the Review center. Both are off until an admin turns them on.
+    Yes. Content Safety checks messages and replies for harmful content, by
+    category and severity. Reviewers act on findings in the Review center. It
+    is off until an admin turns it on. Content Screening, which checks against
+    your own rules and holds uploads for review, is withheld from 1.0.
   links:
     - { title: "Keep content checked and review what's flagged", url: /scenarios/content-checks/ }
     - { title: "Security settings", url: /admin/security/ }

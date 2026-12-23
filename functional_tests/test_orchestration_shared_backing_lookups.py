@@ -163,8 +163,8 @@ def test_metadata_exports_and_tools_use_the_shared_conversation(backed, monkeypa
 
 
 def test_chat_never_writes_into_the_backing_directly(backed, monkeypatch):
-    chats = importlib.import_module("route_backend_chats")
-    monkeypatch.setattr(chats, "cosmos_conversations_container", backed.harness.conversations)
+    chats = importlib.import_module("functions_personal_conversation_access")
+    monkeypatch.setattr(chats.config, "cosmos_conversations_container", backed.harness.conversations)
     for user_id in ("owner", "guest"):
         with pytest.raises(LookupError):
             chats._resolve_authorized_conversation_context(user_id, SHARED_ID)
@@ -188,8 +188,11 @@ def test_uploads_go_to_the_shared_conversation_not_the_backing(backed, monkeypat
 
 def test_microsoft_365_cards_keep_resolving_to_the_classic_source(backed, monkeypatch):
     runtime = importlib.import_module("functions_m365_runtime")
+    access = importlib.import_module("functions_m365_workflow_access")
     monkeypatch.setattr(runtime, "cosmos_conversations_container", backed.harness.conversations)
-    monkeypatch.setattr(runtime, "assert_user_can_participate_in_collaboration_conversation", view)
+    monkeypatch.setattr(access.config, "cosmos_conversations_container", backed.harness.conversations)
+    for module in (runtime, access):
+        monkeypatch.setattr(module, "assert_user_can_participate_in_collaboration_conversation", view)
     for user_id in ("owner", "guest"):
         resolved_conversation_id = runtime.resolve_m365_audit_conversation_id(user_id, SHARED_ID)
         assert resolved_conversation_id == CLASSIC_SOURCE_ID

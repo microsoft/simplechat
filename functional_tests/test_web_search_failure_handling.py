@@ -2,16 +2,17 @@
 # test_web_search_failure_handling.py
 """
 Functional test for Web Search Failure Graceful Handling.
-Version: 0.239.124
-Implemented in: 0.236.014
+Version: 1.0.162
+Implemented in: 0.236.014; the typed cause in 1.0.162
 
 This test ensures that when web search fails, the system properly injects
-a system message instructing the model to inform the user about the failure
-instead of answering from training data.
+a system message telling the model the search returned nothing and why, so it does
+not answer from training data as if it had searched, and that the reply states the cause.
 """
 
 import sys
 import os
+from test_support.chat_sources import CHAT_SOURCES
 
 # Add parent directory to path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'application', 'single_app'))
@@ -24,7 +25,7 @@ def test_perform_web_search_returns_boolean():
     print("🔍 Testing perform_web_search return value type...")
     
     try:
-        from route_backend_chats import perform_web_search
+        from functions_chat_web_search import perform_web_search
         import inspect
         
         # Get the function signature and source
@@ -61,20 +62,26 @@ def test_failure_message_injection_patterns():
     print("\n🔍 Testing failure message injection patterns...")
     
     try:
-        # Read the route_backend_chats.py file
-        file_path = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 'route_backend_chats.py'
-        )
-        
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
+        content = CHAT_SOURCES.read_text(encoding='utf-8')
         
         # Check for key patterns that indicate proper failure handling
+        # From 1.0.162 the reply model is given a typed fact with this application's sentence
+        # for the cause (web_search_unavailable_message), and the server appends that cause
+        # to the reply (note_web_search_unavailable); the provider's text is no longer passed
+        # on with a request to say the search "encountered an error".
+        results_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)),
+            '..', 'application', 'single_app', 'functions_web_search_results.py'
+        )
+        with open(results_path, 'r', encoding='utf-8') as f:
+            results_content = f.read()
         patterns = {
-            'system_role_message': "'role': 'system'" in content or '"role": "system"' in content,
+            'system_role_message': "'role': 'system'" in results_content,
             'failure_message': 'web search failed' in content.lower() or 'Web search failed' in content,
-            'inform_user': 'inform the user' in content.lower(),
+            'typed_failure_fact': '[WEB_SEARCH_UNAVAILABLE]' in results_content,
+            'cause_given_to_the_model': 'system_messages_for_augmentation.append(web_search_unavailable_message(' in content,
+            'cause_stated_in_the_reply': content.count('note_web_search_unavailable(') >= 2,
+            'no_generic_error_request': 'the web search encountered an error' not in content,
             'exception_handling': 'FoundryAgentInvocationError' in content,
             'return_false_on_error': 'return False' in content,
         }
@@ -109,7 +116,7 @@ def test_error_scenarios_have_return_false():
     try:
         file_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 'route_backend_chats.py'
+            '..', 'application', 'single_app', 'functions_chat_web_search.py'
         )
         
         with open(file_path, 'r', encoding='utf-8') as f:
@@ -175,7 +182,7 @@ def test_web_search_results_container_usage():
     try:
         file_path = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 
-            '..', 'application', 'single_app', 'route_backend_chats.py'
+            '..', 'application', 'single_app', 'functions_chat_web_search.py'
         )
         
         with open(file_path, 'r', encoding='utf-8') as f:

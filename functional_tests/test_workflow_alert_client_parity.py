@@ -107,6 +107,12 @@ CASES = {
                                             scope={"type": "any_task"})), None, TASK_IDS),
     "text_match_bare_value": (rules_case(rule({"type": "text_match", "values": "penalty"})), None, TASK_IDS),
     "text_match_regex": (rules_case(rule({"type": "text_match", "mode": "regex", "pattern": r"expires in \d+ days"})), None, TASK_IDS),
+    "record_value_number": (rules_case(rule({"type": " Record_Value ", "field": " occupancy ", "operator": "GT", "value": 90.5},
+                                            scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "record_value_zero": (rules_case(rule({"type": "record_value", "field": "f" * 256, "operator": "lte", "value": 0},
+                                          scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "record_value_boolean": (rules_case(rule({"type": "record_value", "field": "missing", "operator": "ne", "value": False},
+                                             scope={"type": "task", "task_id": "collect"}), alert_evaluation={"on_error": "alert"}), None, TASK_IDS),
     "file_sync_outcome": (rules_case(rule({"type": "file_sync", "outcome": "Sync_Failed"})), None, TASK_IDS),
     "no_output": (rules_case(rule({"type": "no_output"})), None, TASK_IDS),
     "model_evaluation": (rules_case(rule({"type": "model_evaluation", "prompt": "Any certificate expires soon."}),
@@ -176,6 +182,9 @@ CASES = {
     # Refused: S1-S3.
     "S1_scope_type": (rules_case(rule(scope={"type": "everything"})), None, TASK_IDS),
     "S2_scope_task_missing": (rules_case(rule(scope={"type": "task"})), None, TASK_IDS),
+    "S4_record_value_final_scope": (rules_case(rule({"type": "record_value", "field": "f", "operator": "gt", "value": 1})), None, TASK_IDS),
+    "S4_record_value_any_task": (rules_case(rule({"type": "record_value", "field": "f", "operator": "gt", "value": 1},
+                                                 scope={"type": "any_task"})), None, TASK_IDS),
     "S3_scope_task_removed": (rules_case(VALID, rule(scope={"type": "task", "task_id": "removed"})), None, TASK_IDS),
 
     # Refused: C1-C20 (C12 is the documented divergence below).
@@ -199,6 +208,12 @@ CASES = {
     "C17_file_sync_outcome": (rules_case(rule({"type": "file_sync", "outcome": "maybe"})), None, TASK_IDS),
     "C18_model_prompt_missing": (rules_case(rule({"type": "model_evaluation", "prompt": " "})), None, TASK_IDS),
     "C19_model_prompt_too_long": (rules_case(rule({"type": "model_evaluation", "prompt": "q" * 2001})), None, TASK_IDS),
+    "C21_record_field_missing": (rules_case(rule({"type": "record_value", "field": " ", "operator": "gt", "value": 1}, scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "C22_record_field_too_long": (rules_case(rule({"type": "record_value", "field": "f" * 257, "operator": "gt", "value": 1}, scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "C23_record_operator": (rules_case(rule({"type": "record_value", "field": "f", "operator": "over", "value": 1}, scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "C24_record_boolean_order": (rules_case(rule({"type": "record_value", "field": "f", "operator": "gt", "value": True}, scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "C25_record_value_text": (rules_case(rule({"type": "record_value", "field": "f", "operator": "gt", "value": "90"}, scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
+    "C25_record_value_missing": (rules_case(rule({"type": "record_value", "field": "f", "operator": "gt", "value": None}, scope={"type": "task", "task_id": "collect"})), None, TASK_IDS),
     "C20_signal_name_too_long": (rules_case(rule({"type": "agent_signal", "signal_name": "s" * 121})), None, TASK_IDS),
 }
 
@@ -221,6 +236,11 @@ RESOLVE_RECORDS = {
 }
 
 UNNAMED_CONDITIONS = [
+    {"type": "record_value", "field": "occupancy_percentage", "operator": "gt", "value": 90},
+    {"type": "record_value", "field": "share", "operator": "lte", "value": 1.5e-07},
+    {"type": "record_value", "field": "total", "operator": "gte", "value": 1.25e+21},
+    {"type": "record_value", "field": "change", "operator": "lt", "value": -2.5},
+    {"type": "record_value", "field": "missing", "operator": "eq", "value": True},
     {"type": "run_status", "statuses": ["failed", "cancelled"]},
     {"type": "task_status", "statuses": ["succeeded"]},
     {"type": "text_match", "mode": "contains_any", "values": ["a", "b"]},
@@ -394,9 +414,9 @@ def test_every_refusal_is_covered_by_a_case():
     families = {name.split("_", 1)[0] for name in CASES if name[:1] in "WRSC" and name[1:2].isdigit()}
     assert families == {
         *(f"W{number}" for number in range(1, 8)), *(f"R{number}" for number in range(1, 5)),
-        *(f"S{number}" for number in range(1, 4)), *(f"C{number}" for number in range(1, 21) if number != 12),
+        *(f"S{number}" for number in range(1, 5)), *(f"C{number}" for number in range(1, 26) if number != 12),
     }
-    assert len(produced) >= 33
+    assert len(produced) >= 39
 
 
 @pytest.mark.parametrize("name", sorted(REGEX_DIVERGENCE))
@@ -427,7 +447,9 @@ def test_the_resolved_view_matches_resolve_workflow_alert_config(client):
 
 
 def test_described_names_match_the_names_the_server_assigns(client):
-    stored = ALERTS.normalize_alert_rules([{"condition": condition} for condition in UNNAMED_CONDITIONS])
+    stored = ALERTS.normalize_alert_rules([
+        {"condition": condition, "scope": {"type": "task", "task_id": "collect"}} for condition in UNNAMED_CONDITIONS
+    ])
     assert client["described"] == [item["name"] for item in stored]
 
 

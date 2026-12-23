@@ -16,6 +16,7 @@ import re
 import sys
 import traceback
 from pathlib import Path
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import app_version_is_at_least  # noqa: E402
 
 
@@ -25,7 +26,7 @@ CONFIG_FILE = APP_ROOT / "config.py"
 CHART_OPERATIONS_FILE = APP_ROOT / "functions_chart_operations.py"
 TABULAR_ANALYSIS_FILE = APP_ROOT / "functions_tabular_analysis.py"
 SEMANTIC_KERNEL_LOADER_FILE = APP_ROOT / "semantic_kernel_loader.py"
-CHAT_ROUTE_FILE = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 WORKFLOW_RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 EXPECTED_VERSION = "0.250.070"
 

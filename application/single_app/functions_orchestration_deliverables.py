@@ -1,13 +1,14 @@
 # functions_orchestration_deliverables.py
 """What the user asked to receive, and whether the plan can actually deliver each part.
 
-Version: 1.0.10
+Version: 1.0.189
 Implemented in: 0.261.138
 Document merge recipes added in: 0.261.245
 One-sheet or sheet-per-file question for spreadsheet merges added in: 0.261.246
 Gathered results and charts must reach the answer or a file, with chart delivery notes, in: 0.261.293
 Explicit compose visual omission checks shared with final delivery in: 0.261.341
 An answer that reports a workflow proposal is told what its card shows in: 1.0.10
+A plan that proposes a workflow must select an answer in: 1.0.179
 
 The planner lists its plan's deliverables first: the answer, files, images, charts, and
 diagrams the user asked for (``requested: explicit``) and anything it adds on its own
@@ -29,6 +30,10 @@ A proposed workflow is a deliverable too: a card after the answer that the user 
 anything is created. It is a kind for the planner only while ``enable_chat_orchestration_workflows``
 is on, so planning with the setting off is unchanged; saved plans keep it after the setting changes.
 
+An ``approval_item`` (from 1.0.270) is an email or a meeting invite the user asked to have prepared
+for their approval. Only an action that holds it on a card can deliver one, and whether it did is read
+from the receipts of its calls (functions_orchestration_approval_items).
+
 Nothing here reads the request text, the plan's prose, or its assumptions. Every rule is a
 structural comparison between declared deliverables, declared steps, and server state.
 
@@ -41,7 +46,11 @@ import json
 import re
 from copy import deepcopy
 
+from elicitation_typed_choices import LAYOUT_ONE_SHEET, LAYOUT_SHEET_PER_FILE, MERGE_LAYOUT_LABELS
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE
+from functions_orchestration_acts_on import MAKER_UNAVAILABLE_REASONS, NOT_REMADE_REASON
+from functions_orchestration_approval_items import APPROVAL_ITEMS, KIND_APPROVAL_ITEM, holding_action_refs
+from functions_orchestration_failures import RECORDS_COLUMNS_NOT_FILLED, RECORDS_ENUMERATION_DIFFERS
 from functions_orchestration_registry import (
     CAPABILITY_ACTION_INVOKE,
     CAPABILITY_AGENT_INVOKE,
@@ -56,10 +65,6 @@ from functions_orchestration_registry import (
     CAPABILITY_RENDER_FILE,
     CAPABILITY_TABULAR_INSPECT,
     CAPABILITY_TABULAR_MERGE,
-    CAPABILITY_WORKFLOW_HANDOFF,
-    CAPABILITY_WORKFLOW_PROPOSE,
-    CAPABILITY_WORKFLOW_RESULTS,
-    CAPABILITY_WORKFLOW_RUN,
     MAX_GENERATED_IMAGES_PER_PLAN,
     ROLE_GATHER,
     TABULAR_COLUMN_MAPPING_PROFILE,
@@ -67,15 +72,25 @@ from functions_orchestration_registry import (
     VISUAL_DIAGRAM,
     VISUAL_IMAGE_PROPOSAL,
     VISUAL_KINDS,
+    resolve_admitted_export_catalog,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
     WORKFLOW_PROPOSALS_SETTING,
     WORKFLOW_RESULTS_SETTING,
     WORKFLOW_RUNS_SETTING,
-    resolve_admitted_export_catalog,
 )
 from functions_orchestration_result_contracts import (
     IMAGE_ASSET_KIND, InputBinding, ResultContractError, output_name,
 )
 from functions_orchestration_visuals import collect_run_charts, place_chart_blocks
+from functions_orchestration_run_record import step_outcome
+from functions_orchestration_workflow_availability import (
+    stored_workflow_finding, workflow_create_finding, workflow_finding_text,
+)
 
 
 KIND_ANSWER = 'answer'
@@ -85,7 +100,8 @@ KIND_CHART = 'chart'
 KIND_DIAGRAM = 'diagram'
 KIND_WORKFLOW = 'workflow'
 DELIVERABLE_KINDS = (KIND_ANSWER, KIND_FILE, KIND_IMAGE, KIND_CHART, KIND_DIAGRAM)
-# The workflow kind is accepted only where the server describes it; see _parse_deliverables.
+# The workflow and approval_item kinds are accepted only where the server describes them, and in a
+# saved plan; see _parse_deliverables.
 WORKFLOW_DELIVERABLE_KINDS = (*DELIVERABLE_KINDS, KIND_WORKFLOW)
 MAX_WORKFLOWS_PER_PLAN = 1
 # What became of a proposed workflow, as the answer that reports it is told
@@ -100,6 +116,8 @@ REQUESTED_SUGGESTED = 'suggested'
 STATUS_PLANNED = 'planned'
 STATUS_UNAVAILABLE = 'unavailable'
 IMPLICIT_ANSWER_ID = 'answer'
+# The refusal of a plan that proposes a workflow and selects no answer (from 1.0.179).
+WORKFLOW_PROPOSAL_ANSWER_RULE = 'workflow_proposal_answer_required'
 # The step, and the answer it delivers, of a plan the server derives when a file cannot be made.
 COMPLETED_WORK_ANSWER_ID = 'answer_from_completed_work'
 MAX_DELIVERABLES = 12
@@ -108,15 +126,18 @@ MAX_DESCRIPTION_LENGTH = 300
 MAX_FORMAT_LENGTH = 40
 AI_ILLUSTRATION_LABEL = 'AI-generated image'
 # The two answers to "one sheet or a sheet per file?" for a spreadsheet merge into one Excel file.
-MERGE_LAYOUT_ONE_SHEET = 'All rows on one sheet'
-MERGE_LAYOUT_SHEET_PER_FILE = 'Each file on its own sheet'
+# The server writes the question, each answer with a typed layout (from 1.0.231).
+MERGE_LAYOUT_ONE_SHEET = MERGE_LAYOUT_LABELS[LAYOUT_ONE_SHEET]
+MERGE_LAYOUT_SHEET_PER_FILE = MERGE_LAYOUT_LABELS[LAYOUT_SHEET_PER_FILE]
 MERGE_LAYOUT_FACT = (
     'Several CSV or Excel files merged into one Excel file can mean every row on one sheet '
     '(tabular_merge, then render_file with xlsx) or each file on its own sheet (document_merge with '
     'kind workbook). When the user asks to merge or combine several spreadsheets, wants Excel or '
-    'names no format, and has not said which, ask instead of assuming: return an elicitation whose '
-    'only field is a required single-choice string enum of exactly "' + MERGE_LAYOUT_ONE_SHEET
-    + '" and "' + MERGE_LAYOUT_SHEET_PER_FILE + '". Do not ask when the request already decides it: '
+    'names no format, and has not said which, ask instead of assuming, with the merge layout '
+    'question: an elicitation whose clarification_context is {"reason":"merge_layout",'
+    '"document_ids":[]} and no requested_schema; the server writes its two options. Its answer is in '
+    'accepted_choices as {"kind":"merge_layout","layout":"one_sheet" or "sheet_per_file"}, and the '
+    'plan must merge that way. Do not ask when the request already decides it: '
     'CSV holds one table, so CSV output means one sheet; one sheet, one table, one list, stack, '
     'append or combine the rows mean one sheet; a sheet or tab per file, separate sheets or keep them '
     'separate mean a sheet each; a saved preference, a clarification or an earlier answer also '
@@ -148,7 +169,7 @@ WORKFLOW_UNAVAILABLE_REASONS = {
         'Workflows can be proposed only in your own conversations, not in shared ones.'
     ),
     'workflow_quota_reached': (
-        'You have reached the limit of workflows created from chat. Delete one in Workflows to make room.'
+        'The limit on workflows created from chat is reached. Delete one in Workflows to make room.'
     ),
     'workflow_context_unavailable': 'Workflow details could not be loaded for this request. Try again later.',
     'workflow_draft_invalid': (
@@ -156,6 +177,13 @@ WORKFLOW_UNAVAILABLE_REASONS = {
         'edit every setting.'
     ),
     'workflow_one_per_request': 'One request can propose one workflow. Ask for the next one in a new message.',
+}
+# Why an email or an invite cannot be prepared for the person's approval (from 1.0.270).
+APPROVAL_ITEM_UNAVAILABLE_REASONS = {
+    'approval_hold_not_configured': (
+        'No action available here holds it for your approval before it goes out, so nothing was '
+        'prepared for sending.'
+    ),
 }
 # Why a saved workflow cannot be started from this request. Starting a workflow is not a
 # deliverable, so these reach the planner as a fact, and only while an administrator has turned
@@ -189,9 +217,10 @@ _KIND_LABELS = {
     KIND_CHART: 'chart', KIND_DIAGRAM: 'diagram', KIND_WORKFLOW: 'workflow',
 }
 _FIELDS = frozenset({
-    'id', 'kind', 'format', 'requested', 'quantity', 'description', 'status', 'unavailable_reason',
+    'id', 'kind', 'format', 'item', 'requested', 'quantity', 'description', 'status', 'unavailable_reason',
 })
-_SERVER_FIELDS = frozenset({'implicit', 'unavailable_message'})
+# ``unavailable_finding`` is the typed finding a workflow limit was decided by (from 1.0.377).
+_SERVER_FIELDS = frozenset({'implicit', 'unavailable_message', 'unavailable_finding'})
 _RESULT_KIND_FOR_SOURCE = {
     'records': 'records-v1', 'text': 'text-v1', 'markdown': 'markdown-v1',
     'structured_value': 'structured-v1',
@@ -211,6 +240,12 @@ VISUAL_DELIVERY_MESSAGES = {
     'not_in_answer': 'The answer did not include it.',
     'step_not_completed': 'The step that makes it did not finish.',
 }
+# Why a chart or diagram an answer step owed is missing although that step finished (from
+# 1.0.189). The step was told in place, while it wrote, which visual it owed and that a chart
+# it wrote held no values, or that correction did not fit its context, which another attempt
+# meets again; what it then wrote is its answer. Running it again repeats that exchange: in run 23 (NASA-09 t3) four attempts each wrote the answer again without the chart,
+# because the calculation had matched no rows. Such an answer is delivered with the app's note.
+VISUAL_REASONS_OF_A_FINISHED_ANSWER = frozenset({'not_in_answer', 'chart_without_values'})
 # The reply of a saved plan that gathered information but had no step to write an answer from it.
 UNREAD_GATHER_MESSAGE = (
     'The information was gathered, but this plan had no step that writes an answer from it. '
@@ -262,10 +297,22 @@ def _compose_reason(unavailable):
     return 'capability_not_enabled_for_orchestration'
 
 
-def _workflow_availability(available, unavailable):
-    """Whether this caller's plan can propose a workflow, or the closed reason it cannot."""
+def workflow_limit_entry(finding):
+    """The availability of a new workflow the per-user limit refuses, with its typed finding (from 1.0.377)."""
+    return {**_unavailable(finding['code']), 'message': workflow_finding_text(finding), 'finding': finding}
+
+
+def _workflow_availability(available, unavailable, create_finding=None):
+    """Whether this caller's plan can propose a workflow, or the closed reason it cannot.
+
+    ``create_finding`` is the finding that refuses a new workflow. A proposal stays available, for a
+    change to a workflow of this conversation; ``operations.create`` says a new one is not.
+    """
     if CAPABILITY_WORKFLOW_PROPOSE in available:
-        return _available(produced_by=[CAPABILITY_WORKFLOW_PROPOSE], max_per_plan=MAX_WORKFLOWS_PER_PLAN)
+        entry = _available(produced_by=[CAPABILITY_WORKFLOW_PROPOSE], max_per_plan=MAX_WORKFLOWS_PER_PLAN)
+        if create_finding is not None:
+            entry['operations'] = {'create': workflow_limit_entry(create_finding)}
+        return entry
     reason = unavailable.get(CAPABILITY_WORKFLOW_PROPOSE)
     if reason == 'not_enabled_for_orchestration':
         return _unavailable('capability_not_enabled_for_orchestration')
@@ -273,6 +320,23 @@ def _workflow_availability(available, unavailable):
         return _unavailable(reason)
     # A settings gate, or a condition this module has no text for, reads as turned off.
     return _unavailable('workflow_proposals_disabled')
+
+
+def _approval_item_availability(actions, available, unavailable):
+    """Which actions hold an email, and which an invite, until the person approves it (from 1.0.270)."""
+    if CAPABILITY_ACTION_INVOKE not in available:
+        reason = (
+            'capability_not_enabled_for_orchestration'
+            if unavailable.get(CAPABILITY_ACTION_INVOKE) == 'not_enabled_for_orchestration'
+            else 'approval_hold_not_configured'
+        )
+        return {item: _unavailable(reason) for item in APPROVAL_ITEMS}
+    holding = {item: holding_action_refs(actions, item) for item in APPROVAL_ITEMS}
+    return {
+        item: _available(produced_by=[CAPABILITY_ACTION_INVOKE], action_refs=refs) if refs
+        else _unavailable('approval_hold_not_configured')
+        for item, refs in holding.items()
+    }
 
 
 def _workflow_run_reason(unavailable):
@@ -311,12 +375,16 @@ def _image_options(capabilities):
     return {}
 
 
-def build_deliverable_availability(settings, *, capabilities, unavailable=None, export_catalog=None):
+def build_deliverable_availability(
+    settings, *, capabilities, unavailable=None, export_catalog=None, actions=None, workflow_create_finding=None,
+):
     """What this caller's plan can deliver, by kind and file format, and why not when not.
 
     ``capabilities`` and ``unavailable`` come from the same ``resolve_available_capabilities``
     call that decides what the planner may use, so the two can never disagree. A supplied
-    ``export_catalog`` is the admitted format catalog; ``None`` means the shared one.
+    ``export_catalog`` is the admitted format catalog; ``None`` means the shared one. ``actions``
+    are the actions the planner is shown; with ``None`` no ``approval_item`` is described.
+    ``workflow_create_finding`` is the finding that refuses a new workflow for this user, if any.
     """
     # Export declarations are read only when a dependency plan is being described.
     from functions_generated_export_registry import get_generated_file_export_catalog
@@ -376,9 +444,12 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
     if rendering:
         recipes.extend([
             {'for': 'CSV or XLSX file', 'steps': (
-                'compose a records-v1 output with explicit columns, then render_file with csv and '
-                'tabular_records_v1, or xlsx and tabular_workbook_v1, and options.columns in the same '
-                'order (xlsx also needs options.sheet_name).'
+                'compose a records-v1 output with explicit columns and enumerates, then render_file with '
+                'csv and tabular_records_v1, or xlsx and tabular_workbook_v1, and options.columns in the '
+                'same order (xlsx also needs options.sheet_name). Every row of a table the plan already '
+                'holds, in columns it holds, is rendered from that table: render_file with csv and '
+                'exact_tabular_records_v1, or xlsx and exact_tabular_workbook_v1, for all its columns, '
+                'or the tabular profiles above with options.columns for some of them.'
             )},
             {'for': 'DOCX or PDF document', 'steps': (
                 'compose a complete markdown-v1 document, then render_file with docx or pdf and '
@@ -457,7 +528,12 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
             'action_invoke with visuals ["chart"] charts the exact rows it retrieves; bind its "prepared" '
             'output to the compose step that is the final_response, which places the chart in the answer.'
         )})
+    if actions is not None:
+        approval_items = {KIND_APPROVAL_ITEM: _approval_item_availability(actions, available, unavailable)}
+    else:
+        approval_items = {}
     truth = {
+        **approval_items,
         KIND_ANSWER: _available(produced_by=[CAPABILITY_COMPOSE]) if compose else _unavailable(
             _compose_reason(unavailable),
         ),
@@ -477,7 +553,7 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
     # The workflow kind, its reasons, and how to plan one exist only while an administrator has
     # turned workflow proposals on; otherwise the planner is told exactly what it was before.
     if settings.get(WORKFLOW_PROPOSALS_SETTING) is True:
-        truth[KIND_WORKFLOW] = _workflow_availability(available, unavailable)
+        truth[KIND_WORKFLOW] = _workflow_availability(available, unavailable, workflow_create_finding)
         unavailable_reasons.update(WORKFLOW_UNAVAILABLE_REASONS)
         if truth[KIND_WORKFLOW]['status'] == 'available':
             facts.append(
@@ -542,9 +618,11 @@ def build_deliverable_availability(settings, *, capabilities, unavailable=None, 
             'was done, started or scheduled.'
         )
         recipes.append({'for': 'Work too big for one chat plan', 'steps': (
-            'one workflow_handoff step with no depends_on, no inputs and no deliverable. When the request '
-            'is only the hand-off, declare no deliverables and no final_response; otherwise the compose '
-            'final_response answers only what the other steps can answer now.'
+            'one workflow_handoff step with no depends_on and no inputs. The hand-off is not a '
+            'deliverable, but each file the request asks it to make is: declare the file deliverable and '
+            'add an output for it to the blueprint, and list it in the step\'s delivers. When the request '
+            'is only the hand-off, declare no other deliverables and no final_response; otherwise the '
+            'compose final_response answers only what the other steps can answer now.'
         )})
     truth.update({'unavailable_reasons': unavailable_reasons, 'facts': facts, 'recipes': recipes})
     return truth
@@ -584,6 +662,9 @@ def _verdict(availability, deliverable, *, planned_images=0, planned_workflows=0
         ):
             return 'image_budget_exceeded'
         return None
+    if kind == KIND_APPROVAL_ITEM:
+        entry = availability[KIND_APPROVAL_ITEM][deliverable['item']]
+        return entry.get('reason') if entry['status'] != 'available' else None
     if kind == KIND_WORKFLOW:
         entry = availability.get(KIND_WORKFLOW)
         if entry is None:
@@ -593,6 +674,11 @@ def _verdict(availability, deliverable, *, planned_images=0, planned_workflows=0
         # Like the image budget: only once the plan already proposes as many workflows as allowed.
         if deliverable['status'] == STATUS_UNAVAILABLE and planned_workflows >= MAX_WORKFLOWS_PER_PLAN:
             return 'workflow_one_per_request'
+        # A proposal may still change a saved workflow, but not create one. The step's own check
+        # refuses a planned one that would create (from 1.0.377).
+        create = (entry.get('operations') or {}).get('create')
+        if deliverable['status'] == STATUS_UNAVAILABLE and create is not None:
+            return create['reason']
         return None
     entry = availability[kind]
     return entry.get('reason') if entry['status'] != 'available' else None
@@ -606,6 +692,8 @@ def _label(deliverable):
     kind = deliverable['kind']
     if kind == KIND_FILE:
         return f"file deliverable \"{deliverable['id']}\" ({deliverable['format']})"
+    if kind == KIND_APPROVAL_ITEM:
+        return f"approval_item deliverable \"{deliverable['id']}\" ({deliverable['item']})"
     return f"{_KIND_LABELS[kind]} deliverable \"{deliverable['id']}\""
 
 
@@ -614,7 +702,20 @@ def _sentence_label(deliverable):
     return label[:1].upper() + label[1:]
 
 
-def _parse_deliverables(raw, workflow_allowed=False):
+def _kinds_listed(kinds):
+    return f"{', '.join(kinds[:-1])}, or {kinds[-1]}"
+
+
+def _workflow_limit_finding(availability, deliverable):
+    """The finding behind an unavailable workflow deliverable's limit reason, from the server's truth."""
+    if deliverable['kind'] != KIND_WORKFLOW:
+        return None
+    entry = availability.get(KIND_WORKFLOW) or {}
+    entry = (entry.get('operations') or {}).get('create') or entry
+    return entry.get('finding') if entry.get('reason') == deliverable['unavailable_reason'] else None
+
+
+def _parse_deliverables(raw, workflow_allowed=False, approval_allowed=False, strict=False):
     if raw is None:
         return []
     if type(raw) is not list:
@@ -633,8 +734,8 @@ def _parse_deliverables(raw, workflow_allowed=False):
         unknown = set(entry) - _FIELDS - _SERVER_FIELDS
         if unknown:
             raise DeliverableError(
-                'A deliverable has unsupported fields. Use only id, kind, format, requested, '
-                'quantity, description, status, and unavailable_reason.',
+                f'A deliverable has unsupported fields. Use only id, kind, format, {"item, " if approval_allowed else ""}'
+                'requested, quantity, description, status, and unavailable_reason.',
                 rule='unsupported_deliverable_field',
             )
         try:
@@ -650,13 +751,13 @@ def _parse_deliverables(raw, workflow_allowed=False):
             )
         seen.add(identifier)
         kind = entry.get('kind')
-        if kind not in (WORKFLOW_DELIVERABLE_KINDS if workflow_allowed else DELIVERABLE_KINDS):
-            listed = (
-                'answer, file, image, chart, diagram, or workflow' if workflow_allowed
-                else 'answer, file, image, chart, or diagram'
-            )
+        kinds = (
+            *(WORKFLOW_DELIVERABLE_KINDS if workflow_allowed else DELIVERABLE_KINDS),
+            *((KIND_APPROVAL_ITEM,) if approval_allowed else ()),
+        )
+        if kind not in kinds:
             raise DeliverableError(
-                f'Deliverable "{identifier}" needs kind {listed}.',
+                f'Deliverable "{identifier}" needs kind {_kinds_listed(kinds)}.',
                 rule='invalid_deliverable_kind',
             )
         requested = entry.get('requested')
@@ -668,6 +769,11 @@ def _parse_deliverables(raw, workflow_allowed=False):
             raise DeliverableError(
                 f'Workflow deliverable "{identifier}" must be requested explicit: propose a workflow only '
                 'when the user asks for recurring or automated work.', rule='suggested_workflow',
+            )
+        if kind == KIND_APPROVAL_ITEM and requested != REQUESTED_EXPLICIT:
+            raise DeliverableError(
+                f'approval_item deliverable "{identifier}" must be requested explicit: prepare an email or '
+                'a meeting for approval only when the user asks for one.', rule='suggested_approval_item',
             )
         status = entry.get('status')
         if status not in (STATUS_PLANNED, STATUS_UNAVAILABLE):
@@ -694,6 +800,18 @@ def _parse_deliverables(raw, workflow_allowed=False):
             raise DeliverableError(
                 f'Only file deliverables declare a format; remove it from "{identifier}".', rule='non_file_format',
             )
+        if kind == KIND_APPROVAL_ITEM:
+            if not isinstance(entry.get('item'), str) or entry['item'] not in APPROVAL_ITEMS:
+                raise DeliverableError(
+                    f'approval_item deliverable "{identifier}" needs item {" or ".join(APPROVAL_ITEMS)}.',
+                    rule='invalid_approval_item',
+                )
+            deliverable['item'] = entry['item']
+        elif entry.get('item') not in (None, ''):
+            raise DeliverableError(
+                f'Only approval_item deliverables declare an item; remove it from "{identifier}".',
+                rule='item_not_for_approval',
+            )
         if 'quantity' in entry and entry['quantity'] is not None:
             quantity = entry['quantity']
             if (
@@ -711,11 +829,16 @@ def _parse_deliverables(raw, workflow_allowed=False):
                 message = UNAVAILABLE_REASONS[reason]
             elif workflow_allowed and reason in WORKFLOW_UNAVAILABLE_REASONS:
                 message = WORKFLOW_UNAVAILABLE_REASONS[reason]
+            elif approval_allowed and reason in APPROVAL_ITEM_UNAVAILABLE_REASONS:
+                message = APPROVAL_ITEM_UNAVAILABLE_REASONS[reason]
             else:
                 # The reason given and the reasons there are, stated (from 0.261.549). The
                 # refusal used to point at a list by name only; a planner that had written a
                 # reason of its own wrote it again and the request was not planned (run 12).
-                allowed = [*UNAVAILABLE_REASONS, *(WORKFLOW_UNAVAILABLE_REASONS if workflow_allowed else ())]
+                allowed = [
+                    *UNAVAILABLE_REASONS, *(WORKFLOW_UNAVAILABLE_REASONS if workflow_allowed else ()),
+                    *(APPROVAL_ITEM_UNAVAILABLE_REASONS if approval_allowed else ()),
+                ]
                 given = (
                     'has no unavailable_reason; it needs one of' if not isinstance(reason, str) or not reason.strip()
                     # Repeated only when it is written as a code, as the listed reasons are.
@@ -731,6 +854,11 @@ def _parse_deliverables(raw, workflow_allowed=False):
                 )
             deliverable['unavailable_reason'] = reason
             deliverable['unavailable_message'] = message
+            finding = stored_workflow_finding(entry.get('unavailable_finding')) if kind == KIND_WORKFLOW else None
+            if finding is not None and finding['code'] == reason and not strict:
+                # A stored plan keeps the finding it was made with; a planner's reply never gives one.
+                deliverable['unavailable_finding'] = finding
+                deliverable['unavailable_message'] = workflow_finding_text(finding)
         elif reason not in (None, ''):
             raise DeliverableError(
                 f'Planned deliverable "{identifier}" cannot have an unavailable_reason.',
@@ -781,14 +909,66 @@ def _image_inputs(step, by_id):
     return images
 
 
-def _check_producer(step, deliverable, final_step):
+def _handoff_outputs(step, deliverable_id=None):
+    """The outputs a workflow_handoff step's blueprint declares, or those for one deliverable (from 1.0.210)."""
+    if step.get('capability_id') != CAPABILITY_WORKFLOW_HANDOFF:
+        return []
+    blueprint = (step.get('arguments') or {}).get('blueprint')
+    outputs = blueprint.get('outputs') if isinstance(blueprint, dict) else None
+    return [
+        output for output in outputs or () if isinstance(output, dict)
+        and (deliverable_id is None or output.get('deliverable') == deliverable_id)
+    ]
+
+
+def _producer_count(producers, deliverable_id):
+    """How many files the producers make for one deliverable: a hand-off makes one per output naming it."""
+    return sum(
+        len(_handoff_outputs(step, deliverable_id)) if step['capability_id'] == CAPABILITY_WORKFLOW_HANDOFF else 1
+        for step in producers
+    )
+
+
+def _holds_for_approval(step, holding):
+    """Whether this step calls an action that puts the item on a card. ``holding`` None is a saved plan."""
+    arguments = step.get('arguments') or {}
+    return (
+        step['capability_id'] == CAPABILITY_ACTION_INVOKE and arguments.get('execution_intent') == 'operate'
+        and (holding is None or arguments.get('action_ref') in holding)
+    )
+
+
+def _holding_refs(availability, item):
+    """The action references the server truth lists for an item, or None where there is no truth."""
+    if availability is None:
+        return None
+    return (availability.get(KIND_APPROVAL_ITEM) or {}).get(item, {}).get('action_refs') or []
+
+
+def _check_producer(step, deliverable, final_step, availability=None):
     """Raise unless this step's capability can produce the deliverable's kind and format."""
     kind, capability = deliverable['kind'], step['capability_id']
     step_id = step['step_id']
-    if kind == KIND_FILE:
+    if kind == KIND_FILE and capability == CAPABILITY_WORKFLOW_HANDOFF:
+        # A hand-off makes the files its blueprint's outputs declare, after the user accepts it.
+        outputs = _handoff_outputs(step, deliverable['id'])
+        if not outputs:
+            raise DeliverableError(
+                f'Step "{step_id}" cannot deliver {_label(deliverable)}: a workflow_handoff step delivers '
+                'only the files its blueprint.outputs name. Add an output for it, or deliver it with a '
+                'render_file step.', rule='file_producer_mismatch',
+            )
+        for output in outputs:
+            if output.get('output_format') != deliverable['format']:
+                raise DeliverableError(
+                    f'Step "{step_id}" makes {output.get("output_format")}, but {_label(deliverable)} is '
+                    f'{deliverable["format"]}. The output_format must match.', rule='file_format_mismatch',
+                )
+    elif kind == KIND_FILE:
         if capability != CAPABILITY_RENDER_FILE:
             raise DeliverableError(
-                f'Step "{step_id}" cannot deliver {_label(deliverable)}: only a render_file step creates a file.',
+                f'Step "{step_id}" cannot deliver {_label(deliverable)}: only a render_file step, or a '
+                'workflow_handoff step whose blueprint.outputs name it, creates a file.',
                 rule='file_producer_mismatch',
             )
         if step['arguments'].get('output_format') != deliverable['format']:
@@ -837,15 +1017,26 @@ def _check_producer(step, deliverable, final_step):
                 f'Step "{step_id}" cannot deliver {_label(deliverable)}: only a workflow_propose step '
                 'proposes a workflow.', rule='workflow_producer_mismatch',
             )
+    elif kind == KIND_APPROVAL_ITEM:
+        holding = _holding_refs(availability, deliverable['item'])
+        if not _holds_for_approval(step, holding):
+            raise DeliverableError(
+                f'Step "{step_id}" cannot deliver {_label(deliverable)}: only an action_invoke step with '
+                'execution_intent "operate" does, whose action holds it until the user approves it'
+                + (f'. Its action_ref must be one of {", ".join(holding)}' if holding else '')
+                + '. An agent step, and an action that sends by itself, cannot promise that.',
+                rule='approval_item_producer_mismatch',
+            )
 
 
-def _link_unambiguous(deliverables, steps, final_step):
+def _link_unambiguous(deliverables, steps, final_step, availability=None):
     """Fill ``delivers`` only where exactly one deliverable can be meant; never guess between two.
 
     The answer comes from the final_response producer by definition. A render step with no
     ``delivers`` belongs to the only planned file deliverable of its exact format, an image
     step to the plan's only explicit image deliverable, and a workflow_propose step to the
-    plan's only planned workflow deliverable.
+    plan's only planned workflow deliverable. The only planned email, or invite, for approval
+    belongs to the only step whose action holds one.
     """
     planned = [deliverable for deliverable in deliverables if deliverable['status'] == STATUS_PLANNED]
     claimed = {identifier for step in steps for identifier in step['delivers']}
@@ -859,10 +1050,25 @@ def _link_unambiguous(deliverables, steps, final_step):
         if deliverable['kind'] == KIND_IMAGE and deliverable['requested'] == REQUESTED_EXPLICIT
     ]
     workflows = [deliverable for deliverable in planned if deliverable['kind'] == KIND_WORKFLOW]
+    for item in APPROVAL_ITEMS if availability is not None else ():
+        wanted = [
+            deliverable for deliverable in planned
+            if deliverable['kind'] == KIND_APPROVAL_ITEM and deliverable['item'] == item
+        ]
+        if len(wanted) == 1 and wanted[0]['id'] not in claimed:
+            makers = [step for step in steps if _holds_for_approval(step, _holding_refs(availability, item))]
+            if len(makers) == 1:
+                makers[0]['delivers'].append(wanted[0]['id'])
     for step in steps:
         if step['delivers']:
             continue
-        if step['capability_id'] == CAPABILITY_RENDER_FILE:
+        if step['capability_id'] == CAPABILITY_WORKFLOW_HANDOFF:
+            # Not a guess: the blueprint's outputs name the deliverables the hand-off makes.
+            for output in _handoff_outputs(step):
+                identifier = output.get('deliverable')
+                if isinstance(identifier, str) and identifier not in step['delivers']:
+                    step['delivers'].append(identifier)
+        elif step['capability_id'] == CAPABILITY_RENDER_FILE:
             matches = [
                 deliverable for deliverable in planned
                 if deliverable['kind'] == KIND_FILE
@@ -970,6 +1176,7 @@ def _brief_entry(deliverable, relation, **extra):
         'requested': deliverable['requested'], 'description': deliverable['description'],
         **({'format': deliverable['format']} if 'format' in deliverable else {}),
         **({'quantity': deliverable['quantity']} if 'quantity' in deliverable else {}),
+        **({'item': deliverable['item']} if 'item' in deliverable else {}),
     }
     entry.update(extra)
     return entry
@@ -1051,13 +1258,17 @@ def compile_deliverables(
     an approved plan; the delivery notes report such gaps instead.
 
     While planning, a ``workflow`` deliverable is accepted only when ``availability``
-    describes the kind, which it does only while workflow proposals are turned on. Planning
+    describes the kind, which it does only while workflow proposals are turned on, and an
+    ``approval_item`` only when it was built with the caller's actions. Planning
     also requires every enabled gather step except ``workflow_run`` to feed the answer, a file
     or a generated image, and every planned chart or diagram to reach the answer or a file;
     see ``_require_shown_work``.
     """
     workflow_allowed = availability is None or KIND_WORKFLOW in availability
-    deliverables = _parse_deliverables(raw_deliverables, workflow_allowed)
+    approval_allowed = availability is None or KIND_APPROVAL_ITEM in availability
+    deliverables = _parse_deliverables(
+        raw_deliverables, workflow_allowed, approval_allowed, strict=availability is not None,
+    )
     final_step, final_is_existing = _final_step_id(final_response)
     strict = availability is not None
     for step in steps:
@@ -1103,7 +1314,7 @@ def compile_deliverables(
                 f'Step "{step["step_id"]}" delivers "{unknown[0]}", which is not a declared deliverable.',
                 rule='undeclared_step_deliverable',
             )
-    _link_unambiguous(deliverables, steps, final_step)
+    _link_unambiguous(deliverables, steps, final_step, availability)
     delivering = {deliverable['id']: [] for deliverable in deliverables}
     for step in steps:
         for identifier in step['delivers']:
@@ -1113,7 +1324,7 @@ def compile_deliverables(
                     f'Step "{step["step_id"]}" delivers {_label(deliverable)}, which is marked unavailable.',
                     rule='unavailable_deliverable_produced',
                 )
-            _check_producer(step, deliverable, final_step)
+            _check_producer(step, deliverable, final_step, availability)
             delivering[identifier].append(step)
     for step in steps:
         if step['capability_id'] == CAPABILITY_WORKFLOW_PROPOSE and len(step['delivers']) > 1:
@@ -1176,13 +1387,20 @@ def compile_deliverables(
             counted = deliverable['kind'] == KIND_FILE or (
                 deliverable['kind'] == KIND_IMAGE and deliverable['requested'] == REQUESTED_EXPLICIT
             )
-            if quantity is not None and counted and len(producers) < quantity:
+            if quantity is not None and counted and _producer_count(producers, deliverable['id']) < quantity:
                 raise DeliverableError(
-                    f'{_sentence_label(deliverable)} asks for {quantity} but only {len(producers)} '
+                    f'{_sentence_label(deliverable)} asks for {quantity} but only '
+                    f'{_producer_count(producers, deliverable["id"])} '
                     'steps deliver it. Plan one step per item, or split the deliverable and mark the '
                     'remainder unavailable with its reason.', rule='insufficient_producers',
                 )
         elif strict:
+            finding = _workflow_limit_finding(availability, deliverable)
+            if finding is not None:
+                # The numbers the limit was decided on, kept with the plan for the reply's note.
+                deliverable.update(
+                    unavailable_finding=finding, unavailable_message=workflow_finding_text(finding),
+                )
             if verdict is None:
                 raise DeliverableError(
                     f'The server can produce {_label(deliverable)}. Plan it with a capable step '
@@ -1200,6 +1418,17 @@ def compile_deliverables(
         raise DeliverableError(
             'The user selected the Image control: declare at least one explicit image deliverable.',
             rule='missing_selected_image',
+        )
+    if strict and final_step is None and planned_workflows:
+        # The proposal card is shown after the answer, so a plan that proposes a workflow
+        # selects an answer too (from 1.0.179; run 22, OIG-10 t1, whose only step was the
+        # proposal and whose reply was the executor's "content is prepared" line).
+        raise DeliverableError(
+            'A workflow proposal is reviewed on a card shown after the answer, so this plan needs '
+            'an answer as well. Add a compose step that tells the user what is proposed, and answers '
+            'anything the request wants now, and select its answer as final_response.',
+            # A literal, as every deliverable refusal's rule is (WORKFLOW_PROPOSAL_ANSWER_RULE).
+            rule='workflow_proposal_answer_required',
         )
     if strict:
         options = ((availability.get(KIND_IMAGE) or {}).get('explicit') or {}).get('options') or {}
@@ -1296,10 +1525,57 @@ def proposed_workflow_reports(step, workflow_proposals):
         report = {'description': entry['description'], 'status': outcome['status']}
         if outcome['status'] == PROPOSAL_OUTCOME_UNAVAILABLE:
             report.update(reason=outcome['reason'], reason_text=outcome['reason_text'])
+            if outcome.get('finding'):
+                # The typed limit finding with its numbers: what the answer states and is checked against.
+                report['finding'] = deepcopy(outcome['finding'])
             if outcome.get('missing_actions'):
                 report['missing_actions'] = list(outcome['missing_actions'])
         reports.append(report)
     return reports
+
+
+def workflow_proposal_step_outcome(outcome):
+    """What came of a workflow_propose step, for the run's record (from 1.0.391).
+
+    ``outcome`` is ``functions_orchestration_workflows.workflow_proposal_outcome``. The step ends
+    ``completed`` whether its proposal waits for approval or cannot be created, so the state alone
+    says neither; in run 27 "nothing is created until you approve" was reported as different from
+    a record that showed the step completed.
+    """
+    if outcome['status'] == PROPOSAL_OUTCOME_READY:
+        statement = (
+            'a workflow is proposed on a card for approval; nothing is created or scheduled until it is '
+            'approved there'
+        )
+    elif outcome['status'] == PROPOSAL_OUTCOME_UNAVAILABLE:
+        statement = f"the proposed workflow cannot be created as planned: {outcome['reason_text']}"
+    else:
+        statement = 'no workflow proposal was prepared'
+    return step_outcome(
+        statement, status=outcome['status'], reason=outcome.get('reason'),
+        reason_text=outcome.get('reason_text'), finding=deepcopy(outcome.get('finding')),
+        missing_actions=list(outcome.get('missing_actions') or ()) or None,
+    )
+
+
+def refused_requests(step, workflow_planning=None):
+    """What the run was refused before it had a step, each with its closed code (from 1.0.391).
+
+    The deliverables the plan marks unavailable, as the answer step was told them, and the limit on
+    workflows created from chat when it is reached, by the finding stored with the turn. No step of the
+    plan stands for either, so the record cannot hold them, and a true statement of the limit could
+    not be confirmed (run 27).
+    """
+    refused = [
+        {'what': entry['description'], 'code': entry['reason'], 'reason': entry['message']}
+        for entry in step.get('deliverable_context') or ()
+        if isinstance(entry, dict) and entry.get('relation') == 'unavailable'
+    ]
+    finding = workflow_create_finding(workflow_planning)
+    if finding is not None:
+        refused = [entry for entry in refused if entry['code'] != finding['code']]
+        refused.append({**finding, 'reason': workflow_finding_text(finding)})
+    return refused
 
 
 def _workflow_proposal_guidance(entry, outcome):
@@ -1410,7 +1686,11 @@ def compose_deliverable_guidance(step, images, workflow_proposals=None, files=No
         lines.append(
             f"The user asked for {entry['description']}, which is not available here: {entry['message']} "
             'Do not claim, promise, or apologize for it; a delivery note is added after the answer. '
-            'Deliver the rest of the request as well as you can.'
+            + (
+                'Write its complete draft in this answer, so the user can use it themselves. '
+                if entry['kind'] == KIND_APPROVAL_ITEM else ''
+            )
+            + 'Deliver the rest of the request as well as you can.'
         )
     for entry, outcome in _reported_workflow_proposals(step, workflow_proposals):
         lines.append(_workflow_proposal_guidance(entry, outcome))
@@ -1629,14 +1909,38 @@ def transformation_delivery_notes(file_outputs):
     return lines
 
 
-def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=(), file_outputs=()):
+# What the reply says after an answer an earlier attempt held to gather again, when the attempts
+# that gathered again ended without an answer (from 1.0.223). The answer keeps its own statement
+# of what it could not find; this says the search for it did not finish.
+HELD_ANSWER_NOTE = 'Another search was started for what this answer could not find. It did not finish.'
+
+
+def held_answer_note(record, prepared):
+    """The note for a delivered held answer, or ''. Application-owned text; never raises."""
+    held = record.get('hold_delivery') if isinstance(record, dict) else None
+    return HELD_ANSWER_NOTE if prepared and isinstance(held, dict) and held.get('held_run_id') else ''
+
+
+def _unavailable_text(reason):
+    """What the user reads for a closed reason, whichever kind it belongs to."""
+    for reasons in (UNAVAILABLE_REASONS, WORKFLOW_UNAVAILABLE_REASONS, APPROVAL_ITEM_UNAVAILABLE_REASONS):
+        if reason in reasons:
+            return reasons[reason]
+    return ''
+
+
+def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=(), file_outputs=(), file_reasons=None):
     """A deterministic note for explicit deliverables that were not delivered or are unavailable.
 
     ``statuses`` maps step ids to their final status. Files that reached the output service
     are already described by the files summary, so only files that never started are named.
-    ``visual_states`` are the chart and diagram states from ``visual_delivery``.
+    ``visual_states`` are the chart and diagram states from ``visual_delivery``, and from 1.0.270
+    the email and invite states from ``approval_delivery``; one that is ``noted`` is explained by
+    the reply's own note of what was not sent or created, and is not said twice.
     ``file_outputs`` contains only authorized public output projections; committed
     transformation reports add actual changes and draft limitations after the answer.
+    ``file_reasons`` maps a file deliverable's id to an application-owned sentence saying why it
+    was not created (from 1.0.211, for workflow runs); without one the line says only that.
     """
     lines = []
     steps = {step['step_id']: step for step in plan.get('steps') or ()}
@@ -1650,17 +1954,19 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
         # Each note adds its own period after the description.
         description = _safe_markdown_text(deliverable.get('description')).rstrip('.').rstrip()
         if deliverable.get('status') == STATUS_UNAVAILABLE:
-            reason = deliverable.get('unavailable_reason')
-            lines.append(
-                f"- Not available: {description}. "
-                f"{UNAVAILABLE_REASONS.get(reason) or WORKFLOW_UNAVAILABLE_REASONS.get(reason, '')}".rstrip()
+            finding = stored_workflow_finding(deliverable.get('unavailable_finding'))
+            text = workflow_finding_text(finding) if finding is not None else _unavailable_text(
+                deliverable.get('unavailable_reason'),
             )
+            lines.append(f'- Not available: {description}. {text}'.rstrip())
             continue
         producers = [step for step in steps.values() if deliverable['id'] in (step.get('delivers') or ())]
         if producers and not any(step.get('enabled', True) for step in producers):
             lines.append(f'- Not delivered: {description}. Its step was turned off.')
             continue
         if deliverable['id'] in missing_visuals:
+            if missing_visuals[deliverable['id']].get('noted'):
+                continue
             lines.append(f"- Not delivered: {description}. {missing_visuals[deliverable['id']]['message']}")
             continue
         if deliverable['id'] in shortfalls:
@@ -1684,7 +1990,8 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
                 and statuses.get(step['step_id']) != 'completed'
             ]
             if missing:
-                lines.append(f'- Not delivered: {description}. The file was not created.')
+                reason = (file_reasons or {}).get(deliverable['id']) or 'The file was not created.'
+                lines.append(f'- Not delivered: {description}. {reason}')
     for item in plan.get('undelivered_files') or () if COMPLETED_WORK_ANSWER_ID in steps else ():
         # A plan the server derived to answer from the completed work has no step for a file
         # that could not be made, so the file is not among its deliverables (from 0.261.549).
@@ -1698,8 +2005,72 @@ def delivery_notes(plan, statuses, *, file_steps_with_outputs=(), visual_states=
         lines.append(
             f'- Not delivered: {description or "A requested item"}. The work it depends on did not complete.'
         )
+    for item in plan.get('earlier_output_notes') or ():
+        # A change to an earlier output this turn does not make, and why (from 1.0.262).
+        name = _safe_markdown_text((item or {}).get('name')).rstrip('.').rstrip()
+        reason = NOT_REMADE_REASON if (item or {}).get('not_remade') is True else (
+            MAKER_UNAVAILABLE_REASONS.get((item or {}).get('capability_id'), '')
+        )
+        lines.append(f"- Not changed: {name or 'An earlier output'}. {reason}".rstrip())
     lines.extend(transformation_delivery_notes(file_outputs))
     return 'Delivery notes:\n' + '\n'.join(lines) if lines else ''
+
+
+def _record_name(value):
+    """An output, input or column name for the record notes, as the plan and the file write it.
+
+    Underscores inside a name stay (from 1.0.254): "gross beds" is not a column of the file.
+    """
+    return '_'.join(_safe_markdown_text(part) for part in str(value or '').strip('_').split('_'))
+
+
+def records_enumeration_note(execution_steps):
+    """A deterministic note for records that differ from what their plan declares (from 1.0.232).
+
+    Their rows, and (from 1.0.254) the columns the plan expects a value in every row of that
+    have empty cells. Read from each step record's observation. The records are delivered as
+    written; the note says what was written, as information and not as a failure.
+    """
+    lines = []
+    for step in execution_steps or ():
+        observation = step.get('observation') if isinstance(step, dict) else None
+        if not isinstance(observation, dict):
+            continue
+        differences = (
+            observation.get('outputs') if observation.get('code') == RECORDS_ENUMERATION_DIFFERS
+            else observation.get(RECORDS_ENUMERATION_DIFFERS)
+        )
+        for item in differences or ():
+            if not isinstance(item, dict):
+                continue
+            output = _record_name(item.get('output'))
+            sources = ', '.join(f'"{_record_name(name)}"' for name in item.get('inputs') or ())
+            rows, items = item.get('rows_out'), item.get('items_in')
+            if item.get('rows') == 'all':
+                lines.append(
+                    f'- "{output}" has {rows} rows. Its plan declares one row for each of the {items} items of '
+                    f'{sources}.'
+                )
+            else:
+                lines.append(
+                    f'- "{output}" has {rows} rows. Its plan declares rows selected from the {items} items of '
+                    f'{sources}.'
+                )
+        unfilled = (
+            observation.get('outputs') if observation.get('code') == RECORDS_COLUMNS_NOT_FILLED
+            else observation.get(RECORDS_COLUMNS_NOT_FILLED)
+        )
+        for item in unfilled or ():
+            if not isinstance(item, dict):
+                continue
+            output = _record_name(item.get('output'))
+            for column in item.get('columns') or ():
+                if isinstance(column, dict):
+                    lines.append(
+                        f'- "{output}": {column.get("rows_with_a_value")} of {item.get("rows")} rows have a '
+                        f'value in "{_record_name(column.get("column"))}".'
+                    )
+    return 'Record notes:\n' + '\n'.join(lines) if lines else ''
 
 
 def generated_image_assets(task_results, read_value):
@@ -1894,6 +2265,11 @@ def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
     them, again. ``charts`` is ``gathered_charts``' result and ``answer`` the published text.
     ``without_values`` are the steps whose chart was left out because it held no number; a
     chart missing for that reason is reported as that.
+
+    A state that is not delivered carries its ``reason`` for finalization, which decides the
+    attempt's outcome from it and saves the state without it. A chart or diagram an answer step that
+    finished did not include (``VISUAL_REASONS_OF_A_FINISHED_ANSWER``) is not in ``redraw``: that
+    step was told in place and answered (from 1.0.189).
     """
     without_values = set(without_values or ())
     steps = [step for step in plan.get('steps') or () if step.get('enabled', True)]
@@ -1931,12 +2307,12 @@ def visual_delivery(plan, statuses, answer, charts, *, without_values=None):
                         'chart_without_values'
                         if kind == KIND_CHART and step['step_id'] in without_values else 'not_in_answer'
                     )
-                    again.append(step['step_id'])
         if shown:
             states.append({'id': deliverable['id'], 'state': 'delivered'})
         elif reasons:
             states.append({
-                'id': deliverable['id'], 'state': 'not_delivered', 'message': VISUAL_DELIVERY_MESSAGES[reasons[0]],
+                'id': deliverable['id'], 'state': 'not_delivered', 'reason': reasons[0],
+                'message': VISUAL_DELIVERY_MESSAGES[reasons[0]],
             })
             redraw.extend(again)
     return states, list(dict.fromkeys(redraw))

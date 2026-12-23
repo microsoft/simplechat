@@ -1,8 +1,11 @@
 # test_v2_guided_user_input.py
 """UI tests for one-at-a-time agent questions and one reviewed submission.
 
-Version: 0.261.411
+Version: 1.0.224
 Implemented in: 0.261.411
+A question the content check withheld shows the notice and Cancel, never a form: 1.0.195
+A suggested list's own answers are one per line, labelled "Your answers for": 1.0.224
+Step checks wait for the render they read: 1.0.336
 Drives shipped components and transports with closed local API fixtures.
 """
 
@@ -11,6 +14,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures" / "orchestration"))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
@@ -104,14 +108,14 @@ def test_focus_flow_reviews_all_answers_before_one_submit(mobile, dark, playwrig
         region.get_by_role("button", name="Next", exact=True).click()
         region.get_by_role("checkbox", name="Risks", exact=True).check()
         region.get_by_role("checkbox", name="Write my own", exact=True).check()
-        region.get_by_label("Your answer for What should it emphasize?").fill("Costs")
+        region.get_by_label("Your answers for What should it emphasize?").fill("Costs")
         region.get_by_role("button", name="Back", exact=True).click()
-        assert region.get_by_label("Your answer for Who is this for?").input_value() == "Partners"
+        expect(region.get_by_label("Your answer for Who is this for?")).to_have_value("Partners")
         region.get_by_role("button", name="Next", exact=True).click()
         region.get_by_role("button", name="Next", exact=True).click()
         region.get_by_role("radio", name="Brief", exact=True).check()
         region.get_by_role("button", name="Review answers", exact=True).click()
-        assert region.get_by_role("heading", name="Review your answers").count() == 1
+        expect(region.get_by_role("heading", name="Review your answers")).to_have_count(1)
         assert "Partners" in region.inner_text() and "Costs" in region.inner_text()
         before = page.evaluate("window.__inputCalls.filter(call => call.body)")
         assert before == [], "step navigation must not send answers or invoke a model"
@@ -149,7 +153,7 @@ def test_failed_submission_keeps_review_and_custom_draft(playwright, connect_opt
         region.get_by_role("button", name="Use these answers", exact=True).click()
         region.get_by_role("alert").wait_for()
         region.get_by_role("button", name="Edit Who is this for?", exact=True).click()
-        assert region.get_by_label("Your answer for Who is this for?").input_value() == "Partners"
+        expect(region.get_by_label("Your answer for Who is this for?")).to_have_value("Partners")
 
 
 def test_required_boolean_has_an_explicit_no_answer(playwright, connect_options):
@@ -166,10 +170,11 @@ def test_required_boolean_has_an_explicit_no_answer(playwright, connect_options)
             }});
         }""")
         region = page.get_by_role("region", name="Follow-up questions")
-        assert region.get_by_role("button", name="Review answers", exact=True).is_disabled()
+        expect(region.get_by_role("button", name="Review answers", exact=True)).to_be_disabled()
         region.get_by_role("radio", name="No", exact=True).check()
         region.get_by_role("button", name="Review answers", exact=True).click()
-        assert region.get_by_text("No", exact=True).count() == 1
+        expect(region.get_by_role("heading", name="Review your answers")).to_be_visible()
+        expect(region.get_by_text("No", exact=True)).to_have_count(1)
 
 
 def test_late_question_from_another_sign_in_is_not_adopted(playwright, connect_options):
@@ -264,3 +269,51 @@ def test_stop_targets_the_saved_input_request_not_a_new_chat_stream(playwright, 
         })""")
         assert captured["stop"]["submission_id"]
         assert not captured["streamed"]
+
+
+WITHHELD = r"""
+() => {
+    window.__withheld = {
+        id: 'input-one', actor_id: 'actor', revision: 1, conversation_id: 'conversation', conversation_kind: 'personal',
+        status: 'pending', agent_name: 'Brief writer',
+        display: {state: 'withheld', reason: 'findings',
+            notice: "This AI reply was removed because it did not meet the application's content rules."},
+    };
+    const original = window.fetch;
+    window.fetch = async (url, options = {}) => {
+        const path = String(url);
+        const json = (value) => new Response(JSON.stringify(value), {headers: {'Content-Type': 'application/json'}});
+        if (path.includes('/user-input/pending')) {
+            window.__inputCalls.push({path, body: null, headers: options.headers});
+            return json({requests: [window.__withheld], csrf_token: 'csrf-fixture'});
+        }
+        if (path.endsWith('/answer')) {
+            const body = JSON.parse(options.body);
+            window.__inputCalls.push({path, body, headers: options.headers});
+            return json({input_request: {...window.__withheld, status: 'cancelled', response: body.response,
+                submission_id: body.submission_id}});
+        }
+        return original(url, options);
+    };
+}
+"""
+
+
+def test_a_withheld_question_shows_the_notice_and_can_only_be_cancelled(playwright, connect_options):
+    """1.0.195: in check-before-display mode the question's text passes the reply's check; a
+    withheld question arrives with the server's notice and no question, and only Cancel is offered."""
+    errors = []
+    with input_page(playwright, connect_options, errors) as page:
+        page.evaluate(SETUP.replace("H.mount('mount-a'", "window.__mount = () => H.mount('mount-a'"))
+        page.evaluate(WITHHELD)
+        page.evaluate("() => window.__mount()")
+        withheld = page.get_by_role("region", name="Question withheld")
+        withheld.wait_for()
+        assert "did not meet the application's content rules" in withheld.inner_text()
+        assert page.get_by_role("region", name="Follow-up questions").get_by_role("radio").count() == 0
+        assert page.get_by_role("textbox").count() == 0
+        withheld.get_by_role("button", name="Cancel", exact=True).click()
+        page.wait_for_function("() => window.__inputCalls.some(call => call.path.endsWith('/answer'))")
+        (answer,) = [call for call in page.evaluate("window.__inputCalls") if call["path"].endswith("/answer")]
+        assert answer["body"]["response"] == {"action": "cancel", "content": {}}
+        assert not errors, errors

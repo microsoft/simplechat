@@ -76,6 +76,21 @@ or a chat message. The same card supports authorized direct action
 orchestration; creating an agent is not required solely for authentication.
 See [Personal action credentials]({{ '/guides/personal-action-credentials/' | relative_url }}).
 
+## Get a file of what the agent read
+
+Ask the agent for the file in chat, for example "Put the warning samples, alarms
+and events in a CSV". The agent names the action results whose rows the file
+holds, and SimpleChat writes the file from those rows and attaches it to the
+reply. Since **1.0.261** (`application/single_app/config.py`), one file can hold
+rows of several actions or functions:
+
+- A **source_result** column says which result each row came from.
+- A cell is empty where that result has no such column.
+- The agent can keep only the rows you asked for, such as those marked as
+  warnings.
+
+If no file could be made, the reply says so.
+
 ## Troubleshooting
 
 Since **0.261.347** (`application/single_app/config.py`), classic and V2 chat

@@ -63,8 +63,8 @@ from functions_orchestration_artifacts import (
     output_storage_failure,
     render_attempt_scope,
     signed_in_session_required,
-    validate_orchestration_artifact_binding,
 )
+from functions_orchestration_artifact_binding import validate_orchestration_artifact_binding
 from functions_orchestration_export_sources import open_orchestration_export_source
 from functions_orchestration_output_store import (
     OUTPUT_FAILURE_MESSAGES,
@@ -1736,6 +1736,15 @@ class OrchestrationRenderingService:
             raise OutputUnavailableError("output_binding_invalid")
         assert_artifact_matches(artifact, binding, matches[0])
         return self.store.cancel(record["id"], deleted=True)
+
+    def withdraw(self, run_id, step_ids):
+        """Remove the files these steps of a run made, when what they were written from is gone."""
+        withdrawn = 0
+        for record in self.store.list_outputs(run_id):
+            if record["producer"]["step_id"] in step_ids and not record.get("deleted_at"):
+                self.store.cancel(record["id"], deleted=True)
+                withdrawn += 1
+        return withdrawn
 
     def committed_artifacts(self, run_id):
         return [

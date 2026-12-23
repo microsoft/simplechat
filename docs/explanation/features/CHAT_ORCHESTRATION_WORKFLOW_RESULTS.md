@@ -162,15 +162,16 @@ and proposals off.
 `build_workflow_planning_context` builds the context once per turn, and it's
 stored with the turn. Reading results uses the catalog that starting a workflow
 already uses: each workflow's handle, name, description, trigger summary,
-`enabled` and `durable`, without workflows being deleted, at most 20 from a scan
-of at most 500, ranked with workflows the request names first, then durable
-ones, then the newest, within a 12,000-character budget that keeps at least 5.
+`enabled` and `durable`, without workflows being deleted. From 1.0.377 every
+saved workflow is listed within a character budget, workflows the request
+names first and then the newest created, with `workflow_counts` for how many are
+listed of the total. See
+[Starting a saved workflow](CHAT_ORCHESTRATION_WORKFLOW_RUNS.md#workflow-planning-context).
 
 - **With proposals on and ready**, the same context gains a
   `workflow_results: {ready: true}` marker and, if it has none yet, the
   request's `time_zone` and `request_local_time`.
-- **Otherwise**, including when proposals are off, at the per-user cap or
-  unreadable, and when **Run Workflows From Chat** is off, the turn gets a
+- **Otherwise**, including when proposals are off or unreadable, and when **Run Workflows From Chat** is off, the turn gets a
   catalog of workflows only, with their handles, the marker, `time_zone` and
   `request_local_time`. If the workflows couldn't be read, there's no marker,
   and the log says "The workflows could not be read; starting a workflow is
@@ -200,7 +201,7 @@ The descriptor sits after `workflow_run` in the registry, so the order is
 | Inputs | `workflow`, a catalog handle of 1 to 64 characters; `selector`, `latest` or `completed_on`; `completed_on`, a `YYYY-MM-DD` day; `status`, `completed`, `failed` or `cancelled`. `workflow` and `selector` are required, and nothing else is accepted. |
 | Output | `result` (`structured-v1`) |
 | Cost | Low |
-| Per plan | At most 2 |
+| Per plan | No count from 1.0.209 (at most 2 before); the plan's step budget bounds it, and each read is unique |
 | Retries | One automatic retry on a transient failure |
 | Effects | None. There's no approval floor, so the plan follows the user's approval mode. |
 
@@ -230,7 +231,8 @@ The planner's instructions, added only when the capability is offered, say:
   record id.
 
 The server checks every read in `prepare_workflow_results_arguments`, from
-`validate_dependency_plan`, before the generic per-plan limit. Each rule fails
+`validate_dependency_plan`, before the generic per-plan limit. From 1.0.295 the validator receives
+the preparer in the `WorkflowStepPreparers` its caller passes. Each rule fails
 with the code `workflow_results_invalid`:
 
 | Rule | Fails when |
@@ -341,11 +343,20 @@ reported without calling the reader. Any other run is read through Phase 6a's
 `read_workflow_result` with excerpts and a 24 KB excerpt budget, half the
 reader's default.
 
+From 1.0.313 a plan reads with `analysis_as_excerpts=True`. A task that saved
+an analysis, which agent and model tasks now always do, is excerpted from its
+authoritative output like any other task instead of being returned as a saved
+analysis, and the fence adds "Outputs: the saved analysis text each task wrote
+in this run." Before 1.0.313 such a run came back `analysis_only`, so a plan
+could read almost no recent run (run 26, WF-06 and WF-10). Follow up and the
+chat post-back read as before. The digest a plan stores doesn't depend on the
+mode, and a plan authorizes a stored context with the same mode.
+
 | Outcome | When |
 | --- | --- |
 | `read` | The reader authorized the run and returned its result. |
 | `status_only` | The run didn't complete with a readable result. |
-| `analysis_only` | The run saved an analysis or saved inputs, which a plan can't read yet. |
+| `analysis_only` | The run's saved analyses could not be excerpted. Since 1.0.313 a plan excerpts them, so this is rare. |
 | `unsupported` | The run is a structured (version 3) run. |
 | `in_progress` | A matching run is still running. |
 | `no_matching_run` | No finished run matched the selector and status. |

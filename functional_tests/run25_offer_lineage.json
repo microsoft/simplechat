@@ -1,0 +1,56 @@
+{
+ "description": "Run 25 (build 1.0.235): the saved turns of FEMA-02, FDA-10 and USFS-08, read read-only on 2026-12-15. Per turn: step ids, capabilities, input bindings, and the kind, item count and completeness of each retained result; the step whose result was the shown answer; what the request resolver decided. Message ids are written as turns. No user text, task text, document, title or identifier is kept. A binding to an earlier result is written '@<turn>.<step_id>.<output_name>'.",
+ "cases": {
+  "FEMA-02": [
+   {"turn": 1, "final": "write_shelter_answer.answer", "resolution": {"requires_retrieval": true, "answers_of_turns": []}, "offered_then": [], "steps": [
+    {"step_id": "prepare_shelter_context", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["context", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "calculate_usable_space", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {"preparation": "prepare_shelter_context.context"}, "outputs": [["records", "records-v1", 4], ["lineage", "records-v1", 4], ["coverage", "structured-v1", 1]]},
+    {"step_id": "write_shelter_answer", "capability_id": "compose", "arguments": {}, "inputs": {"calculated_records": "calculate_usable_space.records", "lineage": "calculate_usable_space.lineage", "coverage": "calculate_usable_space.coverage"}, "outputs": [["answer", "markdown-v1", 1]]}
+   ]},
+   {"turn": 2, "final": "present_separated_shelter_results.answer", "resolution": {"requires_retrieval": false, "answers_of_turns": [1]}, "offered_then": ["@1.prepare_shelter_context.context", "@1.prepare_shelter_context.coverage", "@1.calculate_usable_space.records", "@1.calculate_usable_space.lineage", "@1.calculate_usable_space.coverage", "@1.write_shelter_answer.answer"], "steps": [
+    {"step_id": "present_separated_shelter_results", "capability_id": "compose", "arguments": {}, "inputs": {"calculation_records": "@1.calculate_usable_space.records", "calculation_lineage": "@1.calculate_usable_space.lineage", "calculation_coverage": "@1.calculate_usable_space.coverage"}, "outputs": [["answer", "markdown-v1", 1]]}
+   ]},
+   {"turn": 3, "final": "prepare_export.answer", "resolution": {"requires_retrieval": false, "answers_of_turns": [2]}, "offered_then": ["@2.present_separated_shelter_results.answer"], "steps": [
+    {"step_id": "prepare_export", "capability_id": "compose", "arguments": {}, "inputs": {"prior_analysis": "@2.present_separated_shelter_results.answer"}, "outputs": [["planning_records", "records-v1", 4], ["answer", "markdown-v1", 1]]},
+    {"step_id": "render_csv", "capability_id": "render_file", "arguments": {}, "inputs": {"source": "prepare_export.planning_records"}, "outputs": []}
+   ]}
+  ],
+  "FDA-10": [
+   {"turn": 1, "final": "compose_mock_inspection_process.answer", "resolution": {"requires_retrieval": true, "answers_of_turns": []}, "offered_then": [], "steps": [
+    {"step_id": "analyze_quality_narratives", "capability_id": "document_analyze", "arguments": {}, "inputs": {}, "outputs": [["findings", "records-v1", 61], ["report", "markdown-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "analyze_fda06_deviations", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["analysis", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "analyze_fda06_equipment", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["analysis", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "analyze_fda06_training", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["analysis", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "analyze_fda06_capa", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["analysis", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "analyze_fc1_complaints", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["analysis", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "analyze_fc1_deviations", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["analysis", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "compose_mock_inspection_process", "capability_id": "compose", "arguments": {}, "inputs": {"narrative_findings": "analyze_quality_narratives.findings", "narrative_coverage": "analyze_quality_narratives.coverage", "fda06_deviations": "analyze_fda06_deviations.analysis", "fda06_equipment": "analyze_fda06_equipment.analysis", "fda06_training": "analyze_fda06_training.analysis", "fda06_capa": "analyze_fda06_capa.analysis", "fc1_complaints": "analyze_fc1_complaints.analysis", "fc1_deviations": "analyze_fc1_deviations.analysis"}, "outputs": [["answer", "markdown-v1", 1]]}
+   ]},
+   {"turn": 2, "final": "prepare_package.report", "resolution": {"requires_retrieval": true, "answers_of_turns": [1]}, "offered_then": ["@1.analyze_quality_narratives.findings", "@1.analyze_quality_narratives.report", "@1.analyze_quality_narratives.coverage", "@1.analyze_fda06_deviations.analysis", "@1.analyze_fda06_deviations.coverage", "@1.analyze_fda06_equipment.analysis", "@1.analyze_fda06_equipment.coverage", "@1.analyze_fda06_training.analysis", "@1.analyze_fda06_training.coverage", "@1.analyze_fda06_capa.analysis", "@1.analyze_fda06_capa.coverage", "@1.analyze_fc1_complaints.analysis", "@1.analyze_fc1_complaints.coverage", "@1.analyze_fc1_deviations.analysis", "@1.analyze_fc1_deviations.coverage", "@1.compose_mock_inspection_process.answer"], "steps": [
+    {"step_id": "prepare_package", "capability_id": "compose", "arguments": {}, "inputs": {"established_process": "@1.compose_mock_inspection_process.answer", "narrative_findings": "@1.analyze_quality_narratives.findings", "fda06_deviations": "@1.analyze_fda06_deviations.analysis", "fda06_equipment": "@1.analyze_fda06_equipment.analysis", "fda06_training": "@1.analyze_fda06_training.analysis", "fda06_capa": "@1.analyze_fda06_capa.analysis", "fc1_complaints": "@1.analyze_fc1_complaints.analysis", "fc1_deviations": "@1.analyze_fc1_deviations.analysis"}, "outputs": [["report", "markdown-v1", 1], ["deck", "structured-v1", 1]]},
+    {"step_id": "render_word_report", "capability_id": "render_file", "arguments": {}, "inputs": {"source": "prepare_package.report"}, "outputs": []},
+    {"step_id": "render_pdf_report", "capability_id": "render_file", "arguments": {}, "inputs": {"source": "prepare_package.report"}, "outputs": []},
+    {"step_id": "render_briefing_deck", "capability_id": "render_file", "arguments": {}, "inputs": {"source": "prepare_package.deck"}, "outputs": []}
+   ]},
+   {"turn": 3, "final": null, "resolution": {"requires_retrieval": false, "answers_of_turns": [2]}, "offered_then": ["@2.prepare_package.report", "@2.prepare_package.deck"], "steps": [
+    {"step_id": "prepare_supporting_records", "capability_id": "compose", "arguments": {}, "inputs": {"prior_package": "@2.prepare_package.report"}, "outputs": [["supporting_records", "records-v1", 21]]},
+    {"step_id": "render_supporting_records_csv", "capability_id": "render_file", "arguments": {}, "inputs": {"source": "prepare_supporting_records.supporting_records"}, "outputs": []}
+   ]}
+  ],
+  "USFS-08": [
+   {"turn": 1, "final": "compose_scheduler_review.answer", "resolution": {"requires_retrieval": true, "answers_of_turns": []}, "offered_then": [], "steps": [
+    {"step_id": "read_observation_rules", "capability_id": "document_search", "arguments": {}, "inputs": {}, "outputs": [["evidence", "evidence-set-v1", 5], ["sources", "source-set-v1", 5], ["prepared", "structured-v1", 1]]},
+    {"step_id": "prepare_schedule_context", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {}, "outputs": [["context", "structured-v1", 1], ["coverage", "structured-v1", 1]]},
+    {"step_id": "calculate_scheduler_conflicts", "capability_id": "tabular_analyze", "arguments": {}, "inputs": {"preparation": "prepare_schedule_context.context"}, "outputs": [["records", "records-v1", 33], ["lineage", "records-v1", 33], ["coverage", "structured-v1", 1]]},
+    {"step_id": "compose_scheduler_review", "capability_id": "compose", "arguments": {}, "inputs": {"conflicts": "calculate_scheduler_conflicts.records", "lineage": "calculate_scheduler_conflicts.lineage", "coverage": "calculate_scheduler_conflicts.coverage", "observation_rules": "read_observation_rules.prepared"}, "outputs": [["answer", "markdown-v1", 1]]}
+   ]},
+   {"turn": 2, "final": "prepare_updated_scheduler_review.answer", "resolution": {"requires_retrieval": false, "answers_of_turns": [1]}, "offered_then": ["@1.read_observation_rules.evidence", "@1.read_observation_rules.sources", "@1.read_observation_rules.prepared", "@1.prepare_schedule_context.context", "@1.prepare_schedule_context.coverage", "@1.calculate_scheduler_conflicts.records", "@1.calculate_scheduler_conflicts.lineage", "@1.calculate_scheduler_conflicts.coverage", "@1.compose_scheduler_review.answer"], "steps": [
+    {"step_id": "prepare_updated_scheduler_review", "capability_id": "compose", "arguments": {}, "inputs": {"calculation_records": "@1.calculate_scheduler_conflicts.records", "calculation_lineage": "@1.calculate_scheduler_conflicts.lineage", "calculation_coverage": "@1.calculate_scheduler_conflicts.coverage", "observation_rules": "@1.read_observation_rules.prepared"}, "outputs": [["answer", "markdown-v1", 1]]}
+   ]},
+   {"turn": 3, "final": "prepare_conflicts_records.answer", "resolution": {"requires_retrieval": false, "answers_of_turns": [2]}, "offered_then": ["@2.prepare_updated_scheduler_review.answer"], "steps": [
+    {"step_id": "prepare_conflicts_records", "capability_id": "compose", "arguments": {}, "inputs": {"established_comparison": "@2.prepare_updated_scheduler_review.answer"}, "outputs": [["answer", "markdown-v1", 1], ["conflicts", "records-v1", 2]]},
+    {"step_id": "render_conflicts_workbook", "capability_id": "render_file", "arguments": {}, "inputs": {"source": "prepare_conflicts_records.conflicts"}, "outputs": []}
+   ]}
+  ]
+ }
+}

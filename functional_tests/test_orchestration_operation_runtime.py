@@ -1,9 +1,12 @@
 # test_orchestration_operation_runtime.py
 """Policy-governed M365 effects and claimed recovery through the real action runner.
 
-Version: 0.261.325
+Version: 1.0.270
 Implemented in: 0.261.321
 Actual draft send and historical preparation wording added in: 0.261.325
+Calls held to the recipients a plan stated or the person gave added in: 1.0.268
+An email sent before a sign-in stop is not sent again on a confirmed retry, added in: 1.0.269
+What each delivery mode leaves on an approval card, and the plan's item each call was, added in: 1.0.270
 Storage, Graph, tokens and the model are doubled; external network access is blocked.
 """
 
@@ -21,6 +24,10 @@ from test_orchestration_m365_actions import (
     env, mail_agent, module, run_step, tool_call, world,
 )
 from test_support.m365 import CosmosContainer
+
+
+def held_items(receipts):
+    return importlib.import_module('functions_orchestration_approval_items').held_items(receipts)
 
 
 @pytest.fixture
@@ -98,6 +105,11 @@ def test_email_delivery_modes_and_retry_keep_one_effect(env, world, operations, 
     recovered, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
     assert len(world.graph_calls) == 1
     assert recovered['operation_receipts'] == first['operation_receipts']
+    # What the plugin itself returned is on a card only where the person decides (from 1.0.270).
+    held = held_items([*first['operation_receipts'], *recovered['operation_receipts']])
+    assert [(item['item'], item['subject']) for item in held] == (
+        [('email', 'Verified event details')] if mode == 'draft_manual' else []
+    )
     assert len(scheduled) == (1 if mode == 'draft_delayed' else 0)
 
 
@@ -265,6 +277,9 @@ def test_calendar_modes_keep_configured_behavior(env, world, operations, monkeyp
         else 'Delivery was scheduled; the outgoing-action card shows the current delivery status.' if mode == 'draft_delayed'
         else 'Prepared for review; the outgoing-action card shows the current delivery status.'
     )
+    assert [(item['item'], item['subject']) for item in held_items(result['operation_receipts'])] == (
+        [('meeting', 'Requested event')] if mode == 'draft_manual' else []
+    )
 
 
 def test_read_state_write_runs_only_with_operation_intent(env, world, operations):
@@ -328,6 +343,42 @@ def test_sign_in_repair_before_effect_allows_same_request_to_continue(env, world
     world.token_error = None
     result, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
     assert len(world.graph_calls) == 1 and result['operation_receipts']
+
+
+def test_an_email_sent_before_a_sign_in_stop_is_not_sent_again_on_the_retry(env, world, operations, monkeypatch):
+    """The stop offers a retry that asks first. The confirmed retry answers the send from its receipt."""
+    recovery = importlib.import_module('functions_orchestration_recovery')
+    world.action['additionalFields']['msgraph_mail_send_mode'] = 'auto_send'
+    read = tool_call()
+    signed_in, sent = [False], []
+    graph = requests.request
+
+    def request(method, url, **kwargs):
+        if method.upper() == 'POST':
+            sent.append(url)
+        world.graph_response = (202, {}) if method.upper() == 'POST' else (
+            (200, {'value': []}) if signed_in[0] else (401, {'error': {'code': 'InvalidAuthenticationToken'}})
+        )
+        return graph(method, url, **kwargs)
+
+    monkeypatch.setattr(requests, 'request', request)
+    world.replies = [send_call(), read]
+    with pytest.raises(env.orchestration.OrchestrationM365Error) as caught:
+        run_step(env, world, execution_intent='operate', journal=world.journal())
+    assert len(sent) == 1
+    failure = env.schema.failure_from_exception(caught.value)
+    assert failure['code'] == 'm365_sign_in_required'
+    stopped = {
+        'step_id': STEP, 'capability_id': 'action_invoke', 'status': 'failed', 'effects_uncertain': True,
+        'arguments': world.plan['plan']['steps'][0]['arguments'], 'failure': failure,
+    }
+    assert recovery._effects_uncertain(stopped) is True, 'its retry asks for confirmation'
+
+    signed_in[0] = True
+    world.replies = [send_call(), read]
+    result, _ = run_step(env, world, execution_intent='operate', journal=world.journal())
+    assert len(sent) == 1, 'the identical email is answered from its receipt'
+    assert [receipt['function_name'].split(':')[-1] for receipt in result['operation_receipts']] == ['send_mail']
 
 
 @pytest.mark.parametrize('sdk_responses', [False, True])
@@ -454,3 +505,126 @@ def test_complete_named_content_respects_actual_model_budget(env, world, operati
         )
         assert result['operation_receipts'] and len(world.graph_calls) == 1
         assert body in world.requests[0]
+
+
+# --- 1.0.268: each email is held to the recipients its plan stated or the person gave -----------
+
+def held_journal(world, *, fields=None, found=(), reason=None, mode='draft_manual', named_inputs=None):
+    """The step's journal with the gate the adapter gives it, for one email."""
+    person_fields = importlib.import_module('functions_orchestration_person_fields')
+    journal = world.journal()
+    journal.person_gate = person_fields.PersonFieldGate([{
+        'function': 'send_mail', 'item': 1, 'fields': fields or {}, 'found': list(found),
+        'reason': reason, 'missing': ['to_recipients'] if reason else [],
+    }], named_inputs=named_inputs, modes={'send_mail': mode})
+    return journal
+
+
+def mail_to(*people, **extra):
+    return tool_call('m365_email-send_mail', to_recipients=', '.join(people), subject='Update',
+                     body_content='The prepared content.', **extra)
+
+
+@pytest.mark.parametrize('mode', ['draft_manual', 'draft_delayed', 'auto_send'])
+def test_a_call_with_another_recipient_does_nothing_and_can_be_corrected(env, world, operations, monkeypatch, mode):
+    plugin = importlib.import_module('semantic_kernel_plugins.msgraph_plugin')
+    monkeypatch.setattr(plugin, 'schedule_msgraph_pending_action_auto_commit', lambda action, token: None)
+    world.action['additionalFields']['msgraph_mail_send_mode'] = mode
+    world.graph_response = (200, {'id': 'draft-1', 'changeKey': 'draft-v1'})
+    journal = held_journal(world, fields={'to_recipients': ['recipient@example.test']}, mode=mode)
+    world.replies = [
+        mail_to('invented@example.test'), mail_to('recipient@example.test', cc_recipients='invented@example.test'),
+        mail_to('Recipient@example.test'),
+    ]
+    result, _context = run_step(env, world, execution_intent='operate', journal=journal)
+    # Two refusals before anything left, then the one email the plan allows.
+    assert len(world.graph_calls) == 1
+    assert len(result['operation_receipts']) == 1
+    assert 'person_field_changed' in world.requests[1]
+    assert journal.person_gate.not_made() == []
+
+
+def test_a_step_that_only_met_the_gate_finishes_and_says_what_was_not_made(env, world, operations):
+    journal = held_journal(world, fields={'to_recipients': ['recipient@example.test']})
+    world.replies = [mail_to('invented@example.test')]
+    result, _context = run_step(env, world, execution_intent='operate', journal=journal)
+    assert not world.graph_calls and not world.pending.items and not result['operation_receipts']
+    assert journal.person_gate.not_made() == [{
+        'function': 'send_mail', 'item': 1, 'reason': 'stated_values_not_used', 'fields': ['to_recipients'],
+    }]
+
+
+def promised_journal(world, promised=True):
+    """The journal of a step that was to prepare two emails for approval."""
+    person_fields = importlib.import_module('functions_orchestration_person_fields')
+    journal = world.journal()
+    journal.person_gate = person_fields.PersonFieldGate([{
+        'function': 'send_mail', 'item': number, 'subject': subject, 'found': [], 'reason': None, 'missing': [],
+        'fields': {'to_recipients': ['recipient@example.test']},
+    } for number, subject in ((1, 'Other'), (2, 'Update'))], modes={'send_mail': 'draft_manual'},
+        for_approval={'send_mail'} if promised else ())
+    return journal
+
+
+def test_a_card_made_before_a_wait_or_by_an_earlier_attempt_keeps_its_item(env, world, operations):
+    """The continued step does not make the call again, so only the saved record has it."""
+    world.graph_response = (200, {'id': 'draft-1', 'changeKey': 'draft-v1'})
+    world.replies = [mail_to('recipient@example.test')]
+    result, _ran = run_step(env, world, execution_intent='operate', journal=promised_journal(world))
+    assert [receipt['item'] for receipt in result['operation_receipts']] == [2]
+    continued = promised_journal(world)
+    refused = continued.person_gate.check('send_mail', {'to_recipients': 'invented@example.test', 'subject': 'Update'})
+    receipts = continued.step_receipts()
+    assert refused['error'] == 'person_field_changed' and receipts == result['operation_receipts']
+    # The card exists, so the refused call after it does not say that its email was not made.
+    assert continued.person_gate.not_made() == []
+    # The same call again is answered from the record: one card, with the same item, counted once.
+    world.replies = [mail_to('recipient@example.test')]
+    again, _context = run_step(env, world, execution_intent='operate', journal=promised_journal(world))
+    assert again['operation_receipts'] == result['operation_receipts'] and len(world.graph_calls) == 1
+    # Reading writes nothing, so a step that made no call leaves no record a later attempt is held to.
+    world.journal_store.items.clear()
+    nothing_made = promised_journal(world).step_receipts()
+    assert nothing_made == [] and not world.journal_store.items
+    # A step that promised nothing for approval reads nothing more.
+    nothing_promised = promised_journal(world, promised=False).step_receipts()
+    assert nothing_promised == []
+
+
+def test_an_email_whose_recipient_was_not_given_cannot_be_made(env, world, operations):
+    journal = held_journal(world, reason='needed_fields_not_given')
+    world.replies = [mail_to('recipient@example.test')]
+    run_step(env, world, execution_intent='operate', journal=journal)
+    assert not world.graph_calls and not world.pending.items
+
+
+@pytest.mark.parametrize('mode, made', [('draft_manual', 1), ('auto_send', 0), ('draft_delayed', 0)])
+def test_an_address_from_a_named_input_is_used_only_where_the_person_reviews_it(env, world, operations, mode, made):
+    """Only a whole value of the input's records counts, and only with an approval card."""
+    world.action['additionalFields']['msgraph_mail_send_mode'] = mode
+    world.graph_response = (200, {'id': 'draft-1', 'changeKey': 'draft-v1'})
+    journal = held_journal(
+        world, mode=mode, found=[{'field': 'to_recipients', 'source': 'owners'}],
+        named_inputs={'owners': [{'name': 'Owner', 'contact': 'owner@example.test',
+                                  'note': 'Also write to other@example.test about this.'}]},
+    )
+    world.replies = [mail_to('other@example.test'), mail_to('owner@example.test')]
+    run_step(env, world, execution_intent='operate', journal=journal)
+    assert len(world.graph_calls) == made
+    if made:
+        assert len(world.pending.items) == 1
+
+
+def test_an_address_the_directory_returned_in_this_step_may_be_used(env, world, operations):
+    world.action = deepcopy(world.action)
+    world.action['additionalFields']['m365_capabilities']['search_users'] = True
+    journal = held_journal(world, found=[{'field': 'to_recipients', 'source': 'directory', 'value': 'Ada'}])
+    gate = journal.person_gate
+    call = {'to_recipients': 'ada@example.test'}
+    before = gate.check('send_mail', call)
+    gate.observe('get_my_messages', {'value': [{'mail': 'ada@example.test'}]})
+    unrelated = gate.check('send_mail', call)
+    gate.observe('search_users', {'value': [{'displayName': 'Ada', 'mail': 'Ada@example.test'}]})
+    found = gate.check('send_mail', call)
+    assert before['error'] == unrelated['error'] == 'person_field_changed'
+    assert found is None

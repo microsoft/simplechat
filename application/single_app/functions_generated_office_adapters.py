@@ -7,7 +7,7 @@ import re
 from contextlib import ExitStack, nullcontext
 from copy import deepcopy
 from dataclasses import fields, replace
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Iterable, Mapping, Optional
 
 from jsonschema import Draft202012Validator, ValidationError
 
@@ -358,11 +358,34 @@ def _schema_issues(value, schema, limit=8):
     return issues
 
 
+def _refuse_unavailable_images(value, available, limit=8):
+    """Refuse image shapes whose reference the author was not supplied: paths only, never content."""
+    issues = []
+    for slide_index, slide in enumerate(value['slides']):
+        for shape_index, shape in enumerate(slide['shapes']):
+            if shape['type'] == 'image' and shape['source'] not in available:
+                issues.append({
+                    'path': ['slides', slide_index, 'shapes', shape_index, 'source'],
+                    'rule': 'image_unavailable', 'images_supplied': len(available),
+                })
+                if len(issues) == limit:
+                    break
+        if len(issues) == limit:
+            break
+    if issues:
+        error = GeneratedFileExportError(
+            'invalid_data', 'The prepared slide deck places an image its author was not supplied.',
+        )
+        error.issues = issues
+        raise error
+
+
 def prepare_generated_slide_deck(
     value: Any, *, limits: Optional[GeneratedFileExportLimits] = None,
     office_limits: Optional[office.OfficeRenderLimits] = None,
     check: Optional[Callable[[], Any]] = None,
     diagram_pictures: Optional[Mapping[str, bytes]] = None,
+    available_images: Optional[Iterable[str]] = None,
 ) -> office.PreparedDeck:
     """Validate composition JSON before persistence; never compose or render slides.
 
@@ -374,6 +397,12 @@ def prepare_generated_slide_deck(
     picture, because Chromium is unavailable or the Mermaid source does not parse, is
     written as its code in the same box. Validation before persistence passes nothing and
     checks the shape's structure and geometry only.
+
+    ``available_images``, when given, are the image references the deck's author was
+    supplied (from 1.0.212). An image shape naming any other is refused as ``invalid_data``
+    with the shape's path and the rule ``image_unavailable``, so its author can take it out
+    before the file is rendered. A workflow task is supplied none; a chat step's images are
+    placed by its own composition (``place_deck_images``) and it passes ``None``.
     """
     limits = GeneratedFileExportLimits() if limits is None else limits
     _validate_export_limits(limits, 1)
@@ -391,8 +420,15 @@ def prepare_generated_slide_deck(
         error = GeneratedFileExportError('count_mismatch', 'The declared slide count does not match the prepared slides.')
         error.issues = [{'slide_count_declared': value['slide_count'], 'slides_prepared': len(value['slides'])}]
         raise error
+    if available_images is not None:
+        _refuse_unavailable_images(value, frozenset(available_images))
     if len(value['slides']) > renderer_limits.max_slides:
-        raise office.OfficeRenderError('limit_exceeded')
+        error = office.OfficeRenderError('limit_exceeded')
+        error.detail = {
+            'rule': 'slides_over_limit', 'slide_limit': renderer_limits.max_slides,
+            'slides_prepared': len(value['slides']),
+        }
+        raise error
     size = value.get('size', 'wide')
     width, height = PREPARED_SLIDE_DIMENSIONS[size]
     slides = []

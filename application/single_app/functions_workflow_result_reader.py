@@ -31,6 +31,7 @@ from content_screening.contracts import ScreeningError
 
 from functions_analysis_access import AnalysisResultUnavailable
 from functions_appinsights import log_event
+from functions_workflow_answer_check import delivered_with_points_to_confirm
 from functions_workflow_handoff_builder import HANDOFF_REPORT_NODE_ID, HANDOFF_REPORT_OUTPUT
 from functions_workflow_node_results import authorize_workflow_node_result_read, load_node_result, result_selectors
 from functions_workflow_result_masking import WORKFLOW_RESULT_VERSION
@@ -43,13 +44,9 @@ from functions_workflow_result_store import (
     read_workflow_node_result_page,
     read_workflow_task_result_page,
 )
-from functions_workflow_results import (
-    ANALYSIS_RECORD_PAGE_SIZE,
-    WORKFLOW_RESULT_CONTRACT_VERSION,
-    _require_completed_result,
-    authorize_workflow_run_read,
-    load_workflow_task_input,
-    read_result_records,
+from functions_workflow_results import authorize_workflow_run_read, load_workflow_task_input
+from functions_workflow_result_sections import (
+    ANALYSIS_RECORD_PAGE_SIZE, WORKFLOW_RESULT_CONTRACT_VERSION, _require_completed_result, read_result_records,
 )
 
 
@@ -256,6 +253,19 @@ def escape_markdown_text(value):
     return _MARKDOWN_SPECIAL.sub(r"\\\1", str(value or ""))
 
 
+def _result_partial(run):
+    """Whether a run's result itself may be incomplete (from 1.0.211).
+
+    A run is partly complete for an accepted partial result, for files it did not deliver, or
+    both (``partial_causes``). Only the first makes its result incomplete; a whole report with a
+    missing file is not. A run saved without the list keeps the status reading.
+    """
+    if run.get("status") != "completed_partial":
+        return False
+    causes = run.get("partial_causes")
+    return "accepted_partial_result" in causes if isinstance(causes, list) else True
+
+
 def format_workflow_result_disclosure(descriptor, time_zone=None, *, truncated=False, partial=False,
                                       analysis_only=False, skipped_reports=False):
     """The fixed, server-written line appended to every Follow up answer."""
@@ -423,9 +433,10 @@ def _read_handoff_result(workflow, run, workflow_id, run_id, receipt, *, user_id
         manifest=manifest, load_result=loader, include_sources=False,
     ))
     result = {
-        "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest), "partial": allow_partial,
+        "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest), "partial": _result_partial(run),
         "output_count": 1, "excerpts": [], "saved_inputs": [], "truncated": False,
         "omitted_outputs": 0, "skipped_reports": 0, "analysis_only": False,
+        "analysis_excerpted": 0,
     }
     if not include_excerpts:
         return result
@@ -780,13 +791,20 @@ def _descriptor(workflow, run, workflow_id, run_id, digest):
 def read_workflow_result(
     user_id, workflow_id, run_id, *, expected_sha256=None, include_excerpts=False,
     excerpt_budget_bytes=DEFAULT_EXCERPT_BUDGET_BYTES, containers=None,
-    load_result=None, read_page=None, source_resolver=None,
+    load_result=None, read_page=None, source_resolver=None, analysis_as_excerpts=False,
 ):
     """Authorize one finished personal run and describe (or excerpt) its stored result.
 
     Raises ``WorkflowResultUnavailable`` with a fixed code and status for every
     closed reason. Returns ``descriptor`` (safe for the browser) and, when asked,
     ``excerpts`` and ``saved_inputs`` for the model only.
+
+    ``analysis_as_excerpts`` is for a chat plan's compose step, which reads a run as fenced notes
+    and never checks an answer against saved records. With it, a task that saved an analysis is
+    excerpted from its authoritative output like any other task, instead of being returned as a
+    ``SavedAnalysisInput``; ``analysis_excerpted`` counts those outputs. Follow up and the chat
+    post-back leave it off, so their reads are unchanged. Neither the digest nor authorization
+    depends on it.
     """
     if not isinstance(user_id, str) or not user_id.strip():
         raise _closed("workflow_result_not_found", "request")
@@ -866,12 +884,14 @@ def read_workflow_result(
             raise _closed("workflow_result_invalid", "manifest")
         _guarded("manifest", lambda: _require_completed_result(manifest, allow_partial=allow_partial))
         manifests[task_id] = manifest
-    if all(_is_multi_parent_report(row, manifests[row["task_id"]]) for row in eligible):
+    if not analysis_as_excerpts and all(
+        _is_multi_parent_report(row, manifests[row["task_id"]]) for row in eligible
+    ):
         raise _closed("workflow_result_unsupported", "manifest")
 
     result = {
         "descriptor": _descriptor(workflow, run, workflow_id, run_id, digest),
-        "partial": allow_partial,
+        "partial": _result_partial(run),
         "output_count": len(eligible),
         "excerpts": [],
         "saved_inputs": [],
@@ -879,20 +899,21 @@ def read_workflow_result(
         "omitted_outputs": 0,
         "skipped_reports": 0,
         "analysis_only": False,
+        "analysis_excerpted": 0,
     }
     if not include_excerpts:
         return result
     _build_excerpts(
         result, workflow, run_id, eligible, manifests, loader, page_reader,
         allow_partial=allow_partial, budget=excerpt_budget_bytes, user_id=user_id,
-        source_resolver=source_resolver,
+        source_resolver=source_resolver, analysis_as_excerpts=analysis_as_excerpts,
     )
     return result
 
 
 def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_reader, *,
-                    allow_partial, budget, user_id, source_resolver):
-    from functions_saved_analysis import SavedAnalysisInput
+                    allow_partial, budget, user_id, source_resolver, analysis_as_excerpts=False):
+    from functions_saved_analysis_input import SavedAnalysisInput
 
     final_task_id = eligible[-1]["task_id"]
     ordered = [eligible[-1], *eligible[:-1]]
@@ -901,6 +922,11 @@ def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_
     for row in ordered:
         if (row.get("workflow_result") or {}).get("analysis_result") is not True:
             plain_rows.append(row)
+            continue
+        if analysis_as_excerpts:
+            # A plan reads a saved analysis as notes: its authoritative output, excerpted.
+            plain_rows.append(row)
+            result["analysis_excerpted"] += 1
             continue
         task_id = row["task_id"]
         if _is_multi_parent_report(row, manifests[task_id]):
@@ -955,8 +981,26 @@ def _build_excerpts(result, workflow, run_id, eligible, manifests, loader, page_
             "text": text,
             "truncated": cut,
             "note": note,
+            # The task's answer was delivered with points its check could not confirm (from 1.0.320).
+            **({"points_to_confirm": True} if delivered_with_points_to_confirm(row.get("workflow_result")) else {}),
         })
         result["truncated"] = result["truncated"] or cut
+
+
+def final_output_text(result):
+    """The run's final output as the workflow wrote it: ``(text, cut)``, or None when it isn't text.
+
+    ``result`` is a ``read_workflow_result`` answer with excerpts. ``cut`` says the reader returned
+    only the start of the text. Records, JSON and document results have no text to deliver as is.
+    """
+    for excerpt in (result.get("excerpts") if isinstance(result, Mapping) else None) or ():
+        if not isinstance(excerpt, Mapping) or excerpt.get("final") is not True:
+            continue
+        text = excerpt.get("text")
+        if excerpt.get("kind") != "text" or not isinstance(text, str) or not text.strip():
+            return None
+        return text, excerpt.get("truncated") is not False
+    return None
 
 
 def authorize_workflow_result_context(user_id, context, **options):

@@ -2,7 +2,7 @@
 # test_orchestration_workflow_run_planning_context.py
 """
 Functional test for the workflow planning context when chat orchestration may start saved workflows.
-Version: 1.0.6
+Version: 1.0.295
 Implemented in: 0.261.212
 Time zone kept with every turn from: 1.0.6
 Time zone given to every run from: 1.0.6
@@ -59,6 +59,11 @@ SHARED_CHANGES = (
     {"converted_to_collaboration_at": "2026-09-29T00:00:00+00:00"},
 )
 DIGEST_REQUEST = "Please run my WEEKLY DIGEST now."
+
+def _availability():
+    """The workflow availability checks, below the registry (from 1.0.295)."""
+    return importlib.import_module("functions_orchestration_workflow_availability")
+
 
 
 def _workflow_id(index):
@@ -160,7 +165,7 @@ def test_only_a_real_true_configures_workflow_runs(wf, value):
     configured = wf.workflow_runs_configured(settings)
     reason = wf.workflow_run_gate(settings, ["User"])
     assert configured is False
-    assert reason == wf.WORKFLOW_RUNS_REASON_DISABLED == "workflow_runs_disabled"
+    assert reason == _availability().WORKFLOW_RUNS_REASON_DISABLED == "workflow_runs_disabled"
 
 
 def test_workflow_runs_need_chat_orchestration(wf):
@@ -192,7 +197,7 @@ def test_the_two_workflow_settings_are_independent(wf):
 
 def test_workflow_runs_need_personal_workflows(wf):
     settings = {**RUN_SETTINGS, "allow_user_workflows": False}
-    settings_reason = wf.workflow_run_settings_gate(settings)
+    settings_reason = _availability().workflow_run_settings_gate(settings)
     reason = wf.workflow_run_gate(settings, ["WorkflowUser"])
     assert settings_reason == reason == "workflow_runs_disabled"
 
@@ -208,7 +213,7 @@ def test_workflow_runs_need_personal_workflows(wf):
 ])
 def test_the_capability_allowlist_is_checked_for_workflow_run_itself(wf, allowlist, admitted):
     settings = {**RUN_SETTINGS, PROPOSALS: True, "chat_orchestration_enabled_capabilities": allowlist}
-    settings_reason = wf.workflow_run_settings_gate(settings)
+    settings_reason = _availability().workflow_run_settings_gate(settings)
     reason = wf.workflow_run_gate(settings, ["User"])
     expected = None if admitted else "workflow_runs_disabled"
     assert settings_reason == reason == expected
@@ -234,7 +239,7 @@ def test_the_proposal_allowlist_entry_does_not_admit_runs_and_the_reverse(wf):
 ])
 def test_the_workflow_user_rule_is_checked_after_the_settings(wf, roles, expected):
     settings = {**RUN_SETTINGS, "require_member_of_workflow_user": True}
-    settings_reason = wf.workflow_run_settings_gate(settings)
+    settings_reason = _availability().workflow_run_settings_gate(settings)
     reason = wf.workflow_run_gate(settings, roles)
     # The settings part never looks at roles, so linking an already started run needs none.
     assert settings_reason is None
@@ -260,8 +265,8 @@ def _build(wf, calls, settings, *, conversation=None, request_text=DIGEST_REQUES
 
 def _reasons(wf, settings, context, roles=("User",)):
     request_context = {"user_roles": list(roles), "workflow_planning": context}
-    proposal_reason = wf.workflow_planning_unavailable_reason(settings, request_context)
-    run_reason = wf.workflow_run_unavailable_reason(settings, request_context)
+    proposal_reason = _availability().workflow_planning_unavailable_reason(settings, request_context)
+    run_reason = _availability().workflow_run_unavailable_reason(settings, request_context)
     return proposal_reason, run_reason
 
 
@@ -324,11 +329,16 @@ def test_runs_only_reads_just_the_workflows(wf):
     projection = wf.workflow_run_projection(context)
     proposal_projection = wf.workflow_planner_projection(context)
     assert calls == ["workflows"]
-    assert set(context) == {"conversation_private", "quota_reached", "catalog", "handles", "workflow_runs"}
+    assert set(context) == {
+        "conversation_private", "quota_reached", "catalog", "workflow_counts", "handles", "workflow_runs",
+    }
     assert context["quota_reached"] is None and context["workflow_runs"] == {"ready": True}
     assert set(context["catalog"]) == {"workflows"} and set(context["handles"]) == {"workflows"}
     workflows = context["catalog"]["workflows"]
-    assert len(workflows) == wf.CATALOG_MAX_WORKFLOWS
+    # From 1.0.377 every saved workflow is listed with its description.
+    live = [workflow for workflow in _workflows() if not workflow.get("deleting")]
+    assert len(workflows) == len(live) > 20
+    assert context["workflow_counts"] == {"listed": len(live), "total": len(live)}
     assert "Being deleted" not in _names(context)
     assert list(context["handles"]["workflows"]) == [entry["handle"] for entry in workflows]
     digest = workflows[0]
@@ -342,7 +352,7 @@ def test_runs_only_reads_just_the_workflows(wf):
     assert proposal_reason == "workflow_proposals_disabled"
     assert run_ready is True and run_reason is None
     # The planner sees handles and names only, and a copy.
-    assert projection == {"catalog": {"workflows": workflows}}
+    assert projection == {"catalog": {"workflows": workflows}, "workflow_counts": context["workflow_counts"]}
     assert not UUID_PATTERN.search(json.dumps(projection))
     projection["catalog"]["workflows"].clear()
     assert context["catalog"]["workflows"] == workflows and workflows
@@ -354,13 +364,13 @@ def test_the_proposal_cap_does_not_block_starting_a_workflow(wf):
     context = _build(wf, calls, settings, quota_count=lambda user_id: 3)
     proposal_reason, run_reason = _reasons(wf, settings, context)
     run_ready = wf.workflow_run_ready(context)
-    assert calls == ["quota_count", "workflows"]
+    assert calls.count("workflows") == 1
     assert context["quota_reached"] is True
-    assert context["limits"] == {"quota_used": 3, "quota_limit": 3}
+    assert (context["limits"]["quota_used"], context["limits"]["quota_limit"]) == (3, 3)
     assert context["workflow_runs"] == {"ready": True} and run_ready is True
-    assert set(context["catalog"]) == {"workflows"}
     assert _names(context)[0] == "Weekly digest"
-    assert proposal_reason == "workflow_quota_reached"
+    # From 1.0.377 the cap refuses a new workflow in the plan check, not the capability.
+    assert proposal_reason is None
     assert run_reason is None
 
 
@@ -394,7 +404,7 @@ def test_a_failed_workflows_read_leaves_starting_a_workflow_unavailable(wf, sett
     assert run_reason == "workflow_context_unavailable"
 
 
-def test_both_on_is_the_proposal_context_ranked_for_runs_plus_the_marker(wf):
+def test_both_on_is_the_proposal_context_plus_the_marker(wf):
     base_calls, both_calls = [], []
     base = _build(wf, base_calls, PROPOSALS_ONLY)
     both = _build(wf, both_calls, BOTH_SETTINGS)
@@ -404,38 +414,28 @@ def test_both_on_is_the_proposal_context_ranked_for_runs_plus_the_marker(wf):
     assert proposal_reason is None and run_reason is None
     marker = both.pop("workflow_runs")
     assert marker == {"ready": True}
-    # Only the workflows differ: ranked for starting one, so the named workflow is offered.
-    assert _names(both)[0] == "Weekly digest" and "Weekly digest" not in _names(base)
-    for context in (base, both):
-        context["catalog"].pop("workflows")
-        context["handles"].pop("workflows")
-        context.pop("workflow_snapshots")
+    # From 1.0.377 one order serves both: the named workflow first.
+    assert _names(both)[0] == _names(base)[0] == "Weekly digest"
     assert both == base
 
 
-def test_the_named_workflow_comes_first_then_durable_ones_each_newest_first(wf):
+def test_the_named_workflow_comes_first_then_the_newest(wf):
     calls = []
     context = _build(wf, calls, RUN_SETTINGS)
-    fillers = sorted(
-        (workflow for workflow in _workflows() if workflow["name"].startswith("Filler")),
-        key=lambda workflow: workflow["updated_at"], reverse=True,
+    others = sorted(
+        (workflow for workflow in _workflows()
+         if workflow["name"] != "Weekly digest" and not workflow.get("deleting")),
+        key=lambda workflow: workflow.get("created_at") or workflow["updated_at"], reverse=True,
     )
-    expected = [
-        "Weekly digest",
-        *(workflow["name"] for workflow in fillers if workflow["durable_execution"]),
-        *(workflow["name"] for workflow in fillers if not workflow["durable_execution"]),
-    ]
-    assert _names(context) == expected[:wf.CATALOG_MAX_WORKFLOWS]
+    assert _names(context) == ["Weekly digest", *(workflow["name"] for workflow in others)]
 
 
-def test_without_a_name_durable_workflows_are_offered_before_newer_non_durable_ones(wf):
+def test_without_a_name_every_workflow_is_offered(wf):
     calls = []
     context = _build(wf, calls, RUN_SETTINGS, request_text="Run my workflow now.")
     names = _names(context)
-    durable = [entry["durable"] for entry in context["catalog"]["workflows"]]
-    # The oldest workflow is durable, so it is still offered; the newer non-durable one is not.
-    assert "Weekly digest" in names and "Contract watcher" not in names
-    assert durable == sorted(durable, reverse=True)
+    # From 1.0.377 none is left out for its age or for not being durable.
+    assert {"Weekly digest", "Contract watcher"} <= set(names)
 
 
 def test_a_named_workflow_is_offered_even_when_it_is_not_durable(wf):
@@ -448,12 +448,12 @@ def test_a_named_workflow_is_offered_even_when_it_is_not_durable(wf):
 
 def test_proposals_only_keeps_the_newest_first_order(wf):
     calls = []
-    context = _build(wf, calls, PROPOSALS_ONLY)
+    context = _build(wf, calls, PROPOSALS_ONLY, request_text="Propose a new workflow.")
     live = sorted(
         (workflow for workflow in _workflows() if not workflow.get("deleting")),
-        key=lambda workflow: workflow["updated_at"], reverse=True,
+        key=lambda workflow: workflow.get("created_at") or workflow["updated_at"], reverse=True,
     )
-    assert _names(context) == [workflow["name"] for workflow in live][:wf.CATALOG_MAX_WORKFLOWS]
+    assert _names(context) == [workflow["name"] for workflow in live]
 
 
 @pytest.mark.parametrize(("name", "request_text", "named"), [
@@ -495,10 +495,10 @@ def test_run_readiness_needs_every_part_of_the_context(wf):
 
 def test_run_reasons_never_raise_and_fail_closed(wf):
     reasons = [
-        wf.workflow_run_unavailable_reason(RUN_SETTINGS, None),
-        wf.workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"]}),
-        wf.workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"], "workflow_planning": "x"}),
-        wf.workflow_run_unavailable_reason(
+        _availability().workflow_run_unavailable_reason(RUN_SETTINGS, None),
+        _availability().workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"]}),
+        _availability().workflow_run_unavailable_reason(RUN_SETTINGS, {"user_roles": ["User"], "workflow_planning": "x"}),
+        _availability().workflow_run_unavailable_reason(
             {**RUN_SETTINGS, "require_member_of_workflow_user": True},
             {"user_roles": ["User"], "workflow_planning": {"conversation_private": True}},
         ),
@@ -508,7 +508,7 @@ def test_run_reasons_never_raise_and_fail_closed(wf):
         def get(self, *args):
             raise RuntimeError("broken context")
 
-    exploded = wf.workflow_run_unavailable_reason(RUN_SETTINGS, Exploding())
+    exploded = _availability().workflow_run_unavailable_reason(RUN_SETTINGS, Exploding())
     assert reasons == [
         "workflow_context_unavailable", "workflow_context_unavailable", "workflow_context_unavailable",
         "workflow_role_required",

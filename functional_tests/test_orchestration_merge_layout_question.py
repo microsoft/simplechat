@@ -2,7 +2,7 @@
 # test_orchestration_merge_layout_question.py
 """
 Functional test for the question chat asks before merging spreadsheets into one Excel file.
-Version: 0.261.246
+Version: 1.0.231
 Implemented in: 0.261.246
 Refs: microsoft/simplechat#1619
 
@@ -13,6 +13,8 @@ could deliver either one; that the general clarification rule names this excepti
 preferring stated assumptions; that proposed workflow merges ask the same question with the same
 choices; that the question reaches the user in a shape the server accepts and the V2 card renders;
 and that each answer plans to a valid merge through the real validator and deliverables contract.
+From 1.0.231 the server writes the question for the reason merge_layout, each option with a typed
+layout, and a planner-written schema for that reason is not used.
 """
 
 import json
@@ -24,6 +26,7 @@ import pytest
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: F401
 from test_support.orchestration_harness_execution import input_binding
 from test_support.versioning import assert_app_version_at_least
+from test_support.workflow_step_preparers import workflow_step_preparers
 
 
 MESSAGE = "Merge these three regional sales files into one Excel file."
@@ -66,6 +69,7 @@ def _layout_question():
     return {
         "kind": "elicitation",
         "message": "Merged spreadsheets can share one sheet or keep a sheet each.",
+        "clarification_context": {"reason": "user_intent", "document_ids": []},
         "requested_schema": {
             "type": "object",
             "properties": {"layout": {
@@ -132,8 +136,9 @@ def test_the_question_is_offered_only_when_both_layouts_can_be_delivered(harness
     assert truth["facts"].count(deliverables.MERGE_LAYOUT_FACT) == 1
     fact = deliverables.MERGE_LAYOUT_FACT
     for phrase in (
-        f'"{deliverables.MERGE_LAYOUT_ONE_SHEET}"', f'"{deliverables.MERGE_LAYOUT_SHEET_PER_FILE}"',
-        "tabular_merge", "document_merge with kind workbook", "required single-choice string enum",
+        '{"reason":"merge_layout","document_ids":[]}', 'no requested_schema',
+        '{"kind":"merge_layout","layout":"one_sheet" or "sheet_per_file"}',
+        "tabular_merge", "document_merge with kind workbook",
         "CSV output means one sheet", "When the user declines to answer, put every row on one sheet",
     ):
         assert phrase in fact, phrase
@@ -156,12 +161,44 @@ def test_the_clarification_rule_names_its_exceptions_and_still_prefers_assumptio
 def test_proposed_workflow_merges_ask_the_same_question(harness):
     deliverables, _ = _modules()
     instructions = _collapsed(harness.planner.WORKFLOW_PROPOSAL_INSTRUCTIONS)
-    assert (
-        f'one required single-choice string enum of exactly "{deliverables.MERGE_LAYOUT_ONE_SHEET}" and '
-        f'"{deliverables.MERGE_LAYOUT_SHEET_PER_FILE}"'
-    ) in instructions
+    assert '{"reason":"merge_layout","document_ids":[]} and no requested_schema' in instructions
+    assert '"layout":"one_sheet" or "sheet_per_file"}, and the merge task must use that kind' in instructions
     assert 'kind "tabular" with "xlsx"' in instructions and 'own sheet (kind "workbook")' in instructions
     assert '"csv" output always means one sheet' in instructions
+
+
+def test_the_server_writes_the_typed_layout_question(harness):
+    """From 1.0.231: for the reason merge_layout the planner's schema is not used."""
+    deliverables, _ = _modules()
+    planned = _layout_question()
+    planned["clarification_context"]["reason"] = "merge_layout"
+    kind, question = _plan_request(harness, [planned])
+    assert kind == "elicitation"
+    assert question["requested_schema"] == {
+        "type": "object",
+        "properties": {"merge_layout": {
+            "type": "string", "title": "How should the merged spreadsheet be laid out?",
+            "enum": ["one_sheet", "sheet_per_file"],
+        }},
+        "required": ["merge_layout"],
+    }
+    choices = question["ui_hints"]["fields"]["merge_layout"]["choices"]
+    assert [choice["label"] for choice in choices] == [
+        deliverables.MERGE_LAYOUT_ONE_SHEET, deliverables.MERGE_LAYOUT_SHEET_PER_FILE,
+    ]
+    assert question["typed_choice"]["options"] == {
+        "one_sheet": {"kind": "merge_layout", "layout": "one_sheet"},
+        "sheet_per_file": {"kind": "merge_layout", "layout": "sheet_per_file"},
+    }
+    answer, errors = harness.schema.validate_elicitation_response(
+        question, {"action": "accept", "content": {"merge_layout": "sheet_per_file"}},
+    )
+    assert errors == []
+    import elicitation_typed_choices as typed
+
+    assert typed.accepted_choices(question["typed_choice"], answer)["values"] == [
+        {"kind": "merge_layout", "layout": "sheet_per_file"},
+    ]
 
 
 def test_the_planner_is_told_and_its_question_reaches_the_user(harness):
@@ -219,6 +256,7 @@ def test_each_answer_plans_to_a_valid_merge(harness, layout):
         _merge_plan(layout), "conversation-1", "owner", settings=harness.settings, contract_version=2,
         available_capability_ids=available, deliverable_availability=truth,
         composition_profiles=harness.service_bindings.composition_profiles(),
+        workflow_step_preparers=workflow_step_preparers(),
     )
     steps = {step["step_id"]: step for step in plan["steps"]}
     assert steps["save"]["depends_on"] == ["merge"]

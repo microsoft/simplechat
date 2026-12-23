@@ -16,6 +16,7 @@
 
 import { isPendingAction, type PendingAction } from './approvalsApi';
 import { completenessReport } from './taskCompleteness';
+import { foundNothing, NOTHING_FOUND_VIEW, readToolCallOutcome, type ToolCallOutcome } from './toolCallOutcome';
 import {
     hasWorkflowActivityIdentifier,
     isWorkflowActivityActive,
@@ -37,6 +38,8 @@ export interface WorkflowActivityRecord {
     summary: string;
     detail: string;
     status: string;
+    /** What a finished tool call came to, typed by the server; null when it states none. */
+    outcome: ToolCallOutcome | null;
     kind: string;
     laneLabel: string;
     /** Which lane the activity sits in; the timeline indents each lane further. */
@@ -54,6 +57,19 @@ export interface WorkflowActivityTask {
     completeness: unknown;
 }
 
+/** An alert rule the run did not check on its whole input, with the server's reviewed sentence. */
+export interface WorkflowActivityUncheckedRule {
+    name: string;
+    reasonCode: string;
+    reason: string;
+}
+
+/** What the run's alert rules decided, as `alert_decision` was saved on the run (from 1.0.322). */
+export interface WorkflowActivityAlert {
+    summary: string;
+    unchecked: readonly WorkflowActivityUncheckedRule[];
+}
+
 export interface WorkflowActivityRun {
     id: string;
     status: string;
@@ -66,6 +82,8 @@ export interface WorkflowActivityRun {
     responsePreview: string;
     error: string;
     tasks: readonly WorkflowActivityTask[];
+    /** Null when the run saved no alert decision (alerts off, or a run from before decisions were kept). */
+    alert: WorkflowActivityAlert | null;
 }
 
 export interface WorkflowActivitySnapshot {
@@ -117,6 +135,7 @@ function normalizeActivity(value: unknown, index: number): WorkflowActivityRecor
         summary: text(activity.summary),
         detail: text(activity.detail),
         status: text(activity.status).toLowerCase(),
+        outcome: readToolCallOutcome(activity.outcome),
         kind: text(activity.kind),
         laneLabel: text(activity.lane_label),
         laneIndex: Number.isFinite(lane) && lane > 0 ? Math.min(lane, MAX_DRAWN_LANE) : 0,
@@ -130,6 +149,23 @@ function normalizeActivity(value: unknown, index: number): WorkflowActivityRecor
         // page has no control for, and is not guessed at.
         pendingAction: isPendingAction(activity.pending_action) ? activity.pending_action : null,
     };
+}
+
+/** The saved alert decision, read defensively. Only its summary and its unchecked rules are drawn. */
+function normalizeAlert(value: unknown): WorkflowActivityAlert | null {
+    const decision = record(value);
+    const summary = text(decision?.summary);
+    if (!decision || !summary) {
+        return null;
+    }
+    const unchecked = (Array.isArray(decision.unevaluated_rules) ? decision.unevaluated_rules : []).flatMap((item) => {
+        const rule = record(item);
+        const reason = text(rule?.reason);
+        return rule && reason
+            ? [{ name: text(rule.rule_name) || 'Alert rule', reasonCode: text(rule.reason_code), reason }]
+            : [];
+    });
+    return { summary, unchecked };
 }
 
 function normalizeRun(value: unknown): WorkflowActivityRun | null {
@@ -153,6 +189,7 @@ function normalizeRun(value: unknown): WorkflowActivityRun | null {
                 ? [{ name: text(task.task_name), completeness: record(task.workflow_result)?.task_completeness }]
                 : [];
         }),
+        alert: normalizeAlert(run.alert_decision),
     };
 }
 
@@ -275,9 +312,11 @@ export type ActivityTone = 'accent' | 'warn' | 'danger' | 'ok' | 'neutral';
 
 export interface ActivityStatusView {
     label: string;
+    /** Said to a screen reader and as the tooltip when the label alone could be misread. */
+    description?: string;
     tone: ActivityTone;
     /** Which glyph goes with the words, so the state is not carried by colour alone. */
-    glyph: 'running' | 'waiting' | 'done' | 'failed' | 'cancelled' | 'idle';
+    glyph: 'running' | 'waiting' | 'done' | 'failed' | 'cancelled' | 'nothing' | 'idle';
 }
 
 const DONE = new Set(['completed', 'complete', 'succeeded', 'success', 'finished', 'done']);
@@ -289,10 +328,15 @@ const CANCELLED = new Set(['cancelled', 'canceled']);
  *
  * Running is the accent; every other live state, a wait for a person or a sign-in, is a warning;
  * a failure is danger and a finish is ok; a run that was stopped is neutral, as the classic
- * badge is. The words are the ones the rest of V2 uses for the same status.
+ * badge is. The words are the ones the rest of V2 uses for the same status. A finished tool call
+ * the service answered "not found" is neutral too: nothing failed, and nothing was found.
  */
-export function activityStatusView(status: string): ActivityStatusView {
+export function activityStatusView(status: string, outcome?: ToolCallOutcome | null): ActivityStatusView {
     const value = status.trim().toLowerCase();
+    if (foundNothing(value, outcome)) {
+        const { label, description } = NOTHING_FOUND_VIEW;
+        return { label, description, tone: 'neutral', glyph: 'nothing' };
+    }
     const label = workflowStatusLabel(value) || 'Idle';
     if (value === 'running') {
         return { label, tone: 'accent', glyph: 'running' };

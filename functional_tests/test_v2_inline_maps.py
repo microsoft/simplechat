@@ -274,6 +274,7 @@ def _load_invocation_logger():
         "functions_debug": types.ModuleType("functions_debug"),
     }
     stubs["agent_execution_context"].current_agent_execution = lambda: None
+    stubs["agent_execution_context"].called_plugin_name = lambda name: None
     stubs["functions_appinsights"].log_event = lambda *args, **kwargs: None
     stubs["functions_appinsights"].get_appinsights_logger = lambda: None
     stubs["functions_authentication"].get_current_user_id = lambda: None

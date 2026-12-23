@@ -427,6 +427,8 @@ def _load_persistence_helper():
         "embedding_settings_use_connections": connections.embedding_settings_use_connections,
         "AIConnectionError": connections.AIConnectionError,
         "resolve_capability_model_selection": connections.resolve_capability_model_selection,
+        # Since 1.0.300 saving connections also re-checks the speech model selections.
+        "reresolve_speech_selections": import_app_module("functions_speech_connections").reresolve_speech_selections,
         "ModelBinding": connections.ModelBinding,
         "embedding_transport": import_app_module("functions_embedding_profile").embedding_transport,
         "log_event": lambda *args, **kwargs: None,

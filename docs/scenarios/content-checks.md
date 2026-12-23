@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Keep content checked and review what's flagged"
-description: "Check messages, replies, and uploads against your organization's rules, and give reviewers one place to act on what gets flagged."
+description: "Check messages and replies for harmful content, and give reviewers one place to act on what gets flagged."
 permalink: /scenarios/content-checks/
 nav_section: scenarios
 map:
@@ -9,11 +9,11 @@ map:
     - title: An admin chooses the checks
       nodes:
         - { icon: bi-shield-check, title: "Content Safety", text: "Harmful-content categories, by severity", who: admin }
-        - { icon: bi-funnel, title: "Content Screening", text: "Your own rules: PII, patterns, words", who: admin }
+        - { icon: bi-sliders, title: "Check behavior", text: "When replies show, and what happens if a check can't finish", who: admin }
     - title: Checked as people work
       nodes:
         - { icon: bi-chat-dots, title: "Messages and replies", text: "Before or after a reply shows" }
-        - { icon: bi-cloud-arrow-up, title: "Workspace uploads", text: "Held until checks and review finish", optional: true }
+        - { icon: bi-question-circle, title: "Not checked", text: "Marked for review when a check couldn't finish", optional: true }
     - title: Reviewers act
       nodes:
         - { icon: bi-clipboard-check, title: "Review center", text: "Safety and feedback, one queue each", who: admin }
@@ -22,10 +22,15 @@ map:
 
 ## What you end up with
 
-Messages people send, the replies they get, and documents they upload are
-checked against the rules you choose. Findings stop the message, replace the
-reply, or hold the document, and reviewers work through them in the **Review
-center**. You decide what happens when a check can't finish.
+Messages people send and the replies they get are checked for harmful
+content, by category and severity. A finding stops the message or replaces
+the reply, and reviewers work through findings in the **Review center**. You
+decide what happens when a check can't finish.
+
+> **Content Screening is withheld from 1.0.** Checks against your own rules,
+> such as personal information, patterns or banned words, and holding uploads
+> for review, aren't part of the 1.0 release. In 1.0, Content Safety is the
+> check that runs.
 
 {% include_relative _map.html %}
 
@@ -34,18 +39,14 @@ center**. You decide what happens when a check can't finish.
 | Who | What |
 | --- | --- |
 | Admin | For harmful-content categories, an Azure AI Content Safety resource, then **Enable Content Safety**. Off by default. |
-| Admin | For your own rules, such as personal information, account numbers, or banned words, **Enable Content Screening**. Off by default. Screening uploads also needs **Enhanced Citations** and its storage. |
 | Admin, optional | Turn on **Require Safety Violation Admin Role** and **Require Feedback Admin Role**, and assign those roles, so reviewers needn't be full admins. |
-| Workspace managers, optional | Add their own document checks on top of the baseline; they can't weaken it. |
 
 ## Steps
 
-1. Choose the checkpoints. Content Safety checks submitted messages by default
-   and can also check replies. Content Screening can check uploads, messages,
-   and replies, each on its own switch. See [Security settings]({{ '/admin/security/' | relative_url }}).
-2. For Content Screening, add rules: a **Starter rule pack**, or your own
-   literal, pattern, and PII rules. Add AI checks only where a rule can't
-   express what you mean. See [Screen and review workspace documents]({{ '/guides/review-screened-documents/' | relative_url }}).
+1. Connect an Azure AI Content Safety resource and turn on **Enable Content
+   Safety**. See [Security settings]({{ '/admin/security/' | relative_url }}).
+2. Choose the checkpoints. Content Safety checks submitted messages by default
+   and can also check replies.
 3. Choose **When to show AI replies**: stream and then remove a flagged reply,
    or hold the reply until it's checked.
 4. Choose **When a chat check cannot finish**: let content through and mark it
@@ -66,9 +67,6 @@ center**. You decide what happens when a check can't finish.
 
 These are for testing the rules as a user who isn't an admin. Use made-up
 details only.
-
-> Can you check this note before I send it? "Call me on 555-0142, my employee
-> ID is 48213."
 
 > Summarize the attached incident write-up for the leadership update.
 

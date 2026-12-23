@@ -12,6 +12,7 @@ from typing import Dict, Any, List, Optional
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 from functions_debug import debug_print
 from semantic_kernel_plugins.sql_odbc_utils import (
@@ -35,6 +36,10 @@ class ResultWithMetadata:
         return f"ResultWithMetadata(data={self.data!r}, metadata={self.metadata!r})"
 
 class SQLSchemaPlugin(BasePlugin):
+    READ_ONLY_FUNCTIONS = frozenset({
+        "get_database_schema", "get_table_schema", "get_table_list", "get_relationships",
+    })
+
     def __init__(self, manifest: Dict[str, Any]):
         super().__init__(manifest)
         self.manifest = manifest
@@ -362,7 +367,10 @@ class SQLSchemaPlugin(BasePlugin):
                 "database_type": self.database_type,
                 "database": self.database
             })
-            error_result = {"error": error_msg}
+            error_result = failed_result({
+                "error": error_msg,
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "schema_read_failed",
+            })
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(
@@ -380,11 +388,11 @@ class SQLSchemaPlugin(BasePlugin):
             
             table_schema = self._get_table_schema_data(cursor, table_name)
             
-            log_event(f"[SQL_SCHEMA_PLUGIN] Retrieved schema for table: {table_name}")
+            log_event("[SQL_SCHEMA_PLUGIN] Retrieved schema for table", extra={"table_name": table_name})
             return ResultWithMetadata(table_schema, self.metadata)
             
         except Exception as e:
-            log_event(f"[SQL_SCHEMA_PLUGIN] Error getting table schema for {table_name}: {e}")
+            log_event("[SQL_SCHEMA_PLUGIN] Error getting table schema", extra={"table_name": table_name, "error": str(e)})
             raise
 
     @kernel_function(description="Return the names of all tables in the database. If the database schema is already provided in your instructions, use that directly instead of calling this function. Only call this if you need to discover available tables and they are not already listed in your instructions.")

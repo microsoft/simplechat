@@ -4,6 +4,8 @@ Browser-to-Flask regression for self-contained clarification continuation.
 Version: 0.261.411
 Implemented in: 0.261.367
 Focus flow reviewed submission updated in: 0.261.411
+Updated for the current planner: 1.0.336 (the second question carries its own reason,
+user_intent, since a repeat of the first question's reason is refused).
 
 The real card, controller, resolver, planner, routes and persistence run unchanged.
 Only external model, storage and source-discovery I/O is deterministic. The browser
@@ -25,7 +27,7 @@ from test_orchestration_elicitation_routes import (  # noqa: F401
 from test_v2_orchestration_plan_editor import (  # noqa: F401
     HARNESS, ORIGIN, connect_options, editor_assets, editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload
+from v2_pending_action_stubs import answer_background_poll
 
 
 pytestmark = pytest.mark.ui
@@ -63,11 +65,7 @@ def clarification_ui(empty_history_runtime, editor_browser, editor_assets):
         if url.path == "/favicon.ico":
             route.fulfill(status=204)
             return
-        if is_pending_actions_list(request.method, url.path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and url.path in {"/api/action-credentials/pending", "/api/v2/user-input/pending"}:
-            route.fulfill(json={"requests": []})
+        if answer_background_poll(route):
             return
         if not url.path.startswith("/api/v2/orchestration/"):
             errors.append(f"Unexpected browser request: {request.method} {url.path}")
@@ -135,7 +133,9 @@ def test_answer_reaches_real_saved_review_plan(clarification_ui, second_question
     assert len(harness.model_calls) == 1
 
     harness.replies.append(json.dumps(
-        input_question("destination", "Where should it be delivered?") if second_question else plan_doc(),
+        # A second question in one turn needs a reason the first did not cover (from 1.0.224).
+        input_question("destination", "Where should it be delivered?", reason="user_intent")
+        if second_question else plan_doc(),
     ))
     question.get_by_role("textbox", name="What is the delivery date?", exact=True).fill("2027-02-12")
     question.get_by_role("button", name="Review answers", exact=True).click()

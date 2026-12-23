@@ -1,9 +1,10 @@
 # test_group_document_collaboration.py
 """
 Functional tests for immutable group document sharing and repair.
-Version: 0.261.259
+Version: 1.0.322
 Implemented in: 0.261.131
 Workflow alert safety fixture updated in: 0.261.259
+Cache helper namespace given log_event in: 1.0.205
 
 Real Flask routes, policy, conditional source writes, Search write guards, access
 index projections and notification persistence run against local service seams.
@@ -165,7 +166,8 @@ def sharing(management):
         "GroupDocumentProjectionConflict": fence.GroupDocumentProjectionConflict,
         "log_event": env.logs,
     }
-    execute_functions("functions_documents.py", {
+    # The Search write helpers live below functions_documents (import layering part C).
+    execute_functions("functions_document_revisions.py", {
         "_search_indexing_results_succeeded", "_execute_document_search_write", "_build_archived_scope_value",
     }, search_helpers)
     patch.setattr(env.collaboration, "_get_search_client", lambda **_kwargs: env.search)
@@ -179,17 +181,10 @@ def sharing(management):
         "functions_public_workspaces", find_public_workspace_by_id=Mock(),
         get_user_public_workspaces=Mock(),
     ))
-    patch.setitem(sys.modules, "functions_workflow_alert_safety", module_stub(
-        "functions_workflow_alert_safety",
-        WORKFLOW_ALERT_EVALUATION_ERROR_CODE="workflow_alert_evaluation_failed",
-        WORKFLOW_ALERT_EVALUATION_ERROR_MESSAGE=(
-            "Alert conditions could not be evaluated. "
-            "Review the workflow model configuration or contact an administrator."
-        ),
-        WORKFLOW_ALERT_EVALUATOR_UNAVAILABLE_MESSAGE="No model evaluator was available for this run.",
-        sanitize_workflow_alert_record=Mock(
-            side_effect=AssertionError("Sharing must not enter workflow alert rendering."),
-        ),
+    # The real module: it imports nothing from the application. Only its record projection is replaced.
+    alert_safety = load_real_module(patch, "functions_workflow_alert_safety")
+    patch.setattr(alert_safety, "sanitize_workflow_alert_record", Mock(
+        side_effect=AssertionError("Sharing must not enter workflow alert rendering."),
     ))
     env.notifications = load_real_module(patch, "functions_notifications")
     patch.setattr(env.collaboration, "create_notification", env.notifications.create_notification)
@@ -198,6 +193,7 @@ def sharing(management):
     cache_helpers = {
         "cosmos_search_cache_container": env.cache, "logger": logging.getLogger(__name__),
         "_debug_print": env.logs, "sanitize_log_message": real_sanitize_log_message(),
+        "log_event": Mock(), "logging": logging,
     }
     execute_functions("utils_cache.py", {"invalidate_group_search_cache"}, cache_helpers)
     env.invalidate_cache = Mock(wraps=cache_helpers["invalidate_group_search_cache"])

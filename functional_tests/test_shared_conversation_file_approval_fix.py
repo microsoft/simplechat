@@ -2,7 +2,7 @@
 # test_shared_conversation_file_approval_fix.py
 """
 Functional test for shared conversation file generation and owner approvals.
-Version: 0.261.551
+Version: 1.0.236
 Implemented in: 0.260.006
 
 This test ensures that a non-owner participant of a shared (collaborative) conversation can
@@ -27,6 +27,7 @@ TESTS_ROOT = os.path.dirname(os.path.abspath(__file__))
 if TESTS_ROOT not in sys.path:
     sys.path.insert(0, TESTS_ROOT)
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 from test_support.templates import compose_if_admin_settings
 
@@ -123,7 +124,7 @@ def build_participant_context(group_id=''):
 def test_participation_context_allows_shared_conversation_participants():
     """Gate 1: participants resolve access through the linked shared conversation."""
     print('Testing shared conversation participation authorization...')
-    source = read_app_source('functions_collaboration.py')
+    source = read_app_source('functions_collaboration_participation.py')
     function_source = extract_function_source(source, 'build_conversation_participation_context')
 
     assert 'assert_user_can_participate_in_collaboration_conversation' in function_source, (
@@ -132,7 +133,7 @@ def test_participation_context_allows_shared_conversation_participants():
     assert 'get_collaboration_conversation_for_source' in function_source, (
         'The helper must resolve the shared conversation from the source conversation'
     )
-    assert "raise PermissionError('You can only access your own conversations')" in function_source, (
+    assert "raise PublicPermissionError('You can only access your own conversations')" in function_source, (
         'Unlinked personal conversations must stay owner-only'
     )
     assert "'is_owner': True" in function_source and "'is_owner': False" in function_source, (
@@ -146,7 +147,7 @@ def test_participation_context_allows_shared_conversation_participants():
 def test_stream_authorization_no_longer_rejects_participants():
     """Gate 1 regression: chat_stream_api must not hard-compare conversation ownership."""
     print('Testing chat stream authorization source...')
-    source = read_app_source('route_backend_chats.py')
+    source = CHAT_SOURCES.read_text(encoding="utf-8")
 
     authorize_source = extract_function_source(source, '_authorize_personal_conversation_access')
     assert "conversation_item.get('user_id') != user_id" not in authorize_source, (
@@ -160,8 +161,10 @@ def test_stream_authorization_no_longer_rejects_participants():
     assert 'build_conversation_participation_context' in resolver_source, (
         'The resolver must use the shared participation context'
     )
-    assert 'from functions_collaboration import build_conversation_participation_context' in source, (
-        'route_backend_chats must import the shared participation context helper'
+    assert 'from functions_collaboration_participation import build_conversation_participation_context' in read_app_source(
+        'functions_personal_conversation_access.py'
+    ), (
+        'The conversation access check must import the shared participation context helper'
     )
 
     print('Chat stream authorization verified.')
@@ -380,7 +383,9 @@ def test_all_artifact_blob_readers_enforce_the_approval_gate():
     # The tabular citation route serves arbitrary blob-backed file messages from a conversation,
     # and the source conversation owner is not necessarily an approver in a group shared
     # conversation, so it must enforce the gate too.
-    enforcement_count = source.count('assert_generated_file_approval_allows_download(user_id, ')
+    enforcement_count = (source + read_app_source('functions_chat_artifact_access.py')).count(
+        'assert_generated_file_approval_allows_download(user_id, '
+    )
     assert enforcement_count >= 2, (
         'Both the generated-artifact reader and the tabular citation reader must enforce '
         f'the approval gate (found {enforcement_count})'
@@ -493,7 +498,9 @@ def test_download_route_enforces_approval_before_publication():
     """Gate 4: the download route checks approval independently of the export manifest."""
     print('Testing download route enforcement...')
     source = read_app_source('route_enhanced_citations.py')
-    function_source = extract_function_source(source, '_get_authorized_chat_artifact_message')
+    function_source = extract_function_source(
+        read_app_source('functions_chat_artifact_access.py'), '_get_authorized_chat_artifact_message',
+    )
 
     assert 'build_conversation_participation_context' in function_source, (
         'The download route must authorize shared conversation participants'

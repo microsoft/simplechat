@@ -2,7 +2,7 @@
 # test_generated_json_xml_exports.py
 """
 Functional test for generated JSON/XML export artifacts.
-Version: 0.261.023
+Version: 1.0.332
 Implemented in: 0.250.114; completed file-export cards and View actions in 0.250.152; truthful private payload streaming in 0.250.153; shared structured-format intent terminology in 0.250.154; source-only intent guardrails in 0.250.156; ordered artifact intent in 0.250.172; schema-bound XML guardrails in 0.261.023
 
 This test ensures JSON/XML generation requests are recognized as downloadable
@@ -15,6 +15,7 @@ import importlib.util
 import sys
 from pathlib import Path
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
 
@@ -24,7 +25,7 @@ if str(APP_ROOT) not in sys.path:
     sys.path.insert(0, str(APP_ROOT))
 CONFIG_FILE = APP_ROOT / "config.py"
 GENERATED_EXPORTS_FILE = APP_ROOT / "functions_generated_file_exports.py"
-CHAT_ROUTE_FILE = APP_ROOT / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 TABULAR_ORCHESTRATION_FILE = APP_ROOT / "functions_tabular_orchestration.py"
 WORKFLOW_RUNNER_FILE = APP_ROOT / "functions_workflow_runner.py"
 DOCUMENT_ANALYSIS_FILE = APP_ROOT / "functions_document_analysis.py"
@@ -145,7 +146,8 @@ def test_chat_route_json_xml_artifact_hooks():
     assert_contains(chat_source, "normalize_json_artifact_payload", "JSON artifact extraction import")
     assert_contains(chat_source, "normalize_xml_artifact_payload", "XML artifact extraction import")
     assert_contains(chat_source, "def maybe_create_assistant_file_generated_output(", "assistant JSON/XML artifact helper")
-    assert_contains(chat_source, "get_requested_structured_artifact_format", "shared structured format detector")
+    # A chat turn's JSON or XML file is one its request-intent record owes (from 1.0.332).
+    assert_contains(chat_source, "return owed_files(current_request_intent(user_message, conversation_id=conversation_id))", "owed files from the turn's record")
     assert_contains(chat_source, "return _shared_get_tabular_generated_output_format(user_question)", "Chat format delegation")
     assert_contains(
         orchestration_source,
@@ -153,15 +155,15 @@ def test_chat_route_json_xml_artifact_hooks():
         "Shared planner format delegation",
     )
     assert_contains(chat_source, "_build_assistant_file_output_handoff", "no-inline assistant handoff builder")
-    assert chat_source.count("maybe_create_assistant_file_generated_output(") >= 4, (
-        "Expected helper definition plus document-action, non-streaming, and streaming save path calls."
+    assert chat_source.count("maybe_create_assistant_file_generated_output(") >= 3, (
+        "Expected helper definition plus the document-action call and the owed-file step both chat paths run."
     )
     assert_contains(chat_source, "serialize_generated_xml(", "XML serialization for generated tabular exports")
     assert_contains(chat_source, "root_name='GeneratedRows'", "tabular XML root naming")
     assert_contains(chat_source, "'capability': 'file_export'", "completed file-export capability")
     assert_contains(chat_source, "'suppress_assistant_text': True", "completed handoff suppression")
     assert_contains(chat_source, 'def _build_streaming_assistant_file_status(', 'streaming file status builder')
-    assert_contains(chat_source, "suppress_streamed_file_payload = requested_streamed_file_format in {'json', 'xml'}", 'private file payload streaming')
+    assert_contains(chat_source, "return owed, build_owed_files_guidance(owed), bool({'json', 'xml'} & set(owed))", 'private file payload streaming')
     assert chat_source.count('if not suppress_streamed_file_payload:') >= 4, (
         'Expected agent, direct-model, fallback, and appended-content payload gates.'
     )

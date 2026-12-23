@@ -11,10 +11,12 @@ from typing import Annotated, Any, Callable, Dict, Iterable, List, Optional
 
 from semantic_kernel.functions import kernel_function
 from action_credential_contracts import (
+    SafeCredentialPause,
     ADAPTERS, ActionCredentialError, credential_slots, validate_credential_requirements,
 )
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_outbound_destinations import normalize_outbound_url
@@ -41,7 +43,7 @@ from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
-class YamcsPlugin(BasePlugin):
+class YamcsPlugin(BasePlugin, SafeCredentialPause):
     """Yamcs connector plugin focused on read-only telemetry, MDB, and archive retrieval.
 
     Commanding is intentionally unsupported. This plugin never issues commands, writes
@@ -474,13 +476,13 @@ class YamcsPlugin(BasePlugin):
         return sanitized[:500] or fallback
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     # Qualified names a refused name's answer carries (from 1.0.90): one bounded page of the
     # instance's parameters, read as list_parameters reads them.
@@ -643,8 +645,8 @@ class YamcsPlugin(BasePlugin):
                 f"instance={self.instance} exception_type={type(exc).__name__} message={message}"
             )
             log_event(
-                f"[YAMCS_PLUGIN] Yamcs {operation_name} failed: {exc}",
-                extra={
+                "[YAMCS_PLUGIN] Yamcs operation failed",
+                extra={"error": str(exc),
                     "server_url": self.server_url,
                     "instance": self.instance,
                     "operation": operation_name,

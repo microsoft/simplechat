@@ -7,6 +7,7 @@ Completion-marker test responses added in: 0.261.445
 Assistant messages read back with their stored-apart tool citations in: 1.0.78
 Publication-only admission guard updated in: 0.261.129
 Direct result-store binding guard updated in: 0.261.130
+Claim check calls answered by the claim check stand-in in: 1.0.201
 
 Bootstrap keeps its real strict source callbacks. Source-specific fixtures replace
 underlying document/blob I/O, not the authority wrappers or their model fence.
@@ -28,9 +29,11 @@ from openpyxl import Workbook
 from functions_orchestration_context import build_conversation_snapshot, normalize_history_message
 from functions_orchestration_memory import validate_memory_audience
 from test_native_tabular_compute_service import MemoryBlobs, MemoryContainer, transformation_spec
+from test_support.claim_check_stand_in import reply_to_completion
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_results import ResultFixture
 from test_support.orchestration_revisions import AtomicMemoryContainer
+from test_support.workflow_step_preparers import workflow_step_preparers
 from test_workflow_result_store import FakeBlobService
 
 
@@ -96,10 +99,25 @@ class CompletionClient:
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
 
     def create(self, **kwargs):
-        self.environment.model_calls.append(deepcopy(kwargs))
-        if not self.environment.replies:
-            raise AssertionError("An extra content-generation call was attempted.")
-        reply = self.environment.replies.pop(0)
+        # The answer check's calls (claim by claim, from 1.0.201) are answered by the
+        # stand-in, with ``claim_verdict`` for every claim, so a test's queued replies are the
+        # steps' and the corrections' only. ``claim_replies`` replace the stand-in's next
+        # replies: an error, a reply that is not a report, or a model response.
+        # A test that answers the check's calls itself turns the stand-in off (``claim_stand_in``).
+        checked = (
+            reply_to_completion(kwargs, verdict=self.environment.claim_verdict, gaps=self.environment.claim_gaps)
+            if self.environment.claim_stand_in else None
+        )
+        if checked is not None:
+            self.environment.claim_calls.append(deepcopy(kwargs))
+            if self.environment.claim_replies:
+                checked = self.environment.claim_replies.pop(0)
+        else:
+            self.environment.model_calls.append(deepcopy(kwargs))
+            if not self.environment.replies:
+                raise AssertionError("An extra content-generation call was attempted.")
+            checked = self.environment.replies.pop(0)
+        reply = checked
         if callable(reply):
             reply = reply()
         if isinstance(reply, Exception):
@@ -205,6 +223,7 @@ class HarnessEnvironment:
         self.config = importlib.import_module("config")
         self.artifacts = importlib.import_module("functions_orchestration_artifacts")
         self.planner = importlib.import_module("functions_orchestration_planner")
+        self.planner_client = importlib.import_module("functions_orchestration_planner_client")
         self.settings = documents_ready_settings({
             "enable_chat_orchestration": True,
             # Legacy scripted replies exercise composition without a verification model.
@@ -230,6 +249,10 @@ class HarnessEnvironment:
         self.results = ResultFixture()
         self.blobs = HarnessBlobIO()
         self.model_calls, self.clients, self.replies = [], [], []
+        self.claim_calls, self.claim_replies, self.claim_verdict = [], [], "supports"
+        self.claim_stand_in = True
+        # The answer parts the stand-in labels as stating a gap, with what would fill each.
+        self.claim_gaps = {}
         self.run_id = "run-1"
         self.conversation = {"id": "conversation-1", "user_id": "owner", "title": "Harness test"}
         self.conversations.create_item(self.conversation)
@@ -252,7 +275,7 @@ class HarnessEnvironment:
         monkeypatch.setitem(self.config.CLIENTS, "storage_account_office_docs_client", self.blobs)
         monkeypatch.setattr(self.bootstrap, "get_settings", lambda: deepcopy(self.settings))
         monkeypatch.setattr(self.bootstrap, "get_user_settings", lambda user_id: {"settings": {}})
-        monkeypatch.setattr(self.planner, "AzureOpenAI", self.client)
+        monkeypatch.setattr(self.planner_client, "AzureOpenAI", self.client)
         # V2 authorized model bindings use the endpoint owner rather than the legacy planner.
         monkeypatch.setattr(
             importlib.import_module("functions_model_endpoint_runtime"), "AzureOpenAI", self.client,
@@ -267,7 +290,7 @@ class HarnessEnvironment:
 
     def create(
         self, steps=None, *, replies=(), final_response=None, history=(),
-        run_id="run-1", plan_id="plan-1", turn_id="turn-1", **turn_updates,
+        run_id="run-1", plan_id="plan-1", turn_id="turn-1", claim_replies=(), claim_gaps=None, **turn_updates,
     ):
         raw = {
             "run_id": run_id, "plan_id": plan_id, "turn_id": turn_id,
@@ -284,6 +307,7 @@ class HarnessEnvironment:
             ],
             composition_profiles=self.service_bindings.composition_profiles(),
             seeds=turn_updates.get("seeds"),
+            workflow_step_preparers=workflow_step_preparers(),
         )
         for message in history:
             self.messages.create_item(message)
@@ -298,6 +322,9 @@ class HarnessEnvironment:
             "memory_scope": None, **turn_updates,
         }
         self.replies = list(replies)
+        self.claim_replies = list(claim_replies)
+        if claim_gaps is not None:
+            self.claim_gaps = dict(claim_gaps)
         self.run_id = run_id
         return self.run_store.create_orchestration_run(
             plan, "owner", "conversation-1", turn_index=1, turn_context=turn_context,
@@ -357,6 +384,7 @@ class HarnessEnvironment:
         screening = importlib.import_module("content_screening.access")
         mixed = importlib.import_module("functions_mixed_source_orchestration")
         native = importlib.import_module("functions_native_tabular_compute")
+        callback = importlib.import_module("functions_native_tabular_compute_callback")
         results = importlib.import_module("functions_native_analysis_results")
         resolve_other_blob = screening._resolve_blob_document
         jobs, blobs = MemoryContainer("user_id"), MemoryBlobs()
@@ -424,7 +452,7 @@ class HarnessEnvironment:
                 for identifier in kwargs["document_ids"]
             ])
             yield SimpleNamespace(
-                engine=engine, native=native, results=results, jobs=jobs, blobs=blobs,
+                engine=engine, native=native, callback=callback, results=results, jobs=jobs, blobs=blobs,
                 document=document, state=state,
             )
 
@@ -444,7 +472,7 @@ class HarnessEnvironment:
             raise AssertionError("Publication attempted model, producer, rendering or active-claim work.")
 
         continuation = importlib.import_module("functions_orchestration_continuation")
-        native = importlib.import_module("functions_native_tabular_compute")
+        callback = importlib.import_module("functions_native_tabular_compute_callback")
         native_results = importlib.import_module("functions_native_analysis_results")
         with self.monkeypatch.context() as guarded:
             for name in ("resolve_orchestration_model", "load_orchestration_memory", "execute_plan"):
@@ -452,8 +480,8 @@ class HarnessEnvironment:
             guarded.setattr(continuation, "bind_orchestration_result_store", forbidden_execution)
             guarded.setattr(type(services.results.store), "bind_orchestration_execution", forbidden_execution)
             guarded.setattr(type(services), "export_catalog", forbidden_execution)
-            guarded.setattr(self.planner, "AzureOpenAI", forbidden_execution)
-            guarded.setattr(native, "build_native_tabular_compute_callback", forbidden_execution)
+            guarded.setattr(self.planner_client, "AzureOpenAI", forbidden_execution)
+            guarded.setattr(callback, "build_native_tabular_compute_callback", forbidden_execution)
             guarded.setattr(native_results, "open_native_tabular_result", forbidden_execution)
             for name in ("render_attempt", "reconcile", "claim_due", "manual_retry"):
                 guarded.setattr(type(services.rendering), name, forbidden_execution)

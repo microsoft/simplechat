@@ -25,62 +25,6 @@
         "durable": true
        },
        {
-        "handle": "workflow-filler-workflow-21-d72869",
-        "name": "Filler workflow 21",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-18-eb3f30",
-        "name": "Filler workflow 18",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-15-63cb22",
-        "name": "Filler workflow 15",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-12-a51384",
-        "name": "Filler workflow 12",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-09-2223b2",
-        "name": "Filler workflow 09",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-06-d6383c",
-        "name": "Filler workflow 06",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-03-375e76",
-        "name": "Filler workflow 03",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
         "handle": "workflow-filler-workflow-23-64b30e",
         "name": "Filler workflow 23",
         "description": "",
@@ -95,6 +39,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-21-d72869",
+        "name": "Filler workflow 21",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-20-ccaa35",
@@ -113,6 +65,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-18-eb3f30",
+        "name": "Filler workflow 18",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-17-104155",
         "name": "Filler workflow 17",
         "description": "",
@@ -127,6 +87,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-15-63cb22",
+        "name": "Filler workflow 15",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-14-87f4cf",
@@ -145,6 +113,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-12-a51384",
+        "name": "Filler workflow 12",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-11-e0c8bb",
         "name": "Filler workflow 11",
         "description": "",
@@ -161,14 +137,90 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-09-2223b2",
+        "name": "Filler workflow 09",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-08-aba7fd",
         "name": "Filler workflow 08",
         "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-07-87ae6c",
+        "name": "Filler workflow 07",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-06-d6383c",
+        "name": "Filler workflow 06",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-05-8a0a27",
+        "name": "Filler workflow 05",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-04-490320",
+        "name": "Filler workflow 04",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-03-375e76",
+        "name": "Filler workflow 03",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-02-056f42",
+        "name": "Filler workflow 02",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-01-4cfc0d",
+        "name": "Filler workflow 01",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-contract-watcher-77e7a2",
+        "name": "Contract watcher",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
        }
       ]
+     },
+     "workflow_counts": {
+      "listed": 26,
+      "total": 26
      },
      "handles": {
       "workflows": {
@@ -180,40 +232,16 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124",
         "document_ids": []
        },
-       "workflow-filler-workflow-21-d72869": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-18-eb3f30": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-15-63cb22": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-12-a51384": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-09-2223b2": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-06-d6383c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-03-375e76": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
-        "document_ids": []
-       },
        "workflow-filler-workflow-23-64b30e": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123",
         "document_ids": []
        },
        "workflow-filler-workflow-22-c19fb0": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-21-d72869": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
         "document_ids": []
        },
        "workflow-filler-workflow-20-ccaa35": {
@@ -224,12 +252,20 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119",
         "document_ids": []
        },
+       "workflow-filler-workflow-18-eb3f30": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
+        "document_ids": []
+       },
        "workflow-filler-workflow-17-104155": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117",
         "document_ids": []
        },
        "workflow-filler-workflow-16-269464": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-15-63cb22": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
         "document_ids": []
        },
        "workflow-filler-workflow-14-87f4cf": {
@@ -240,6 +276,10 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113",
         "document_ids": []
        },
+       "workflow-filler-workflow-12-a51384": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
+        "document_ids": []
+       },
        "workflow-filler-workflow-11-e0c8bb": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111",
         "document_ids": []
@@ -248,8 +288,44 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110",
         "document_ids": []
        },
+       "workflow-filler-workflow-09-2223b2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
+        "document_ids": []
+       },
        "workflow-filler-workflow-08-aba7fd": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-07-87ae6c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000107",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-06-d6383c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-05-8a0a27": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000105",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-04-490320": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000104",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-03-375e76": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-02-056f42": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000102",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-01-4cfc0d": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000101",
+        "document_ids": []
+       },
+       "workflow-contract-watcher-77e7a2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000002",
         "document_ids": []
        }
       }
@@ -283,7 +359,7 @@
      "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
      "renderer. Ask a focused clarification or explain an unsupported request instead.",
      "",
-     "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+     "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
      "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
      "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
      "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -292,6 +368,9 @@
      "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
      "\"output_name\":\"answer\",\"existing_result\":null}}.",
      "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+     "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+     "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+     "without them.",
      "",
      "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
      "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -300,8 +379,15 @@
      "existing_result alias. retained_results lists those aliases: each is a result an earlier",
      "turn of this conversation produced and the server kept, with the capability that produced",
      "it, the question its step answered, the document_ids it was made from, its columns and its",
-     "item_count. A step that reads one reads exactly the data the earlier answer was written",
-     "from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+     "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+     "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+     "it; its items are in the order that answer read them. Where present, made_by names the action or",
+     "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+     "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+     "from, made_from_not_offered how many of those are not offered here, and rendered_as the files",
+     "rendered from it. retained_results_lineage.runs_not_offered counts earlier runs left out by a limit. A step that uses the action or agent of an",
+     "offered result's made_by reads that result or a result it was made from. A step that reads one",
+     "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
      "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
      "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
      "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -316,9 +402,14 @@
      "omitted options mean source_observations: findings are available, but the optional records",
      "projection is not. If the task requires that records projection, explicitly declare",
      "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
-     "compose must explicitly declare one",
-     "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-     "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+     "compose must explicitly declare one or more supported named outputs. records-v1 requires",
+     "columns:[{\"name\":\"field\",\"value_type\":\"string\",\"nullable\":false}] in exact order (nullable false",
+     "expects a value in every row; a cell with none is left empty and reported), and enumerates, what",
+     "its rows are: {\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+     "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some of them,",
+     "or {\"rows\":\"authored\"} when no input of the step holds its items; you are told once which records",
+     "inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every",
+     "row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a",
      "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
      "inputs may be consumed; a partial result cannot become complete by composition.",
      "For ordinary answers and narrative documents, declare response_policy:",
@@ -372,6 +463,38 @@
      "assumption that a draft, pending approval or scheduled operation has already been sent.",
      "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
      "rows remains part of that knowledge step.",
+     "",
+     "Fields only a person gives. Where a function in an action's",
+     "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+     "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+     "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+     "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+     "each function the step calls:",
+     "- \"request\" with \"value\": the user's message gives it. Where delivery_mode is not draft_manual the",
+     "  item goes out without the user seeing it, so each address must stand in something the user wrote.",
+     "  An address from a document, a result or an earlier answer of yours does not.",
+     "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+     "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+     "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+     "  draft_manual. A date or time is never in the directory.",
+     "- \"ask\": nobody has given it.",
+     "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+     "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+     "question of your own and do not leave the step out because one is missing. State a field in",
+     "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+     "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+     "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+     "invites gives each its own number in \"item\", starting at 1.",
+     "Every object also has \"subject\": the exact subject that email or invite will have, the same in each",
+     "object of one item. It tells the items apart. Give two items different subjects when one of them has",
+     "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
+     "and for no other: to use it, give that item the same subject, character for character.",
+     "An agent whose catalog entry lists may_send can send email or create invites through its own",
+     "actions. An agent_invoke step of such an agent with execution_intent operate states person_fields",
+     "the same way, one item for each email or invite the agent is to make, or [] when it is to make",
+     "none. Its delivery mode is known only when it runs, so state each such item as one that goes out",
+     "without the user seeing it: \"found\" is not available for it. An item the step does not state is",
+     "asked for when the agent makes it, or not made.",
      "",
      "An action whose catalog says document_binding_supported can read selected workspace",
      "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -487,6 +610,12 @@
      "asked the person. The resolver reads the conversation only: it does not know the capabilities,",
      "agents and actions listed here. Whether the question still needs asking is yours to decide",
      "with that knowledge, by the same rules as any question you ask.",
+     "request_resolution.acts_on, when present, lists the earlier outputs this request is about, each",
+     "with its kind, name, results and, where a step made it, maker. For relation \"read\" a step binds",
+     "one of its results, or a result that one was made from. For relation \"change\" a step also makes",
+     "it again with the same maker, reading the earlier output: an answer that only describes or",
+     "confirms the change does not change it. acts_on_not_offered counts those no longer accessible",
+     "and answers edited or masked since.",
      "Use relevant \"memory\" facts and preferences as context, with the latest user instruction",
      "taking precedence. A saved memory instruction is a requirement for the work it covers: carry",
      "it into the instructions of the steps that produce that work. Where current saved memory and",
@@ -507,17 +636,28 @@
      "evidence: reuse a previous answer for transformations or conversational references when its",
      "text is actually supplied, and gather again when a requested fact is missing or needs current",
      "evidence. Earlier assistant claims do not establish current facts.",
+     "Each earlier run is one turn, from its last attempt. Its outcome is the server's record of how",
+     "that turn ended: ended, attempts; answer (absent when the turn composed none) with result true",
+     "when its answer is kept and is what conversation_results binds, check and any gap decision;",
+     "deliverables by kind, format and state; sources.selected and sources.read for what that turn's",
+     "plan read, which is not evidence for this turn; and failure with its stage and codes when it",
+     "failed.",
      "candidate_documents is a bounded, non-exhaustive relevance list, not a workspace inventory:",
      "absence from suggestions does not establish that a file is missing or inaccessible.",
-     "Earlier requested_sources preserve source identities even when a run failed; they are not",
-     "successful documents_touched or evidence. Only currently reauthorized selections may be read.",
-     "When source_policy is conversation_only, use the selected historical messages for the",
-     "transformation; do not search workspaces or the web, or invent a document audit.",
+     "source_scope is this turn's sources: state \"stated\" (the user selected them), \"cleared\" (the",
+     "user removed them) or \"none\"; origin \"continued\" means the server applied the conversation's",
+     "latest stated sources to this turn, reauthorized now, and they are its selected_sources. Each",
+     "earlier run's source_scope gives the same for that turn by count and scope_message_id, not by",
+     "file; it is not evidence of what the run read (documents_touched is). Only currently",
+     "reauthorized selections may be read.",
      "conversation_results associates a selected assistant message with its retained answer alias.",
      "Use that existing_result as a named input when transforming the answer, preserving its real",
      "inline citations and original attribution. This is reuse of earlier content, not fresh",
-     "verification of its claims. A compose step without named inputs receives these selected",
-     "answers as inputs from the server; do not substitute general knowledge for them.",
+     "verification of its claims. Under either source_policy, a compose step without named inputs",
+     "receives these selected answers as inputs from the server; do not substitute general",
+     "knowledge for them.",
+     "When source_policy is conversation_only, use the selected historical messages for the",
+     "transformation; do not search workspaces or the web, or invent a document audit.",
      "content_complete=false marks a discovery preview, not a complete source: the server",
      "reloads the exact selected stored messages for execution. If the requested target is",
      "missing or ambiguous, ask which content to use instead of substituting external sources.",
@@ -565,12 +705,15 @@
      "Deliverables. List \"deliverables\" before the steps: everything the user asked to receive",
      "(requested \"explicit\") and anything you add yourself (requested \"suggested\"). Every object",
      "requires id, kind, requested, description, and status. kind is answer, file, image, chart,",
-     "or diagram. Other fields depend on that kind; do not fill every possible field:",
+     "diagram, or approval_item. Other fields depend on that kind; do not fill every possible field:",
      "- answer, chart, and diagram: omit BOTH format and quantity, even for one Markdown answer.",
      "- file: format is required and must be a file format id from",
      "  capability_availability.deliverables (csv, xlsx, docx, pdf, pptx, json, md, ...).",
      "  quantity is optional and counts files, not records, rows, pages, or answers.",
      "- image: quantity is optional and counts images; omit format.",
+     "- approval_item: an email or a meeting invite the user asked to have prepared for their approval,",
+     "  held on a card until they approve it. item is required: \"email\" or \"meeting\". requested is",
+     "  explicit. Omit format and quantity; declare one for each email and each invite.",
      "Only status \"unavailable\" includes unavailable_reason, using the server's exact reason.",
      "A valid answer declaration is {\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
      "\"description\":\"The requested answer\",\"status\":\"planned\"}.",
@@ -585,7 +728,14 @@
      "deliverable's format; generate_image delivers an explicit image, one step per image; compose",
      "delivers the answer (the step final_response selects), charts, diagrams, and suggested images;",
      "action_invoke delivers a chart of the rows it retrieves only when its output is bound to the",
-     "compose step final_response selects, which places that chart.",
+     "compose step final_response selects, which places that chart; action_invoke also delivers an",
+     "approval_item, with execution_intent \"operate\" and an action_ref that",
+     "capability_availability.deliverables.approval_item lists for that item. Write its content with a",
+     "compose step first, bind that to the action step and to the answer, and bind the action step's",
+     "output to the answer. Missing recipients or times are not a reason to leave it out or mark it",
+     "unavailable: state them in person_fields. An agent step never delivers an approval_item. When the",
+     "item is unavailable, plan no step that sends or creates it, and write its full draft in the answer.",
+     "A request to send something now is an operation as before and declares no approval_item.",
      "Plan from capability_availability.deliverables, the server's truth about what can be produced.",
      "When something the user asked for is unavailable there, keep it as a deliverable with status",
      "\"unavailable\" and the exact unavailable_reason given, then deliver the rest of the request.",
@@ -607,11 +757,17 @@
      "Clarifications. If you genuinely cannot plan without more information from the user, return",
      "this instead:",
      "{\"kind\":\"elicitation\",\"message\":\"<why you need more, one sentence>\",",
+     "\"clarification_context\":{\"reason\":\"<source_content|source_selection|worksheet_selection|",
+     "user_intent|business_rule|conversation_target|workflow_schedule|workflow_choice|merge_layout>\",",
+     "\"document_ids\":[]},",
      "\"requested_schema\":{\"type\":\"object\",\"properties\":{\"<field_name>\":{\"type\":\"string\"|\"number\"|",
      "\"integer\"|\"boolean\"|\"array\",\"title\":\"<the question, phrased for a person>\",\"enum\":[...],",
      "\"items\":{\"type\":\"string\",\"enum\":[...]}}},\"required\":[\"<field_name>\"]},",
      "\"ui_hints\":{\"pages\":[[\"<field_name>\"]],\"fields\":{\"<file_field_only>\":{\"input\":\"files\",",
      "\"candidate_ids\":[\"<actual candidate id>\"]}}}}",
+     "Every elicitation gives clarification_context.reason. One reason is asked once a turn: a",
+     "clarification whose clarification_reason equals the new question's reason is that point's",
+     "answer, so put every field of one reason in one question set.",
      "The schema must be a FLAT object of simple fields. No nested objects. For genuine fixed",
      "choices, use a scalar enum for single choice or array items.enum for multiple choices. For",
      "ordinary explanations, use a string without enum. For an open-ended preference with useful",
@@ -630,7 +786,11 @@
      "workspaces can supplement a file answer but do not replace the required file.",
      "Any answer can also include supplemental text, file/tag/workspace references, and a saved",
      "prompt expanded for that answer only. Read \"clarifications\" and \"user_request\" as part of the",
-     "user's request, without replacing the original \"message\" or user selections. Plan around",
+     "user's request, without replacing the original \"message\" or user selections. \"accepted_choices\",",
+     "when present, are options the person chose from a question the server wrote, each a typed value",
+     "(saved_workflow, create_workflow, merge_layout, selected_source). They are facts the plan is checked",
+     "against, not supplemental text: a plan that contradicts one is refused, whatever its assumptions",
+     "say. Plan around",
      "accepted source identities and explanations, including on repeated questions. Do not repeat a",
      "question that clarifications or earlier runs already answered or declined. Before returning",
      "an elicitation for a detail about the user, check memory.messages: if saved Instruction Memory",
@@ -665,9 +825,20 @@
      "only starts workflows, declare no deliverables, plan only the workflow_run steps and set no",
      "final_response: the server writes the reply. Otherwise answer the rest of the request as usual and",
      "select that answer as final_response. The plan always waits for the user to approve it, and the",
-     "server adds to the reply whether each workflow started. Never say that a workflow started, ran or",
-     "finished, and never promise its results in this conversation: they appear on the workflow's run",
-     "page, in its own conversation and in its alerts.",
+     "server adds to the reply whether each workflow started. Every compose step is given",
+     "started_workflows, what became of each workflow the plan started and where its result is, so",
+     "never write in an instruction whether a workflow started, ran or finished, or what it found.",
+     "",
+     "A plan that starts a saved workflow never also does that workflow's own work: plan no other step",
+     "that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see",
+     "what it produces. The workflow's run does that work and its result reaches this chat. When a",
+     "compose step may not read the run (its catalog entry is not \"waitable\"), the answer says the",
+     "workflow started and where its result will appear.",
+     "",
+     "",
+     "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+     "lists, of how many there are, and has a \"message\" when some are not listed. An entry without a",
+     "\"description\" is listed in short form.",
      "",
      "",
      "Plan limits. One chat plan must fit all of these.",
@@ -901,7 +1072,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 3,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -1057,7 +1228,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "analyze-final-v1",
        "result_input_kinds": {
@@ -1174,7 +1345,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 1,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "comparison-v1",
        "result_input_kinds": {},
@@ -3294,7 +3465,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "native-tabular-result-v1",
        "result_input_kinds": {
@@ -3467,7 +3638,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-inspect-v1",
        "result_input_kinds": {
@@ -3654,7 +3825,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-merge-v1",
        "result_input_kinds": {
@@ -3759,7 +3930,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "document-merge-v1",
        "result_input_kinds": {
@@ -3818,7 +3989,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -3970,7 +4141,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 1,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {
@@ -3992,7 +4163,7 @@
        "label": "Prepare content",
        "role": "reason",
        "summary": "Compose reusable text, Markdown, records, or structured content.",
-       "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category.",
+       "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category. A compose step whose inputs hold a native document inspection also keeps every inspected evidence record as its records-v1 output native_evidence, with columns the server fixes; its answer shows only the records it cites. To export that table in the same plan, declare {\"name\":\"native_evidence\",\"kind\":\"records-v1\"} beside the answer and bind a render_file step to it. A later turn finds it among retained_results.",
        "inputs": {
         "type": "object",
         "properties": {
@@ -4210,7 +4381,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-search-v1",
        "result_input_kinds": {},
@@ -4278,7 +4449,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-read-v1",
        "result_input_kinds": {},
@@ -4405,6 +4576,14 @@
      "image_reference_documents": [],
      "image_reference_messages": [],
      "document_transform_references": [],
+     "source_scope": {
+      "state": "none",
+      "origin": null,
+      "scope_message_id": null,
+      "selection": null,
+      "source_count": 0,
+      "document_count": 0
+     },
      "user_selected": {
       "documents": [],
       "conversation_references": [],
@@ -5145,6 +5324,16 @@
        "image_proposals": false
       },
       "deliverables": {
+       "approval_item": {
+        "email": {
+         "status": "unavailable",
+         "reason": "approval_hold_not_configured"
+        },
+        "meeting": {
+         "status": "unavailable",
+         "reason": "approval_hold_not_configured"
+        }
+       },
        "answer": {
         "status": "available",
         "produced_by": [
@@ -5358,62 +5547,6 @@
          "durable": true
         },
         {
-         "handle": "workflow-filler-workflow-21-d72869",
-         "name": "Filler workflow 21",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-18-eb3f30",
-         "name": "Filler workflow 18",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-15-63cb22",
-         "name": "Filler workflow 15",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-12-a51384",
-         "name": "Filler workflow 12",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-09-2223b2",
-         "name": "Filler workflow 09",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-06-d6383c",
-         "name": "Filler workflow 06",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-03-375e76",
-         "name": "Filler workflow 03",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
          "handle": "workflow-filler-workflow-23-64b30e",
          "name": "Filler workflow 23",
          "description": "",
@@ -5428,6 +5561,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-21-d72869",
+         "name": "Filler workflow 21",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-20-ccaa35",
@@ -5446,6 +5587,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-18-eb3f30",
+         "name": "Filler workflow 18",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-17-104155",
          "name": "Filler workflow 17",
          "description": "",
@@ -5460,6 +5609,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-15-63cb22",
+         "name": "Filler workflow 15",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-14-87f4cf",
@@ -5478,6 +5635,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-12-a51384",
+         "name": "Filler workflow 12",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-11-e0c8bb",
          "name": "Filler workflow 11",
          "description": "",
@@ -5494,14 +5659,90 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-09-2223b2",
+         "name": "Filler workflow 09",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-08-aba7fd",
          "name": "Filler workflow 08",
          "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-07-87ae6c",
+         "name": "Filler workflow 07",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-06-d6383c",
+         "name": "Filler workflow 06",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-05-8a0a27",
+         "name": "Filler workflow 05",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-04-490320",
+         "name": "Filler workflow 04",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-03-375e76",
+         "name": "Filler workflow 03",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-02-056f42",
+         "name": "Filler workflow 02",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-01-4cfc0d",
+         "name": "Filler workflow 01",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-contract-watcher-77e7a2",
+         "name": "Contract watcher",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
         }
        ]
+      },
+      "workflow_counts": {
+       "listed": 26,
+       "total": 26
       }
      }
     },
@@ -5529,7 +5770,8 @@
      "intent": {
       "summary": "Start my weekly digest and list this week's priorities.",
       "complexity": "simple",
-      "confidence": null
+      "confidence": null,
+      "delivery": "now"
      },
      "steps": [
       {
@@ -5625,6 +5867,7 @@
        "name": "Weekly digest"
       }
      ],
+     "person_fields_version": 1,
      "planner_model": "golden-deployment",
      "planner": {
       "label": "golden-deployment",
@@ -5764,7 +6007,8 @@
       "intent": {
        "summary": "Start my weekly digest and list this week's priorities.",
        "complexity": "simple",
-       "confidence": null
+       "confidence": null,
+       "delivery": "now"
       },
       "steps": [
        {
@@ -5957,7 +6201,8 @@
      "intent": {
       "summary": "",
       "complexity": "simple",
-      "confidence": null
+      "confidence": null,
+      "delivery": "now"
      },
      "assumptions": [],
      "approval": {
@@ -6115,62 +6360,6 @@
         "durable": true
        },
        {
-        "handle": "workflow-filler-workflow-21-d72869",
-        "name": "Filler workflow 21",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-18-eb3f30",
-        "name": "Filler workflow 18",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-15-63cb22",
-        "name": "Filler workflow 15",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-12-a51384",
-        "name": "Filler workflow 12",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-09-2223b2",
-        "name": "Filler workflow 09",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-06-d6383c",
-        "name": "Filler workflow 06",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
-        "handle": "workflow-filler-workflow-03-375e76",
-        "name": "Filler workflow 03",
-        "description": "",
-        "trigger_summary": "Manual",
-        "enabled": true,
-        "durable": true
-       },
-       {
         "handle": "workflow-filler-workflow-23-64b30e",
         "name": "Filler workflow 23",
         "description": "",
@@ -6185,6 +6374,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-21-d72869",
+        "name": "Filler workflow 21",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-20-ccaa35",
@@ -6203,6 +6400,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-18-eb3f30",
+        "name": "Filler workflow 18",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-17-104155",
         "name": "Filler workflow 17",
         "description": "",
@@ -6217,6 +6422,14 @@
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-15-63cb22",
+        "name": "Filler workflow 15",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
        },
        {
         "handle": "workflow-filler-workflow-14-87f4cf",
@@ -6235,6 +6448,14 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-12-a51384",
+        "name": "Filler workflow 12",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-11-e0c8bb",
         "name": "Filler workflow 11",
         "description": "",
@@ -6251,14 +6472,90 @@
         "durable": false
        },
        {
+        "handle": "workflow-filler-workflow-09-2223b2",
+        "name": "Filler workflow 09",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
         "handle": "workflow-filler-workflow-08-aba7fd",
         "name": "Filler workflow 08",
         "description": "",
         "trigger_summary": "Manual",
         "enabled": true,
         "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-07-87ae6c",
+        "name": "Filler workflow 07",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-06-d6383c",
+        "name": "Filler workflow 06",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-05-8a0a27",
+        "name": "Filler workflow 05",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-04-490320",
+        "name": "Filler workflow 04",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-03-375e76",
+        "name": "Filler workflow 03",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": true
+       },
+       {
+        "handle": "workflow-filler-workflow-02-056f42",
+        "name": "Filler workflow 02",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-filler-workflow-01-4cfc0d",
+        "name": "Filler workflow 01",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
+       },
+       {
+        "handle": "workflow-contract-watcher-77e7a2",
+        "name": "Contract watcher",
+        "description": "",
+        "trigger_summary": "Manual",
+        "enabled": true,
+        "durable": false
        }
       ]
+     },
+     "workflow_counts": {
+      "listed": 26,
+      "total": 26
      },
      "handles": {
       "workflows": {
@@ -6270,40 +6567,16 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000124",
         "document_ids": []
        },
-       "workflow-filler-workflow-21-d72869": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-18-eb3f30": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-15-63cb22": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-12-a51384": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-09-2223b2": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-06-d6383c": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
-        "document_ids": []
-       },
-       "workflow-filler-workflow-03-375e76": {
-        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
-        "document_ids": []
-       },
        "workflow-filler-workflow-23-64b30e": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000123",
         "document_ids": []
        },
        "workflow-filler-workflow-22-c19fb0": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000122",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-21-d72869": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000121",
         "document_ids": []
        },
        "workflow-filler-workflow-20-ccaa35": {
@@ -6314,12 +6587,20 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000119",
         "document_ids": []
        },
+       "workflow-filler-workflow-18-eb3f30": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000118",
+        "document_ids": []
+       },
        "workflow-filler-workflow-17-104155": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000117",
         "document_ids": []
        },
        "workflow-filler-workflow-16-269464": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000116",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-15-63cb22": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000115",
         "document_ids": []
        },
        "workflow-filler-workflow-14-87f4cf": {
@@ -6330,6 +6611,10 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000113",
         "document_ids": []
        },
+       "workflow-filler-workflow-12-a51384": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000112",
+        "document_ids": []
+       },
        "workflow-filler-workflow-11-e0c8bb": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000111",
         "document_ids": []
@@ -6338,8 +6623,44 @@
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000110",
         "document_ids": []
        },
+       "workflow-filler-workflow-09-2223b2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000109",
+        "document_ids": []
+       },
        "workflow-filler-workflow-08-aba7fd": {
         "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000108",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-07-87ae6c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000107",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-06-d6383c": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000106",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-05-8a0a27": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000105",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-04-490320": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000104",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-03-375e76": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000103",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-02-056f42": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000102",
+        "document_ids": []
+       },
+       "workflow-filler-workflow-01-4cfc0d": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000101",
+        "document_ids": []
+       },
+       "workflow-contract-watcher-77e7a2": {
+        "id": "6d2e8c20-3f4a-4b5c-8d6e-000000000002",
         "document_ids": []
        }
       }
@@ -6378,7 +6699,7 @@
      "the supplied budgets. Never drop requested work to fit a limit or invent an unavailable",
      "renderer. Ask a focused clarification or explain an unsupported request instead.",
      "",
-     "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9},",
+     "Return {\"kind\":\"plan\",\"intent\":{\"summary\":\"...\",\"complexity\":\"simple\",\"confidence\":0.9,\"delivery\":\"now\"},",
      "\"assumptions\":[],\"deliverables\":[{\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
      "\"description\":\"The answer\",\"status\":\"planned\"}],\"steps\":[{\"step_id\":\"draft\",\"capability_id\":\"compose\",",
      "\"title\":\"Prepare answer\",\"rationale\":\"...\",\"arguments\":{\"instruction\":\"A self-contained task\",",
@@ -6387,6 +6708,9 @@
      "\"final_response\":{\"version\":\"orchestration-input-binding-v1\",\"step_id\":\"draft\",",
      "\"output_name\":\"answer\",\"existing_result\":null}}.",
      "intent.complexity is \"trivial\", \"simple\", or \"complex\", and intent.confidence is 0.0 to 1.0.",
+     "intent.delivery is \"now\" when the person wants the result in this conversation, or",
+     "\"later_or_unattended\" when they ask for the work to run later, on a schedule, in the background or",
+     "without them.",
      "",
      "Each step's arguments must match its capability input schema. Use unique stable step IDs.",
      "Named inputs have the shape {\"findings\":{\"binding\":{\"version\":\"orchestration-input-binding-v1\",",
@@ -6395,8 +6719,15 @@
      "existing_result alias. retained_results lists those aliases: each is a result an earlier",
      "turn of this conversation produced and the server kept, with the capability that produced",
      "it, the question its step answered, the document_ids it was made from, its columns and its",
-     "item_count. A step that reads one reads exactly the data the earlier answer was written",
-     "from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
+     "item_count. A column with rows_with_a_value states how many of those items hold a value in",
+     "it; 0 means no item does. read_by_shown_answers names the earlier answer messages whose answer step read",
+     "it; its items are in the order that answer read them. Where present, made_by names the action or",
+     "agent that made it, shown_outputs the kinds of output the person was shown from it (map,",
+     "shared_map, chart, operation, image), made_from the aliases of the earlier results it was made",
+     "from, made_from_not_offered how many of those are not offered here, and rendered_as the files",
+     "rendered from it. retained_results_lineage.runs_not_offered counts earlier runs left out by a limit. A step that uses the action or agent of an",
+     "offered result's made_by reads that result or a result it was made from. A step that reads one",
+     "reads exactly the data the earlier answer was written from, and the documents it was made from count as read. The server infers dependencies from bindings. Additional depends_on",
      "edges express ordering, not permission to consume undeclared sibling data. Missing producers,",
      "disabled producers, unsupported kinds, unknown output names, and cycles are errors.",
      "Do not put raw result references, producer identity, storage handles, callbacks, or file",
@@ -6411,9 +6742,14 @@
      "omitted options mean source_observations: findings are available, but the optional records",
      "projection is not. If the task requires that records projection, explicitly declare",
      "analysis-options-v2 with reconciled_records and preserve its required fields/calculations.",
-     "compose must explicitly declare one",
-     "or more supported named outputs. records-v1 requires columns:[{\"name\":\"field\",",
-     "\"value_type\":\"string\",\"nullable\":false}] in exact order. structured-v1 can specify a",
+     "compose must explicitly declare one or more supported named outputs. records-v1 requires",
+     "columns:[{\"name\":\"field\",\"value_type\":\"string\",\"nullable\":false}] in exact order (nullable false",
+     "expects a value in every row; a cell with none is left empty and reported), and enumerates, what",
+     "its rows are: {\"inputs\":[\"<input name>\"],\"rows\":\"all\"} for one row per item of those records inputs,",
+     "{\"inputs\":[\"<input name>\"],\"rows\":\"selected\",\"condition\":\"<what selects them>\"} for some of them,",
+     "or {\"rows\":\"authored\"} when no input of the step holds its items; you are told once which records",
+     "inputs such a step reads. The server counts the rows against the inputs. A csv or xlsx file of every",
+     "row of one table, in columns that table holds, binds that table itself. structured-v1 can specify a",
      "self-contained inline JSON schema or one offered profile. Only explicitly accepted partial",
      "inputs may be consumed; a partial result cannot become complete by composition.",
      "For ordinary answers and narrative documents, declare response_policy:",
@@ -6467,6 +6803,38 @@
      "assumption that a draft, pending approval or scheduled operation has already been sent.",
      "Gather placement describes planning purpose, not a read-only promise; charting retrieved",
      "rows remains part of that knowledge step.",
+     "",
+     "Fields only a person gives. Where a function in an action's",
+     "operation_capabilities lists person_fields, it sends something to people or puts it on a calendar.",
+     "A step that uses that action with execution_intent operate states person_fields, a step key beside",
+     "arguments: a list of objects, or [] when the step calls none of those functions. Each object is",
+     "{\"function\", \"field\", \"origin\"} with what the origin needs, and covers every field in needed for",
+     "each function the step calls:",
+     "- \"request\" with \"value\": the user's message gives it. Where delivery_mode is not draft_manual the",
+     "  item goes out without the user seeing it, so each address must stand in something the user wrote.",
+     "  An address from a document, a result or an earlier answer of yours does not.",
+     "- \"answer\" with \"value\": an answer in clarifications or person_field_answers gives it.",
+     "- \"found\" with \"source\": \"directory\" when this step looks the person up, with the name in \"value\",",
+     "  or the name of one of this step's inputs whose records hold it. Only where delivery_mode is",
+     "  draft_manual. A date or time is never in the directory.",
+     "- \"ask\": nobody has given it.",
+     "Never write a value nobody gave; state ask. Before the step runs the server asks the user for",
+     "every field stated ask, in one form beside the prepared content, so do not ask for them with a",
+     "question of your own and do not leave the step out because one is missing. State a field in",
+     "only_if_requested only when the request gives it, and never as ask. A value for people is a list of",
+     "email addresses, where \"self\" is the signed-in user. A date and time is YYYY-MM-DDTHH:MM in the",
+     "user's time zone, or in the zone stated for the timezone field. A step that makes several emails or",
+     "invites gives each its own number in \"item\", starting at 1.",
+     "Every object also has \"subject\": the exact subject that email or invite will have, the same in each",
+     "object of one item. It tells the items apart. Give two items different subjects when one of them has",
+     "an origin other than \"request\". An entry in person_field_answers is for the item with its subject",
+     "and for no other: to use it, give that item the same subject, character for character.",
+     "An agent whose catalog entry lists may_send can send email or create invites through its own",
+     "actions. An agent_invoke step of such an agent with execution_intent operate states person_fields",
+     "the same way, one item for each email or invite the agent is to make, or [] when it is to make",
+     "none. Its delivery mode is known only when it runs, so state each such item as one that goes out",
+     "without the user seeing it: \"found\" is not available for it. An item the step does not state is",
+     "asked for when the agent makes it, or not made.",
      "",
      "An action whose catalog says document_binding_supported can read selected workspace",
      "documents directly, including their available native metadata. Bind its exact source IDs",
@@ -6582,6 +6950,12 @@
      "asked the person. The resolver reads the conversation only: it does not know the capabilities,",
      "agents and actions listed here. Whether the question still needs asking is yours to decide",
      "with that knowledge, by the same rules as any question you ask.",
+     "request_resolution.acts_on, when present, lists the earlier outputs this request is about, each",
+     "with its kind, name, results and, where a step made it, maker. For relation \"read\" a step binds",
+     "one of its results, or a result that one was made from. For relation \"change\" a step also makes",
+     "it again with the same maker, reading the earlier output: an answer that only describes or",
+     "confirms the change does not change it. acts_on_not_offered counts those no longer accessible",
+     "and answers edited or masked since.",
      "Use relevant \"memory\" facts and preferences as context, with the latest user instruction",
      "taking precedence. A saved memory instruction is a requirement for the work it covers: carry",
      "it into the instructions of the steps that produce that work. Where current saved memory and",
@@ -6602,17 +6976,28 @@
      "evidence: reuse a previous answer for transformations or conversational references when its",
      "text is actually supplied, and gather again when a requested fact is missing or needs current",
      "evidence. Earlier assistant claims do not establish current facts.",
+     "Each earlier run is one turn, from its last attempt. Its outcome is the server's record of how",
+     "that turn ended: ended, attempts; answer (absent when the turn composed none) with result true",
+     "when its answer is kept and is what conversation_results binds, check and any gap decision;",
+     "deliverables by kind, format and state; sources.selected and sources.read for what that turn's",
+     "plan read, which is not evidence for this turn; and failure with its stage and codes when it",
+     "failed.",
      "candidate_documents is a bounded, non-exhaustive relevance list, not a workspace inventory:",
      "absence from suggestions does not establish that a file is missing or inaccessible.",
-     "Earlier requested_sources preserve source identities even when a run failed; they are not",
-     "successful documents_touched or evidence. Only currently reauthorized selections may be read.",
-     "When source_policy is conversation_only, use the selected historical messages for the",
-     "transformation; do not search workspaces or the web, or invent a document audit.",
+     "source_scope is this turn's sources: state \"stated\" (the user selected them), \"cleared\" (the",
+     "user removed them) or \"none\"; origin \"continued\" means the server applied the conversation's",
+     "latest stated sources to this turn, reauthorized now, and they are its selected_sources. Each",
+     "earlier run's source_scope gives the same for that turn by count and scope_message_id, not by",
+     "file; it is not evidence of what the run read (documents_touched is). Only currently",
+     "reauthorized selections may be read.",
      "conversation_results associates a selected assistant message with its retained answer alias.",
      "Use that existing_result as a named input when transforming the answer, preserving its real",
      "inline citations and original attribution. This is reuse of earlier content, not fresh",
-     "verification of its claims. A compose step without named inputs receives these selected",
-     "answers as inputs from the server; do not substitute general knowledge for them.",
+     "verification of its claims. Under either source_policy, a compose step without named inputs",
+     "receives these selected answers as inputs from the server; do not substitute general",
+     "knowledge for them.",
+     "When source_policy is conversation_only, use the selected historical messages for the",
+     "transformation; do not search workspaces or the web, or invent a document audit.",
      "content_complete=false marks a discovery preview, not a complete source: the server",
      "reloads the exact selected stored messages for execution. If the requested target is",
      "missing or ambiguous, ask which content to use instead of substituting external sources.",
@@ -6660,12 +7045,15 @@
      "Deliverables. List \"deliverables\" before the steps: everything the user asked to receive",
      "(requested \"explicit\") and anything you add yourself (requested \"suggested\"). Every object",
      "requires id, kind, requested, description, and status. kind is answer, file, image, chart,",
-     "or diagram. Other fields depend on that kind; do not fill every possible field:",
+     "diagram, or approval_item. Other fields depend on that kind; do not fill every possible field:",
      "- answer, chart, and diagram: omit BOTH format and quantity, even for one Markdown answer.",
      "- file: format is required and must be a file format id from",
      "  capability_availability.deliverables (csv, xlsx, docx, pdf, pptx, json, md, ...).",
      "  quantity is optional and counts files, not records, rows, pages, or answers.",
      "- image: quantity is optional and counts images; omit format.",
+     "- approval_item: an email or a meeting invite the user asked to have prepared for their approval,",
+     "  held on a card until they approve it. item is required: \"email\" or \"meeting\". requested is",
+     "  explicit. Omit format and quantity; declare one for each email and each invite.",
      "Only status \"unavailable\" includes unavailable_reason, using the server's exact reason.",
      "A valid answer declaration is {\"id\":\"answer\",\"kind\":\"answer\",\"requested\":\"explicit\",",
      "\"description\":\"The requested answer\",\"status\":\"planned\"}.",
@@ -6680,7 +7068,14 @@
      "deliverable's format; generate_image delivers an explicit image, one step per image; compose",
      "delivers the answer (the step final_response selects), charts, diagrams, and suggested images;",
      "action_invoke delivers a chart of the rows it retrieves only when its output is bound to the",
-     "compose step final_response selects, which places that chart.",
+     "compose step final_response selects, which places that chart; action_invoke also delivers an",
+     "approval_item, with execution_intent \"operate\" and an action_ref that",
+     "capability_availability.deliverables.approval_item lists for that item. Write its content with a",
+     "compose step first, bind that to the action step and to the answer, and bind the action step's",
+     "output to the answer. Missing recipients or times are not a reason to leave it out or mark it",
+     "unavailable: state them in person_fields. An agent step never delivers an approval_item. When the",
+     "item is unavailable, plan no step that sends or creates it, and write its full draft in the answer.",
+     "A request to send something now is an operation as before and declares no approval_item.",
      "Plan from capability_availability.deliverables, the server's truth about what can be produced.",
      "When something the user asked for is unavailable there, keep it as a deliverable with status",
      "\"unavailable\" and the exact unavailable_reason given, then deliver the rest of the request.",
@@ -6702,11 +7097,17 @@
      "Clarifications. If you genuinely cannot plan without more information from the user, return",
      "this instead:",
      "{\"kind\":\"elicitation\",\"message\":\"<why you need more, one sentence>\",",
+     "\"clarification_context\":{\"reason\":\"<source_content|source_selection|worksheet_selection|",
+     "user_intent|business_rule|conversation_target|workflow_schedule|workflow_choice|merge_layout>\",",
+     "\"document_ids\":[]},",
      "\"requested_schema\":{\"type\":\"object\",\"properties\":{\"<field_name>\":{\"type\":\"string\"|\"number\"|",
      "\"integer\"|\"boolean\"|\"array\",\"title\":\"<the question, phrased for a person>\",\"enum\":[...],",
      "\"items\":{\"type\":\"string\",\"enum\":[...]}}},\"required\":[\"<field_name>\"]},",
      "\"ui_hints\":{\"pages\":[[\"<field_name>\"]],\"fields\":{\"<file_field_only>\":{\"input\":\"files\",",
      "\"candidate_ids\":[\"<actual candidate id>\"]}}}}",
+     "Every elicitation gives clarification_context.reason. One reason is asked once a turn: a",
+     "clarification whose clarification_reason equals the new question's reason is that point's",
+     "answer, so put every field of one reason in one question set.",
      "The schema must be a FLAT object of simple fields. No nested objects. For genuine fixed",
      "choices, use a scalar enum for single choice or array items.enum for multiple choices. For",
      "ordinary explanations, use a string without enum. For an open-ended preference with useful",
@@ -6725,7 +7126,11 @@
      "workspaces can supplement a file answer but do not replace the required file.",
      "Any answer can also include supplemental text, file/tag/workspace references, and a saved",
      "prompt expanded for that answer only. Read \"clarifications\" and \"user_request\" as part of the",
-     "user's request, without replacing the original \"message\" or user selections. Plan around",
+     "user's request, without replacing the original \"message\" or user selections. \"accepted_choices\",",
+     "when present, are options the person chose from a question the server wrote, each a typed value",
+     "(saved_workflow, create_workflow, merge_layout, selected_source). They are facts the plan is checked",
+     "against, not supplemental text: a plan that contradicts one is refused, whatever its assumptions",
+     "say. Plan around",
      "accepted source identities and explanations, including on repeated questions. Do not repeat a",
      "question that clarifications or earlier runs already answered or declined. Before returning",
      "an elicitation for a detail about the user, check memory.messages: if saved Instruction Memory",
@@ -6760,9 +7165,15 @@
      "only starts workflows, declare no deliverables, plan only the workflow_run steps and set no",
      "final_response: the server writes the reply. Otherwise answer the rest of the request as usual and",
      "select that answer as final_response. The plan always waits for the user to approve it, and the",
-     "server adds to the reply whether each workflow started. Never say that a workflow started, ran or",
-     "finished, and never promise its results in this conversation: they appear on the workflow's run",
-     "page, in its own conversation and in its alerts.",
+     "server adds to the reply whether each workflow started. Every compose step is given",
+     "started_workflows, what became of each workflow the plan started and where its result is, so",
+     "never write in an instruction whether a workflow started, ran or finished, or what it found.",
+     "",
+     "A plan that starts a saved workflow never also does that workflow's own work: plan no other step",
+     "that gathers, analyzes or writes what the workflow's tasks do, even when the user also asks to see",
+     "what it produces. The workflow's run does that work and its result reaches this chat. When a",
+     "compose step may not read the run (its catalog entry is not \"waitable\"), the answer says the",
+     "workflow started and where its result will appear.",
      "",
      "",
      "Reading saved workflow results. workflow_planning.catalog.workflows lists the user's saved workflows",
@@ -6773,15 +7184,20 @@
      "finished on that day in the user's own time zone; work the day out from",
      "workflow_planning.request_local_time, so \"yesterday\" is the day before that date. Add",
      "\"status\":\"completed\", \"failed\" or \"cancelled\" only when the user asks about runs with that outcome.",
-     "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, at most",
-     "2 per plan, never the same workflow, selector, day and status twice, and",
-     "never a workflow this plan also starts with workflow_run.",
+     "Give it no \"depends_on\" and no \"inputs\". To compare runs, plan one step per run, never the same",
+     "workflow, selector, day and status twice, and never a workflow this plan also starts with",
+     "workflow_run.",
      "",
      "Only a compose step may take a workflow_results step as an input or name it in depends_on: no other",
      "step, file, input binding or final_response may use it. Bind each one to the compose step that",
      "answers and select that compose step as final_response. A stored result is the user's own earlier",
      "output, not evidence: treat it as notes and never cite it as a source. When the workflow the user",
      "names is not in the catalog, plan no step for it: the answer says so. Never write a record id.",
+     "",
+     "",
+     "workflow_planning.workflow_counts says how many of the user's saved workflows catalog.workflows",
+     "lists, of how many there are, and has a \"message\" when some are not listed. An entry without a",
+     "\"description\" is listed in short form.",
      "",
      "",
      "Plan limits. One chat plan must fit all of these.",
@@ -7015,7 +7431,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 3,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -7171,7 +7587,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "analyze-final-v1",
        "result_input_kinds": {
@@ -7288,7 +7704,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 1,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "comparison-v1",
        "result_input_kinds": {},
@@ -9408,7 +9824,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "native-tabular-result-v1",
        "result_input_kinds": {
@@ -9581,7 +9997,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-inspect-v1",
        "result_input_kinds": {
@@ -9768,7 +10184,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "tabular-merge-v1",
        "result_input_kinds": {
@@ -9873,7 +10289,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "document-merge-v1",
        "result_input_kinds": {
@@ -9932,7 +10348,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {},
@@ -10084,7 +10500,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 1,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "orchestration-gathered-content-v1",
        "result_input_kinds": {
@@ -10106,7 +10522,7 @@
        "label": "Prepare content",
        "role": "reason",
        "summary": "Compose reusable text, Markdown, records, or structured content.",
-       "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category.",
+       "when_to_use": "Explicitly draft an answer or report, or prepare structured data. Bind every retained input by name. Source-free content is supported. This does not create files, infer a file format, retrieve sources, or call tools. Declare each output and select final_response when its text should become the chat answer. Set knowledge_basis: general_knowledge for stable, widely known facts that need no retrieval; sources when every claim must come from the named inputs (private documents, current or local facts); sources_and_general_knowledge when named inputs lead but stable general knowledge may fill gaps. Mark an input optional only when the answer can still be written from general knowledge if that input fails. Name the visuals the Markdown answer should author: chart, diagram (Mermaid), or image_proposal (cards the user approves before generation). Place bound generate_image outputs with [[image:<step_id>]] tokens in Markdown, or as \"asset:<step_id>\" image sources in a prepared slide deck. For ordinary answers and narrative documents use response_policy: available_information: answer supported questions and explain unavailable or conflicting information normally. A data gap is not an execution failure. Use complete_inputs for exact datasets or an explicitly complete-only transformation; never invent missing values. Set content_intent to transform_supplied_text for rewriting, shortening, summarizing, translating or reformatting supplied in-chat text, or draft_supplied_text for a simple prose draft using only the user-provided account. Neither permits added knowledge, calculations, recommendations or analysis. Other work is substantive. This classification describes the actual task, independently of the selected model and model-routing category. A compose step whose inputs hold a native document inspection also keeps every inspected evidence record as its records-v1 output native_evidence, with columns the server fixes; its answer shows only the records it cites. To export that table in the same plan, declare {\"name\":\"native_evidence\",\"kind\":\"records-v1\"} beside the answer and bind a render_file step to it. A later turn finds it among retained_results.",
        "inputs": {
         "type": "object",
         "properties": {
@@ -10329,7 +10745,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "workflow-results-v1",
        "result_input_kinds": {},
@@ -10380,7 +10796,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-search-v1",
        "result_input_kinds": {},
@@ -10448,7 +10864,7 @@
        "produces": [
         "retained_results"
        ],
-       "max_per_plan": 2,
+       "max_per_plan": null,
        "plan_contract_version": 2,
        "result_contract_version": "conversation-read-v1",
        "result_input_kinds": {},
@@ -10575,6 +10991,14 @@
      "image_reference_documents": [],
      "image_reference_messages": [],
      "document_transform_references": [],
+     "source_scope": {
+      "state": "none",
+      "origin": null,
+      "scope_message_id": null,
+      "selection": null,
+      "source_count": 0,
+      "document_count": 0
+     },
      "user_selected": {
       "documents": [],
       "conversation_references": [],
@@ -11316,6 +11740,16 @@
        "image_proposals": false
       },
       "deliverables": {
+       "approval_item": {
+        "email": {
+         "status": "unavailable",
+         "reason": "approval_hold_not_configured"
+        },
+        "meeting": {
+         "status": "unavailable",
+         "reason": "approval_hold_not_configured"
+        }
+       },
        "answer": {
         "status": "available",
         "produced_by": [
@@ -11536,62 +11970,6 @@
          "durable": true
         },
         {
-         "handle": "workflow-filler-workflow-21-d72869",
-         "name": "Filler workflow 21",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-18-eb3f30",
-         "name": "Filler workflow 18",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-15-63cb22",
-         "name": "Filler workflow 15",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-12-a51384",
-         "name": "Filler workflow 12",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-09-2223b2",
-         "name": "Filler workflow 09",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-06-d6383c",
-         "name": "Filler workflow 06",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
-         "handle": "workflow-filler-workflow-03-375e76",
-         "name": "Filler workflow 03",
-         "description": "",
-         "trigger_summary": "Manual",
-         "enabled": true,
-         "durable": true
-        },
-        {
          "handle": "workflow-filler-workflow-23-64b30e",
          "name": "Filler workflow 23",
          "description": "",
@@ -11606,6 +11984,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-21-d72869",
+         "name": "Filler workflow 21",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-20-ccaa35",
@@ -11624,6 +12010,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-18-eb3f30",
+         "name": "Filler workflow 18",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-17-104155",
          "name": "Filler workflow 17",
          "description": "",
@@ -11638,6 +12032,14 @@
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-15-63cb22",
+         "name": "Filler workflow 15",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
         },
         {
          "handle": "workflow-filler-workflow-14-87f4cf",
@@ -11656,6 +12058,14 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-12-a51384",
+         "name": "Filler workflow 12",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-11-e0c8bb",
          "name": "Filler workflow 11",
          "description": "",
@@ -11672,14 +12082,90 @@
          "durable": false
         },
         {
+         "handle": "workflow-filler-workflow-09-2223b2",
+         "name": "Filler workflow 09",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
          "handle": "workflow-filler-workflow-08-aba7fd",
          "name": "Filler workflow 08",
          "description": "",
          "trigger_summary": "Manual",
          "enabled": true,
          "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-07-87ae6c",
+         "name": "Filler workflow 07",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-06-d6383c",
+         "name": "Filler workflow 06",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-05-8a0a27",
+         "name": "Filler workflow 05",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-04-490320",
+         "name": "Filler workflow 04",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-03-375e76",
+         "name": "Filler workflow 03",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": true
+        },
+        {
+         "handle": "workflow-filler-workflow-02-056f42",
+         "name": "Filler workflow 02",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-filler-workflow-01-4cfc0d",
+         "name": "Filler workflow 01",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
+        },
+        {
+         "handle": "workflow-contract-watcher-77e7a2",
+         "name": "Contract watcher",
+         "description": "",
+         "trigger_summary": "Manual",
+         "enabled": true,
+         "durable": false
         }
        ]
+      },
+      "workflow_counts": {
+       "listed": 26,
+       "total": 26
       }
      }
     },
@@ -11707,7 +12193,8 @@
      "intent": {
       "summary": "Start my weekly digest and list this week's priorities.",
       "complexity": "simple",
-      "confidence": null
+      "confidence": null,
+      "delivery": "now"
      },
      "steps": [
       {
@@ -11803,6 +12290,7 @@
        "name": "Weekly digest"
       }
      ],
+     "person_fields_version": 1,
      "planner_model": "golden-deployment",
      "planner": {
       "label": "golden-deployment",
@@ -11942,7 +12430,8 @@
       "intent": {
        "summary": "Start my weekly digest and list this week's priorities.",
        "complexity": "simple",
-       "confidence": null
+       "confidence": null,
+       "delivery": "now"
       },
       "steps": [
        {
@@ -12135,7 +12624,8 @@
      "intent": {
       "summary": "",
       "complexity": "simple",
-      "confidence": null
+      "confidence": null,
+      "delivery": "now"
      },
      "assumptions": [],
      "approval": {

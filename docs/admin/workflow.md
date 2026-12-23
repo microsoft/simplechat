@@ -41,8 +41,20 @@ alone does not prove that the requested facts were included.
 | Check Workflow Answer Completeness | Independently assess the answer and attempt grounded corrections for omissions. | On | `enable_workflow_completeness_check`; adds model calls and can report uncertain judgments. |
 | Maximum Workflow Answer Corrections | Limit checked answer-only repairs per task without replaying tools. | 2 | `workflow_completeness_max_corrections`; 0-5, with zero meaning check-only. |
 
-Each correction is checked again. After the allowance is exhausted, incomplete
-required output is not eligible for dependent tasks. Disabling the feature restores
+Since **1.0.201** a task's answer is checked claim by claim, as a chat answer is: the
+check lists what the task's instruction asks for and every claim the answer makes, and
+asks the task's evidence about each claim. A finding goes back to the task's own model,
+which writes the answer again from the task's instruction, its evidence and the findings.
+Before 1.0.201 the whole answer was checked in one model call and rewritten from the
+requirements it missed. The claim check makes more model calls for each checked answer;
+see [the claim check](../explanation/features/ORCHESTRATION_CLAIM_CHECK.md).
+
+Each correction is checked again. Since **1.0.273**, when the allowance is spent and findings
+are left, the answer is delivered and the run completes, with a note below the answer that states
+what could not be confirmed. Tasks that depend on it run, and are given the answer without the
+note. An answer whose check could not finish is delivered too, and its note says so. These are
+the rules a chat answer follows. An answer that breaks its required format is still incomplete
+and is not eligible for dependent tasks. Disabling the feature restores
 previous behavior. See [model-assisted completeness](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/MODEL_ASSISTED_COMPLETENESS.md)
 for failure categories, evidence limits and durable recovery.
 
@@ -103,6 +115,13 @@ a fixed status note instead of result text.
 
 The action and task limits apply to personal and group runs alike, so they stay
 in effect whichever capability is enabled.
+
+A chat reply runs once, when it is asked. When a user asks chat for work that
+runs later, repeats or sends alerts, the reply says what it can do now and where
+such work is set up: **Workspace > Workflows** when **Enable Personal Workflows**
+is on and the user holds the required role, and a proposal from chat when
+**Orchestrate** is available to them. With neither, the reply says that
+scheduled work isn't available to them and why.
 
 ### Workflow schedules {#workflow-schedules}
 
@@ -181,7 +200,8 @@ application process uses at most two durable workers, with renewable Cosmos
 leases preventing simultaneous ownership of one run.
 
 Approval, pending-output, and recovery gates keep a run active without holding
-a worker. A scheduled trigger does not start a second run while that run waits.
+a worker. While a gate waits, the run reads as waiting on the person, and its
+owner gets a **Waiting on you** notification. A scheduled trigger does not start a second run while that run waits.
 Completed outputs remain in the configured result store; run memory and lease
 controls are private records in the existing run-items partition. No additional
 Cosmos container is required.

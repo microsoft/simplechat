@@ -71,7 +71,7 @@ def load_modules():
     with stubbed_config(cognitive_services_scope='https://cognitiveservices.azure.com/.default'):
         return SimpleNamespace(**{
             name: importlib.import_module(f'functions_orchestration_{name}')
-            for name in ('context', 'planner', 'adapters', 'executor')
+            for name in ('context', 'planner', 'planner_client', 'adapters', 'executor')
         })
 
 
@@ -480,7 +480,7 @@ class ResolutionTests(unittest.TestCase):
                 )
                 with patch.object(planner, 'resolve_planner_client', return_value=(client, 'planner')), \
                         patch.object(planner, 'log_event') as log, \
-                        patch('functions_orchestration_model_failures._wait', waits.append):
+                        patch('functions_provider_conditions._wait', waits.append):
                     with self.assertRaises(planner.ConversationResolutionError) as failure:
                         planner.resolve_conversation_request(LATEST, self.snapshot)
                 self.assertEqual(client.chat.completions.create.call_count, calls)

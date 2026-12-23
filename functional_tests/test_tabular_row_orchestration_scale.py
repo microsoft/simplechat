@@ -1,7 +1,8 @@
 # test_tabular_row_orchestration_scale.py
 """
 Functional test for scalable per-row tabular orchestration.
-Version: 0.261.410
+Version: 1.0.221
+Empty-cell staging and failure stage helpers updated in: 1.0.221
 Updated in: 0.261.035 for shared model-budget resolution and scoped batching.
 Table-aware descriptors and real-package replay fixtures updated in: 0.261.408
 SDK-default conversation/message fixture contracts updated in: 0.261.408
@@ -40,12 +41,14 @@ from azure.core import MatchConditions
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceNotFoundError
 
+from test_support.chat_sources import CHAT_SOURCES
+
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 APP_ROOT = REPO_ROOT / 'application' / 'single_app'
 EXPORT_MODULE = REPO_ROOT / 'application' / 'single_app' / 'functions_tabular_generated_exports.py'
 SETTINGS_MODULE = REPO_ROOT / 'application' / 'single_app' / 'functions_settings.py'
-CHAT_ROUTE = REPO_ROOT / 'application' / 'single_app' / 'route_backend_chats.py'
+CHAT_ROUTE = CHAT_SOURCES
 SIMPLECHAT_OPERATIONS = REPO_ROOT / 'application' / 'single_app' / 'functions_simplechat_operations.py'
 CSV_QUERY_MODULE = REPO_ROOT / 'application' / 'single_app' / 'functions_tabular_csv_query.py'
 TABULAR_PLUGIN_MODULE = APP_ROOT / 'semantic_kernel_plugins' / 'tabular_processing_plugin.py'
@@ -100,6 +103,7 @@ CONTRACT_FUNCTIONS = {
     '_safe_int',
     '_normalize_source_identity_label',
     '_select_source_row_identity',
+    '_empty_cell_as_null',
     '_prepare_tabular_source_rows',
     '_normalize_generated_batch_entries',
     '_generated_entry_has_source_position_conflict',
@@ -144,6 +148,8 @@ CANCELLATION_FUNCTIONS = {
     '_can_cancel_run',
     'cancel_tabular_generated_output_run',
 }
+# Who stopped a run, and what its record says of it (from 1.0.381).
+CANCELLATION_CONSTANTS = {'CANCELED_BY_USER', 'CANCELED_BY_RUN_END', '_CANCELED_MESSAGES'}
 SUMMARY_FUNCTIONS = {
     '_build_generated_batch_summary',
     '_build_compact_post_run_summary',
@@ -165,6 +171,7 @@ RETRY_FUNCTIONS = {
     '_can_auto_retry_failed_run',
     '_is_artifact_publication_recoverable',
     '_can_resume_run',
+    '_safe_tabular_run_failure',
     '_build_safe_tabular_run_failure',
     '_mark_run_failed',
     '_get_auto_retry_limit_for_category',
@@ -182,10 +189,19 @@ RETRY_CONSTANTS = {
     'TABULAR_EXPORT_MODEL_VALIDATION_RETRYABLE_MESSAGE_MARKERS',
     'TABULAR_ARTIFACT_SET_LIFECYCLE_FAILED',
     'TABULAR_ARTIFACT_SET_LIFECYCLE_ROLLBACK_REQUIRED',
+    # A failed run's closed code, stage and message table (from 1.0.221).
+    'TABULAR_RUN_FAILURE_STAGE_STAGING',
+    'TABULAR_RUN_FAILURE_STAGE_GENERATION',
+    'TABULAR_RUN_FAILURE_STAGE_COMMIT',
+    'TABULAR_RUN_FAILURE_STAGES',
+    'TABULAR_RUN_OUTPUT_VALUE_NOT_JSON',
+    'TABULAR_RUN_FAILURE_MESSAGES',
+    'TABULAR_RUN_FAILURE_STAGE_ATTRIBUTE',
 }
 LEGACY_MIGRATION_FUNCTIONS = {
     '_normalize_source_identity_label',
     '_select_source_row_identity',
+    '_empty_cell_as_null',
     '_prepare_tabular_source_rows',
     '_sync_tabular_generation_contract_fields',
     '_migrate_legacy_tabular_export_run',
@@ -464,7 +480,7 @@ def _load_contract_helpers():
             f'constants={sorted(missing_constants)}'
         )
 
-    namespace = {'csv': csv, 'io': io, 're': re, 'uuid': uuid}
+    namespace = {'csv': csv, 'io': io, 'math': math, 're': re, 'uuid': uuid}
     # Keep extracted contracts bound to the real, bootstrap-free storage helper.
     from blob_container_readiness import (
         BlobContainerUnavailableError, STORAGE_FAILURE_CODE, STORAGE_FAILURE_MESSAGE,
@@ -563,6 +579,16 @@ def _set_request_intent_defaults(namespace):
         namespace.setdefault(name, getattr(request_intent, name))
 
 
+def _set_parity_defaults(namespace):
+    """The parity contract the generated-output functions classify with and report through."""
+    parity_contract = importlib.import_module('functions_tabular_parity_contract')
+    for name in (
+        'TABULAR_PARITY_STATE_QUEUED', 'build_tabular_parity_planner_result', 'classify_tabular_parity_request',
+    ):
+        namespace.setdefault(name, getattr(parity_contract, name))
+    namespace.setdefault('emit_tabular_parity_event', lambda *args, **kwargs: None)
+
+
 def _load_generated_output_router(route_dependencies):
     """Load maybe_create_tabular_generated_output with focused dependency stubs."""
     module_tree = ast.parse(CHAT_ROUTE.read_text(encoding='utf-8'), filename=str(CHAT_ROUTE))
@@ -573,6 +599,7 @@ def _load_generated_output_router(route_dependencies):
         and node.name in {
             '_settings_flag_enabled',
             '_get_tabular_generated_output_task_type',
+            '_tabular_analysis_answered_in_turn',
         }
     ]
     function_node = next(
@@ -583,6 +610,7 @@ def _load_generated_output_router(route_dependencies):
     )
     namespace = dict(route_dependencies)
     _set_request_intent_defaults(namespace)
+    _set_parity_defaults(namespace)
     namespace.setdefault('TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS', 'hierarchical_analysis')
     namespace.setdefault('TABULAR_RUN_TASK_COMBINED', 'combined')
     namespace.setdefault(
@@ -606,6 +634,7 @@ def _load_direct_source_queue_helpers(route_dependencies):
     helper_names = {
         '_build_direct_tabular_generated_output_source',
         'maybe_queue_direct_tabular_generated_output',
+        '_tabular_analysis_answered_in_turn',
     }
     selected_nodes = [
         node
@@ -617,8 +646,10 @@ def _load_direct_source_queue_helpers(route_dependencies):
 
     namespace = dict(route_dependencies)
     _set_request_intent_defaults(namespace)
+    _set_parity_defaults(namespace)
     namespace.setdefault('TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS', 'hierarchical_analysis')
     namespace.setdefault('TABULAR_RUN_TASK_COMBINED', 'combined')
+    namespace.setdefault('_resolve_tabular_source_batch_capacity', lambda rows, chars, row_chars=0: rows)
     namespace.setdefault('TABULAR_EXTENSIONS', {'csv', 'xlsx', 'xls', 'xlsm'})
     namespace.setdefault('question_requests_tabular_exhaustive_row_output', lambda question: False)
     namespace.setdefault(
@@ -907,7 +938,7 @@ def _load_checkpoint_resume_helper(blobs, uploads):
         del user_id, conversation_id, run_id
         return f'summary/batch_{batch_number:06d}.json'
 
-    def upload_json_blob(path, payload, metadata=None):
+    def upload_json_blob(path, payload, metadata=None, **_options):
         blobs[path] = payload
         uploads.append({'path': path, 'metadata': dict(metadata or {})})
 
@@ -982,9 +1013,10 @@ def _load_cancellation_helpers(initial_run):
     selected_nodes = [
         node
         for node in module_tree.body
-        if isinstance(node, ast.FunctionDef) and node.name in CANCELLATION_FUNCTIONS
+        if (isinstance(node, ast.FunctionDef) and node.name in CANCELLATION_FUNCTIONS)
+        or (isinstance(node, ast.Assign) and node.targets[0].id in CANCELLATION_CONSTANTS)
     ]
-    if len(selected_nodes) != len(CANCELLATION_FUNCTIONS):
+    if len(selected_nodes) != len(CANCELLATION_FUNCTIONS) + len(CANCELLATION_CONSTANTS):
         raise AssertionError('Missing durable export cancellation helpers')
 
     def read_run(user_id, run_id):
@@ -1119,6 +1151,8 @@ def _load_retry_helpers():
         # A storage outage is reported with its own failure code.
         'BlobContainerUnavailableError': importlib.import_module('blob_container_readiness').BlobContainerUnavailableError,
         'STORAGE_FAILURE_CODE': importlib.import_module('blob_container_readiness').STORAGE_FAILURE_CODE,
+        'STORAGE_FAILURE_MESSAGE': importlib.import_module('blob_container_readiness').STORAGE_FAILURE_MESSAGE,
+        'TabularRunFailure': type('TabularRunFailure', (Exception,), {}),
         'datetime': datetime,
         'timedelta': timedelta,
         'timezone': timezone,
@@ -1181,7 +1215,7 @@ def _load_legacy_migration_helper(aggregate_batches):
         'storage_account_personal_chat_container_name': 'personal-chat',
         '_safe_int': safe_int,
         '_download_json_blob': lambda path: aggregate_batches if path == 'legacy-input.json' else uploaded_batches[path],
-        '_upload_json_blob': lambda path, payload, metadata=None: uploaded_batches.__setitem__(path, payload),
+        '_upload_json_blob': lambda path, payload, metadata=None, **_options: uploaded_batches.__setitem__(path, payload),
         '_delete_blob_if_exists': deleted_blobs.append,
         '_now_iso': lambda: '2026-07-21T18:00:00+00:00',
         '_raise_if_tabular_export_canceled': lambda run: run,
@@ -1228,7 +1262,7 @@ def _load_manifest_helpers():
         'TABULAR_RUN_DEFAULT_CHUNK_MANIFEST_PAGE_SIZE': 250,
         'storage_account_personal_chat_container_name': 'personal-chat',
         '_safe_int': safe_int,
-        '_upload_json_blob': lambda path, payload, metadata=None: uploaded_pages.__setitem__(path, payload),
+        '_upload_json_blob': lambda path, payload, metadata=None, **_options: uploaded_pages.__setitem__(path, payload),
     }
     extracted_module = ast.Module(body=selected_nodes, type_ignores=[])
     exec(compile(extracted_module, str(EXPORT_MODULE), 'exec'), namespace)
@@ -1444,7 +1478,7 @@ def _load_idempotent_artifact_helper():
     namespace = {
         'hashlib': hashlib,
         'generated_chat_artifact_address': importlib.import_module(
-            'functions_generated_artifact_sources',
+            'functions_generated_artifact_address',
         ).generated_chat_artifact_address,
         'write_blob_with_container_recovery': importlib.import_module(
             'blob_container_readiness',
@@ -1663,7 +1697,7 @@ def _load_generation_plan_helpers():
         'replace_count': 0,
     }
 
-    def upload_json_blob(path, payload, metadata=None, overwrite=True):
+    def upload_json_blob(path, payload, metadata=None, overwrite=True, **_options):
         state['uploads'].append({
             'path': path,
             'payload': payload,
@@ -1806,6 +1840,8 @@ def _load_completion_checkpoint_helpers():
         'TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS': 'hierarchical_analysis',
         'TABULAR_RUN_TASK_COMBINED': 'combined',
         'TABULAR_RUN_TASK_TYPES': {'structured_export', 'hierarchical_analysis', 'combined'},
+        'STORAGE_FAILURE_CODE': importlib.import_module('blob_container_readiness').STORAGE_FAILURE_CODE,
+        'STORAGE_FAILURE_MESSAGE': importlib.import_module('blob_container_readiness').STORAGE_FAILURE_MESSAGE,
         'log_event': lambda *args, **kwargs: None,
     }
     extracted_module = ast.Module(body=selected_nodes, type_ignores=[])
@@ -2072,7 +2108,7 @@ class FakeTabularStorageHarness:
         self.upload_failures = set()
         self.download_failures = set()
 
-    def upload_json_blob(self, path, payload, metadata=None, overwrite=True):
+    def upload_json_blob(self, path, payload, metadata=None, overwrite=True, **_options):
         if path in self.upload_failures:
             raise RuntimeError(f'Injected upload failure for {path}')
         if not overwrite and path in self.blobs:
@@ -4564,7 +4600,7 @@ def test_durable_runner_enforces_row_contract():
     assert publish_source.index('_write_ordered_output_stream') < publish_source.index(
         'upload_generated_analysis_artifact_stream_for_user'
     )
-    complete_source = ast.unparse(_get_function_node('_complete_run'))
+    complete_source = ast.unparse(_get_function_node('_commit_run'))
     assert complete_source.index('_publish_structured_export_artifact') < complete_source.index(
         "'status': TABULAR_EXPORT_STATUS_COMPLETED"
     )
@@ -5364,6 +5400,7 @@ def test_model_validation_failures_auto_retry_then_manual_continue():
         validation_error,
         settings,
         retry_category='model_validation',
+        stage='generation',
     )
     assert first_retry['status'] == 'queued'
     assert first_retry['transient_failure_count'] == 1
@@ -5382,6 +5419,7 @@ def test_model_validation_failures_auto_retry_then_manual_continue():
         validation_error,
         settings,
         retry_category='model_validation',
+        stage='generation',
     )
     assert exhausted_retry['status'] == 'failed'
     assert exhausted_retry['auto_retry_exhausted'] is True

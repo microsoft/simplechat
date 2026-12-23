@@ -28,13 +28,16 @@ def _count(value):
     return value if type(value) is int and value >= 0 else 0
 
 
-def observe_model_request(observations, model, usage, *, label=None, limit=None, single_request=True):
+def observe_model_request(
+    observations, model, usage, *, label=None, limit=None, single_request=True, answer_request=False,
+):
     """Note which model a request ran on, what it spent and how large it was. Never raises.
 
     ``observations`` is the run's own record of this, kept on its context and apart from the
     usage totals, which hold counts only. ``single_request`` is false when ``usage`` is itself
     a sum over several requests (an agent that called tools): its size then says nothing about
-    any one request, so it sets no peak.
+    any one request, so it sets no peak. ``answer_request`` marks the request that wrote a
+    plan's answer: its size is kept apart from the peak, and a later one replaces it.
     """
     try:
         name = str(model or '').strip()
@@ -54,6 +57,8 @@ def observe_model_request(observations, model, usage, *, label=None, limit=None,
         entry['request_count'] += 1
         if single_request:
             entry['peak_request'] = max(entry['peak_request'], counts['prompt_tokens'])
+        if answer_request:
+            entry['answer_request'] = counts['prompt_tokens']
         if label:
             entry['label'] = str(label)
         if type(limit) is int and limit > 0:
@@ -63,7 +68,10 @@ def observe_model_request(observations, model, usage, *, label=None, limit=None,
 
 
 def begin_step_observations(*observation_sets):
-    """Snapshot the observations before a step and clear the peaks, which are per step."""
+    """Snapshot the observations before a step and clear what is kept per step.
+
+    The peaks and the size of the answer request belong to the step that made them.
+    """
     snapshot = {}
     for observations in observation_sets:
         if not isinstance(observations, dict):
@@ -75,6 +83,7 @@ def begin_step_observations(*observation_sets):
             for field in (*USAGE_FIELDS, 'request_count'):
                 before[field] += _count(entry.get(field))
             entry['peak_request'] = 0
+            entry.pop('answer_request', None)
     return snapshot
 
 
@@ -97,6 +106,8 @@ def end_step_observations(snapshot, *observation_sets):
             row['label'] = row['label'] or str(entry.get('label') or '')
             if type(entry.get('limit')) is int:
                 row['limit'] = entry['limit']
+            if _count(entry.get('answer_request')):
+                row['answer_request'] = entry['answer_request']
     rows = []
     for name, row in merged.items():
         before = (snapshot or {}).get(name) or {}
@@ -151,6 +162,93 @@ def answer_context_fill(model, usage, limit):
         'limit': limit,
         'percent': min(100, round(peak / limit * 100)) if limit else None,
     }
+
+
+def step_answer_context_fill(model_usage):
+    """The answer request a step made, from its per-model usage rows, or None when it made none.
+
+    The rows are the run's own record of the step's requests, so the size is found whichever
+    model binding the step ran under.
+    """
+    for row in model_usage or []:
+        if not isinstance(row, dict):
+            continue
+        size = _count(row.get('answer_request'))
+        if size:
+            return answer_context_fill(
+                row.get('label') or row.get('model') or '', {'prompt_tokens': size}, row.get('limit'),
+            )
+    return None
+
+
+def _saved_fill(value):
+    """A saved answer request size in its four fields, or None when it holds no size."""
+    if not isinstance(value, dict) or not _count(value.get('peak_request')):
+        return None
+    return answer_context_fill(
+        value.get('model') if isinstance(value.get('model'), str) else '',
+        {'prompt_tokens': value['peak_request']}, value.get('limit'),
+    )
+
+
+def carried_answer_context_fill(step_id, prior_records, inherited):
+    """The answer request size a step keeps when its saved result is used and it does not run.
+
+    ``prior_records`` are this run's step records as saved before now. ``inherited`` holds the
+    sizes of the steps this attempt reuses from an earlier one, by step id.
+    """
+    for row in prior_records or []:
+        if isinstance(row, dict) and row.get('step_id') == step_id:
+            fill = _saved_fill(row.get('answer_context_fill'))
+            if fill:
+                return fill
+    return _saved_fill((inherited or {}).get(step_id)) if isinstance(inherited, dict) else None
+
+
+def inherited_answer_context_fills(reused_step_ids, *records):
+    """The answer request sizes a new attempt keeps for the steps it reuses, by step id.
+
+    Each record is an earlier attempt: its own step records, and what it inherited in turn.
+    A later record's value replaces an earlier one's.
+    """
+    reused = set(reused_step_ids or [])
+    fills = {}
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        held = record.get('answer_context_fills')
+        for step_id, value in (held.items() if isinstance(held, dict) else ()):
+            fill = _saved_fill(value)
+            if step_id in reused and fill:
+                fills[step_id] = fill
+        for row in record.get('execution_steps') or []:
+            fill = _saved_fill(row.get('answer_context_fill')) if isinstance(row, dict) else None
+            if fill and row.get('step_id') in reused:
+                fills[row['step_id']] = fill
+    return fills
+
+
+def reply_context_fill(plan, execution_steps, inherited=None):
+    """The size a plan's reply reports: the request that wrote its answer.
+
+    Read from the record of the step the plan names as its final response. When that step made
+    no such request, the last step that did is used.
+    """
+    final = (plan or {}).get('final_response') if isinstance(plan, dict) else None
+    final_step = final.get('step_id') if isinstance(final, dict) else None
+    last = None
+    for row in execution_steps or []:
+        if not isinstance(row, dict):
+            continue
+        fill = _saved_fill(row.get('answer_context_fill'))
+        if not fill:
+            continue
+        if final_step is not None and row.get('step_id') == final_step:
+            return fill
+        last = fill
+    if final_step is not None and isinstance(inherited, dict):
+        return _saved_fill(inherited.get(final_step)) or last
+    return last
 
 
 def _usage_fields(usage):

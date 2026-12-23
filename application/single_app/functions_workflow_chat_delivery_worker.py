@@ -23,14 +23,19 @@ import logging
 import re
 import time
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any, Callable, Optional
 
 from azure.core import MatchConditions
 
+from functions_rate_limit import LIMIT_CODES, build_rate_limit_message
 from functions_workflow_chat_delivery import (
+    AS_WRITTEN_CUT_FOLLOW_UP,
+    AS_WRITTEN_FOLLOW_UP,
     CHAT_DELIVERY_KEY,
+    FAILURE_REASON_CODES,
     COMPOSE_MAX_TOKENS,
     COMPOSE_TEMPERATURE,
     DEFER_MAX_SECONDS,
@@ -177,6 +182,7 @@ class WorkflowChatDeliveryServices:
     runtime_conflict_error: type
     runtime_unavailable_error: type
     read_workflow_result: Callable
+    final_output_text: Callable
     result_unavailable_error: type
     workflow_result_context: Callable
     format_run_time: Callable
@@ -231,8 +237,8 @@ def _default_stream_activity_probe(user_id, conversation_id, now):
     """Whether a reply may be streaming into this chat right now (D7 signals 1 and 2)."""
     import sys
 
-    chats = sys.modules.get('route_backend_chats')
-    registry = getattr(chats, 'CHAT_STREAM_REGISTRY', None) if chats is not None else None
+    streams = sys.modules.get('functions_chat_stream_registry')
+    registry = getattr(streams, 'CHAT_STREAM_REGISTRY', None) if streams is not None else None
     if registry is not None:
         try:
             if registry.get_session(user_id, conversation_id, active_only=True):
@@ -291,6 +297,7 @@ def default_workflow_chat_delivery_services(*, acquire_lock=None, release_lock=N
         format_workflow_result_disclosure,
         format_workflow_run_time,
         read_workflow_result,
+        final_output_text,
         workflow_result_context,
     )
     from functions_workflow_runtime_store import RuntimeUnavailable, WorkflowRuntimeConflict
@@ -313,6 +320,7 @@ def default_workflow_chat_delivery_services(*, acquire_lock=None, release_lock=N
         runtime_conflict_error=WorkflowRuntimeConflict,
         runtime_unavailable_error=RuntimeUnavailable,
         read_workflow_result=read_workflow_result,
+        final_output_text=final_output_text,
         result_unavailable_error=WorkflowResultUnavailable,
         workflow_result_context=workflow_result_context,
         format_run_time=format_workflow_run_time,
@@ -864,6 +872,44 @@ class _Content:
     token_usage: Optional[dict] = None
     check: Any = None
     blocked_check: Any = None
+    # Public cards of the files the run delivered (from 1.0.210).
+    artifacts: Optional[list] = None
+
+
+def _with_files(delivery, content):
+    """Add what a run's file tasks delivered: their cards, and chat's "Not delivered" lines (from 1.0.210).
+
+    A completed run reports its own outcomes. A run that failed or was cancelled made none of its
+    files, so each file task in the workflow is reported as not delivered. Nothing is added when
+    results in chat are off (only the status note is posted) or when the reply was withheld.
+    """
+    if content.kind in {KIND_CONTENT_BLOCKED, KIND_STATUS}:
+        return content
+    outcomes = delivery.run.get('deliverable_outcomes')
+    workflow = delivery.workflow if isinstance(delivery.workflow, dict) else {}
+    if not isinstance(outcomes, list):
+        if not any(isinstance(task, dict) and isinstance(task.get('file_output'), dict)
+                   for task in workflow.get('tasks') or ()):
+            return content
+        # The deliverables module reads the export registry, so it loads only for a run with files.
+        from functions_workflow_deliverables import workflow_undelivered_outcomes
+
+        outcomes = workflow_undelivered_outcomes(workflow)
+    if not outcomes:
+        return content
+    from functions_workflow_deliverables import workflow_delivered_cards, workflow_delivery_notes
+
+    notes = workflow_delivery_notes(outcomes)
+    if notes:
+        content.text = f'{content.text}\n\n{notes}' if content.text else notes
+    cards = workflow_delivered_cards(outcomes) if content.kind in {KIND_RESULT, KIND_ANALYSIS} else []
+    if cards:
+        content.artifacts = cards
+    delivery_log(
+        'Delivery reports the run\'s files.', level=logging.INFO, run_id=delivery.run_id,
+        delivered=len(cards), not_delivered=sum(1 for item in outcomes if item.get('state') == 'not_delivered'),
+    )
+    return content
 
 
 def _note(delivery, label, kind, *, reason=None, reason_code=None, descriptor=None, contexts=None):
@@ -871,13 +917,13 @@ def _note(delivery, label, kind, *, reason=None, reason_code=None, descriptor=No
     return _Content(kind, assemble_delivery_content(label, body), reason=reason, descriptor=descriptor, contexts=contexts)
 
 
-def _read_result(delivery, budget, *, expected_sha256=None):
+def _read_result(delivery, budget, *, expected_sha256=None, **options):
     """Read the run's result at one excerpt budget, mapping the reader's closed reasons (D10)."""
     services = delivery.services
     try:
         return services.read_workflow_result(
             delivery.user_id, delivery.workflow_id, delivery.run_id,
-            expected_sha256=expected_sha256, include_excerpts=True, excerpt_budget_bytes=budget,
+            expected_sha256=expected_sha256, include_excerpts=True, excerpt_budget_bytes=budget, **options,
         )
     except services.result_unavailable_error as exc:
         code = getattr(exc, 'code', None)
@@ -1153,6 +1199,51 @@ def _checked(delivery, label, content):
     return content
 
 
+def _clip_markdown(text, limit):
+    """The start of ``text`` up to a line end outside any code block, so a cut never leaves one open."""
+    end = offset = 0
+    fence = None
+    for line in text.splitlines(keepends=True):
+        offset += len(line)
+        if offset > limit:
+            break
+        marker = re.match(r' {0,3}(`{3,}|~{3,})(.*)', line)
+        if marker and fence is None:
+            fence = marker.group(1)
+        elif marker and marker.group(1).startswith(fence) and not marker.group(2).strip():
+            fence = None
+        if fence is None:
+            end = offset
+    return text[:end].rstrip()
+
+
+def _as_written_content(delivery, label, descriptor, contexts, time_zone):
+    """A saved-analysis run's final text, posted as the workflow wrote it with no model call.
+
+    Most agent and model tasks save an analysis, so this is most runs. The result is read again,
+    bound to the digest first read, as excerpts. Returns None when the final output isn't text.
+    """
+    result = _read_result(
+        delivery, EXCERPT_BUDGET_BYTES, expected_sha256=descriptor.get('result_sha256'), analysis_as_excerpts=True,
+    )
+    final = delivery.services.final_output_text(result)
+    if final is None:
+        return None
+    text, cut = final
+    text = text.strip()
+    if cut or len(text) > REPLY_MAX_CHARS:
+        cut = True
+        text = _clip_markdown(text, REPLY_MAX_CHARS) or _fenced(text[:TRIMMED_FALLBACK_CHARS])
+    # Other tasks' excerpts are not posted, so only a cut of the final text is disclosed.
+    disclosure = _disclosure(
+        delivery, {'descriptor': descriptor, 'partial': result.get('partial')}, time_zone, truncated=cut,
+    )
+    body = f'{text}\n\n{AS_WRITTEN_CUT_FOLLOW_UP if cut else AS_WRITTEN_FOLLOW_UP}'
+    return _Content(
+        KIND_ANALYSIS, assemble_delivery_content(label, body, disclosure), descriptor=descriptor, contexts=contexts,
+    )
+
+
 def _closed_result(delivery, label, code):
     """A result the reader closed: the status note, or no post at all when the run is gone."""
     if code == _RESULT_MISSING_CODE:
@@ -1174,7 +1265,10 @@ def _result_content(delivery, label, time_zone):
         descriptor = dict(result.get('descriptor') or {})
         contexts = [services.workflow_result_context(descriptor)]
         if result.get('saved_inputs'):
-            return _note(delivery, label, KIND_ANALYSIS, descriptor=descriptor, contexts=contexts)
+            content = _as_written_content(delivery, label, descriptor, contexts, time_zone)
+            if content is None:
+                return _note(delivery, label, KIND_ANALYSIS, descriptor=descriptor, contexts=contexts)
+            return _checked(delivery, label, content)
         if not _first_excerpt_text(result):
             return _note(delivery, label, KIND_STATUS, reason=REASON_RESULT_UNAVAILABLE)
         excerpt = _Excerpt(delivery, result)
@@ -1204,12 +1298,14 @@ def _result_content(delivery, label, time_zone):
 
 
 def _failure_code(delivery):
-    """The closed reason code for a failed run: the runtime's gate reason, else its state."""
+    """The closed reason code for a failed run: the runtime's gate reason, its own code, else its state."""
     try:
         summary = _read_control_summary(delivery.services, delivery.user_id, delivery.run)
     except _Transient:
         summary = {}
-    return summary.get('gate_reason_code') or delivery.record.get('run_status')
+    run_error_code = delivery.run.get('error_code') if isinstance(delivery.run, Mapping) else None
+    stated = run_error_code if run_error_code in FAILURE_REASON_CODES else None
+    return summary.get('gate_reason_code') or stated or delivery.record.get('run_status')
 
 
 def _content(delivery, label, time_zone):
@@ -1217,7 +1313,12 @@ def _content(delivery, label, time_zone):
     if kind == KIND_RESULT:
         return _result_content(delivery, label, time_zone)
     if kind == KIND_FAILED:
-        return _note(delivery, label, KIND_FAILED, reason_code=_failure_code(delivery))
+        reason_code = _failure_code(delivery)
+        note = _note(delivery, label, KIND_FAILED, reason_code=reason_code)
+        if reason_code in LIMIT_CODES:
+            # The administrator's own message, as a chat reply that met the limit shows it.
+            note.text = f'{note.text}\n\n{build_rate_limit_message(delivery.settings)}'
+        return note
     if kind in {KIND_CANCELLED, KIND_SKIPPED}:
         return _note(delivery, label, kind)
     raise _Transient('unsupported_kind')
@@ -1242,6 +1343,10 @@ def _message_builder(delivery, content):
             'user_info': {'user_id': delivery.user_id},
             'thread_info': thread_info,
         }
+        if content.artifacts:
+            # Each card names the run's own conversation, where the file is; every history read
+            # and download authorizes it there again (functions_generated_artifact_sources).
+            metadata['generated_analysis_artifacts'] = [dict(card) for card in content.artifacts]
         if content.kind in RESULT_CONTEXT_KINDS and content.descriptor and content.contexts:
             # The same lineage keys a 6a answer carries, so Follow up and masking treat it alike.
             metadata['workflow_result'] = dict(content.descriptor)
@@ -1588,7 +1693,7 @@ def _deliver(delivery):
 
     time_zone = record.get('time_zone')
     label = delivery_label(delivery.workflow_name(), _asked_when(delivery, time_zone))
-    content = _content(delivery, label, time_zone)
+    content = _with_files(delivery, _content(delivery, label, time_zone))
     if not phase_at_least(delivery.record.get('phase'), PHASE_UNREAD_MARKED):
         _mark_unread(delivery)
     _create_message(delivery, _message_builder(delivery, content), reason=content.reason)

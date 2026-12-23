@@ -1,7 +1,7 @@
 # test_workflow_durable_analysis.py
 """
 Functional tests for durable workflow and Analyze checkpoint interoperability.
-Version: 0.261.111
+Version: 1.0.235
 Implemented in: 0.261.111
 
 Actual runner preparation and both conditional-write fences survive recreated
@@ -22,6 +22,7 @@ from functions_workflow_execution import (
 )
 from functions_workflow_result_store import WorkflowResultStore
 from functions_workflow_runtime_store import WorkflowRuntimeConflict, WorkflowRuntimeLease, WorkflowRuntimeStore
+from functions_workflow_repeat_state import prepare_repeat_grant
 
 
 WORKFLOW = {"id": "workflow-analysis", "user_id": "owner", "durable_execution": True}
@@ -81,6 +82,7 @@ def test_real_runner_reuses_private_analyze_token_after_approval(analysis_runtim
     store.decide(
         expected_version=waiting["version"], gate_id=waiting["gate"]["id"], choice="approve",
         actor_user_id="owner", request_id="approval",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     with WorkflowRuntimeLease(store, owner_id="worker-two") as lease, workflow_execution_scope(controller(lease)):
         restored = prepare()
@@ -111,6 +113,7 @@ def test_interrupted_analyze_claim_requires_and_honors_recovery(analysis_runtime
     store.decide(
         expected_version=waiting["version"], gate_id=waiting["gate"]["id"], choice="retry",
         actor_user_id="owner", request_id="confirmed",
+        prepare_repeat_grant=prepare_repeat_grant,
     )
     with WorkflowRuntimeLease(store, owner_id="worker-three") as lease, workflow_execution_scope(controller(lease)):
         checkpoints = prepare()

@@ -54,6 +54,8 @@ admins manage their own rollout.
    | --- | --- |
    | Personal workflows | **Require WorkflowUser App Role** |
    | Group workflows | **Require Group Assignment to Use Workflow** |
+   | Orchestrate | **Require OrchestrationUser App Role** |
+   | Microsoft 365 sources | **Require M365User App Role** |
    | Deep Research | **Require DeepResearchUser App Role** |
    | URL Access | **Require UrlAccessUser App Role** |
    | Creating groups or public workspaces | **Require CreateGroups App Role**, **Require CreatePublicWorkspaces App Role** |

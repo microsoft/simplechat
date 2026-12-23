@@ -61,14 +61,14 @@ The flag remains default off. The workflow selector is not newly exposed in this
 
 ### Bounded extraction
 
-`get_new_plugin_invocations(...)` moved from `route_backend_chats.py` to `functions_tabular_analysis.py`. The route retains the original symbol as a compatibility shim, while the reusable implementation no longer imports the route at runtime. No second tabular runner or broad route-to-service rewrite was introduced.
+`get_new_plugin_invocations(...)` moved from `route_backend_chats.py` to `functions_tabular_analysis.py`, so the reusable implementation no longer imports the route at runtime. From 1.0.256 it is in `functions_tabular_invocations.py`, with the other readers of tabular tool results. No second tabular runner or broad route-to-service rewrite was introduced.
 
 ## Security
 
 - The existing authorized source manifest remains the sole source resolver and authorization model.
 - Personal ownership and exact approved shares, group membership, public workspace visibility, and chat-upload conversation ownership are rechecked at execution and finalization boundaries.
 - Caller scope, active settings, selected metadata, and continuity records remain untrusted hints.
-- Continuity status, version, coverage, role, and order survive normalization. Partial, failed, truncated, changed, or revoked history forces fresh native work even if the history assessor would otherwise reuse an earlier answer.
+- Continuity status, version, coverage, role, and order survive normalization. Partial, failed, not completed, changed, or revoked history forces fresh native work even if the history assessor would otherwise reuse an earlier answer. A size-bounded evidence hand-off packet does not (1.0.323): the history assessor decides, given typed facts about the earlier reads and what history kept.
 - Foundry `include_document_context=false` filtering remains unchanged and continues to remove mixed-source evidence and file inputs.
 - No raw settings, evidence, prompts, filenames, document IDs, blob paths, or authorization snapshots are added to frontend responses or telemetry.
 

@@ -3,6 +3,8 @@
 UI test for Admin Settings file processing log cleanup.
 Version: 0.250.075
 Implemented in: 0.250.075
+Updated for the current Admin Settings layout: 1.0.336 (the card moved to the
+Logging & Health pane partial and the General pane no longer exists).
 
 This test validates safe cleanup controls, confirmation behavior, request
 payloads, exact deletion feedback, cancellation, and visible API failures.
@@ -10,9 +12,14 @@ payloads, exact deletion feedback, cancellation, and visible API failures.
 
 import json
 import os
+import re
+import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "functional_tests"))
+from test_support.templates import read_composed_template  # noqa: E402  (Admin Settings panes)
 
 try:
     from playwright.sync_api import expect, sync_playwright
@@ -33,7 +40,7 @@ STORAGE_STATE = os.getenv('SIMPLECHAT_UI_ADMIN_STORAGE_STATE') or os.getenv(
 
 def test_file_processing_log_cleanup_controls_are_safe_and_accessible():
     """Validate the static UI and client contract."""
-    template = ADMIN_TEMPLATE.read_text(encoding='utf-8')
+    template = read_composed_template(ADMIN_TEMPLATE)
     js_source = ADMIN_JS.read_text(encoding='utf-8')
 
     required_ids = [
@@ -53,15 +60,17 @@ def test_file_processing_log_cleanup_controls_are_safe_and_accessible():
     assert 'This action cannot be undone.' in template
     assert 'One month is treated as 30 days.' in template
     assert 'aria-describedby="file-processing-log-cleanup-confirmation"' in template
-    assert (
-        '                    </div>\n\n'
-        '                    <hr class="my-4" />\n'
-        '                    <section aria-labelledby="file-processing-log-cleanup-heading"'
-    ) in template
-    assert 'onclick=' not in template[
-        template.index('id="file-processing-logs-section"'):
-        template.index('id="general"')
-    ]
+    # The pane partial is indented when composed, so match the separator
+    # between the timer block and the cleanup section by structure.
+    assert re.search(
+        r'</div>\n\n[ \t]*<hr class="my-4" />\n'
+        r'[ \t]*<section aria-labelledby="file-processing-log-cleanup-heading"',
+        template,
+    )
+    # The card lives in the Logging & Health pane; check up to the next pane.
+    section_start = template.index('id="file-processing-logs-section"')
+    next_pane = template.index('role="tabpanel"', section_start)
+    assert 'onclick=' not in template[section_start:next_pane]
     assert "elements.confirmationText.textContent = message" in js_source
     assert "'/api/admin/settings/file-processing-logs/cleanup'" in js_source
     assert '{ delete_all: false, age, unit }' in js_source

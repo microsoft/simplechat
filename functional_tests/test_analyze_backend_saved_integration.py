@@ -1,7 +1,7 @@
 # test_analyze_backend_saved_integration.py
 """
 Behavioral integration tests for Analyze presentation and saved-data chat reuse.
-Version: 0.261.512
+Version: 1.0.236
 Implemented in: 0.261.109
 Container-only saved-result access covered in: 0.261.232
 Message family constants added to the chat harness in: 0.261.234
@@ -44,9 +44,12 @@ from semantic_kernel.functions import kernel_function
 
 from test_document_analysis_lossless_artifacts import load_module_functions
 from test_saved_analysis_service import ChatSections, read_options, saved, saved_chat
+from test_support.agent_delegation import application_source
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.app_stubs import import_app_module, stubbed_config
 
 from content_screening import access as screening_access
+from content_screening import history as screening_history
 from content_screening.contracts import DocumentHeldError, ScreeningError
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,7 +97,7 @@ def model_budget(limits):
 
 
 def load_functions(filename, names, namespace):
-    path = APP / filename
+    path = application_source(filename)
     tree = ast.parse(path.read_text(encoding="utf-8"))
     nodes = [
         node for node in ast.walk(tree)
@@ -431,7 +434,7 @@ def chat(saved_chat, monkeypatch):
         "PROVENANCE_FIELD": screening_access.PROVENANCE_FIELD,
         "assert_evidence_available": screening_access.assert_evidence_available,
         "guard_model_callable": screening_access.guard_model_callable,
-        "refresh_workspace_attachment": screening_access.refresh_workspace_attachment,
+        "refresh_workspace_attachment": screening_history.refresh_workspace_attachment,
         "assert_current_request_sources_available": screening_access.assert_current_request_sources_available,
         "current_request_source_provenance": screening_access.current_request_source_provenance,
         "get_current_user_id": lambda: "owner", "get_current_user_info": lambda: {"user_id": "owner"},
@@ -494,6 +497,7 @@ def chat(saved_chat, monkeypatch):
         "sort_messages_by_thread": lambda values: values,
         "resolve_block_sources_in_content": lambda message, content: content,
         "build_assistant_history_content_with_citations": lambda message, content: content,
+        "assistant_history_citation_retention": lambda message: {},
         "remove_masked_content": lambda content, ranges: content,
         "_set_initial_conversation_title": lambda *args: False,
         "invalidate_conversation_cache_for_item": lambda *args, **kwargs: None,
@@ -601,6 +605,8 @@ def chat(saved_chat, monkeypatch):
         "withhold_unavailable_document_request": __import__(
             "functions_document_readiness"
         ).withhold_unavailable_document_request,
+        # The real empty read: these saved-analysis turns ask for no reply length.
+        "RequestedLengthRead": __import__("functions_requested_length").RequestedLengthRead,
     })
     names = {
         "SavedAnalysisFollowupUnsupported", "_invoke_saved_analysis_chat_reply",
@@ -618,7 +624,7 @@ def chat(saved_chat, monkeypatch):
         "_apply_admin_new_conversation_model_defaults", "_has_chat_agent_selection",
         "_normalize_default_reasoning_effort",
     }
-    load_functions("route_backend_chats.py", names, namespace)
+    load_functions(CHAT_SOURCES, names, namespace)
 
     def background_response(factory, **kwargs):
         events = []
@@ -862,7 +868,7 @@ def test_local_agent_saved_followup_disables_tools_and_budgets_real_instructions
         "_resolve_canonical_chat_agent": lambda *args, **kwargs: selected,
         "load_user_semantic_kernel": load_agent,
     })
-    load_functions("route_backend_chats.py", {
+    load_functions("functions_agent_stream_retry.py", {
         "apply_agent_stream_retry_mode", "restore_agent_stream_retry_state",
     }, namespace)
     with chat.client.session_transaction() as user_session:
@@ -902,8 +908,13 @@ def test_direct_saved_format_request_never_invokes_the_selected_model(chat):
         uploads.append(kwargs)
         return {"message": {"id": "formatted-file", "file_name": kwargs["file_name"]}}
 
+    # The route passes the operations uploader and deletion to the formatter (1.0.308).
+    chat.namespace["upload_generated_analysis_artifact_for_current_user"] = upload
+    chat.namespace["delete_generated_chat_artifact_for_current_user"] = lambda *args: pytest.fail(
+        "A bound export must not be deleted.",
+    )
     chat.namespace["format_saved_analysis"] = lambda inputs, output_format, **kwargs: saved.format_saved_analysis(
-        inputs, output_format, upload_artifact=upload, bind_contexts=lambda *args: None, **kwargs,
+        inputs, output_format, **{**kwargs, "bind_contexts": lambda *args: None},
     )
     body = followup_body(chat)
     body["message"] = "Export this saved result as JSON."

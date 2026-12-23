@@ -13,6 +13,7 @@ from semantic_kernel.functions import kernel_function
 from content_screening.access import PRIVATE_CONTAINER, assert_blob_available, read_available_document_bytes
 from content_screening.contracts import SCREENING_FIELD, DocumentHeldError, ScreeningError
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result, not_found_result
 from functions_debug import debug_print
 from functions_azure_endpoint_validation import validate_azure_blob_endpoint
 from functions_blob_storage_operations import (
@@ -36,6 +37,10 @@ from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_log
 
 class BlobStoragePlugin(BasePlugin):
     """Container-scoped Azure Blob Storage plugin with capability-gated operations."""
+
+    READ_ONLY_FUNCTIONS = frozenset({
+        "list_container_contents", "read_file_content",
+    })
 
     DEFAULT_ENDPOINT = "https://blob.core.windows.net"
     MAX_LIST_RESULTS = 200
@@ -285,13 +290,13 @@ class BlobStoragePlugin(BasePlugin):
         }
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     @plugin_function_logger("BlobStoragePlugin")
     @kernel_function(description="List blobs in the configured Azure Blob Storage container and optional prefix.")
@@ -340,9 +345,10 @@ class BlobStoragePlugin(BasePlugin):
             return self._error_response(error.public_message, error_type=error.code)
         except ResourceNotFoundError:
             debug_print(f"[BLOB_STORAGE_PLUGIN] Blob container not found during list container={self.container_name}.")
-            return self._error_response(
+            # The service's answer to the read, not a failed call (from 1.0.316).
+            return not_found_result(
                 f"Blob container '{self.container_name}' was not found.",
-                error_type="not_found",
+                container_name=self.container_name,
             )
         except AzureError as exc:
             debug_print(
@@ -417,9 +423,10 @@ class BlobStoragePlugin(BasePlugin):
                 f"[BLOB_STORAGE_PLUGIN] Blob not found container={self.container_name} "
                 f"blob_name={effective_blob_name}"
             )
-            return self._error_response(
+            # The service's answer to the read, not a failed call (from 1.0.316).
+            return not_found_result(
                 f"Blob '{effective_blob_name}' was not found in container '{self.container_name}'.",
-                error_type="not_found",
+                container_name=self.container_name, blob_name=effective_blob_name,
             )
         except AzureError as exc:
             debug_print(

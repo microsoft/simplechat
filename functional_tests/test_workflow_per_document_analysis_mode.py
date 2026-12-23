@@ -2,8 +2,9 @@
 #!/usr/bin/env python3
 """
 Functional test for workflow per-document analysis mode.
-Version: 0.261.332
+Version: 1.0.228
 Implemented in: 0.241.182
+1.0.228: also runs the definitions of functions_document_action_defaults.py.
 
 This test ensures Analyze workflows can persist the Run each document separately
 option, expose the shared UI control, combine per-document execution results,
@@ -22,6 +23,10 @@ from test_support.app_stubs import import_app_module
 from test_support.document_analysis import document_analysis_runtime
 from test_support.versioning import assert_app_version_at_least
 from functions_workflow_document_selection import MAX_RECENT_WINDOW_MINUTES
+from functions_document_action_defaults import (
+    CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+    WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -32,13 +37,19 @@ def load_document_action_helpers():
     """Execute the real normalizers without importing the Azure-backed runner."""
     path = APP_ROOT / 'functions_document_actions.py'
     tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
-    nodes = [node for node in tree.body if isinstance(node, (ast.Assign, ast.FunctionDef))]
+    # The default capabilities, their action types and limits live in a leaf module (1.0.228).
+    defaults_path = APP_ROOT / 'functions_document_action_defaults.py'
+    defaults_tree = ast.parse(defaults_path.read_text(encoding='utf-8'), filename=str(defaults_path))
+    nodes = [
+        node for node in defaults_tree.body + tree.body
+        if isinstance(node, (ast.Assign, ast.FunctionDef))
+    ]
     with document_analysis_runtime({}) as runtime:
         namespace = {
             'copy': copy,
             'MAX_RECENT_WINDOW_MINUTES': MAX_RECENT_WINDOW_MINUTES,
-            'CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS': runtime.producer.CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
-            'WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS': runtime.producer.WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+            'CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS': CHAT_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
+            'WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS': WORKFLOW_DOCUMENT_ANALYSIS_MAX_DOCUMENTS,
             'normalize_document_analysis_targets': runtime.producer.normalize_document_analysis_targets,
             'normalize_analysis_options': runtime.results.normalize_analysis_options,
             'normalize_search_id_list': runtime.producer.normalize_search_id_list,

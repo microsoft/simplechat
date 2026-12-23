@@ -4,6 +4,35 @@ import re
 import inspect
 
 class BasePlugin(ABC):
+    # The functions of this plugin that change nothing outside the conversation (from 1.0.259).
+    # An orchestration action step fails when a call that can write was not done, so a plugin
+    # names its reads here. A function is listed only after it has been read and found to send,
+    # create, change or delete nothing; one that is not listed is treated as able to write.
+    READ_ONLY_FUNCTIONS = frozenset()
+
+    def call_only_reads(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> bool:
+        """Whether a call of this function with these arguments can only read.
+
+        Overridden where the answer depends on the action's configuration or on the arguments.
+        """
+        return function_name in self.READ_ONLY_FUNCTIONS
+
+    def call_parameters(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+        """The parameters one call takes, as the action's stored definition states them (from 1.0.269).
+
+        ``{name: {"required": bool, "schema": JSON schema}}``, for a function that the kernel shows as
+        taking any arguments. None when the definition does not say: nothing is then claimed required.
+        """
+        return None
+
+    def missing_parameters(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> List[str]:
+        """The required parameters this call does not give, by the names the definition uses."""
+        given = {name for name, value in (arguments or {}).items() if value is not None}
+        return [
+            name for name, parameter in (self.call_parameters(function_name, arguments) or {}).items()
+            if parameter["required"] and name not in given
+        ]
+
     @property
     @abstractmethod
     def metadata(self) -> Dict[str, Any]:

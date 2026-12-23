@@ -2,8 +2,8 @@
 #!/usr/bin/env python3
 """
 Functional test for an agent's named CSV rows reaching the saved reply.
-Version: 1.0.130
-Implemented in: 1.0.130
+Version: 1.0.332
+Implemented in: 1.0.130; request-intent record from 1.0.332
 
 In run 20 (NASA-02 turn 3) a person asked an agent to "put the exceptions in a CSV". The agent
 filtered one 1 x 5 row and named it with GeneratedFile.use_action_result, and the server attached
@@ -18,8 +18,8 @@ This test ensures that:
 - when publishing the CSV fails, nothing counts as made and the reply says no file was made;
 - the owed-file outcome counts only files attached to the reply: a payload or a selection
   without an artifact never counts, and a queued run is pending, not made;
-- a withheld background run is still reported when the turn did not deliver its file, or when
-  it would have delivered an analysis rather than an export.
+- from 1.0.332 the file owed is the turn's request-intent record's, not the keyword
+  nomination's, and no reply carries a note about a background run held back.
 """
 
 import ast
@@ -34,16 +34,16 @@ for path in (APP_DIR, Path(__file__).resolve().parent):
     if str(path) not in sys.path:
         sys.path.insert(0, str(path))
 
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 from agent_interaction_contracts import REPLY_NO_FILE_NOTE  # noqa: E402
 import functions_generated_file_exports as exports  # noqa: E402
 import functions_request_intent as request_intent  # noqa: E402
 from functions_assistant_table_exports import has_generated_tabular_csv_output  # noqa: E402
-from functions_tabular_orchestration import nominate_side_effect_actions  # noqa: E402
 
 IMPLEMENTED_VERSION = "1.0.130"
-CHAT_ROUTE_FILE = APP_DIR / "route_backend_chats.py"
+CHAT_ROUTE_FILE = CHAT_SOURCES
 
 REQUEST = "Put the exceptions in a CSV so the engineer can review them."
 CONVERSATION_ID = "conversation-nasa-02"
@@ -73,15 +73,15 @@ AGENT_CITATIONS = [
         "function_name": exports.NAMED_ACTION_RESULT_FUNCTION_NAME,
         "success": True,
         "function_result": json.dumps({
-            "selected": True, "function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin",
-            "row_count": 1, "call_count": 1, "columns": COLUMNS, "rows_truncated": False,
+            "selected": True, "row_count": 1, "columns": COLUMNS, "rows_truncated": False,
+            "results": [{"function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin"}],
         }),
     },
 ]
 ROUTE_NAMES = {
     "maybe_create_generated_file_output", "resolve_owed_file_outcome", "note_owed_file_not_made",
     "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
-    "complete_attached_file_formats", "append_request_intent_withheld_notice",
+    "complete_attached_file_formats", "publish_owed_files", "owed_files_not_made",
 }
 
 
@@ -90,16 +90,17 @@ class _Response:
         self.choices = [type("Choice", (), {"message": type("Message", (), {"content": text})()})()]
 
 
-def _decide(user_message=REQUEST, background="not_wanted"):
-    """The request check as it ran: the CSV wanted, the background export withheld."""
-    verdict = {"file_export": "wanted", "formats": ["csv"], "background_run": background, "reason": "r"}
-    decision = request_intent.resolve_request_intent(
-        user_message,
-        nominate_actions=nominate_side_effect_actions,
-        mode=request_intent.REQUEST_INTENT_MODE_ACTIVE,
-        create_completion=lambda **kwargs: _Response(json.dumps(verdict)),
-        model="gpt",
-    )
+def _decide(user_message=REQUEST):
+    """The turn's request-intent record (from 1.0.332): one CSV owed, no background run."""
+    answer = {
+        "file_request": {
+            "files": [{"format": "csv", "format_named": True}],
+            "continues_previous_file_request": False, "forbids_files": False,
+        },
+        "background_run": {"full_export": False, "full_analysis": False, "per_row_output": False, "forbidden": False},
+    }
+    read = request_intent.read_request_intent(lambda **kwargs: _Response(json.dumps(answer)), "gpt", user_message)
+    decision = request_intent.build_request_intent_record(user_message, read)
     request_intent.bind_request_intent(decision, conversation_id=CONVERSATION_ID)
     return decision
 
@@ -118,12 +119,10 @@ def _route(upload=None):
         "ACTION_FILE_EXPORT": request_intent.ACTION_FILE_EXPORT,
         "action_withheld": request_intent.action_withheld,
         "current_request_intent": request_intent.current_request_intent,
-        "build_request_intent_withheld_notice": request_intent.build_request_intent_withheld_notice,
+        "maybe_create_assistant_file_generated_output": lambda **kwargs: None,
         "RequestIntentWithheldError": request_intent.RequestIntentWithheldError,
         "MixedSourceCancellationError": type("MixedSourceCancellationError", (Exception,), {}),
         "raise_if_mixed_source_cancelled": lambda *args, **kwargs: None,
-        "get_requested_generated_file_format": exports.get_requested_generated_file_format,
-        "_resolve_pending_generated_file_format": lambda *args: None,
         "get_current_user_id": lambda: "owner",
         "_has_generated_tabular_csv_output": has_generated_tabular_csv_output,
         "has_generated_file_output": exports.has_generated_file_output,
@@ -149,19 +148,13 @@ def _route(upload=None):
 def _finish_streamed_turn(route, reply=REPLY):
     """The streaming route's order from publication to the saved reply's text and outcome."""
     analysis_artifacts, tabular_outputs = [], []
-    generated = route["maybe_create_generated_file_output"](
-        user_question=REQUEST, assistant_content=reply, conversation_id=CONVERSATION_ID,
-        function_results=AGENT_CITATIONS, existing_outputs=[],
+    owed = request_intent.owed_files(request_intent.current_request_intent(REQUEST, CONVERSATION_ID))
+    route["publish_owed_files"](
+        owed, user_message=REQUEST, assistant_content=reply, conversation_id=CONVERSATION_ID,
+        function_results=AGENT_CITATIONS, analysis_artifacts=analysis_artifacts, tabular_outputs=tabular_outputs,
     )
-    if generated:
-        analysis_artifacts.append(generated)
-        if generated.get("output_format") == "csv":
-            tabular_outputs.append(generated)
-    content = route["append_request_intent_withheld_notice"](
-        reply, REQUEST, CONVERSATION_ID, generated_outputs=analysis_artifacts + tabular_outputs,
-    )
-    outcome = route["resolve_owed_file_outcome"]("csv", analysis_artifacts + tabular_outputs, REQUEST, CONVERSATION_ID)
-    return route["note_owed_file_not_made"](content, outcome), outcome, analysis_artifacts
+    outcome = route["resolve_owed_file_outcome"](owed, analysis_artifacts + tabular_outputs)
+    return route["note_owed_file_not_made"](reply, outcome), outcome, analysis_artifacts
 
 
 def test_streamed_agent_turn_ends_with_the_named_csv_on_the_message():
@@ -169,7 +162,7 @@ def test_streamed_agent_turn_ends_with_the_named_csv_on_the_message():
     assert_app_version_at_least(IMPLEMENTED_VERSION)
     decision = _decide()
     assert decision["permissions"] == {"file_export": "allowed", "background_run": "withheld"}
-    assert decision["background_kinds"] == ["full_export"] and decision["nominated_formats"] == ["csv"]
+    assert decision["background_kinds"] == [] and request_intent.owed_files(decision) == ["csv"]
     route, uploads, _logged = _route()
     content, outcome, artifacts = _finish_streamed_turn(route)
     assert len(uploads) == 1 and uploads[0]["output_format"] == "csv"
@@ -177,8 +170,10 @@ def test_streamed_agent_turn_ends_with_the_named_csv_on_the_message():
     assert artifacts[0]["artifact_message_id"] == f"{CONVERSATION_ID}_generated_file_1"
     assert artifacts[0]["row_count"] == 1 and artifacts[0]["preview_columns"] == COLUMNS
     assert artifacts[0]["row_source"] == exports.ROW_SOURCE_CURRENT_ACTION
-    assert outcome == {"owed_file_format": "csv", "file_created": True, "file_pending": False,
-                       "file_failure_reported": False, "file_export_withheld": False}
+    assert outcome == {
+        "owed_file_format": "csv", "file_created": True, "file_pending": False, "file_failure_reported": False,
+        "files": [{"format": "csv", "file_created": True, "file_pending": False, "file_failure_reported": False}],
+    }
     # The file is attached and complete: no note that background processing was held back.
     assert content == REPLY
 
@@ -193,8 +188,8 @@ def test_a_csv_that_fails_to_publish_is_not_made_and_the_reply_says_so():
     content, outcome, artifacts = _finish_streamed_turn(route)
     assert artifacts == [] and outcome["file_created"] is False and outcome["file_pending"] is False
     assert content.endswith(REPLY_NO_FILE_NOTE.format(output_format="CSV"))
-    # With no file delivered, the withheld background export is reported as before.
-    assert "did not start background processing" in content
+    # No background run was asked for, so none is reported as held back (from 1.0.332).
+    assert "did not start background processing" not in content
     assert any("Failed to save generated file artifact" in message for message, _extra in logged)
 
 
@@ -203,42 +198,38 @@ def test_only_a_file_on_the_message_counts_as_made():
     route, _uploads, _logged = _route()
     resolve = route["resolve_owed_file_outcome"]
     payload_only = {"output_format": "csv", "file_name": "exceptions.csv", "row_count": 1}
-    assert resolve("csv", [payload_only], REQUEST, CONVERSATION_ID)["file_created"] is False
+    assert resolve(["csv"], [payload_only])["file_created"] is False
     queued = {"output_format": "csv", "file_name": "exceptions.csv", "export_run_id": "run-1"}
-    pending = resolve("csv", [queued], REQUEST, CONVERSATION_ID)
+    pending = resolve(["csv"], [queued])
     assert pending["file_created"] is False and pending["file_pending"] is True
     assert route["note_owed_file_not_made"]("Started.", pending) == "Started."
     workspace = {"output_format": "csv", "document_id": "doc-1"}
-    assert resolve("csv", [workspace], REQUEST, CONVERSATION_ID)["file_created"] is True
+    assert resolve(["csv"], [workspace])["file_created"] is True
     failed = {"output_format": "csv", "artifact_message_id": "m-1", "status": "failed"}
-    failed_outcome = resolve("csv", [failed], REQUEST, CONVERSATION_ID)
+    failed_outcome = resolve(["csv"], [failed])
     assert failed_outcome["file_created"] is False and failed_outcome["file_failure_reported"] is True
 
 
-def test_a_withheld_background_run_is_reported_unless_the_turn_delivered_it():
-    decision = _decide()
-    complete = {"output_format": "csv", "artifact_message_id": "m-1"}
+def test_several_owed_files_are_each_counted_and_noted():
+    """From 1.0.332 a turn may owe several files; each one not made gets its own note."""
     route, _uploads, _logged = _route()
+    made = {"output_format": "pdf", "artifact_message_id": "m-1"}
+    outcome = route["resolve_owed_file_outcome"](["pdf", "csv", "pdf"], [made])
+    assert [entry["format"] for entry in outcome["files"]] == ["pdf", "csv"]
+    assert outcome["owed_file_format"] == "pdf" and outcome["file_created"] is False
+    assert route["owed_files_not_made"](outcome) == ["csv"]
+    noted = route["note_owed_file_not_made"]("Done.", outcome)
+    assert noted == "Done.\n\n" + REPLY_NO_FILE_NOTE.format(output_format="CSV")
     formats = route["complete_attached_file_formats"]
+    complete = {"output_format": "csv", "artifact_message_id": "m-1"}
     assert formats([complete]) == ["csv"]
     assert formats([{**complete, "rows_truncated": True}]) == []
-    assert formats([{"output_format": "csv", "file_name": "x.csv"}]) == []
-    notice = request_intent.build_request_intent_withheld_notice
-    assert notice(decision, delivered_file_formats=["csv"]) == ""
-    assert "did not start background processing" in notice(decision, delivered_file_formats=[])
-    assert "did not start background processing" in notice(decision, delivered_file_formats=["json"])
-    # A run that would have analyzed every row is not delivered by a file.
-    analysis_request = "Review every row of the register and summarize the risks in a CSV."
-    analysis = _decide(analysis_request)
-    assert "full_analysis" in analysis["background_kinds"]
-    assert "did not start background processing" in notice(analysis, delivered_file_formats=["csv"])
 
 
-def test_both_routes_pass_the_turn_files_to_the_notice():
+def test_no_route_adds_a_held_back_note():
     source = CHAT_ROUTE_FILE.read_text(encoding="utf-8")
-    assert source.count(
-        "generated_outputs=generated_analysis_artifacts_list + generated_tabular_outputs_list,"
-    ) == 2
+    assert "append_request_intent_withheld_notice" not in source
+    assert source.count("publish_owed_files(") == 4
 
 
 if __name__ == "__main__":

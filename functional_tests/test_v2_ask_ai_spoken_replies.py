@@ -68,10 +68,14 @@ def test_read_aloud_uses_the_shared_reader():
     """ReadAloudButton plays through lib/speechPlayback, like the chat page's Read aloud."""
     print("Testing ReadAloudButton uses the shared reader...")
     button = _read("components", "chat", "ReadAloudButton.tsx")
-    assert "from '../../lib/speechPlayback'" in button
-    assert "useSpeechState(speechKey)" in button
-    assert "speak(speechKey, text)" in button
+    assert "<SpeechCapsule" in button, "Ask AI's Read aloud must use the shared capsule"
     assert "dangerouslySetInnerHTML" not in button
+    # Since 1.0.294 the capsule (Pause, Stop, quality) holds the reader calls for chat and Ask AI.
+    capsule = _read("components", "chat", "SpeechCapsule.tsx")
+    assert "from '../../lib/speechPlayback'" in capsule
+    assert "useSpeechProgress(speechKey)" in capsule
+    assert "speak(speechKey, text)" in capsule
+    assert "dangerouslySetInnerHTML" not in capsule
 
     playback = _read("lib", "speechPlayback.ts")
     assert "export function speechAutoplayAllowed()" in playback

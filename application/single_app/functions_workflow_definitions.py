@@ -3,27 +3,98 @@
 
 import hashlib
 import json
-import re
 from collections.abc import Mapping
 from datetime import datetime
-
-from jsonschema import Draft202012Validator
-from jsonschema.exceptions import SchemaError
 
 from functions_workflow_configuration import (
     WorkflowConfigurationError, normalize_chat_execution, workflow_configuration_for_save,
 )
 from functions_conversation_references import ConversationReferenceError, normalize_conversation_references
-from functions_orchestration_conversation_capabilities import normalize_conversation_send
+from functions_conversation_send_contract import normalize_conversation_send
+from functions_workflow_definition_contract import (
+    WORKFLOW_BINDABLE_OUTPUTS,
+    WORKFLOW_OUTPUT_KINDS,
+    WORKFLOW_INPUT_PROCESSING_MODES,
+    WORKFLOW_PUBLICATION_COMPLETION_POLICIES,
+    WORKFLOW_PUBLICATION_SOURCE_KINDS,
+    SCHEMA_KEYWORDS,
+    MAX_SCHEMA_BYTES,
+    _NAME,
+    WorkflowDefinitionError,
+    _boolean,
+    _name,
+    _object,
+    _text,
+    normalize_publication_completion_policy,
+    normalize_publication_source_kind,
+    normalize_workflow_input_processing,
+    normalize_workflow_output_contract,
+    normalize_workflow_output_schema,
+    normalize_workflow_prepared_for,
+    validate_workflow_publication_completion,
+    workflow_output_kind_matches,
+    validate_private_workflow_conversations,
+)
 from public_source_policy import ALL_AVAILABLE, current_public_source_policy, normalize_public_source_policy
 
+# The names other modules import from here, including those defined in functions_workflow_definition_contract.
+__all__ = [
+    "MAX_DEFINITION_REFERENCES",
+    "MAX_SCHEMA_BYTES",
+    "MAX_TASK_BINDINGS",
+    "SCHEMA_KEYWORDS",
+    "WORKFLOW_BINDABLE_OUTPUTS",
+    "WORKFLOW_DEFINITION_FIELDS",
+    "WORKFLOW_DEFINITION_VERSION",
+    "WORKFLOW_DELETED_MESSAGE",
+    "WORKFLOW_FILE_SYNC_SOURCE_UNAVAILABLE_MESSAGE",
+    "WORKFLOW_FLOW_TASK_FIELDS",
+    "WORKFLOW_INPUT_PROCESSING_MODES",
+    "WORKFLOW_ORIGIN_FIELDS",
+    "WORKFLOW_ORIGIN_HANDOFF_FIELDS",
+    "WORKFLOW_ORIGIN_ID_MAX_LENGTH",
+    "WORKFLOW_ORIGIN_MATERIAL_FIELDS",
+    "WORKFLOW_ORIGIN_REVISION_FIELDS",
+    "WORKFLOW_ORIGIN_SOURCES",
+    "WORKFLOW_ORIGIN_TIMESTAMP_MAX_LENGTH",
+    "WORKFLOW_OUTPUT_KINDS",
+    "WORKFLOW_PUBLICATION_COMPLETION_POLICIES",
+    "WORKFLOW_PUBLICATION_SOURCE_KINDS",
+    "WorkflowAlertValidationError",
+    "WorkflowCadenceError",
+    "WorkflowDefinitionConflict",
+    "WorkflowDefinitionError",
+    "WorkflowDeletedConflict",
+    "WorkflowPublicValidationError",
+    "WorkflowSourceUnavailableError",
+    "_NAME",
+    "_boolean",
+    "_name",
+    "_object",
+    "_text",
+    "apply_workflow_origin",
+    "apply_workflow_revision_origin",
+    "existing_server_created_workflow",
+    "normalize_publication_completion_policy",
+    "normalize_publication_source_kind",
+    "normalize_workflow_conversation_references",
+    "normalize_workflow_definition",
+    "normalize_workflow_input_processing",
+    "normalize_workflow_origin",
+    "normalize_workflow_output_contract",
+    "normalize_workflow_output_schema",
+    "normalize_workflow_prepared_for",
+    "normalize_workflow_references",
+    "validate_private_workflow_conversations",
+    "validate_workflow_publication_completion",
+    "workflow_definition_for_editor",
+    "workflow_definition_revision",
+    "workflow_origin_material_change",
+    "workflow_output_kind_matches",
+]
+
 WORKFLOW_DEFINITION_VERSION = 2
-WORKFLOW_BINDABLE_OUTPUTS = frozenset({"authoritative", "text", "records", "json", "documents"})
-WORKFLOW_OUTPUT_KINDS = frozenset({"any", "text", "records", "json", "document_results"})
-WORKFLOW_INPUT_PROCESSING_MODES = frozenset({"full", "saved_record_report"})
-WORKFLOW_PUBLICATION_COMPLETION_POLICIES = ("submitted", "approved", "indexed_ready")
-WORKFLOW_PUBLICATION_SOURCE_KINDS = ("native_analysis", "saved_output")
-WORKFLOW_FLOW_TASK_FIELDS = frozenset({"inputs", "reference_ids", "conversation_reference_ids", "conversation_send", "output_contract", "approval", "input_processing"})
+WORKFLOW_FLOW_TASK_FIELDS = frozenset({"inputs", "reference_ids", "conversation_reference_ids", "conversation_send", "output_contract", "approval", "input_processing", "file_output"})
 WORKFLOW_DEFINITION_FIELDS = (
     "name", "description", "task_prompt", "tasks", "runner_type", "chat_capabilities_enabled",
     "chat_execution", "results_delivery",
@@ -34,25 +105,8 @@ WORKFLOW_DEFINITION_FIELDS = (
     "definition_version", "reference_inputs", "conversation_reference_inputs", "durable_execution", "flow", "limits",
     "m365_run_as_user_id", "public_source_policy",
 )
-SCHEMA_KEYWORDS = frozenset({
-    "type", "properties", "required", "additionalProperties", "items",
-    "minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum",
-    "enum", "title", "description",
-})
-MAX_SCHEMA_BYTES = 32768
 MAX_DEFINITION_REFERENCES = 100
 MAX_TASK_BINDINGS = 100
-_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}")
-
-
-class WorkflowDefinitionError(ValueError):
-    """A safe, actionable definition error which can be shown in the editor."""
-
-    code = "invalid_workflow_definition"
-
-    def __init__(self, public_message):
-        self.public_message = public_message
-        super().__init__(public_message)
 
 
 class WorkflowDefinitionConflict(WorkflowDefinitionError):
@@ -123,6 +177,9 @@ WORKFLOW_ORIGIN_FIELDS = ("source", "conversation_id", "orchestration_run_id", "
 # Written only by the hand-off create path, and only as ``True``: the workflow was created for a single
 # run. A client value is always dropped, and an editor save keeps the stored one.
 WORKFLOW_ORIGIN_HANDOFF_FIELDS = ("one_time",)
+# Written only by the chat revise path (from 1.0.326): the proposal whose blueprint the definition now is,
+# and when it was applied. An editor save keeps the stored values, like the rest of the origin.
+WORKFLOW_ORIGIN_REVISION_FIELDS = ("revision_proposal_id", "revised_at")
 WORKFLOW_ORIGIN_ID_MAX_LENGTH = 128
 WORKFLOW_ORIGIN_TIMESTAMP_MAX_LENGTH = 64
 # The authored fields whose change means the owner edited what orchestration created: the name and
@@ -137,44 +194,6 @@ WORKFLOW_ORIGIN_MATERIAL_FIELDS = (
 )
 
 
-def normalize_publication_completion_policy(value):
-    if not isinstance(value, str) or value not in WORKFLOW_PUBLICATION_COMPLETION_POLICIES:
-        raise WorkflowDefinitionError("Publication completion must be submitted, approved, or indexed_ready.")
-    return value
-
-
-def normalize_publication_source_kind(value):
-    if not isinstance(value, str) or value not in WORKFLOW_PUBLICATION_SOURCE_KINDS:
-        raise WorkflowDefinitionError("Publication source must be native_analysis or saved_output.")
-    return value
-
-
-def validate_workflow_publication_completion(workflow):
-    for task in workflow.get("tasks") or []:
-        if not isinstance(task, dict):
-            raise WorkflowDefinitionError("A workflow task must be an object.")
-        publication = task.get("publication")
-        if not isinstance(publication, dict):
-            continue
-        if "source_kind" in publication:
-            normalize_publication_source_kind(publication["source_kind"])
-        if publication.get("source_kind") == "saved_output":
-            if workflow.get("definition_version") != 3 or workflow.get("durable_execution") is not True:
-                raise WorkflowDefinitionError("Saved-output publication requires a version-3 durable workflow.")
-            if publication.get("artifact_format") != "json":
-                raise WorkflowDefinitionError("Saved-output publication currently supports exact JSON records only.")
-        if "completion_policy" in publication:
-            normalize_publication_completion_policy(publication["completion_policy"])
-            if workflow.get("definition_version") != 3 or workflow.get("durable_execution") is not True:
-                raise WorkflowDefinitionError("Publication completion policies require a version-3 durable workflow.")
-
-
-def workflow_output_kind_matches(actual, expected):
-    return expected == "any" or actual == expected or (
-        expected == "json" and actual in {"records", "document_results"}
-    )
-
-
 def workflow_definition_revision(workflow):
     """An authored-content revision unaffected by runtime progress updates."""
     document = {field: workflow[field] for field in WORKFLOW_DEFINITION_FIELDS if field in workflow}
@@ -186,33 +205,6 @@ def workflow_definition_for_editor(workflow):
     if not isinstance(workflow, Mapping):
         return workflow
     return {**workflow, "definition_revision": workflow_definition_revision(workflow)}
-
-
-def _text(value, label, max_length=128):
-    if not isinstance(value, str) or not value.strip() or len(value) > max_length:
-        raise WorkflowDefinitionError(f"{label} must be nonempty text of at most {max_length} characters.")
-    return value.strip()
-
-
-def _name(value, label):
-    name = _text(value, label, 64)
-    if not _NAME.fullmatch(name):
-        raise WorkflowDefinitionError(f"{label} must start with a letter and use letters, numbers, underscores or hyphens.")
-    return name
-
-
-def _boolean(value, label):
-    if not isinstance(value, bool):
-        raise WorkflowDefinitionError(f"{label} must be true or false.")
-    return value
-
-
-def _object(value, allowed_fields, label):
-    if not isinstance(value, dict):
-        raise WorkflowDefinitionError(f"{label} must be an object.")
-    if value.keys() - allowed_fields:
-        raise WorkflowDefinitionError(f"{label} contains unsupported fields.")
-    return value
 
 
 def _unique_identifiers(values, label):
@@ -302,6 +294,27 @@ def apply_workflow_origin(workflow, existing=None, origin=None, *, one_time=Fals
     return workflow
 
 
+def apply_workflow_revision_origin(workflow, existing, revision):
+    """Record that chat applied a revision proposal to a workflow it created (from 1.0.326).
+
+    ``revision`` is ``{'proposal_id', 'revised_at'}`` from the chat revise path. The stored origin
+    is kept, ``edited`` included: a change the user approved on a chat card is not an editor edit,
+    so the workflow stays one chat may change again. Only a workflow chat created can be revised.
+    """
+    stored = (existing or {}).get("origin")
+    if not isinstance(stored, Mapping) or stored.get("source") not in WORKFLOW_ORIGIN_SOURCES:
+        raise WorkflowDefinitionConflict("Only a workflow created from chat can be changed from chat.")
+    revision = revision if isinstance(revision, Mapping) else {}
+    workflow["origin"] = {
+        **stored,
+        "revision_proposal_id": _text(
+            revision.get("proposal_id"), "Workflow revision proposal id", WORKFLOW_ORIGIN_ID_MAX_LENGTH,
+        ),
+        "revised_at": _origin_timestamp(revision.get("revised_at")),
+    }
+    return workflow
+
+
 def existing_server_created_workflow(record, proposal_id, *, one_time=False):
     """Return the workflow a repeated server create found under its id, if the same proposal made it.
 
@@ -321,77 +334,6 @@ def existing_server_created_workflow(record, proposal_id, *, one_time=False):
     if (stored_origin.get("one_time") is True) is not (one_time is True):
         raise WorkflowDefinitionConflict("A different workflow already uses this id.")
     return record
-
-
-def normalize_workflow_input_processing(value):
-    """Validate an explicit task policy without supplying an authored default."""
-    if not isinstance(value, str) or value not in WORKFLOW_INPUT_PROCESSING_MODES:
-        raise WorkflowDefinitionError("Task input_processing must be full or saved_record_report.")
-    return value
-
-
-def normalize_workflow_output_schema(schema):
-    """A bounded JSON Schema subset without references, code, or regex evaluation."""
-    if not isinstance(schema, dict):
-        raise WorkflowDefinitionError("Output schema must be a JSON object.")
-    try:
-        serialized = json.dumps(schema, ensure_ascii=True, allow_nan=False)
-    except (TypeError, ValueError, RecursionError) as exc:
-        raise WorkflowDefinitionError("Output schema must contain finite JSON values.") from exc
-    if len(serialized.encode("ascii")) > MAX_SCHEMA_BYTES:
-        raise WorkflowDefinitionError(f"Output schema must be at most {MAX_SCHEMA_BYTES} bytes.")
-
-    def validate(node, depth=0):
-        if depth > 12 or not isinstance(node, (dict, bool)):
-            raise WorkflowDefinitionError("Output schema nesting is invalid or exceeds 12 levels.")
-        if isinstance(node, bool):
-            return
-        if node.keys() - SCHEMA_KEYWORDS:
-            raise WorkflowDefinitionError(
-                "Output schema supports types, properties, required fields, items, bounds and enums; "
-                "references, regular expressions and composition keywords are not supported."
-            )
-        properties = node.get("properties", {})
-        if not isinstance(properties, dict) or len(properties) > 200:
-            raise WorkflowDefinitionError("Output schema properties must be an object with at most 200 fields.")
-        for child in properties.values():
-            validate(child, depth + 1)
-        for field in ("items", "additionalProperties"):
-            if field in node:
-                validate(node[field], depth + 1)
-
-    validate(schema)
-    try:
-        Draft202012Validator.check_schema(schema)
-    except SchemaError as exc:
-        raise WorkflowDefinitionError("Output schema is not a valid supported JSON Schema.") from exc
-    return json.loads(serialized)
-
-
-def normalize_workflow_output_contract(value):
-    contract = _object(value, {
-        "kind", "schema", "expected_count", "identity_field", "require_complete_coverage", "allow_partial",
-    }, "Output contract")
-    kind = contract.get("kind", "any")
-    if not isinstance(kind, str) or kind not in WORKFLOW_OUTPUT_KINDS:
-        raise WorkflowDefinitionError("Choose a supported output kind.")
-    normalized = {
-        "kind": kind,
-        "require_complete_coverage": _boolean(contract.get("require_complete_coverage", False), "Complete coverage"),
-        "allow_partial": _boolean(contract.get("allow_partial", False), "Partial output policy"),
-    }
-    if "expected_count" in contract:
-        count = contract["expected_count"]
-        if type(count) is not int or count < 0 or kind not in {"records", "document_results", "json"}:
-            raise WorkflowDefinitionError("Expected count must be a nonnegative integer for a collection output.")
-        normalized["expected_count"] = count
-    if "identity_field" in contract:
-        if kind != "records":
-            raise WorkflowDefinitionError("An identity field applies only to a record collection.")
-        normalized["identity_field"] = _text(contract["identity_field"], "Identity field")
-    if "schema" in contract:
-        normalized["schema"] = normalize_workflow_output_schema(contract["schema"])
-    return normalized
 
 
 def normalize_workflow_references(values, *, user_id, group_id=""):
@@ -452,19 +394,6 @@ def normalize_workflow_conversation_references(values, *, user_id, group_id=""):
     return result
 
 
-def validate_private_workflow_conversations(workflow):
-    has_sources = bool(workflow.get("conversation_reference_inputs"))
-    has_sends = any(task.get("conversation_send") for task in workflow.get("tasks") or [])
-    if not (has_sources or has_sends):
-        return
-    delivery = workflow.get("results_delivery") or {}
-    if (workflow.get("group_id") or workflow.get("public_workspace_id")
-            or workflow.get("is_shared") or workflow.get("shared_with")
-            or delivery.get("conversation_type", "personal") != "personal"
-            or delivery.get("recipient_ids") or delivery.get("all_group_members")):
-        raise WorkflowDefinitionError("Private conversation evidence cannot be published by a shared workflow.")
-
-
 def _normalize_bindings(values, earlier_tasks):
     if not isinstance(values, list) or len(values) > MAX_TASK_BINDINGS:
         raise WorkflowDefinitionError(f"Task inputs must be a list of at most {MAX_TASK_BINDINGS} bindings.")
@@ -522,7 +451,7 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             "model_binding_summary", "created_at", "created_by", "modified_at", "modified_by",
             "updated_at", "status", "last_run_started_at", "last_run_at", "last_run_status",
             "last_run_error", "last_run_response_preview", "last_run_trigger_source", "run_count",
-            "active_run_id", "active_runtime_version", "last_run_id", "next_run_at",
+            "active_run_id", "active_runtime_version", "runtime_not_before", "last_run_id", "next_run_at",
             "cancellation_requested_at", "cancellation_requested_by", "result_access", "origin",
             "one_time_status",
         }
@@ -566,6 +495,10 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
         raise WorkflowDefinitionError(exc.public_message) from exc
     if version != 3 and any("input_processing" in task for task in raw_tasks):
         raise WorkflowDefinitionError("Task input_processing requires workflow definition version 3.")
+    if any(task.get("file_output") is not None for task in raw_tasks) and (
+        version != 3 or payload.get("durable_execution", existing.get("durable_execution")) is not True
+    ):
+        raise WorkflowDefinitionError("A file task requires a version-3 durable workflow.")
     actions = [payload.get("document_action"), *(task.get("document_action") for task in raw_tasks)]
     if version != 3 and any(isinstance(action, dict) and action.get("target_mode") == "current_item" for action in actions):
         raise WorkflowDefinitionError("Current-item Analyze requires workflow definition version 3.")
@@ -597,6 +530,13 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             prepared.pop("input_processing", None)
         if "output_contract" in raw and raw["output_contract"] is not None:
             prepared["output_contract"] = normalize_workflow_output_contract(raw["output_contract"])
+        if raw.get("file_output") is not None:
+            # File outputs read the export registry, which is loaded only for a file task.
+            from functions_workflow_file_output import normalize_workflow_file_output
+
+            prepared["file_output"] = normalize_workflow_file_output(raw["file_output"])
+        else:
+            prepared.pop("file_output", None)
         if version == 3:
             # The structured compiler owns node bindings; legacy predecessor rules do not apply.
             prepared["inputs"] = raw.get("inputs", [])
@@ -643,7 +583,7 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
     }
     validate_private_workflow_conversations({**payload, **result, "group_id": group_id})
     if version == 3:
-        # The compiler shares definition helpers, so import at the normalization boundary.
+        # Only a structured definition needs the compiler.
         from functions_workflow_flow import compile_workflow_flow
 
         compiled = compile_workflow_flow({**payload, **result, "user_id": str(user_id), "group_id": str(group_id or "")})

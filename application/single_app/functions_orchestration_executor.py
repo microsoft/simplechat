@@ -31,7 +31,7 @@ itself.
 
 A plan from the removed legacy contract is refused before anything runs.
 
-Version: 1.0.96
+Version: 1.0.189
 Refusals for a missing signed-in session reported as their own failure in: 0.261.209
 """
 
@@ -57,7 +57,6 @@ from functions_mixed_source_orchestration import (
 from functions_orchestration_adapters import (
     RESEARCH_SEARCH_FAILED,
     get_adapter as _default_get_adapter,
-    resolve_context_source_manifest,
 )
 from functions_orchestration_context import (
     ElicitationContextError,
@@ -65,21 +64,41 @@ from functions_orchestration_context import (
     resolve_elicitation_references,
 )
 from functions_orchestration_deliverables import explicit_image_shortfalls
-from functions_orchestration_model_failures import ModelProviderUnavailableError, ProviderWaitBudget
+from functions_orchestration_model_failures import ModelProviderUnavailableError
+from functions_orchestration_source_manifest import resolve_context_source_manifest
+from functions_orchestration_invocation_capture import OrchestrationInvocationServiceError
+from functions_provider_conditions import (
+    TRANSIENT_RETRY_WAIT_SECONDS, ProviderWaitBudget, provider_run_condition_of,
+)
 from functions_orchestration_output_wait import (
     STAGE_WAIT_STARTED, log_output_wait, read_output_wait_facts,
 )
 from functions_orchestration_final_attempt import attempt_is_final
+from functions_gap_loop import gathered_evidence
+from functions_orchestration_approval_items import approval_functions
+from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
-    ProgressLedger, gather_again_decision, gather_again_new,
+    ProgressLedger, gather_again_decision,
 )
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
+from functions_orchestration_shown_outputs import step_shown_outputs
 from functions_orchestration_registry import (
-    CAPABILITY_DOCUMENT_MERGE, CAPABILITY_TABULAR_ANALYZE, CAPABILITY_TABULAR_INSPECT, CAPABILITY_TABULAR_MERGE,
-    CAPABILITY_WORKFLOW_HANDOFF, CAPABILITY_WORKFLOW_PROPOSE, CAPABILITY_WORKFLOW_RESULTS, CAPABILITY_WORKFLOW_RUN,
-    DEPENDENCY_PLAN_CONTRACT_VERSION, admitted_export_pairs, approval_floor_capability_ids,
-    external_effect_capability_ids, get_capability, public_web_capability_ids,
+    CAPABILITY_DOCUMENT_MERGE,
+    CAPABILITY_TABULAR_ANALYZE,
+    CAPABILITY_TABULAR_INSPECT,
+    CAPABILITY_TABULAR_MERGE,
+    DEPENDENCY_PLAN_CONTRACT_VERSION,
+    admitted_export_pairs,
+    approval_floor_capability_ids,
+    external_effect_capability_ids,
+    get_capability,
     resolve_available_capability_ids,
+)
+from functions_orchestration_capability_allowlist import (
+    CAPABILITY_WORKFLOW_HANDOFF,
+    CAPABILITY_WORKFLOW_PROPOSE,
+    CAPABILITY_WORKFLOW_RESULTS,
+    CAPABILITY_WORKFLOW_RUN,
 )
 from functions_orchestration_result_contracts import (
     InputBinding, PartialInputNotAcceptedError, ProducerIdentity, ResultContractError, ResultRef, TaskResult, digest,
@@ -94,6 +113,11 @@ from functions_orchestration_results import ResultUnavailableError
 from functions_workflow_collections import CollectionSizeError
 from functions_workflow_result_store import WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError
 from functions_task_completeness import context_only_review_step_ids
+from functions_orchestration_failures import (
+    ACTION_CALL_OUTCOMES, ANSWER_PREPARATION_REFUSED, AUTHOR_STATEMENT_STANDS, ENGINE_FAULT, RECORDS_COLUMNS_NOT_FILLED,
+    RECORDS_ENUMERATION_DIFFERS,
+    REQUEST_NAMES_NOT_FOUND,
+)
 from functions_orchestration_schema import (
     PLAN_STATUS_CANCELLED,
     PLAN_STATUS_COMPLETED,
@@ -121,26 +145,90 @@ from functions_orchestration_schema import (
     validate_plan,
 )
 from functions_orchestration_checkpoints import (
-    CheckpointError, restore_context, step_input_fingerprint,
+    restore_context, step_input_fingerprint,
 )
+from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_usage import (
-    begin_step_observations, end_step_observations, step_context_fill,
+    begin_step_observations, carried_answer_context_fill, end_step_observations,
+    step_answer_context_fill, step_context_fill,
 )
 from functions_orchestration_timing import (
     OrchestrationExecutionControl, OrchestrationExecutionStopped,
     initial_execution_deadline, step_timeout_seconds,
 )
-from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless
+from functions_orchestration_workflow_run_outcomes import WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+from functions_orchestration_workflow_run_wait import (
+    SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless, waited_run_file_sources,
+)
+from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
 
 # One retry of a read-only step after a transient provider failure, after this pause. The
 # pause is interruptible and never extends past the step or run deadline.
-_TRANSIENT_RETRY_DELAY_SECONDS = 1.5
+_TRANSIENT_RETRY_DELAY_SECONDS = TRANSIENT_RETRY_WAIT_SECONDS
 _TRANSIENT_RETRY_SUMMARY = 'Retrying after a temporary service error.'
 # A step result's mark that the step failed on its own model request, on a provider condition
 # that passes (from 1.0.89). Read only by the retry in place; never saved with the step.
 MODEL_REQUEST_FAILED = 'model_request_failed'
+# A step result's mark that the step could not confirm a source a result it reads came from,
+# because the service that confirms it did not answer (from 1.0.223). Read only by the retry in
+# place; never saved with the step.
+SOURCE_READ_FAILED = 'source_read_failed'
+
+
+def _reads_only(step):
+    """Whether the server may run this step again by itself: it acts on nothing outside the
+    conversation and needs nobody to start it."""
+    return step.get('capability_id') not in external_effect_capability_ids() | approval_floor_capability_ids()
+
+
+def source_verification_failure(error):
+    """The typed failure of a source check whose service did not answer, or None (from 1.0.223).
+
+    Before a step reads a retained result, the server confirms that the source it came from is
+    still set up as it was, and still the person's (``ExternalConfigurationServiceError``,
+    ``ExternalIdentityServiceError``). That read changes nothing. When its service does not
+    answer, on a condition that passes (the error is ``retryable``), the step fails with
+    ``source_verification_unavailable`` and the service's own code as its ``execution_code``.
+    A refusal that would come back the same way is not one, and is raised as before.
+
+    Before 1.0.223 the error left the step as an exception: the attempt was recorded as
+    interrupted with its answer step still running, and nothing retried it (run 24, OWEB-08).
+    """
+    seen = set()
+    current = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, OrchestrationInvocationServiceError):
+            code = getattr(current, 'code', None)
+            if getattr(current, 'retryable', False) is True and isinstance(code, str):
+                return build_failure('source_verification_unavailable', execution_code=code)
+            return None
+        current = current.__cause__
+    return None
+
+
+def _checked_reuse(checkpoints, step, cancel_probe):
+    """``checkpoints.before_step`` for a step whose saved result is reused, and its failure.
+
+    A source check of the saved result whose service did not answer is asked again under the
+    wait policy every outside call shares (``ProviderWaitBudget``), as the retry in place asks a
+    step again (from 1.0.223). When the waits are spent the step fails with that typed failure,
+    so the attempt ends as a failed attempt with a saved reply. A step that acts outside the
+    conversation is never failed this way: its error is raised as before.
+    """
+    waits = ProviderWaitBudget()
+    while True:
+        try:
+            return checkpoints.before_step(step), None
+        except Exception as exc:
+            failure = source_verification_failure(exc) if _reads_only(step) else None
+            if failure is None:
+                raise
+            delay = waits.next_wait(failure)
+            if delay is None or not _pause_before_retry(cancel_probe, delay=delay):
+                return None, failure
 
 
 def _model_request_retry_admitted(step, result):
@@ -164,7 +252,11 @@ def _should_retry_transient(step, result, step_cancel):
     often is ``ProviderWaitBudget``'s to say.
     """
     capability = get_capability(step.get('capability_id'))
-    if not capability or not (capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)):
+    if not capability or not (
+        capability.get('retry_on_transient') or _model_request_retry_admitted(step, result)
+        # A source check that did not answer is a read with no effect (from 1.0.223).
+        or (isinstance(result, dict) and result.get(SOURCE_READ_FAILED) is True and _reads_only(step))
+    ):
         return False
     if not isinstance(result, dict) or result.get('status') != STEP_STATUS_FAILED:
         return False
@@ -443,6 +535,7 @@ class RunContext:
         seeds=None,
         resolved_message=None,
         web_search_request=None,
+        request_resolution=None,
         conversation_context=None,
         context_message_ids=None,
         allowed_user_urls=None,
@@ -583,6 +676,15 @@ class RunContext:
         # which also holds context the workflow appended (from 1.0.93).
         self.web_search_request = web_search_request if isinstance(web_search_request, str) else None
         self.user_request = build_elicitation_user_request(self.resolved_message, self.answered_questions)
+        # The person's own words, beside the resolver's reading of them (from 1.0.262). They are
+        # two texts only while the request is still the one the resolver read: a request the
+        # person changed in the plan editor, or a workflow's, is the approved one as it stands.
+        reading = (request_resolution or {}).get('resolved_message')
+        self.person_request = (
+            build_elicitation_user_request(self.user_message, self.answered_questions)
+            if isinstance(reading, str) and reading == self.resolved_message
+            and isinstance(self.user_message, str) and self.user_message.strip() else self.user_request
+        )
         self.elicitation_references = list(elicitation_references or [])
         self.selected_document_ids = list(selected_document_ids or [])
         self.seeds = dict(seeds or {})
@@ -664,6 +766,9 @@ class RunContext:
         # What became of each workflow proposal, by its step id, once that step ended
         # (``workflow_proposal_outcome``). The answer that reports a proposal is given it.
         self.workflow_proposal_outcomes = {}
+        # What became of each workflow_run step, by its step id (``workflow_run_answer_fact``).
+        # Every answer step of the plan is given them (run 26).
+        self.workflow_run_outcomes = {}
         self.step_token_usage = {}
 
         # Documents any step produced evidence for, in first-seen order.
@@ -731,12 +836,22 @@ def _collect_plan_document_ids(steps):
 # --------------------------------------------------------------------------------------
 
 def _narrative_consumed_steps(steps, statuses, context, response_reference):
-    """Evidence may stay partial after its narrative consumer has fulfilled the request."""
+    """Evidence may stay partial after its narrative consumer has fulfilled the request.
+
+    A step's readiness is read from the outputs its plan step declares. An answer step that
+    read a native inspection also keeps the inspection's evidence records, which the plan did
+    not ask for and which are never narrative (from 1.0.180).
+    """
     by_id = {step['step_id']: step for step in steps}
+
+    def declared(step_id, task):
+        names = {output['name'] for output in (by_id.get(step_id) or {}).get('outputs') or ()}
+        return [reference for reference in task.outputs if reference.output_name in names]
+
     pending = [
         step_id for step_id, task in context.task_results.items()
         if uses_available_information(by_id.get(step_id))
-        and task.outputs and all(narrative_result_ready(reference) for reference in task.outputs)
+        and declared(step_id, task) and all(narrative_result_ready(reference) for reference in declared(step_id, task))
     ]
     if narrative_result_ready(response_reference):
         task = context.task_results.get(response_reference.producer.step_id)
@@ -787,6 +902,7 @@ def _record_step_ended(context, step, record, result):
         ),
         **place,
     )
+    _record_shown_outputs(context, step, record, place)
     completeness = result.get('task_completeness') if isinstance(result, dict) else None
     if isinstance(completeness, dict):
         # The answer's check: how it ended, how many checks ran and how many corrections.
@@ -797,15 +913,63 @@ def _record_step_ended(context, step, record, result):
         )
 
 
+def _record_shown_outputs(context, step, record, place):
+    """Enter what a step showed and what it was made from in the turn's ledger (from 1.0.230).
+
+    One ``output_made`` entry per output, with the ledger's ``artifact`` field (kind, digest,
+    key), and one ``output_made_from`` entry per input the step read, naming the producer of
+    that input. No content is recorded.
+    """
+    shown = record.get('shown_outputs') or ()
+    if not shown:
+        return
+    ledger = ledger_of(context)
+    aliases = getattr(context, 'result_aliases', None) or {}
+    producers = []
+    for declared in (step.get('inputs') or {}).values():
+        binding = declared.get('binding') if isinstance(declared, dict) else None
+        if not isinstance(binding, dict):
+            continue
+        if isinstance(binding.get('step_id'), str):
+            producers.append({
+                'producer_run_id': place.get('run_id'), 'producer_step_id': binding['step_id'],
+            })
+        elif isinstance(binding.get('existing_result'), str):
+            reference = aliases.get(binding['existing_result'])
+            if reference is not None:
+                producers.append({
+                    'producer_run_id': reference.producer.run_id,
+                    'producer_step_id': reference.producer.step_id,
+                    'producer_capability_id': reference.producer.capability_id,
+                })
+    for output in shown:
+        ledger.append('step', 'server', 'observation', code='output_made', artifact=output, **place)
+        for producer in producers:
+            ledger.append(
+                'step', 'server', 'observation', code='output_made_from',
+                artifact={'kind': output['kind'], 'digest': output['digest'], 'key': output['key']},
+                **producer, **place,
+            )
+
+
 def _recorded_observation_codes():
     """The observation codes a step record keeps."""
     # Imported here: the calculation engine is loaded where a calculation runs.
     from functions_tabular_relational import CALCULATION_OBSERVATION_CODES
 
-    # An answer step's calculation inputs it could not use, or left out (from 1.0.86).
+    # An answer step's calculation inputs it could not use, or left out (from 1.0.86), what a
+    # step asked of its source that the source does not hold (from 1.0.189), what an engine
+    # that stopped said about it (from 1.0.221), a calculation author's statement that stood
+    # (from 1.0.222), records whose rows differ from what their plan declares they
+    # enumerate (from 1.0.232), an answer step refused for what its inputs are (1.0.248),
+    # what an action step's calls came to: not found, or failed with its status (1.0.249), and
+    # records with empty cells in columns their plan expects filled (from 1.0.254).
     return (
+        ACTION_CALL_OUTCOMES,
         RESEARCH_SEARCH_FAILED, *CALCULATION_OBSERVATION_CODES,
-        CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT,
+        CALCULATION_INPUTS_NOT_SINGLE, CALCULATION_INPUTS_LEFT_OUT, REQUEST_NAMES_NOT_FOUND,
+        ENGINE_FAULT, AUTHOR_STATEMENT_STANDS, RECORDS_ENUMERATION_DIFFERS,
+        ANSWER_PREPARATION_REFUSED, RECORDS_COLUMNS_NOT_FILLED,
     )
 
 
@@ -832,12 +996,25 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         'effects_uncertain': status == STEP_STATUS_RUNNING and step.get('capability_id') in _EFFECT_CAPABILITIES,
     }
     if step.get('step_id') in (getattr(context, 'read_only_action_steps', None) or ()):
-        # The step ran an action whose functions only read (``READ_ONLY_ACTION_TYPES``), so
+        # The step ran an action whose functions only read (``action_is_read_only``), so
         # nothing it did is uncertain and it may be run again without confirmation.
         record['action_read_only'] = True
         record['effects_uncertain'] = False
     if result.get('saved_analyses'):
         record['saved_analyses'] = deepcopy(result['saved_analyses'])
+    if isinstance(result.get('gathered'), dict):
+        # What a gather step returned, for the gap loop: how many sources its result cited and a
+        # digest of each one's identity (from 1.0.145). Server-only: public_step_record does not
+        # name it.
+        record['gathered'] = deepcopy(result['gathered'])
+    if result.get('person_fields_not_made'):
+        # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
+        # states each. Server-only: public_step_record does not name it.
+        record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
+    if result.get(REMOTE_UNCHECKED) is True:
+        # A remote agent's step: what it sent or changed was not checked (from 1.0.325). The reply
+        # says so. Server-only, as above.
+        record[REMOTE_UNCHECKED] = True
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
@@ -845,6 +1022,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
+    if result.get('delivered_as_written') is True:
+        # The answer is a waited run's own final text; the reply's note says so (from 1.0.331).
+        # Server-only: public_step_record does not name it.
+        record['delivered_as_written'] = True
     observation = result.get('observation')
     if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
         # Which of a research step's searches returned nothing, by position and the provider's
@@ -853,6 +1034,14 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # it. Server-only: public_step_record does not name it.
         record['observation'] = deepcopy(observation)
     record['role'] = step['role']
+    if status in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL):
+        # What the step showed the person that a later turn can change (a map, a chart, an
+        # operation, an image, a file), by kind and digest (from 1.0.230). The next planner is
+        # told which earlier result holds it; the plan rule ``earlier_output_not_bound`` reads it.
+        # Server-only: public_step_record does not name it.
+        shown = step_shown_outputs(step, result)
+        if shown:
+            record['shown_outputs'] = shown
     task = result.get('task_result')
     if task is not None:
         record['task_result'] = task.to_dict()
@@ -1338,6 +1527,24 @@ def _run_dependency_step(
         failed[MODEL_REQUEST_FAILED] = True
         return failed
     except Exception as exc:
+        unverified = source_verification_failure(exc) if _reads_only(step) else None
+        if unverified is not None:
+            # A source check that did not answer: a typed failure the retry in place asks again,
+            # never an interrupted attempt (from 1.0.223).
+            log_event(
+                f'{_LOG_PREFIX} A source a step reads could not be confirmed; its service did not answer.',
+                level=logging.WARNING,
+                extra={
+                    **_step_log_context(context, step), 'error_type': type(exc).__name__,
+                    'failure_code': unverified['code'], 'execution_code': unverified.get('execution_code'),
+                },
+            )
+            failed = build_step_result(
+                status=STEP_STATUS_FAILED, failure=unverified, summary=unverified['message'],
+                error=unverified['message'],
+            )
+            failed[SOURCE_READ_FAILED] = True
+            return failed
         _raise_dependency_service_failure(step, exc)
         if isinstance(exc, OrchestrationFilePolicyError):
             failure = build_failure('file_publication_not_allowed')
@@ -1356,7 +1563,9 @@ def _run_dependency_step(
                 repeats_on_retry=True if _error_code(exc) == 'result_output_missing' else None,
             )
         else:
-            failure = failure_from_exception(exc)
+            # A provider run that ended on its own limit or refusal carries that code beside
+            # the error's sentence: the one provider-condition policy types it (from 1.0.162).
+            failure = provider_run_condition_of(exc) or failure_from_exception(exc)
         log_event(
             f'{_LOG_PREFIX} A dependency-bound step could not complete.',
             level=logging.WARNING,
@@ -1477,6 +1686,15 @@ def _log_output_wait_started(context, output_id, *, settings, user_id):
     facts = read_output_wait_facts(service, output_id)
     if facts is not None:
         log_output_wait(STAGE_WAIT_STARTED, facts)
+
+
+def _waits_without_result(step, plan, context):
+    """Whether a file step's text is an answer about a waited run whose result the plan never got."""
+    outcomes = getattr(context, 'workflow_run_outcomes', None) or {}
+    return any(
+        (outcomes.get(source) or {}).get('result') != WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+        for source in waited_run_file_sources(plan, step)
+    )
 
 
 def _render_dependency_step(
@@ -1610,6 +1828,19 @@ def resume_waiting_dependency_step(
             or step.get("capability_id") not in {"action_invoke", "agent_invoke"}
         ):
             raise ResultContractError("result_wait_invalid")
+        field_requests = getattr(context, "field_requests", None)
+        if field_requests is not None and field_requests.owns(wait["request_id"], step["step_id"]):
+            # The server's own form (from 1.0.268). Its outcome was settled when this execution
+            # began, from the answer or from its expiry, and the question may be gone by now.
+            if field_requests.waiting(wait["request_id"]):
+                return build_step_result(
+                    status=STEP_STATUS_WAITING, task_result=context.task_results[step["step_id"]],
+                    wait=wait, summary="Waiting for your answers.",
+                )
+            return _run_dependency_step(
+                step, context, settings=settings, user_id=user_id, emit=emit, cancel_probe=cancel_requested,
+                resolver=_dependency_adapter, input_fingerprint=input_fingerprint,
+            )
         try:
             identity = context.agent_execution_identity
             if (
@@ -1742,6 +1973,10 @@ def _execute_dependency_plan(
         contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION,
         export_catalog=context.export_catalog,
     )
+    # Whether the plan states where its person fields come from; one saved before 1.0.268 does not,
+    # and runs as it did. Read here: the plan built below keeps only the plan's own contract.
+    context.person_fields_stated = states_person_fields(plan)
+    field_requests = getattr(context, 'field_requests', None) if context.person_fields_stated else None
     plan = validate_plan(
         plan, settings=settings, available_capability_ids=available,
         agent_names=[agent.get('name') for agent in context.agent_catalog or []],
@@ -1749,7 +1984,7 @@ def _execute_dependency_plan(
         actions=context.action_catalog,
         existing_results=context.result_aliases, composition_profiles=context.composition_profiles,
         export_catalog=context.export_catalog, contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION,
-        seeds=getattr(context, 'seeds', None),
+        seeds=getattr(context, 'seeds', None), workflow_step_preparers=build_workflow_step_preparers(),
     )
     steps = plan['steps']
     context.conversation_send_plan_revision = plan.get(
@@ -1758,6 +1993,8 @@ def _execute_dependency_plan(
     # The server-computed run-step waits, and what a waited run step re-checks when it starts.
     context.workflow_run_waits = deepcopy(plan.get('workflow_run_waits') or {})
     context.plan_steps = deepcopy(steps)
+    # What each step is to prepare for the person's approval, which its write gate holds it to.
+    context.approval_functions = approval_functions(plan)
     context.workflow_run_headless = bool(context.workflow_run_waits) and plan_runs_headless(
         steps, settings, _dependency_request_context(context), export_catalog=context.export_catalog,
     )
@@ -1780,25 +2017,30 @@ def _execute_dependency_plan(
     context.completeness_store = getattr(checkpoints, 'store', None)
     context.completeness_binding = getattr(checkpoints, 'binding', None)
     context.completeness_final_step = (plan.get('final_response') or {}).get('step_id')
-    # Whether an answer that states a gap in what was gathered is held for another gather, and
-    # if not, the condition that was not met (from 1.0.96), which the answer's record names.
+    # Whether an answer that states a gap in what was gathered may be held for another gather,
+    # and if not, the condition that was not met (from 1.0.96), which the answer's record names.
+    # An attempt that runs a round of the gap loop carries what that round was given
+    # (``gap_round``; from 1.0.145; functions_gap_loop).
+    context.gap_round = getattr(context, 'gap_round', None) if isinstance(getattr(context, 'gap_round', None), dict) else None
     context.gather_again_reason = gather_again_decision(
         settings, steps, attempt_index=getattr(context, 'attempt_index', 1),
         followed=getattr(context, 'failure_followed', False),
+        final_step_id=context.completeness_final_step, gap_round=context.gap_round,
+        hold_delivery=getattr(context, 'hold_delivery', False) is True,
     )
     context.gather_again_admitted = context.gather_again_reason is None
-    # What another gather could read that this plan does not: the selected documents it does not
-    # read, and the web when it reads none of it, resolved as the planner's capabilities are
-    # (from 1.0.132). An answer that states a gap a source could fill is held only when there is
-    # something here (functions_orchestration_progress.gap_not_held_reason).
-    context.gather_again_new = gather_again_new(
-        steps, selected_document_ids=context.selected_document_ids, read_document_ids=planned_ids,
-        available_capability_ids=resolve_available_capability_ids(
-            settings, allowed_ids=settings.get('chat_orchestration_enabled_capabilities'),
-            request_context=_dependency_request_context(context), candidate_ids=public_web_capability_ids(),
-            contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION, export_catalog=context.export_catalog,
-        ),
-    ) if context.gather_again_admitted else None
+    # What each gather step of the turn returned, by step ID: how many sources its result cited
+    # and a digest of each one's identity (from 1.0.145). A step this attempt reuses keeps what
+    # its round saved; a step that runs records its own below. The planner is given the counts,
+    # and a later round is asked for only after new sources.
+    context.gather_evidence = {
+        step_id: dict(facts) for step_id, facts in ((context.gap_round or {}).get('evidence') or {}).items()
+        if isinstance(step_id, str) and isinstance(facts, dict)
+    }
+    context.gather_evidence.update({
+        row['step_id']: deepcopy(row['gathered']) for row in (getattr(checkpoints, 'records', None) or ())
+        if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict)
+    })
     # Whether no attempt follows this one by itself: its answer is then delivered with what its
     # check found stated, never lost to the check alone (from 1.0.85).
     context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
@@ -1820,11 +2062,19 @@ def _execute_dependency_plan(
         'execution_deadline_at': context.execution_deadline_at,
     })
     records, statuses, hints = [], {}, []
+    context.step_statuses = statuses
+    if field_requests is not None:
+        field_requests.settle(context)
+
+    def asks_the_person(step):
+        return field_requests is not None and step['enabled'] and bool(asked_points(step))
+
     hint_limit = _replan_hint_limit(settings)
     context.accepted_partial_inputs = set()
     # Steps that ran an action whose functions only read, added by the action adapter.
     context.read_only_action_steps = set()
     context.workflow_proposal_outcomes = {}
+    context.workflow_run_outcomes = {}
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -1842,13 +2092,19 @@ def _execute_dependency_plan(
         else:
             _persist(persist, 'step', record)
 
-    for index, step in enumerate(steps):
+    # Each step keeps its place in the plan; a step that asks the person runs after the others.
+    for position, (index, step) in enumerate(execution_order(steps, asks_the_person)):
         step_id = step['step_id']
         ledger_place.update(step_id=step_id, capability_id=step['capability_id'])
         context.step_token_usage = {}
         context.step_model_usage = []
+        # The answer request this step made in this execution, when it made one.
+        answer_fill = None
         started_at, completed_at, elapsed = None, None, 0
         reused = None
+        # Whether an adapter produced this step's result in this execution, fresh or resumed
+        # from its wait, rather than restoring a saved one (the gap loop's evidence; 1.0.145).
+        ran = False
         result = None
         if cancelled or cancel_probe():
             cancelled = True
@@ -1857,6 +2113,9 @@ def _execute_dependency_plan(
             result = build_step_result(status=STEP_STATUS_SKIPPED, summary='Step is disabled.')
         elif any(statuses.get(dependency) == STEP_STATUS_WAITING for dependency in step['depends_on']):
             result = build_step_result(status=STEP_STATUS_WAITING, summary='Waiting for required results.')
+        elif asks_the_person(step) and field_requests.held_by_another(step):
+            # The run's one form asks for this step's fields too. The step that raised it holds it.
+            result = build_step_result(status=STEP_STATUS_WAITING, summary='Waiting for your answers.')
         elif any(
             statuses.get(dependency) not in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL)
             # A producer bound only through optional inputs may fail; the consumer discloses it.
@@ -1867,6 +2126,11 @@ def _execute_dependency_plan(
                 status=STEP_STATUS_SKIPPED, failure=build_failure('dependency_unavailable'),
                 summary=build_failure('dependency_unavailable')['message'],
             )
+        elif _waits_without_result(step, plan, context):
+            # The wait ended without the run's result, so the answer only says where it will
+            # appear, and a file of that answer would hold nothing of the workflow (run 26).
+            failure = build_failure('workflow_run_file_not_made', repeats_on_retry=True)
+            result = build_step_result(status=STEP_STATUS_SKIPPED, failure=failure, summary=failure['message'])
         else:
             resolve_elicitation_references(
                 context.elicitation_references, user_id, context.conversation_id, settings=settings,
@@ -1875,22 +2139,36 @@ def _execute_dependency_plan(
             if callable(revalidate):
                 revalidate()
             previous = checkpoints.previous_terminal_result(step) if checkpoints is not None else None
-            reused = checkpoints.before_step(step) if checkpoints is not None and previous is None else None
+            reused, unverified = (
+                _checked_reuse(checkpoints, step, cancel_probe)
+                if checkpoints is not None and previous is None else (None, None)
+            )
             input_fingerprint = step_input_fingerprint(
                 step, context, checkpoints.binding if checkpoints is not None else None, settings=settings,
             )
             if previous is not None:
                 result = previous
+            elif unverified is not None:
+                result = build_step_result(
+                    status=STEP_STATUS_FAILED, failure=unverified, summary=unverified['message'],
+                    error=unverified['message'],
+                )
             elif reused and reused['result']['status'] == STEP_STATUS_WAITING:
                 if not checkpoints.continuing:
                     raise CheckpointError('result_not_ready')
                 restore_context(context, reused)
+                ran = True
+                resumed_before = begin_step_observations(getattr(context, 'model_observations', None))
                 try:
                     result = resume_waiting_dependency_step(
                         step, context, settings=settings, user_id=user_id,
                         input_fingerprint=reused['input_fingerprint'], emit=emit, cancel_requested=cancel_probe,
                         saved_result=reused['result'],
                     )
+                    # A step continued after its wait can write the answer then.
+                    answer_fill = step_answer_context_fill(end_step_observations(
+                        resumed_before, getattr(context, 'model_observations', None),
+                    ))
                 except (
                     ResultContractError, ResultUnavailableError, PermissionError, ScreeningError,
                     WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError,
@@ -1960,6 +2238,12 @@ def _execute_dependency_plan(
             else:
                 started_at = _now_iso()
                 started = time.monotonic()
+                # The time the step waits for the planner's decision about a gap its answer
+                # states is not the step's own (from 1.0.145): the step's budget stops for it,
+                # the run's deadline does not (functions_orchestration_composition._ask_about_gap).
+                paused = [0.0]
+                context.step_budget_paused = paused
+                ran = True
                 reason = None
                 # A time budget first noticed only after the step's work had returned.
                 overrun = None
@@ -1975,7 +2259,7 @@ def _execute_dependency_plan(
                         reason = 'user_cancelled'
                     elif datetime.now(timezone.utc) >= deadline:
                         reason = 'run_timeout'
-                    elif time.monotonic() - started >= step_timeout:
+                    elif time.monotonic() - started - paused[0] >= step_timeout:
                         reason = 'step_timeout'
                     return reason is not None
 
@@ -1992,7 +2276,7 @@ def _execute_dependency_plan(
 
                 execution_control = OrchestrationExecutionControl(
                     step_deadline=started + step_timeout, run_deadline=deadline,
-                    cancel_requested=step_cancel, monotonic=time.monotonic,
+                    cancel_requested=step_cancel, monotonic=lambda: time.monotonic() - paused[0],
                     utcnow=lambda: datetime.now(timezone.utc),
                 )
                 running = _step_record(context, step, index, STEP_STATUS_RUNNING, None, started_at, None, 0)
@@ -2003,7 +2287,7 @@ def _execute_dependency_plan(
                 if checkpoints is not None:
                     checkpoints.begin_step(step, input_fingerprint)
                 save(running)
-                _emit(emit, {'type': 'step', 'phase': STEP_STATUS_RUNNING, **running, 'completed': index, 'total': len(steps)})
+                _emit(emit, {'type': 'step', 'phase': STEP_STATUS_RUNNING, **running, 'completed': position, 'total': len(steps)})
                 try:
                     result = _run_dependency_step(
                         step, context, settings, user_id, emit, step_cancel, resolver,
@@ -2023,14 +2307,14 @@ def _execute_dependency_plan(
                         )
                         if delay is None:
                             if waits.outlasts_available:
-                                step_left = step_timeout - (time.monotonic() - started)
+                                step_left = step_timeout - (time.monotonic() - started - paused[0])
                                 run_left = (deadline - datetime.now(timezone.utc)).total_seconds()
                                 reason = 'run_timeout' if run_left <= step_left else 'step_timeout'
                             break
                         _log_transient_retry(context, step, result, delay=delay, waits=waits)
                         _emit(emit, {
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
-                            'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': index, 'total': len(steps),
+                            'summary': _TRANSIENT_RETRY_SUMMARY, 'completed': position, 'total': len(steps),
                         })
                         if not _pause_before_retry(step_cancel, delay=delay):
                             break
@@ -2047,7 +2331,7 @@ def _execute_dependency_plan(
                             break
                         _emit(emit, {
                             'type': 'step', 'phase': STEP_STATUS_RUNNING, **running,
-                            'summary': recovery['summary'], 'completed': index, 'total': len(steps),
+                            'summary': recovery['summary'], 'completed': position, 'total': len(steps),
                         })
                         result = _run_dependency_step(
                             step, context, settings, user_id, emit, step_cancel, resolver,
@@ -2083,7 +2367,7 @@ def _execute_dependency_plan(
                 ) and isinstance(result, dict) and result.get('status') in (
                     STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL, STEP_STATUS_WAITING,
                 ):
-                    _log_step_over_budget(context, step, reason, time.monotonic() - started, step_timeout)
+                    _log_step_over_budget(context, step, reason, time.monotonic() - started - paused[0], step_timeout)
                 elif reason:
                     result = build_step_result(
                         status=STEP_STATUS_CANCELLED if reason == 'user_cancelled' else STEP_STATUS_FAILED,
@@ -2102,6 +2386,7 @@ def _execute_dependency_plan(
                 context.step_model_usage = end_step_observations(
                     observations_before, getattr(context, 'model_observations', None),
                 )
+                answer_fill = step_answer_context_fill(context.step_model_usage)
                 elapsed = int((time.monotonic() - started) * 1000)
                 completed_at = None if result['status'] == STEP_STATUS_WAITING else _now_iso()
                 task = result.get('task_result')
@@ -2126,6 +2411,9 @@ def _execute_dependency_plan(
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
             observation = result.get('observation')
+            # A waited run that failed, was cancelled or was left running when the user stopped the
+            # plan was started: its step keeps saying so, for the answer's facts and the reply's note.
+            run_sidecar = result.get('workflow_run') if step['capability_id'] == CAPABILITY_WORKFLOW_RUN else None
             delivery = {
                 field: deepcopy(result[field]) for field in ('outputs', 'output_error')
                 if step['role'] == 'render' and field in result
@@ -2140,6 +2428,8 @@ def _execute_dependency_plan(
                 replan_hint=result.get('replan_hint'),
             )
             result.update(delivery)
+            if isinstance(run_sidecar, dict):
+                result['workflow_run'] = deepcopy(run_sidecar)
             if completeness:
                 result['task_completeness'] = completeness
             if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
@@ -2163,8 +2453,25 @@ def _execute_dependency_plan(
 
             context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
+        if step['capability_id'] == CAPABILITY_WORKFLOW_RUN:
+            # Run steps run before every answer step, so each answer is told what became of them. An
+            # answer that doesn't read a run the plan still waits for runs now, and is told as well.
+            from functions_orchestration_workflow_runs import workflow_run_answer_fact
+
+            fact = workflow_run_answer_fact(
+                step, status, result, getattr(context, 'workflow_planning', None),
+            )
+            if fact is not None:
+                context.workflow_run_outcomes[step_id] = fact
         result = _restore_workflow_results(step, context, status, result, user_id=user_id)
         result = _restore_workflow_handoff(step, context, status, result, settings=settings, user_id=user_id)
+        context.step_budget_paused = None
+        if ran and step['role'] == 'gather' and status in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL):
+            # What this gather returned, for the gap loop (from 1.0.145; functions_gap_loop):
+            # how many sources its result cited, and a digest of each one's identity. Its step
+            # record keeps it, so an attempt continued after a wait or a restart still has it.
+            context.gather_evidence[step_id] = gathered_evidence(result.get('citations'))
+            result['gathered'] = deepcopy(context.gather_evidence[step_id])
         record = _step_record(context, step, index, status, result, started_at, completed_at, elapsed)
         record.update({
             'checkpoint_available': checkpoints is not None
@@ -2174,6 +2481,13 @@ def _execute_dependency_plan(
             'model_usage': [] if reused else deepcopy(getattr(context, 'step_model_usage', None) or []),
             # The step's fullest single request against its model's limit, for the Plan tab.
             'context_fill': None if reused else step_context_fill(getattr(context, 'step_model_usage', None)),
+            # The request that wrote an answer in this step, which the reply's context ring
+            # reads. A step that made none this time keeps the one its saved result came from
+            # (from 1.0.334).
+            'answer_context_fill': answer_fill or carried_answer_context_fill(
+                step_id, getattr(checkpoints, 'records', None),
+                getattr(context, 'inherited_answer_context_fills', None),
+            ),
             'reused': bool(reused),
             'reused_from_run_id': (reused.get('provenance') or {}).get('run_id') if reused else None,
             'effects_uncertain': step['capability_id'] in _EFFECT_CAPABILITIES
@@ -2183,11 +2497,15 @@ def _execute_dependency_plan(
         save(record)
         records.append(record)
         _record_step_ended(context, step, record, result)
-        _emit(emit, {'type': 'step', 'phase': status, **record, 'completed': index + 1, 'total': len(steps)})
+        _emit(emit, {'type': 'step', 'phase': status, **record, 'completed': position + 1, 'total': len(steps)})
 
+    records.sort(key=lambda record: record['step_index'])
     enabled = [step for step in steps if step['enabled']]
     required = [step for step in enabled if not step['optional']] or enabled
-    waiting = any(statuses[step['step_id']] == STEP_STATUS_WAITING for step in required)
+    # A step that waits on the run's form keeps the run open, optional or not: the form is shown.
+    waiting = any(statuses[step['step_id']] == STEP_STATUS_WAITING for step in required) or any(
+        statuses[step['step_id']] == STEP_STATUS_WAITING for step in enabled if asks_the_person(step)
+    )
     complete = bool(required) and all(statuses[step['step_id']] == STEP_STATUS_COMPLETED for step in required)
     message, response_reference, citations = '', None, []
     authorized_references = set()
@@ -2282,6 +2600,8 @@ def _execute_dependency_plan(
     elif (cancelled or not complete) and not answer_qualified:
         if not context.failures:
             context.failures.append(build_failure('result_partial' if partial else 'result_invalid'))
+        # Facts only: who acts next is decided when the attempt is closed, and the reply's
+        # closing is written there (``failed_reply_closing``; from 1.0.190).
         facts = failure_explanation(
             context.failures, partial=partial, cancelled=cancelled, answered=bool(message),
         )

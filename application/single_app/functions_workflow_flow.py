@@ -7,7 +7,7 @@ import re
 from copy import deepcopy
 
 from functions_workflow_configuration import normalize_chat_execution
-from functions_workflow_definitions import (
+from functions_workflow_definition_contract import (
     WORKFLOW_BINDABLE_OUTPUTS, WORKFLOW_OUTPUT_KINDS, WorkflowDefinitionError,
     _boolean, _name, _object, normalize_workflow_input_processing, normalize_workflow_output_contract,
     validate_workflow_publication_completion, workflow_output_kind_matches,
@@ -213,6 +213,7 @@ def compile_workflow_flow(workflow):
         if task.keys() - {
             "id", "type", "name", "instructions", "order", "runner", "document_action", "inputs",
             "reference_ids", "conversation_reference_ids", "conversation_send", "output_contract", "approval", "publication", "input_processing", "chat_execution",
+            "file_output",
         }:
             raise WorkflowDefinitionError("A catalogue task contains unsupported executable fields.")
         if task.get("type", "instructions") != "instructions":
@@ -237,6 +238,25 @@ def compile_workflow_flow(workflow):
             catalogue[identifier]["input_processing"] = normalize_workflow_input_processing(task["input_processing"])
         if task.get("output_contract") is not None:
             catalogue[identifier]["output_contract"] = normalize_workflow_output_contract(task["output_contract"])
+        if task.get("file_output") is not None:
+            # A file task renders one saved node output; it runs no model, agent or document action.
+            from functions_workflow_file_output import normalize_workflow_file_output
+
+            catalogue[identifier]["file_output"] = normalize_workflow_file_output(task["file_output"])
+            action = task.get("document_action") or {"type": "none"}
+            if (
+                any(task.get(field) is not None for field in (
+                    "publication", "input_processing", "approval", "conversation_send", "chat_execution",
+                ))
+                or not isinstance(action, dict) or action.get("type", "none") != "none"
+                or runner.get("type", "inherit") != "inherit"
+                or task.get("reference_ids") or task.get("conversation_reference_ids")
+            ):
+                raise WorkflowDefinitionError(
+                    "A file task renders one saved result: no runner, document action, approval, publication or references."
+                )
+        elif "file_output" in task:
+            catalogue[identifier].pop("file_output")
         if task.get("approval") is not None:
             approval = _object(task["approval"], {"required", "message"}, "Task approval")
             _boolean(approval.get("required", False), "Task approval requirement")
@@ -685,6 +705,37 @@ def compile_workflow_flow(workflow):
             "saved_record_report requires at least one node-output records or document_results input, or equivalent Repeat state."
         )
 
+    def check_file_task(file_output, bindings):
+        # The deliverables module reads the export registry, so it loads only for a file task.
+        from functions_workflow_file_output import WORKFLOW_FILE_INPUT_KINDS, workflow_file_source_kind
+
+        if (
+            len(bindings) != 1 or bindings[0]["source"].get("kind") != "node_output"
+            or bindings[0]["required"] is not True or bindings[0]["expected_kind"] not in WORKFLOW_FILE_INPUT_KINDS
+        ):
+            raise WorkflowDefinitionError(
+                "A file task reads exactly one required node output: records, text or json."
+            )
+        kinds = {contract_kind(contract, selector) for contract, selector in source_contracts(bindings[0]["source"]).values()}
+        if kinds != {bindings[0]["expected_kind"]}:
+            raise WorkflowDefinitionError("A file task's input must be exactly the kind its binding declares.")
+        source_kind = workflow_file_source_kind(file_output, bindings[0]["expected_kind"])
+        if source_kind == "structured_value":
+            # A profile with a schema of its own (a slide deck) is made only from content written
+            # for it, so the content was held to the file's checks before it is rendered (from 1.0.212).
+            from functions_generated_export_registry import prepared_content_schema
+
+            if prepared_content_schema(file_output["output_format"], file_output["profile"]):
+                wanted = {"output_format": file_output["output_format"], "profile": file_output["profile"]}
+                if any(
+                    contract.get("prepared_for") != wanted
+                    for contract, _selector in source_contracts(bindings[0]["source"]).values()
+                ):
+                    raise WorkflowDefinitionError(
+                        f"A {file_output['output_format']} file with profile {file_output['profile']} is made from "
+                        "content written for it: its producer's output contract names the file in prepared_for.",
+                    )
+
     def check_predicate(predicate, bindings):
         used = {binding["name"]: binding for binding in bindings}
 
@@ -771,6 +822,9 @@ def compile_workflow_flow(workflow):
                 after_possible.update({(node["id"], output) for output in WORKFLOW_BINDABLE_OUTPUTS})
                 if "run_when" not in node:
                     after_definite.update(keys)
+                file_output = catalogue[node["task_id"]].get("file_output")
+                if file_output is not None:
+                    check_file_task(file_output, bindings)
                 publication = catalogue[node["task_id"]].get("publication")
                 if publication is not None:
                     if len(bindings) != 1:
@@ -881,4 +935,34 @@ def compile_workflow_flow(workflow):
         "successor": successor, "dependencies": dependencies,
         "definite_outputs": definite, "possible_outputs": possible,
         "node_loop_ids": node_loop_ids, "loop_item_schemas": loop_item_schemas,
+        "file_branch": _file_branch(catalogue, task_nodes, dependencies, node_loop_ids),
     }
+
+
+def _file_branch(catalogue, task_nodes, dependencies, node_loop_ids):
+    """The task nodes whose failure costs only files (from 1.0.211).
+
+    A task node outside every loop is on the file branch when it is a file task, or when it has
+    readers and every one of them is on the branch. The readers come from the compiled bindings
+    (tasks, joins, loop and Repeat exports, Collects, conditions and the flow's own outputs), so the
+    rule is structural: a task that anything else reads, the run's report among them, is never on
+    it. Inside a loop the run's own per-item rules stay as they are.
+    """
+    readers = {}
+    for consumer, keys in dependencies.items():
+        for producer, _output in keys:
+            readers.setdefault(producer, set()).add(consumer)
+    outside = {node_id for node_id in task_nodes.values() if not node_loop_ids.get(node_id)}
+    branch = {
+        node_id for task_id, node_id in task_nodes.items()
+        if node_id in outside and catalogue[task_id].get("file_output") is not None
+    }
+    changed = True
+    while changed:
+        changed = False
+        for node_id in outside - branch:
+            node_readers = readers.get(node_id)
+            if node_readers and node_readers <= branch:
+                branch.add(node_id)
+                changed = True
+    return frozenset(branch)

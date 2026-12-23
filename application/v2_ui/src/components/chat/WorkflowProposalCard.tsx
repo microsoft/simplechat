@@ -6,6 +6,10 @@
 // reach, its alerts -- and offers Create, Deny and Edit. After a decision it shows where the
 // proposal stands, read back from the server on every load, so a reload or a second tab shows the
 // same answer. All planner-written text is rendered as plain text.
+//
+// A revision (from 1.0.326) proposes changes to a workflow this conversation created. Its card shows the
+// workflow as it would be, marks the tasks that change, and offers Apply changes, the saved workflow
+// in the workflow editor, and Deny. Nothing changes until the requester applies it.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
@@ -26,6 +30,7 @@ import {
 } from '../../lib/workflowEditor';
 import {
     acceptWorkflowProposal,
+    applyWorkflowRevision,
     denyWorkflowProposal,
     fetchWorkflowProposalDraft,
     fetchWorkflowProposals,
@@ -35,6 +40,7 @@ import {
     type WorkflowProposalMode,
     type WorkflowProposalState,
     type WorkflowProposalSummary,
+    type WorkflowRevisionApplyResponse,
     workflowProposalMergeText as mergeTaskText,
 } from '../../lib/workflowProposals';
 
@@ -54,14 +60,19 @@ const STATE_LABELS: Record<WorkflowProposalState, string> = {
     deleted: 'Workflow deleted',
     expired: 'Expired',
     unavailable: 'Unavailable',
+    replaced: 'Replaced',
+    applied: 'Changes applied',
+    applying: 'Applying',
 };
 
-// Why a proposal cannot be used. Fixed text: the server sends only the closed reason.
+// Why a proposal cannot be used, by the server's closed reason. A limit comes with the server's own
+// sentence and its numbers (reason_text, from 1.0.377), which is shown instead.
 const REASON_TEXT: Record<string, string> = {
     workflows_unavailable: 'Personal workflows are not available to you right now.',
-    quota_reached: 'You have reached the limit on workflows created from chat. Delete one in Workflows to make room.',
+    quota_reached: 'The limit on workflows created from chat is reached. Delete one in Workflows to make room.',
     model_unavailable: 'The default model is not available for workflows, so this proposal cannot be created.',
     no_suitable_agent: 'None of your agents can do everything this workflow needs.',
+    web_access_unavailable: 'Web search or reading linked pages is not available to workflows here, so this proposal cannot be created.',
     agent_unavailable: 'The agent this workflow uses is no longer available to you.',
     file_sync_source_unavailable: 'A File Sync source this workflow uses is no longer available to you.',
     reference_unavailable: 'A document this workflow uses is no longer available to you.',
@@ -71,8 +82,14 @@ const REASON_TEXT: Record<string, string> = {
     workflow_proposals_disabled: 'Workflow proposals are turned off.',
     workflow_role_required: 'You need workflow access to use this proposal.',
     workflow_shared_conversation: 'Workflow proposals are available only in your own conversations.',
+    workflow_changed: 'This workflow changed since these changes were proposed. Ask again in chat, or edit it in the workflow editor.',
+    workflow_gone: 'The workflow these changes are for no longer exists.',
 };
 const REASON_FALLBACK = 'This proposal is not available.';
+
+function reasonNote(proposal: WorkflowProposal): string {
+    return proposal.reason_text || (proposal.reason && REASON_TEXT[proposal.reason]) || REASON_FALLBACK;
+}
 
 const ACTION_LABELS: Record<string, string> = {
     email: 'Email',
@@ -83,6 +100,8 @@ const ACTION_LABELS: Record<string, string> = {
     openapi: 'API calls',
     mcp: 'MCP tools',
     other: 'Other tools',
+    web_search: 'Web search',
+    url_fetch: 'Reading linked pages',
 };
 
 const SIMILAR_LABELS: Record<string, string> = {
@@ -143,7 +162,38 @@ function alertsText(summary: WorkflowProposalSummary): string {
     return `${when}, severity ${summary.alerts.severity === 'low' ? 'Low' : 'Info'}. It appears in your notifications and never pops up.`;
 }
 
+function revisionNote(proposal: WorkflowProposal): string {
+    switch (proposal.state) {
+        case 'pending':
+            return 'Nothing changes until you choose. The workflow keeps whether it is on or paused.';
+        case 'applying':
+            return 'Applying the changes.';
+        case 'applied':
+            return 'Changes applied to the saved workflow.';
+        case 'denied':
+            return 'You denied these changes. The workflow was not changed.';
+        case 'expired':
+            return 'These changes expired. Ask in chat again.';
+        case 'replaced':
+            return 'Newer changes in this conversation replaced these. Nothing was changed from them.';
+        default:
+            return reasonNote(proposal);
+    }
+}
+
+function revisionChanges(summary: WorkflowProposalSummary): string {
+    const revision = summary.revision;
+    const changed = summary.tasks.filter((task) => task.changed).length;
+    const parts = [
+        changed ? `${countLabel(changed, 'task is', 'tasks are')} new or changed.` : '',
+        revision?.removed_tasks ? `${countLabel(revision.removed_tasks, 'task is', 'tasks are')} removed.` : '',
+        revision?.trigger_changed ? 'When it runs changes.' : '',
+    ].filter(Boolean);
+    return parts.length ? parts.join(' ') : 'Only its name, description or alerts change.';
+}
+
 function stateNote(proposal: WorkflowProposal): string {
+    if (proposal.kind === 'revision') return revisionNote(proposal);
     const trigger = proposal.summary?.trigger_type;
     switch (proposal.state) {
         case 'pending':
@@ -164,8 +214,10 @@ function stateNote(proposal: WorkflowProposal): string {
                 : 'You deleted the workflow this proposal created.';
         case 'expired':
             return 'This proposal expired. Ask in chat again for a new one.';
+        case 'replaced':
+            return 'A newer proposal in this conversation replaced this one. Nothing was created from it.';
         default:
-            return (proposal.reason && REASON_TEXT[proposal.reason]) || REASON_FALLBACK;
+            return reasonNote(proposal);
     }
 }
 
@@ -180,8 +232,20 @@ function afterAccept(proposal: WorkflowProposal, response: WorkflowProposalAccep
         ...proposal,
         state: response.state,
         reason: null,
+        reason_text: null,
         workflow: response.workflow,
         actions: { accept: false, edit: false, deny: false, create_again: false, open_workflow: true },
+    };
+}
+
+function afterApply(proposal: WorkflowProposal, response: WorkflowRevisionApplyResponse): WorkflowProposal {
+    return {
+        ...proposal,
+        state: 'applied',
+        reason: null,
+        reason_text: null,
+        workflow: response.workflow ?? proposal.workflow,
+        actions: { accept: false, edit: false, deny: false, create_again: false, open_workflow: Boolean(response.workflow ?? proposal.workflow) },
     };
 }
 
@@ -246,10 +310,15 @@ function Microsoft365({ proposal }: { proposal: WorkflowProposal }) {
 function ProposalDetails({ proposal }: { proposal: WorkflowProposal }) {
     const summary = proposal.summary;
     if (!summary) return null;
+    // The heading names the saved workflow, so a change of its name is stated here (from 1.0.377).
+    const savedName = proposal.kind === 'revision' ? proposal.workflow?.name : '';
+    const newName = savedName && summary.name && summary.name !== savedName ? summary.name : '';
     return (
         <>
             {summary.description ? <p className="break-words text-text-2">{summary.description}</p> : null}
             <dl className="space-y-1.5">
+                {proposal.kind === 'revision' ? <Detail term="Changes">{revisionChanges(summary)}</Detail> : null}
+                {newName ? <Detail term="New name">{newName}</Detail> : null}
                 <Detail term="When">{whenText(summary)}</Detail>
                 <Detail term="How often">{howOftenText(summary)}</Detail>
                 <Detail term="Alerts"><span className="whitespace-pre-line">{alertsText(summary)}</span></Detail>
@@ -261,7 +330,14 @@ function ProposalDetails({ proposal }: { proposal: WorkflowProposal }) {
             <ol aria-label="Workflow tasks" className="space-y-2">
                 {summary.tasks.map((task, index) => (
                     <li key={index} className="min-w-0 space-y-1 rounded-lg border border-edge bg-surface-1 p-2">
-                        <p className="break-words font-medium text-text-1">{`${index + 1}. ${task.title || 'Untitled task'}`}</p>
+                        <p className="break-words font-medium text-text-1">
+                            {`${index + 1}. ${task.title || 'Untitled task'}`}
+                            {task.changed ? (
+                                <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-medium text-accent">
+                                    New or changed
+                                </span>
+                            ) : null}
+                        </p>
                         <p className="break-words text-text-2">
                             {task.merge
                                 ? mergeTaskText(task)
@@ -273,7 +349,7 @@ function ProposalDetails({ proposal }: { proposal: WorkflowProposal }) {
                             <p className="break-words text-text-2">{`Needs: ${actionList(task.requested_actions)}.`}</p>
                         ) : null}
                         {task.action_kinds.length && !task.merge ? (
-                            <p className="break-words text-text-2">{`The agent can use: ${actionList(task.action_kinds)}.`}</p>
+                            <p className="break-words text-text-2">{`${task.runner === 'agent' ? 'The agent' : 'The default model'} can use: ${actionList(task.action_kinds)}.`}</p>
                         ) : null}
                         {task.inputs.length ? (
                             <p className="break-words text-text-2">
@@ -325,7 +401,7 @@ function ProposalCard({
 }) {
     const headingId = useId();
     const cardRef = useRef<HTMLElement>(null);
-    const [busy, setBusy] = useState<'enabled' | 'paused' | 'again' | 'deny' | 'edit' | null>(null);
+    const [busy, setBusy] = useState<'enabled' | 'paused' | 'again' | 'deny' | 'edit' | 'apply' | null>(null);
     const [error, setError] = useState('');
     const [confirmDeny, setConfirmDeny] = useState(false);
     const [editor, setEditor] = useState<{
@@ -344,6 +420,23 @@ function ProposalCard({
     const name = proposal.workflow?.name || summary?.name || 'Proposed workflow';
     const manual = summary?.trigger_type === 'manual';
     const actions = proposal.actions;
+    const revision = proposal.kind === 'revision';
+
+    const apply = async () => {
+        if (busy) return;
+        setBusy('apply');
+        setError('');
+        try {
+            const response = await applyWorkflowRevision(runId, proposal.proposal_id, conversationId);
+            onChanged(afterApply(proposal, response));
+        } catch (cause) {
+            setError(errorText(cause, 'Could not apply the changes.'));
+        } finally {
+            setBusy(null);
+            setSettled((value) => value + 1);
+            onRefresh();
+        }
+    };
 
     const accept = async (mode: WorkflowProposalMode, createAgain = false) => {
         if (busy) return;
@@ -424,17 +517,20 @@ function ProposalCard({
     }, [runId, proposal.proposal_id, conversationId, editor?.note]);
 
     const isCreated = proposal.state === 'created_enabled' || proposal.state === 'created_paused';
+    const isDone = isCreated || proposal.state === 'applied';
     const expiry = proposal.state === 'pending' ? expiryText(proposal.expires_at) : '';
     return (
         <article ref={cardRef} tabIndex={-1} aria-labelledby={headingId}
             className="min-w-0 space-y-2 rounded-xl border border-edge bg-surface-2 p-3 text-xs outline-none focus-visible:ring-2 focus-visible:ring-accent">
             <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                    <p className="text-text-3">Proposed workflow</p>
-                    <h4 id={headingId} className="break-words text-sm font-medium text-text-1">{name}</h4>
+                    <p className="text-text-3">{revision ? 'Proposed changes' : 'Proposed workflow'}</p>
+                    <h4 id={headingId} className="break-words text-sm font-medium text-text-1">
+                        {revision ? `Changes to ${name}` : name}
+                    </h4>
                 </div>
                 <p role="status" className={clsx('rounded px-2 py-0.5 font-medium',
-                    isCreated ? 'bg-ok-soft text-ok'
+                    isDone ? 'bg-ok-soft text-ok'
                         : proposal.state === 'unavailable' || proposal.state === 'expired' ? 'bg-warn-soft text-warn'
                         : 'bg-surface-3 text-text-2')}>
                     {STATE_LABELS[proposal.state]}
@@ -443,7 +539,7 @@ function ProposalCard({
             <ProposalDetails proposal={proposal} />
             <p className="break-words text-text-2">{[stateNote(proposal), expiry].filter(Boolean).join(' ')}</p>
             {isCreated && proposal.workflow ? <WorkflowProposalRunSummary workflowId={proposal.workflow.id} workflowName={name} /> : null}
-            {proposal.state === 'creating' && pollingStopped ? (
+            {(proposal.state === 'creating' || proposal.state === 'applying') && pollingStopped ? (
                 <p className="break-words text-text-2">
                     This is taking longer than expected.{' '}
                     <GlassButton size="sm" variant="ghost" onClick={onCheckAgain}>Check again</GlassButton>
@@ -451,7 +547,11 @@ function ProposalCard({
             ) : null}
             {error ? <p role="alert" className="break-words rounded-lg bg-danger-soft p-2 text-danger">{error}</p> : null}
             <div className="flex flex-wrap items-center gap-2">
-                {actions.accept ? (manual ? (
+                {actions.accept && revision ? (
+                    <GlassButton size="sm" variant="primary" disabled={Boolean(busy)} onClick={() => void apply()}>
+                        {busy === 'apply' ? 'Applying…' : 'Apply changes'}
+                    </GlassButton>
+                ) : actions.accept ? (manual ? (
                     <GlassButton size="sm" variant="primary" disabled={Boolean(busy)} onClick={() => void accept('enabled')}>
                         {busy === 'enabled' ? 'Creating…' : 'Create'}
                     </GlassButton>
@@ -484,17 +584,17 @@ function ProposalCard({
                 {actions.open_workflow && proposal.workflow ? (
                     <Link to={workflowProposalLink(proposal.workflow.id)}
                         className="inline-flex h-8 items-center rounded-xl px-3 text-sm font-medium text-accent hover:bg-surface-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
-                        Open workflow
+                        {revision && proposal.state !== 'applied' ? 'Edit in workflow editor' : 'Open workflow'}
                     </Link>
                 ) : null}
             </div>
-            {actions.accept && manual ? (
+            {actions.accept && manual && !revision ? (
                 <p className="text-text-3">It runs only when you start it from Workflows.</p>
             ) : null}
             {confirmDeny ? (
                 <ConfirmDialog
-                    title="Deny this workflow proposal?"
-                    description={`SimpleChat will not create ${name}.`}
+                    title={revision ? 'Deny these changes?' : 'Deny this workflow proposal?'}
+                    description={revision ? `${name} stays as it is.` : `SimpleChat will not create ${name}.`}
                     confirmLabel="Deny"
                     busy={busy === 'deny'}
                     onConfirm={() => void deny()}
@@ -568,7 +668,7 @@ export function WorkflowProposalCards({ conversationId, runId }: { conversationI
 
     // While a decision is being created elsewhere, check back briefly: stop when the server's claim
     // window has passed or after a fixed number of checks, and wait while the tab is hidden.
-    const creating = Boolean(proposals?.some((proposal) => proposal.state === 'creating'));
+    const creating = Boolean(proposals?.some((proposal) => proposal.state === 'creating' || proposal.state === 'applying'));
     const [pollRound, setPollRound] = useState(0);
     useEffect(() => {
         if (!creating) {

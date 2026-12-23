@@ -17,13 +17,15 @@ Updated in: 0.261.272 - Chats grounded in a public workspace follow that workspa
 """
 
 from config import *
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from functions_settings import get_settings, update_settings, cosmos_user_settings_container
 from functions_group import cosmos_groups_container
 from functions_public_workspaces import cosmos_public_workspaces_container
 from functions_documents import delete_document, delete_document_chunks
-from functions_simplechat_operations import delete_blob_backed_chat_message_files
+from functions_chat_message_blob_files import delete_blob_backed_chat_message_files
 from functions_activity_logging import log_conversation_deletion, log_conversation_archival
 from functions_collaboration import delete_collaboration_conversation_for_retention
+from functions_orchestration_backing_deletion import delete_orchestration_backing
 from functions_m365_pending_delivery import cancel_m365_conversation_deliveries
 from functions_conversation_cache import invalidate_conversation_cache_for_item
 from functions_notifications import create_notification, create_group_notification, create_public_workspace_notification
@@ -1056,6 +1058,7 @@ def delete_aged_conversations(
                         conversation_item,
                         workspace_type=workspace_type,
                         archiving_enabled=archiving_enabled,
+                        delete_orchestration_backing=delete_orchestration_backing,
                     )
                 else:
                     deletion_detail = _delete_standard_conversation_for_retention(

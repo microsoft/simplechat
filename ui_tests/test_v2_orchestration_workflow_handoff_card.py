@@ -54,7 +54,7 @@ import functions_orchestration_workflow_runs as workflow_runs  # noqa: E402  (th
 import functions_workflow_editor  # noqa: E402  (the editor options the server sends)
 import functions_workflow_handoff_builder as builder  # noqa: E402  (the disclosure the card shows)
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 def server_literal(module, name):
@@ -74,7 +74,8 @@ DECISIONS = "functions_orchestration_workflow_handoff_decisions"
 ERROR_MESSAGES = server_literal(DECISIONS, "ERROR_MESSAGES")
 ERROR_STATUS = server_literal(DECISIONS, "_ERROR_STATUS")
 URL_ACCESS_NOTE = server_literal("functions_orchestration_workflow_proposals", "URL_ACCESS_NOTE")
-LEGACY_PLAN_MESSAGE = server_literal("functions_orchestration_schema", "LEGACY_PLAN_MESSAGE")
+# The schema module re-exports this from the failure vocabulary module, where the literal lives.
+LEGACY_PLAN_MESSAGE = server_literal("functions_orchestration_failures", "LEGACY_PLAN_MESSAGE")
 HANDOFF_EDIT_LOOP_MESSAGE = server_literal("functions_workflow_drafts", "HANDOFF_EDIT_LOOP_MESSAGE")
 
 CONVERSATION = "handoff-chat"
@@ -396,8 +397,7 @@ class HandoffApi:
         if request.method == "GET" and path in self.assets:
             route.fulfill(path=str(self.assets[path]))
             return
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
+        if answer_background_poll(route):
             return
         query = parse_qs(parsed.query)
         body = request.post_data_json if request.method == "POST" else None

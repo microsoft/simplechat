@@ -14,6 +14,7 @@ from typing import Dict, Any, List, Optional
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel.functions import kernel_function
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
@@ -44,6 +45,16 @@ class SQLQueryPlugin(BasePlugin):
     (``functions_argument_refusal``) with the check's issues and the statement form it admits
     (from 1.0.102). Before, it was raised and returned as a query error.
     """
+
+    READ_ONLY_FUNCTIONS = frozenset({
+        "validate_query",
+    })
+
+    def call_only_reads(self, function_name, arguments=None):
+        """A statement only reads while the action refuses every other kind (``read_only``)."""
+        if function_name in ("execute_query", "execute_scalar", "query_database"):
+            return bool(self.read_only)
+        return super().call_only_reads(function_name, arguments)
 
     def __init__(self, manifest: Dict[str, Any]):
         super().__init__(manifest)
@@ -381,13 +392,14 @@ class SQLQueryPlugin(BasePlugin):
                 f"[SQL_QUERY_PLUGIN] Error executing query database_type={self.database_type} "
                 f"exception_type={type(e).__name__} message={e}"
             )
-            error_result = {
+            error_result = failed_result({
                 "error": str(e),
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "query_failed",
                 "query": query,
                 "columns": [],
                 "data": [],
                 "row_count": 0
-            }
+            })
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(error_result, self.metadata)
@@ -453,11 +465,12 @@ class SQLQueryPlugin(BasePlugin):
                 f"[SQL_QUERY_PLUGIN] Error executing scalar query database_type={self.database_type} "
                 f"exception_type={type(e).__name__} message={e}"
             )
-            error_result = {
+            error_result = failed_result({
                 "error": str(e),
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "query_failed",
                 "query": query,
                 "value": None
-            }
+            })
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(error_result, self.metadata)
@@ -558,14 +571,15 @@ class SQLQueryPlugin(BasePlugin):
                 f"[SQL_QUERY_PLUGIN] Error in query_database database_type={self.database_type} "
                 f"exception_type={type(e).__name__} message={e}"
             )
-            error_result = {
+            error_result = failed_result({
                 "error": str(e),
+                "error_type": "connection_failed" if isinstance(e, SqlConnectionError) else "query_failed",
                 "question": question,
                 "query": query,
                 "columns": [],
                 "data": [],
                 "row_count": 0
-            }
+            })
             if isinstance(e, SqlConnectionError):
                 error_result["error_code"] = e.diagnostic.code
             return ResultWithMetadata(error_result, self.metadata)

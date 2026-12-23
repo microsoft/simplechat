@@ -7,7 +7,13 @@ import logging
 from azure.core import MatchConditions
 from flask import make_response
 
+from azure.cosmos import exceptions
 from config import *
+import math
+import uuid
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+from datetime import datetime, timedelta
+from flask import jsonify, request, session
 from functions_appinsights import log_event
 from functions_authentication import *
 from functions_notifications import create_notification
@@ -54,9 +60,18 @@ from functions_review_lifecycle import (
 from functions_settings import *
 from swagger_wrapper import swagger_route, get_auth_security   
 from functions_route_errors import log_route_exception
+from public_errors import PublicLookupError, PublicPermissionError, public_error_message
 
 
-ALLOWED_FEEDBACK_TYPES = {"Positive", "Negative", "Neutral"}
+# Names other modules take from this one, through `from route_backend_feedback import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_backend_feedback",
+]
+
+
 ALLOWED_PAGE_SIZES = {10, 20, 50, 100}
 FEEDBACK_TYPE_NORMALIZATION = {
     "positive": "Positive",
@@ -89,10 +104,10 @@ def _authorize_feedback_conversation(user_id, conversation_id):
             partition_key=conversation_id,
         )
     except CosmosResourceNotFoundError as exc:
-        raise LookupError(f"Conversation {conversation_id} not found") from exc
+        raise PublicLookupError(f"Conversation {conversation_id} not found") from exc
 
     if conversation_item.get("user_id") != user_id:
-        raise PermissionError("Forbidden")
+        raise PublicPermissionError("Forbidden")
 
     return conversation_item
 
@@ -980,7 +995,7 @@ def register_route_backend_feedback(bp):
             items, _users = _load_admin_feedback(filters)
             return _build_feedback_export_response(items, 'feedback_review_export', include_user_id=True)
         except ValueError as e:
-            return jsonify({"error": str(e)}), 400
+            return jsonify({"error": public_error_message(e, 'The feedback export filters are not valid.', context='feedback_review_export')}), 400
         except Exception as e:
             log_route_exception('feedback_review_export', e)
             return jsonify({"error": "Failed to export feedback."}), 500

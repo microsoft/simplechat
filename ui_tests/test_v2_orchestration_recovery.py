@@ -12,6 +12,10 @@ Empty pending-credential polling fixture updated in: 0.261.341
 Delayed detail, list and reconciliation reads fenced in: 0.261.356
 Available-information completion and explicit output-only continuation covered in: 0.261.399
 Qualified calculation output/action gap guards covered in: 0.261.446
+Updated for the current review drawer: 1.0.336 (the drawer can redraw its recovery notice after
+the saved attempt loads, closing Run details, so the failure check reopens it until it shows).
+The fresh-step check waits for the page's own reconnect check before holding steps reads, and the
+interrupted-publication check waits for the ended run before checking its saved status: 1.0.336
 
 The production controller, SSE reader, stores, message list, and Run drawer execute
 in the existing local/Azure Playwright harness. Only API responses are deterministic.
@@ -24,7 +28,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect
 
 import test_v2_orchestration_plan_editor as editor_tests
 from test_v2_orchestration_plan_editor import (  # noqa: F401
@@ -32,7 +36,7 @@ from test_v2_orchestration_plan_editor import (  # noqa: F401
     editor_assets,
     editor_browser,
 )
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload  # noqa: E402
+from v2_pending_action_stubs import answer_background_poll  # noqa: E402
 
 
 pytestmark = pytest.mark.ui
@@ -191,14 +195,7 @@ class RecoveryApi:
     def handle(self, route):
         request = route.request
         path = urlsplit(request.url).path
-        if is_pending_actions_list(request.method, path):
-            route.fulfill(json=pending_actions_payload())
-            return
-        if request.method == "GET" and path in {"/api/v2/user-input/pending", "/api/action-credentials/pending"}:
-            route.fulfill(json={"requests": [], "csrf_token": "fixture-token"})
-            return
-        if path == "/api/action-credentials/pending" and request.method == "GET":
-            route.fulfill(json={"requests": []})
+        if answer_background_poll(route):
             return
         body = request.post_data_json if request.post_data else None
         self.requests.append({"path": path, "method": request.method, "body": body})
@@ -363,16 +360,61 @@ def start_failure(page, api):
     expect(page.get_by_text(FAILURE, exact=True).first).to_be_visible()
     expect(page.get_by_role("button", name="Retry from failed step").first).to_be_enabled()
 
-def open_recovery_details(scope):
-    """Advanced controls are explicit disclosures, never default diagnostic panels."""
+def open_recovery_details(scope, click_timeout=None):
+    """Advanced controls are explicit disclosures, never default diagnostic panels.
+
+    An open disclosure has open="", which is falsy, so only a missing attribute means closed.
+    """
     activity = scope.locator('[data-testid="quiet-activity"] > details')
-    if activity.count() and not activity.first.get_attribute("open"):
-        activity.first.locator("summary").first.click()
+    if activity.count() and activity.first.get_attribute("open") is None:
+        activity.first.locator("summary").first.click(timeout=click_timeout)
     details = scope.locator('section[aria-label="Orchestration recovery"] > details')
     for index in range(details.count()):
         item = details.nth(index)
-        if not item.get_attribute("open"):
-            item.locator("summary").first.click()
+        if item.get_attribute("open") is None:
+            item.locator("summary").first.click(timeout=click_timeout)
+
+
+def open_recovery_details_until_visible(scope, target, attempts=5):
+    """Open the recovery disclosures until target shows.
+
+    The drawer redraws its recovery notice when the saved attempt finishes loading, which can
+    close a disclosure opened a moment earlier, so opening is retried rather than done once.
+    """
+    for _ in range(attempts):
+        try:
+            # A disclosure replaced while it is clicked is found again on the next attempt.
+            open_recovery_details(scope, click_timeout=2000)
+            expect(target).to_be_visible(timeout=1000)
+            return
+        except (AssertionError, PlaywrightTimeoutError):
+            continue
+    expect(target).to_be_visible()
+
+
+def wait_until(page, condition, message, timeout_ms=10000):
+    """Poll a condition on the test's API double while the page keeps running."""
+    for _ in range(timeout_ms // 50):
+        if condition():
+            return
+        page.wait_for_timeout(50)
+    assert condition(), message
+
+
+def advance_clock_until(page, check, step_ms=1000, steps=15):
+    """Move the installed page clock in steps until check(timeout) stops raising.
+
+    A poll is scheduled only once the request before it has settled, which can be after a
+    single clock jump, so the clock moves in steps instead of once.
+    """
+    for _ in range(steps):
+        page.clock.run_for(step_ms)
+        try:
+            check(500)
+            return
+        except AssertionError:
+            continue
+    check(5000)
 
 
 def review_saved_attempt(page):
@@ -381,8 +423,9 @@ def review_saved_attempt(page):
 
 
 def check_saved_status(page):
-    open_recovery_details(page)
-    page.get_by_role("button", name="Check saved status").first.click()
+    button = page.get_by_role("button", name="Check saved status").first
+    open_recovery_details_until_visible(page, button)
+    button.click()
 
 
 def stop_from_composer(page):
@@ -411,8 +454,7 @@ def test_failure_persists_in_main_and_drawer_and_confirmed_retry_reuses_progress
     assert failed_message["hybrid_citations"][0]["document_id"] == "doc-a"
     review_saved_attempt(page)
     drawer = page.get_by_role("complementary", name="Review drawer")
-    open_recovery_details(drawer)
-    expect(drawer.get_by_text(FAILURE, exact=True)).to_be_visible()
+    open_recovery_details_until_visible(drawer, drawer.get_by_text(FAILURE, exact=True))
     expect(drawer.locator("p").filter(has_text="Reuse saved results:")).to_contain_text("Read quarterly reports")
     drawer.get_by_role("button", name="Retry from failed step").click()
     dialog = page.get_by_role("dialog", name="Retry this failed step?")
@@ -545,7 +587,10 @@ def test_successful_running_poll_restores_confirmed_task_without_replay(recovery
         api.status_reads_fail = False
         page.evaluate("""({conversation, run}) => window.OrchHarness.controller
             .reconcileOrchestrationRun(conversation, run)""", {"conversation": CONVERSATION, "run": run_id})
-    expect(activity.get_by_role("status")).to_have_text("Reading evidence: Read quarterly reports")
+    status = activity.get_by_role("status")
+    advance_clock_until(
+        page, lambda timeout: expect(status).to_have_text("Reading evidence: Read quarterly reports", timeout=timeout),
+    )
     assert page.evaluate("""(id) => window.OrchHarness.stores.orchestration.useOrchestrationStore
         .getState().runRecovery[id].transportUnknown""", run_id) is False
     expect(page.get_by_text("Execution status not confirmed")).to_have_count(0)
@@ -561,6 +606,12 @@ def test_fresh_scoped_step_clears_disconnect_and_fences_delayed_running_poll(rec
     mount_recovery(page, api)
     page.get_by_role("button", name="Approve and run the plan").click()
     run_id = api.plan["run_id"]
+    # The dropped stream starts the page's own status check. It finishes before the steps read
+    # is held, so that read is the one the reconcile below starts, not the page's own: held, the
+    # page's would keep its check open and the reconcile below would join it without a read.
+    wait_until(page, lambda: api.calls("/steps"), "The dropped stream did not check the saved steps.")
+    page.wait_for_function("""(id) => window.OrchHarness.stores.orchestration.useOrchestrationStore
+        .getState().runRecovery[id]?.checking === false""", arg=run_id)
     held = []
 
     def delay_steps(route):
@@ -850,6 +901,9 @@ def test_expired_publication_reports_uncertainty_instead_of_an_unsaved_claim(rec
     api.begin_finalization(run_id, "failed")
     api.records[run_id]["finalization_status"] = "interrupted"
     api.records[run_id]["recovery"] = api.recovery(run_id)
+    # The page's five-second status poll finds the ended run and replaces the running activity
+    # with its outcome; Check saved status is offered there, so the check waits for that.
+    expect(page.get_by_test_id("quiet-activity")).to_have_count(0, timeout=15000)
     check_saved_status(page)
     expect(page.get_by_text("before a final conversation message could be confirmed", exact=False).first).to_be_visible()
     expect(page.get_by_text("message was not saved", exact=False)).to_have_count(0)
@@ -957,8 +1011,8 @@ def test_transport_loss_then_legacy_refusal_ends_the_tracked_run(recovery_ui):
     run_id = api.plan["run_id"]
     assert run_id in main_state(page)["inFlight"]
     api.legacy.add(run_id)
-    page.clock.run_for(5000)
-    expect(page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first).to_be_visible()
+    legacy_notice = page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first
+    advance_clock_until(page, lambda timeout: expect(legacy_notice).to_be_visible(timeout=timeout))
     state = main_state(page)
     assert run_id not in state["inFlight"]
     assert state["history"][CONVERSATION][0]["status"] == "failed"
@@ -980,8 +1034,13 @@ def test_stop_on_a_legacy_run_releases_it_with_the_server_message(recovery_ui):
     page.get_by_role("button", name="Approve and run the plan").click()
     expect(page.get_by_test_id("quiet-activity").get_by_role("status")).to_be_visible()
     run_id = api.plan["run_id"]
+    # Refuse the run only once Stop can be pressed: a status poll that is refused first would end
+    # the run and take the button away.
+    page.evaluate("() => window.OrchHarness.mount('mount-b', 'Composer')")
+    stop = page.get_by_role("button", name="Stop generating")
+    expect(stop).to_be_visible()
     api.legacy.add(run_id)
-    stop_from_composer(page)
+    stop.click()
     expect(page.get_by_text(LEGACY_PLAN_MESSAGE, exact=True).first).to_be_visible()
     assert run_id not in main_state(page)["inFlight"]
     assert not has_active_orchestration(page)

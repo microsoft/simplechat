@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.132
+Version: 1.0.391
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -13,7 +13,13 @@ is asked with the results the step reads, a cell is named by its column and row,
 stated as not found in part is met by a stated gap); 1.0.96 (a page of the public web stands for
 a claim only when it states it of what the claim names, or a piece links the two); 1.0.132 (the
 server's own citation markers are found as the exact strings it built, each stated gap has a
-kind, and the turn's context is a piece of evidence)
+kind, and the turn's context is a piece of evidence); 1.0.147 (what a later step of the turn
+owns is judged when that step has run); 1.0.201 (the only check, for chat and saved workflow
+tasks; the check made on the whole answer, its word lists and its setting removed); 1.0.262 (the
+person's words beside the app's reading of them, and a difference with the run's record written
+from its values); 1.0.321 (a verdict is kept by the pieces its call held, the items of the same
+request scope are kept for another answer, and every call is timed by stage); 1.0.391 (a step of the
+run's record says what came of it, and refusals and card decisions are facts of the turn)
 
 ## Overview
 
@@ -21,16 +27,18 @@ The check of an answer is made claim by claim, every finding goes back to the an
 the answer step writes from its inputs in as many calls as they need. This is section 6 of the
 orchestration loop proposal
 ([ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md](ORCHESTRATION_REACTIVE_LOOP_PROPOSAL.md), sections
-6.3 to 6.5). Every change of behaviour is behind one setting, **Check Answers Claim By Claim**
-(`enable_chat_orchestration_claim_check`), which is on by default from 1.0.8. The logging is
-added whichever way an answer is checked.
+6.3 to 6.5). From 1.0.201 it is the only check of an answer's content, for chat orchestration
+and for saved workflow tasks, and it has no setting.
 
-With the setting off, the check that existed before is used. It sends the request, the
-contract, every piece of evidence and the whole answer in one model call, and returns one
-verdict for "every claim is supported". That call is the first to fail when the evidence is
-large. One verdict for all claims gives a correction nothing to act on, and the correction
-rewrites the whole answer from all the evidence. The answer step needs all its inputs in one
-call.
+Until 1.0.201 a setting, **Check Answers Claim By Claim**
+(`enable_chat_orchestration_claim_check`, on by default from 1.0.8), chose between this check
+and the one that existed before, and saved workflow tasks always used the older one. That check
+sent the request, the contract, every piece of evidence and the whole answer in one model call
+and returned one verdict for "every claim is supported". When a passing verdict quoted text
+that was not in the answer, it accepted the verdict if the requirement's wording held one of a
+list of words ("no", "without", "concise", "format" and others) and put the answer's first line
+in place of the quote. 1.0.201 removed that check, its word lists and the setting
+([OLD_ANSWER_CHECK_REMOVED_FIX.md](../fixes/OLD_ANSWER_CHECK_REMOVED_FIX.md)).
 
 History:
 
@@ -77,8 +85,23 @@ History:
   - the turn's context (the person's display name, and their local date, time and time zone) is
     a piece of evidence;
   - each stated gap has a kind, from which Gather Again decides what follows.
+- 1.0.253 acted on test run 25
+  ([RUN25_GAP_ROUND_FACTS_FIX.md](../fixes/RUN25_GAP_ROUND_FACTS_FIX.md)). A requirement met by a
+  stated gap lists every statement of what was not found (`gap_statements`) with the pieces whose
+  verdicts show it. They were already in the check; only a text quoting three of them left it.
+- 1.0.262 acted on test run 25
+  ([RUN25_FOLLOW_UP_ACTS_ON_FIX.md](../fixes/RUN25_FOLLOW_UP_ACTS_ON_FIX.md)). The request given to
+  the check is the person's own message. Where a follow-up was read within its conversation, that
+  reading is given beside it as `request_reading`. A contradiction that rests on the run's record
+  names a step and a field, and the server writes what the record shows.
+- 1.0.201 made this the only check of an answer's content. Saved workflow tasks, which had
+  always used the check made on the whole answer, are checked claim by claim, and a finding goes
+  back to the task's own model, which writes the answer again from the task's inputs. The check
+  made on the whole answer, the word lists it read a requirement's wording with, and the setting
+  were removed.
 
-Dependencies: the answer check (`enable_chat_orchestration_completeness_check`).
+Dependencies: the answer check (`enable_chat_orchestration_completeness_check`; for saved
+workflow tasks `enable_workflow_completeness_check`).
 
 ## Technical specifications
 
@@ -89,9 +112,9 @@ questions about them. Nothing is copied by a model.
 
 | Call | What it is sent | What it returns |
 | --- | --- | --- |
-| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from |
-| Labels (`completeness_claim_labels`, format `answer_part_labels`) | The request, the items, the answer with each part marked `⟦u1⟧`, the parts to label (at most 80), and where some of them are | For each part, by its id: its role, the items it provides and, for a conclusion, the parts it rests on |
-| Evidence (`completeness_claim_evidence`, format `claim_verdicts`) | The marked answer, the claims to ask about (at most 120) and some pieces of evidence | For each claim: supports, contradicts or silent, the piece, and for a contradiction the piece's own words |
+| Items (`completeness_claim_items`, format `requested_items`) | The person's own request, its parts marked `⟦r1⟧`, `⟦r2⟧`; the app's reading of a follow-up where it differs (`request_reading`, from 1.0.262); the deliverables the approved plan gives this answer (`this_step_delivers`); what other steps provide (`other_steps_deliver`); what cannot be provided here (`not_available`). Never the planner's instruction to the step | What the answer must provide. Each item names the parts of the request or the deliverables it comes from, and the condition the request puts on it, if any (`only_when`, from 1.0.273) |
+| Labels (`completeness_claim_labels`, format `answer_part_labels`) | The request, the items, the answer with each part marked `⟦u1⟧`, the parts to label (at most 80), and where some of them are | For each part, by its id: its role, the items it provides and, for a conclusion, the parts it rests on. Where an item has a condition, also the items the answer shows are not called for, each with the part that shows it (`not_called_for`, from 1.0.273). The server accepts one only when that part is a claim that holds |
+| Evidence (`completeness_claim_evidence`, format `claim_verdicts`) | The marked answer, the claims to ask about (at most 120) and some pieces of evidence | For each claim: supports, contradicts or silent, the piece, and for a contradiction the piece's own words. In a call that holds the run's record, also the record's step and field a contradiction rests on (from 1.0.262) |
 | Conclusions (`completeness_claim_conclusions`, format `claim_conclusions`) | Each conclusion and the claims it rests on. No evidence | Whether it follows, and why not |
 
 **The parts.** The server divides the answer by the grammar of Markdown:
@@ -113,7 +136,8 @@ questions about them. Nothing is copied by a model.
   A cell of the key column, and every cell of rows that have no key column, is named by its
   row's number.
 - The server's own citation markers and HTML tags are not parts. Text the server wrote into the
-  answer, such as a native audit table, holds no part. From 1.0.132 a marker is found as the
+  answer, such as a native audit table, holds no part. From 1.0.180 that section shows a summary
+  per file and only the facts the answer cites; each row it could hold is masked on its own. From 1.0.132 a marker is found as the
   exact string the server built for the answer step's inputs (`markers`, from each input's
   `document_citations`), never by a pattern. A part never starts or ends with a marker, and
   neither a part's text nor the marked answer holds one. Before, a pattern found them, and a
@@ -162,8 +186,66 @@ run's record and the results the answer step reads, which are the run's own outp
 from 1.0.56 with the record alone). The record lists every step of the approved plan in order,
 with its state, what it reads (a result by the name of its piece, another step's output, or a
 result an earlier turn made) and the file a render step makes, whether or not it has run; and the
-files the run has made so far. Every other claim is asked with the evidence, which does not hold
-the run's record.
+files the run delivers with the answer. From 1.0.391 a step also has its `outcome` (below). Every other claim is asked with the evidence, which does
+not hold the run's record.
+
+### What came of each step (from 1.0.391)
+
+A step's state says only whether it ran. A proposal step ends `completed` whether its workflow waits
+for approval or cannot be created, and a run step ends `completed` when the workflow was not
+started. The record therefore also holds each step's typed `outcome`, written by the code that ran
+the step. One builder makes the record, for chat and for a workflow task
+(`functions_orchestration_run_record.py`).
+
+| Step | Outcome fields |
+| --- | --- |
+| `workflow_run` | The entry the answer was given in `started_workflows`: `workflow`, `saved`, `enabled`, `schedule`, `started`, `result`, `not_started` or `not_confirmed` |
+| `workflow_propose` | `status` (`ready`, `unavailable`, `not_prepared`), `reason`, `reason_text`, `missing_actions`, and the `finding` with its numbers when a limit refused it |
+| `render_file` | `file_name`, `output_format`, and `row_count` for a file made of records |
+
+Each outcome also has a `statement`: one sentence the application writes from the fields. A
+contradiction can rest on it (`record_field: outcome`), and the note then shows that sentence. A
+step whose producer commits no typed outcome has none, and its record is what it was before.
+
+Two things no step of the plan stands for are in the turn's context (`turn_context`):
+
+- `refused`: each deliverable the plan marks unavailable, with its code and reason, and the limit on
+  workflows created from chat when it is reached, with how many are used of how many allowed;
+- `earlier_proposals`: each workflow this conversation proposed in an earlier turn, with its card's
+  state, such as `pending`, `denied` or `created_enabled`.
+
+See [ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md](../fixes/ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md).
+
+### What the turn delivers (from 1.0.147)
+
+The check runs when the answer step runs, and some of what it judges belongs to a step that runs
+afterwards. Each such judgment is typed when the check is made and settled once the run's steps
+have run. In run 21 the note said part of the request might be missing while the next step made
+the file (ARMY-08), and stated as a difference that the record showed a file's step had not run
+(FAA-10). See [ORCHESTRATION_DELIVERED_CHECK_FIX.md](../fixes/ORCHESTRATION_DELIVERED_CHECK_FIX.md).
+
+- **Files a later render step makes.** The outputs the run delivers with the answer include each
+  file an enabled render step of the plan makes and has not made yet (`_planned_files`), with the
+  step (`awaits`). The items call sees the file's kind and description. An item a delivered file
+  provides is provided by it, and an item whose file a later step makes keeps that step.
+- **Cards that wait for approval** (from 1.0.270). Each email or invite that a step the answer reads
+  put on a card is listed as an `approval_item`, with its subject and that this run did not send it. It
+  provides what a request to prepare that email or invite for approval asks for.
+- **The run's record.** A step after the answer step is `runs_before_delivery`, and `files` lists
+  the files the run delivers, with `made_by` for those a later step makes. A call that holds the
+  record while such steps exist asks `awaits` of each verdict, a closed choice of their IDs. A
+  `work` statement whose support rests on such a step holds, and waits for it.
+- **On the requirement.** `awaits` lists what waits: the step, `item` or `claim`, the file the
+  step makes, and the words a note would use.
+- **Settled after the steps.** Before the reply's notes are built, `settle_answer_checks` reads
+  which steps made their files (the output service's completed, available, committed outputs)
+  and which completed. What a step did is recorded as `settled: made`. What it did not do
+  becomes a missing item in the person's words, or a difference ("this run's record shows "the
+  step that makes <file> did not complete""), and the answer is delivered with it stated. The
+  settled step records are saved with the reply.
+
+An answer held to gather again keeps its check as it was made: only a reply that carries the
+answer settles it.
 
 From 1.0.132 every claim is also asked with the turn's context, the piece `turn_context`. It
 holds:
@@ -172,7 +254,8 @@ holds:
 - the local date, weekday and time when the turn began (its first attempt's creation, which
   every later attempt keeps, so a later attempt resumes the check an earlier one saved), in the
   turn's time zone;
-- the time zone.
+- the time zone;
+- from 1.0.391, `refused` and `earlier_proposals`, described above, when there are any.
 
 A statement about the person or about when they asked is supported or contradicted by it. The
 display name is never logged. The piece is not a source the answer was written from, so an answer
@@ -262,7 +345,9 @@ counted as unsupported and its item as missing).
   contradicted claim: what the answer says, in its place, and the words of the piece that states
   otherwise, as `The answer says "Open" (status, FE-S2); a source says "FE-S2 closed on 3
   March.".` A `work` statement names the run's record ("this run's record shows"), and a piece
-  that gave no words "says otherwise". `shown` holds only what could not be confirmed, so a
+  that gave no words "says otherwise". What the record shows is the server's own sentence about a
+  step's state, what it reads or the file it makes, or about the files delivered (from 1.0.262). A
+  contradiction that names none of these is not a difference. `shown` holds only what could not be confirmed, so a
   requirement with both kinds of finding carries both. The status stays `conflicting`.
 - With Gather Again on, an item is reported as met by stating a gap when a claim that addresses
   it says what was gathered does not hold something, and that claim holds. Other claims may give
@@ -293,12 +378,10 @@ Each part holds at most 8 lines of at most 400 characters. Past 8 differences, t
 counts the rest ("And 3 more differences."). The delivered log counts them
 (`difference_count`).
 
-Under the check made on the whole answer, missing and uncertain requirements are delivered as
-before, and an unsupported or conflicting one withholds the answer. A broken format withholds an
-answer under either check.
+A broken format withholds an answer.
 
 A retained final answer (a report a step other than the answer step wrote) is delivered with its
-caveat under the rule of the check that was made, as an answer the answer step wrote is. Before
+caveat under the same rule, as an answer the answer step wrote is. Before
 1.0.51 any finding withheld it.
 
 ### Corrections from findings
@@ -309,9 +392,12 @@ evidence, which removed what it could not confirm and left empty tables, charts 
 
 | Finding | Who acts | Given |
 | --- | --- | --- |
-| Any finding of the check made claim by claim | The answer step, writing again (`answer`) | Its inputs, the earlier answer (`previous_answer`) and the findings |
+| Any finding, in chat | The answer step, writing again (`answer`) | Its inputs, the earlier answer (`previous_answer`) and the findings |
+| Any finding, in a saved workflow task (from 1.0.201) | The task's own model, writing again (`answer`, stage `completeness_correct`) | The task's instruction, its output contract, its evidence, the earlier answer and the findings (`ANSWER_AGAIN_POLICY`) |
 | A broken format | The correction given everything (`format`, stage `completeness_correct`) | As before: the request, all the evidence, the answer and the broken rules |
-| Any finding of the check made on the whole answer | The same correction (`rewrite`) | As before |
+
+Until 1.0.201 a finding of the check made on the whole answer went to the same correction as a
+broken format (`rewrite`). Saved records still count it.
 
 - The answer step reads its inputs for what the findings name: when it gathers, the missing
   items' words and the findings' sentences are the focus of every gathering call. Its reply is
@@ -343,10 +429,39 @@ evidence, which removed what it could not confirm and left empty tables, charts 
 
 ### Verdicts carried across a correction
 
-- A claim whose wording, kind and place did not change keeps its verdicts while the evidence is
-  the same by digest. For a conclusion, the claims it rests on must not have changed either.
-  Only new or reworded claims are asked again. A wording the earlier check held twice is asked
-  again.
+- A claim whose wording, kind and place did not change keeps its verdicts. For a conclusion, the
+  claims it rests on must not have changed either. A wording the earlier check held twice is
+  asked again.
+- From 1.0.321 (`CLAIM_CHECK_VERSION` 12) a verdict is kept by the pieces its call held, not by
+  the whole evidence. Each evidence call records the digest of every piece it was given (what the
+  piece holds, and whether it is a page of the public web), and a claim keeps the verdicts of
+  every earlier call whose pieces are all unchanged. A piece the answer step now names otherwise
+  is found by its digest, when exactly one piece holds it. The claim is asked only of the pieces
+  of its pool none of its kept verdicts held: a piece a round of the gap loop added, or one whose
+  content changed. Before, one new piece changed the digest of the whole evidence, and every claim
+  was asked of every piece again. Every claim of a checked answer still has a verdict about every
+  piece it is checked with.
+
+  ```mermaid
+  flowchart LR
+      A[Claim, wording unchanged] --> B{Each earlier call: every piece unchanged by digest?}
+      B -- yes --> C[Its verdicts kept]
+      B -- no --> D[Its verdicts not kept]
+      C --> E{Pieces no kept verdict held}
+      D --> E
+      E -- none --> F[Not asked]
+      E -- a page of the public web, or a kept verdict a page stated of something else --> G[Asked of every piece]
+      E -- other pieces --> H[Asked of those pieces only]
+  ```
+
+  Two cases ask a claim of every piece again, because only a call that holds both pieces can
+  link them: a kept verdict that a page of the public web stated the claim of something else
+  (`unlinked`), and a page of the web the claim is still to be asked of. All pieces usually go in
+  one call, so that costs input, not calls.
+- The items a check lists are kept for the check of another answer to the same request, with the
+  same deliverables and delivered outputs (by digest; from 1.0.321). A round of the gap loop
+  revises its held answer, and its check is given the held check's items, so the gaps it set out
+  to fill keep their ids.
 - A proposal, which has no verdicts, keeps its judgment while it and the claims it rests on are
   unchanged (from 1.0.83).
 - A check record saved under an earlier version of the check is neither resumed nor carried,
@@ -443,6 +558,13 @@ a harness detail record: it reaches telemetry only while
 | `unit_count`, `item_count`, `claim_count`, `<kind>_claim_count`, `part_count`, `placed_count`, `continuation_count`, `label_call_count`, `carried_claim_count`, `asked_claim_count`, `rests_on_dropped_count`, `item_unreferenced_count`, `divided_piece_count` | Claim by claim: the last check's parts, labels and what it asked (1.0.51) |
 | `marker_count`, `person_only_claim_count` | Claim by claim: the server's citation markers left out of the parts, and absence claims that name what only the person can supply (1.0.132) |
 | `answer_write_count`, `gather_round_count`, `gather_call_count`, `gather_asked_again_count`, `divided_input_count`, `gathered_statement_count`, `candidate_reply_asked_again_count` | Writing the answer: writings (the first and each writing again), gathering rounds and calls, replies asked again, inputs divided, the statements of the last round, and replies that were not `{"candidate": text}` |
+| `<stage>_call_ms`, `check_call_ms`, `answer_write_ms`, `gather_call_ms` | From 1.0.321: the milliseconds the calls of each stage took, waits for the model service included, the checks' sum, and the answer step's writes and gathering calls |
+| `partly_carried_claim_count`, `carried_verdict_set_count`, `reused_item_count`, `continued_held_answer` | From 1.0.321: claims asked only of the pieces their kept verdicts did not hold, the kept verdict sets, the items kept from an earlier check, and whether the check went on from a held answer's check |
+
+From 1.0.321 every answer-check report also has `timing`, the calls and milliseconds by stage
+(`write`, `gather`, `items`, `labels`, `evidence`, `conclusion`, `correction`), which the step's
+record keeps and the turn's ledger route returns with `answer_check`. It is not a log record, so
+it is there with the detailed log off.
 
 Added to records that are always sent:
 
@@ -469,14 +591,22 @@ conversation.
 
 ### Configuration
 
-Admin Settings, Chat Orchestration: **Check Answers Claim By Claim**
-(`enable_chat_orchestration_claim_check`), on by default from 1.0.8 by the project owner's
-decision. A deployment that saved the Chat Orchestration settings while the setting was off
-(1.0.4 to 1.0.7) keeps it off until an administrator turns it on.
+None. From 1.0.201 the check has no setting: **Check Answers Claim By Claim**
+(`enable_chat_orchestration_claim_check`) was removed, and a saved value is dropped when the
+settings load (`RETIRED_SETTING_KEYS`). Saved workflow tasks follow **Check Workflow Answers**
+(`enable_workflow_completeness_check`) and its correction allowance, as before. From 1.0.273 a
+workflow task's answer is delivered by the rules of a chat turn's last attempt, with the same notes
+(`functions_answer_delivery.py`, which both use), and its check
+is given the run's clock and record ([WORKFLOW_ANSWERS_DELIVERED_FIX.md](../fixes/WORKFLOW_ANSWERS_DELIVERED_FIX.md)).
+
+A check a run saved before 1.0.201 under the check made on the whole answer is not gone on
+from: a finished one stands as saved, and one still under way starts again from its original
+answer, claim by claim.
 
 ### Files
 
 - `application/single_app/functions_claim_check.py` (1.0.4; rebuilt in 1.0.51)
+- `application/single_app/functions_orchestration_run_record.py` (new in 1.0.391)
 - `application/single_app/functions_answer_gathering.py` (new in 1.0.8)
 - `application/single_app/functions_task_completeness.py`
 - `application/single_app/functions_orchestration_composition.py`
@@ -504,7 +634,18 @@ the correction and the answer step that existed before.
   calls, a check entered again, every kind of reply the check cannot use, an item only stated as
   absent, emptied structures, every finding to the answer step, that no finding of the check
   made claim by claim withholds an answer while the whole-answer check still does, an emptied
-  structure returned once and then set aside, the reply object, and the setting.
+  structure returned once and then set aside, the reply object, and the setting. From 1.0.321 a
+  check of another answer to the same request is given the items an earlier check listed.
+- `functional_tests/test_orchestration_gap_round_speed.py` (12 tests, 1.0.321): verdicts kept by
+  the pieces their call held (a piece added, changed or renamed, and the web cases), the check of
+  a held answer's revision, the calls and milliseconds by stage, and the saved rounds of run 25.
+- `functional_tests/test_orchestration_typed_outcome_checks.py` (13 tests, 1.0.391): the saved
+  statements of WF-01, WF-06, WF-07 and WF-05 t1 before and after; the workflow limit; refusals and
+  card decisions; a file's rows; and a passing table turn whose record does not change.
+- `functional_tests/test_orchestration_delivered_check.py` (14 tests, 1.0.147): ARMY-08 t3 and
+  FAA-10 t2 from their saved plans, checks and outputs, before and after; a render step that does
+  not make its file, four ways; the typed fields; and two full turns, one whose render step makes
+  the file and one whose render step fails.
 - `functional_tests/test_orchestration_contradictions_delivered.py` (10 tests, 1.0.83): a full
   turn whose only finding is a contradiction, delivered in the same attempt with the difference
   stated after one correction round; a full turn whose statement about the file a later step
@@ -555,7 +696,7 @@ the correction and the answer step that existed before.
 Limitations:
 
 - Not measured through the application yet: the next test run measures it.
-- It costs more model calls for each checked answer than one whole-answer call: an items call
+- It costs more model calls for each checked answer than one whole-answer call did: an items call
   per request, one labels call per 80 parts, at least one evidence call and, for an answer with
   conclusions, a conclusions call; and a writing again for each correction. Each writing of an
   answer whose inputs do not fit one call adds its gathering calls.

@@ -16,8 +16,12 @@ from unittest.mock import Mock
 import pytest
 
 from test_v2_public_chat_scope import APP, USER
-from test_v2_public_chat_scope import world as world
+from test_v2_public_chat_scope import world
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.agent_delegation import execute_functions
+
+# The tests below take this fixture by name.
+IMPORTED_FIXTURES = (world,)
 
 
 @pytest.mark.parametrize("preferences", [
@@ -196,7 +200,7 @@ def test_mixed_chat_admission_retains_selected_public_and_group_scopes(world):
         "find_group_by_id": lambda group_id: {"id": group_id},
         "get_user_role_in_group": lambda group, user_id: "User",
     }
-    execute_functions("route_backend_chats.py", {
+    execute_functions(CHAT_SOURCES, {
         "_normalize_requested_scope_ids", "_get_authorized_chat_scope_context",
     }, namespace)
     with world.app.test_request_context(headers={"X-SimpleChat-UI": "v2"}):

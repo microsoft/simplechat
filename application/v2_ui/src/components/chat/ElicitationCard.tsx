@@ -15,10 +15,11 @@ import { answerElicitation, reconcileElicitationAnswer } from '../../lib/orchest
 import {
     buildElicitationAnswer,
     ELICITATION_PENDING_UPLOAD_MESSAGE,
+    elicitationCountHint,
     elicitationFieldKind,
     elicitationFieldLabel,
     elicitationFieldReferences,
-    elicitationPages,
+    elicitationVisiblePages,
     isFileReference,
     type ElicitationDraft,
 } from '../../lib/elicitationAnswers';
@@ -73,6 +74,7 @@ export function ElicitationForm({
     onCancel,
     onReconcile,
     cancelLabel = 'Cancel and abandon this request',
+    declineLabel = 'Continue without answers',
     ariaLabel = 'Follow-up questions',
 }: {
     conversationId: string;
@@ -83,6 +85,8 @@ export function ElicitationForm({
     onCancel?: () => void;
     onReconcile?: () => void;
     cancelLabel?: string;
+    /** What going on without answering is called, and its accessible name when it is not the usual one. */
+    declineLabel?: string;
     ariaLabel?: string;
 }) {
     const bootstrap = useBootstrapStore((state) => state.data);
@@ -122,7 +126,11 @@ export function ElicitationForm({
             lastAssistantMessage: lastAssistant ? messageToPlainText(lastAssistant) : '',
         };
     }, [activeConversationId, conversationId, messages, conversations, bootstrap?.user?.display_name]);
-    const pages = useMemo(() => elicitation ? elicitationPages(elicitation) : [], [elicitation]);
+    // A field that applies only to some answers of another field is shown only then (from 1.0.179).
+    const pages = useMemo(
+        () => elicitation && draft ? elicitationVisiblePages(elicitation, draft) : [],
+        [elicitation, draft],
+    );
     const answer = useMemo(() => elicitation && draft
         ? buildElicitationAnswer(elicitation, draft, promptContext)
         : null, [elicitation, draft, promptContext]);
@@ -329,9 +337,9 @@ export function ElicitationForm({
                         variant="ghost"
                         onClick={() => send('decline')}
                         disabled={draft.submitting}
-                        aria-label="Decline to answer"
+                        aria-label={declineLabel === 'Continue without answers' ? 'Decline to answer' : undefined}
                     >
-                        Continue without answers
+                        {declineLabel}
                     </GlassButton>
                     <div className="ml-auto flex items-center gap-2">
                         {pageIndex > 0 ? (
@@ -397,7 +405,8 @@ function QuestionField({
     const field = elicitation.requested_schema.properties[name];
     const kind = elicitationFieldKind(elicitation, name);
     const label = elicitationFieldLabel(name, field);
-    const required = elicitation.requested_schema.required.includes(name);
+    const required = elicitation.requested_schema.required.includes(name)
+        || Boolean(elicitation.ui_hints.fields?.[name]?.applies_when);
     const value = draft.values[name];
     const selected = Array.isArray(value) ? value : value === undefined ? [] : [value];
     const files = kind === 'files';
@@ -426,6 +435,8 @@ function QuestionField({
             .filter((option) => ['string', 'number', 'boolean'].includes(typeof option))
             .map((option) => ({ value: option, label: String(option), detail: '' }));
     const multiple = kind === 'checkboxes' || kind === 'suggestedMultiple' || (files && field.type === 'array');
+    // How many answers a list takes, from its bounds (from 1.0.224).
+    const countHint = elicitationCountHint(field, required);
     const primaryEditor = kind === 'text' || (kind === 'arrayText' && field.items?.type === 'string');
     const nativeArray = kind === 'arrayText' && !primaryEditor;
     const inputClass = 'mt-1 w-full rounded-xl border border-edge bg-surface-2 px-3 py-2 text-sm text-text-1 focus:outline-none focus:ring-2 focus:ring-accent-ring';
@@ -438,7 +449,8 @@ function QuestionField({
                 {label}{required ? <span className="text-danger" aria-hidden="true"> *</span> : null}
             </legend>
             {field.description ? <p id={`${id}-description`} className="text-xs text-text-3">{field.description}</p> : null}
-            {multiple && !files ? <p className="text-xs text-text-3">Choose any that apply.</p> : null}
+            {countHint ? <p className="text-xs text-text-3">{countHint}</p>
+                : multiple && !files ? <p className="text-xs text-text-3">Choose any that apply.</p> : null}
             {options.length > 0 ? (
                 <div className="max-h-96 space-y-2 overflow-y-auto p-0.5">
                     {options.map((option, index) => (
@@ -480,11 +492,12 @@ function QuestionField({
                     ) : null}
                     {suggestions && custom ? (
                         <label className="block text-sm text-text-2">
-                            Your answer for {label}
-                            <textarea rows={2} maxLength={4000} className={inputClass}
+                            {multiple ? `Your answers for ${label}` : `Your answer for ${label}`}
+                            <textarea rows={multiple ? 3 : 2} maxLength={multiple ? undefined : 4000} className={inputClass}
                                 value={draft.customValues?.[name] ?? ''} disabled={draft.submitting}
                                 onChange={(event) => onCustomText(event.target.value)}
-                                aria-describedby={describedBy} placeholder="Write the answer that fits your task" />
+                                aria-describedby={describedBy}
+                                placeholder={multiple ? 'One answer per line' : 'Write the answer that fits your task'} />
                         </label>
                     ) : null}
                 </div>
@@ -493,7 +506,13 @@ function QuestionField({
                 <input id={`${id}-value`} type="number" aria-label={label}
                     aria-required={required} aria-describedby={describedBy}
                     step={field.type === 'integer' ? 1 : 'any'} className={inputClass}
+                    min={field.minimum} max={field.maximum}
                     value={typeof value === 'string' || typeof value === 'number' ? value : ''}
+                    disabled={draft.submitting} onChange={(event) => onValue(event.target.value)} />
+            ) : kind === 'time' || kind === 'dateTime' ? (
+                <input id={`${id}-value`} type={kind === 'time' ? 'time' : 'datetime-local'} aria-label={label}
+                    aria-required={required} aria-describedby={describedBy} className={inputClass}
+                    value={typeof value === 'string' ? value : ''}
                     disabled={draft.submitting} onChange={(event) => onValue(event.target.value)} />
             ) : nativeArray ? (
                 <textarea id={`${id}-value`} rows={3} aria-label={label}

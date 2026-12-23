@@ -19,13 +19,9 @@ if APPLICATION_DIR not in sys.path:
     sys.path.insert(0, APPLICATION_DIR)
 
 from functions_tabular_csv_query import read_tabular_csv
+from test_support.chat_sources import CHAT_SOURCES
 from test_support.versioning import assert_app_version_at_least
 
-
-ROUTE_BACKEND_CHATS_FILE = os.path.join(
-    APPLICATION_DIR,
-    "route_backend_chats.py",
-)
 
 
 def test_windows1252_csv_content_is_read_without_replacement_characters():
@@ -44,8 +40,7 @@ def test_windows1252_csv_content_is_read_without_replacement_characters():
 
 def test_tabular_analysis_routes_repeated_failures_without_cutting_analysis_depth():
     """Verify analysis retains depth while repeated calls receive routing feedback."""
-    with open(ROUTE_BACKEND_CHATS_FILE, "r", encoding="utf-8") as file_handle:
-        route_source = file_handle.read()
+    route_source = CHAT_SOURCES.read_text(encoding="utf-8")
 
     # The analysis keeps up to 20 tool calls per attempt, capped by what is left of the
     # request's invocation budget (0.261.430); Required and Auto both use that limit.

@@ -18,6 +18,7 @@ permissions:
 engine:
   id: copilot
   copilot-sdk: true
+model-routing: false
 timeout-minutes: 30
 runs-on: ubuntu-24.04
 runs-on-slim: ubuntu-24.04

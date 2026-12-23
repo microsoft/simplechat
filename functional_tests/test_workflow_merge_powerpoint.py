@@ -2,8 +2,9 @@
 # test_workflow_merge_powerpoint.py
 """
 Functional test for PowerPoint Merge tasks in workflows.
-Version: 0.261.244
+Version: 1.0.213
 Implemented in: 0.261.244
+Publisher contract (bound file, typed outcome) updated in: 1.0.213
 Refs: microsoft/simplechat#1619
 
 This test ensures that a workflow Merge task can append the slides of PowerPoint decks, in
@@ -146,7 +147,7 @@ def test_failures_name_the_deck_and_a_repeated_merge_reuses_its_file(app):
     first.run(app, normalize(app, deck_action()))
     second.run(app, normalize(app, deck_action()))
     assert first.published[0]["content"] == second.published[0]["content"]
-    assert first.published[0]["idempotency_key"] == second.published[0]["idempotency_key"]
+    assert first.published[0]["identity"] == second.published[0]["identity"]
 
 
 def test_the_runner_attaches_the_deck_and_reports_slides(app, monkeypatch):

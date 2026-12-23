@@ -42,7 +42,9 @@ session.
 
 Some runs keep results that are authorized against the person's session
 (`continuation_requires_session`). The scheduler cannot resume those, so it leaves them alone
-(item 83). Instead, the request that started the run continues it from its own worker
+(item 83). From 1.0.324 its query skips them until their deadline, as it skips runs waiting on an
+agent's question or on credentials, so they never take a place from a run it can continue
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](../fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)). Instead, the request that started the run continues it from its own worker
 (`_continue_waiting_run`). It tries every 5 to 30 seconds, and every try writes the run.
 
 **When the page continues a run.** `_page_continuation_due` (in
@@ -51,7 +53,10 @@ Some runs keep results that are authorized against the person's session
 - The run is waiting, needs a session, has no cancellation requested, and is before its
   deadline.
 - It is not waiting for the person's own answer or credentials. Those waits are continued by
-  the answer's own signed-in request.
+  the answer's own signed-in request. From 1.0.194 the run's question and credential events,
+  and its run rows, carry the typed wait (`waiting`, subject `orchestration_run`), and a run
+  in a personal conversation raises a `waiting_on_you` notification
+  ([fix](../fixes/WAITING_ON_PERSON_STATE_FIX.md)).
 - It holds no live lease.
 - Nothing has written it for more than 60 seconds. That is twice the longest pause of the
   request that continues it.
@@ -270,13 +275,14 @@ These changes are small and sit in code that other work owns:
 - `functions_orchestration_rendering.py`: `_read_record_state` checks the wait limit, and
   `_fail_unattended` fails the file. `render_failure_code` maps the new code.
 - `functions_orchestration_output_store.py`: a message for `output_wait_limit`.
-- `functions_orchestration_schema.py`: `FAILURE_MESSAGES['output_wait_limit']`.
+- `functions_orchestration_schema.py`: `FAILURE_MESSAGES['output_wait_limit']` (in
+  `functions_orchestration_failures.py` from 1.0.181).
 - `functions_orchestration_executor.py`: records when a file step starts waiting, and keeps a
   research step's observation on its saved step.
 - `functions_orchestration_planner.py`: the accepted-plan record.
 - `functions_appinsights.py`: allowlist entries for `offer_path`, `wait_kind`, `claim_holder`
   (codes), `step_shapes` (a code list) and `output_id_hash` (a hash).
-- `route_backend_chats.py` (`perform_research_web_searches`): see the fix document for item 92.
+- `functions_chat_web_search.py` (`perform_research_web_searches`; in `route_backend_chats.py` until 1.0.256): see the fix document for item 92.
 
 ### Files
 

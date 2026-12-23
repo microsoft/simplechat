@@ -8,7 +8,8 @@ import re
 from content_screening.contracts import ScreeningError
 from functions_analysis_access import AnalysisResultUnavailable, resolve_analysis_source_manifest
 from functions_document_analysis_results import normalize_analysis_options
-from functions_workflow_bindings import WorkflowInputError, authorize_workflow_reference
+from functions_workflow_bindings import authorize_workflow_reference
+from functions_workflow_definition_contract import WorkflowInputError
 from functions_workflow_definitions import (
     WorkflowDefinitionConflict, WorkflowDefinitionError, normalize_workflow_definition,
     normalize_workflow_references, workflow_definition_revision,
@@ -269,6 +270,15 @@ def _configuration(workflow, node, tasks, compiled):
             }))
         if task.get("document_action") is not None:
             rows.append(_row("Document action", _action(task["document_action"])))
+        if task.get("file_output") is not None:
+            # A file task (from 1.0.210): the file it makes and the deliverable it delivers.
+            file_output = task["file_output"]
+            rows.append(_row("File output", {
+                "deliverable": _text(file_output["deliverable"]["description"], 300),
+                "output_format": file_output["output_format"],
+                "profile": file_output["profile"],
+                **({"title": _text(file_output["title"], 200)} if file_output.get("title") else {}),
+            }))
         if task.get("publication") is not None:
             rows.append(_row("Publication", _fields(
                 task["publication"],

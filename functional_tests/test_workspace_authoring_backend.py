@@ -1,7 +1,7 @@
 # test_workspace_authoring_backend.py
 """Executable contracts for native personal agent/action authoring.
 
-Version: 1.0.75
+Version: 1.0.304
 Implemented in: 0.261.096
 
 Real Flask route definitions, validators, payload normalizers, Key Vault helpers,
@@ -273,6 +273,7 @@ def environment(monkeypatch):
         schema = _load_module(stack, "json_schema_validation")
         modules.extend([
             schema,
+            importlib.import_module("legacy_action_validation"),
             importlib.import_module("functions_action_manifest"),
             importlib.import_module("functions_m365_operations"),
             importlib.import_module("functions_legacy_action_management"),
@@ -1065,13 +1066,19 @@ def test_changed_assigned_knowledge_uses_real_personal_scope_policy(environment)
             get_document_record=Mock(side_effect=lambda user_id, document_id, **scope: (
                 {"id": document_id, "user_id": user_id} if document_id == "owned-document" and not scope else None
             )),
-            sanitize_tags_for_filter=lambda tags: list(dict.fromkeys(str(tag).lower() for tag in tags or [])),
-            select_current_documents=lambda values: values,
             sort_documents=lambda values, *args, **kwargs: values,
         )
         sources = {
             "azure.core.exceptions": azure_core_exceptions,
             "functions_documents": documents,
+            # The current-version and tag-filter helpers live below functions_documents (import layering part C).
+            "functions_document_revisions": module_stub(
+                "functions_document_revisions", select_current_documents=lambda values: values,
+            ),
+            "functions_document_tag_filters": module_stub(
+                "functions_document_tag_filters",
+                sanitize_tags_for_filter=lambda tags: list(dict.fromkeys(str(tag).lower() for tag in tags or [])),
+            ),
             "functions_document_access_index": module_stub(
                 "functions_document_access_index", DOCUMENT_ACCESS_SOURCE_BATCH_SIZE=100,
                 query_document_access_index_ids=Mock(side_effect=AssertionError(

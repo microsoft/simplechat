@@ -6,7 +6,17 @@ import re
 
 from azure.core.exceptions import AzureError
 
+import json
+import logging
+from functions_debug import debug_print
+from functions_group_assignment_ids import normalize_group_workflow_allowed_group_ids
+from functions_model_endpoint_identity_header import (
+    DEFAULT_MODEL_ENDPOINT_IDENTITY_HEADER_NAME,
+    normalize_model_endpoint_identity_header_name,
+    normalize_model_endpoint_identity_header_value_type,
+)
 from config import *
+from flask import flash, redirect, render_template, session, url_for
 from functions_documents import *
 from functions_authentication import *
 from flask import current_app, jsonify, request
@@ -21,6 +31,7 @@ from functions_model_endpoint_validation import (
     ModelEndpointValidationError,
     validate_custom_model_endpoints,
 )
+from functions_speech_connections import reresolve_speech_selections
 from functions_settings import *
 from model_endpoint_ca_bundles import CABundleError
 from functions_appinsights import log_event
@@ -130,6 +141,15 @@ from support_menu_config import (
     has_visible_support_latest_features,
     normalize_support_latest_features_visibility,
 )
+
+# Names other modules take from this one, through `from route_frontend_admin_settings import *` or by name.
+# functional_tests/test_module_all_exports.py fails when a module uses a name from
+# here that is missing, or when a name here has no user. Modules import what this
+# module imports (logging, os, log_event, config names) themselves.
+__all__ = [
+    "register_route_frontend_admin_settings",
+]
+
 
 AGENTS_PAGE_DEFAULTS = {
     'agents_page_title': 'Find your next AI partner',
@@ -511,6 +531,7 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
 
     return {
         'enable_chat_orchestration': form_data.get('enable_chat_orchestration') == 'on',
+        'require_member_of_orchestration_user': form_data.get('require_member_of_orchestration_user') == 'on',
         'enable_chat_orchestration_completeness_check': form_data.get('enable_chat_orchestration_completeness_check') == 'on',
         'enable_chat_orchestration_reactive_loop': form_data.get('enable_chat_orchestration_reactive_loop') == 'on',
         'chat_orchestration_max_recovery_rounds': _clamped('chat_orchestration_max_recovery_rounds', 2, 0, 5),
@@ -520,9 +541,6 @@ def normalize_chat_orchestration_settings(form_data, settings=None):
         ),
         'enable_chat_orchestration_gather_again': (
             form_data.get('enable_chat_orchestration_gather_again') == 'on'
-        ),
-        'enable_chat_orchestration_claim_check': (
-            form_data.get('enable_chat_orchestration_claim_check') == 'on'
         ),
         'enable_chat_orchestration_turn_ledger': form_data.get('enable_chat_orchestration_turn_ledger') == 'on',
         'enable_chat_orchestration_sources_by_name': (
@@ -768,6 +786,10 @@ def register_route_frontend_admin_settings(bp):
             settings['enable_conversation_contents_drawer'] = True
         if 'enable_context_usage_display' not in settings:
             settings['enable_context_usage_display'] = True
+        if 'enable_suggested_follow_ups' not in settings:
+            settings['enable_suggested_follow_ups'] = True
+        if 'enable_memory_suggestions' not in settings:
+            settings['enable_memory_suggestions'] = True
         if 'enable_chat_links' not in settings:
             settings['enable_chat_links'] = True
         if 'require_member_of_chat_file_upload_user' not in settings:
@@ -2583,6 +2605,7 @@ def register_route_frontend_admin_settings(bp):
             new_settings = {
                 **ui_settings,
                 **m365_settings,
+                'require_member_of_m365_user': form_data.get('require_member_of_m365_user') == 'on',
                 **chat_content_form_updates(form_data, settings),
                 # Logging
                 'enable_appinsights_global_logging': enable_appinsights_global_logging,
@@ -2758,6 +2781,8 @@ def register_route_frontend_admin_settings(bp):
                 'enable_chat_file_uploads': form_data.get('enable_chat_file_uploads') == 'on',
                 'enable_conversation_contents_drawer': form_data.get('enable_conversation_contents_drawer') == 'on',
                 'enable_context_usage_display': form_data.get('enable_context_usage_display') == 'on',
+                'enable_suggested_follow_ups': form_data.get('enable_suggested_follow_ups') == 'on',
+                'enable_memory_suggestions': form_data.get('enable_memory_suggestions') == 'on',
                 'enable_chat_links': form_data.get('enable_chat_links') == 'on',
                 'require_member_of_chat_file_upload_user': require_member_of_chat_file_upload_user,
                 'allow_user_workflows': form_data.get('allow_user_workflows') == 'on',
@@ -3403,6 +3428,18 @@ def register_route_frontend_admin_settings(bp):
                     notices["image_generation"] = image_warning or "The image default was cleared."
                     new_settings["ai_connection_default_notices"] = notices
                     flash(notices["image_generation"], "warning")
+            # Spoken-replies and dictation models are re-checked against the saved connections too.
+            speech_updates, speech_notices = reresolve_speech_selections(settings, parsed_model_endpoints)
+            if speech_updates:
+                new_settings.update(speech_updates)
+                notices = dict(
+                    new_settings.get("ai_connection_default_notices")
+                    or settings.get("ai_connection_default_notices") or {}
+                )
+                notices.update(speech_notices)
+                new_settings["ai_connection_default_notices"] = notices
+                for notice in speech_notices.values():
+                    flash(notice, "warning")
             try:
                 embedding_settings = read_embedding_settings()
                 if not isinstance(embedding_settings, dict):

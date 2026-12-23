@@ -29,7 +29,12 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from flask import has_request_context, session
 
 from functions_m365_context import get_m365_execution_context
-from functions_m365_enterprise import get_m365_source_policy, restrict_m365_functions
+from functions_m365_enterprise import (
+    M365AccessNotGranted,
+    get_m365_source_policy,
+    m365_caller_has_access,
+    restrict_m365_functions,
+)
 from functions_m365_operations import M365_ACTION_DEFINITIONS, get_m365_remote_function_names
 from m365_interaction import M365_AUTH_INTERACTION_CODES, M365SignInRequired
 from functions_m365_approvals import (
@@ -1467,6 +1472,12 @@ def get_m365_access_token(scopes, context=None, *, include_auth_url=True):
     """Never fall back from a workflow binding to a caller, owner, or app token."""
     context = context or get_m365_execution_context()
     try:
+        # Every delegated call a signed-in caller starts stops here without the role:
+        # their own chat, legacy Microsoft Graph operations outside the four sources, and
+        # a workflow they run in a request (Run now, chat, orchestration), even one whose
+        # Run as binding was approved earlier. Background runs have no caller to check.
+        if not m365_caller_has_access():
+            raise M365AccessNotGranted()
         if context is not None and context.workflow_id:
             return _service.acquire_workflow_token(scopes, context)
         return _direct_access_token(scopes, context, include_auth_url=include_auth_url)

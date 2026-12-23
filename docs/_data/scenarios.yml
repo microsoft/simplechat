@@ -172,8 +172,8 @@
 - id: content-checks
   group: run
   goal: Keep content checked and review what's flagged
-  summary: Check messages, replies, and uploads against your rules, and work through findings in the Review center.
-  uses: [Content Safety, Content Screening, Review center]
+  summary: Check messages and replies for harmful content, and work through findings in the Review center.
+  uses: [Content Safety, Review center]
   setup: admin
   url: /scenarios/content-checks/
   icon: bi-shield-check
