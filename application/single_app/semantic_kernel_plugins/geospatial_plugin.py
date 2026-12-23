@@ -214,7 +214,7 @@ class GeospatialPlugin(BasePlugin):
             "sites with their measurements. features_json is a GeoJSON FeatureCollection or a list of up to 2,000 "
             "Features in WGS 84 with [longitude, latitude] positions; put what is known about each in its properties. "
             "file_name is a short name. Call it once for each file wanted, with every feature in that call. The file "
-            "is listed with the answer: do not write a link to it, and do not repeat its contents."
+            "is listed with the answer. Do not repeat its contents."
         )
     )
     def create_geojson_file(self, features_json: str, file_name: str = "") -> dict:

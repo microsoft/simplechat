@@ -592,8 +592,8 @@ class SharedMapActionFunctions:
             "Save the shared map as a file the person can download and open in mapping software. file_format is "
             "geojson or kml. Leave map_id empty for this conversation's map. phases limits it to phase IDs such as "
             "P1,P2; leave it empty for the whole map. The file holds the map's points, paths and areas with their "
-            "details, not its imagery layers, photos or background map. It is listed with the answer: do not write a "
-            "link to it. Call it once for each format wanted, after the map is finished."
+            "details, not its imagery layers, photos or background map. It is listed with the answer. "
+            "Call it once for each format wanted, after the map is finished."
         )
     )
     def export_map(self, file_format: str = "geojson", phases: str = "", map_id: str = "") -> dict:
