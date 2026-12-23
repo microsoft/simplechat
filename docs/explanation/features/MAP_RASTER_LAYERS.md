@@ -19,10 +19,10 @@ basemap and its features. The feature is built in steps:
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
 | The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
 | Agent functions that add, change and remove layers | Built in 1.0.385 |
-| The layers drawer in V2, and layers in the classic interface | Not built yet |
+| The layers drawer, and layers on maps, in the V2 interface | Not built yet |
 
-**Maps don't draw layers yet.** With the setting on, agents can put imagery on a map and it is saved there, but neither
-chat interface shows it until the last part is built. Leave the setting off until then.
+**Maps don't draw layers yet.** With the setting on, agents can put imagery on a map and it is saved there, but nothing
+shows it until the last part is built. Leave the setting off until then. Layers will be drawn in the V2 interface only.
 
 ## How a layer is described
 

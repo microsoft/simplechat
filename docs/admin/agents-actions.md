@@ -369,7 +369,7 @@ use. People's browsers never contact a catalog. Anyone who can open a map sees
 its layers while the action that added them is on.
 
 With it on, agents can also add imagery layers to maps (since **1.0.385**).
-Neither chat interface draws the layers yet, so leave this off for now.
+Maps don't draw the layers yet, so leave this off for now.
 
 #### Settings
 
