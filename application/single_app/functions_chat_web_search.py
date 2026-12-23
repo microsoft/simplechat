@@ -1078,6 +1078,8 @@ def perform_web_search(
     else:
         debug_print("[WEB_SEARCH] Foundry metadata: <empty>")
 
+    # The sources the reply links to. A reply with no text links to none.
+    web_citations = []
     if result.message:
         debug_print("[WEB_SEARCH] Adding result message to system_messages_for_augmentation")
         result_heading = "Web search results"

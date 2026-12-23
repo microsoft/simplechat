@@ -434,13 +434,15 @@ def test_a_failed_web_search_step_states_the_request_that_failed(capture_runtime
     assert coverage["requests"][0]["code"] == result["failure"]["code"]
 
 
-def _foundry_replies(runtime, monkeypatch, text):
+def _foundry_replies(runtime, monkeypatch, text, citations=None):
     agent = runtime.modules.foundry.AzureAIAgent
     asked = agent.invoke
 
     async def invoke(self, **kwargs):
         async for item in asked(self, **kwargs):
-            item.message = runtime.modules.foundry.ChatMessageContent(role="assistant", content=text)
+            item.message = runtime.modules.foundry.ChatMessageContent(
+                role="assistant", content=text, metadata={"citations": citations} if citations else {},
+            )
             yield item
 
     monkeypatch.setattr(agent, "invoke", invoke)
@@ -459,6 +461,24 @@ def test_a_foundry_search_step_agrees_with_what_the_answer_is_given(  # noqa: F8
     (record,) = result["request_coverage"]["requests"]
     assert (record["outcome"], record["returned_count"], record.get("no_source")) == (outcome, count, no_source)
     assert result["summary"] == summary
+
+
+@pytest.mark.parametrize("citations,outcome,count,summary,line", [
+    (None, "not_found", 0, "Searched: nothing returned.", "- Searched: nothing returned. Web search "),
+    ([{"url": "https://example.com/source", "title": "Source"}], "returned", 1, "Web search returned 1 source(s).", None),
+], ids=["no citations", "provider citations"])
+def test_a_completed_search_whose_reply_has_no_text(  # noqa: F811
+    capture_runtime, monkeypatch, citations, outcome, count, summary, line,
+):
+    """A completed search with an empty message is recorded by the sources it named, if any."""
+    _foundry_replies(capture_runtime, monkeypatch, "", citations)
+    _, result = run_gather(capture_runtime)
+    assert result["status"] == "completed", result
+    (record,) = result["request_coverage"]["requests"]
+    assert (record["outcome"], record["returned_count"], record.get("no_source")) == (outcome, count, None)
+    assert (result["summary"], len(result["citations"])) == (summary, count)
+    lines = outcomes.coverage_lines([record])
+    assert lines == [] if line is None else f"- {lines[0]}".startswith(line)
 
 
 def test_a_second_search_that_names_the_same_source_did_name_one(capture_runtime, monkeypatch):  # noqa: F811
