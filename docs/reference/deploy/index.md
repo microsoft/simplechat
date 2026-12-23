@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Deployment Reference"
+title: "Deployment reference"
 permalink: /reference/deploy/
-menubar: docs_menu
-accent: emerald
-eyebrow: "Reference"
-description: "Choose the right Simple Chat deployment path and understand when each deployment model is the right operational fit."
-hero_icons:
-  - bi-rocket-takeoff
-  - bi-cloud-arrow-up
-  - bi-diagram-3
-hero_pills:
-  - AZD first
-  - Container deployers by default
-  - Native Python notes included
-hero_links:
-  - label: "Getting Started"
-    url: /start/deployment-options/
-    style: primary
-  - label: "Upgrade paths"
-    url: /guides/upgrade-paths/
-    style: secondary
+description: "Choose the right SimpleChat deployment path and understand when each deployment model is the right operational fit."
 ---
 
 This section is the deployment decision map. Use it after you already understand the basics and need the path-specific guidance for the rollout model your team actually uses.

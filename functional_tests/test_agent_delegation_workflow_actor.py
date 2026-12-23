@@ -60,6 +60,7 @@ def workflow_environment():
                 "action_usage_identity": importlib.import_module("action_usage").action_usage_identity,
                 "workspace_usage_scope": importlib.import_module(
                     "functions_workspace_conversation_usage").workspace_usage_scope,
+                "keep_collected_turn": lambda collector: None,
                 "current_public_source_policy": importlib.import_module(
                     "public_source_policy"
                 ).current_public_source_policy,

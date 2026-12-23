@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "ServiceNow Integration"
+title: "ServiceNow integration"
 permalink: /guides/servicenow/integration/
-menubar: docs_menu
-accent: blue
-eyebrow: "How-To Guide"
-description: "Configure the standard single-agent ServiceNow integration for incident management and read-only knowledge-base search in Simple Chat."
-hero_icons: ["bi-life-preserver", "bi-plug", "bi-search"]
-hero_pills: ["Single-agent support pattern", "Incident management + KB search", "Global or group-scoped rollout"]
-hero_links: [{ label: "ServiceNow guides", url: "/guides/servicenow/", style: "primary" }, { label: "OAuth setup", url: "/guides/servicenow/oauth-setup/", style: "secondary" }]
+description: "Configure the standard single-agent ServiceNow integration for incident management and read-only knowledge-base search in SimpleChat."
 section: "Guides"
 redirect_from:
   - /how-to/agents/ServiceNow/servicenow_integration/
@@ -49,7 +43,7 @@ This is the default ServiceNow pattern for most teams. It gives you one support-
 
 ## Overview
 
-This guide documents the **single-agent integration** between Simple Chat and ServiceNow, enabling AI-powered incident management and knowledge base search through natural language prompts.
+This guide documents the **single-agent integration** between SimpleChat and ServiceNow, enabling AI-powered incident management and knowledge base search through natural language prompts.
 
 **This guide covers:**
 - ✅ Incident management (create, update, query, statistics)
@@ -74,7 +68,7 @@ This guide documents the **single-agent integration** between Simple Chat and Se
 
 ## Prerequisites
 
-### Simple Chat Requirements
+### SimpleChat Requirements
 - ✅ Agents enabled (`enable_semantic_kernel: True`)
 - ✅ Workspace Mode enabled (`per_user_semantic_kernel: True`)
 - ✅ Global Actions enabled
@@ -247,12 +241,12 @@ The integration uses two OpenAPI specification files that define all ServiceNow 
 
 ---
 
-## Phase 3: Simple Chat Configuration
+## Phase 3: SimpleChat Configuration
 
 > **📌 Important - Scope Options:**  
 > ServiceNow actions and agents can be configured at different levels based on your organization's needs:
 > 
-> - **Global Actions/Agents**: Available to all users across the entire Simple Chat instance
+> - **Global Actions/Agents**: Available to all users across the entire SimpleChat instance
 > - **Group Actions/Agents**: Available only to members of specific workspaces/groups
 > - **Personal Actions/Agents**: Available only to individual users
 > 
@@ -496,7 +490,7 @@ What are the most common types of outages?
 1. Store ServiceNow credentials in Azure Key Vault
 2. Create secret: `servicenow-integration-password`
 3. Reference in action config: `@keyvault:servicenow-integration-password`
-4. Simple Chat automatically retrieves from Key Vault
+4. SimpleChat automatically retrieves from Key Vault
 
 **Status:** [ ] Credentials secured
 
@@ -533,10 +527,10 @@ What are the most common types of outages?
 - Base URL is configured correctly
 
 **Root Cause:**
-This issue was caused by a mismatch between how the Simple Chat UI stores Basic Auth credentials (as `username:password` in a single field) and how the OpenAPI plugin expected them (as separate `username` and `password` fields).
+This issue was caused by a mismatch between how the SimpleChat UI stores Basic Auth credentials (as `username:password` in a single field) and how the OpenAPI plugin expected them (as separate `username` and `password` fields).
 
 **Solution:**
-The fix is included in Simple Chat v0.235.026+. The OpenAPI plugin factory now automatically transforms the authentication format when loading actions, so no user action is required.
+The fix is included in SimpleChat v0.235.026+. The OpenAPI plugin factory now automatically transforms the authentication format when loading actions, so no user action is required.
 
 **For detailed technical information, see:** `docs/explanation/fixes/OPENAPI_BASIC_AUTH_FIX.md`
 
@@ -584,7 +578,7 @@ The fix is included in Simple Chat v0.235.026+. The OpenAPI plugin factory now a
 
 ### To Do
 - [ ] Create OpenAPI specification
-- [ ] Add ServiceNow actions in Simple Chat
+- [ ] Add ServiceNow actions in SimpleChat
 - [ ] Create ServiceNow support agent
 - [ ] Test all use cases
 - [ ] Secure credentials with Key Vault
@@ -599,7 +593,7 @@ The fix is included in Simple Chat v0.235.026+. The OpenAPI plugin factory now a
 - Table API Guide: https://docs.servicenow.com/bundle/latest/page/integrate/inbound-rest/concept/c_TableAPI.html
 - Developer Portal: https://developer.servicenow.com/
 
-### Simple Chat Documentation
+### SimpleChat Documentation
 - Actions Configuration: `docs/admin_configuration.md`
 - Agent Creation: `docs/features.md`
 - API Integration: `docs/explanation/features/`

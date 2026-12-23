@@ -40,6 +40,7 @@ import {
     DocumentStatusBadge,
     TagChipList,
 } from './documentPresentation';
+import { KeptMark, useKeptItems } from '../workspace/AskToDeleteHeldItem';
 import { DocumentVersionList } from './DocumentVersionList';
 
 export interface DocumentColumn {
@@ -153,6 +154,7 @@ export function DocumentTable({
         }
     }, [someSelected]);
 
+    const kept = useKeptItems();
     return (
         <table className="document-table w-full border-collapse text-sm md:min-w-[42rem]">
             <thead className="sticky top-0 z-10 bg-surface-1">
@@ -321,6 +323,7 @@ export function DocumentTable({
                                                                 {groupDocumentOrigin(document, scope.id)}
                                                             </div>
                                                         ) : null}
+                                                        {kept(document.group_id) ? <KeptMark /> : null}
                                                         {onReview && canReview?.(document) ? (
                                                             <button type="button" aria-label={`Review ${primary}`}
                                                                 onClick={(event) => { event.stopPropagation(); onReview(document); }}

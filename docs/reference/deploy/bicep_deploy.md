@@ -1,32 +1,14 @@
 ---
 layout: showcase-page
-title: "Bicep Deployment"
+title: "Bicep deployment"
 permalink: /reference/deploy/bicep_deploy/
-menubar: docs_menu
-accent: orange
-eyebrow: "Deployment Reference"
 description: "Use this page when you need to inspect or modify the Bicep templates that sit underneath the repo's primary deployment workflow."
-hero_icons:
-  - bi-diagram-3
-  - bi-braces-asterisk
-  - bi-cloud-check
-hero_pills:
-  - Repo IaC layer
-  - Best used with AZD orchestration
-  - Container runtime underneath
-hero_links:
-  - label: "AZD deployment"
-    url: /reference/deploy/azd-cli_deploy/
-    style: primary
-  - label: "Enterprise networking"
-    url: /guides/enterprise-networking/
-    style: secondary
 nav_links:
   prev:
     title: "Azure CLI with PowerShell"
     url: /reference/deploy/azurecli_powershell_deploy/
   next:
-    title: "Terraform Deployment"
+    title: "Terraform deployment"
     url: /reference/deploy/terraform_deploy/
 show_nav: true
 ---

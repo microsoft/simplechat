@@ -47,6 +47,8 @@ OWNER = "owner-9"
 GROUP_ID = "group-7"
 BASE_TIME = datetime(2026, 11, 2, 9, 0, tzinfo=timezone.utc)
 MEMBERSHIPS = {READER: [GROUP_ID], OWNER: [GROUP_ID]}
+PUBLIC_ID = "public-3"
+PUBLIC_MEMBERSHIPS = {READER: [PUBLIC_ID]}
 
 
 def stamp(minutes):
@@ -170,7 +172,7 @@ def stub_modules(container):
         },
         "functions_public_workspaces": {
             "find_public_workspace_by_id": Mock(),
-            "get_user_public_workspaces": lambda user: [],
+            "get_user_public_workspaces": lambda user: [{"id": item} for item in PUBLIC_MEMBERSHIPS.get(user, [])],
         },
     }.items():
         module = types.ModuleType(name)
@@ -434,6 +436,32 @@ def test_the_default_list_is_what_it_was_before_the_filters(mixed):
     assert page["total"] == 7 and page["has_more"] is False
     # The count behind the bell reads the list without ever naming the new parameters.
     assert mixed.module.get_unread_notification_count(READER) == 5
+
+
+def assigned_notice(**extra):
+    """A notice for the people who can decide a request, saved with the workspace it is about."""
+    return notice(
+        "approval", "Approval Required: Delete Group", "Sam requests Delete Group for Case. Reason: SECRET",
+        minutes=80, user_id=None, scope="assignment", notification_type="approval_request_pending", **extra,
+    )
+
+
+@pytest.mark.parametrize("place", [{"group_id": GROUP_ID}, {"public_workspace_id": PUBLIC_ID}])
+def test_a_notice_for_named_people_is_not_shown_to_every_member(make_inbox, place):
+    inbox = make_inbox([assigned_notice(assignment={"roles": ["Admin"], "user_ids": ["decider"]}, **place)])
+
+    assert inbox.ids(READER) == []
+    assert inbox.ids(READER, search="SECRET") == []
+    assert inbox.module.get_unread_notification_count(READER) == 0
+    # The people it is for see it once, whether or not they are members.
+    assert inbox.ids("decider") == ["approval"]
+    assert inbox.ids("outside-admin", user_roles=["Admin"]) == ["approval"]
+    assert inbox.ids(READER, user_roles=["Admin"]) == ["approval"]
+
+
+def test_the_group_owner_sees_an_approval_notice_once(make_inbox):
+    inbox = make_inbox([assigned_notice(assignment={"roles": [], "group_owner_id": READER}, group_id=GROUP_ID)])
+    assert inbox.ids(READER) == ["approval"]
 
 
 # The route ------------------------------------------------------------------------------------

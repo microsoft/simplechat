@@ -19,11 +19,6 @@ Images use the administrator's global image default from **AI Connections**, not
 model currently selected for text chat. The image default can share a connection with
 chat or use a separate image-only resource. There is no second model picker in chat.
 
-{% include media.html type="video"
-                      title="Generate images walkthrough"
-                      poster="video-posters/guide-generate-images.png"
-                      capture="Recording planned. Show generate images end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use image generation for visual concepts, drafts, illustrations, and creative exploration where the output should be an image. It replaces leaving the app for a separate image tool. Attach a picture when the result should be based on something real: a cartoon of your house from a photo, a new portrait that keeps your face, or an architectural diagram drawn from a landscape map. Image generation is the wrong tool for grounded document analysis or web research, because the image model does not search your workspaces or the web.

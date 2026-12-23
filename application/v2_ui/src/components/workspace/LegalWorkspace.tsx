@@ -4,6 +4,7 @@
 // read a conversation too, because people ask, and that has not changed.
 
 import { useCallback, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Lock, Scale, UserCheck, type LucideIcon } from 'lucide-react';
 import { ActionPopover } from '../ui/ActionPopover';
 import { Pill } from './primitives';
@@ -42,8 +43,11 @@ export function LegalWorkspaceBadge() {
     );
 }
 
-/** On every section of the workspace, because that is where people delete. It can't be dismissed. */
-export function LegalWorkspaceBar() {
+/**
+ * On every section of the workspace, because that is where people delete. It can't be dismissed.
+ * `holdPath` is given only to someone who has the Legal hold section.
+ */
+export function LegalWorkspaceBar({ holdPath }: { holdPath?: string }) {
     const [open, setOpen] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
     const close = useCallback((returnFocus: boolean) => {
@@ -63,6 +67,12 @@ export function LegalWorkspaceBar() {
             {open ? (
                 <ActionPopover id="legal-workspace-meaning" label="What a legal workspace means" anchorRef={anchor} onClose={close}>
                     <p className="p-2 text-xs leading-relaxed text-text-2">{LEGAL_WORKSPACE_NOTICE}</p>
+                    {holdPath ? (
+                        <Link to={holdPath} onClick={() => close(false)}
+                            className="block rounded-lg px-2 py-1.5 text-xs text-accent underline focus-visible:outline-2 focus-visible:outline-accent">
+                            Open Legal hold
+                        </Link>
+                    ) : null}
                 </ActionPopover>
             ) : null}
         </div>

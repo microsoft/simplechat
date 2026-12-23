@@ -1,8 +1,8 @@
 # test_v2_case_details.py
 """
 Browser test for the Case section of a legal workspace.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.439
+Implemented in: 1.0.439
 
 This test ensures that an editor changes one card at a time and sends only
 what they changed; that an empty case opens every card; that another person's save is loaded

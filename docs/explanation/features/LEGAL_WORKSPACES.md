@@ -4,7 +4,7 @@
 
 A legal workspace is a group workspace for an investigation or a case. It is on legal hold from the moment it is created. Every other group is a standard workspace and behaves as before.
 
-**Version implemented: 1.0.402**
+**Version implemented: 1.0.402** (case details: 1.0.439)
 
 **Dependencies:** legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -28,7 +28,7 @@ All three are saved in the write that creates the group, so it never exists with
 
 - The group, its documents, prompts and agent memory, and the conversations that used its documents are kept by the rules of legal hold. Deleting a document, prompt or agent memory needs a second person (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). The group itself and those conversations can't be deleted for now.
 - The hold can't be released while the workspace is legal. Asking is refused with a 409 and no request is stored. `release_legal_hold` checks again when it saves, so a request approved after the group became legal changes nothing and is marked failed. This still applies when `enable_legal_workspaces` is off.
-- Members see a bar on every section of the workspace, which opens the full rules, and a badge in the directory. The directory doesn't tell anyone else that a group is a legal workspace.
+- Members see a bar on every section of the workspace, which opens the full rules, and a badge in the directory. For the Owner and Admins the rules link to the **Legal hold** section. The directory doesn't tell anyone else that a group is a legal workspace.
 
 It does not change who can read a conversation or list conversations. `test_legal_workspace.py` lists every module that reads the type, and fails when a new one is not recorded with what it does.
 
@@ -96,4 +96,5 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 
 - An existing group can't be turned into a legal workspace yet, and a legal one can't be turned back.
 - The hold has the limits of legal hold: editing a document's details or a prompt is not blocked.
+- A conversation that used the workspace's documents can't be deleted, even with approval.
 - The server-rendered pages don't offer or name legal workspaces.

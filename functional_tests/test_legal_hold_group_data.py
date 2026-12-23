@@ -75,6 +75,7 @@ with offline_app_imports(), ExitStack() as stack:
     for target, values in (
         (hold, {"list_held_group_ids": held_groups, "get_settings": lambda: {"enable_legal_hold": enabled[0]}}),
         (config, {"cosmos_groups_container": group_rows, "cosmos_workspace_conversation_usage_container": usage,
+                  "cosmos_group_documents_container": group_docs,
                   "cosmos_conversations_container": conversations, "cosmos_collaboration_conversations_container": shared}),
         (groups, {"cosmos_groups_container": group_rows, "bump_chat_bootstrap_global_cache_version": Mock()}),
         (documents, {"cosmos_group_documents_container": group_docs, "cosmos_user_documents_container": user_docs,
@@ -160,14 +161,14 @@ with offline_app_imports(), ExitStack() as stack:
     check(FactMemoryStore(facts).delete_fact("owner", "mine") is True, "A person's own memory is deleted.")
 
     add(group_rows, id="case", lifecycle={"hold": {"active": True}})
-    add(group_rows, id="team", lifecycle={"hold": {"active": False}})
+    add(group_rows, id="clean", lifecycle={"hold": {"active": False}})
     refused(lambda: hold.assert_group_deletable("case"), "The group")
     check(hold.assert_group_deletable("gone") is None, "A missing group has nothing to keep.")
-    etag = hold.assert_group_deletable("team")
-    stored = group_rows.read_item("team", "team")
+    etag = hold.assert_group_deletable("clean")
+    stored = group_rows.read_item("clean", "clean")
     group_rows.upsert_item({**stored, "lifecycle": {"hold": {"active": True}}})
     try:
-        groups.delete_group("team", expected_etag=etag)
+        groups.delete_group("clean", expected_etag=etag)
     except CosmosAccessConditionFailedError:
         pass
     else:
@@ -223,6 +224,7 @@ with offline_app_imports(), ExitStack() as stack:
     add(legacy, id="legacy", group_id="case")
     add(legacy, id="used", group_id="closing")
     add(group_rows, id="closing")
+    add(group_rows, id="team")
     chunks.reset_mock(), blobs.reset_mock()
     before = everything()
     with app.test_request_context(json={"reason": "cleanup"}):
@@ -232,6 +234,14 @@ with offline_app_imports(), ExitStack() as stack:
             check(result == {"success": False, "message": str(hold.ItemHeldError())}, f"Approved {label} deletion: {result}")
         result = delete_group({**approval, "group_id": "closing"}, "admin", "a@example.test", "Admin")
         check(result == {"success": False, "message": str(hold.ConversationHeldError())}, f"A conversation held for another group: {result}")
+        # "team" is not held, but it owns a document shared with the held group.
+        result = delete_group({**approval, "group_id": "team"}, "admin", "a@example.test", "Admin")
+        check(result == {"success": False, "message": str(hold.ItemHeldError())}, f"A group that owns a held document: {result}")
+        answer, status = view("groups.api_delete_group")("team")
+        check((status, answer.get_json()["code"]) == (409, "item_retained"), f"Its owner: {status} {answer.get_json()}")
+        held.clear()
+        hold.assert_group_deletable("team")  # Raises when it is still refused.
+        held.add("case")
         requests = [name for name in app.view_functions if name.startswith("cc.") and "delete_group" in name]
         check(len(requests) == 2, f"Expected the two deletion requests: {requests}")
         for name in requests:

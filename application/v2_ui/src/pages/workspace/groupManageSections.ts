@@ -58,4 +58,11 @@ export const GROUP_MANAGE_SECTIONS: GroupManageSection[] = [
         icon: MessagesSquare,
         blurb: "Which conversations used this group's documents, and who had them.",
     },
+    {
+        id: 'legal-hold',
+        label: 'Legal hold',
+        group: 'manage',
+        icon: Scale,
+        blurb: 'Keep everything in this group until two people agree to release it.',
+    },
 ];

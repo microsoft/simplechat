@@ -56,6 +56,7 @@ ACTIVITY_TYPES = {
     "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
     "legal_hold_released": ("Legal hold released", "groups"),
+    "held_item_deleted": ("Item on legal hold deleted", "groups"),
     "legal_workspace_created": ("Legal workspace created", "groups"),
     "case_details_changed": ("Case details changed", "groups"),
     "workspace_archive_requested": ("Archive package requested", "groups"),
@@ -510,7 +511,12 @@ def _describe_conversation_list(record, facts):
 def _describe_legal_hold(record, facts):
     hold = record.get("legal_hold") if isinstance(record.get("legal_hold"), dict) else {}
     case_number = _text(hold.get("case_number"))
-    released = record.get("activity_type") == "legal_hold_released"
+    deleted = record.get("activity_type") == "held_item_deleted"
+    released = deleted or record.get("activity_type") == "legal_hold_released"
+    if deleted:
+        facts.add("Item", hold.get("item_title"))
+        facts.add("Item type", hold.get("item_type"))
+        facts.add("Item ID", hold.get("item_id"))
     if released:
         facts.add("Requested by", hold.get("requested_by"))
     facts.add("Approved by" if released else "Placed by", _value(record, "actor", "email"))
@@ -642,7 +648,7 @@ def describe_activity(record):
         "conversation_access_ended",
     ):
         summary, detail = _describe_conversation_access(record, facts)
-    elif activity_type in ("legal_hold_placed", "legal_hold_released"):
+    elif activity_type in ("legal_hold_placed", "legal_hold_released", "held_item_deleted"):
         summary, detail = _describe_legal_hold(record, facts)
     elif activity_type == "case_details_changed":
         summary, detail = _describe_case_details(record, facts)

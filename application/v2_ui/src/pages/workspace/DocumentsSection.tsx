@@ -14,6 +14,8 @@
 import { useCallback, useMemo } from 'react';
 import { FolderSync } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { HeldItemProvider } from '../../components/workspace/AskToDeleteHeldItem';
+import { HOLD_ROLES } from '../../lib/legalHold';
 import { DocumentExplorer } from '../../components/documents/DocumentExplorer';
 import { ScreeningWorkspaceControls } from '../../components/screening/ScreeningWorkspaceControls';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
@@ -94,12 +96,14 @@ export function GroupDocumentsSection({
                     : 'Read-only browsing for this group.'}</p>
             </div>
             <div className="min-h-0 flex-1">
-                <DocumentExplorer reader={reader} operations={operations} collaboration={collaboration}
-                    canChat={context.document_permissions.can_chat}
-                    interactionDisabled={interactionDisabled} workspaceStatus={context.status}
-                    onDirtyChange={onDirtyChange} onBusyChange={onBusyChange}
-                    linkedDocumentId={linkedDocumentId} linkedDocumentError={linkedDocumentError}
-                    onClearLinkedDocument={onClearLinkedDocument} onCreateLink={onCreateLink} />
+                <HeldItemProvider groupId={HOLD_ROLES.includes(context.role) ? context.scope.id : null}>
+                    <DocumentExplorer reader={reader} operations={operations} collaboration={collaboration}
+                        canChat={context.document_permissions.can_chat}
+                        interactionDisabled={interactionDisabled} workspaceStatus={context.status}
+                        onDirtyChange={onDirtyChange} onBusyChange={onBusyChange}
+                        linkedDocumentId={linkedDocumentId} linkedDocumentError={linkedDocumentError}
+                        onClearLinkedDocument={onClearLinkedDocument} onCreateLink={onCreateLink} />
+                </HeldItemProvider>
             </div>
         </div>
     );

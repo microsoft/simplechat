@@ -36,7 +36,7 @@ LEGAL_FIELDS = {"workspace_type", "lifecycle"}
 
 # Every module that knows about legal workspaces, and what it does with it. In a legal workspace the
 # case team may later read conversations, but only those from after it became legal and only once
-# members were told. Nothing does that yet. A module added here has to say what it uses the type for,
+# members were told. Nothing does that yet: the case record is a copy that nothing reads out. A module added here has to say what it uses the type for,
 # and one that reads conversations needs that rule built and tested first.
 TYPE_READERS = {
     "functions_legal_workspace_policy.py": "defines the type and who may create one",
@@ -47,6 +47,8 @@ TYPE_READERS = {
     "functions_case_details.py": "case details exist only for one; reads the group alone",
     "functions_control_center_groups.py": "shows and filters the case fields to administrators",
     "functions_workspace_context.py": "offers the case details and names the type on the workspace page",
+    "functions_case_record_policy.py": "decides which groups keep a copy of the conversations that use them",
+    "functions_case_records.py": "makes that copy, from when the group became legal, and shows it to nobody",
     "route_backend_v2.py": "refuses the setting without the settings it needs",
 }
 

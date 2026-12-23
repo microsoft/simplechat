@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom';
 import { Loader2, Search, Trash2 } from 'lucide-react';
 import type { WorkspaceDocument, WorkspaceTag } from '../../lib/types';
 import { chatHrefForConversation } from '../../lib/conversationUrl';
+import { isRetainedRefusal } from '../../lib/legalHold';
 import {
     changedDocumentMetadata, deleteGuardConversation, type DocumentDeleteOptions, type DocumentOperationError,
     type SyncedDeleteAction, type TagOperationError,
@@ -39,6 +40,7 @@ import { readableTextColor } from './documentPresentation';
 // one. Imported for this file's own dialogs and re-exported so anything importing Modal from
 // here carries on working against a single implementation.
 import { Modal } from '../ui/Modal';
+import { AskToDeleteHeldItem } from '../workspace/AskToDeleteHeldItem';
 
 export { Modal };
 
@@ -443,6 +445,8 @@ export function DeleteDialog({
     const [conversationConfirmed, setConversationConfirmed] = useState(false);
     const [syncAction, setSyncAction] = useState<SyncedDeleteAction | null>(null);
     const hasBlocked = blocked.length > 0;
+    // Retrying can't delete a document the organization keeps, so that dialog only explains.
+    const allKept = hasBlocked && blocked.every(isRetainedRefusal);
     const syncGuards = blocked.filter((error) => error.needs_confirmation && error.error === 'synced_document_delete_requires_action');
     const needsConversation = blocked.some((error) => error.needs_confirmation
         && error.error === 'conversation_linked_document_delete_requires_confirmation');
@@ -456,15 +460,15 @@ export function DeleteDialog({
 
     return (
         <Modal
-            title={hasBlocked ? 'Some documents need confirmation' : 'Delete documents'}
-            description={`${scopeLabel}: ${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. ${deleteAllVersions ? 'Every version will be deleted.' : 'Only the current revision will be deleted.'}`}
+            title={allKept ? 'These documents are being kept' : hasBlocked ? 'Some documents need confirmation' : 'Delete documents'}
+            description={allKept ? scopeLabel : `${scopeLabel}: ${documents.length} ${documents.length === 1 ? 'document' : 'documents'}. ${deleteAllVersions ? 'Every version will be deleted.' : 'Only the current revision will be deleted.'}`}
             onClose={onClose}
             footer={
                 <>
                     <GlassButton variant="ghost" size="sm" disabled={busy} onClick={onClose}>
-                        Cancel
+                        {allKept ? 'Close' : 'Cancel'}
                     </GlassButton>
-                    <GlassButton
+                    {allKept ? null : <GlassButton
                         variant="danger"
                         size="sm"
                         disabled={busy || disabled || !guardsConfirmed}
@@ -482,13 +486,13 @@ export function DeleteDialog({
                             <Trash2 size={14} />
                         )}
                         {hasBlocked ? legacyPersonal ? 'Delete anyway' : 'Retry delete' : 'Delete'}
-                    </GlassButton>
+                    </GlassButton>}
                 </>
             }
         >
             {hasBlocked ? (
                 <div className="space-y-2">
-                    <p className="text-xs text-text-2">Review each failed item and its required confirmation before retrying.</p>
+                    {allKept ? null : <p className="text-xs text-text-2">Review each failed item and its required confirmation before retrying.</p>}
                     <ul className="space-y-1.5">
                         {blocked.map((entry) => {
                             const document = documents.find(
@@ -510,6 +514,8 @@ export function DeleteDialog({
                                     <p className="mt-0.5 text-[11px] text-text-3">
                                         {entry.message ?? entry.error}
                                     </p>
+                                    <AskToDeleteHeldItem refusal={entry} itemType="document" itemId={entry.document_id}
+                                        name={document ? documentDisplayName(document).primary : entry.document_id} />
                                     {entry.file_sync ? <p className="mt-1 break-words text-xs text-text-3">
                                         Source: {entry.file_sync.source_name || entry.file_sync.source_id}.
                                         {' '}{entry.file_sync.relative_path || entry.file_sync.remote_path}
@@ -549,7 +555,7 @@ export function DeleteDialog({
                     </ul>
                 </div>
             )}
-            <fieldset disabled={busy} className="mt-3 space-y-3">
+            {allKept ? null : <fieldset disabled={busy} className="mt-3 space-y-3">
                     <label className="flex cursor-pointer items-start gap-2">
                         <input
                             type="checkbox"
@@ -581,7 +587,7 @@ export function DeleteDialog({
                     {!legacyPersonal && (unsupportedGuard || (syncGuards.length > 0 && !syncOptions.length))
                         ? <p role="alert" className="text-xs text-danger">This confirmation cannot be completed here. Use classic management or refresh document access.</p> : null}
                     {disabled ? <p className="text-xs text-text-3">Deletion is not currently permitted for every selected document. No denied items will be silently skipped.</p> : null}
-            </fieldset>
+            </fieldset>}
         </Modal>
     );
 }

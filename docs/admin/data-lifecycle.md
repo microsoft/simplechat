@@ -1,14 +1,11 @@
 ---
 layout: page
-title: "Data Lifecycle settings"
+title: "Data lifecycle settings"
 description: "Data Lifecycle decides how long conversations and documents are kept, which labels a document can carry, and whether a deleted conversation can still be reviewed."
 section: "Administration"
 audience: admin
 admin_tab: data-lifecycle
 ---
-
-
-# Data Lifecycle settings
 
 ## What this group controls
 
@@ -28,8 +25,6 @@ reviewed afterwards. Together they are your organisation's records position, so 
 with whoever owns that policy before switching anything on.
 
 {% include media.html src="admin/data-lifecycle-overview.png" alt="Screenshot placeholder for the Data Lifecycle group in Admin Settings." title="Data Lifecycle settings" capture="Capture the Data Lifecycle group in Admin Settings showing its tabs." %}
-
-{% include media.html type="video" title="Data Lifecycle settings walkthrough" poster="video-posters/admin-data-lifecycle.png" capture="Recording planned. Walk through each tab in the Data Lifecycle group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -137,8 +132,6 @@ The defaults offer the same periods in both interfaces: no automatic deletion, 1
 
 ### Document Classification {#document-classification-section}
 
-{% include media.html id="slide-document-classification" %}
-
 Classification lets people label each document with one of a fixed list of categories. The
 label shows as a coloured badge on the document, and on the conversations that cite it, so a
 reader sees how sensitive the source is before relying on an answer. Documents can be filtered
@@ -222,14 +215,17 @@ sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
 and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
-Placing a hold and asking to end it are through the API in this version; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
+One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
+What an answer already quoted from it stays in the conversation.
+In the group, its Owner and Admins use the **Legal hold** section, which also lists the history; in Control Center, use the
+group's **Legal hold** tab. To ask for one item, open the document or prompt, marked **Kept: legal hold**, and choose **Ask to delete**. An agent memory is requested through the API; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
-hold first. The hold of a legal workspace can't be released, even by two people. Deleting a document,
-prompt or agent memory needs a second person. The workspace itself, and the conversations that used
-its documents, can't be deleted for now, and that includes administrators and retention. Turning legal workspaces off stops new
-ones; existing ones stay legal and on hold.
+hold first. The hold of a legal workspace can't be released, even by two people. Deleting one
+document, prompt or agent memory needs a second person. For now nobody can delete the workspace
+itself, or the conversations that used its documents. This includes administrators, and retention
+removes nothing. Turning legal workspaces off stops new ones; existing ones stay legal and on hold.
 
 Each legal workspace has case details that its members read and its Owner and Admins edit. **Case
 types** is the list they choose a type from, and **Extra case fields** adds your own fields: text, a
@@ -238,10 +234,16 @@ change what cases already have. In Control Center, **Groups** has a **Legal work
 list once there is one. It can be filtered by case status, case type and the date a case was opened,
 and sorted by case number or that date. The export has the same columns. Every change to a case is recorded in Activity Logs with the values before and after.
 
+**Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
+conversations that use its documents. Members see a line in chat while a workspace keeps the
+conversation. Nobody can read or delete more than before. The copies add writes to Azure Cosmos DB for
+each turn in a legal workspace. Turning this off keeps the copies that exist and stops new ones. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
+
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
+| Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 | Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
 | Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |
@@ -249,14 +251,20 @@ and sorted by case number or that date. The export has the same columns. Every c
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
 approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
-recorded in Activity Logs. Asking for access is not available in this version, so turning this on
-has no effect yet. See
+recorded in Activity Logs. Owners and Admins ask in the group's **Conversations** list, and the
+request is decided on the **Approvals** page within three days. A person whose own conversation is in
+a request is not shown it and can't decide it, even as an Owner, Admin or administrator. While this is
+on, the notice on a group's page and in chat says that an owner or admin can read a conversation if a
+different person approves. See
+[See which conversations used the group's documents]({{ '/guides/manage-group-workspaces/' | relative_url }}) and
 [Conversation Content Access](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/CONVERSATION_CONTENT_ACCESS.md).
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Approved access to group conversations | Lets approved Owners and Admins read conversations that used the group's documents. Turning it off stops all reading at once. | Off | `enable_workspace_conversation_access_requests`; needs the group list; capability toggle |
 | Longest access (days) | The most days one approval can last. Lowering it also shortens access already given. | 30 | `conversation_access_max_days`; 1 to 365 |
+| Who can approve | Another Owner or Admin of the group, a platform administrator, or either. When nobody in the group can approve, a platform administrator can. | Either | `conversation_access_second_approver`: `either`, `group` or `platform` |
+| Tell people their conversation can be read | Notifies everyone in the conversations when access is approved, without naming the reader. | The approver decides each time | `conversation_access_notify_owner`: `approver_decides`, `always` or `never` |
 | What approved readers see | The whole conversation, or only turns that used the group's documents. Documents from other workspaces are never named. | The whole conversation | `conversation_access_content_scope` |
 
 **Hash each document version and show every version** (`enable_document_version_hashes`, off by

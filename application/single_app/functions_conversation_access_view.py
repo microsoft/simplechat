@@ -40,7 +40,7 @@ OTHER_WORKSPACE_LABEL = 'A document from another workspace'
 M365_LABEL = 'A Microsoft 365 item'
 BLOCKED_MESSAGE = 'This message was blocked by content safety.'
 UNAVAILABLE_MESSAGE = 'This message is not available.'
-# Stands where masked text was, so a reader can tell that text is hidden.
+# Stands where masked text was. v2_ui/src/lib/conversationAccess.ts draws it.
 MASKED_MARKER = '\u27e6masked\u27e7'
 _SHOWN_ROLES = ('user', 'assistant', 'file', 'image', 'safety')
 
@@ -288,13 +288,14 @@ def _public_message(message, owner_name, documents):
         shown['model'] = _text(message.get('model_deployment_name'))
     if message.get('access_unavailable'):
         return {**shown, 'content': UNAVAILABLE_MESSAGE, 'unavailable': True}
-    if metadata.get('masked') is True:
+    if metadata.get('masked'):
         return {**shown, 'content': '', 'masked': 'all'}
     content = message.get('content') if isinstance(message.get('content'), str) else ''
     ranges = metadata.get('masked_ranges')
-    if isinstance(ranges, list) and ranges:
+    if ranges:
         # Before anything else changes the text: the ranges are positions in the stored text.
-        content = _mask(content, ranges)
+        # Anything but a list can't be read, so it hides the whole message too.
+        content = _mask(content, ranges) if isinstance(ranges, list) else None
         if content is None:
             return {**shown, 'content': '', 'masked': 'all'}
         shown['masked'] = 'part'

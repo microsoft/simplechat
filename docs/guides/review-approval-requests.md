@@ -11,11 +11,6 @@ version: "0.261.428"
 
 The **Approval Requests** page lists pending and historical requests such as ownership changes, document deletion, group deletion, user actions, and agent template submissions. Reviewers inspect details, comment, and approve or deny eligible requests.
 
-{% include media.html type="video"
-                      title="Review approval requests walkthrough"
-                      poster="video-posters/guide-review-approval-requests.png"
-                      capture="Recording planned. Show review approval requests end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Approvals create a checkpoint before sensitive actions execute. Use this page when a request can affect another user, remove shared content, or publish a template. Microsoft 365 outgoing actions also appear here so a saved email or invitation remains recoverable when its chat response is interrupted.
@@ -49,15 +44,15 @@ Approvals create a checkpoint before sensitive actions execute. Use this page wh
 
 8. For templates, use **Agent Template Approvals** and its status filters.
 
-## In the V2 interface
+## In the Modern interface
 
-From **0.261.287**, **Approval requests** in the V2 sidebar opens a full-page view laid out like V2 Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.
+From **0.261.287**, **Approval requests** in the Modern interface sidebar opens a full-page view laid out like Modern interface Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.
 
 | Category | What it holds |
 | --- | --- |
 | **Dashboard** | What is waiting on you, what you asked for, and what was decided recently. From **0.261.298**. |
 | **All requests** | Every approval request you can see. The page opens here. |
-| **Group requests** | Ownership changes, document and group deletion, and user document deletion. |
+| **Group requests** | Ownership changes, document and group deletion, user document deletion, and requests to read a group's conversations. |
 | **Microsoft 365** | Source-sharing, extended file analysis, and workflow Run as approvals. |
 | **Support data** | Administrator requests to release your whole personal-conversation snapshots. Only the actual owner can decide. From **0.261.428**. |
 | **Safety remediation** | Warn, suspend and block requests raised from safety violation reviews. Shown to the **Admin**, **ControlCenterAdmin** and **SafetyViolationAdmin** roles. From **0.261.298**. |
@@ -76,10 +71,26 @@ The **Dashboard** category counts the requests you can see, the same ones the li
 
 Safety reviewers can follow the suspensions and blocks they requested, and approvers can find the ones waiting for them, without searching every request. **Group requests** no longer lists these requests. Which requests you see, and whether you can approve them, is still decided by the server as for every other request.
 
+## Requests to read a group's conversations
+
+A **Read Group Conversations** request comes from an owner or admin of a group who needs to read
+conversations that used the group's documents. It shows the reason, the case number, how long the
+access lasts, what the reader can and can't do, and the conversations.
+
+- Another owner or admin of the group, or a platform administrator, can approve it, as the
+  administrator has set. The person who asked can't.
+- If one of the conversations is yours, you don't see the request.
+- Before you can approve, choose **Tell them** or **Don't tell them**. The notification the people in
+  the conversations would get is shown, and it doesn't name the reader. An administrator can decide
+  this for every request instead, and then the page says which it is.
+- Choose **Approve reading**, or enter a comment and deny the request.
+- Approving gives read-only access that ends by itself. To end it sooner, open the request again and
+  choose **End access**.
+
 ## Support conversation data requests
 
 Implemented in **0.261.428**, support-data requests use a separate owner-only
-queue, not the generic administrative **Approve & Execute** action. In V2,
+queue, not the generic administrative **Approve & Execute** action. In the Modern interface,
 open **Support data**; on the classic page, use **Support data requests**.
 Personal notifications open the specific request.
 

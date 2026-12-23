@@ -2,8 +2,8 @@
 # test_case_details.py
 """
 Functional test for the case details of a legal workspace.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.439
+Implemented in: 1.0.439
 
 This test ensures that every member reads a case's details and only its Owner and Admins change
 them; that nobody sets the archived status by hand; that a related case is never revealed to someone

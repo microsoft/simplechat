@@ -1,8 +1,8 @@
 # case_details.py
 """Test-arrangement fixture for the Case section of a legal workspace.
 
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.439
+Implemented in: 1.0.439
 
 It adds one route to the group settings fixture, ``/api/groups/<g>/case-details``. The answers are
 arranged by the test; ``functional_tests/test_case_details.py`` checks that ``case_answer`` has the
