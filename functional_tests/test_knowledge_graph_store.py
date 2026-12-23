@@ -2,7 +2,7 @@
 # test_knowledge_graph_store.py
 """
 Functional test for the knowledge graph storage layer.
-Version: 1.0.409
+Version: 1.0.437
 Implemented in: 1.0.350
 
 This test ensures that graph extractions, elements and versions are stored as the contract in
@@ -37,7 +37,8 @@ import functions_knowledge_graph_store as store
 
 SCOPE = "group:g-1"
 QUERY = re.compile(
-    r"SELECT (?P<select>\*|VALUE c\.id|c\.id, c\.degree|c\.item_type, c\.version[\w., ]+|VALUE COUNT\(1\)) FROM c"
+    r"SELECT (?P<select>\*|VALUE c\.id|VALUE c\.cluster_ids|c\.id, c\.degree|c\.id, c\.cluster_ids|"
+    r"c\.item_type, c\.version[\w., ]+|VALUE COUNT\(1\)) FROM c"
     r"(?: WHERE (?P<where>.+?))?"
     r"(?: ORDER BY c\.(?P<order>\w+)(?: (?P<direction>ASC|DESC))?)?"
     r"(?: OFFSET (?P<offset>@?\w+) LIMIT (?P<limit>@?\w+))?$"
@@ -69,6 +70,9 @@ GROUPS = {
     "ARRAY_CONTAINS(@job_types, c.job_type)": lambda row, params: row.get("job_type") in params["@job_types"],
     "ARRAY_CONTAINS(@statuses, c.status)": lambda row, params: row.get("status") in params["@statuses"],
     "ARRAY_CONTAINS(@ids, c.id)": lambda row, params: row["id"] in params["@ids"],
+    "ARRAY_CONTAINS(c.cluster_ids, @cluster_id)":
+        lambda row, params: params["@cluster_id"] in (row.get("cluster_ids") or []),
+    "ARRAY_LENGTH(c.cluster_ids) > 0": lambda row, params: bool(row.get("cluster_ids")),
 }
 
 
@@ -108,7 +112,9 @@ class GraphContainer(AtomicMemoryContainer):
             rows = rows[start:start + count]
         if parsed["select"] == "VALUE COUNT(1)":
             return iter([len(rows)])
-        return iter([row["id"] for row in rows] if parsed["select"] == "VALUE c.id" else rows)
+        if parsed["select"].startswith("VALUE c."):
+            return iter([row[parsed["select"][len("VALUE c."):]] for row in rows])
+        return iter(rows)
 
 
 class SearchIndex:
@@ -407,7 +413,7 @@ def test_node_and_edge_pages(world):
         node("n1", name="Ada  Lovelace", degree=2), node("n2", name="Babbage", degree=9, aliases=["ADA's friend"]),
         node("t1", node_kind="tag", entity_type=None, name="Finance"),
         edge("n1", "n2", 1), edge("n2", "t1", 4, relationship_type="tagged"),
-        {"id": "c1", "item_type": "cluster", "level": 0},
+        {"id": "c1", "item_type": "cluster", "level": 0, "node_count": 2},
     ])["id"]
     assert [item["id"] for item in store.query_nodes(key)["items"]] == ["n1", "n2", "t1"]
     assert [item["id"] for item in store.query_nodes(key, sort="degree")["items"]] == ["n2", "n1", "t1"]

@@ -22,6 +22,8 @@ from functions_knowledge_graph_reads import (
     read_graph_nodes,
     read_graph_schema,
     read_graph_status,
+    read_graph_theme,
+    read_graph_themes,
     read_graph_versions,
 )
 from functions_knowledge_graph_source_items import (
@@ -38,6 +40,7 @@ DEFAULT_NEIGHBORHOOD_LIMIT = 200
 MAX_NEIGHBORHOOD_LIMIT = 500
 MAX_NEIGHBORHOOD_DEPTH = 2
 MAX_PAGE = 100_000
+THEME_LEVELS = ('0', '1')
 
 
 def _knowledge_graph_read_boundary(function):
@@ -116,11 +119,11 @@ def register_route_backend_knowledge_graph(bp):
     @user_required
     @_knowledge_graph_read_boundary
     def api_knowledge_graph_nodes(scope_type, scope_id):
-        """List nodes: ``query``, ``entity_type``, ``node_kind``, ``sort``, ``page``, ``page_size``."""
+        """List nodes: ``query``, ``entity_type``, ``node_kind``, ``cluster_id``, ``sort``, ``page``, ``page_size``."""
         return read_graph_nodes(
             get_current_user_id(), scope_type, scope_id,
             query=_text('query'), entity_type=_text('entity_type'), node_kind=_choice('node_kind', NODE_KINDS),
-            sort=_choice('sort', NODE_SORTS, 'name'), **_page(),
+            cluster_id=_text('cluster_id'), sort=_choice('sort', NODE_SORTS, 'name'), **_page(),
         )
 
     @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/nodes/<node_id>', methods=['GET'])
@@ -156,6 +159,27 @@ def register_route_backend_knowledge_graph(bp):
             get_current_user_id(), scope_type, scope_id,
             query=_text('query'), relationship_type=_text('relationship_type'), node_id=_text('node_id'), **_page(),
         )
+
+    @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/themes', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_knowledge_graph_read_boundary
+    def api_knowledge_graph_themes(scope_type, scope_id):
+        """List themes, the largest first: ``level`` is 0 or 1, ``parent`` a theme's id, ``page``, ``page_size``."""
+        return read_graph_themes(
+            get_current_user_id(), scope_type, scope_id,
+            level=int(_choice('level', THEME_LEVELS, '0')), parent=_text('parent'), **_page(),
+        )
+
+    @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/themes/<theme_id>', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_knowledge_graph_read_boundary
+    def api_knowledge_graph_theme(scope_type, scope_id, theme_id):
+        """Read one theme, its sub-themes and its most connected members."""
+        return read_graph_theme(get_current_user_id(), scope_type, scope_id, theme_id)
 
     @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/versions', methods=['GET'])
     @swagger_route(security=get_auth_security())

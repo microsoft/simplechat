@@ -44,21 +44,26 @@ from functions_knowledge_graph_settings import (
 from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
     build_knowledge_graph_scope_key,
+    count_cluster_members,
     count_elements,
+    get_cluster,
     get_denied_document_ids,
     get_neighborhood,
     get_node,
+    get_nodes,
     get_ontology,
     get_published_graph_key,
     get_workspace_graph_state,
     get_workspace_graph_summary,
     is_document_source,
+    list_clusters,
     list_version_source_ids,
     list_versions,
+    query_clusters,
     query_edges,
     query_nodes,
 )
-from functions_knowledge_graph_viewer import compose_for_viewer
+from functions_knowledge_graph_viewer import compose_for_viewer, compose_theme_for_viewer
 from functions_public_document_access import require_public_document_read_context
 from functions_public_document_policy import public_document_approval_pending
 from functions_settings import get_settings
@@ -84,6 +89,8 @@ VERSION_FIELDS = (
     'started_at', 'published_at',
 )
 BUILD_FIELDS = ('total_documents', 'completed_documents', 'failed_documents')
+THEME_TOP_ENTITIES = 5
+THEME_MEMBERS_PAGE = 50
 
 
 class KnowledgeGraphReadError(HTTPException):
@@ -360,6 +367,106 @@ def read_graph_edges(user_id, scope_type, scope_id, **filters):
     graph = open_published_graph(user_id, scope_type, scope_id)
     page = query_edges(graph.graph_key, denied_document_ids=graph.denied_document_ids, **filters)
     return _page_payload(page, EDGE_FIELDS + EDGE_END_FIELDS, graph.readable_ids)
+
+
+# --- Themes -----------------------------------------------------------------------------
+
+
+def _viewer_member_counts(graph):
+    """Return ``{cluster id: members}`` for this caller, or None when every stored count holds.
+
+    A theme's members all come from documents, so only a document the caller cannot read
+    changes a count. A conversation they cannot open never does.
+    """
+    if not any(is_document_source(source_id) for source_id in graph.denied_document_ids):
+        return None
+    return count_cluster_members(graph.graph_key, graph.denied_document_ids)
+
+
+def _theme_payloads(graph, clusters, counts, sub_theme_counts=None):
+    """Write themes for the caller: their own members, counts and title."""
+    top = get_nodes(
+        graph.graph_key, [node_id for cluster in clusters for node_id in cluster.get('top_node_ids') or []],
+        denied_document_ids=graph.denied_document_ids,
+    )
+    payloads = []
+    for cluster in clusters:
+        members = [top[node_id] for node_id in cluster.get('top_node_ids') or [] if node_id in top]
+        entity_count = cluster['node_count'] if counts is None else counts.get(cluster['id'], 0)
+        if counts is not None and len(members) < min(THEME_TOP_ENTITIES, entity_count):
+            # Some of the most connected members are hidden from this caller; read their own.
+            members = query_nodes(
+                graph.graph_key, cluster_id=cluster['id'], sort='degree', page_size=THEME_TOP_ENTITIES,
+                denied_document_ids=graph.denied_document_ids,
+            )['items']
+        payloads.append(compose_theme_for_viewer(
+            cluster, entity_count=entity_count,
+            sub_theme_count=(
+                cluster.get('sub_theme_count') or 0 if sub_theme_counts is None
+                else sub_theme_counts.get(cluster['id'], 0)
+            ),
+            top_members=[
+                compose_for_viewer(member, graph.readable_ids.__contains__)
+                for member in members[:THEME_TOP_ENTITIES]
+            ],
+            denied_source_ids=graph.denied_document_ids,
+        ))
+    return payloads
+
+
+def _visible_clusters(graph, counts):
+    """Every cluster the caller has a member of, the largest first, with their sub-theme counts."""
+    visible = sorted(
+        (cluster for cluster in list_clusters(graph.graph_key) if counts.get(cluster['id'])),
+        key=lambda cluster: (-counts[cluster['id']], cluster['id']),
+    )
+    return visible, Counter(cluster['parent_cluster_id'] for cluster in visible if cluster.get('parent_cluster_id'))
+
+
+def read_graph_themes(user_id, scope_type, scope_id, *, level=0, parent=None, page=1, page_size=50):
+    """Return a page of themes (``level`` 0) or sub-themes (1, of ``parent`` when given), the largest first."""
+    graph = open_published_graph(user_id, scope_type, scope_id)
+    counts = _viewer_member_counts(graph)
+    if counts is None:
+        found = query_clusters(graph.graph_key, level=level, parent_cluster_id=parent, page=page, page_size=page_size)
+        return {**found, 'items': _theme_payloads(graph, found['items'], None)}
+    visible, sub_theme_counts = _visible_clusters(graph, counts)
+    wanted = [
+        cluster for cluster in visible
+        if cluster.get('level') == level and (not parent or cluster.get('parent_cluster_id') == parent)
+    ]
+    start = (page - 1) * page_size
+    return {
+        'items': _theme_payloads(graph, wanted[start:start + page_size], counts, sub_theme_counts),
+        'page': page, 'page_size': page_size, 'total': len(wanted),
+    }
+
+
+def read_graph_theme(user_id, scope_type, scope_id, theme_id):
+    """Return one theme with its sub-themes and its most connected members."""
+    graph = open_published_graph(user_id, scope_type, scope_id)
+    cluster = get_cluster(graph.graph_key, theme_id)
+    counts = _viewer_member_counts(graph)
+    if cluster is None or (counts is not None and not counts.get(cluster['id'])):
+        raise KnowledgeGraphReadError('This theme is not in the knowledge graph.', 404)
+    if counts is None:
+        sub_theme_counts = None
+        sub_themes = query_clusters(
+            graph.graph_key, level=(cluster.get('level') or 0) + 1, parent_cluster_id=cluster['id'],
+            page_size=MAX_PAGE_SIZE,
+        )['items'] if cluster.get('sub_theme_count') else []
+    else:
+        visible, sub_theme_counts = _visible_clusters(graph, counts)
+        sub_themes = [item for item in visible if item.get('parent_cluster_id') == cluster['id']]
+    members = query_nodes(
+        graph.graph_key, cluster_id=cluster['id'], sort='degree', page_size=THEME_MEMBERS_PAGE,
+        denied_document_ids=graph.denied_document_ids,
+    )
+    return {
+        'theme': _theme_payloads(graph, [cluster], counts, sub_theme_counts)[0],
+        'sub_themes': _theme_payloads(graph, sub_themes, counts, sub_theme_counts),
+        'nodes': _page_payload(members, NODE_FIELDS, graph.readable_ids),
+    }
 
 
 def read_graph_versions(user_id, scope_type, scope_id):

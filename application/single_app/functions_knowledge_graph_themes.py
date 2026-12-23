@@ -1,0 +1,285 @@
+# functions_knowledge_graph_themes.py
+"""Grouping a version's entities into themes.
+
+A theme is a group of entities that are more connected to each other than to the rest of the
+graph. The version build finds them with ``detect_themes`` and stores each as a ``cluster``
+element. No model is called here.
+
+What decides a theme is only what documents say:
+
+- an entity takes part when a document is one of its sources;
+- two entities are tied by a relationship that a document states, and more weakly by citing the
+  same passage of a document.
+
+Conversations, memories and generated files never tie entities together, so which entities share
+a theme tells nobody what such an item said.
+
+The grouping is Louvain modularity. It starts from the themes of the version before, which node
+ids make possible because they do not change between versions. Parts of the graph that did not
+change therefore keep their themes and their theme ids.
+"""
+
+import hashlib
+from collections import Counter, defaultdict
+
+from functions_knowledge_graph_store import is_document_source
+
+LEVEL_THEME = 0
+LEVEL_SUB_THEME = 1
+# Entities read from text that a group needs to be a theme.
+MIN_THEME_ENTITIES = 3
+# A theme with more entities than this is split once more.
+SUB_THEME_PARENT_ENTITIES = 40
+TOP_NODES = 10
+# Set before any measurement: one shared passage counts half of the weakest stated relationship.
+CO_MENTION_WEIGHT = 0.5
+# A passage that names more entities than this says little about any two of them.
+CO_MENTION_PASSAGE_ENTITIES = 12
+MAX_CO_MENTION_PAIRS = 2_000_000
+_MIN_GAIN = 1e-12
+
+
+def _has_document(element):
+    return any(is_document_source(source_id) for source_id in element.get('source_document_ids') or [])
+
+
+def _is_read_from_text(node):
+    """Whether a document's text names this entity, not only a spreadsheet's cells or a schema."""
+    if (node.get('attributes') or {}).get('structural'):
+        return False
+    return any(
+        is_document_source(reference.get('document_id') or '') and not reference.get('locator')
+        for reference in node.get('source_refs') or []
+    )
+
+
+def _add_weight(weights, first, second, weight):
+    if first != second and weight > 0:
+        pair = (first, second) if first < second else (second, first)
+        weights[pair] = weights.get(pair, 0.0) + weight
+
+
+def _tie_weights(members, edges):
+    """Return ``{(node id, node id): weight}`` between members, from what documents say."""
+    weights = {}
+    for edge in edges:
+        if (
+            edge['source_node_id'] in members and edge['target_node_id'] in members
+            and edge.get('source_entity_type') and edge.get('target_entity_type')
+            and not edge.get('required_source_ids') and _has_document(edge)
+        ):
+            _add_weight(weights, edge['source_node_id'], edge['target_node_id'], float(edge.get('weight') or 1))
+    passages = defaultdict(set)
+    for node_id in sorted(members):
+        for reference in members[node_id].get('source_refs') or []:
+            document_id, chunk_id = reference.get('document_id') or '', reference.get('chunk_id')
+            if chunk_id and is_document_source(document_id) and not reference.get('locator'):
+                passages[(document_id, chunk_id)].add(node_id)
+    pairs = 0
+    for passage in sorted(passages):
+        named = sorted(passages[passage])
+        if not 2 <= len(named) <= CO_MENTION_PASSAGE_ENTITIES:
+            continue
+        pairs += len(named) * (len(named) - 1) // 2
+        if pairs > MAX_CO_MENTION_PAIRS:
+            break
+        for index, first in enumerate(named):
+            for second in named[index + 1:]:
+                _add_weight(weights, first, second, CO_MENTION_WEIGHT)
+    return weights
+
+
+# --- Louvain ----------------------------------------------------------------------------
+#
+# A graph is a list of ``{neighbour index: weight}``, one per node. ``graph[i][i]`` is the
+# weight inside node ``i`` once communities have been folded into single nodes.
+
+
+def _move_nodes(graph, community):
+    """Move each node to the neighbouring community that gains most. Returns whether any moved."""
+    degree = [sum(links.values()) + links.get(node, 0.0) for node, links in enumerate(graph)]
+    total = sum(degree)
+    if not total:
+        return False
+    community_degree = defaultdict(float)
+    for node, label in enumerate(community):
+        community_degree[label] += degree[node]
+    moved, improved = False, True
+    while improved:
+        improved = False
+        for node, links in enumerate(graph):
+            current = community[node]
+            toward = defaultdict(float)
+            for neighbour, weight in links.items():
+                if neighbour != node:
+                    toward[community[neighbour]] += weight
+            community_degree[current] -= degree[node]
+            best = current
+            best_gain = toward.get(current, 0.0) - community_degree[current] * degree[node] / total
+            # A node stays where it is unless another community is strictly better.
+            for label in sorted(toward):
+                gain = toward[label] - community_degree[label] * degree[node] / total
+                if gain > best_gain + _MIN_GAIN:
+                    best, best_gain = label, gain
+            community_degree[best] += degree[node]
+            if best != current:
+                community[node] = best
+                moved = improved = True
+    return moved
+
+
+def _fold(graph, community):
+    """Return the graph with each community as one node, and each node's new index."""
+    index = {}
+    for label in community:
+        index.setdefault(label, len(index))
+    folded = [defaultdict(float) for _ in index]
+    for node, links in enumerate(graph):
+        own = index[community[node]]
+        for neighbour, weight in links.items():
+            other = index[community[neighbour]]
+            if neighbour == node:
+                folded[own][own] += weight
+            elif other == own:
+                folded[own][own] += weight / 2  # Seen once from each end.
+            else:
+                folded[own][other] += weight
+    return [dict(links) for links in folded], [index[label] for label in community]
+
+
+def _split_unconnected(graph, community):
+    """Give every connected part of a community its own label."""
+    labels, seen = [None] * len(graph), 0
+    for start in range(len(graph)):
+        if labels[start] is not None:
+            continue
+        labels[start], stack = seen, [start]
+        while stack:
+            node = stack.pop()
+            for neighbour in graph[node]:
+                if labels[neighbour] is None and community[neighbour] == community[start]:
+                    labels[neighbour] = seen
+                    stack.append(neighbour)
+        seen += 1
+    return labels
+
+
+def _communities(graph, starting):
+    """Return a community label for each node, beginning from the ``starting`` labels."""
+    membership = list(range(len(graph)))
+    level, community, first = graph, list(starting), True
+    while True:
+        moved = _move_nodes(level, community)
+        if not moved and not first:
+            break
+        folded, position = _fold(level, community)
+        membership = [position[label] for label in membership]
+        if len(folded) == len(level):
+            break
+        level, community, first = folded, list(range(len(folded))), False
+    return _split_unconnected(graph, membership)
+
+
+def _neighbours(weights):
+    """Return ``{node id: {node id: weight}}`` from the weights of pairs."""
+    neighbours = defaultdict(dict)
+    for (first, second), weight in weights.items():
+        neighbours[first][second] = weight
+        neighbours[second][first] = weight
+    return neighbours
+
+
+def _group(node_ids, neighbours, previous_label):
+    """Group ``node_ids`` by the ties among them. Returns lists of node ids, the largest first."""
+    order = sorted(node_ids)
+    position = {node_id: index for index, node_id in enumerate(order)}
+    graph = [
+        {position[other]: weight for other, weight in neighbours.get(node_id, {}).items() if other in position}
+        for node_id in order
+    ]
+    labels = {}
+    starting = [
+        labels.setdefault(previous_label.get(node_id) or ('new', node_id), len(labels)) for node_id in order
+    ]
+    groups = defaultdict(list)
+    for node_id, label in zip(order, _communities(graph, starting)):
+        groups[label].append(node_id)
+    return sorted(groups.values(), key=lambda group: (-len(group), group[0]))
+
+
+# --- Themes -----------------------------------------------------------------------------
+
+
+def _is_theme(group, members):
+    return sum(_is_read_from_text(members[node_id]) for node_id in group) >= MIN_THEME_ENTITIES
+
+
+def _cluster_id(level, group, previous, taken):
+    """The id of the earlier theme most of this group was in, or a new one from its members."""
+    overlap = Counter(previous['labels'][level][node_id] for node_id in group if node_id in previous['labels'][level])
+    for earlier, shared in overlap.most_common(1):
+        if earlier not in taken and shared * 2 > len(group) and shared * 2 > previous['sizes'][level][earlier]:
+            return earlier
+    digest = hashlib.sha256('\n'.join([str(level), *group]).encode('utf-8')).hexdigest()[:24]
+    return f'cluster-{digest}'
+
+
+def _cluster(cluster_id, level, parent_id, group, members):
+    ranked = sorted(group, key=lambda node_id: (-(members[node_id].get('degree') or 0), node_id))
+    return {
+        'id': cluster_id, 'item_type': 'cluster', 'level': level, 'parent_cluster_id': parent_id,
+        'node_count': len(group), 'sub_theme_count': 0, 'top_node_ids': ranked[:TOP_NODES],
+        'title': None, 'summary': None, 'summary_generated_at': None,
+    }
+
+
+def _previous_themes(previous_node_clusters):
+    labels, sizes = ({}, {}), (Counter(), Counter())
+    for node_id, cluster_ids in (previous_node_clusters or {}).items():
+        for level, cluster_id in enumerate((cluster_ids or [])[:2]):
+            labels[level][node_id] = cluster_id
+            sizes[level][cluster_id] += 1
+    return {'labels': labels, 'sizes': sizes}
+
+
+def detect_themes(nodes, edges, previous_node_clusters=None):
+    """Group a built version's entities into themes and return the ``cluster`` elements.
+
+    Sets ``cluster_ids`` on every node in ``nodes``: ``[theme id]``, ``[theme id, sub-theme id]``
+    or ``[]``. ``previous_node_clusters`` is ``{node id: cluster_ids}`` of the published version.
+    """
+    for node in nodes:
+        node['cluster_ids'] = []
+    members = {
+        node['id']: node for node in nodes if node.get('node_kind') == 'entity' and _has_document(node)
+    }
+    neighbours = _neighbours(_tie_weights(members, edges))
+    previous = _previous_themes(previous_node_clusters)
+    clusters, taken = [], set()
+
+    def add(level, parent_id, group):
+        cluster_id = _cluster_id(level, group, previous, taken)
+        taken.add(cluster_id)
+        clusters.append(_cluster(cluster_id, level, parent_id, group, members))
+        for node_id in group:
+            members[node_id]['cluster_ids'].append(cluster_id)
+        return cluster_id
+
+    for group in _group(members, neighbours, previous['labels'][LEVEL_THEME]):
+        if not _is_theme(group, members):
+            continue
+        theme_id = add(LEVEL_THEME, None, group)
+        if len(group) <= SUB_THEME_PARENT_ENTITIES:
+            continue
+        parts = [
+            part for part in _group(group, neighbours, previous['labels'][LEVEL_SUB_THEME])
+            if _is_theme(part, members)
+        ]
+        if len(parts) > 1:
+            clusters[-1]['sub_theme_count'] = len(parts)
+            for part in parts:
+                add(LEVEL_SUB_THEME, theme_id, part)
+    return clusters
+
+
+__all__ = ['LEVEL_SUB_THEME', 'LEVEL_THEME', 'detect_themes']
