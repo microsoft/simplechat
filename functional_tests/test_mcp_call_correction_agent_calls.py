@@ -2,8 +2,8 @@
 # test_mcp_call_correction_agent_calls.py
 """
 Functional test for an agent whose MCP tool call was refused and then corrected.
-Version: 1.0.425
-Implemented in: 1.0.425
+Version: 1.0.397
+Implemented in: 1.0.397
 
 This test ensures that, with the real MCP plugin, a call refused for the tool it named is made good
 by the corrected call, that a call refused for its arguments is made good only by the same tool,

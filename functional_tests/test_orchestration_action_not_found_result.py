@@ -2,7 +2,7 @@
 # test_orchestration_action_not_found_result.py
 """
 Functional test for an action call a service answers with an HTTP status.
-Version: 1.0.425
+Version: 1.0.397
 Implemented in: 1.0.249
 
 This test ensures that a read answered "not found" (HTTP 404 or 410) is the result of an
@@ -40,7 +40,7 @@ from test_support.workflow_step_preparers import workflow_step_preparers  # noqa
 CASE_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "test_support", "orchestration_action_not_found_case.json",
 )
-# The saved run 27 task whose two reads the service answered 404 (from 1.0.425).
+# The saved run 27 task whose two reads the service answered 404 (from 1.0.397).
 with open(os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "fixtures", "orchestration_run27_absence_cases.json",
 ), encoding="utf-8") as _cases:
@@ -313,7 +313,7 @@ def test_a_failed_call_beside_one_that_found_nothing_is_stated_with_it(turn):
 
 
 def test_a_failed_call_is_made_good_when_the_same_request_is_answered_with_not_found(turn):
-    """One rule on every route (from 1.0.425): the service answered the request that had failed."""
+    """One rule on every route (from 1.0.397): the service answered the request that had failed."""
     turn.calls, turn.replies = 2, [Reply(500), Reply(404)]
     run = turn.run()
     assert run.rows[0]["status"] == "completed"

@@ -2,7 +2,7 @@
 # test_plugin_error_result_one_rule.py
 """
 Functional test for one rule for the error results plugins return.
-Version: 1.0.425
+Version: 1.0.397
 Implemented in: 1.0.329
 
 This test ensures that an error result a plugin returns without reporting the call as failed is a

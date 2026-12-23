@@ -177,7 +177,7 @@ def workflow_result_helpers():
             "RUN_CLOCK_FIELD", "RUN_CLOCK_POLICY_KEY", "check_withholds", "mark_delivered",
             "run_clock_piece", "run_points_to_confirm", "task_answer_note", "task_run_record",
         )},
-        # What each search, read and page of a task came to (from 1.0.425).
+        # What each search, read and page of a task came to (from 1.0.397).
         **{name: getattr(functions_call_outcomes, name) for name in (
             "NOT_CHECKED", "answer_input", "answer_reads", "request_coverage",
         )},

@@ -2374,7 +2374,7 @@ class HarnessExecution:
                     without_absence_notes(reports) if self.record.get("workflow_execution") else reports
                 ))
                 # Deterministic, model-free: what was searched and found nothing, what was not
-                # checked and why, and the dates the sources state (from 1.0.425). A saved
+                # checked and why, and the dates the sources state (from 1.0.397). A saved
                 # workflow's task gives them with its own notes, never in its output.
                 coverage_lines = "" if self.record.get("workflow_execution") else answer_coverage_note(
                     self.record["plan"], current.get("execution_steps"),

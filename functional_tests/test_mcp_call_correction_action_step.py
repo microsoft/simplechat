@@ -2,8 +2,8 @@
 # test_mcp_call_correction_action_step.py
 """
 Functional test for an action step whose MCP tool call was refused and then corrected.
-Version: 1.0.425
-Implemented in: 1.0.425
+Version: 1.0.397
+Implemented in: 1.0.397
 
 This test ensures that, with the real MCP plugin in the real action step, a call refused for the
 tool it named is made good by the corrected call, and that a call refused for its arguments is made

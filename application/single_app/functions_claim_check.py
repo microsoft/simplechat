@@ -117,6 +117,7 @@ from collections import Counter
 from copy import deepcopy
 
 from functions_call_outcomes import unchecked_inputs
+from functions_orchestration_run_record import OUTCOME_FIELD, outcome_statement
 
 # 3 from 1.0.51: the server numbers the parts of the answer, and items come from the person's
 # request. 4 from 1.0.56: only the content fields of a structured output are numbered, a
@@ -184,7 +185,7 @@ UNIT_ROLES = (*CLAIM_KINDS, *PART_KINDS, CONTINUATION)
 PLACED = "placed"
 VERDICTS = ("supports", "contradicts", "silent")
 # ``absence_not_checked``: the answer says something was not found, and no result it was to read
-# shows that anything was asked for it (from 1.0.425; functions_call_outcomes.unchecked_inputs).
+# shows that anything was asked for it (from 1.0.397; functions_call_outcomes.unchecked_inputs).
 ABSENCE_NOT_CHECKED = "absence_not_checked"
 FINDING_KINDS = ("missing", "unsupported", "contradicted", "does_not_follow", ABSENCE_NOT_CHECKED)
 # A finding about a correction, not about the answer it corrected (from 1.0.51).
@@ -249,7 +250,9 @@ RECORD_STATE = "state"
 RECORD_READS = "reads"
 RECORD_MAKES_FILE = "makes_file"
 RECORD_FILES = "files"
-RECORD_FIELDS = (RECORD_STATE, RECORD_READS, RECORD_MAKES_FILE, RECORD_FILES)
+# What came of the step, as its producer recorded it (from 1.0.391; ``functions_orchestration_run_record``).
+RECORD_OUTCOME = OUTCOME_FIELD
+RECORD_FIELDS = (RECORD_STATE, RECORD_READS, RECORD_MAKES_FILE, RECORD_OUTCOME, RECORD_FILES)
 SHOWN_STATES = {
     "completed": "the step {step} completed",
     "failed": "the step {step} did not complete",
@@ -262,6 +265,7 @@ SHOWN_READS = "the step {step} reads {count} earlier result{plural}"
 SHOWN_READS_NONE = "the step {step} reads no earlier result"
 SHOWN_MAKES_FILE = "the step {step} makes the file {name}"
 SHOWN_MAKES_NO_FILE = "the step {step} makes no file"
+SHOWN_OUTCOME = "that for the step {step}, {statement}"
 SHOWN_FILES = "the files delivered are {names}"
 SHOWN_NO_FILES = "no file is delivered"
 # What a difference says when the piece's own words were not given.
@@ -397,7 +401,7 @@ The server confirms that step's work once it has run. Otherwise awaits is an emp
 # Added to ASK_POLICY for a call that holds the run's record (from 1.0.262).
 RECORD_POLICY = """record_step and record_field say, for a claim whose verdict is contradicts and whose
 piece is run_record, what of the record states otherwise: record_step is the id of the step, and
-record_field is state, reads or makes_file for that field of the step, or files, with record_step an
+record_field is state, reads, makes_file or outcome for that field of the step, or files, with record_step an
 empty string, for the list of files the run delivers. A claim the record states otherwise in none
 of these is silent. For any other verdict or piece both are empty strings."""
 
@@ -1552,6 +1556,9 @@ def record_shows(run_record, step_id, field):
         return SHOWN_MAKES_FILE.format(step=named, name=f'"{_quote(name, 80)}"') if isinstance(name, str) else (
             SHOWN_MAKES_NO_FILE.format(step=named)
         )
+    if field == RECORD_OUTCOME:
+        statement = outcome_statement(step)
+        return SHOWN_OUTCOME.format(step=named, statement=_quote(statement, 300)) if statement else None
     return None
 
 
@@ -1645,7 +1652,7 @@ def decide(claims, verdict_sets, conclusions, *, basis, unchecked=()):
     which every piece of its support rests: the claim holds once they have run.
 
     ``unchecked`` names the results the answer was to read, when every one of them shows that
-    nothing was checked (from 1.0.425). A statement that something was not found is then
+    nothing was checked (from 1.0.397). A statement that something was not found is then
     ``absence_not_checked`` unless a piece states it or only the person can supply it. Before, it
     held because no piece spoke against it, whether or not any source had been asked (run 27, WF-09).
     """
@@ -2569,7 +2576,7 @@ def assess_claims(
     belongs to lists it in ``awaits``, and it is settled once that step has run
     (functions_task_completeness.settle_awaited).
 
-    From 1.0.425: ``gathered`` are the results the answer was to read, each with what it covered
+    From 1.0.397: ``gathered`` are the results the answer was to read, each with what it covered
     (functions_call_outcomes.answer_input). No model is given it: ``decide`` reads its outcomes.
     """
     own = sorted(

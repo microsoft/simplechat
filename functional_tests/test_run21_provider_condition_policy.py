@@ -2,7 +2,7 @@
 # test_run21_provider_condition_policy.py
 """
 Functional test for run 21's class 3: one provider-condition policy for every outside call.
-Version: 1.0.425
+Version: 1.0.397
 Implemented in: 1.0.162
 
 This test ensures that a rate limit, an outage, a timeout or a lost connection on any outside

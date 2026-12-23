@@ -1,7 +1,7 @@
 # What Was Searched Is Recorded, and "Nothing Found" Needs a Search
 
-Version: 1.0.425
-Fixed in: 1.0.425
+Version: 1.0.397
+Fixed in: 1.0.397
 
 ## Issue
 

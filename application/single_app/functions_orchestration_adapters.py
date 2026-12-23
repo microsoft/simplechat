@@ -466,7 +466,7 @@ DOCUMENT_COMMENTS_LABEL = 'Document comments'
 
 
 def _with_coverage(result, records):
-    """``result`` with what its searches and calls covered (functions_call_outcomes, from 1.0.425)."""
+    """``result`` with what its searches and calls covered (functions_call_outcomes, from 1.0.397)."""
     coverage = request_coverage(records)
     if coverage is not None:
         result['request_coverage'] = coverage
@@ -1886,7 +1886,7 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
 
     summary = f'Web search returned {len(web_citations)} source(s).'
     if not web_citations:
-        # Said as the reply's lines say it, from the search's own record (from 1.0.425).
+        # Said as the reply's lines say it, from the search's own record (from 1.0.397).
         asked = _run_coverage(web_runs)
         outcome = coverage_outcome(request_coverage(asked))
         summary = (

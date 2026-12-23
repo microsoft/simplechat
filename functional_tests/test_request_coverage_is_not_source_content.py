@@ -2,8 +2,8 @@
 # test_request_coverage_is_not_source_content.py
 """
 Functional test for keeping the record of what was asked apart from what a source holds.
-Version: 1.0.425
-Implemented in: 1.0.425
+Version: 1.0.397
+Implemented in: 1.0.397
 
 This test ensures that the record beside a step's result (the query as sent, the link asked for, the
 time a search was made) is never read as something its source said: an invite's time or a recipient

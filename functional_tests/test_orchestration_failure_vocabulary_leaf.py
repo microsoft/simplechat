@@ -2,7 +2,7 @@
 # test_orchestration_failure_vocabulary_leaf.py
 """
 Functional test for the failure vocabulary and execution-check scope leaf modules.
-Version: 1.0.425
+Version: 1.0.397
 Implemented in: 1.0.181
 
 This test ensures that the provider-condition policy, the model-failure helpers and the
@@ -49,7 +49,7 @@ def test_leaf_modules_import_no_orchestration_module():
     print("Testing the leaf modules' imports...")
     # The standard library's hashlib, json and re hold a failure's subject digest (from 1.0.189).
     # functions_call_outcomes holds the call outcome names (from 1.0.316) and what a request came to
-    # (from 1.0.425); it imports the standard library only.
+    # (from 1.0.397); it imports the standard library only.
     assert _imported_modules("functions_orchestration_failures.py") == {
         "blob_container_readiness", "functions_call_outcomes", "functions_m365_operations",
         "hashlib", "json", "re",
