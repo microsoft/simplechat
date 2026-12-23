@@ -4,7 +4,7 @@
 
 **Root cause:** Two application modules imported a name they do not use themselves. One of the two names was still imported from there by another module. One functional test assigned a module to a local variable and never read it. Four browser tests imported a pytest fixture that is requested only by name, so nothing in the file referenced the imported name.
 
-**Fixed in version: 1.0.440**
+**Fixed in version: 1.0.412**
 
 ## Technical details
 
@@ -21,6 +21,7 @@
 | `ui_tests/test_admin_shared_ai_connections_classic.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
 | `ui_tests/test_v2_group_document_collaboration.py` | `py/unused-import` | Kept `connect_options` and listed it in `IMPORTED_FIXTURES`. |
 | `functional_tests/cosmos_response_boundaries.json` | | New module digest and a review sentence for the 18 storage owners in the two application modules. Their bodies are unchanged. |
+| `functional_tests/test_orchestration_agent_document_type_fix.py`, `functional_tests/test_orchestration_seeded_agent_preference_fix.py` | | Not a CodeQL alert. Each asserted a "Before 0.261.x" troubleshooting row in `docs/admin/orchestration.md` that the documentation removed on purpose, so both failed on `Development`. Those assertions are gone; the fix document assertions stay. |
 | `application/single_app/config.py` | | Version. |
 
 ### Code changes

@@ -100,7 +100,7 @@ again, because a retry sends the file again.
 
 Files that SimpleChat refuses before sending, such as an unsupported type or a file over the size
 limit, do not show the agreement because they are never uploaded. See
-[V2 user agreement gate](../explanation/features/V2_USER_AGREEMENT_GATE.md) for how the gate works.
+[V2 user agreement gate](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/V2_USER_AGREEMENT_GATE.md) for how the gate works.
 
 ## Switching conversations in V2
 

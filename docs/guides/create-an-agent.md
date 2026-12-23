@@ -26,14 +26,14 @@ Create an agent when a task benefits from consistent behavior, such as policy re
 - At least one GPT model endpoint must be configured; see [AI Models]({{ '/admin/ai-models/' | relative_url }}).
 - Upload and process workspace documents first if the agent should use assigned knowledge.
 
-## Personal agents in V2
+## Personal agents in the Modern interface
 
 Since **0.261.411**, interactive local agents can collect necessary facts through
 a reviewed [follow-up question flow]({{ '/guides/answer-agent-questions/' | relative_url }}).
 They can pause during work and continue retained tool history after the answer.
 This does not add the tool to Foundry-backed agents or unattended workflows.
 
-In V2, **My Workspace > Agents > New agent** opens a full-page editor. Use its
+In the Modern interface, **My Workspace > Agents > New agent** opens a full-page editor. Use its
 sections to configure the model, approved actions, knowledge, and instructions
 without following a modal wizard. See [Build agents and actions in My Workspace]({{ '/guides/workspace-agents-and-actions/' | relative_url }})
 for the native workflow, implemented in **0.261.096** in

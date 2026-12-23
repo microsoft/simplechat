@@ -1,17 +1,53 @@
 # Scenarios: outcomes people want, with what to set up and how to get there.
 groups:
-  - title: Worked examples and demos
+  - title: Find answers
+    summary: Ask about your documents, your team's, and the web.
     links:
       - title: All scenarios
         url: /scenarios/
+      - title: Ask about your own documents
+        url: /scenarios/answers-from-your-documents/
+      - title: Give your team one shared library
+        url: /scenarios/team-library/
+      - title: Answer HR, IT, and service desk questions
+        url: /scenarios/policy-answers/
+      - title: Get numbers out of spreadsheets
+        url: /scenarios/numbers-from-spreadsheets/
+      - title: Research with the web and your documents
+        url: /scenarios/research-a-topic/
+
+  - title: Get work done
+    summary: Assistants, tools, finished files, and work that repeats.
+    links:
+      - title: Build an assistant for one job
+        url: /scenarios/assistant-for-one-job/
+      - title: Ask about a database in plain words
+        url: /scenarios/database-questions/
+      - title: Work with email, calendar, and files
+        url: /scenarios/email-calendar-files/
+      - title: Turn a request into a finished file
+        url: /scenarios/finished-file/
+      - title: Get the same briefing every week
+        url: /scenarios/weekly-briefing/
+
+  - title: Run SimpleChat
+    summary: For admins rolling capabilities out and keeping them safe.
+    links:
+      - title: Roll out to a pilot group first
+        url: /scenarios/pilot-a-capability/
+      - title: Keep content checked and reviewed
+        url: /scenarios/content-checks/
+      - title: Choose capabilities for a rollout
+        url: /explanation/feature_guidance/
+
+  - title: Worked examples and demos
+    links:
       - title: Agent scenarios
         url: /explanation/scenarios/agents/
         match: /explanation/scenarios/agents/
       - title: Workspace scenarios
         url: /explanation/scenarios/workspaces/
         match: /explanation/scenarios/workspaces/
-      - title: Choose capabilities for a rollout
-        url: /explanation/feature_guidance/
       - title: Solution demos
         url: /guides/solution-demos/
 

@@ -23,7 +23,7 @@ and text-to-speech synthesis rather than inferring a public-cloud endpoint from
 the region. Government/custom chat dictation continues to use the Speech SDK,
 not Fast Transcription. Service failures and incomplete recognition timeouts
 return an error rather than accepting partial text as a successful transcription.
-See the [Government Speech fix](../explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md)
+See the [Government Speech fix](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/AZURE_GOVERNMENT_SPEECH_FIX.md)
 for the offline verification scope and deployment limitations.
 
 <section class="latest-release-card-grid">
