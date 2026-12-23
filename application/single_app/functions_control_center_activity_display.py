@@ -53,6 +53,14 @@ ACTIVITY_TYPES = {
     "conversation_access_revoked": ("Conversation access revoked", "chat"),
     "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
+    "legal_hold_released": ("Legal hold released", "groups"),
+    "held_item_deleted": ("Item on legal hold deleted", "groups"),
+    "legal_workspace_created": ("Legal workspace created", "groups"),
+    "workspace_archive_requested": ("Archive package requested", "groups"),
+    "workspace_archive_sealed": ("Archive package sealed", "groups"),
+    "workspace_archive_failed": ("Archive package not finished", "groups"),
+    "workspace_archive_retried": ("Archive package retried", "groups"),
+    "workspace_archive_canceled": ("Archive package canceled", "groups"),
     "document_creation": ("Document created", "documents"),
     "document_deletion": ("Document deleted", "documents"),
     "document_metadata_update": ("Document metadata updated", "documents"),
@@ -500,10 +508,33 @@ def _describe_conversation_list(record, facts):
 def _describe_legal_hold(record, facts):
     hold = record.get("legal_hold") if isinstance(record.get("legal_hold"), dict) else {}
     case_number = _text(hold.get("case_number"))
-    facts.add("Placed by", _value(record, "actor", "email"))
+    deleted = record.get("activity_type") == "held_item_deleted"
+    released = deleted or record.get("activity_type") == "legal_hold_released"
+    if deleted:
+        facts.add("Item", hold.get("item_title"))
+        facts.add("Item type", hold.get("item_type"))
+        facts.add("Item ID", hold.get("item_id"))
+    if released:
+        facts.add("Requested by", hold.get("requested_by"))
+    facts.add("Approved by" if released else "Placed by", _value(record, "actor", "email"))
     facts.add("Case number", case_number)
     facts.add("Reason", hold.get("reason"))
-    facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
+    if not released:
+        facts.add("Placed from", "Control Center" if hold.get("source") == "control_center" else "Workspace")
+    return "", case_number
+
+
+def _describe_workspace_archive(record, facts):
+    archive = record.get("workspace_archive") if isinstance(record.get("workspace_archive"), dict) else {}
+    case_number = _text(archive.get("case_number"))
+    by_person = record.get("activity_type") not in ("workspace_archive_sealed", "workspace_archive_failed")
+    facts.add("Done by" if by_person else "Requested by", _value(record, "actor", "email"))
+    facts.add("Case number", case_number)
+    facts.add("Reason", archive.get("reason"))
+    facts.add("Completeness", humanize(archive.get("completeness")))
+    facts.add("Gaps", archive.get("gap_count"))
+    facts.add("Manifest SHA-256", archive.get("manifest_sha256"))
+    facts.add("Archive ID", archive.get("archive_id"))
     return "", case_number
 
 
@@ -594,8 +625,10 @@ def describe_activity(record):
         "conversation_access_ended",
     ):
         summary, detail = _describe_conversation_access(record, facts)
-    elif activity_type == "legal_hold_placed":
+    elif activity_type in ("legal_hold_placed", "legal_hold_released", "held_item_deleted"):
         summary, detail = _describe_legal_hold(record, facts)
+    elif activity_type.startswith("workspace_archive_"):
+        summary, detail = _describe_workspace_archive(record, facts)
     elif activity_type == "governance":
         summary, detail = _describe_governance(record, facts)
     elif activity_category(activity_type) == "agents":

@@ -10,6 +10,8 @@ from functions_activity_logging import log_general_admin_action
 from functions_appinsights import log_event
 from functions_authentication import admin_required, get_current_user_id, login_required
 from functions_data_management import (
+    DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
+    retry_data_management_workspace_archive_job,
     DATA_MANAGEMENT_OPERATION_BACKUP,
     DATA_MANAGEMENT_OPERATION_DRY_RUN,
     DATA_MANAGEMENT_OPERATION_MIGRATION,
@@ -620,6 +622,8 @@ def register_route_backend_data_management(bp):
                 job = retry_data_management_backup_job(job_id)
             elif operation == DATA_MANAGEMENT_OPERATION_RESTORE:
                 job = retry_data_management_restore_job(job_id)
+            elif operation == DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE:
+                job = retry_data_management_workspace_archive_job(job_id)
             else:
                 job = retry_data_management_migration_job(job_id)
             submitted = submit_data_management_job(current_app._get_current_object(), job.get("id"))

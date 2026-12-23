@@ -12,6 +12,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ArrowUpRight, Loader2, Users } from 'lucide-react';
 import { GlassButton, GlassPanel } from '../ui/primitives';
+import { LegalWorkspaceBadge } from './LegalWorkspace';
 import { Pill } from './primitives';
 import { groupRoleLabel } from '../../lib/groupWorkspaceNavigation';
 import type { DirectoryGroup, DirectoryHints } from '../../lib/groupDirectory';
@@ -104,6 +105,7 @@ export function DirectoryRow({
                 <div className="flex min-w-0 items-center gap-2">
                     <p className="truncate text-sm font-medium text-text-1">{group.name}</p>
                     <MembershipBadge group={group} />
+                    {group.workspaceType === 'legal' ? <LegalWorkspaceBadge /> : null}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-xs text-text-3">{group.description || 'No description provided.'}</p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-text-3">

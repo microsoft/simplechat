@@ -81,6 +81,7 @@ from flask import current_app
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_debug import debug_print
 from functions_document_readiness import documents_ready_required
+from functions_legal_hold import LegalHoldRefusal
 from functions_route_errors import log_route_exception
 
 
@@ -1488,6 +1489,8 @@ def register_route_backend_documents(bp):
                 'message': 'Document deleted successfully',
                 **delete_result,
             }), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_route_exception('api_delete_user_document', e)
             return jsonify({'error': 'Error deleting document.'}), 500
@@ -1580,6 +1583,13 @@ def register_route_backend_documents(bp):
                 deleted.append({
                     'document_id': document_id,
                     **(delete_result or {}),
+                })
+            except LegalHoldRefusal as error:
+                errors.append({
+                    'document_id': document_id,
+                    'error': error.code,
+                    'message': str(error),
+                    'needs_confirmation': False,
                 })
             except Exception as delete_error:
                 log_route_exception('api_bulk_delete_user_documents', delete_error, extra={'document_id': document_id})

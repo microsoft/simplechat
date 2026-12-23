@@ -1,6 +1,6 @@
 # Orchestration: The Answer Check, Claim by Claim
 
-Version: 1.0.321
+Version: 1.0.391
 Implemented in: 1.0.4 (the check); 1.0.8 (corrections from findings, the answer step in as many
 calls as its inputs need, on by default); 1.0.51 (the server numbers the answer's parts, items
 come from the person's request, each finding counts once, support follows the knowledge basis,
@@ -18,7 +18,8 @@ owns is judged when that step has run); 1.0.201 (the only check, for chat and sa
 tasks; the check made on the whole answer, its word lists and its setting removed); 1.0.262 (the
 person's words beside the app's reading of them, and a difference with the run's record written
 from its values); 1.0.321 (a verdict is kept by the pieces its call held, the items of the same
-request scope are kept for another answer, and every call is timed by stage)
+request scope are kept for another answer, and every call is timed by stage); 1.0.391 (a step of the
+run's record says what came of it, and refusals and card decisions are facts of the turn)
 
 ## Overview
 
@@ -185,8 +186,35 @@ run's record and the results the answer step reads, which are the run's own outp
 from 1.0.56 with the record alone). The record lists every step of the approved plan in order,
 with its state, what it reads (a result by the name of its piece, another step's output, or a
 result an earlier turn made) and the file a render step makes, whether or not it has run; and the
-files the run delivers with the answer. Every other claim is asked with the evidence, which does
+files the run delivers with the answer. From 1.0.391 a step also has its `outcome` (below). Every other claim is asked with the evidence, which does
 not hold the run's record.
+
+### What came of each step (from 1.0.391)
+
+A step's state says only whether it ran. A proposal step ends `completed` whether its workflow waits
+for approval or cannot be created, and a run step ends `completed` when the workflow was not
+started. The record therefore also holds each step's typed `outcome`, written by the code that ran
+the step. One builder makes the record, for chat and for a workflow task
+(`functions_orchestration_run_record.py`).
+
+| Step | Outcome fields |
+| --- | --- |
+| `workflow_run` | The entry the answer was given in `started_workflows`: `workflow`, `saved`, `enabled`, `schedule`, `started`, `result`, `not_started` or `not_confirmed` |
+| `workflow_propose` | `status` (`ready`, `unavailable`, `not_prepared`), `reason`, `reason_text`, `missing_actions`, and the `finding` with its numbers when a limit refused it |
+| `render_file` | `file_name`, `output_format`, and `row_count` for a file made of records |
+
+Each outcome also has a `statement`: one sentence the application writes from the fields. A
+contradiction can rest on it (`record_field: outcome`), and the note then shows that sentence. A
+step whose producer commits no typed outcome has none, and its record is what it was before.
+
+Two things no step of the plan stands for are in the turn's context (`turn_context`):
+
+- `refused`: each deliverable the plan marks unavailable, with its code and reason, and the limit on
+  workflows created from chat when it is reached, with how many are used of how many allowed;
+- `earlier_proposals`: each workflow this conversation proposed in an earlier turn, with its card's
+  state, such as `pending`, `denied` or `created_enabled`.
+
+See [ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md](../fixes/ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md).
 
 ### What the turn delivers (from 1.0.147)
 
@@ -226,7 +254,8 @@ holds:
 - the local date, weekday and time when the turn began (its first attempt's creation, which
   every later attempt keeps, so a later attempt resumes the check an earlier one saved), in the
   turn's time zone;
-- the time zone.
+- the time zone;
+- from 1.0.391, `refused` and `earlier_proposals`, described above, when there are any.
 
 A statement about the person or about when they asked is supported or contradicted by it. The
 display name is never logged. The piece is not a source the answer was written from, so an answer
@@ -577,6 +606,7 @@ answer, claim by claim.
 ### Files
 
 - `application/single_app/functions_claim_check.py` (1.0.4; rebuilt in 1.0.51)
+- `application/single_app/functions_orchestration_run_record.py` (new in 1.0.391)
 - `application/single_app/functions_answer_gathering.py` (new in 1.0.8)
 - `application/single_app/functions_task_completeness.py`
 - `application/single_app/functions_orchestration_composition.py`
@@ -609,6 +639,9 @@ the correction and the answer step that existed before.
 - `functional_tests/test_orchestration_gap_round_speed.py` (12 tests, 1.0.321): verdicts kept by
   the pieces their call held (a piece added, changed or renamed, and the web cases), the check of
   a held answer's revision, the calls and milliseconds by stage, and the saved rounds of run 25.
+- `functional_tests/test_orchestration_typed_outcome_checks.py` (13 tests, 1.0.391): the saved
+  statements of WF-01, WF-06, WF-07 and WF-05 t1 before and after; the workflow limit; refusals and
+  card decisions; a file's rows; and a passing table turn whose record does not change.
 - `functional_tests/test_orchestration_delivered_check.py` (14 tests, 1.0.147): ARMY-08 t3 and
   FAA-10 t2 from their saved plans, checks and outputs, before and after; a render step that does
   not make its file, four ways; the typed fields; and two full turns, one whose render step makes

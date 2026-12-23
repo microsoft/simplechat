@@ -2,8 +2,8 @@
 # test_conversation_access_check.py
 """
 Functional test for grants to read a group's conversations and the check every read goes through.
-Version: 1.0.357
-Implemented in: 1.0.357
+Version: 1.0.375
+Implemented in: 1.0.375
 
 This test ensures that a conversation can be read only by a current Owner or Admin of the group it
 used, with a grant that someone else approved, that covers it and has not ended; that each of those

@@ -225,6 +225,7 @@ def documents():
         "apply_document_provenance": document_origin.apply_document_provenance,
         "validate_origin": provenance.validate_origin,
         "initial_document_marker": lambda metadata: None,
+        "_new_version_receipt_fields": lambda *args, **kwargs: {},
         "add_file_task_to_file_processing_log": lambda *args, **kwargs: None,
         "log_event": lambda *args, **kwargs: None,
     }
@@ -324,7 +325,7 @@ def update_document():
     namespace = load_functions("functions_documents.py", {"update_document"}, {
         "SCREENING_FIELD": SCREENING_FIELD, "ScreeningValidationError": ScreeningValidationError,
         "ORIGIN_FIELD_NAMES": document_origin.ORIGIN_FIELD_NAMES, "DocumentOriginError": provenance.DocumentOriginError,
-    })
+    }, module_imports=True)
     return namespace["update_document"]
 
 
@@ -899,6 +900,7 @@ def chat_upload(tmp_path):
         "os": os, "uuid": uuid, "allowed_file": allowed_file, "create_document": create_document,
         "resolve_unique_personal_workspace_file_name": lambda user_id, file_name, identity_suffix: file_name,
         "_copy_workspace_upload_source": lambda temp_file_path, file_name: temp_file_path,
+        "ARRIVAL_CHAT": "chat",
     })["queue_personal_workspace_upload_from_temp_file"]
     namespace = load_functions(
         "functions_collaboration_participation.py",

@@ -51,7 +51,7 @@ import {
     type ExtractionMode,
 } from '../../lib/documentExplorer';
 import { GlassButton } from '../ui/primitives';
-import { errorMessage } from '../workspace/useSectionResource';
+import { DocumentVersionList } from './DocumentVersionList';
 import {
     ClassificationBadge,
     DocumentIcon,
@@ -337,57 +337,21 @@ function ReextractSection({
 }
 
 function DocumentVersions({
-    document, reader, enabled,
+    document, reader, enabled, showReceipts,
 }: {
     document: WorkspaceDocument;
     reader: DocumentReadAdapter;
     enabled: boolean;
+    showReceipts: boolean;
 }) {
     const [open, setOpen] = useState(false);
-    const [versions, setVersions] = useState<WorkspaceDocument[] | null>(null);
-    const [error, setError] = useState('');
-    const [retry, setRetry] = useState(0);
-    const id = documentId(document);
-
-    useEffect(() => {
-        if (!open || !enabled) return;
-        const controller = new AbortController();
-        setVersions(null);
-        setError('');
-        void reader.versions(id, controller.signal).then((response) => {
-            if (!controller.signal.aborted) setVersions(response.versions ?? []);
-        }).catch((cause: unknown) => {
-            if (!controller.signal.aborted) setError(errorMessage(cause, 'Could not load version history.'));
-        });
-        return () => controller.abort();
-    }, [id, reader, open, enabled, retry]);
-
     return (
         <Section title="Versions">
             <GlassButton size="sm" variant="subtle" disabled={!enabled} aria-expanded={open}
                 onClick={() => setOpen((value) => !value)}>
                 <FileStack size={14} />{open ? 'Hide version history' : 'Version history'}
             </GlassButton>
-            {open ? (
-                error ? <div role="alert" className="mt-2 space-y-2 text-xs text-danger">
-                    <p>{error}</p>
-                    <GlassButton size="sm" disabled={!enabled} onClick={() => setRetry((value) => value + 1)}>Retry version history</GlassButton>
-                </div> : versions === null ? <p role="status" className="mt-2 text-xs text-text-3">Loading version history...</p>
-                    : versions.length === 0 ? <p className="mt-2 text-xs text-text-3">No accessible versions were returned.</p>
-                        : <ul className="mt-2 divide-y divide-edge">
-                            {versions.map((version) => (
-                                <li key={documentId(version)} className="space-y-1 py-2 text-xs">
-                                    <p className="break-words font-medium text-text-1">
-                                        Version {version.version ?? 'not recorded'}{version.is_current_version ? ' (current)' : ''}
-                                    </p>
-                                    <p className="break-words text-text-2">{documentDisplayName(version).primary}</p>
-                                    <p className="text-text-3">{formatAbsoluteDate(documentDate(version))}</p>
-                                    {reader.scope.kind === 'group' ? <p className="text-text-3">{groupDocumentOrigin(version, reader.scope.id)}</p> : null}
-                                    <DocumentStatusBadge document={version} />
-                                </li>
-                            ))}
-                        </ul>
-            ) : null}
+            {open ? <DocumentVersionList document={document} reader={reader} enabled={enabled} showReceipts={showReceipts} /> : null}
         </Section>
     );
 }
@@ -462,10 +426,13 @@ export function DocumentDetailsPane({
     loading,
     error,
     interactionDisabled,
+    showVersionReceipts = false,
     compact = false,
 }: {
     /** The current selection, resolved to documents. */
     documents: WorkspaceDocument[];
+    /** Whether a version shows its hash, and who brought it in and how. */
+    showVersionReceipts?: boolean;
     availability: DocumentActionAvailability;
     actions: DocumentPaneActions;
     tagColors: Record<string, string | undefined>;
@@ -733,7 +700,7 @@ export function DocumentDetailsPane({
                     </Section>
                 ) : null}
 
-                <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />
+                <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} showReceipts={showVersionReceipts} />
 
                 {availability.reprocess ? <ReextractSection
                     documents={[document]}

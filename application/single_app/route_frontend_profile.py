@@ -8,6 +8,7 @@ from functions_appinsights import log_event
 from functions_authentication import *
 from functions_debug import debug_print
 from functions_settings import get_settings, get_user_settings, update_user_settings
+from functions_legal_hold import LegalHoldRefusal
 from functions_stats_windows import (
     build_stats_date_series,
     resolve_bounded_stats_time_window,
@@ -589,6 +590,8 @@ def register_route_frontend_profile(bp):
                 level=logging.INFO,
             )
             return jsonify({'success': True}), 200
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as exc:
             debug_print(f"[PROFILE_FACT_MEMORY] Failed to delete fact memory {fact_id} for user {user_id}: {exc}")
             log_event(

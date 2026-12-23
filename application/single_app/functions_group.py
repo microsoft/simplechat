@@ -60,8 +60,12 @@ GROUP_WRITE_CONFLICT_CODE = "group_write_conflict"
 GROUP_WRITE_CONFLICT_MESSAGE = "The group changed while your request was being saved. Try again."
 
 
-def create_group(name, description):
-    """Creates a new group. The creator is the Owner by default."""
+def create_group(name, description, workspace_fields=None):
+    """Creates a new group. The creator is the Owner by default.
+
+    ``workspace_fields`` are the extra fields of a workspace type, saved in the same write. They
+    never replace a field every group has.
+    """
     user_info = functions_authentication.get_current_user_info()
     if not user_info:
         raise Exception("No user in session")
@@ -70,6 +74,7 @@ def create_group(name, description):
     now_str = datetime.utcnow().isoformat()
 
     group_doc = {
+        **(workspace_fields or {}),
         "id": new_group_id,
         "name": name,
         "description": description,
@@ -412,11 +417,15 @@ def map_group_list_for_frontend(groups, current_user_id):
         })
     return response
 
-def delete_group(group_id):
+def delete_group(group_id, *, expected_etag):
     """
     Deletes a group from Cosmos DB. Typically only owner can do this.
+
+    ``expected_etag`` comes from ``functions_legal_hold.assert_group_deletable``, which every
+    caller must call first. None deletes without a condition.
     """
-    cosmos_groups_container.delete_item(item=group_id, partition_key=group_id)
+    condition = {"etag": expected_etag, "match_condition": MatchConditions.IfNotModified} if expected_etag else {}
+    cosmos_groups_container.delete_item(item=group_id, partition_key=group_id, **condition)
     bump_chat_bootstrap_global_cache_version(reason="group_deleted")
 
 def is_user_in_group(group_doc, user_id):

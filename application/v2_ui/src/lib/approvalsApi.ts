@@ -53,6 +53,8 @@ export const GROUP_REQUEST_TYPES = [
     'delete_documents',
     'delete_group',
     'delete_user_documents',
+    'release_legal_hold',
+    'delete_held_item',
 ] as const;
 
 /** Warn, suspend and block requests raised from safety violation reviews. */
@@ -69,6 +71,8 @@ export const REQUEST_TYPE_LABELS: Record<string, string> = {
     delete_documents: 'Delete All Documents',
     delete_group: 'Delete Entire Group',
     delete_user_documents: 'Delete User Documents',
+    release_legal_hold: 'Release Legal Hold',
+    delete_held_item: 'Delete an Item on Legal Hold',
     warn_user: 'Warn User',
     suspend_user: 'Suspend User',
     block_user: 'Block User',

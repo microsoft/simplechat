@@ -20,9 +20,9 @@ import { SectionSearch } from '../components/workspace/primitives';
 import { DirectoryList } from '../components/workspace/DirectoryList';
 import { CreateGroupDialog } from '../components/workspace/CreateGroupDialog';
 import {
-    DIRECTORY_PAGE_SIZE, DIRECTORY_MAX_PAGE, DIRECTORY_SEARCH_MAX_LENGTH, GROUP_DIRECTORY,
+    CREATION_REFUSED_CODES, DIRECTORY_PAGE_SIZE, DIRECTORY_MAX_PAGE, DIRECTORY_SEARCH_MAX_LENGTH, GROUP_DIRECTORY,
     codePointLength, directoryErrorCode,
-    type DirectoryPage, type DirectoryView,
+    type DirectoryPage, type DirectoryView, type WorkspaceType,
 } from '../lib/groupDirectory';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 
@@ -145,17 +145,17 @@ export function GroupDirectoryPage() {
         }
     }, [adapter, reload]);
 
-    const submitCreate = useCallback(async (name: string, description: string) => {
+    const submitCreate = useCallback(async (name: string, description: string, workspaceType: WorkspaceType) => {
         setCreating(true);
         setCreateError('');
         try {
-            const group = await adapter.create(name, description);
+            const group = await adapter.create(name, description, workspaceType);
             navigate(adapter.openPath(group.id));
         } catch (cause: unknown) {
             const code = directoryErrorCode(cause);
             setCreateError(cause instanceof Error ? cause.message : 'The group could not be created. Please retry.');
             // A policy refusal can only have changed the hint, so re-read it.
-            if (code === 'group_creation_disabled' || code === 'create_groups_role_required') reload();
+            if (code && CREATION_REFUSED_CODES.has(code)) reload();
         } finally {
             setCreating(false);
         }
@@ -258,7 +258,9 @@ export function GroupDirectoryPage() {
             </div>
             {createOpen ? (
                 <CreateGroupDialog submitting={creating} serverError={createError}
-                    onSubmit={(name, description) => void submitCreate(name, description)} onClose={closeCreate} />
+                    canCreateLegalWorkspace={Boolean(hints?.canCreateLegalWorkspace)}
+                    onSubmit={(name, description, workspaceType) => void submitCreate(name, description, workspaceType)}
+                    onClose={closeCreate} />
             ) : null}
         </div>
     );

@@ -154,6 +154,7 @@ def environment(monkeypatch):
         group_container = PromptContainer()
         env = SimpleNamespace(
             settings=settings, groups=groups, group_container=group_container, actor="owner",
+            hold_check=lambda _group_id: None,
         )
 
         # --- settings seam -------------------------------------------------
@@ -192,6 +193,7 @@ def environment(monkeypatch):
         # --- prompt data layer (real functions over the stub) -------------
         prompts_namespace = {
             "MatchConditions": MatchConditions,
+            "assert_group_data_deletable": lambda group_id, _item_id=None: env.hold_check(group_id),
             "CosmosHttpResponseError": CosmosHttpResponseError,
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
             "PromptConflictError": PromptConflictError,

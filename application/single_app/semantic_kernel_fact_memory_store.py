@@ -12,6 +12,7 @@ from config import cosmos_agent_facts_container
 from functions_content import generate_embedding
 from functions_appinsights import log_event
 from functions_embedding_compatibility import persist_fact_with_embedding
+from functions_legal_hold import assert_group_data_deletable
 
 
 MEMORY_TYPE_FACT = 'fact'
@@ -198,6 +199,8 @@ class FactMemoryStore:
         return self.normalize_fact_item(item)
 
     def delete_fact(self, scope_id, fact_id):
+        # The scope is a user or a group. Only a group can be on hold.
+        assert_group_data_deletable(scope_id, fact_id)
         partition_key = self.get_partition_key(scope_id)
         try:
             self.container.delete_item(item=fact_id, partition_key=partition_key)

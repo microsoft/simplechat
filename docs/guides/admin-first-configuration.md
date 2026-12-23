@@ -10,11 +10,6 @@ audience: admin
 
 This guide gives administrators the first-run order for Admin Settings after deployment. It starts with identity-facing and security decisions, then configures models, retrieval, workspaces, and optional capabilities that depend on those foundations.
 
-{% include media.html type="video"
-                      title="Configure SimpleChat for the first time walkthrough"
-                      poster="video-posters/guide-admin-first-configuration.png"
-                      capture="Recording planned. Walk the full journey end to end and explain the decisions an admin makes along the way." %}
-
 ## Why it matters
 
 Some Admin Settings tabs unlock experiences that depend on earlier tabs. Workspace search depends on embeddings and Azure AI Search. Agents depend on a working GPT model. Enhanced citations depend on storage. Role requirements depend on Entra app roles that already exist. Following the order below prevents users from seeing controls that cannot work yet.
@@ -23,7 +18,7 @@ Some Admin Settings tabs unlock experiences that depend on earlier tabs. Workspa
 
 - Finish deployment and verify an administrator can open Admin Settings.
 - Have endpoint names, deployment names, authentication choices, and keys or managed identity assignments for the Azure resources that were deployed.
-- Create required Entra app roles before enforcing role-gated features such as `CreateGroups`, `WorkflowUser`, `ChatFileUploadUser`, `SafetyViolationAdmin`, `FeedbackAdmin`, `UrlAccessUser`, `DeepResearchUser`, `OrchestrationUser`, or `M365User`.
+- Create required Entra app roles before enforcing role-gated features such as `CreateGroups`, `CreateLegalWorkspaces`, `WorkflowUser`, `ChatFileUploadUser`, `SafetyViolationAdmin`, `FeedbackAdmin`, `UrlAccessUser`, `DeepResearchUser`, `OrchestrationUser`, or `M365User`.
 - Keep a non-admin test account available so you can verify what normal users see after each major change.
 
 ## Step 1: Set tenant identity, notices, and visible app behavior

@@ -4199,6 +4199,33 @@ ADMIN_SETTINGS_FIELDS = {
             ),
             "default": True,
         },
+        {
+            "key": "enable_memory_suggestions",
+            "type": "switch",
+            "label": "Suggest Memories",
+            "help": (
+                "After each answer, offers details and preferences from the chat to save "
+                "to memory, and offers to update a saved memory that a message contradicts. "
+                "Nothing is saved until the user chooses Save. When this is off, memories "
+                "are still saved when a user asks for it. Users can turn suggestions off "
+                "for themselves. Needs Fact Memory."
+            ),
+            "default": True,
+        },
+    ],
+    "follow-ups-section": [
+        {
+            "key": "enable_suggested_follow_ups",
+            "type": "switch",
+            "label": "Suggest Follow-up Questions",
+            "help": (
+                "Shows up to four suggested next questions under the latest answer, drawn "
+                "from the answer, the work an orchestrated plan did and the user's saved "
+                "memories. Clicking one sends it. This adds one short model call after "
+                "each answer. Users can turn it off for themselves."
+            ),
+            "default": True,
+        },
     ],
     "user-feedback-section": [
         {
@@ -7656,13 +7683,52 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Legal hold on group workspaces",
             "help": (
                 "A group's Owner or Admin, or a Control Center administrator, can put the group on "
-                "hold. Conversations that used its documents then can't be deleted, by people or "
-                "by retention."
+                "hold. The group, its documents and prompts, and the conversations that used its "
+                "documents then can't be deleted."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
             "notice": "This and conversation recording can't be turned off while a group is on hold.",
             "notice_level": "info",
+        },
+        {
+            "key": "enable_legal_workspaces",
+            "type": "switch",
+            "role": "capability",
+            "label": "Legal workspaces",
+            "help": (
+                "People can create a group workspace for an investigation or a case. It is on legal "
+                "hold from the start. Turning this off stops new ones; existing ones stay legal and "
+                "on hold."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_hold", "equals": True},
+        },
+        {
+            "key": "require_member_of_create_legal_workspace",
+            "type": "switch",
+            "label": "Require CreateLegalWorkspaces App Role",
+            "help": (
+                "Narrows creating legal workspaces to users holding the CreateLegalWorkspaces app "
+                "role. Assign the role in the Enterprise App before switching this on, or nobody "
+                "will be able to create one. Left off, anyone who can create a group can create a "
+                "legal workspace."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            "key": "enable_workspace_archive",
+            "type": "switch",
+            "role": "capability",
+            "label": "Archive packages of group workspaces",
+            "help": (
+                "A Control Center administrator can copy a group's documents, prompts, agent memory "
+                "and the conversations that used its documents into one package, with a hash of "
+                "every file. Packages are kept in the backup storage account set in Data Management."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
         },
         {
             "key": "enable_workspace_conversation_access_requests",
@@ -7703,6 +7769,20 @@ ADMIN_SETTINGS_FIELDS = {
                 {"value": "workspace_turns", "label": "Only turns that used this group's documents"},
             ],
             "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "enable_document_version_hashes",
+            "type": "switch",
+            "role": "capability",
+            "label": "Hash each document version and show every version",
+            "help": (
+                "Records the SHA-256 hash of each file as it arrives, with who brought it in, "
+                "when, and how: upload, file sync, chat, generated file or workflow. People can "
+                "open the list of a document's versions from the documents list."
+            ),
+            "default": False,
+            "notice": "Versions added while this is off have no hash, and none is added later.",
+            "notice_level": "info",
         },
     ],
     # ------------------------------------------------------------------
@@ -9768,7 +9848,15 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
+    "enable_document_version_hashes": (
+        "Added with the version list in the documents list, which the server-rendered pages do not have."
+    ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
+    "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "require_member_of_create_legal_workspace": (
+        "Added with legal workspaces, which the server-rendered pages do not have."
+    ),
     "enable_workspace_conversation_access_requests": (
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),

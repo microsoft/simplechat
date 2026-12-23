@@ -120,6 +120,8 @@ APP_ROLE_SECTIONS = {
         "m365-enterprise-connection",
         "enterprise-connections",
     ),
+    # No old page has this one: it is in V2_ONLY_FIELDS.
+    "require_member_of_create_legal_workspace": ("conversation-archiving-section", None),
 }
 
 FIELD_NAME_RE = re.compile(r'\sname="([^"]+)"')
@@ -433,7 +435,15 @@ def test_every_app_role_requirement_is_declared():
             )
         if field.get("type") != "switch":
             problems.append(f"{key}: declared as {field.get('type')!r}, expected 'switch'")
-        if f'name="{key}"' not in read_pane(pane_id):
+        # Reached only by a key the V2 fields declare, so this can't hide a role with no control.
+        if key in fields_module.V2_ONLY_FIELDS:
+            assert key in declared and fields_module.V2_ONLY_FIELDS[key].strip(), key
+            if pane_id is not None:
+                problems.append(f"{key}: only V2 has it, so list no old page for it")
+            continue
+        if pane_id is None:
+            problems.append(f"{key}: list its old page, or record it in V2_ONLY_FIELDS")
+        elif f'name="{key}"' not in read_pane(pane_id):
             problems.append(f"{key}: no name=\"{key}\" field in {pane_id}.html")
 
     assert not problems, (

@@ -31,6 +31,7 @@ from functions_artifact_publication_readiness import (
 from functions_artifact_publication_status import public_publication_status
 from functions_collaboration import build_conversation_participation_context
 from functions_document_provenance import publication_origin_fields
+from functions_document_version_receipt import ARRIVAL_GENERATED, content_size
 from functions_documents import allowed_file, create_document, update_document
 from functions_generated_file_approvals import assert_generated_file_approval_allows_download
 from functions_generated_artifact_sources import authorize_generated_artifact_source, has_generated_artifact_source
@@ -46,6 +47,7 @@ from functions_public_workspaces import (
     find_public_workspace_by_id,
     get_user_role_in_public_workspace,
 )
+from functions_legal_hold import assert_document_deletable
 from functions_saved_analysis import authorize_analysis_artifact
 from functions_simplechat_operations import (
     _write_temp_generated_file,
@@ -555,6 +557,8 @@ def _publish_generated_chat_artifact_for_user(
                     status="Queued for processing" if scope == "personal" else "Pending approval",
                     source_file_path=source_file_path, allow_deferred_xsd_source=scope != "personal",
                     screening_exemption=generated_screening_exemption(),
+                    arrival=ARRIVAL_GENERATED, source_sha256=content_sha256,
+                    source_size=content_size(artifact_bytes),
                     **scope_args, **origin_fields,
                 )
         except OrchestrationFilePolicyError:
@@ -944,6 +948,9 @@ def decide_artifact_publication(
 ):
     """Use the destination's existing review role, while retaining a durable receipt outcome."""
     require_generated_file_publication_allowed()
+    if choice != "approved":
+        # Rejecting or canceling deletes the pending file, after the decision is recorded.
+        assert_document_deletable(document)
     try:
         return _decide_artifact_publication(
             user_id, document, choice, operation_guard=operation_guard,

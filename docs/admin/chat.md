@@ -9,20 +9,11 @@ redirect_from:
   - /admin/citation/
 ---
 
-
-# Chat settings
-
-## What this group controls
-
-Chat controls the conversation surface: file uploads, processing indicators, drawers, history, feedback, notifications, citations, and the default prompt.
-
 ## Why it matters
 
 These choices affect how users inspect answers and preserve context. Citations and feedback improve reviewability, while upload and history limits decide how much evidence can enter a conversation directly.
 
 {% include media.html src="admin-settings/citation.png" alt="Screenshot of the Chat group in Admin Settings." title="Chat settings" %}
-
-{% include media.html type="video" title="Chat settings walkthrough" poster="video-posters/admin-chat.png" capture="Recording planned. Walk through each tab in the Chat group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -73,8 +64,6 @@ want it can turn it off for their own account in their profile, so enabling it
 sets the default rather than forcing it.
 
 ### Workspace Scope Lock {#workspace-scope-lock-section}
-
-{% include media.html id="slide-workspace-scope-lock" %}
 
 Once a conversation has searched a workspace, that workspace is where its context
 comes from. Scope lock keeps it there: after the first search, the conversation
@@ -139,9 +128,16 @@ memories are details about the user, and are recalled only when they are relevan
 to the current request.
 
 This is a chat capability. It does not require agents or actions, and it does not
-depend on the Agents & Actions tab. Once it is on, standard chat recalls memories,
-users manage their own entries from Profile > Fact Memory, and the assistant saves
-or removes memories when a user asks it to in conversation.
+depend on the Agents & Actions tab. Once it is on, standard chat and orchestration
+recall memories, and users manage their own entries from Profile > Fact Memory.
+
+After each answer in a private conversation, the assistant checks the exchange
+against the user's saved memories. When the user asked it to remember, change or
+forget something, the change is made at once and a line under the answer shows it,
+with **Undo**. With **Enable Memory Suggestions** on, it may also offer to save
+something the user did not ask about, such as a role or a project mentioned in
+passing. A suggestion is saved only if the user chooses **Save**, and **Edit** lets
+them change the wording first. Shared conversations never read or change memories.
 
 Enable it when users repeatedly restate the same context, or when you want
 response preferences such as tone, format, or naming to persist without a custom
@@ -179,6 +175,32 @@ excluded. Its run ledger is separate from this message window.
 The history/search summarization switches above apply to the standard chat path.
 They do not enable rolling summaries in orchestration, which uses a bounded
 request-resolution step instead. See [Orchestration settings]({{ '/admin/orchestration/' | relative_url }}).
+
+### Follow-up Questions {#follow-ups-section}
+
+After an answer, the assistant suggests up to four questions the user might ask
+next. They appear as buttons under the latest answer, and selecting one sends it
+at once. They come from the answer, the recent conversation and, when Fact Memory
+is on, the user's saved memories; a question drawn from memory is marked with a
+bookmark. For an orchestrated answer, the plan and the steps that ran are used too,
+so the questions can follow up on what the work found. The buttons disappear once
+the user sends anything.
+
+Suggested questions and memory changes come from one extra model call after the
+answer, made with the same model. Turning off both **Enable Suggested Follow-up
+Questions** and **Enable Memory Suggestions** leaves that call only for explicit
+memory requests, and only while Fact Memory is on. Turning a feature off also hides
+suggestions already shown under earlier answers. Users can turn either feature off
+for themselves from the chat, with **Turn off suggestions** beside the questions or
+**Don't suggest memories** beside an offer, or under Settings > Preferences > Memory and data (Profile > Chat Suggestions in the
+classic interface). Shared conversations get no suggestions.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Suggested Follow-up Questions | Shows up to four suggested next questions under the latest answer in private conversations. | On | `enable_suggested_follow_ups`; users can turn it off for themselves |
+| Enable Memory Suggestions | Lets the assistant offer to save facts and instructions the user did not ask it to remember. Nothing is saved until the user chooses **Save**. Needs Fact Memory. | On | `enable_memory_suggestions`; users can turn it off for themselves |
 
 ## Feedback & Alerts {#feedback-alerts}
 
@@ -219,11 +241,9 @@ voice settings under Knowledge.
 
 ## Citations {#citation}
 
-{% include media.html id="slide-citations" %}
-
-The illustration connects an answer to supporting material. Keep source
-inspection distinct from a promise of complete or correct answers: a citation
-can support a passage without showing that every relevant source was reviewed.
+Citations connect an answer to the material behind it. A citation shows the
+passage a claim came from; it doesn't show that every relevant source was
+reviewed or that the answer is complete.
 
 ### Standard {#standard-citations-section}
 

@@ -11,11 +11,6 @@ version: "0.261.428"
 
 The **Approval Requests** page lists pending and historical requests such as ownership changes, document deletion, group deletion, user actions, and agent template submissions. Reviewers inspect details, comment, and approve or deny eligible requests.
 
-{% include media.html type="video"
-                      title="Review approval requests walkthrough"
-                      poster="video-posters/guide-review-approval-requests.png"
-                      capture="Recording planned. Show review approval requests end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Approvals create a checkpoint before sensitive actions execute. Use this page when a request can affect another user, remove shared content, or publish a template. Microsoft 365 outgoing actions also appear here so a saved email or invitation remains recoverable when its chat response is interrupted.
@@ -49,9 +44,9 @@ Approvals create a checkpoint before sensitive actions execute. Use this page wh
 
 8. For templates, use **Agent Template Approvals** and its status filters.
 
-## In the V2 interface
+## In the Modern interface
 
-From **0.261.287**, **Approval requests** in the V2 sidebar opens a full-page view laid out like V2 Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.
+From **0.261.287**, **Approval requests** in the Modern interface sidebar opens a full-page view laid out like Modern interface Admin Settings. A left rail groups the queues so you review one kind of request at a time, the center lists the requests in that queue, and the right pane shows the selected request with its decision controls.
 
 | Category | What it holds |
 | --- | --- |
@@ -79,7 +74,7 @@ Safety reviewers can follow the suspensions and blocks they requested, and appro
 ## Support conversation data requests
 
 Implemented in **0.261.428**, support-data requests use a separate owner-only
-queue, not the generic administrative **Approve & Execute** action. In V2,
+queue, not the generic administrative **Approve & Execute** action. In the Modern interface,
 open **Support data**; on the classic page, use **Support data requests**.
 Personal notifications open the specific request.
 
@@ -120,7 +115,7 @@ decisions. See [Microsoft 365 data and approvals]({{ '/guides/microsoft-365-conv
 
 ## Verify it worked
 
-The request status changes in the table. Approved executable requests complete the requested action, while denied requests remain recorded with the decision.
+The request status changes in the table. Approved executable requests complete the requested action, while denied requests remain recorded with the decision. If an approved group deletion or group document deletion could not remove everything, the request is marked failed and its execution result says how much remains.
 
 ## Safety violation actions
 
