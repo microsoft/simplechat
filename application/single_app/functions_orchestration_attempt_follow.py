@@ -33,12 +33,10 @@ from azure.core.exceptions import AzureError
 from azure.cosmos import exceptions
 from flask import copy_current_request_context, has_request_context
 
+import config
 from action_credential_deadline import execution_deadline, form_waits_over
 from agent_execution_context import (
     capture_execution_identity, current_workflow_identity, workflow_scope_check,
-)
-from config import (
-    cosmos_conversations_container, cosmos_messages_container, cosmos_orchestration_runs_container,
 )
 from functions_appinsights import exception_log_fields, log_event, workflow_log_context
 from functions_gap_loop import (
@@ -130,10 +128,15 @@ class AttemptDriver:
         return self.holder == HOLDS_SESSION
 
 
+def _current_settings():
+    """The settings at the moment a driver reads them."""
+    return get_settings()
+
+
 def request_driver():
     """A signed-in request, or the worker that runs in a copy of its context."""
     return AttemptDriver(
-        HOLDS_SESSION, lambda: get_settings(),
+        HOLDS_SESSION, _current_settings,
         lambda function: copy_current_request_context(function) if has_request_context() else function,
     )
 
@@ -338,7 +341,7 @@ def _turn_calls_used(record, user_id, settings):
         return 0
     try:
         ledger = read_turn_ledger(
-            cosmos_orchestration_runs_container, record['conversation_id'], user_id, record['turn_id'],
+            config.cosmos_orchestration_runs_container, record['conversation_id'], user_id, record['turn_id'],
         )
     except Exception:
         return 0
@@ -860,7 +863,7 @@ def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recover
     message_id = orchestration_answer_message_id(run_id)
     for _try in range(4):
         try:
-            message = cosmos_messages_container.read_item(item=message_id, partition_key=conversation_id)
+            message = config.cosmos_messages_container.read_item(item=message_id, partition_key=conversation_id)
         except exceptions.CosmosResourceNotFoundError:
             return False
         metadata = message.get('metadata') if isinstance(message.get('metadata'), dict) else {}
@@ -896,7 +899,7 @@ def _settle_attempt_reply(conversation_id, run_id, user_id, disposition, recover
                 body['content'] = restated
         body['metadata'] = {**metadata, 'orchestration': {**orchestration, **settled}}
         try:
-            cosmos_messages_container.replace_item(
+            config.cosmos_messages_container.replace_item(
                 item=message_id, body=body, etag=message.get('_etag'),
                 match_condition=MatchConditions.IfNotModified,
             )
@@ -935,7 +938,7 @@ def _restate_reply_copies(conversation_id, run_id, user_id, message, disposition
     if not message:
         return
     try:
-        conversation = cosmos_conversations_container.read_item(
+        conversation = config.cosmos_conversations_container.read_item(
             item=conversation_id, partition_key=conversation_id,
         )
         if is_orchestration_backing(conversation):
@@ -1009,7 +1012,7 @@ def _continue_waiting_run(run_id, conversation_id, user_id):
         try:
             owned = claim_run_continuation(
                 run_id, user_id, conversation_id, authorize=authorize,
-                message_container=cosmos_messages_container,
+                message_container=config.cosmos_messages_container,
             )
         except (CheckpointError, RecoveryError, ConversationContextError, PermissionError) as exc:
             log_event(
@@ -1137,7 +1140,7 @@ def start_prepared_attempt(child, conversation_id, user_id, driver):
     """
     settings = driver.read_settings()
     turn_ledger = open_turn_ledger(
-        settings, cosmos_orchestration_runs_container, conversation_id, user_id, child.get('turn_id'),
+        settings, config.cosmos_orchestration_runs_container, conversation_id, user_id, child.get('turn_id'),
     )
     if _start_and_run(child, conversation_id, user_id, driver, settings, turn_ledger):
         follow_ended_attempt(child['id'], conversation_id, user_id, driver)
@@ -1288,7 +1291,7 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
         released_at = time.monotonic()
         decision, reason = _driver_continuation(record, recovery, user_id, settings, driver)
         turn_ledger = open_turn_ledger(
-            settings, cosmos_orchestration_runs_container, conversation_id, user_id, record.get('turn_id'),
+            settings, config.cosmos_orchestration_runs_container, conversation_id, user_id, record.get('turn_id'),
         )
         failure = record.get('failure') if isinstance(record.get('failure'), dict) else {}
         if decision is None:
@@ -1361,7 +1364,7 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
                         },
                         held_run_id=decision['held_run_id'], authorize=authorize, confirm=confirm_held,
                         validate=lambda held: _validate_retry_context(held, user_id, settings, preparing=True),
-                        message_container=cosmos_messages_container, server_continuation=True,
+                        message_container=config.cosmos_messages_container, server_continuation=True,
                         **left_to_selection,
                     )
                     break
@@ -1371,7 +1374,7 @@ def _prepare_next_attempt(run_id, conversation_id, user_id, driver, settings):
                         'expected_version': recovery.get('expected_version'),
                         **({'use_available_information': True} if use_available else {}),
                     },
-                    authorize=authorize, validate=validate_retry, message_container=cosmos_messages_container,
+                    authorize=authorize, validate=validate_retry, message_container=config.cosmos_messages_container,
                     server_continuation=True, **left_to_selection,
                 )
                 break
@@ -1573,7 +1576,7 @@ def _log_turn_summary(run_id, conversation_id, user_id, settings):
         return
     latest = get_latest_turn_run(conversation_id, user_id, record['turn_id']) or record
     open_turn_ledger(
-        settings, cosmos_orchestration_runs_container, conversation_id, user_id, record['turn_id'],
+        settings, config.cosmos_orchestration_runs_container, conversation_id, user_id, record['turn_id'],
     ).log_summary(latest.get('status'))
 
 

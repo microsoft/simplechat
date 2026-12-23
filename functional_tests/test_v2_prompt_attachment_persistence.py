@@ -373,6 +373,8 @@ def _orchestration_boundary(info, content):
         "ConversationContextError": context.ConversationContextError,
         "CosmosResourceNotFoundError": cosmos_exceptions.CosmosResourceNotFoundError,
         "build_prompt_selection_metadata": build_prompt_selection_metadata,
+        # The route has the container by name; the attempt module reads it from ``config``.
+        "config": SimpleNamespace(cosmos_messages_container=storage),
         "cosmos_messages_container": storage, "datetime": datetime,
         "timezone": timezone, "uuid": uuid, "logging": logging, "log_event": Mock(),
         "create_orchestration_run": capture_run,

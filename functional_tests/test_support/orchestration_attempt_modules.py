@@ -9,6 +9,9 @@ Until 1.0.426 the code that admits an attempt and follows a failed one lived in
 ``functions_orchestration_attempt_follow``. A test that replaces a name such as ``get_settings``
 for "the route" means every one of the three modules that uses it, and a test that reads "the
 route's" source means the code wherever it now is.
+
+The two new modules read their Cosmos containers as ``config.<name>``. Replacing a container
+replaces it on that ``config`` as well.
 """
 
 import importlib
@@ -38,12 +41,19 @@ class AttemptModules:
 
     def holds(self, name):
         """Whether one of the modules has this name now."""
-        return any(name in vars(module) for module in self._modules)
+        return any(name in vars(module) for module in self._readers(name))
+
+    def _readers(self, name):
+        """The modules, and for a Cosmos container the ``config`` they read it from."""
+        if not (name.startswith("cosmos_") and name.endswith("_container")):
+            return self._modules
+        read_from = {id(vars(module)["config"]): vars(module)["config"] for module in self._modules if "config" in vars(module)}
+        return (*self._modules, *read_from.values())
 
     def _holding(self, name):
         holders = self._holders.get(name)
         if holders is None:
-            holders = tuple(module for module in self._modules if name in vars(module))
+            holders = tuple(module for module in self._readers(name) if name in vars(module))
             if not holders:
                 raise AttributeError(f"none of {MODULE_NAMES} has {name!r}")
             self._holders[name] = holders

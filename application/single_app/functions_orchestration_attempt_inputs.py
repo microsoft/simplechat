@@ -25,8 +25,8 @@ from azure.cosmos import exceptions
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from flask import g, has_request_context, session
 
+import config
 from agent_execution_context import capture_execution_identity, current_workflow_identity
-from config import cosmos_conversations_container, cosmos_messages_container
 from content_screening.contracts import DocumentHeldError, ScreeningError
 from functions_appinsights import log_event, workflow_log_context
 from functions_authentication import get_current_user_info
@@ -150,7 +150,7 @@ def _conversation_source_scopes(conversation_id, user_id, *, exclude_message_id=
     the owned partition after the conversation is authorized; hidden questions supply nothing.
     """
     _authorize_context_conversation(conversation_id, user_id)
-    messages = cosmos_messages_container.query_items(
+    messages = config.cosmos_messages_container.query_items(
         query=(
             'SELECT c.id, c.conversation_id, c.role, c.timestamp, c.metadata FROM c '
             'WHERE c.conversation_id = @conversation_id AND c.role = "user" '
@@ -193,7 +193,7 @@ def _run_source_messages(runs, conversation_id):
         run[key] for run in runs for key in ('user_message_id', 'assistant_message_id')
         if isinstance(run.get(key), str) and run[key]
     })
-    return list(cosmos_messages_container.query_items(
+    return list(config.cosmos_messages_container.query_items(
         query=(
             'SELECT c.id, c.conversation_id, c.role, c.metadata FROM c WHERE c.conversation_id = @conversation_id '
             'AND ARRAY_CONTAINS(@message_ids, c.id)'
@@ -355,7 +355,7 @@ def _authorize_context_conversation(conversation_id, user_id):
 
 def _read_context_conversation(conversation_id, user_id):
     try:
-        conversation = cosmos_conversations_container.read_item(
+        conversation = config.cosmos_conversations_container.read_item(
             item=conversation_id, partition_key=conversation_id
         )
     except CosmosResourceNotFoundError:
@@ -398,7 +398,7 @@ def _load_conversation_snapshot(
     before_clause = ''
     if before_message_id:
         try:
-            before = cosmos_messages_container.read_item(
+            before = config.cosmos_messages_container.read_item(
                 item=before_message_id, partition_key=conversation_id
             )
         except CosmosResourceNotFoundError:
@@ -416,7 +416,7 @@ def _load_conversation_snapshot(
     if not limit:
         return build_conversation_snapshot([], settings)
     scan_limit = min(HISTORY_SCAN_LIMIT, limit * 2 + 1)
-    messages = list(cosmos_messages_container.query_items(
+    messages = list(config.cosmos_messages_container.query_items(
         query=(
             f'SELECT TOP {scan_limit} * FROM c '
             'WHERE c.conversation_id = @conversation_id '
@@ -456,7 +456,7 @@ def _validate_saved_conversation_context(snapshot, conversation_id, user_id, *, 
     ]
     if len(message_ids) != len(entries) or len(set(message_ids)) != len(message_ids):
         raise ConversationContextError('This request needs a new plan.')
-    messages = list(cosmos_messages_container.query_items(
+    messages = list(config.cosmos_messages_container.query_items(
         query=(
             'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
             'AND ARRAY_CONTAINS(@message_ids, c.id)'
@@ -522,7 +522,7 @@ def _answers_as_they_stand(message_ids, conversation_id, user_id, *, typed_only=
 
     try:
         _authorize_context_conversation(conversation_id, user_id)
-        saved = list(cosmos_messages_container.query_items(
+        saved = list(config.cosmos_messages_container.query_items(
             query=(
                 'SELECT * FROM c WHERE c.conversation_id = @conversation_id '
                 'AND ARRAY_CONTAINS(@message_ids, c.id)'
@@ -561,7 +561,7 @@ def _conversation_context_for_run(record, user_id, settings):
         load_saved_analysis(user_id, context)
     if record.get('user_message_id'):
         try:
-            current = cosmos_messages_container.read_item(
+            current = config.cosmos_messages_container.read_item(
                 item=record['user_message_id'], partition_key=conversation_id
             )
         except CosmosResourceNotFoundError:
@@ -662,7 +662,7 @@ def _save_message(conversation_id, role, content, metadata=None, extra=None, mes
         if persist:
             persist(document)
         else:
-            cosmos_messages_container.upsert_item(document)
+            config.cosmos_messages_container.upsert_item(document)
     except Exception as exc:
         log_event(
             '[ORCHESTRATION] Could not save a message.',
@@ -724,7 +724,7 @@ def _save_turn_message(
         return normalized
 
     try:
-        stored = cosmos_messages_container.read_item(
+        stored = config.cosmos_messages_container.read_item(
             item=message_id, partition_key=conversation_id
         )
     except CosmosResourceNotFoundError:
@@ -743,7 +743,7 @@ def _save_turn_message(
                 metadata['workspace_search'] = _with_source_scope(metadata.get('workspace_search'), source_scope)
                 saved_scope = source_scope
             patch_chat_message_metadata(
-                cosmos_messages_container, stored,
+                config.cosmos_messages_container, stored,
                 fields=(CHECK_METADATA, 'image_references', 'workspace_search'),
             )
         return message_id, normalized['fingerprint'], saved_scope
@@ -770,9 +770,9 @@ def _save_turn_message(
 
     def create_question(document):
         try:
-            cosmos_messages_container.create_item(document)
+            config.cosmos_messages_container.create_item(document)
         except exceptions.CosmosResourceExistsError:
-            validate(cosmos_messages_container.read_item(item=message_id, partition_key=conversation_id))
+            validate(config.cosmos_messages_container.read_item(item=message_id, partition_key=conversation_id))
 
     saved = _save_message(
         conversation_id, 'user', message,
@@ -782,7 +782,7 @@ def _save_turn_message(
     )
     if not saved:
         raise ConversationContextError('The user message could not be saved.')
-    stored = cosmos_messages_container.read_item(item=saved, partition_key=conversation_id)
+    stored = config.cosmos_messages_container.read_item(item=saved, partition_key=conversation_id)
     return saved, validate(stored)['fingerprint'], message_source_scope(stored)
 
 
@@ -793,7 +793,7 @@ def _validate_checkpoint_artifacts(artifacts, conversation_id, user_id):
         if not artifact_id:
             return False
         try:
-            message = cosmos_messages_container.read_item(item=artifact_id, partition_key=conversation_id)
+            message = config.cosmos_messages_container.read_item(item=artifact_id, partition_key=conversation_id)
         except CosmosResourceNotFoundError:
             return False
         metadata = message.get('metadata') or {}
@@ -817,7 +817,7 @@ def _checkpoint_artifact_versions(artifacts, conversation_id, user_id):
     if not _validate_checkpoint_artifacts(artifacts, conversation_id, user_id):
         raise CheckpointError('context_unavailable')
     return {
-        artifact['artifact_message_id']: fingerprint(cosmos_messages_container.read_item(
+        artifact['artifact_message_id']: fingerprint(config.cosmos_messages_container.read_item(
             item=artifact['artifact_message_id'], partition_key=conversation_id,
         ))
         for artifact in artifacts
@@ -1300,12 +1300,12 @@ def _prepare_attempt(
         raise AttemptRefused(*_plan_edit_error(exc)) from exc
     if claimed.get('requires_fresh_review'):
         set_retry_attempt_state(
-            cosmos_messages_container, conversation_id, claimed.get('user_message_id'), 'running',
+            config.cosmos_messages_container, conversation_id, claimed.get('user_message_id'), 'running',
             run_id=claimed['run_id'], expected_states={'awaiting_review'},
         )
     lease = ExecutionLease(
         claimed, authorize or (lambda: _authorize_context_conversation(conversation_id, user_id)),
-        message_container=cosmos_messages_container,
+        message_container=config.cosmos_messages_container,
     )
     try:
         execution = prepare_harness_execution(
@@ -1362,7 +1362,7 @@ def _prepare_attempt(
     # the end of the run is settled on it as for a plan the server started (from 1.0.3).
     try:
         mark_planning_run_started(
-            cosmos_messages_container, conversation_id, record.get('user_message_id'), record.get('turn_id'),
+            config.cosmos_messages_container, conversation_id, record.get('user_message_id'), record.get('turn_id'),
         )
     except Exception as exc:
         log_event(

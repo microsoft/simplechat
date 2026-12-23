@@ -225,23 +225,11 @@ def failed_run(harness, **settings):  # noqa: F811
     })
 
 
-def store_on(harness, follow, monkeypatch):  # noqa: F811
-    inputs = importlib.import_module("functions_orchestration_attempt_inputs")
-    for module in (follow, inputs):
-        for name, container in (
-            ("cosmos_messages_container", harness.messages), ("cosmos_conversations_container", harness.conversations),
-            ("cosmos_orchestration_runs_container", harness.runs),
-        ):
-            if hasattr(module, name):
-                monkeypatch.setattr(module, name, container)
-
-
 def paused_run_the_tick_fails(harness, follow, monkeypatch, **settings):  # noqa: F811
     """A run paused on a calculation, whose answer's check is then unavailable, ended by a real tick."""
     from test_orchestration_harness_scheduler import tick
 
     failed_run(harness, **settings)
-    store_on(harness, follow, monkeypatch)
     native = harness.native_io()
     engine = native.__enter__()
     harness.create(
@@ -297,7 +285,6 @@ def test_an_ended_attempt_is_decided_and_recorded_once_whoever_asks(harness, fol
 
 def test_only_one_worker_decides_what_follows(harness, follow, monkeypatch):  # noqa: F811
     failed_run(harness)
-    store_on(harness, follow, monkeypatch)
     harness.create([compose_step()], final_response=input_binding("prepare"))
     harness.run_store.update_orchestration_run("run-1", "owner", {"status": "failed"}, conversation_id=CONVERSATION)
     claim = harness.run_store.claim_run_follow
@@ -332,7 +319,6 @@ def test_a_run_closed_at_its_deadline_is_not_followed(harness, follow, monkeypat
     from test_orchestration_harness_scheduler import tick
 
     failed_run(harness)
-    store_on(harness, follow, monkeypatch)
     with harness.native_io():
         harness.create(
             [native_step(), compose_step(inputs={"rows": {
@@ -438,7 +424,6 @@ def waiting_form(harness, follow, monkeypatch, **settings):  # noqa: F811
     world = World(harness, monkeypatch)
     inputs = importlib.import_module("functions_orchestration_attempt_inputs")
     monkeypatch.setattr(inputs, "resolve_action_catalog", lambda *args, **facts: deepcopy(world.catalog))
-    store_on(harness, follow, monkeypatch)
     failed_run(harness, **settings)
     one_email(world)
     world.start()

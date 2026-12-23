@@ -79,12 +79,6 @@ def workflow_harness(harness, follow, monkeypatch):  # noqa: F811
     harness.settings.update({**ON, "allow_user_workflows": True, "chat_orchestration_max_recovery_rounds": 1})
     inputs = importlib.import_module("functions_orchestration_attempt_inputs")
     for module in (follow, inputs):
-        for name, container in (
-            ("cosmos_messages_container", harness.messages), ("cosmos_conversations_container", harness.conversations),
-            ("cosmos_orchestration_runs_container", harness.runs),
-        ):
-            if hasattr(module, name):
-                monkeypatch.setattr(module, name, container)
         monkeypatch.setattr(module, "get_settings", lambda: pytest.fail("A workflow's settings are its task's own."))
     return harness
 
@@ -353,14 +347,6 @@ def test_a_run_the_scheduler_ends_is_followed_as_one_a_request_ended(
         "chat_orchestration_max_recovery_rounds": 1, "enable_tabular_generation_plan": False,
         "enable_tabular_completion_driven_checkpointing": False, "tabular_generated_output_inline_max_rows": 1,
     })
-    inputs = importlib.import_module("functions_orchestration_attempt_inputs")
-    for module in (follow, inputs):
-        for name, container in (
-            ("cosmos_messages_container", harness.messages), ("cosmos_conversations_container", harness.conversations),
-            ("cosmos_orchestration_runs_container", harness.runs),
-        ):
-            if hasattr(module, name):
-                monkeypatch.setattr(module, name, container)
     with harness.native_io() as native:
         harness.create(
             [native_step(), compose_step(inputs={"rows": {
