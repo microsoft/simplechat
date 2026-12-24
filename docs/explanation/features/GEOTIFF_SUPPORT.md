@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.393**
 
-Previews and image analysis: version **1.0.400**. On maps, and reading values: version **1.0.432**
+Previews and image analysis: version **1.0.453**. On maps, and reading values: version **1.0.468**
 
 Tracking issues: [#2269](https://github.com/microsoft/simplechat/issues/2269), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -105,7 +105,7 @@ flowchart TB
 
 A tile needs the person to be able to open the file itself, now. That is stricter than a catalog's scene, which anyone
 who can open the map sees, because an uploaded file is private to its workspace. Someone without access sees the map
-without that layer, and the layers drawer says the file isn't available to them. Access is checked again at most a
+without that layer, and the **Layers** tab says the file isn't available to them. Access is checked again at most a
 minute after the last time. An agent can only add a file that the person it works for can open.
 
 ### Reading values
@@ -183,8 +183,8 @@ Admin Settings, Actions, **Imagery Layers on Maps**:
 ## Usage
 
 Upload the `.tif` to a personal, group or public workspace. In the V2 interface, select the document and look
-under **Map data** for its preview and facts. In the classic pages, expand the document's row. In chat, ask for example "Where is the north block elevation raster, and what resolution is
-it?"
+under **Map data** for its preview and facts. In chat, ask for example "Where is the north block elevation raster, and what
+resolution is it?"
 
 To see it on a map, select it in **Documents** and choose **Show on map**. A new chat opens with the file attached and
 the request written; send it to an agent that has an Azure Maps action. Or ask in chat: "Put the elevation raster on the
@@ -200,7 +200,7 @@ map with the terrain colours." To read from it: "How high is this address in the
 - `functional_tests/test_geotiff_map_layers.py`: where tiles land, in five coordinate systems and at five zooms; missing
   data and class colours; how much of a file is read; the copy's states, failures and deletion; access for each person;
   the tile route; and values and statistics against the file.
-- `ui_tests/test_v2_map_document_details.py` and `ui_tests/test_classic_map_data_details.py`: the document details.
+- `ui_tests/test_v2_map_document_details.py`: the document details.
 - Memory: reading the header of a 200,000 by 200,000 float raster (160 GB of values) grows the process by less
   than 40 MB. The test runs it in a process of its own.
 - Preview memory: a 40,000 by 40,000 raster (6.4 GB of values) grows the process by less than 300 MB.

@@ -3,15 +3,18 @@
 //
 // Tiles are fetched rather than set as an image address, because an image that fails doesn't say why, and
 // why matters: an expired token means the map should be read again, and anything else is shown beside the
-// layer in the drawer. A layer that fails never stops the rest of the map from drawing.
+// layer in the Layers tab. A layer that fails never stops the rest of the map from drawing.
+//
+// Data layers lie in the same order as the imagery and are drawn by mapDataLayers.ts.
 //
 // Reading a map again brings new tokens. The one in use is kept until it expires, so a live map doesn't load
 // every picture again each time someone changes it.
 
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { mapLayerTileTemplate, mapLayerTileToken } from '../../lib/mapLayers';
-import type { ShownLayer } from '../../lib/mapLayerPreferences';
+import type { ShownLayer, ShownRasterLayer } from '../../lib/mapLayerPreferences';
 import type { OlImageTile, OlMap, OlTileLayer, OlXyzSource, OpenLayersStatic } from '../../lib/vendor';
+import { createMapDataLayers } from './mapDataLayers';
 
 /** OpenLayers' TileState.ERROR. */
 const TILE_FAILED = 3;
@@ -45,8 +48,10 @@ interface Drawn {
 
 /** Whose imagery is on the map, each named once. It is on the map itself because the licences ask for that. */
 export function layerCredits(layers: readonly ShownLayer[]): string {
-    return [...new Set(layers.filter((layer) => layer.shown && layer.tileToken && layer.attribution).map((layer) => layer.attribution))]
-        .join(' · ');
+    const credited = layers.flatMap((layer) => (
+        layer.kind === 'raster' && layer.shown && layer.tileToken && layer.attribution ? [layer.attribution] : []
+    ));
+    return [...new Set(credited)].join(' · ');
 }
 
 export function layerExtent(ol: OpenLayersStatic, layer: ShownLayer): number[] {
@@ -66,6 +71,7 @@ export function createMapImagery(
     { onExpired, onProblem }: { onExpired: () => boolean; onProblem: (layerId: string, message: string) => void },
 ): MapImagery {
     const drawn = new Map<string, Drawn>();
+    const data = createMapDataLayers(ol, olMap, { onExpired, onProblem });
     const timers = new Set<number>();
     let disposed = false;
 
@@ -126,7 +132,7 @@ export function createMapImagery(
         tile.setState(TILE_FAILED);
     };
 
-    const add = (layer: ShownLayer): Drawn => {
+    const add = (layer: ShownRasterLayer): Drawn => {
         const source = new ol.source.XYZ({
             url: apiUrl(mapLayerTileTemplate(layer.tileToken)),
             minZoom: layer.minZoom,
@@ -156,12 +162,15 @@ export function createMapImagery(
 
     return {
         set(layers) {
-            const drawable = layers.filter((layer) => layer.tileToken);
-            const wanted = new Set(drawable.map((layer) => layer.id));
+            // Imagery and data share one order, so each keeps its place in the whole list.
+            const placed = layers.filter((layer) => layer.tileToken).map((layer, index) => ({ layer, zIndex: index + 1 }));
+            data.set(placed.flatMap(({ layer, zIndex }) => (layer.kind === 'vector' ? [{ layer, zIndex }] : [])));
+            const drawable = placed.flatMap(({ layer, zIndex }) => (layer.kind === 'raster' ? [{ layer, zIndex }] : []));
+            const wanted = new Set(drawable.map(({ layer }) => layer.id));
             for (const id of [...drawn.keys()]) {
                 if (!wanted.has(id)) remove(id);
             }
-            drawable.forEach((layer, index) => {
+            drawable.forEach(({ layer, zIndex }) => {
                 const entry = drawn.get(layer.id) ?? add(layer);
                 if (entry.waiting && entry.token !== layer.tileToken) {
                     Object.assign(entry, { token: layer.tileToken, waiting: false, untried: true });
@@ -170,10 +179,11 @@ export function createMapImagery(
                 }
                 entry.layer.setVisible(layer.shown);
                 entry.layer.setOpacity(layer.shownOpacity);
-                entry.layer.setZIndex(index + 1);
+                entry.layer.setZIndex(zIndex);
             });
         },
         retry(layerId) {
+            data.retry(layerId);
             const entry = drawn.get(layerId);
             if (!entry) return;
             onProblem(layerId, '');
@@ -189,6 +199,7 @@ export function createMapImagery(
         },
         dispose() {
             disposed = true;
+            data.dispose();
             timers.forEach((timer) => window.clearTimeout(timer));
             timers.clear();
             drawn.clear();

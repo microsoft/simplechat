@@ -35,11 +35,13 @@ from functions_azure_maps import (
     get_azure_maps_source,
 )
 from functions_azure_maps_lookup_action import AzureMapsLookupFunctions
+from functions_map_data_layers import build_document_layer
 from functions_map_layer_builder import layers_from_references
 from functions_map_layer_tokens import create_layer_tile_token
 from functions_planetary_computer import CatalogError
 from functions_settings import get_settings
 from functions_shared_map_action import SharedMapActionFunctions, invocation_context, shared_map_functions
+from map_layer_contract import LAYER_KIND_NAMES
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
@@ -54,6 +56,7 @@ UNSAFE_URL_CHARACTERS = re.compile(r"[\s\"'<>\\]")
 
 DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
 MAX_INLINE_LAYERS = 8
+DATA_LAYER_PARTS = frozenset({"document_id", "layer", "title", "style", "label_property"})
 
 
 class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctions, BasePlugin):
@@ -193,6 +196,15 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                             "description": (
                                 "JSON array of imagery layers to draw under the features, from the bottom one up. Each is the "
                                 "layer that an imagery action's prepare_map_layer returned, unchanged."
+                            ),
+                            "required": False,
+                        },
+                        {
+                            "name": "data_layers_json",
+                            "type": "str",
+                            "description": (
+                                "JSON array of uploaded map files to draw as they are, each an object with document_id and "
+                                "any of layer, title, label_property and style."
                             ),
                             "required": False,
                         },
@@ -430,7 +442,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                 points.append((float(longitude), float(latitude)))
 
         if not points:
-            # A map with imagery and no features opens on the imagery.
+            # A map with layers and no features of its own opens on the layers.
             for layer in layers:
                 west, south, east, north = layer["bounds"]
                 points.extend([(west, south), (east, north)])
@@ -464,7 +476,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         if raw_zoom in (None, ""):
             zoom = 14 if len(markers) == 1 and not areas and not paths else 10
             if layers and not markers and not areas and not paths:
-                zoom = max(layers[0]["min_zoom"], 8)
+                zoom = max(layers[0].get("min_zoom", 0), 8)
         else:
             zoom = int(self._coerce_float(raw_zoom, "view_json.zoom"))
 
@@ -491,12 +503,20 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             raise ValueError("tileset_id contains unsupported characters.")
         return normalized_tileset_id
 
-    def _imagery_layers(self, layers_json: Any) -> List[Dict[str, Any]]:
-        """The map's imagery, each layer with a token that loads its tiles for the person asking."""
-        if layers_json in (None, "", "[]", []):
-            return []
-        user_id, _conversation_id, _display_name = invocation_context()
-        layers = layers_from_references(user_id, layers_json, get_settings(), maximum=MAX_INLINE_LAYERS)
+    def _map_layers(self, layers_json: Any, data_layers_json: Any) -> List[Dict[str, Any]]:
+        """The map's imagery with its data layers above, each with a token that loads it for the person asking."""
+        settings = get_settings()
+        user_id, conversation_id, _display_name = invocation_context()
+        layers = layers_from_references(user_id, layers_json, settings, maximum=MAX_INLINE_LAYERS)
+        wanted = self._parse_json(data_layers_json, "data_layers_json", list, [])
+        if len(wanted) > MAX_INLINE_LAYERS:
+            raise ValueError(f"A map holds up to {MAX_INLINE_LAYERS} data layers.")
+        for item in wanted:
+            if not isinstance(item, dict) or not item.get("document_id") or set(item) - DATA_LAYER_PARTS:
+                raise ValueError(f"Each of data_layers_json must be an object with document_id and any of {', '.join(sorted(DATA_LAYER_PARTS - {'document_id'}))}.")
+            order = len(layers) + 1
+            layer = build_document_layer(user_id, settings=settings, conversation_id=conversation_id, **item)
+            layers.append({**layer, "id": f"L-{order:04d}", "order": order})
         return [{**layer, "tile_token": create_layer_tile_token(layer, user_id)} for layer in layers]
 
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
@@ -510,7 +530,13 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             "layers_json draws imagery under the features: a JSON array of layers that an imagery action's "
             "prepare_map_layer returned, unchanged, from the bottom one up. An uploaded GeoTIFF is {\"document_id\": "
             "\"...\"}, with optional bands (one band number, or three for red, green and blue), render (natural, grey, "
-            "viridis, magma or terrain) and title."
+            "viridis, magma or terrain) and title. "
+            "data_layers_json draws every feature of uploaded map files, straight from the file, with a legend: a JSON "
+            "array of up to 8 objects with document_id and any of layer (needed only when the file has several), title, "
+            "label_property and style. style is an object with any of color (#rrggbb), fill_opacity, line_width and "
+            "color_by. color_by is a property's name, or an object with property, type (categories or range), categories "
+            "(up to 12 values, or {value, color}), ramp (yellow_red, blue, viridis or purple_green), min, max, unit and "
+            "other_color. Use this instead of copying a file's features into the other lists."
         )
     )
     def create_map_visualization(
@@ -523,6 +549,7 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         view_json: str = "{}",
         tileset_id: str = AZURE_MAPS_DEFAULT_TILESET_ID,
         layers_json: str = "[]",
+        data_layers_json: str = "[]",
     ) -> dict:
         try:
             sign_in = get_azure_maps_sign_in(self.manifest)
@@ -535,9 +562,9 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             markers = [self._normalize_marker(marker, index) for index, marker in enumerate(raw_locations)]
             areas = [self._normalize_area(area, index) for index, area in enumerate(raw_areas)]
             paths = [self._normalize_path(path, index) for index, path in enumerate(raw_paths)]
-            layers = self._imagery_layers(layers_json)
+            layers = self._map_layers(layers_json, data_layers_json)
             if not markers and not areas and not paths and not layers:
-                raise ValueError("Provide at least one marker in locations_json, one path in paths_json, one polygon in areas_json, or one layer in layers_json.")
+                raise ValueError("Provide at least one marker in locations_json, one path in paths_json, one polygon in areas_json, or one layer in layers_json or data_layers_json.")
 
             normalized_title = str(title or "").strip() or "Interactive Map"
             normalized_summary = str(summary or "").strip()
@@ -577,8 +604,10 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
                 feature_counts.append(f"{path_count} path{'s' if path_count != 1 else ''}")
             if area_count:
                 feature_counts.append(f"{area_count} area{'s' if area_count != 1 else ''}")
-            if layers:
-                feature_counts.append(f"{len(layers)} imagery layer{'s' if len(layers) != 1 else ''}")
+            for kind, name in LAYER_KIND_NAMES.items():
+                count = sum(layer["kind"] == kind for layer in layers)
+                if count:
+                    feature_counts.append(f"{count} {name}{'s' if count != 1 else ''}")
             feature_summary = ', '.join(feature_counts) if feature_counts else '0 features'
             summary_text = f"Prepared an interactive Azure Maps view with {feature_summary}."
             ignored_images = sum(

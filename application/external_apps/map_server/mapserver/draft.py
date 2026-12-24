@@ -15,7 +15,7 @@ from . import validation
 from .auth import Actor
 from .errors import conflict, invalid, not_found
 from .history import GONE_FIELD
-from .map_layer_contract import MAX_LAYER_ORDER
+from .map_layer_contract import LAYER_KIND_NAMES, MAX_LAYER_ORDER
 from .settings import Settings
 from .store import MAX_BATCH_OPERATIONS, MapStore
 
@@ -249,10 +249,11 @@ class MapDraft:
 
     async def add_layer(self, content: Dict[str, Any]) -> Dict[str, Any]:
         active = await self.active_layers()
-        if len(active) >= self._settings.max_layers:
+        limit = self._settings.layer_limits[content["kind"]]
+        if sum(layer["kind"] == content["kind"] for layer in active) >= limit:
             raise conflict(
                 "too_many_layers",
-                f"A map holds up to {self._settings.max_layers} imagery layers. Remove one that no longer matters.",
+                f"A map holds up to {limit} {LAYER_KIND_NAMES[content['kind']]}s. Remove one that no longer matters.",
             )
         sequence = int(self.map_doc.get("layer_seq") or 0) + 1
         top = max((layer["order"] for layer in active), default=0)

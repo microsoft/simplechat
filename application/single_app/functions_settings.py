@@ -124,6 +124,10 @@ from functions_rate_limit import (
     build_rate_limit_message,
 )
 from functions_service_health_defaults import get_default_service_health
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    validate_artifact_revision_limit,
+)
 from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from legacy_action_validation import validate_legacy_plugin_settings_update
@@ -1902,18 +1906,12 @@ LARGE_UPLOAD_LIMITS = {
 }
 
 
-def normalize_large_upload_limits(submitted, current):
-    """The large upload numbers to store from a submitted form, each held to its range."""
-    limits = {}
-    for key, (default, least, most) in LARGE_UPLOAD_LIMITS.items():
-        kept = max(least, normalize_upload_limit_mb((current or {}).get(key), default, most))
-        limits[key] = max(least, normalize_upload_limit_mb((submitted or {}).get(key), kept, most))
-    return limits
-
-
 def get_large_upload_settings(settings):
     """The large upload switch and its limits, in the units the code uses."""
-    limits = normalize_large_upload_limits(settings, None)
+    limits = {
+        key: max(least, normalize_upload_limit_mb((settings or {}).get(key), default, most))
+        for key, (default, least, most) in LARGE_UPLOAD_LIMITS.items()
+    }
     return {
         'enabled': bool((settings or {}).get('enable_large_geospatial_uploads', False)),
         'max_file_bytes': limits['max_geospatial_file_size_mb'] * 1024 * 1024,
@@ -1928,18 +1926,14 @@ def get_large_upload_settings(settings):
 MAP_COPY_LIMIT_MB = (10240, 0, 102400)
 
 
-def normalize_map_copy_limit_mb(value, fallback=None):
-    """A saved or submitted map copy limit, held to its range."""
+def get_map_copy_limit_bytes(settings):
+    """The saved limit in bytes, held to its range, or the default when it isn't a number."""
     default, least, most = MAP_COPY_LIMIT_MB
     try:
-        number = int(str(value).strip())
+        number = int(str((settings or {}).get('geotiff_map_copy_max_mb')).strip())
     except (TypeError, ValueError):
-        return default if fallback is None else normalize_map_copy_limit_mb(fallback)
-    return max(least, min(most, number))
-
-
-def get_map_copy_limit_bytes(settings):
-    return normalize_map_copy_limit_mb((settings or {}).get('geotiff_map_copy_max_mb')) * 1024 * 1024
+        number = default
+    return max(least, min(most, number)) * 1024 * 1024
 
 
 def get_max_file_size_mb(settings):
@@ -2011,6 +2005,7 @@ def get_settings(use_cosmos=False, include_source=False):
 
         # Imagery layers on maps (functions_map_layers.py)
         'enable_map_raster_layers': False,
+        'enable_map_data_layers': True,
         'map_layer_tile_limit_per_user': 600,
         'map_layer_tile_limit_window_seconds': 300,
         'geotiff_map_copy_max_mb': MAP_COPY_LIMIT_MB[0],
@@ -2156,6 +2151,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workflow_plan_replay': False,
         # How many workflows created from chat one user may hold.
         'chat_orchestration_max_workflows_per_user': CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
+        # Versions a saved chart or diagram keeps, its original and current one always among them.
+        'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
         # Planner model binding. Unset falls back to the deployment's default chat model,
@@ -3135,6 +3132,11 @@ def update_settings(new_settings, *, expected_etag=None):
                     new_settings['chat_orchestration_max_workflow_handoffs_per_day']
                 )
             ),
+        }
+    if isinstance(new_settings, dict) and 'artifact_revision_limit' in new_settings:
+        new_settings = {
+            **new_settings,
+            'artifact_revision_limit': validate_artifact_revision_limit(new_settings['artifact_revision_limit']),
         }
     if isinstance(new_settings, dict) and 'chat_orchestration_max_workflows_per_user' in new_settings:
         new_settings = {

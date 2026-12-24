@@ -37,7 +37,7 @@ from swagger_wrapper import get_auth_security, swagger_route
 CONVERSATION_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:@-]{1,128}$")
 MAP_REVISED_EVENT = "collaboration.message.map_revised"
 GUIDANCE = (
-    "This map is part of one answer in a chat. It has no phases and no imagery layers, and its basemap is a road map or "
+    "This map is part of one answer in a chat. It has no phases, an imagery layer on it can't be read or changed here, and its basemap is a road map or "
     "satellite imagery. A change is kept as a new version of this answer's map. History in this editor goes back to an earlier one."
 )
 ASSIST_FAILURES = {

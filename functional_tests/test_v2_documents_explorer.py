@@ -60,7 +60,7 @@ SECTIONS_PY = APP_DIR / "functions_workspace_sections.py"
 DOCUMENTS_FUNCTIONS = APP_DIR / "functions_documents.py"
 DOCUMENT_QUERY_FUNCTIONS = APP_DIR / "functions_document_queries.py"
 sys.path.insert(0, str(APP_DIR))
-from functions_document_status import is_document_processing_failure  # noqa: E402
+from functions_document_status import is_document_processing_failure, is_document_waiting_for_input  # noqa: E402
 
 ENDPOINTS_TS = V2_SRC / "lib" / "endpoints.ts"
 EXPLORER_TS = V2_SRC / "lib" / "documentExplorer.ts"
@@ -121,6 +121,7 @@ def _load_module_functions(path, names):
         "timedelta": timedelta,
         "timezone": timezone,
         "is_document_processing_failure": is_document_processing_failure,
+        "is_document_waiting_for_input": is_document_waiting_for_input,
     }
 
     # Constants are executed one at a time and failures are skipped: these modules also

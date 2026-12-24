@@ -219,7 +219,7 @@ def _opacity(value: Any, field: str) -> float:
 
 def _layer_order(value: Any, field: str) -> List[str]:
     if not isinstance(value, list) or not 1 <= len(value) <= MAX_ORDERED_LAYERS:
-        raise _Refused(field, INVALID_VALUE, f"{field} must list every imagery layer, from the bottom one up.")
+        raise _Refused(field, INVALID_VALUE, f"{field} must list every layer, from the bottom one up.")
     order = [_id(LAYER_ID, "L-0001")(item, field) for item in value]
     if len(set(order)) != len(order):
         raise _Refused(field, INVALID_VALUE, f"{field} names a layer twice.")

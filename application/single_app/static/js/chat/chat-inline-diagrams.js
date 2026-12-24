@@ -142,7 +142,7 @@ function buildDiagramPlaceholderHtml(block, index) {
     }
 
     return `
-        <figure class="sc-inline-diagram my-3" data-diagram-source="${escapeHtml(encodeURIComponent(block.source))}" aria-label="${escapeHtml(label)}">
+        <figure class="sc-inline-diagram my-3" data-block-kind="mermaid" data-block-index="${index}" data-source-hash="${escapeHtml(block.sourceHash || '')}" data-diagram-source="${escapeHtml(encodeURIComponent(block.source))}" aria-label="${escapeHtml(label)}">
             <div class="sc-inline-diagram-stage text-muted small">Rendering diagram...</div>
         </figure>
     `;

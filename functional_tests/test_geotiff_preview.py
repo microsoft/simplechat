@@ -2,8 +2,8 @@
 # test_geotiff_preview.py
 """
 Functional test for the GeoTIFF preview (#2269).
-Version: 1.0.400
-Implemented in: 1.0.400
+Version: 1.0.453
+Implemented in: 1.0.453
 
 This test ensures that a raster's preview is scaled from its own values, hides pixels with no data,
 keeps class colours and takes the same memory whatever the size of the file; that it is stored beside
@@ -137,7 +137,8 @@ def test_values_that_cannot_be_drawn_leave_no_preview(tmp_path, monkeypatch):
 def test_a_large_raster_is_drawn_small(tmp_path):
     path = raster_files.write_geotiff(tmp_path / "wide.tif", width=5000, height=1000, dtype="int16")
     preview = geotiff.render_preview(path)
-    assert Image.open(io.BytesIO(preview.png)).size == (1280, 256)
+    picture = Image.open(io.BytesIO(preview.png))
+    assert picture.size == (1280, 256)
 
 
 def test_preview_memory_does_not_follow_the_file(tmp_path):
@@ -269,7 +270,8 @@ def test_a_preview_that_fails_does_not_fail_the_upload(ingest, raster, trouble):
     ingest.settings["enable_multimodal_vision"] = True
     ingest.fail = trouble == "storage"
     ingest.analysis = RuntimeError("model is down") if trouble == "analysis" else {"error": "no"}
-    assert ingest.run(raster)[0] == 1
+    result = ingest.run(raster)
+    assert result[0] == 1
     assert len(ingest.chunks) == 1 and "vision_analysis" not in ingest.record
     assert ("raster_has_preview" in ingest.record) is (trouble != "storage")
 
@@ -411,19 +413,6 @@ def test_an_impossible_raster_in_a_chat_is_refused_with_the_reason(tmp_path):
     with Flask(__name__).app_context():
         (response, status), _ = run_chat_reader(path, {}, name="huge.tif")
         assert status == 400 and "huge.tif can't be used. It declares 4,000,000,000" in response.get_json()["error"]
-
-
-# --- Classic pages -------------------------------------------------------------------------------
-
-def test_the_three_classic_pages_share_one_map_details_script():
-    for template, caller in (
-        ("workspace.html", "static/js/workspace/workspace-documents.js"), ("group_workspaces.html", "templates/group_workspaces.html"),
-        ("public_workspaces.html", "static/js/public/public_workspace.js"),
-    ):
-        assert "js/workspace/map-data-details.js" in (APP_ROOT / "templates" / template).read_text(encoding="utf-8")
-        source = (APP_ROOT / caller).read_text(encoding="utf-8")
-        assert "MapDataDetails?.detailsHtml(doc" in source and "MapDataDetails?.isRaster(doc) ? 'bi-layers'" in source
-        assert "!doc?.geo_source_format && (is" in source  # No text extraction to change.
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ import {
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
 import { buildWorkspaceImagePreviewUrl } from '../../lib/imageReferences';
-import { canDuplicateMap, canViewMap, isArtifactDocument, isLockedTag, isMapDocument } from '../../lib/mapArtifacts';
+import { artifactKind, canDuplicateArtifact, canViewArtifact, isArtifactDocument, isLockedTag } from '../../lib/mapArtifacts';
 import { rasterMapState } from '../../lib/rasterMaps';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
@@ -58,6 +58,7 @@ import {
 } from '../../lib/documentExplorer';
 import { GlassButton } from '../ui/primitives';
 import { errorMessage } from '../workspace/useSectionResource';
+import { CoordinateSystemSection } from './CoordinateSystemSection';
 import {
     ClassificationBadge,
     DocumentIcon,
@@ -84,6 +85,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
         </section>
     );
 }
+
+const SAVED_BLOCK_KIND = 'A change made in any conversation that uses it shows here and in the others.';
+const ARTIFACT_WORDS = {
+    map: { name: 'Map', kind: 'Live map. It changes as the assistant adds to it.' },
+    chart: { name: 'Chart', kind: `Live chart. ${SAVED_BLOCK_KIND}` },
+    diagram: { name: 'Diagram', kind: `Live diagram. ${SAVED_BLOCK_KIND}` },
+} as const;
 
 /** A GeoTIFF's size, resolution, bands and extent, as its header states them. */
 function RasterFields({ document }: { document: WorkspaceDocument }) {
@@ -209,10 +217,11 @@ export interface DocumentPaneActions {
     onSelectTag: (tag: string) => void;
     onRemoveTag: (documents: WorkspaceDocument[], tag: string) => void;
     onReview?: (document: WorkspaceDocument) => void;
-    onViewMap: (document: WorkspaceDocument) => void;
+    onViewArtifact: (document: WorkspaceDocument) => void;
     /** Open a new chat with an uploaded raster attached and a request to show it on a map. */
     onShowOnMap: (document: WorkspaceDocument) => void;
     onDuplicate: (document: WorkspaceDocument) => void;
+    onCoordinateSystemChosen: () => void;
 }
 
 function ActionButtons({
@@ -231,9 +240,9 @@ function ActionButtons({
     selectionReason: (document: WorkspaceDocument) => string | null;
 }) {
     const single = documents.length === 1 ? documents[0] : null;
-    // A map has no file, so the controls that need one aren't shown for it at all.
+    // A map, chart or diagram has no file, so the controls that need one aren't shown for it at all.
     const onlyArtifacts = documents.every(isArtifactDocument);
-    const viewable = single && canViewMap(single);
+    const viewable = single && canViewArtifact(single);
     const showable = useRasterMapState(single)?.showable;
     const review = single && actions.onReview && availability.canReview?.(single) ? (
         <GlassButton variant="subtle" size="sm" onClick={() => actions.onReview?.(single)}>
@@ -272,8 +281,8 @@ function ActionButtons({
         <div className="flex flex-wrap gap-1.5 px-3 py-2.5">
             {review}
             {viewable ? (
-                <GlassButton variant="primary" size="sm" disabled={disabled} onClick={() => actions.onViewMap(single)}>
-                    <MapIcon size={14} />
+                <GlassButton variant="primary" size="sm" disabled={disabled} onClick={() => actions.onViewArtifact(single)}>
+                    <DocumentIcon document={single} size={14} className="!text-current" />
                     View
                 </GlassButton>
             ) : null}
@@ -325,9 +334,9 @@ function ActionButtons({
                 </GlassButton>
             ) : null}
 
-            {single && canDuplicateMap(scope, single) ? (
+            {single && canDuplicateArtifact(scope, single) ? (
                 <GlassButton variant="subtle" size="sm" disabled={disabled} onClick={() => actions.onDuplicate(single)}
-                    title="Copy this map into your own documents, or this group's, to change it">
+                    title="Copy this into your own documents, or this group's, to change it">
                     <Copy size={14} />
                     Duplicate
                 </GlassButton>
@@ -805,7 +814,7 @@ export function DocumentDetailsPane({
     }
 
     const document = documents[0];
-    const isMap = isMapDocument(document);
+    const artifact = artifactKind(document);
     const derivedFrom = String(document.derived_from?.document_id ?? '');
     const available = !documentSelectionReason(document, reader.scope);
     const { primary, secondary } = documentDisplayName(document);
@@ -888,7 +897,7 @@ export function DocumentDetailsPane({
                     )}
                 </Section>
 
-                <Section title={isMap ? 'Map' : 'File'}>
+                <Section title={artifact ? ARTIFACT_WORDS[artifact].name : 'File'}>
                     <dl>
                         {availability.classification && classification ? (
                             <Field label="Classification">
@@ -898,15 +907,15 @@ export function DocumentDetailsPane({
                                 />
                             </Field>
                         ) : null}
-                        {isMap ? (
-                            <Field label="Kind">Live map. It changes as the assistant adds to it.</Field>
+                        {artifact ? (
+                            <Field label="Kind">{ARTIFACT_WORDS[artifact].kind}</Field>
                         ) : <>
                             <Field label="Size">{formatFileSize(document.file_size)}</Field>
                             <Field label="Pages">{document.number_of_pages ?? '—'}</Field>
                             <Field label="Version">{document.version ?? '—'}</Field>
                             <Field label="Chunks">{document.num_chunks ?? '—'}</Field>
                         </>}
-                        <Field label={isMap ? 'Added' : 'Uploaded'}>
+                        <Field label={artifact ? 'Added' : 'Uploaded'}>
                             {formatAbsoluteDate(documentDate(document))}
                         </Field>
                         {currentExtraction ? (
@@ -917,7 +926,16 @@ export function DocumentDetailsPane({
                     </dl>
                 </Section>
 
-                {available && document.geo_source_format ? <MapDataSection document={document} scope={reader.scope} /> : null}
+                {available ? <CoordinateSystemSection
+                    key={`crs:${documentId(document)}:${document.status ?? ''}`}
+                    document={document}
+                    scope={reader.scope}
+                    disabled={interactionDisabled || loading}
+                    onChosen={actions.onCoordinateSystemChosen}
+                /> : null}
+
+                {available && document.geo_source_format && document.geo_crs_state !== 'needed'
+                    ? <MapDataSection document={document} scope={reader.scope} /> : null}
 
                 {available && (authors.length > 0 || keywords.length > 0 || document.publication_date) ? (
                     <Section title="Metadata">
@@ -938,7 +956,7 @@ export function DocumentDetailsPane({
                 ) : null}
 
                 {abstract ? (
-                    <Section title={isMap ? 'What it shows' : 'Abstract'}>
+                    <Section title={artifact ? 'What it shows' : 'Abstract'}>
                         <p className="text-xs leading-relaxed text-text-2">{abstract}</p>
                     </Section>
                 ) : null}
@@ -972,9 +990,9 @@ export function DocumentDetailsPane({
                     ) : null}
                 </Section>
 
-                {isMap ? null : <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />}
+                {artifact ? null : <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />}
 
-                {availability.reprocess && !isMap ? <ReextractSection
+                {availability.reprocess && !artifact ? <ReextractSection
                     documents={[document]}
                     enhancedEnabled={availability.enhancedExtraction}
                     onReextract={actions.onReextract}

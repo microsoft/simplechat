@@ -1,16 +1,19 @@
 // mapLayers.ts
-// Reading imagery layers, and what the layers drawer needs to know about them.
+// Reading map layers, and what the Layers tab needs to know about them.
 //
-// `readRasterLayer` is the browser's copy of the layer contract in map_layer_contract.py, and both are
-// checked against functional_tests/test_support/map_layer_contract_cases.json. A layer names an action, a
-// collection, a scene and a preset, or an uploaded raster and how to draw it. It never holds an address: the only place a tile is asked for is
-// SimpleChat's own tile route, with the token SimpleChat made for this reader. A layer that breaks the
+// `readLayer` is the browser's copy of the layer contract in map_layer_contract.py, and both are checked
+// against functional_tests/test_support/map_layer_contract_cases.json. An imagery layer names an action, a
+// collection, a scene and a preset, or an uploaded GeoTIFF and how to draw it. A data layer names an uploaded
+// file and how to draw its features. Neither ever holds an address: tiles and features are asked for only at
+// SimpleChat's own two routes, with the token SimpleChat made for this reader. A layer that breaks the
 // contract isn't drawn.
 //
 // Nothing here touches the DOM, so it can be tested directly.
 
 /** SimpleChat's one route for imagery tiles. */
 export const MAP_LAYER_TILE_PATH = '/api/map-layers/tile';
+/** SimpleChat's one route for the features of a data layer. */
+export const MAP_LAYER_FEATURES_PATH = '/api/map-layers/features';
 
 /** A map with no background. */
 export const NO_BASEMAP = 'none';
@@ -30,6 +33,8 @@ const LEGEND_CLASSES = [1, 64] as const;
 const LAYER_ID_PATTERN = /^L-[0-9]{4,7}$/;
 const SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const RENDER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/;
+const LAYER_KEY_PATTERN = /^l[0-9]{1,6}$/;
+const COLOR_CATEGORIES = [1, 12] as const;
 const RASTER_RENDERS = ['natural', 'grey', 'viridis', 'magma', 'terrain'];
 const MAX_RASTER_BAND = 1024;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -37,9 +42,13 @@ const TOKEN_PATTERN = /^[A-Za-z0-9_=-]{20,4096}$/;
 const MOMENT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 const DATE_FIELDS = ['acquired_at', 'acquired_from', 'acquired_to'] as const;
-const LAYER_FIELDS = [
+const RASTER_FIELDS = [
     'kind', 'title', 'source', ...DATE_FIELDS, 'bounds', 'min_zoom', 'max_zoom',
     'opacity', 'visible', 'order', 'attribution', 'legend',
+];
+const VECTOR_FIELDS = [
+    'kind', 'title', 'source', 'bounds', 'feature_count', 'vertex_count', 'style', 'label_property',
+    'opacity', 'visible', 'order',
 ];
 
 export interface CatalogSource {
@@ -70,6 +79,8 @@ export interface RampLegend {
     max: number;
     unit: string;
     stops: Array<{ value: number; color: string }>;
+    /** What a feature with no number is drawn in. Imagery has none. */
+    otherColor?: string;
 }
 
 export interface ClassLegend {
@@ -79,31 +90,72 @@ export interface ClassLegend {
 
 export type LayerLegend = RampLegend | ClassLegend;
 
-export interface RasterLayer {
+interface LayerBasics {
     title: string;
+    /** West, south, east, north. */
+    bounds: [number, number, number, number];
+    opacity: number;
+    visible: boolean;
+    /** Highest on top, or null for a layer that has no place yet. */
+    order: number | null;
+}
+
+export interface RasterLayer extends LayerBasics {
+    kind: 'raster';
     source: LayerSource;
     /** One moment as an ISO date in UTC, or empty. */
     acquiredAt: string;
     acquiredFrom: string;
     acquiredTo: string;
-    /** West, south, east, north. */
-    bounds: [number, number, number, number];
     minZoom: number;
     maxZoom: number;
-    opacity: number;
-    visible: boolean;
-    /** Highest on top, or null for a layer that has no place yet. */
-    order: number | null;
     attribution: string;
     legend: LayerLegend | null;
 }
 
-/** A layer as a map answers with it: the contract, its id and this reader's tile token. */
-export interface MapLayer extends RasterLayer {
+export type CategoryValue = string | number | boolean;
+
+/** Colors by a property: one for each value, or a ramp over a range of numbers. */
+export type ColorBy =
+    | { type: 'categories'; property: string; categories: Array<{ value: CategoryValue; color: string }>; otherColor: string }
+    | {
+        type: 'range'; property: string; min: number; max: number; unit: string;
+        stops: Array<{ value: number; color: string }>; otherColor: string;
+    };
+
+export interface VectorStyle {
+    color: string;
+    fillOpacity: number;
+    lineWidth: number;
+    colorBy: ColorBy | null;
+}
+
+/** A data layer: the features of an uploaded map file, drawn as they are in the file. */
+export interface VectorLayer extends LayerBasics {
+    kind: 'vector';
+    source: {
+        type: 'uploaded_vector';
+        documentId: string;
+        documentScope: 'personal' | 'group' | 'public';
+        layerKey: string;
+    };
+    featureCount: number;
+    vertexCount: number;
+    style: VectorStyle;
+    /** The property that names each feature, or empty. */
+    labelProperty: string;
+}
+
+interface LayerOnMap {
     id: string;
-    /** Empty while imagery layers are turned off. */
+    /** Lets this reader load the layer's tiles or features. Empty while that kind of layer is turned off. */
     tileToken: string;
 }
+
+/** A layer as a map answers with it: the contract, its id and this reader's token. */
+export type RasterMapLayer = RasterLayer & LayerOnMap;
+export type VectorMapLayer = VectorLayer & LayerOnMap;
+export type MapLayer = RasterMapLayer | VectorMapLayer;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -145,6 +197,27 @@ function matching(value: unknown, pattern: RegExp): string {
     return typeof value === 'string' && pattern.test(value) ? value : refuse();
 }
 
+function color(value: unknown): string {
+    return matching(value, COLOR_PATTERN).toLowerCase();
+}
+
+/** A property's name exactly as the file has it, so it isn't tidied the way a title is. */
+function propertyName(value: unknown): string {
+    return typeof value === 'string' && value.trim() && [...value].length <= 128 ? value : refuse();
+}
+
+function choice<T extends string>(value: unknown, choices: readonly T[]): T {
+    return choices.find((item) => item === value) ?? refuse();
+}
+
+function flag(value: unknown): boolean {
+    return typeof value === 'boolean' ? value : refuse();
+}
+
+function place(value: unknown): number | null {
+    return (value ?? null) === null ? null : integer(value, 0, MAX_ORDER);
+}
+
 function entries(value: unknown, [minimum, maximum]: readonly [number, number]): unknown[] {
     return Array.isArray(value) && value.length >= minimum && value.length <= maximum ? value : refuse();
 }
@@ -162,14 +235,13 @@ function moment(value: unknown): string {
 
 function readUploadedRaster(raw: UnknownRecord): UploadedRasterSource {
     const source = object(raw, ['type', 'document_id', 'document_scope', 'render', 'bands']);
-    const { document_scope: documentScope, render, bands } = source;
-    if (documentScope !== 'personal' && documentScope !== 'group' && documentScope !== 'public') refuse();
-    if (typeof render !== 'string' || !RASTER_RENDERS.includes(render)) refuse();
+    const render = choice(source.render, RASTER_RENDERS);
+    const { bands } = source;
     if (!Array.isArray(bands) || !(bands.length === 1 || (bands.length === 3 && render === 'natural'))) refuse();
     return {
         type: 'uploaded_raster',
         documentId: matching(source.document_id, SOURCE_ID_PATTERN),
-        documentScope,
+        documentScope: choice(source.document_scope, ['personal', 'group', 'public']),
         render,
         bands: bands.map((band) => integer(band, 1, MAX_RASTER_BAND)),
     };
@@ -203,10 +275,23 @@ function readSource(raw: unknown): LayerSource {
     };
 }
 
-function readBounds(raw: unknown): RasterLayer['bounds'] {
+/** How many catalog scenes make up a layer. An uploaded raster is one picture. */
+function sceneCount(source: LayerSource): number {
+    return source.type === 'uploaded_raster' ? 1 : source.items.length;
+}
+
+function readBounds(raw: unknown): LayerBasics['bounds'] {
     const [west, south, east, north] = entries(raw, [4, 4])
         .map((value, index) => number(value, index % 2 ? -90 : -180, index % 2 ? 90 : 180));
     return west < east && south < north ? [west, south, east, north] : refuse();
+}
+
+function readStops(raw: unknown, min: number, max: number): RampLegend['stops'] {
+    const stops = entries(raw, LEGEND_STOPS).map((entry) => {
+        const stop = object(entry, ['value', 'color']);
+        return { value: number(stop.value, min, max), color: color(stop.color) };
+    });
+    return min >= max || stops.some((stop, index) => index > 0 && stops[index - 1].value >= stop.value) ? refuse() : stops;
 }
 
 function readLegend(raw: unknown): LayerLegend | null {
@@ -217,12 +302,7 @@ function readLegend(raw: unknown): LayerLegend | null {
         const legend = object(raw, ['type', 'min', 'max', 'stops'], ['unit']);
         const min = number(legend.min);
         const max = number(legend.max);
-        const stops = entries(legend.stops, LEGEND_STOPS).map((entry) => {
-            const stop = object(entry, ['value', 'color']);
-            return { value: number(stop.value, min, max), color: matching(stop.color, COLOR_PATTERN).toLowerCase() };
-        });
-        if (min >= max || stops.some((stop, index) => index > 0 && stops[index - 1].value >= stop.value)) refuse();
-        return { type: 'ramp', min, max, unit: text(legend.unit ?? '', 40, false), stops };
+        return { type: 'ramp', min, max, unit: text(legend.unit ?? '', 40, false), stops: readStops(legend.stops, min, max) };
     }
     if (isRecord(raw) && raw.type === 'classes') {
         const legend = object(raw, ['type', 'classes']);
@@ -233,7 +313,7 @@ function readLegend(raw: unknown): LayerLegend | null {
                 return {
                     value: number(item.value),
                     name: text(item.name, 80),
-                    color: matching(item.color, COLOR_PATTERN).toLowerCase(),
+                    color: color(item.color),
                 };
             }),
         };
@@ -241,22 +321,83 @@ function readLegend(raw: unknown): LayerLegend | null {
     return refuse();
 }
 
-function readContract(raw: unknown): RasterLayer {
-    const layer = object(raw, ['title', 'source', 'bounds'], LAYER_FIELDS);
+function readCategory(value: unknown): CategoryValue {
+    if (typeof value === 'string') {
+        return value && [...value].length <= 80 ? value : refuse();
+    }
+    return typeof value === 'boolean' ? value : number(value);
+}
+
+function readColorBy(raw: unknown): ColorBy | null {
+    if (raw === null || raw === undefined) {
+        return null;
+    }
+    if (isRecord(raw) && raw.type === 'categories') {
+        const rule = object(raw, ['type', 'property', 'categories', 'other_color']);
+        const categories = entries(rule.categories, COLOR_CATEGORIES).map((entry) => {
+            const item = object(entry, ['value', 'color']);
+            return { value: readCategory(item.value), color: color(item.color) };
+        });
+        if (new Set(categories.map((item) => item.value)).size !== categories.length) refuse();
+        return { type: 'categories', property: propertyName(rule.property), categories, otherColor: color(rule.other_color) };
+    }
+    if (isRecord(raw) && raw.type === 'range') {
+        const rule = object(raw, ['type', 'property', 'min', 'max', 'stops', 'other_color'], ['unit']);
+        const min = number(rule.min);
+        const max = number(rule.max);
+        return {
+            type: 'range', property: propertyName(rule.property), min, max, unit: text(rule.unit ?? '', 40, false),
+            stops: readStops(rule.stops, min, max), otherColor: color(rule.other_color),
+        };
+    }
+    return refuse();
+}
+
+function readVector(raw: unknown): VectorLayer {
+    const layer = object(raw, ['kind', 'title', 'source', 'bounds', 'feature_count', 'vertex_count', 'style'], VECTOR_FIELDS);
+    const source = object(layer.source, ['type', 'document_id', 'document_scope', 'layer_key']);
+    const style = object(layer.style, ['color'], ['fill_opacity', 'line_width', 'color_by']);
+    return {
+        kind: 'vector',
+        title: text(layer.title, 160),
+        source: {
+            type: choice(source.type, ['uploaded_vector']),
+            documentId: matching(source.document_id, SOURCE_ID_PATTERN),
+            documentScope: choice(source.document_scope, ['personal', 'group', 'public']),
+            layerKey: matching(source.layer_key, LAYER_KEY_PATTERN),
+        },
+        bounds: readBounds(layer.bounds),
+        featureCount: integer(layer.feature_count, 1, 100_000),
+        vertexCount: integer(layer.vertex_count, 1, 5_000_000),
+        style: {
+            color: color(style.color),
+            fillOpacity: number('fill_opacity' in style ? style.fill_opacity : 0.25, 0, 1),
+            lineWidth: number('line_width' in style ? style.line_width : 2, 1, 8),
+            colorBy: readColorBy(style.color_by),
+        },
+        labelProperty: (layer.label_property ?? null) === null ? '' : propertyName(layer.label_property),
+        opacity: number('opacity' in layer ? layer.opacity : 1, 0, 1),
+        visible: flag('visible' in layer ? layer.visible : true),
+        order: place(layer.order),
+    };
+}
+
+function readRaster(raw: unknown): RasterLayer {
+    const layer = object(raw, ['title', 'source', 'bounds'], RASTER_FIELDS);
     if ('kind' in layer && layer.kind !== 'raster') refuse();
     const source = readSource(layer.source);
     const [acquiredAt, acquiredFrom, acquiredTo] = DATE_FIELDS
         .map((name) => ((layer[name] ?? null) === null ? '' : moment(layer[name])));
-    const mosaic = source.type !== 'uploaded_raster' && source.items.length > 1;
+    const mosaic = sceneCount(source) > 1;
     if ((acquiredAt && (mosaic || acquiredFrom || acquiredTo)) || Boolean(acquiredFrom) !== Boolean(acquiredTo)
         || acquiredFrom > acquiredTo) {
         refuse();
     }
     const minZoom = integer('min_zoom' in layer ? layer.min_zoom : 0, 0, MAX_ZOOM);
     const maxZoom = integer('max_zoom' in layer ? layer.max_zoom : MAX_ZOOM, 0, MAX_ZOOM);
-    const visible = 'visible' in layer ? layer.visible : true;
-    if (minZoom > maxZoom || typeof visible !== 'boolean') refuse();
+    if (minZoom > maxZoom) refuse();
     return {
+        kind: 'raster',
         title: text(layer.title, 160),
         source,
         acquiredAt,
@@ -266,17 +407,17 @@ function readContract(raw: unknown): RasterLayer {
         minZoom,
         maxZoom,
         opacity: number('opacity' in layer ? layer.opacity : 1, 0, 1),
-        visible,
-        order: (layer.order ?? null) === null ? null : integer(layer.order, 0, MAX_ORDER),
+        visible: flag('visible' in layer ? layer.visible : true),
+        order: place(layer.order),
         attribution: text('attribution' in layer ? layer.attribution : '', 200, false),
         legend: readLegend(layer.legend),
     };
 }
 
 /** A layer that keeps the contract, or null. A key the contract doesn't know refuses it. */
-export function readRasterLayer(raw: unknown): RasterLayer | null {
+export function readLayer(raw: unknown): RasterLayer | VectorLayer | null {
     try {
-        return readContract(raw);
+        return isRecord(raw) && raw.kind === 'vector' ? readVector(raw) : readRaster(raw);
     } catch (error) {
         if (error instanceof LayerRefused) {
             return null;
@@ -297,7 +438,8 @@ export function readMapLayers(raw: unknown): MapLayer[] {
         if (!isRecord(entry)) {
             return [];
         }
-        const layer = readRasterLayer(Object.fromEntries(Object.entries(entry).filter(([name]) => LAYER_FIELDS.includes(name))));
+        const known = entry.kind === 'vector' ? VECTOR_FIELDS : RASTER_FIELDS;
+        const layer = readLayer(Object.fromEntries(Object.entries(entry).filter(([name]) => known.includes(name))));
         const id = typeof entry.id === 'string' && LAYER_ID_PATTERN.test(entry.id) ? entry.id : `layer-${index + 1}`;
         if (!layer || seen.has(id)) {
             return [];
@@ -313,6 +455,12 @@ export function readMapLayers(raw: unknown): MapLayer[] {
 /** The tile address OpenLayers fills in. The token is the only thing in it that came from a map. */
 export function mapLayerTileTemplate(tileToken: string): string {
     return `${MAP_LAYER_TILE_PATH}?token=${encodeURIComponent(tileToken)}&z={z}&x={x}&y={y}`;
+}
+
+/** Where a data layer's features are asked for, near a box when one is given as west, south, east, north. */
+export function mapLayerFeaturesPath(token: string, box: readonly number[] | null): string {
+    const near = box ? `&bbox=${box.map((side) => side.toFixed(6)).join(',')}` : '';
+    return `${MAP_LAYER_FEATURES_PATH}?token=${encodeURIComponent(token)}${near}`;
 }
 
 /** The token a tile address was made with, to tell an answer to an old one from an answer to this one. */
@@ -341,15 +489,73 @@ export function layerDate(layer: RasterLayer): { at: number; label: string } | n
     return { at: (from + to) / 2, label: first === last ? first : `${first} to ${last}` };
 }
 
+/** What a layer is, in a few words under its title. */
+export function layerFacts(layer: RasterLayer | VectorLayer): string {
+    if (layer.kind === 'vector') {
+        return `${layer.featureCount.toLocaleString()} ${layer.featureCount === 1 ? 'feature' : 'features'}`;
+    }
+    const count = sceneCount(layer.source);
+    const scenes = count > 1 ? ` · ${count} scenes` : '';
+    return `${layerDate(layer)?.label ?? 'No date'}${scenes}`;
+}
+
 /** Whether two layers' colors mean the same, so one legend serves both. Neither having one is not the same legend. */
 export function sameLegend(left: LayerLegend | null, right: LayerLegend | null): boolean {
     return left !== null && right !== null && JSON.stringify(left) === JSON.stringify(right);
 }
 
+/** What a data layer's colors mean, read from the style that draws them. Null when it has one color. */
+export function dataLegend({ colorBy }: VectorStyle): LayerLegend | null {
+    if (!colorBy) {
+        return null;
+    }
+    if (colorBy.type === 'range') {
+        const { min, max, unit, stops, otherColor } = colorBy;
+        return { type: 'ramp', min, max, unit, stops, otherColor };
+    }
+    return {
+        type: 'classes',
+        classes: [
+            ...colorBy.categories.map((item, index) => ({ value: index, name: String(item.value), color: item.color })),
+            { value: colorBy.categories.length, name: 'Other or none', color: colorBy.otherColor },
+        ],
+    };
+}
+
+function mix(from: string, to: string, share: number): string {
+    const part = (hex: string, at: number) => parseInt(hex.slice(at, at + 2), 16);
+    return `#${[1, 3, 5].map((at) => Math.round(part(from, at) + (part(to, at) - part(from, at)) * share)
+        .toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** The color a feature is drawn in. A number past the ends of a range takes the color of that end. */
+export function featureColor(style: VectorStyle, properties: Readonly<Record<string, unknown>>): string {
+    const { colorBy } = style;
+    if (!colorBy) {
+        return style.color;
+    }
+    const value = Object.prototype.hasOwnProperty.call(properties, colorBy.property) ? properties[colorBy.property] : undefined;
+    if (colorBy.type === 'categories') {
+        return colorBy.categories.find((item) => item.value === value)?.color ?? colorBy.otherColor;
+    }
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+        return colorBy.otherColor;
+    }
+    const { stops } = colorBy;
+    const next = stops.findIndex((stop) => stop.value >= value);
+    if (next <= 0) {
+        return next === 0 ? stops[0].color : stops[stops.length - 1].color;
+    }
+    const [low, high] = [stops[next - 1], stops[next]];
+    return mix(low.color, high.color, (value - low.value) / (high.value - low.value));
+}
+
 /** The layers' legends, each once, with the titles of the layers it is for. */
-export function layerLegends(layers: readonly RasterLayer[]): Array<{ legend: LayerLegend; titles: string[] }> {
+export function layerLegends(layers: ReadonlyArray<RasterLayer | VectorLayer>): Array<{ legend: LayerLegend; titles: string[] }> {
     const found: Array<{ legend: LayerLegend; titles: string[] }> = [];
-    for (const { legend, title } of layers) {
+    for (const layer of layers) {
+        const legend = layer.kind === 'vector' ? dataLegend(layer.style) : layer.legend;
+        const title = layer.kind === 'vector' && layer.style.colorBy ? `${layer.title}: ${layer.style.colorBy.property}` : layer.title;
         const known = found.find((entry) => sameLegend(entry.legend, legend));
         if (known) {
             known.titles.push(title);

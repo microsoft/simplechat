@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Layers, MapPin, Pencil, Route, Square } from 'lucide-react';
+import { Download, Layers, MapPin, Pencil, Route, Square } from 'lucide-react';
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { fetchAgentCitation } from '../../lib/endpoints';
 import { resolveImageSource } from '../../lib/images';
@@ -28,10 +28,11 @@ import {
     type MapField,
     type MapImage,
 } from '../../lib/inlineMaps';
+import { inlineMapFileName, inlineMapGeoJson, saveMapFile } from '../../lib/mapDownload';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
-import { layerDate, NO_BASEMAP } from '../../lib/mapLayers';
+import { layerFacts, NO_BASEMAP } from '../../lib/mapLayers';
 import { createMapImagery, layerCredits, layerExtent } from './mapImagery';
-import { MapLayersButton, MapLayersDrawer } from './MapLayersDrawer';
+import { InlineMapLayers, MapLayersButton } from './MapLayersPanel';
 import { useMapLayers } from './useMapLayers';
 import { createPopup, openedImage, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { loadOpenLayers } from '../../lib/vendorAssets';
@@ -221,7 +222,7 @@ function drawMap(
         retryLayer: (layerId) => imagery.retry(layerId),
         zoomToLayer(layer) {
             view.fit(layerExtent(ol, layer), {
-                padding: [20, 20, 20, 20], maxZoom: Math.min(layer.maxZoom, map.view.maxZoom), duration: 300,
+                padding: [20, 20, 20, 20], maxZoom: Math.min(layer.kind === 'raster' ? layer.maxZoom : map.view.maxZoom, map.view.maxZoom), duration: 300,
             });
         },
         dispose() {
@@ -244,7 +245,7 @@ function MapContentsList({ map, onOpenImage }: { map: InlineMap; onOpenImage: Op
         ...map.paths.map((path) => ({ icon: Route, label: path.label, description: path.description, image: null, fields: [] })),
         ...map.areas.map((area) => ({ icon: Square, label: area.label, description: area.description, image: null, fields: [] })),
         ...[...map.layers].reverse().map((layer) => ({
-            icon: Layers, label: layer.title, description: layerDate(layer)?.label ?? '', image: null, fields: [],
+            icon: Layers, label: layer.title, description: layerFacts(layer), image: null, fields: [],
         })),
     ];
 
@@ -289,7 +290,7 @@ function MapContentsList({ map, onOpenImage }: { map: InlineMap; onOpenImage: Op
 
 /**
  * One map, drawn. `onEdit` adds the Edit button. `onReadAgain` reads the map again when its imagery's tokens run
- * out; without it the drawer says to reload the page.
+ * out; without it the layer says to reload the page.
  */
 export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; onEdit?: () => void; onReadAgain?: () => void }) {
     const targetRef = useRef<HTMLDivElement>(null);
@@ -400,27 +401,27 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                         {credits}
                     </p>
                 )}
-                {layersOpen && (
-                    <MapLayersDrawer
-                        id={`${fieldId}-layers`}
-                        basemaps={basemaps}
-                        basemap={imagery.basemap}
-                        onBasemap={imagery.onBasemap}
-                        layers={imagery.shown}
-                        problems={imagery.problems}
-                        zoom={zoom}
-                        onLayer={imagery.onLayer}
-                        onZoomTo={(layer) => drawing.current?.zoomToLayer(layer)}
-                        onRetry={(layer) => drawing.current?.retryLayer(layer.id)}
-                        changed={imagery.changed}
-                        onReset={imagery.reset}
-                        onClose={() => {
-                            setLayersOpen(false);
-                            layersButton.current?.focus();
-                        }}
-                    />
-                )}
             </div>
+            {layersOpen && (
+                <InlineMapLayers
+                    id={`${fieldId}-layers`}
+                    basemaps={basemaps}
+                    basemap={imagery.basemap}
+                    onBasemap={imagery.onBasemap}
+                    layers={imagery.shown}
+                    problems={imagery.problems}
+                    zoom={zoom}
+                    onLayer={imagery.onLayer}
+                    onZoomTo={(layer) => drawing.current?.zoomToLayer(layer)}
+                    onRetry={(layer) => drawing.current?.retryLayer(layer.id)}
+                    changed={imagery.changed}
+                    onReset={imagery.reset}
+                    onClose={() => {
+                        setLayersOpen(false);
+                        layersButton.current?.focus();
+                    }}
+                />
+            )}
             <MapContentsList map={map} onOpenImage={setOpened} />
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-edge px-3 py-1.5 text-[11px] text-text-3">
                 <span>{map.provider}</span>
@@ -435,6 +436,17 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                         <span aria-hidden="true">{'\u00b7'}</span>
                         <span>{map.attribution}</span>
                     </>
+                )}
+                {map.markers.length + map.paths.length + map.areas.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => saveMapFile(
+                            new Blob([inlineMapGeoJson(map)], { type: 'application/geo+json' }), inlineMapFileName(map),
+                        )}
+                        className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+                    >
+                        <Download size={11} aria-hidden="true" /> Download GeoJSON
+                    </button>
                 )}
                 <span className="ml-auto">{ZOOM_HINT}</span>
             </div>

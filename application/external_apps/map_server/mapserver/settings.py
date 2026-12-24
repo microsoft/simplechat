@@ -4,7 +4,9 @@
 import os
 import re
 from dataclasses import dataclass
-from typing import FrozenSet, Mapping, Optional, Tuple
+from typing import Dict, FrozenSet, Mapping, Optional, Tuple
+
+from .map_layer_contract import RASTER_KIND, VECTOR_KIND
 
 DEFAULT_REQUIRED_ROLE = "MapServer.ActOnBehalf"
 DEFAULT_AUTHORITY_HOST = "login.microsoftonline.com"
@@ -71,6 +73,12 @@ class Settings:
     max_features_per_call: int = 40
     max_active_features: int = 10000
     max_layers: int = 8
+    max_vector_layers: int = 8
+
+    @property
+    def layer_limits(self) -> Dict[str, int]:
+        """How many layers of each kind a map holds. A data layer never takes an imagery layer's place."""
+        return {RASTER_KIND: self.max_layers, VECTOR_KIND: self.max_vector_layers}
 
     @property
     def basemaps(self) -> Tuple[str, ...]:
@@ -120,6 +128,7 @@ class Settings:
             )),
             max_active_features=int(_read_number(env, "MAP_SERVER_MAX_ACTIVE_FEATURES", 10000, 1, 100000)),
             max_layers=int(_read_number(env, "MAP_SERVER_MAX_LAYERS", 8, 1, MAX_LAYERS_LIMIT)),
+            max_vector_layers=int(_read_number(env, "MAP_SERVER_MAX_VECTOR_LAYERS", 8, 1, MAX_LAYERS_LIMIT)),
         )
         settings.validate()
         return settings

@@ -2,7 +2,7 @@
 # test_geotiff_support.py
 """
 Functional test for GeoTIFF upload (#2269).
-Version: 1.0.400
+Version: 1.0.453
 Implemented in: 1.0.393
 
 This test ensures that a TIFF is told apart as map data by its bytes and never its name, that its
@@ -369,8 +369,10 @@ def test_every_workspace_route_looks_at_the_bytes(upload_app, rule):
     refused = client.post(path, data={"file": (padded(picture, 2 * MB), "scan.tif")})
     assert refused.status_code == 413
     assert refused.get_json()["error"] == '"scan.tif" is 2 MB. Pictures over 1 MB can\'t be previewed or read by image analysis.'
-    assert client.post(path, data={"file": (padded(raster, 4 * MB), "map.tif")}).status_code == 413
-    assert client.post(path, data={"file": (padded(picture, MB), "scan.tif")}).status_code == 200
+    too_large = client.post(path, data={"file": (padded(raster, 4 * MB), "map.tif")})
+    assert too_large.status_code == 413
+    small_picture = client.post(path, data={"file": (padded(picture, MB), "scan.tif")})
+    assert small_picture.status_code == 200
 
 
 def test_a_chat_reads_every_tiff_as_a_picture(upload_app):

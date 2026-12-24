@@ -1,13 +1,13 @@
 # history.py
 """What it takes to put a map's items back to how they were at an earlier version.
 
-An item is a feature or an imagery layer. Going back is always a new version: something added since is taken off
+An item is a feature or a layer, of imagery or of data. Going back is always a new version: something added since is taken off
 the map, something taken off since comes back, and something changed since gets its earlier content again. The
 versions in between stay as they were, and so does what each of them shows.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 
 from . import validation
 from .map_layer_contract import CHANGEABLE_FIELDS
@@ -71,7 +71,7 @@ def _differs(item: Dict[str, Any], content: Dict[str, Any]) -> bool:
 
 def _content(state: Dict[str, Any], item_type: str) -> Dict[str, Any]:
     if item_type == "layer":
-        return {name: state[name] for name in CHANGEABLE_FIELDS}
+        return {name: state[name] for name in CHANGEABLE_FIELDS[state["kind"]]}
     content = {name: state.get(name) for name in validation.CONTENT_FIELDS}
     # A kept revision leaves the key out, so it is made again from the source.
     content["dup_key"] = validation.duplicate_key(state["kind"], state.get("source"))
@@ -115,7 +115,8 @@ def refusal(item: Dict[str, Any], code: str, message: str) -> Dict[str, Any]:
 
 
 def refuse_what_no_longer_fits(
-    steps: List[Step], features: Sequence[Dict[str, Any]], active_layers: int, *, max_features: int, max_layers: int,
+    steps: List[Step], features: Sequence[Dict[str, Any]], layers: Sequence[Dict[str, Any]], *,
+    max_features: int, layer_limits: Mapping[str, int],
 ) -> Rewind:
     """Leave out the steps that would repeat a source record on the map or go over one of its limits."""
     replaced = {step.item["id"] for step in steps}
@@ -125,22 +126,25 @@ def refuse_what_no_longer_fits(
     }
     room = {
         "feature": max_features - sum(feature["status"] == "active" for feature in features),
-        "layer": max_layers - active_layers,
+        **{
+            kind: limit - sum(layer["status"] == "active" and layer["kind"] == kind for layer in layers)
+            for kind, limit in layer_limits.items()
+        },
     }
     rewind = Rewind([])
     for step in steps:
-        item_type = step.item["type"]
+        counted = "feature" if step.item["type"] == "feature" else step.item["kind"]
         dup_key = (step.content or {}).get("dup_key")
         if dup_key and dup_key in holders:
             rewind.refused.append(refusal(step.item, "already_on_map", "Another feature now has the same source record."))
             continue
-        if step.comes_back and room[item_type] <= 0:
+        if step.comes_back and room[counted] <= 0:
             rewind.refused.append(refusal(step.item, "limit", "The map is full."))
             continue
         if step.content is None:
-            room[item_type] += 1
+            room[counted] += 1
         elif step.comes_back:
-            room[item_type] -= 1
+            room[counted] -= 1
         if dup_key:
             holders.add(dup_key)
         rewind.steps.append(step)

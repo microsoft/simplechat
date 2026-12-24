@@ -31,7 +31,7 @@ from functions_document_queries import (  # noqa: E402
     _document_processing_state, build_document_facets, filter_documents_by_place,
 )
 from functions_document_status import (  # noqa: E402
-    is_document_processing_complete, is_document_processing_failure,
+    is_document_processing_complete, is_document_processing_failure, is_document_waiting_for_input,
 )
 
 
@@ -48,6 +48,7 @@ def test_python_status_contract(case):
     complete = is_document_processing_complete(case["status"])
     assert failure is case["failure"]
     assert complete is case["complete"]
+    assert is_document_waiting_for_input(case["status"]) is case["needs_input"]
 
 
 def test_browser_predicates_match_python_contract(tmp_path):
@@ -71,6 +72,9 @@ def test_browser_predicates_match_python_contract(tmp_path):
             assert.equal(react.isDocumentProcessingComplete(value.status), value.complete, JSON.stringify(value));
             assert.equal(classic.isFailure(value.status), value.failure, JSON.stringify(value));
             assert.equal(classic.isComplete(value.status), value.complete, JSON.stringify(value));
+            assert.equal(react.isDocumentWaitingForInput(value.status), value.needs_input, JSON.stringify(value));
+            assert.equal(classic.needsInput(value.status), value.needs_input, JSON.stringify(value));
+            assert.equal(classic.isStopped(value.status), value.failure || value.needs_input, JSON.stringify(value));
         }
     """
     subprocess.run([
@@ -160,3 +164,12 @@ def test_search_readiness_preserves_independent_requirements(changes, expected):
 
 def test_implementation_version():
     assert_app_version_at_least("0.261.354")
+
+
+def test_a_document_waiting_for_a_person_is_listed_with_the_errors():
+    waiting = {"id": "a", "status": "Coordinate system needed", "percentage_complete": 0}
+    assert _document_processing_state(waiting) == "needs_input"
+    facets = build_document_facets([waiting], "owner", owner_field="user_id")
+    assert (facets["processing"], facets["errors"]) == (0, 1)
+    assert filter_documents_by_place([waiting], "errors", "owner", owner_field="user_id") == [waiting]
+    assert filter_documents_by_place([waiting], "processing", "owner", owner_field="user_id") == []

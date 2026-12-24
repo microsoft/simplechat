@@ -193,6 +193,7 @@ def app_modules(*, settings=None, client=None):
         ),
         "functions_group": _stub("functions_group", find_group_by_id=None, get_user_role_in_group=None),
         # A lookup never touches the map's record in Documents.
+        "functions_map_data_layers": _stub("functions_map_data_layers", build_document_layer=None, resolve_layer_changes=None),
         "functions_map_artifacts": _stub(
             "functions_map_artifacts",
             MapAccess=None, attached_maps=None, conversation_map_access=None, list_new_map=None, map_document_id=None,

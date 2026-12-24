@@ -19,7 +19,9 @@ import { M365CitationChips } from './M365CitationChip';
 import { MarkdownOverlay } from './MarkdownOverlay';
 import { useWebCitation, WebProviderBadge } from './WebCitationCards';
 import { isSharedMapId } from '../../lib/sharedMaps';
+import { artifactKind, isBlockDocument } from '../../lib/mapArtifacts';
 import { MapViewDialog } from '../documents/MapViewDialog';
+import { SavedBlockDialog } from './SavedBlockView';
 import { safeWebSourceUrl } from '../../lib/webCitations';
 import { GlassPanel } from '../ui/primitives';
 import type { CitationGroup, ParsedCitation } from '../../lib/citations';
@@ -331,6 +333,7 @@ function CitationTarget({
         type: EnhancedCitationType;
         metadata: EnhancedCitationMetadata;
     } | null>(null);
+    const [citedBlock, setCitedBlock] = useState<string | null>(null);
     const [citedMap, setCitedMap] = useState<{ mapId: string; title: string } | null>(null);
     const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
@@ -357,8 +360,14 @@ function CitationTarget({
                 return;
             }
 
-            // Only an explicit false is a refusal. A map has no file view to refuse.
-            if (metadata?.enhanced_citations === false && metadata.artifact_type !== 'map') {
+            // Only an explicit false is a refusal. A map, chart or diagram has no file view to refuse.
+            if (metadata?.enhanced_citations === false && !artifactKind(metadata)) {
+                setResolving(false);
+                return;
+            }
+
+            if (metadata && isBlockDocument(metadata)) {
+                setCitedBlock(metadata.file_name || group.fileName);
                 setResolving(false);
                 return;
             }
@@ -413,6 +422,10 @@ function CitationTarget({
                 </GlassPanel>
             </div>
         );
+    }
+
+    if (citedBlock) {
+        return <SavedBlockDialog access={{ documentId: citation.documentId }} title={citedBlock} onClose={onClose} />;
     }
 
     if (citedMap) {

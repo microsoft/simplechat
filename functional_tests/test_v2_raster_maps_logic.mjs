@@ -1,6 +1,6 @@
 // test_v2_raster_maps_logic.mjs
-// Version: 1.0.432
-// Implemented in: 1.0.432
+// Version: 1.0.468
+// Implemented in: 1.0.468
 // Executes the real V2 helper that says whether an uploaded GeoTIFF can be shown on a map (#2269): each state has its
 // own words, only a file that can never be drawn loses the action, and the request names the file.
 

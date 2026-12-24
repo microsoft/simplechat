@@ -155,6 +155,7 @@ export interface OlMap {
     addInteraction(interaction: unknown): void;
     addControl(control: unknown): void;
     getSize(): number[] | undefined;
+    getView(): OlView;
     updateSize(): void;
     setTarget(target?: HTMLElement): void;
     dispose(): void;
@@ -162,7 +163,15 @@ export interface OlMap {
 
 export interface OlView {
     getZoom(): number | undefined;
+    /** What the map shows at this size, in map coordinates. Past the edge of the world it goes on counting. */
+    calculateExtent(size?: number[]): number[];
     fit(extent: number[], options?: { padding?: number[]; maxZoom?: number; duration?: number }): void;
+}
+
+export interface OlVectorLayer {
+    setVisible(visible: boolean): void;
+    setOpacity(opacity: number): void;
+    setZIndex(zIndex: number): void;
 }
 
 export interface OlTileLayer {
@@ -208,7 +217,7 @@ export interface OpenLayersStatic {
     View: OlConstructor<OlView>;
     Feature: OlConstructor<OlFeature>;
     Overlay: OlConstructor<OlOverlay>;
-    layer: { Tile: OlConstructor<OlTileLayer>; Vector: OlConstructor };
+    layer: { Tile: OlConstructor<OlTileLayer>; Vector: OlConstructor<OlVectorLayer> };
     source: { XYZ: OlConstructor<OlXyzSource>; Vector: new (options?: OlOptions) => OlVectorSource };
     geom: {
         Point: new (coordinate: OlCoordinate) => unknown;
@@ -216,7 +225,12 @@ export interface OpenLayersStatic {
         Polygon: new (rings: OlCoordinate[][]) => unknown;
     };
     style: { Style: OlConstructor; Circle: OlConstructor; Fill: OlConstructor; Stroke: OlConstructor };
-    proj: { fromLonLat(lonLat: number[]): OlCoordinate };
+    /** Reads GeoJSON geometry of any type into map coordinates. */
+    format: { GeoJSON: new () => { readGeometry(geometry: unknown, options?: OlOptions): unknown } };
+    proj: {
+        fromLonLat(lonLat: number[]): OlCoordinate;
+        transformExtent(extent: number[], from: string, to: string): number[];
+    };
     extent: { isEmpty(extent: number[]): boolean };
     /** The full build exposes each `defaults` module as a namespace holding the function. */
     interaction: {

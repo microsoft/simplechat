@@ -97,10 +97,10 @@ check('a change result is read from an object or from JSON text', () => {
 
 check('imagery and background changes are read, and say what they did', () => {
     const read = (action, extra) => readSharedMapChange(citation(changeResult(extra, { action, added: 0, updated: 0 })));
-    assert.equal(describeSharedMapChange(read('add_layer', { layer_changes: { added: 1 } })), 'Added an imagery layer');
-    assert.equal(describeSharedMapChange(read('add_layer', {})), 'That imagery was already on the map');
-    assert.equal(describeSharedMapChange(read('update_layer', { layer_changes: { updated: 1 } })), 'Changed an imagery layer');
-    assert.equal(describeSharedMapChange(read('remove_layer', { layer_changes: { removed: 1 } })), 'Removed an imagery layer');
+    assert.equal(describeSharedMapChange(read('add_layer', { layer_changes: { added: 1 } })), 'Added a layer');
+    assert.equal(describeSharedMapChange(read('add_layer', {})), 'That layer was already on the map');
+    assert.equal(describeSharedMapChange(read('update_layer', { layer_changes: { updated: 1 } })), 'Changed a layer');
+    assert.equal(describeSharedMapChange(read('remove_layer', { layer_changes: { removed: 1 } })), 'Removed a layer');
     assert.equal(describeSharedMapChange(read('update_map', { basemap: 'microsoft.imagery' })), 'Set the background to Satellite');
     assert.equal(describeSharedMapChange(read('update_map', {})), 'No change to the background');
 });

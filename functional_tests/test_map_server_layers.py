@@ -26,7 +26,7 @@ from test_support.map_server_harness import actor_headers, create_map, make_clie
 
 from mapserver.auth import Actor
 from mapserver.engine import MapEngine
-from mapserver.map_layer_contract import LAYER_FIELDS
+from mapserver.map_layer_contract import RASTER_FIELDS
 from mapserver.models import AddLayerRequest, CreateMapRequest
 from mapserver.settings import Settings, SettingsError
 from mapserver.store import InMemoryMapStore
@@ -112,7 +112,7 @@ def test_a_snapshot_layer_is_the_contract_and_nothing_a_browser_should_not_have(
         assert add(client, map_id, scene("S-1")).status_code == 201
         view = snapshot(client, map_id)
         layer = view["layers"][0]
-        assert set(layer) == {"id", "created_version", "updated_version", "added_by", *LAYER_FIELDS} - {"acquired_from", "acquired_to"}
+        assert set(layer) == {"id", "created_version", "updated_version", "added_by", *RASTER_FIELDS} - {"acquired_from", "acquired_to"}
         assert {name: layer[name] for name in LAYER} == {**LAYER, "source": {**LAYER["source"], "item": "S-1"}}
         assert (layer["created_version"], layer["updated_version"], layer["added_by"]) == (2, 2, "Test user")
         assert view["summary"] == "No features yet in 1 phase, with 1 imagery layer."
@@ -245,7 +245,7 @@ def test_only_offered_basemaps_are_fetched():
 def test_settings_list_the_basemaps_and_limit_the_layers():
     local = {"MAP_SERVER_STORE": "memory", "MAP_SERVER_LOCAL_DEV_KEY": "k" * 32}
     assert Settings.from_env(local).basemaps == ("microsoft.base.road", "microsoft.imagery")
-    assert Settings.from_env(local).max_layers == 8
+    assert Settings.from_env(local).max_layers == Settings.from_env(local).max_vector_layers == 8
     chosen = Settings.from_env({
         **local, "MAP_SERVER_DEFAULT_BASEMAP": "microsoft.base.darkgrey",
         "MAP_SERVER_ALLOWED_BASEMAPS": "microsoft.imagery, none", "MAP_SERVER_MAX_LAYERS": "3",

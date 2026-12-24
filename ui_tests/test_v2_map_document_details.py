@@ -1,7 +1,7 @@
 # test_v2_map_document_details.py
 """
 Production-SPA coverage for the Map data section of the V2 document details pane.
-Version: 1.0.432
+Version: 1.0.468
 Implemented in: 1.0.366
 
 The section shows a map file's source format, coordinate system, conversion and layers, and a

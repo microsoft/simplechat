@@ -27,6 +27,7 @@ from azure.core.exceptions import ResourceNotFoundError
 
 from config import CLIENTS
 from content_screening.access import assert_blob_available
+from functions_coordinate_systems import CRS_NEEDED
 from functions_document_locations import get_document_blob_storage_info
 from functions_geospatial_operations import (
     GeospatialInputError,
@@ -107,6 +108,11 @@ def _unavailable(reason):
 
 def open_feature_store(document_id, user_id, *, conversation_id=None):
     """The features of a document this person can read, as ``(store, file name)``."""
+    return open_feature_context(document_id, user_id, conversation_id=conversation_id)[:2]
+
+
+def open_feature_context(document_id, user_id, *, conversation_id=None):
+    """The same, with the kind of workspace that holds the document: ``(store, file name, scope)``."""
     checked = str(document_id or "").strip()
     if not checked:
         raise GeospatialInputError("Give the document_id of an uploaded map file.")
@@ -120,11 +126,26 @@ def open_feature_store(document_id, user_id, *, conversation_id=None):
         raise _unavailable(
             "This file was attached to the chat and not kept, so its features can't be read. Upload it to a workspace."
         )
+    return (*open_document_store(document, user_id), context["scope"])
+
+
+def open_document_store(document, user_id, *, resolver=None):
+    """The features of a document that was just read, as ``(store, file name)``.
+
+    The caller has already checked that this person may see the features. ``resolver`` is given when that came
+    from something other than access to the file, such as a map it is drawn on: content screening then judges
+    this record and doesn't look for the person's own access to the file.
+    """
     file_name = str(document.get("file_name") or "")
     if is_artifact_document(document):
         raise _unavailable(
             f"{document.get('title') or 'This'} is something a conversation made, such as a shared map, and not an uploaded "
             "map file, so it has no file to read."
+        )
+    if document.get("geo_crs_state") == CRS_NEEDED:
+        raise _unavailable(
+            f"{file_name} names no coordinate system, so where its features are is not known. Someone who manages the "
+            "document must choose one in the workspace first."
         )
     if not document.get("geo_source_format"):
         raise _unavailable(f"{file_name or 'This document'} is not a map file.")
@@ -142,7 +163,7 @@ def open_feature_store(document_id, user_id, *, conversation_id=None):
     container, original_path = get_document_blob_storage_info(
         document, prefer_archived=document.get("is_current_version") is False,
     )
-    assert_blob_available(container, original_path, user_id)
+    assert_blob_available(container, original_path, user_id, document_resolver=resolver)
 
     client = CLIENTS.get("storage_account_office_docs_client")
     if client is None:

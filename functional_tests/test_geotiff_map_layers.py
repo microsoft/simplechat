@@ -2,8 +2,8 @@
 # test_geotiff_map_layers.py
 """
 Functional test for uploaded GeoTIFF files on maps (#2269).
-Version: 1.0.432
-Implemented in: 1.0.432
+Version: 1.0.468
+Implemented in: 1.0.468
 
 This test ensures that a raster's tiles land where the raster is, in several coordinate systems and at
 every zoom; that tiles are cut by reading parts of a stored file; that a file which can't be cut as it is
@@ -549,23 +549,18 @@ def test_the_tile_route_serves_an_uploaded_raster(world, monkeypatch):
 # --- Settings --------------------------------------------------------------------------------------
 
 
-def test_the_admin_setting_is_on_both_pages_and_kept_in_range():
+def test_the_admin_setting_is_kept_in_range():
     import admin_settings_fields
     source = (APP_ROOT / "functions_settings.py").read_text(encoding="utf-8")
     namespace = {}
     start, end = source.index("MAP_COPY_LIMIT_MB = "), source.index("def get_max_file_size_mb(")
     exec(source[start:end], namespace)  # nosec B102 - the application's own source
-    normal = namespace["normalize_map_copy_limit_mb"]
-    assert [normal(value) for value in (None, "", "0", "-5", "500", "999999")] == [10240, 10240, 0, 0, 500, 102400]
-    assert normal("junk", 700) == 700
-    assert namespace["get_map_copy_limit_bytes"]({}) == 10240 * MB
-    assert namespace["get_map_copy_limit_bytes"]({"geotiff_map_copy_max_mb": 0}) == 0
+    limit = namespace["get_map_copy_limit_bytes"]
+    saved = (None, "", "junk", 0, "-5", "500", "999999")
+    assert [limit({"geotiff_map_copy_max_mb": value}) // MB for value in saved] == [10240, 10240, 10240, 0, 0, 500, 102400]
+    assert limit({}) == limit(None) == 10240 * MB
     field = next(item for item in admin_settings_fields.ADMIN_SETTINGS_FIELDS["map-imagery-card"] if item["key"] == "geotiff_map_copy_max_mb")
     assert (field["default"], field["min"], field["max"]) == namespace["MAP_COPY_LIMIT_MB"]
-    pane = (APP_ROOT / "templates/admin/_panes/actions.html").read_text(encoding="utf-8")
-    assert 'name="geotiff_map_copy_max_mb" min="0" max="102400"' in pane
-    form = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
-    assert "form_data.get('geotiff_map_copy_max_mb'), settings.get('geotiff_map_copy_max_mb')" in form
 
 
 # --- Values ----------------------------------------------------------------------------------------

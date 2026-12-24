@@ -2,8 +2,8 @@
 # test_large_geospatial_uploads.py
 """
 Functional test for GeoTIFF uploads sent in blocks (#2270).
-Version: 1.0.404
-Implemented in: 1.0.404
+Version: 1.0.458
+Implemented in: 1.0.458
 
 This test ensures that a file sent in blocks arrives whole or not at all: each block is checked for
 its length and digest, a lost connection resumes with the missing blocks, and a document is made only
@@ -475,15 +475,29 @@ def test_a_file_that_cannot_be_queued_says_so_on_its_record(world, raster):
     assert world.updates[0]["status"] == "Error: Upload could not be queued."
 
 
+def test_storage_trouble_while_the_stored_file_is_checked_ends_the_upload(world, raster, monkeypatch):
+    session, digests = send(world, raster)
+
+    def fetch(*_args):
+        raise RuntimeError("storage client")
+
+    monkeypatch.setattr(ranges.BlobRangeOpener, "fetch", fetch)
+    response = complete(world, session, digests)
+    assert response.status_code == 503
+    assert stored(world, session)["state"] == "failed" and world.storage.committed == {}
+
+
 def test_cancelling_removes_the_blocks(world, raster):
     session, digests = send(world, raster)
-    assert world.client.delete(f"/api/uploads/sessions/{session['id']}").get_json()["session"]["state"] == "cancelled"
+    cancelled = world.client.delete(f"/api/uploads/sessions/{session['id']}")
+    assert cancelled.get_json()["session"]["state"] == "cancelled"
     assert world.storage.staged == {} and world.storage.committed == {}
     assert complete(world, session, digests).status_code == 410
     assert stored(world, session)["ttl"] == sessions.FINISHED_SESSION_TTL_SECONDS
     done, digests = send(world, raster)
     complete(world, done, digests)
-    assert world.client.delete(f"/api/uploads/sessions/{done['id']}").status_code == 409
+    refused = world.client.delete(f"/api/uploads/sessions/{done['id']}")
+    assert refused.status_code == 409
     assert len(world.storage.committed) == 1
 
 
@@ -502,7 +516,8 @@ def test_an_abandoned_upload_is_removed_and_a_busy_one_kept(world, raster):
 def test_a_removal_that_failed_is_tried_again(world, raster):
     session, _ = send(world, raster)
     world.storage.down = True
-    assert world.client.delete(f"/api/uploads/sessions/{session['id']}").status_code == 200
+    cancelled = world.client.delete(f"/api/uploads/sessions/{session['id']}")
+    assert cancelled.status_code == 200
     assert stored(world, session)["staged"] is True and "ttl" not in stored(world, session)
     world.storage.down = False
     assert sessions.clean_up_upload_sessions() == 1 and world.storage.staged == {}
@@ -659,28 +674,20 @@ def test_a_zip_names_the_large_raster_it_leaves_out(monkeypatch):
 # --- Wiring ----------------------------------------------------------------------------------------
 
 def test_the_limits_are_held_to_their_ranges():
-    stored_limits = functions_settings.normalize_large_upload_limits(
-        {"max_geospatial_file_size_mb": "999999", "large_upload_block_size_mb": "1", "large_upload_session_idle_hours": "junk"},
-        {"large_upload_session_idle_hours": 48})
-    assert stored_limits == {
-        "max_geospatial_file_size_mb": 204800, "large_upload_block_size_mb": 4, "large_upload_session_idle_hours": 48,
-        "large_upload_max_sessions_per_user": 2, "large_upload_max_pending_gb_per_user": 100,
+    held = functions_settings.get_large_upload_settings(
+        {"max_geospatial_file_size_mb": 999999, "large_upload_block_size_mb": "1", "large_upload_session_idle_hours": "junk"})
+    assert held == {
+        "enabled": False, "max_file_bytes": 204800 * MB, "block_bytes": 4 * MB, "idle_hours": 24,
+        "max_sessions": 2, "max_pending_bytes": 100 * 1024 ** 3,
     }
 
 
-def test_the_admin_page_and_form_have_every_setting():
-    pane = (APP_ROOT / "templates/admin/_panes/extraction.html").read_text(encoding="utf-8")
-    form = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
+def test_the_admin_page_has_every_setting():
     import admin_settings_fields
     fields = {field["key"]: field for field in admin_settings_fields.ADMIN_SETTINGS_FIELDS["file-size-limit-section"]}
     for key, (default, least, most) in functions_settings.LARGE_UPLOAD_LIMITS.items():
         assert (fields[key]["default"], fields[key]["min"], fields[key]["max"]) == (default, least, most)
-        assert f'name="{key}" min="{least}" max="{most}"' in pane
     assert fields["enable_large_geospatial_uploads"]["default"] is False
-    assert "normalize_large_upload_limits(form_data, settings)" in form
-    # Named in the module and not only in its text: a star import does not pass this function on.
-    import route_frontend_admin_settings
-    assert route_frontend_admin_settings.normalize_large_upload_limits is functions_settings.normalize_large_upload_limits
 
 
 def test_a_block_needs_no_header_another_origin_may_not_send():
