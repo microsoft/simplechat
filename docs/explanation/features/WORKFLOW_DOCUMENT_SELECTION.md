@@ -45,7 +45,7 @@ Workspace and time boundaries are outside the Boolean tree. Filename
 conditions support equality, prefix, substring, and regex. Tags support any, all
 or none of the selected values (`has_any`, `has_all`, `has_none`), and
 `{"field": "tags", "operator": "is_empty"}` selects documents that have no tags.
-It takes no `value`. A document that was never tagged matches both `has_none` and
+It takes no `value`. `has_none` and `is_empty` are available from **1.0.483**. A document that was never tagged matches both `has_none` and
 `is_empty`. File types support alternative extensions. Classification,
 authors, and keywords support text conditions. Matching defaults to
 case-insensitive; `match_case` changes that default. Regex inline flags still
@@ -90,8 +90,8 @@ then reads only the documents that are new since its last good run:
 | --- | --- |
 | `{"kind": "rolling", "minutes": N}` | The existing rolling window. It is stored as `recent_window_minutes`, so saved selections don't change. |
 | `{"kind": "since_last_run", "first_run_minutes": N}` | New since the last good run. The first run reads the last `N` minutes: 1,440 by default, 525,600 at most. |
-| `{"kind": "none"}` | Any time. Documents without a readable date are included. |
-| `{"kind": "between", "from": "2026-12-01", "to": "2026-12-24", "timezone": "America/New_York"}` | Between two dates. Both days are included in full, in the given IANA time zone, including days when the clocks change. |
+| `{"kind": "none"}` | From **1.0.483**. Any time. Documents without a readable date are included. |
+| `{"kind": "between", "from": "2026-12-01", "to": "2026-12-24", "timezone": "America/New_York"}` | From **1.0.483**. Between two dates. Both days are included in full, in the given IANA time zone, including days when the clocks change. |
 
 `none` and `between` use the action's normal document limit. When more documents
 match than the action can read, the task is refused rather than given part of
@@ -206,7 +206,9 @@ Both require the existing login, user, workflow enablement, and management
 policies. A group task is restricted to its own group. Responses contain an
 advisory exact count, limit, cutoff, and at most 50 safe document descriptors;
 they expose neither settings nor storage locators. Over-limit responses use
-422 with a lower-bound count and `count_exact: false`; incomplete capture does
+422, and the message says how many documents match, the task's limit and what to
+narrow. Counting past the limit stops after 3 seconds. The message then says "at
+least", and `count_exact` is false. Incomplete capture does
 not claim an exact count.
 
 The request may name a saved workflow with `workflow_id` and `task_id`. The route
@@ -216,7 +218,7 @@ from the task's mark. It never moves the mark. Each returned document also has
 since-last-run window, `window.first_run` says whether the task has a mark yet.
 The times and tags are for the preview only, so runs don't store them.
 
-In the V2 editor, a task whose source is **Documents that match when the task
+From **1.0.483**, in the V2 editor, a task whose source is **Documents that match when the task
 runs** shows a summary card: one sentence that describes the selection, and how
 many documents match now. **Change documents** opens the **Choose documents**
 dialog.

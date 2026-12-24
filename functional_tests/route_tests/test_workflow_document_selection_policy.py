@@ -1,7 +1,7 @@
 # test_workflow_document_selection_policy.py
 """
 Task document preview policy and response tests.
-Version: 0.261.335
+Version: 1.0.483
 Implemented in: 0.261.332
 
 Runs the real route helper and authorized selection service on a closed Flask
@@ -153,13 +153,14 @@ def test_invalid_regex_and_incomplete_catalog_are_not_reported_as_empty(preview_
     assert client.post('/user', json={'user_id': 'another-user', **preview_payload()}).status_code == 400
 
 
-def test_over_limit_preview_reports_a_lower_bound_not_a_partial_match_set(preview_api):
+def test_over_limit_preview_reports_the_count_not_a_partial_match_set(preview_api):
     client, catalog, _ = preview_api
     empty = client.post('/user', json=preview_payload())
     limit = empty.json['limit']
-    for index in range(limit + 1):
+    for index in range(limit + 5):
         catalog.add_document(f'doc-{index}', _ts=int(time.time()))
     response = client.post('/user', json=preview_payload())
     assert response.status_code == 422 and response.json['code'] == 'document_selection_limit_exceeded'
-    assert response.json['count'] == limit + 1 and response.json['count_exact'] is False
+    assert response.json['count'] == limit + 5 and response.json['count_exact'] is True
+    assert f'{limit + 5:,} documents match, and this task can read up to {limit:,}.' in response.json['error']
     assert 'items' not in response.json

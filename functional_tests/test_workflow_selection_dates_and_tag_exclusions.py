@@ -2,8 +2,8 @@
 # test_workflow_selection_dates_and_tag_exclusions.py
 """
 Functional tests for the "any time" and "between dates" windows, and for tag exclusions.
-Version: 1.0.473
-Implemented in: 1.0.473
+Version: 1.0.483
+Implemented in: 1.0.483
 
 This test ensures that a task can choose documents whenever they were added, or between two dates
 in a named time zone, that documents can be left out by tag or chosen because they have none, and

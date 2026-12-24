@@ -899,7 +899,7 @@ All-files mode shows its effective workspace scope. A group/public-only union
 that the older all-files contract cannot express is refused without adding
 My workspace; use documents that match or explicit documents for that combination.
 
-With **Documents that match when the task runs**, the task shows one sentence that
+From **1.0.483**, with **Documents that match when the task runs**, the task shows one sentence that
 describes its documents and how many match now. Choose **Change documents** to open
 **Choose documents**.
 
@@ -935,6 +935,10 @@ metadata do not qualify; modification time is never silently substituted.
 | **Since the last successful run** | Documents that are new since the task last finished well. You choose how far back the first run looks. |
 | **In the last** | A number of minutes, hours, days or weeks, up to 365 days, counted back from when the task runs. |
 | **Between dates** | Two dates you choose. Both days are included, in your time zone. |
+
+If more documents match than the task can read, the dialog says how many match,
+what the limit is and what to narrow. The run is refused until fewer match.
+**Since the last successful run** is the exception.
 
 **Since the last successful run** suits a scheduled review, because each document
 is read once. When there are more new documents than one run can read, the oldest

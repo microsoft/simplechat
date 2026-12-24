@@ -1,10 +1,10 @@
 # test_v2_workflow_document_selection.py
 """
 Real-bundle UI tests for explanatory per-task document filters and advisory preview.
-Version: 1.0.296
+Version: 1.0.483
 Implemented in: 0.261.332
 Updated for the current editor, where a workflow with more than one task is edited in the task builder: 1.0.336
-The selection is a summary card, changed in the Choose documents dialog: 1.0.473
+The selection is a summary card, changed in the Choose documents dialog: 1.0.483
 
 Uses the shared Azure Playwright-compatible closed browser harness. No production
 workflow, document, or model is contacted; saved API payloads are inspected.
@@ -293,6 +293,12 @@ def test_preview_problems_are_shown_and_can_be_tried_again(workflow_ui):
     page.route('**/workflows/document-selection/preview', lambda route: route.fulfill(json=answer([{'file_name': 'Tim.pdf'}])))
     dialog.get_by_role('button', name='Try again', exact=True).click()
     expect(dialog.get_by_text('1 document matches right now', exact=True)).to_be_visible()
+    too_many = '812 documents match, and this task can read up to 50. Choose a time period instead of any time, or add tags or other filters.'
+    page.unroute('**/workflows/document-selection/preview')
+    page.route('**/workflows/document-selection/preview', lambda route: ui._json(route, {
+        'error': too_many, 'code': 'document_selection_limit_exceeded', 'count': 812, 'count_exact': True, 'limit': 50}, 422))
+    dialog.get_by_role('radio', name='Any time', exact=True).check()
+    expect(dialog.get_by_text(too_many, exact=True)).to_be_visible()
     dialog.get_by_role('radio', name='In the last', exact=True).check()
     dialog.get_by_label('Unit of time', exact=True).select_option('days')
     dialog.get_by_label('Amount of time', exact=True).fill('366')

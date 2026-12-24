@@ -23,6 +23,8 @@ MAX_FILTER_CONDITIONS = 32
 MAX_SELECTION_CANDIDATES = 10000
 SELECTION_DEADLINE_SECONDS = 30
 REGEX_TIMEOUT_SECONDS = 0.02
+# Past the limit, matches are only counted for this long, so a refusal can say how many there are.
+OVER_LIMIT_COUNT_SECONDS = 3
 WINDOW_ROLLING = 'rolling'
 WINDOW_SINCE_LAST_RUN = 'since_last_run'
 WINDOW_NONE = 'none'
@@ -115,12 +117,17 @@ class DocumentSelectionError(ValueError):
 
 
 class DocumentSelectionLimitError(DocumentSelectionError):
-    def __init__(self, count, limit):
+    def __init__(self, count, limit, *, count_exact=False, window_kind=None):
+        advice = {
+            WINDOW_NONE: 'Choose a time period instead of any time, or add tags or other filters.',
+            WINDOW_BETWEEN: 'Choose dates that are closer together, or add tags or other filters.',
+            WINDOW_ROLLING: 'Choose a shorter time, or add tags or other filters.',
+        }.get(window_kind, 'Add tags or other filters.')
         super().__init__(
             'document_selection_limit_exceeded',
-            f'This selection has at least {count} matching documents. Narrow it to {limit} or fewer before running.',
+            f"{'' if count_exact else 'At least '}{count:,} documents match, and this task can read up to {limit:,}. {advice}",
         )
-        self.count, self.limit, self.count_exact = count, limit, False
+        self.count, self.limit, self.count_exact = count, limit, count_exact
 
 
 def validate_recent_window(value):
@@ -663,6 +670,13 @@ def resolve_document_selection(
     candidates = 0
     timestamps = {}
     since_last_run = is_since_last_run(matcher.selection)
+    matched_documents = set()
+    over_limit_at = None
+
+    def over_limit(*, count_exact=False):
+        return DocumentSelectionLimitError(
+            len(matched_documents), limit, count_exact=count_exact, window_kind=matcher.window_kind,
+        )
 
     def describe(document, timestamp):
         if details is not None:
@@ -675,18 +689,30 @@ def resolve_document_selection(
     def check_budget():
         if check is not None:
             check()
-        if time.monotonic() - started > SELECTION_DEADLINE_SECONDS:
+        now = time.monotonic()
+        if over_limit_at is not None and now - over_limit_at > OVER_LIMIT_COUNT_SECONDS:
+            raise over_limit()
+        if now - started > SELECTION_DEADLINE_SECONDS:
+            if over_limit_at is not None:
+                raise over_limit()
             raise DocumentSelectionError('document_selection_incomplete', 'Selection took too long. Narrow the window or filters.')
 
     def matches(document, _filters):
-        nonlocal candidates
+        nonlocal candidates, over_limit_at
         candidates += 1
         if candidates > MAX_SELECTION_CANDIDATES:
+            if over_limit_at is not None:
+                raise over_limit()
             raise DocumentSelectionError('document_selection_incomplete', 'Too many candidate documents. Narrow the window or filters.')
         matched = matcher.matches(document) and (
             merge_extensions is None or os.path.splitext(str(document.get('file_name') or ''))[1].lower() in merge_extensions
         )
         if matched:
+            matched_documents.add((document.get('group_id'), document.get('public_workspace_id'), document.get('id')))
+            if len(matched_documents) > limit:
+                # The selection is refused. The rest are counted and not kept.
+                over_limit_at = over_limit_at or time.monotonic()
+                return False
             timestamp = matcher.timestamp(document)
             timestamps[document.get('id')] = timestamp if type(timestamp) in (int, float) else 0
             describe(document, timestamp)
@@ -714,11 +740,20 @@ def resolve_document_selection(
         ))
         if selected is None and (not capture.get('complete') or not capture.get('count_exact')):
             raise DocumentSelectionError('document_selection_incomplete', 'The complete document selection could not be confirmed.')
-    except WorkflowLoopLimitError as exc:
-        error = DocumentSelectionLimitError(exc.count, exc.limit)
+        if over_limit_at is not None:
+            raise over_limit(count_exact=True)
+    except (WorkflowLoopLimitError, DocumentSelectionLimitError) as exc:
+        if exc.count is None or exc.limit is None:
+            raise  # The limit itself could not be read, so there is no count to report.
+        error = exc if isinstance(exc, DocumentSelectionLimitError) else DocumentSelectionLimitError(
+            exc.count, exc.limit, window_kind=matcher.window_kind,
+        )
         log_event('[WORKFLOW_DOCUMENT_SELECTION] Matching limit exceeded', extra={
-            **correlation, 'failure_code': error.code, 'matched_count_lower_bound': error.count, 'limit': error.limit,
+            **correlation, 'failure_code': error.code, 'matched_count': error.count,
+            'count_exact': error.count_exact, 'limit': error.limit,
         })
+        if error is exc:
+            raise
         raise error from exc
     except (DocumentSelectionError, ValueError, PermissionError) as exc:
         log_event('[WORKFLOW_DOCUMENT_SELECTION] Selection refused', extra={
