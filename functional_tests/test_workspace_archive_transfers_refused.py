@@ -114,36 +114,69 @@ def test_a_check_that_fails_refuses_and_a_passed_one_is_not_repeated_at_once(eng
     with pytest.raises(engine.DataManagementGroupBeingArchivedError):
         check()
     engine.groups.error = ConnectionError("AccountKey=secret")
-    with pytest.raises(ConnectionError):
+    with pytest.raises(engine.DataManagementArchivingGroupsUnknownError, match="could not be checked") as refused:
         engine._groups_being_archived_guard({})()
+    assert "secret" not in str(refused.value)
 
 
-def review_restore(engine):
+PARTS = ("include_cosmos", "include_ai_search", "include_source_blobs")
+
+
+def review_restore(engine, *included):
     plan = engine._normalize_data_management_restore_plan({
-        "source_backup_id": "backup-restore-source", "include_cosmos": False, "include_ai_search": False,
-        "include_source_blobs": False,
+        "source_backup_id": "backup-restore-source", **{part: part in included for part in PARTS},
     })
+    assert [part for part in PARTS if plan[part]] == list(included)
     manifest = {"schema_version": 2, "app": "SimpleChat", "failed_resource_names": [], "warnings": [], "artifacts": []}
     review = engine._run_data_management_restore_preflight({}, plan, restore.build_backup_job(), manifest)
-    return review, next(check for check in review["checks"] if check["id"] == "groups_being_archived")
+    return review, next((check for check in review["checks"] if check["id"] == "groups_being_archived"), None)
 
 
-def test_the_review_of_a_restore_says_which_group_stops_it(engine):
-    assert review_restore(engine)[1]["status"] == "pass"
+@pytest.mark.parametrize("part", PARTS)
+def test_the_review_of_a_restore_says_which_group_stops_it(engine, part):
+    assert review_restore(engine, part)[1]["status"] == "pass"
     engine.groups.states = {"g1": "gaps"}
-    review, check = review_restore(engine)
+    review, check = review_restore(engine, part)
     assert review["ready"] is False and check["status"] == "block" and "Group g1" in check["message"]
     engine.groups.error = ConnectionError("AccountKey=secret")
-    review, check = review_restore(engine)
+    review, check = review_restore(engine, part)
     assert review["ready"] is False and check["status"] == "block" and "secret" not in str(review)
+    assert "could not be checked" in check["message"] and check["message"] in review["blockers"]
+
+
+@pytest.mark.parametrize("error", [None, ConnectionError("unreachable")])
+def test_a_restore_that_writes_nothing_is_not_refused(engine, error):
+    engine.groups.states, engine.groups.error = {"g1": "archiving"}, error
+    review, check = review_restore(engine)
+    assert review["ready"] is True and check is None and engine.groups.reads == 0
+
+
+@pytest.mark.parametrize("included", [(), *((part,) for part in PARTS)])
+def test_a_restore_job_that_is_refused_says_why(engine, monkeypatch, included):
+    engine.groups.states = {"g1": "archiving"}
+    plan = {"source_backup_id": "b", "source_backup_manifest_path": "m", **{part: part in included for part in PARTS}}
+    for name, value in {
+        "_normalize_data_management_restore_plan": lambda *args, **kwargs: plan, "_get_restore_backup_job": lambda job_id: {},
+        "initialize_restore_state": lambda *args: {}, "start_restore_attempt": lambda *args: None,
+        "_persist_restore_state": lambda job, state, *args, **kwargs: state,
+        "_get_restore_backup_artifact_context": lambda *args: (None, None),
+        # A backup with failed resources can't be restored, whatever is included.
+        "_read_backup_json_artifact": lambda *args, **kwargs: {"failed_resource_names": ["cosmos:users"]},
+    }.items():
+        monkeypatch.setattr(engine, name, value)
+    with pytest.raises(engine.DataManagementSettingsValidationError) as refused:
+        engine.execute_restore_job({"id": "r"}, {})
+    assert ("Group g1" in str(refused.value)) is bool(included)
 
 
 @pytest.mark.parametrize("policy", ["create_only", "overwrite_existing"])
 @pytest.mark.parametrize("written_before", [0, 2])
-def test_a_restore_writes_nothing_more_once_an_archive_starts(engine, monkeypatch, policy, written_before):
+@pytest.mark.parametrize("check_fails", [False, True])
+def test_a_restore_writes_nothing_more_once_an_archive_starts(engine, monkeypatch, policy, written_before, check_fails):
     def archive_starts(count):
         if count == written_before:
             engine.groups.states = {"g1": "archiving"}
+            engine.groups.error = ConnectionError("unreachable") if check_fails else None
     target = Target(archive_starts)
     archive_starts(0)
     records = [{"id": f"p{number}", "group_id": "g1"} for number in range(4)]
@@ -159,18 +192,22 @@ def test_a_restore_writes_nothing_more_once_an_archive_starts(engine, monkeypatc
     plan = {"include_cosmos": True, "source_backup_id": "b", "restore_policy": policy}
     write = lambda: engine._execute_restore_cosmos_resources({}, {}, {}, plan, None, None)
     # It ends the job, and is not one more warning about a container.
-    with pytest.raises(engine.DataManagementGroupBeingArchivedError):
+    with pytest.raises(engine.DataManagementArchivingGroupsError) as refused:
         write()
+    assert ("could not be checked" in str(refused.value)) is check_fails
     assert target.written == [f"p{number}" for number in range(written_before)]
     # Once the archive is finished or stopped, the same restore runs.
-    engine.groups.states, target.after, target.written = {"g1": "archived"}, lambda count: None, []
+    engine.groups.states, engine.groups.error = {"g1": "archived"}, None
+    target.after, target.written = lambda count: None, []
     result = write()
     assert result[0]["status"] == "completed" and len(target.written) == 4
 
 
 @pytest.mark.parametrize("writer", ["_execute_restore_search_resources", "_execute_restore_source_blob_resources"])
-def test_the_search_index_and_files_are_not_restored_either(engine, monkeypatch, writer):
+@pytest.mark.parametrize("check_fails", [False, True])
+def test_the_search_index_and_files_are_not_restored_either(engine, monkeypatch, writer, check_fails):
     engine.groups.states = {"g1": "archiving"}
+    engine.groups.error = ConnectionError("unreachable") if check_fails else None
     touched = []
 
     class Destination:
@@ -192,7 +229,7 @@ def test_the_search_index_and_files_are_not_restored_either(engine, monkeypatch,
             "name": "group", "index_name": "group", "schema_file": "group.json",
         })
     plan = {"include_ai_search": True, "include_source_blobs": True, "source_backup_id": "b", "restore_policy": "create_only"}
-    with pytest.raises(engine.DataManagementGroupBeingArchivedError):
+    with pytest.raises(engine.DataManagementArchivingGroupsError):
         getattr(engine, writer)({}, {}, {}, plan, None, None)
     assert not [name for name in touched if "upload" in name or "create" in name or "copy" in name]
 

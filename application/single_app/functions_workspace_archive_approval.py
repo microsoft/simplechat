@@ -303,7 +303,7 @@ def settle_open_archives():
         try:
             _settle(group)
         except Exception as error:
-            _log_failure('A group could not be settled after its archive.', group['id'], error)
+            _log_failure('[WORKSPACE_ARCHIVE] A group could not be settled after its archive.', group['id'], error)
 
 
 def after_archive_job(job):
@@ -315,12 +315,12 @@ def after_archive_job(job):
             _notify(job, 'failed')
     except Exception as error:
         # The recovery pass settles the group later.
-        _log_failure('A group could not be settled after its archive.', group_id, error)
+        _log_failure('[WORKSPACE_ARCHIVE] A group could not be settled after its archive.', group_id, error)
 
 
 def _log_failure(message, group_id, error):
     log_event(
-        f'[WORKSPACE_ARCHIVE] {message}', extra={'group_id': group_id, 'error_type': type(error).__name__},
+        message, extra={'group_id': group_id, 'error_type': type(error).__name__},
         level=logging.ERROR, exceptionTraceback=True,
     )
 
@@ -355,7 +355,7 @@ def _notify(job, outcome):
                 metadata={'group_id': plan['group_id'], 'archive_id': job['id'], 'approval_id': plan.get('approval_id')},
             )
         except Exception as error:
-            _log_failure('A notice about an archive could not be sent.', plan['group_id'], error)
+            _log_failure('[WORKSPACE_ARCHIVE] A notice about an archive could not be sent.', plan['group_id'], error)
 
 
 # ---------------------------------------------------------------------------
@@ -489,7 +489,7 @@ def workspace_archive_setting_errors(updates, current_settings):
             enable_cross_partition_query=True,
         ))
     except Exception as error:
-        _log_failure('Unfinished archives could not be read for a settings change.', None, error)
+        _log_failure('[WORKSPACE_ARCHIVE] Unfinished archives could not be read for a settings change.', None, error)
         return {name: 'Unfinished archives could not be checked. Try again.' for name in turned_off}
     if not open_archives:
         return {}

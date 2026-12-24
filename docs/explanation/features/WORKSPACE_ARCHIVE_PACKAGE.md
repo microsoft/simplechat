@@ -50,10 +50,10 @@ Search normally corrects which version of a document is the current one. It does
 
 A Data Management restore or migration is refused while a group it could write to is being archived, until that archive is finished or stopped:
 
-- A restore writes whatever its backup holds, so any group being archived at the destination stops it. The restore review shows this as **Groups being archived**.
+- A restore writes whatever its backup holds, so any group being archived at the destination stops it. The restore review shows this as **Groups being archived**. A restore that includes no Cosmos DB records, search documents or files writes nothing, so it isn't checked.
 - A migration of all groups is stopped by any of them. A migration of selected groups is stopped only by one that was selected.
 - If an archive starts while a restore or migration is running, the job stops within about 10 seconds and can be retried later. If something was written to the group in that time, the package names it as a `changed_while_archiving` gap.
-- If the check can't be made, nothing is written.
+- If the check can't be made, the job stops before it writes anything more, and says that the check failed.
 
 A finished archive doesn't stop a restore or migration.
 
