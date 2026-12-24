@@ -2,7 +2,7 @@
 # test_not_found_result_all_routes.py
 """
 Functional test for a read the service answers "not there", in every route that reads a call.
-Version: 1.0.329
+Version: 1.0.414
 Implemented in: 1.0.316
 
 This test ensures that a plugin states at the source, as a typed result that is not an error,
@@ -224,7 +224,9 @@ def test_a_write_answered_not_found_is_still_a_failed_call(app, monkeypatch, met
 def test_the_agent_step_tells_the_answer_what_the_service_replied(app, monkeypatch):
     budget = agent_calls(app, monkeypatch, [Reply(404), Reply(404)])
     context = SimpleNamespace()
-    observation = app.adapters._agent_calls_observation(context, budget.invocations(), set(), budget.root_id)
+    observation = app.adapters._agent_calls_observation(
+        context, app.adapters._agent_call_records(budget.invocations(), set(), budget.root_id),
+    )
     assert observation == {"code": "action_call_outcomes", "call_count": 2, "calls": [
         {"position": position, "outcome": "not_found", "function": OPERATION, "status_code": 404, "method": "GET",
          "arguments": arguments}
@@ -243,7 +245,9 @@ def test_the_agent_step_tells_the_answer_what_the_service_replied(app, monkeypat
 
 def test_a_failed_agent_call_is_stated_with_its_status_and_a_corrected_one_is_not(app, monkeypatch):
     budget = agent_calls(app, monkeypatch, [Reply(500), Reply(404)])
-    observation = app.adapters._agent_calls_observation(SimpleNamespace(), budget.invocations(), set(), budget.root_id)
+    observation = app.adapters._agent_calls_observation(
+        SimpleNamespace(), app.adapters._agent_call_records(budget.invocations(), set(), budget.root_id),
+    )
     assert [(c["outcome"], c["status_code"]) for c in observation["calls"]] == [("failed", 500), ("not_found", 404)]
     [note] = app.adapters._action_call_notes("Reports reader", observation)
     assert "the call failed (HTTP 500)" in note
@@ -252,7 +256,9 @@ def test_a_failed_agent_call_is_stated_with_its_status_and_a_corrected_one_is_no
     retried = budget.invocations()
     budget_two = agent_calls(app, monkeypatch, [Reply(200, '{"results": []}')])
     invocations = retried + budget_two.invocations()
-    observation = app.adapters._agent_calls_observation(SimpleNamespace(), invocations, set(), None)
+    observation = app.adapters._agent_calls_observation(
+        SimpleNamespace(), app.adapters._agent_call_records(invocations, set(), None),
+    )
     assert observation["calls"][0].get("corrected") is True
     assert app.adapters._action_call_notes("Reports reader", observation) == [
         'Recorded by the server for action "Reports reader": of 2 calls, these returned no data.\n'
@@ -261,7 +267,9 @@ def test_a_failed_agent_call_is_stated_with_its_status_and_a_corrected_one_is_no
 
 def test_an_agent_step_whose_calls_all_answered_has_no_observation(app, monkeypatch):
     budget = agent_calls(app, monkeypatch, [Reply(200, '{"results": [{"count": 3}]}')])
-    assert app.adapters._agent_calls_observation(SimpleNamespace(), budget.invocations(), set(), budget.root_id) is None
+    assert app.adapters._agent_calls_observation(
+        SimpleNamespace(), app.adapters._agent_call_records(budget.invocations(), set(), budget.root_id),
+    ) is None
 
 
 def test_the_saved_agent_step_completes_with_the_note_beside_the_agents_reply(app, monkeypatch):
@@ -320,6 +328,10 @@ def test_the_saved_agent_step_completes_with_the_note_beside_the_agents_reply(ap
     cited = [c for c in result["citations"] if c.get("function_name") == OPERATION]
     assert [(c["success"], c["error_message"]) for c in cited] == [(True, None), (True, None)]
     assert "could not complete" not in json.dumps(result)
+    # What the agent's calls covered, one record of each (from 1.0.414).
+    covered = result["request_coverage"]
+    assert (covered["outcome"], covered["request_count"]) == ("not_found", 2)
+    assert [record["function"] for record in covered["requests"]] == [OPERATION] * 2
     # The executor keeps the observation on the step's record.
     assert result["observation"]["code"] in app.executor._recorded_observation_codes()
 
