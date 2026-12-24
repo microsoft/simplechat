@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.470)**
+
+#### New Features
+
+*   **Workflow Tasks That Read Only What Is New**
+    *   A workflow task's document selection can read only the documents added, or added and updated, since the task's last good run. The first run reads the last day unless the selection says otherwise.
+    *   After a failed or cancelled run, the next run reads the same documents again. A document that is still being processed is picked up once it is ready.
+    *   When there are more new documents than the task's limit, the oldest are read first and the rest wait for the next run. The run's activity says how many were left.
+    *   A run with nothing new can be skipped before it creates a message, calls a model or sends an alert.
+    *   Saved workflows don't change. It is set through the API in this version, and the workflow editor doesn't have a control for it yet.
+    *   (Ref: `functions_workflow_document_selection.py`, `functions_workflow_runner.py`, `functions_workflow_runtime.py`, `functions_document_access_index.py`, `WORKFLOW_DOCUMENT_SELECTION.md`)
+
 ### **(v1.0.467)**
 
 #### New Features

@@ -19,6 +19,7 @@ from functions_workflow_chat_delivery import (
     signal_workflow_chat_delivery,
 )
 from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS, workflow_definition_revision
+from functions_workflow_document_selection import merge_selection_marks
 from functions_workflow_execution_access import _authorize_execution
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_repeat_state import prepare_repeat_grant
@@ -71,6 +72,8 @@ def _snapshot(workflow):
             "id", "user_id", "group_id", "conversation_id", "model_binding_summary",
             "url_access_authorized", "url_access_authorized_by", "url_access_authorized_at",
             "deep_research_authorized", "deep_research_authorized_by", "deep_research_authorized_at",
+            # Where each since-last-run selection starts, fixed when the run is queued.
+            "selection_watermarks",
         ) if field in workflow},
         "definition_revision": workflow_definition_revision(workflow),
     }
@@ -428,6 +431,9 @@ def _project_runtime_run(services, workflow, run_id, control, *, result=None, at
             one_time_status = _one_time_status(current, existing, control["state"], run_id, updated["last_run_at"])
             if one_time_status is not None:
                 updated["one_time_status"] = one_time_status
+            marks = ((result or {}).get("workflow_updates") or {}).get("selection_watermarks")
+            if marks and control["state"] in ("completed", "completed_partial", "skipped"):
+                updated["selection_watermarks"] = merge_selection_marks(current.get("selection_watermarks"), marks)
         else:
             updated.update(status=control["state"], last_run_status=control["state"])
         updated["updated_at"] = _now()

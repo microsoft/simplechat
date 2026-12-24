@@ -278,6 +278,7 @@ from functions_workflow_validation import (
     workflow_output_contract_instruction,
     workflow_run_outcome,
 )
+from functions_workflow_document_selection import collect_selection_marks, selection_marks_to_save
 from functions_workflow_execution import (
     WorkflowWaitEnded,
     assert_workflow_execution_owned,
@@ -8130,7 +8131,9 @@ def _resolve_recent_document_action_targets(workflow, action_config, settings):
 def _resolve_task_document_selection(workflow, action_config, settings):
     # Selection is prepared once per task/visit; saved source proofs are reauthorized on resume.
     # Load the cloud-backed catalog boundary only during task execution.
-    from functions_workflow_document_selection import resolve_document_selection
+    from functions_workflow_document_selection import (
+        is_since_last_run, resolve_document_selection, selection_mark_key,
+    )
     from functions_workflow_loop_inputs import (
         _authorize, _scope, iter_workflow_loop_documents, reauthorize_workflow_loop_document,
     )
@@ -8154,6 +8157,8 @@ def _resolve_task_document_selection(workflow, action_config, settings):
         'action_type': action_config['type'], 'limit': limit,
         **({'merge_kind': action_config.get('merge_kind')} if action_config['type'] == DOCUMENT_ACTION_TYPE_MERGE else {}),
     }
+    if is_since_last_run(action_config['document_selection']):
+        inputs['mark'] = deepcopy((workflow.get('selection_watermarks') or {}).get(selection_mark_key(task.get('id'))))
     if execution is not None:
         selected = execution.run_unit(key, operation, inputs=inputs, replay_safe=True)
     else:
@@ -8174,6 +8179,7 @@ def _resolve_task_document_selection(workflow, action_config, settings):
     resolved['selection_summary'] = {
         'status': 'matched' if entries else 'no_matches', 'count': len(entries),
         'cutoff_ts': selected['cutoff_ts'],
+        **{name: selected[name] for name in ('window', 'mark') if name in selected},
     }
     if not entries and action_config['document_selection']['on_empty'] == 'error':
         raise WorkflowInputError('No recent documents found. Review the task window and filters.')
@@ -8185,9 +8191,97 @@ def _resolve_task_document_selection(workflow, action_config, settings):
     return resolved
 
 
+def _new_document_selection_empty(workflow, settings, run_id):
+    """Whether this run has nothing to do, decided before it writes to a conversation.
+
+    Only tasks set to skip the run are asked, and all of them must be empty. A problem reading a
+    selection isn't an answer: the run goes on, and the task that owns it reports the problem.
+    Returns the marks to move when the run is skipped, or None when it should go ahead.
+    """
+    from functions_workflow_document_selection import (
+        ON_EMPTY_SKIP_RUN, resolve_document_selection, selection_mark_key,
+    )
+
+    def can_skip(action):
+        # Read as saved: a task whose documents arrive during the run can't be validated yet.
+        selection = action.get('document_selection') if isinstance(action, dict) else None
+        return isinstance(selection, dict) and selection.get('on_empty') == ON_EMPTY_SKIP_RUN
+
+    structured = workflow.get('definition_version') == 3
+    actions = []
+    for index, task in enumerate(workflow.get('tasks') or [{}]):
+        # The first task of an older workflow can still use the workflow's own document action.
+        uses_workflow_action = not task or (
+            index == 0 and not structured and not isinstance(task.get('document_action'), dict)
+        )
+        if not can_skip((workflow if uses_workflow_action else task).get('document_action')):
+            continue
+        action = (
+            _resolve_workflow_task_document_action(
+                workflow, task, include_document_action=index == 0 and not structured,
+            ) if task else _get_document_action_config(workflow)
+        )
+        if action.get('target_mode') == DOCUMENT_ACTION_TARGET_MODE_RECENT and can_skip(action):
+            task_id = (task.get('id') or f'task-{index + 1}') if task else None
+            actions.append((selection_mark_key(task_id), action))
+    if not actions:
+        return None
+    # The cloud-backed reader loads only for a workflow that can skip.
+    from functions_workflow_loop_inputs import iter_workflow_loop_documents
+
+    def look():
+        marks = {}
+        for key, action in actions:
+            try:
+                selected = resolve_document_selection(
+                    workflow, action, settings, actor_user_id=str(workflow.get('user_id') or '').strip(),
+                    limit=_get_recent_workflow_document_limit(action.get('type'), settings),
+                    iter_documents=iter_workflow_loop_documents, run_id=run_id, mark_key=key,
+                    check=lambda: _raise_if_workflow_run_cancelled(workflow, run_id),
+                )
+            except (ValueError, PermissionError) as error:
+                log_event('[WORKFLOW_DOCUMENT_SELECTION] The look before the run was not completed', extra={
+                    'failure_code': getattr(error, 'code', type(error).__name__),
+                })
+                return {'marks': None}
+            if selected['count']:
+                return {'marks': None}
+            marks.update(collect_selection_marks({'selection_summary': selected}))
+        return {'marks': marks}
+
+    return workflow_unit(
+        'new_documents', look, inputs={'marks': workflow.get('selection_watermarks') or {}}, replay_safe=True,
+    )['marks']
+
+
+def _note_selection_backlog(thought_tracker, workflow, run_id, summary):
+    """Say on the run's activity what a since-last-run window left for the next run or passed over."""
+    window = summary.get('window') or {}
+    notes = []
+    if window.get('remaining'):
+        count = window['remaining'] if window.get('remaining_exact') else f"at least {window['remaining']}"
+        notes.append(f'New documents left for the next run: {count}.')
+    elif window.get('more'):
+        notes.append('There may be more new documents for the next run.')
+    if window.get('passed_over'):
+        notes.append(f"Documents passed over because their processing didn't finish: {window['passed_over']}.")
+    if not notes:
+        return
+    task_id = (workflow.get('active_task') or {}).get('id') or 'task'
+    _add_workflow_activity_thought(
+        thought_tracker, workflow, run_id, step_type='workflow',
+        content=f"New documents selected: {summary['count']}", detail=' '.join(notes),
+        activity_key=f'selection:{run_id}:{task_id}', kind='workflow_task', title='New documents', status='completed',
+    )
+
+
 def _no_document_selection_result(action):
     return {
-        'reply': 'No recent documents found. No document-processing model was called.',
+        'reply': (
+            'No new documents since the last run. No document-processing model was called.'
+            if (action['selection_summary'].get('window') or {}).get('kind') == 'since_last_run' else
+            'No recent documents found. No document-processing model was called.'
+        ),
         'token_usage': {}, 'model_deployment_name': None, 'provider': None,
         'selection_summary': action['selection_summary'],
         'generated_analysis_artifacts': [], 'generated_tabular_outputs': [],
@@ -8325,6 +8419,8 @@ def _resolve_workflow_runtime_choice(workflow, action, settings, run_id, *, allo
     except WorkflowActionChoiceError as exc:
         log_event('[WORKFLOW_DOCUMENT_ACTION] Runtime choice refused', extra={'failure_code': exc.code, 'input_count': len(entries)})
         raise
+    if action.get('document_selection'):
+        resolved['selection_summary'] = captured['selection_summary']
     log_event('[WORKFLOW_DOCUMENT_ACTION] Runtime choice selected', extra={
         'action_type': summary['action'], 'input_count': len(entries), 'selection_model_call_count': int(model_called),
     })
@@ -12292,6 +12388,10 @@ def _execute_workflow_dispatch(
     choice_summary = None
     if document_action.get('type') == 'choose':
         document_action, choice_summary = _resolve_workflow_runtime_choice(execution_workflow, document_action, settings, run_id)
+        # Only a since-last-run choice reports its selection: its mark must reach the finished run.
+        if (document_action.get('selection_summary') or {}).get('window'):
+            selection_summary = document_action['selection_summary']
+            _note_selection_backlog(thought_tracker, execution_workflow, run_id, selection_summary)
         if (document_action.get('selection_summary') or {}).get('status') == 'no_matches':
             return _no_document_selection_result(document_action)
         if document_action['type'] == DOCUMENT_ACTION_TYPE_ANALYZE and not execution_workflow.get('_analysis_checkpoints'):
@@ -12307,6 +12407,8 @@ def _execute_workflow_dispatch(
         url_access_context = {}
     elif document_action.get('document_selection'):
         document_action = _resolve_task_document_selection(execution_workflow, document_action, settings)
+        if document_action['selection_summary'].get('window'):
+            _note_selection_backlog(thought_tracker, execution_workflow, run_id, document_action['selection_summary'])
         if document_action['selection_summary']['status'] == 'no_matches':
             return _no_document_selection_result(document_action)
         execution_workflow = _apply_runtime_document_action_config(execution_workflow, document_action)
@@ -14194,6 +14296,53 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
         started_at = run_record['started_at']
     _save_workflow_run_record(workflow, run_record)
 
+    def finish_skipped(response_preview, marks=None):
+        """End a run that had nothing to do: no conversation, no model call and no alert."""
+        completed_at = _utc_now_iso()
+        run_record.update({
+            'status': 'skipped',
+            'success': True,
+            'completed_at': completed_at,
+            'response_preview': response_preview,
+            'error': '',
+        })
+        _save_workflow_run_record(workflow, run_record)
+        log_workflow_run(
+            user_id=run_record.get('triggered_by') or user_id,
+            scope_id=group_id or user_id,
+            workflow_id=workflow_id,
+            workflow_name=workflow.get('name', ''),
+            status='skipped',
+            trigger_source=trigger_source,
+            run_id=run_id,
+            conversation_id=run_record.get('conversation_id'),
+            runner_type=workflow.get('runner_type'),
+            workspace_type=workspace_type,
+            group_id=group_id or None,
+            started_at=started_at,
+            completed_at=completed_at,
+        )
+        return {
+            'success': True,
+            'run': run_record,
+            'notification': None,
+            'workflow_updates': {
+                'last_run_started_at': started_at,
+                'last_run_at': completed_at,
+                'last_run_id': run_id,
+                'last_run_status': 'skipped',
+                'last_run_error': '',
+                'last_run_response_preview': response_preview,
+                'last_run_trigger_source': trigger_source,
+                'run_count': int(workflow.get('run_count') or 0) + 1,
+                'conversation_id': run_record.get('conversation_id'),
+                'active_run_id': '',
+                'cancellation_requested_at': None,
+                'cancellation_requested_by': '',
+                **selection_marks_to_save(run_record, marks),
+            },
+        }
+
     # The run's Microsoft 365 steps read a date or time without a UTC offset in the run's time zone
     # and show their times in it, as Orchestrate's steps do with their turn's zone (from 1.0.7;
     # before, a classic run gave them none, so they read the user's dates as UTC days). The zone is
@@ -14229,52 +14378,14 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
 
                 if not file_sync_result.get('should_continue', True):
                     _raise_if_workflow_run_cancelled(workflow, run_id)
-                    completed_at = _utc_now_iso()
-                    response_preview = 'No new or changed files were detected by File Sync.'
-                    run_record.update({
-                        'status': 'skipped',
-                        'success': True,
-                        'completed_at': completed_at,
-                        'response_preview': response_preview,
-                        'error': '',
-                    })
-                    _save_workflow_run_record(workflow, run_record)
-                    log_workflow_run(
-                        user_id=run_record.get('triggered_by') or user_id,
-                        scope_id=group_id or user_id,
-                        workflow_id=workflow_id,
-                        workflow_name=workflow.get('name', ''),
-                        status='skipped',
-                        trigger_source=trigger_source,
-                        run_id=run_id,
-                        conversation_id=run_record.get('conversation_id'),
-                        runner_type=workflow.get('runner_type'),
-                        workspace_type=workspace_type,
-                        group_id=group_id or None,
-                        started_at=started_at,
-                        completed_at=completed_at,
-                    )
-                    return {
-                        'success': True,
-                        'run': run_record,
-                        'notification': None,
-                        'workflow_updates': {
-                            'last_run_started_at': started_at,
-                            'last_run_at': completed_at,
-                            'last_run_id': run_id,
-                            'last_run_status': 'skipped',
-                            'last_run_error': '',
-                            'last_run_response_preview': response_preview,
-                            'last_run_trigger_source': trigger_source,
-                            'run_count': int(workflow.get('run_count') or 0) + 1,
-                            'conversation_id': run_record.get('conversation_id'),
-                            'active_run_id': '',
-                            'cancellation_requested_at': None,
-                            'cancellation_requested_by': '',
-                        },
-                    }
+                    return finish_skipped('No new or changed files were detected by File Sync.')
 
                 execution_workflow = _apply_file_sync_context_to_workflow(workflow, file_sync_result)
+
+            skip_marks = _new_document_selection_empty(execution_workflow, settings, run_id)
+            if skip_marks is not None:
+                _raise_if_workflow_run_cancelled(workflow, run_id)
+                return finish_skipped('No new documents since the last run.', skip_marks)
 
             execution_workflow = _apply_workflow_run_time_context(execution_workflow, started_at)
             # The answer check is given when the run started, however it was started (from 1.0.273).
@@ -14512,6 +14623,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                     'active_run_id': '',
                     'cancellation_requested_at': None,
                     'cancellation_requested_by': '',
+                    **selection_marks_to_save(run_record, collect_selection_marks(execution_result)),
                 },
             }
         except (M365ApprovalRequired, M365SignInRequired):

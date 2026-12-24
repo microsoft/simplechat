@@ -26,7 +26,7 @@ from functions_document_analysis import normalize_document_analysis_targets
 from functions_document_analysis_results import normalize_analysis_options
 from search_scope_utils import normalize_search_id_list
 from functions_workflow_document_selection import (
-    MAX_RECENT_WINDOW_MINUTES, normalize_document_selection, validate_recent_window,
+    MAX_RECENT_WINDOW_MINUTES, WINDOW_ROLLING, normalize_document_selection, selection_window_minutes,
 )
 
 # The names other modules import from here, including those defined in functions_document_action_defaults.
@@ -558,12 +558,16 @@ def normalize_document_action_config(
         if source_action.get('target_mode') != DOCUMENT_ACTION_TARGET_MODE_RECENT or action_type == DOCUMENT_ACTION_TYPE_NONE:
             raise ValueError('Document selection requires the Recent documents target mode.')
         selection = normalize_document_selection(source_action['document_selection'])
-        validate_recent_window(source_action.get('recent_window_minutes'))
+        window_minutes = selection_window_minutes(selection, source_action.get('recent_window_minutes'))
+        if (selection.get('window') or {}).get('kind') == WINDOW_ROLLING:
+            # A rolling window is stored in the one form every reader and editor already knows.
+            del selection['window']
         normalized_action['document_selection'] = selection
         source_action = dict(source_action)
         scopes = selection['scopes']
         kinds = {scope['scope_type'] for scope in scopes}
         source_action.update({
+            'recent_window_minutes': window_minutes,
             'doc_scope': next(iter(kinds)) if len(kinds) == 1 else 'all',
             'active_group_ids': [scope['scope_id'] for scope in scopes if scope['scope_type'] == 'group'],
             'active_public_workspace_id': [scope['scope_id'] for scope in scopes if scope['scope_type'] == 'public'],
