@@ -975,7 +975,33 @@ def test_an_attempt_left_undecided_is_asked_about_again(monkeypatch, still_held)
             conversation_id="conversation", run_id="workflow-run", configuration=deepcopy(CONFIGURATION),
             check_cancelled=lambda: None, runtime=task.runtime, sleep=lambda seconds: order.append("waited"),
         )
-    assert order == ["asked", *["waited"] * still_held, "asked"] and failure.value.code == "provider_timeout"
+    assert order == ["asked", "waited", *["waited"] * still_held, "asked"] and failure.value.code == "provider_timeout"
+
+
+def test_an_attempt_that_stays_undecided_is_asked_about_once_a_look_until_the_wait_ends():
+    """Leaving it for later cannot be saved either, so the follower never says that it was decided."""
+    module = importlib.import_module("functions_workflow_chat_execution")
+    task, order, now = FailingTask([ANSWER_FAILED]), [], [0.0]
+
+    def ask(_record):
+        order.append("asked")
+        assert len(order) < 200, "It asks without an end."
+        return True
+
+    def wait(seconds):
+        order.append("waited")
+        now[0] += seconds
+
+    task.runtime = replace(task.runtime, follow=ask)
+    with pytest.raises(WorkflowChatExecutionError) as failure:
+        execute_workflow_chat_task(
+            {**deepcopy(WORKFLOW), "_task_try": 1}, {"enable_chat_orchestration": True},
+            conversation_id="conversation", run_id="workflow-run", configuration=deepcopy(CONFIGURATION),
+            check_cancelled=lambda: None, runtime=task.runtime, sleep=wait, clock=lambda: now[0],
+        )
+    looks = order.count("waited")
+    assert order == [*["asked", "waited"] * looks, "asked"] and now[0] >= module.UNSAVED_WAIT_SECONDS
+    assert str(failure.value) == str(module._unsaved_outcome())
 
 
 @pytest.mark.parametrize("failures", [1, 3])
@@ -1211,18 +1237,21 @@ def later(harness):  # noqa: F811
             harness.runs.items[key] = {**saved, **moved, "execution_lease": None}
 
 
+def no_attempt_can_be_prepared(follow, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(
+        follow, "_prepare_next_attempt", lambda *args: (_ for _ in ()).throw(follow._NotPrepared("follow_failed")),
+    )
+
+
 def turn_that_holds(name, harness, follow, gathers, monkeypatch):  # noqa: F811
     """A chat turn whose held answer is to be given now, by the attempt that stands last. Returns its end and the act."""
     if name == "the holder":
-        native, act = failed_and_not_followed(harness, follow, gathers, monkeypatch, held=True)
-    else:
-        native, tick, _holder, prepared = paused_run_the_tick_holds(harness, follow, gathers, monkeypatch)
+        turn = failed_and_not_followed(harness, follow, gathers, monkeypatch, held=True)
+        no_attempt_can_be_prepared(follow, monkeypatch)
+        return turn
+    native, tick, _holder, prepared = paused_run_the_tick_holds(harness, follow, gathers, monkeypatch)
     if name != "never started, its delivery can run":
-        monkeypatch.setattr(
-            follow, "_prepare_next_attempt", lambda *args: (_ for _ in ()).throw(follow._NotPrepared("follow_failed")),
-        )
-    if name == "the holder":
-        return native, act
+        no_attempt_can_be_prepared(follow, monkeypatch)
     saved = harness.runs.read_item(prepared["id"], partition_key=CONVERSATION)
     if name in ("never started, another plan", "ran and failed"):
         saved["plan"]["steps"][0]["arguments"]["instruction"] = "Look somewhere else."
@@ -1332,6 +1361,85 @@ def test_a_chat_turn_whose_held_answer_is_never_saved_ends_with_a_retry_that_wor
         native.__exit__(None, None, None)
 
 
+@pytest.mark.parametrize("fails, times", [
+    ("the write", 1), ("the reply to the write", 1), ("a read before it", 1), ("the write", 7), ("a read before it", 7),
+])
+@pytest.mark.parametrize("turn", ["never started", "never started, another plan"])
+def test_a_turn_does_not_end_before_its_retry_is_given_back(
+    harness, follow, gathers, monkeypatch, turn, fails, times,  # noqa: F811
+):
+    """The answer can no longer be given. Storage fails while the retry goes back to the attempt that ran."""
+    from test_orchestration_harness_scheduler import tick as scheduler_tick
+
+    monkeypatch.setattr(follow, "_PREPARE_NEXT_PAUSE_SECONDS", 0)
+    monkeypatch.setattr(harness.run_store, "FOLLOW_TRIES", 0)
+    native, act = turn_that_holds(turn, harness, follow, gathers, monkeypatch)
+    recovery, failed = harness.recovery, []
+    give_back, owned = follow.return_unstarted_retry, recovery._owned
+
+    def fail(*_args, **_options):
+        if len(failed) < times:
+            failed.append(True)
+            raise ServiceRequestError("storage")
+
+    def returning(*args, **options):
+        with monkeypatch.context() as storage:
+            if fails == "a read before it":
+                storage.setattr(recovery, "_owned", lambda *inner, **more: (fail(), owned(*inner, **more))[1])
+            else:
+                hook = "before_batch" if fails == "the write" else "after_batch"
+                storage.setattr(harness.runs, hook, fail, raising=False)
+            return give_back(*args, **options)
+
+    monkeypatch.setattr(follow, "return_unstarted_retry", returning)
+    for saves in ("prepare_held_answer", "settle_held_answer"):
+        monkeypatch.setattr(follow, saves, lambda *args, **options: (_ for _ in ()).throw(ServiceRequestError("storage")))
+    try:
+        act()
+        looks = 0
+        while not attempts(harness, "run-1")[-1].get("server_continuation_ended_at"):
+            # Open for a later look, and not before its wait is over.
+            assert scheduler_tick(harness, max_outputs=0)[0]["runs"] == []
+            later(harness)
+            assert harness.run_store.follow_left_open(attempts(harness, "run-1")[-1])
+            scheduler_tick(harness, max_outputs=0)
+            looks += 1
+            assert looks <= 3
+        assert len(failed) == times and looks == times // 3
+        [last] = attempts(harness, "run-1")
+        assert last["started_at"] and recovery.recovery_projection(last)["eligible"] is True
+        assert reply_of(harness, last)["content"].endswith("Retry delivers the answer as it stands.")
+        assert scheduler_tick(harness, max_outputs=0)[0]["runs"] == []
+    finally:
+        native.__exit__(None, None, None)
+
+
+def test_a_worker_lost_after_it_gave_the_retry_back_leaves_a_turn_that_is_looked_at_again(
+    harness, follow, gathers, monkeypatch,  # noqa: F811
+):
+    from test_orchestration_harness_scheduler import tick as scheduler_tick
+
+    native, _act = turn_that_holds("never started", harness, follow, gathers, monkeypatch)
+    try:
+        prepared = attempts(harness, "run-1")[-1]
+        assert follow.close_server_continuation(
+            prepared["id"], "owner", CONVERSATION, authorize=lambda: None, closed_for="start_late",
+        ) == "closed"
+        # The claim that the attempt that ran was followed under is over.
+        later(harness)
+        assert follow.return_unstarted_retry(prepared["id"], "owner", CONVERSATION, authorize=lambda: None) == "run-1"
+        # The reply still says that the next attempt follows, so a new question waits for this claim.
+        assert harness.run_store.follow_claimed(attempts(harness, "run-1")[-1])
+        assert scheduler_tick(harness, max_outputs=0)[0]["runs"] == []
+        later(harness)
+        assert [row["action"] for row in scheduler_tick(harness, max_outputs=0)[0]["runs"]] == ["follow"]
+        last = attempts(harness, "run-1")[-1]
+        assert len(answers(harness, "run-1")) == 1 and last["finalization_status"] == "saved"
+        turn_has_ended(harness, follow, last)
+    finally:
+        native.__exit__(None, None, None)
+
+
 def task_with_storage_failing(held, follow, monkeypatch, at, **options):  # noqa: F811
     monkeypatch.setattr(follow, "prepare_retry", lambda *args, **options: (_ for _ in ()).throw(RuntimeError("storage")))
     return Outage(held, follow, monkeypatch, at, **options), lambda **facts: run_task(
@@ -1427,10 +1535,14 @@ def test_a_decision_a_lost_worker_left_open_is_made_by_a_later_tick(
 
 
 @pytest.mark.parametrize("turn", ["never started", "never started, another plan"])
-def test_a_decision_left_open_ends_with_a_retry_when_next_attempts_are_turned_off(
+def test_a_decision_left_open_ends_with_a_retry_offered_when_next_attempts_are_turned_off(
     harness, follow, gathers, monkeypatch, turn,  # noqa: F811
 ):
-    """The worker was lost right after it ended the prepared attempt, and the setting was turned off since."""
+    """The worker was lost right after it ended the prepared attempt, and the setting was turned off since.
+
+    Only that the retry is offered is checked. Preparing it is refused, as on any turn: the saved steps
+    are bound to the settings they ran under, and the person asks again.
+    """
     from test_orchestration_harness_scheduler import tick as scheduler_tick
 
     native, _act = turn_that_holds(turn, harness, follow, gathers, monkeypatch)

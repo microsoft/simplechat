@@ -184,7 +184,11 @@ succeeded, the attempt before it could not be retried and the new one had nothin
 - **The waits grow.** After a failed look the next ones follow after 1, 2, 4, 8 and 16 minutes. A new
   question is not held back in between.
 - **Then the turn ends with a retry.** If the last attempt never started, the last one that ran is the
-  turn's last one again, in one write, and its reply says that **Retry** delivers the answer.
+  turn's last one again, in one write, and its reply says that **Retry** delivers the answer. While
+  that write fails, the turn does not end: the scheduler keeps looking, at most
+  16 minutes apart, until it is saved.
+- **A workflow's task waits between its looks.** It asks about the attempt again after each look's
+  wait, and stops when its wait limit is over.
 
 | Storage fails | A chat run | A workflow's task |
 |---|---|---|
@@ -382,6 +386,8 @@ keep the same pace.
 - With storage failing from each write in turn, a chat turn and a workflow's task still get the held
   answer, once. When it can never be saved, the chat turn ends with a retry that works (1.0.417).
 - A decision that a lost worker left open is made by a later tick (1.0.417).
+- When giving the retry back fails, or the reply to that write is lost, the turn stays open until the
+  retry is back. A task asks once for each look and stops at its wait limit (1.0.417).
 
 `test_workflow_policy_failures.py`: on both engines with saved checkpoints, a failed chat task is
 not planned again when the run resumes or its worker was lost, and a person's **Retry** still gives
@@ -404,6 +410,11 @@ The tests of the moved code read it where it is now. What they check is the same
 - A held answer is not given while storage stays unreadable or unwritable through every look. The
   last attempt that ran then has its retry again. If that attempt ran another plan and failed for a
   reason that its retry would repeat, its own reply says what the person can do instead.
+- A look whose worker is lost is not counted. The attempt is looked at again when that worker's claim
+  ends, after ten minutes, and a new question waits until then. If every look is lost, there is no
+  upper limit.
+- A retry is refused when a setting that the saved steps are bound to changed after the attempt ran,
+  as turning off next attempts does. The person asks again. This is so for every turn.
 - A task that needs the person's answer or session still fails and says so
   (`person_needed_in_workflow`). It cannot pause and ask.
 - A chat run that needs roles, whose worker was lost and whose page is closed, still ends at its

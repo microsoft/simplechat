@@ -714,20 +714,23 @@ def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
     return _write_once(run_id, user_id, conversation_id, decide)
 
 
-def leave_run_follow(run_id, user_id, conversation_id):
+def leave_run_follow(run_id, user_id, conversation_id, *, until_saved=False):
     """Leave a decision that could not be saved for a later look (from 1.0.417).
 
     The claim ends now and the attempt stays undecided (``follow_left_open``): the scheduler selects
     it for a chat run, after a wait that grows. Returns False, and writes nothing, once it was left
     as often as it may be: whoever asks then ends the turn with what can be saved.
+
+    ``until_saved`` leaves it however often it was left, the longest wait apart: the turn cannot end
+    before the write that is missing, because the person would have no retry.
     """
     def decide(record):
-        if not follow_tries_left(record):
+        if not (until_saved or follow_tries_left(record)):
             return False, None
         now, tries = datetime.now(timezone.utc), int(record.get('follow_tries') or 0)
         return True, {
             'follow_claimed_until': now.isoformat(), 'follow_tries': tries + 1,
-            'scheduler_not_before': (now + timedelta(seconds=FOLLOW_RETRY_SECONDS * 2 ** tries)).isoformat(),
+            'scheduler_not_before': (now + timedelta(seconds=FOLLOW_RETRY_SECONDS * 2 ** min(tries, FOLLOW_TRIES - 1))).isoformat(),
         }
 
     return _write_once(run_id, user_id, conversation_id, decide) is True

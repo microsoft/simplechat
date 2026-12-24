@@ -851,8 +851,6 @@ def _release_server_continuation(
     )
     if returns and outcome == 'closed':
         parent_id = record['retry_of_run_id']
-        # Claimed again, so a new question waits while the reply is settled.
-        claim_run_follow(parent_id, user_id, conversation_id)
         if not _mark_turn_not_continued(parent_id, user_id, conversation_id, closed_for):
             _leave_undecided(parent_id, conversation_id, user_id)
         _log_turn_summary(parent_id, conversation_id, user_id, settings)
@@ -1368,6 +1366,7 @@ def _end_turn(run_id, conversation_id, user_id, driver, settings, reason, ends_a
     A turn ends with its held answer, or with a retry the person can use (from 1.0.417). When the
     answer cannot be saved, the attempt is left undecided and asked about again. Once that was done
     as often as it may be, the turn ends without it, on an attempt whose retry the person can use.
+    While that retry cannot be given back, the turn does not end: the attempt stays open.
     """
     try:
         if ends_a_hold and _publish_held_answer(run_id, conversation_id, user_id, driver, settings):
@@ -1377,16 +1376,19 @@ def _end_turn(run_id, conversation_id, user_id, driver, settings, reason, ends_a
             return False
     if driver.holder != HOLDS_WORKFLOW_PRINCIPAL:
         # A workflow's task has nobody to retry one attempt: its next try is a new run.
-        run_id = _return_held_retry(run_id, conversation_id, user_id, reason) or run_id
+        try:
+            run_id = _return_held_retry(run_id, conversation_id, user_id, reason) or run_id
+        except _RetryNotReturned:
+            return not _leave_undecided(run_id, conversation_id, user_id, until_saved=True)
     if _mark_turn_not_continued(run_id, user_id, conversation_id, reason):
         return True
     return not _leave_undecided(run_id, conversation_id, user_id)
 
 
-def _leave_undecided(run_id, conversation_id, user_id):
+def _leave_undecided(run_id, conversation_id, user_id, *, until_saved=False):
     """Leave what follows an attempt to a later look. Returns False when it was left often enough."""
     try:
-        left = leave_run_follow(run_id, user_id, conversation_id)
+        left = leave_run_follow(run_id, user_id, conversation_id, until_saved=until_saved)
     except Exception as exc:
         # The claim stands and lapses by itself, and the attempt is found undecided then.
         log_event(
@@ -1412,32 +1414,41 @@ def _return_held_retry(run_id, conversation_id, user_id, reason):
     """The attempt that has the person's retry again, when the turn's last one never started, or None.
 
     Only in a turn that holds an answer, which that retry can still deliver. Another turn whose next
-    attempt was refused for good ends on that attempt, which says to ask again.
+    attempt was refused for good ends on that attempt, which says to ask again. None too when the
+    conversation or its runs are no longer the person's to open: they have nothing to retry there.
+
+    Raises ``_RetryNotReturned`` when it is to be given back and that could not be read or saved.
     """
-    try:
-        record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
-        if (
-            not isinstance(record, dict) or record.get('started_at')
-            or _retained_answer_holder(record, user_id) is None
-        ):
-            return None
-        returned = return_unstarted_retry(
-            run_id, user_id, conversation_id, reason=reason,
-            authorize=lambda: _authorize_context_conversation(conversation_id, user_id),
-        )
-        if returned is not None:
-            # Claimed again, so a new question waits while the reply is settled.
-            claim_run_follow(returned, user_id, conversation_id)
-        return returned
-    except Exception as exc:
-        log_event(
-            '[ORCHESTRATION_RUNS] The retry of a turn\'s last attempt that ran could not be given back.',
-            level=logging.ERROR, extra={
-                **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
-                'stage': 'automatic_continuation', **exception_log_fields(exc),
-            },
-        )
-        return None
+    for return_try in range(1, _PREPARE_NEXT_TRIES + 1):
+        try:
+            record = get_orchestration_run(run_id, user_id, conversation_id=conversation_id, strict=True)
+            if (
+                not isinstance(record, dict) or record.get('started_at')
+                # Its end is saved with the retry's return: an earlier try did that, and its reply was lost.
+                or (not record.get('server_continuation_ended_at') and _retained_answer_holder(record, user_id) is None)
+            ):
+                return None
+            return return_unstarted_retry(
+                run_id, user_id, conversation_id, reason=reason,
+                authorize=lambda: _authorize_context_conversation(conversation_id, user_id),
+            )
+        except Exception as exc:
+            refused = isinstance(exc, (ConversationContextError, PermissionError)) or (
+                isinstance(exc, RecoveryError) and exc.status_code != 503
+            )
+            if refused or return_try == _PREPARE_NEXT_TRIES:
+                log_event(
+                    '[ORCHESTRATION_RUNS] The retry of a turn\'s last attempt that ran could not be given back.',
+                    level=logging.ERROR, extra={
+                        **workflow_log_context(run_id=run_id, conversation_id=conversation_id),
+                        'stage': 'automatic_continuation', 'refused': refused, **exception_log_fields(exc),
+                    },
+                )
+                if refused:
+                    return None
+                raise _RetryNotReturned() from exc
+            time.sleep(_PREPARE_NEXT_PAUSE_SECONDS * return_try)
+    return None
 
 
 def _late_to_follow(run_id, conversation_id, user_id):
@@ -1466,6 +1477,10 @@ def _late_to_follow(run_id, conversation_id, user_id):
                 raise _NotPrepared('follow_failed') from exc
             time.sleep(_PREPARE_NEXT_PAUSE_SECONDS * read_try)
     return None
+
+
+class _RetryNotReturned(Exception):
+    """The retry of the turn's last attempt that ran is to be given back, and that could not be saved."""
 
 
 class _AnswerNotSaved(Exception):

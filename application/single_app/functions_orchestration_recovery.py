@@ -2772,11 +2772,16 @@ _HAND_BACK_TRIES = 4
 
 
 def _as_last_again(parent, at):
-    """An attempt as the turn's last one again, so the person's retry is offered on it."""
+    """An attempt as the turn's last one again, so the person's retry is offered on it.
+
+    It is claimed in the same write (from 1.0.417): its reply is still to say so, a new question waits
+    for that, and a worker that is lost before it leaves a decision that a later look finds.
+    """
     returned = run_store._strip_cosmos_metadata(deepcopy(parent))
     returned.update({
         'latest_attempt_run_id': None, 'retry_submission': None, 'recovery_version': uuid.uuid4().hex,
-        'updated_at': at,
+        'updated_at': at, 'scheduler_not_before': None,
+        'follow_claimed_until': (_now() + timedelta(seconds=run_store.FOLLOW_CLAIM_SECONDS)).isoformat(),
     })
     return returned
 
@@ -2789,7 +2794,9 @@ def return_unstarted_retry(run_id, user_id, conversation_id, *, authorize, reaso
     left with neither. The two change in one write. The attempt that never started is kept, with why
     the turn ended, and still names the one it was prepared to follow.
 
-    Returns the id of the attempt that has its retry back, or None when there is nothing to return.
+    Returns the id of the attempt that has its retry back, also when an earlier write did that and its
+    reply was lost, or None when there is nothing to return. Raises while it cannot be saved: a
+    ``RecoveryError`` with status 503 when the records kept changing, and what storage raised.
     """
     for _ in range(_HAND_BACK_TRIES):
         record = _owned(run_id, user_id, conversation_id, authorize)
@@ -2803,7 +2810,14 @@ def return_unstarted_retry(run_id, user_id, conversation_id, *, authorize, reaso
             if not _valid_id(current.get('retry_of_run_id')):
                 return None
             parent = _owned(current['retry_of_run_id'], user_id, conversation_id, authorize)
-            if parent.get('latest_attempt_run_id') != current['id'] or parent.get('turn_id') != record.get('turn_id'):
+            if parent.get('turn_id') != record.get('turn_id'):
+                return None
+            if (
+                parent.get('started_at') and not parent.get('latest_attempt_run_id')
+                and record.get('server_continuation_ended_at')
+            ):
+                return parent['id']
+            if parent.get('latest_attempt_run_id') != current['id']:
                 return None
             current = parent
             if parent.get('started_at'):
@@ -2825,7 +2839,7 @@ def return_unstarted_retry(run_id, user_id, conversation_id, *, authorize, reaso
         except (exceptions.CosmosAccessConditionFailedError, exceptions.CosmosBatchOperationError):
             continue
         return current['id']
-    return None
+    raise RecoveryError('The retry could not be given back. Try again.', code='recovery_changed', status_code=503)
 
 
 def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize):
