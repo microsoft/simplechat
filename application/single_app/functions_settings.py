@@ -1896,6 +1896,32 @@ def is_geotiff_processing_enabled(settings):
     return bool((settings or {}).get('enable_geotiff_processing', True))
 
 
+# Large GeoTIFF uploads, sent in blocks (functions_upload_sessions.py): key -> (default, least, most).
+LARGE_UPLOAD_LIMITS = {
+    'max_geospatial_file_size_mb': (51200, 1, 204800),
+    'large_upload_block_size_mb': (8, 4, 32),
+    'large_upload_session_idle_hours': (24, 1, 168),
+    'large_upload_max_sessions_per_user': (2, 1, 20),
+    'large_upload_max_pending_gb_per_user': (100, 1, 1000),
+}
+
+
+def get_large_upload_settings(settings):
+    """The large upload switch and its limits, in the units the code uses."""
+    limits = {
+        key: max(least, normalize_upload_limit_mb((settings or {}).get(key), default, most))
+        for key, (default, least, most) in LARGE_UPLOAD_LIMITS.items()
+    }
+    return {
+        'enabled': bool((settings or {}).get('enable_large_geospatial_uploads', False)),
+        'max_file_bytes': limits['max_geospatial_file_size_mb'] * 1024 * 1024,
+        'block_bytes': limits['large_upload_block_size_mb'] * 1024 * 1024,
+        'idle_hours': limits['large_upload_session_idle_hours'],
+        'max_sessions': limits['large_upload_max_sessions_per_user'],
+        'max_pending_bytes': limits['large_upload_max_pending_gb_per_user'] * 1024 ** 3,
+    }
+
+
 def get_max_file_size_mb(settings):
     """The general upload limit in megabytes."""
     return normalize_upload_limit_mb(
@@ -2668,6 +2694,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
         **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
         'enable_geotiff_processing': True,
+        'enable_large_geospatial_uploads': False,
+        **{key: default for key, (default, _least, _most) in LARGE_UPLOAD_LIMITS.items()},
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,

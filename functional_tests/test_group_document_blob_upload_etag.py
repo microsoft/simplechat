@@ -101,7 +101,7 @@ def load_upload(container, blobs):
         "sync_document_access_index_for_document_fail_open": lambda document, operation: {"success": True},
         "DocumentMutationPropagationError": RuntimeError,
     }
-    names = {"upload_to_blob", "_upsert_document_and_sync_access_index"}
+    names = {"upload_to_blob", "_archive_previous_version_source", "_upsert_document_and_sync_access_index"}
     tree = ast.parse((APP_ROOT / "functions_documents.py").read_text(encoding="utf-8"))
     # _upsert_document_and_sync_access_index moved below functions_documents (import layering part C).
     tree.body += ast.parse((APP_ROOT / "functions_document_revisions.py").read_text(encoding="utf-8")).body

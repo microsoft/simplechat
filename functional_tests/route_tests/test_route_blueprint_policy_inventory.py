@@ -104,6 +104,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_saved_blocks": ("login_required", "user_required"),
     "backend_shared_maps": ("login_required", "user_required"),
     "backend_inline_maps": ("login_required", "user_required"),
+    "backend_upload_sessions": ("login_required", "user_required"),
     "backend_public_documents": ("login_required", "user_required"),
     "backend_public_document_reads": ("login_required", "user_required"),
     "backend_public_document_management": ("login_required", "user_required"),
