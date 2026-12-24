@@ -19,10 +19,13 @@ from copy import deepcopy
 import hashlib
 import sys
 
+from azure.cosmos._cosmos_responses import CosmosDict
 from flask import Flask, jsonify
 import pytest
 
-from test_analysis_artifact_publication import load_functions, normalizers, publication, publish  # noqa: F401
+from test_analysis_artifact_publication import (  # noqa: F401
+    MemoryContainer, load_functions, normalizers, publication, publish,
+)
 from test_workflow_structured_flow import definition
 from functions_workflow_definitions import (
     WorkflowDefinitionError, validate_workflow_publication_completion, workflow_definition_revision,
@@ -245,6 +248,26 @@ def test_unknown_queue_ack_needs_actual_native_evidence_not_a_status_string(publ
     begin_publication_processing(target, source)
     assert observe(publication, result, reconcile=True)["publication"]["state"] == "submitted"
     assert len(publication.calls["queue"]) == 1
+
+
+class SdkPointContainer(MemoryContainer):
+    """The publication container, answering point calls with the SDK's own response type."""
+
+    def read_item(self, item, partition_key):
+        return CosmosDict(super().read_item(item, partition_key), response_headers={})
+
+    def replace_item(self, item, body, etag, match_condition):
+        return CosmosDict(super().replace_item(item, body, etag, match_condition), response_headers={})
+
+
+def test_a_group_approval_works_on_sdk_responses(publication):
+    result = submit(publication, "approved", "group")
+    publication.state["group_role"] = "DocumentManager"
+    target = document(publication, result)
+    for container in (publication.messages, publication.destinations["group"]):
+        container.__class__ = SdkPointContainer
+    publication.module.decide_artifact_publication("reviewer", target, "approved")
+    assert observe(publication, result)["publication"]["approval"] == "approved"
 
 
 @pytest.mark.parametrize("scope", ["group", "public"])

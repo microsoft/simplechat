@@ -73,6 +73,8 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
         workspace_type?: 'standard' | 'legal';
         legal_since?: string | null;
     };
+    /** Whether the group has an agreement, and whether the viewer has to accept it before its content opens. */
+    agreement?: { applies: boolean; needed: boolean };
     role: GroupWorkspaceRole;
     status: GroupWorkspaceStatus;
     can_manage_workspace: boolean;

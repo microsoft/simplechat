@@ -137,6 +137,7 @@ def tag_environment():
             "GroupDocumentWriteConflict": group.GroupDocumentWriteConflict,
             "GROUP_WRITE_CONFLICT_MESSAGE": group.GROUP_WRITE_CONFLICT_MESSAGE,
             "GROUP_WRITE_CONFLICT_CODE": group.GROUP_WRITE_CONFLICT_CODE,
+            "WorkspaceAgreementError": sys.modules["functions_workspace_agreement_policy"].WorkspaceAgreementError,
             "cosmos_group_documents_container": documents,
             "invalidate_group_search_cache": lambda group_id: events.append(("invalidate", group_id)),
             "log_route_exception": lambda context, exc, extra=None: events.append(("route_error", context)),

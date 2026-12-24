@@ -178,6 +178,7 @@ def environment(monkeypatch):
         group_namespace = {
             "Iterable": Iterable,
             "find_group_by_id": lambda group_id: deepcopy(groups.get(group_id)),
+            "require_workspace_agreement": lambda *_args, **_kwargs: None,
         }
         execute_functions("functions_group.py", {
             "get_user_role_in_group", "assert_group_role", "check_group_status_allows_operation",

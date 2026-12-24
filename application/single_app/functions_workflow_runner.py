@@ -184,7 +184,9 @@ from functions_saved_analysis import (
     workflow_saved_analysis_descriptor,
 )
 from functions_file_sync import get_authorized_sync_source, queue_file_sync_source_run
-from functions_group import assert_group_role, get_group_model_endpoints, get_user_groups
+from functions_group import (
+    assert_group_role, get_group_model_endpoints, get_user_groups, require_group_agreement,
+)
 from functions_governance import ensure_governance_access
 from functions_group_workflows import (
     get_group_workflow,
@@ -7893,8 +7895,11 @@ def _resolve_recent_authorized_group_ids(user_id, group_ids):
         )
         return []
 
-    authorized_group_ids = set(user_group_ids)
-    return [group_id for group_id in requested_group_ids if group_id in authorized_group_ids]
+    authorized_group_ids = [group_id for group_id in requested_group_ids if group_id in set(user_group_ids)]
+    for group_id in authorized_group_ids:
+        # The workflow names these groups, so a missing agreement stops the run and says why.
+        require_group_agreement(user_id, group_id, 'chat')
+    return authorized_group_ids
 
 
 def _resolve_recent_authorized_public_workspace_ids(user_id, workspace_ids):

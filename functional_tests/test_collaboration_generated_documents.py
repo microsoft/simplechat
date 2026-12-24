@@ -47,7 +47,7 @@ class FakeWorld:
     def find_group_by_id(self, group_id):
         return self.groups.get(group_id)
 
-    def assert_group_role(self, user_id, group_id, allowed_roles=("Owner", "Admin")):
+    def assert_group_role(self, user_id, group_id, allowed_roles=("Owner", "Admin"), agreement=None):
         if group_id not in self.groups:
             raise LookupError("Group not found")
         role = self.roles.get((group_id, user_id))

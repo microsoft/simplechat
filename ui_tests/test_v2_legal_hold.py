@@ -217,6 +217,14 @@ def test_the_legal_workspace_rules_link_to_the_section_for_people_who_have_it(pa
         expect(link).to_have_count(0)
 
 
+def test_the_section_opens_before_the_workspace_agreement_is_accepted(page):
+    # The hold routes don't ask for the agreement, so the page must not either.
+    ui = with_hold(GroupSettingsFixture)(page, HoldServer(hold=HOLD))
+    ui.configure(role="Owner")["agreement"] = {"applies": True, "needed": True}
+    ui.open("/groups/group-a/legal-hold")
+    expect(panel(page).get_by_text("On hold", exact=True)).to_be_visible()
+
+
 def test_the_history_shows_what_happened_to_each_request(page):
     server = HoldServer(hold=HOLD)
 

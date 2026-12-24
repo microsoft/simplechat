@@ -6,9 +6,9 @@ documents. A grant is always the result of two people: the one who reads and a d
 approved. It is read-only and time-limited, and it can be revoked.
 
 ``resolve_conversation_content_access`` is the one check. Every condition is read again each time,
-so a revoked grant, a lost role or a setting turned off counts from the next read. None of the
-functions that decide whether someone may use a conversation (send, edit, delete, fork, export,
-join) know about grants, and they must not: that is what keeps a grant read-only.
+so a revoked grant, a lost role, a changed workspace agreement or a setting turned off counts from
+the next read. None of the functions that decide whether someone may use a conversation (send, edit,
+delete, fork, export, join) know about grants, and they must not: that is what keeps a grant read-only.
 ``test_conversation_access_routes`` lists who may import this module.
 
 Expiry is worked out from the dates and never stored, so no background task has to run for access
@@ -32,6 +32,8 @@ from functions_workspace_conversation_usage import (
     usage_scope_key,
     workspace_conversation_list_enabled,
 )
+from functions_workspace_agreement import require_workspace_agreement
+from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreementError
 from public_errors import PublicError, PublicValueError
 
 
@@ -257,12 +259,23 @@ def assert_reader_runs_workspace(user_id, scope_type, scope_id, settings):
     return group
 
 
+def assert_reader_may_read(user_id, scope_type, scope_id, settings):
+    """``assert_reader_runs_workspace``, and the reader has accepted the group's current agreement.
+
+    For asking to read and for reading. Seeing who has access and ending it don't need the agreement.
+    Raises ``WorkspaceAgreementError`` when it is missing or can't be checked.
+    """
+    group = assert_reader_runs_workspace(user_id, scope_type, scope_id, settings)
+    require_workspace_agreement(group, user_id, ASK_ON_OPEN, settings=settings)
+    return group
+
+
 def _resolve(user_id, scope_type, scope_id, conversation_id):
     from azure.cosmos.exceptions import CosmosResourceNotFoundError
     from config import cosmos_workspace_conversation_usage_container
 
     settings = get_settings()
-    assert_reader_runs_workspace(user_id, scope_type, scope_id, settings)
+    assert_reader_may_read(user_id, scope_type, scope_id, settings)
     scope_key = usage_scope_key(scope_type, scope_id)
     try:
         usage = dict(cosmos_workspace_conversation_usage_container.read_item(
@@ -292,12 +305,12 @@ def _resolve(user_id, scope_type, scope_id, conversation_id):
 def resolve_conversation_content_access(user_id, scope_type, scope_id, conversation_id):
     """Return the grant and list entry that let this person read the conversation, or refuse.
 
-    Raises ``ConversationAccessError`` or one of its kinds. A check that can't be completed is a
-    refusal.
+    Raises ``ConversationAccessError`` or one of its kinds, or ``WorkspaceAgreementError``. A check
+    that can't be completed is a refusal.
     """
     try:
         return _resolve(_text(user_id), scope_type, scope_id, conversation_id)
-    except ConversationAccessError:
+    except (ConversationAccessError, WorkspaceAgreementError):
         raise
     except Exception as error:
         log_event(

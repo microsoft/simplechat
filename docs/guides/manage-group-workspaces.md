@@ -117,6 +117,27 @@ that card. A case with nothing in it yet opens every card so you can fill it in 
   case only if they belong to it too.
 - **Disposition date** reminds the Owner and Admins when it arrives. It doesn't delete anything.
 
+#### Accept a workspace agreement
+
+Some groups have an agreement that every member accepts first. A legal workspace always has
+one. Open the group, read the text, tick **I have read this agreement** and choose **Accept**. Until then its documents, prompts,
+conversations and workflows stay closed to you, and a chat that names the group tells you to
+open it. **Members**, **Settings** and, for the Owner and Admins, **Legal hold** stay available. A group can also ask only before you
+add documents or chat. Then its overview has **Read and accept the agreement**. If the Owner changes the text, everyone
+accepts again.
+
+A workflow or File Sync source runs as a person. If that person hasn't accepted, it doesn't
+run, and they get a notification with a link to the group.
+
+As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
+Markdown. In a group that isn't legal, also choose whether to ask before opening the group,
+uploading or chatting. **Check the changes** shows what changes and who has to accept before
+you save. A new text asks everyone again, you included, and members' scheduled workflows and
+File Sync stop until each person accepts.
+
+In a legal workspace, a note tells you when the standard text has changed. Your own text stays
+as it is unless you choose **Use it**.
+
 ### Browse group documents
 
 Native document browsing is available from version **0.261.128**, with

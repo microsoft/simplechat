@@ -59,6 +59,7 @@ ACTIVITY_TYPES = {
     "held_item_deleted": ("Item on legal hold deleted", "groups"),
     "legal_workspace_created": ("Legal workspace created", "groups"),
     "case_details_changed": ("Case details changed", "groups"),
+    "workspace_agreement_changed": ("Workspace agreement changed", "groups"),
     "workspace_archive_requested": ("Archive package requested", "groups"),
     "workspace_archive_sealed": ("Archive package sealed", "groups"),
     "workspace_archive_failed": ("Archive package not finished", "groups"),
@@ -547,6 +548,21 @@ def _describe_case_details(record, facts):
     return "Changed the case details", ", ".join(labels)
 
 
+def _describe_agreement(record, facts):
+    change = record.get("agreement_change") if isinstance(record.get("agreement_change"), dict) else {}
+    before, after = (change.get(side) if isinstance(change.get(side), dict) else {} for side in ("from", "to"))
+    facts.add("Version", after.get("version"))
+    if before.get("enabled") != after.get("enabled"):
+        facts.add("Turned", "On" if after.get("enabled") else "Off")
+    if before.get("ask_on") != after.get("ask_on"):
+        facts.add("Asked before", _case_value(after.get("ask_on")))
+    if before.get("text") != after.get("text"):
+        facts.add("Text before", _case_value(before.get("text")))
+        facts.add("Text", _case_value(after.get("text")))
+        return "Changed the workspace agreement's text", "Everyone accepts again"
+    return "Changed the workspace agreement", ""
+
+
 def _describe_workspace_archive(record, facts):
     archive = record.get("workspace_archive") if isinstance(record.get("workspace_archive"), dict) else {}
     case_number = _text(archive.get("case_number"))
@@ -652,6 +668,8 @@ def describe_activity(record):
         summary, detail = _describe_legal_hold(record, facts)
     elif activity_type == "case_details_changed":
         summary, detail = _describe_case_details(record, facts)
+    elif activity_type == "workspace_agreement_changed":
+        summary, detail = _describe_agreement(record, facts)
     elif activity_type.startswith("workspace_archive_"):
         summary, detail = _describe_workspace_archive(record, facts)
     elif activity_type == "governance":

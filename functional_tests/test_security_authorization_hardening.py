@@ -389,6 +389,7 @@ def test_history_fallback_revalidation_filters_revoked_scope():
         },
     )
     namespace["find_group_by_id"] = lambda group_id: {"id": group_id}
+    namespace["agreed_request_groups"] = lambda data, group_ids, user_id: group_ids
     namespace["get_user_role_in_group"] = (
         lambda group_doc, user_id: "User"
         if user_id == "user-1" and group_doc.get("id") == "group-allowed"
@@ -469,6 +470,7 @@ def test_chat_route_enforces_conversation_ownership_and_scope_canonicalization()
         },
     )
     namespace["find_group_by_id"] = lambda group_id: {"id": group_id}
+    namespace["agreed_request_groups"] = lambda data, group_ids, user_id: group_ids
     namespace["get_user_role_in_group"] = (
         lambda group_doc, user_id: "User"
         if user_id == "user-1" and group_doc.get("id") == "group-allowed"

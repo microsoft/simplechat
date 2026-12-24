@@ -207,6 +207,10 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-megaphone',
         'color': 'info'
     },
+    'workspace_agreement_needed': {
+        'icon': 'bi-file-earmark-check',
+        'color': 'warning'
+    },
     'case_disposition_due': {
         'icon': 'bi-calendar-event',
         'color': 'warning'

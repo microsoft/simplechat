@@ -1206,6 +1206,7 @@ def ensure_group_collaboration_for_legacy_conversation(source_conversation_id, o
         owner_user_id,
         group_id,
         allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+        agreement='chat',
     )
     allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
     if not allowed:

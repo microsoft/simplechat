@@ -87,7 +87,7 @@ def _default_authorize_scope(scope, *, actor_user_id):
     if scope["scope_type"] == "group":
         from functions_group import assert_group_role, check_group_status_allows_operation, find_group_by_id
 
-        assert_group_role(actor_user_id, scope["scope_id"], allowed_roles=READ_GROUP_ROLES)
+        assert_group_role(actor_user_id, scope["scope_id"], allowed_roles=READ_GROUP_ROLES, agreement="chat")
         allowed, _reason = check_group_status_allows_operation(find_group_by_id(scope["scope_id"]), "chat")
         if not allowed:
             raise PermissionError("The source group is unavailable.")

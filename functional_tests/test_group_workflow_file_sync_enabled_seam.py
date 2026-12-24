@@ -131,7 +131,7 @@ class SeamRoutes:
         self.store.module.is_file_sync_enabled_for_group = gate
         definitions = self.store.modules["functions_workflow_definitions"]
 
-        def assert_group_role(user_id, group_id, allowed_roles=("Owner", "Admin")):
+        def assert_group_role(user_id, group_id, allowed_roles=("Owner", "Admin"), agreement=None):
             role = self.store.roles.get((group_id, user_id))
             if not role or role.lower() not in {allowed.lower() for allowed in allowed_roles}:
                 raise PermissionError("Insufficient permissions for this group")

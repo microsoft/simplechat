@@ -22,6 +22,11 @@ from test_support.agent_delegation import APP_ROOT, module_stub
 from test_support.public_error_names import add_public_error_names
 
 
+def unmarked_system_work():
+    """Stands in for ``functions_workspace_agreement.system_work`` where definitions run without that module."""
+    return lambda function: function
+
+
 def definitions(file_name, names, register=None, nested=()):
     """The named top-level definitions of ``file_name`` and those nested in ``register``."""
     tree = ast.parse((APP_ROOT / file_name).read_text(encoding="utf-8"))
@@ -49,6 +54,7 @@ def run_definitions(file_name, names, namespace, register=None, nested=()):
     """Execute the selected definitions of ``file_name`` in ``namespace`` and return it."""
     module = definitions(file_name, names, register=register, nested=nested)
     add_public_error_names(namespace)
+    namespace.setdefault("system_work", unmarked_system_work)
     exec(compile(module, file_name, "exec"), namespace)
     return namespace
 

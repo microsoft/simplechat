@@ -2,6 +2,21 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.440)**
+
+#### New Features
+
+*   **Workspace Agreements**
+    *   A group's Owner can write an agreement that every member, the Owner included, accepts before using the group. In a group that isn't legal, the Owner chooses whether to ask before opening the group, uploading or chatting.
+    *   A legal workspace always has an agreement and always asks. Until its Owner writes one, a standard text applies. Members of an existing legal workspace accept it the next time they open the workspace.
+    *   A changed text asks everyone again. Before saving, the Owner sees what changes and who has to accept.
+    *   The server checks acceptance wherever the group's documents, prompts, conversations, chats, agents and workflows are used. If the acceptance can't be read, access is refused and the person can try again.
+    *   An Owner or Admin has to accept before asking to read a member's conversation and before each read. Ending access never needs it.
+    *   Nothing accepts for a person. A scheduled workflow or File Sync whose person hasn't accepted stops, and that person gets a notification with a link.
+    *   Each acceptance is stored with the person, the time, the version and the words, in a new Azure Cosmos DB container, `workspace_agreements`, which the Bicep and Terraform deployments create.
+    *   Administrators allow agreements in ordinary groups with **Workspace agreements** in the workspace settings. It is off by default. Accepting is in the React interface only.
+    *   (Ref: `functions_workspace_agreement.py`, `functions_workspace_agreement_policy.py`, `functions_workspace_agreement_settings.py`, `functions_group.py`, `route_backend_group_settings.py`, `WorkspaceAgreement.tsx`, `WORKSPACE_AGREEMENTS.md`)
+
 ### **(v1.0.439)**
 
 #### New Features

@@ -289,6 +289,7 @@ class RealWorkflowRoutes:
             "Iterable": Iterable,
             "find_group_by_id": lambda requested_id: copy.deepcopy(group_record) if requested_id == group_id else None,
             "functions_settings": functions_settings,
+            "require_workspace_agreement": lambda *args: None,
         }
         _compile_into(GROUP_FILE, ("get_user_role_in_group", "assert_group_role", "require_active_group"), group_namespace)
 

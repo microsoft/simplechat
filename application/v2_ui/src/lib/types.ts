@@ -1521,6 +1521,8 @@ export interface ChatStreamRequest {
     document_filter_mode?: 'union' | 'intersection';
     active_group_id?: string | null;
     active_group_ids?: string[];
+    /** The groups among them that the person picked for this message. */
+    selected_group_ids?: string[];
     active_public_workspace_id?: string | null;
     active_public_workspace_ids?: string[];
     /**

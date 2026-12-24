@@ -119,7 +119,7 @@ def environment(monkeypatch):
             is_action_scope_access_allowed=action_governance,
         ),
         "functions_settings": module_stub(
-            "functions_settings", **settings_namespace,
+            "functions_settings", get_settings=lambda: settings, **settings_namespace,
             is_group_workspace_file_download_enabled=downloads_enabled,
             is_public_workspace_file_download_enabled=Mock(return_value=True),
         ),

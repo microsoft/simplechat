@@ -125,6 +125,7 @@ def load_isolated_search_service():
 
     group_stub = types.ModuleType("functions_group")
     group_stub.get_user_groups = lambda user_id: []
+    group_stub.groups_with_accepted_agreement = lambda groups, user_id, moment: groups
 
     public_stub = types.ModuleType("functions_public_workspaces")
     public_stub.get_user_visible_public_workspace_ids_from_settings = lambda user_id: []

@@ -389,6 +389,7 @@ def authorize_replay_sources(user_id, frozen_plan, frozen_seeds, settings):
         from functions_group import (
             check_group_status_allows_operation, find_group_by_id, get_user_role_in_group,
         )
+        from functions_workspace_agreement import require_workspace_agreement
 
         for group_id in group_ids:
             group = find_group_by_id(group_id)
@@ -397,6 +398,7 @@ def authorize_replay_sources(user_id, frozen_plan, frozen_seeds, settings):
             allowed, _reason = check_group_status_allows_operation(group, 'chat')
             if not allowed:
                 _refuse('source_unavailable')
+            require_workspace_agreement(group, user_id, 'chat')
     if workspace_ids:
         if settings.get('enable_public_workspaces') is not True:
             _refuse('source_unavailable')

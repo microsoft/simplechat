@@ -151,7 +151,7 @@ def sdk_source(real_http_harness, monkeypatch):
         monkeypatch.setattr(harness.config, name, containers[scope])
     membership_reads = []
 
-    def group_role(user_id, group_id, *, allowed_roles):
+    def group_role(user_id, group_id, *, allowed_roles, agreement=None):
         membership_reads.append((user_id, group_id, allowed_roles))
         if user_id != ACTOR or group_id != "PRIVATE_GROUP":
             raise PermissionError("Not a member.")

@@ -4299,6 +4299,18 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
         },
+        {
+            "key": "enable_group_workspace_agreements",
+            "type": "switch",
+            "label": "Workspace agreements",
+            "help": (
+                "A group's Owner can write an agreement that members accept before they use the "
+                "group. Changing the text asks everyone again. Turning this off stops asking and "
+                "keeps the texts and acceptances. Legal workspaces always have an agreement."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspaces", "equals": True},
+        },
     ],
     "public-workspaces-section": [
         {
@@ -9925,6 +9937,9 @@ V2_ONLY_FIELDS = {
     ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
     "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "enable_group_workspace_agreements": (
+        "Added with workspace agreements, which the server-rendered pages do not have."
+    ),
     "case_types": "Added with case details, which the server-rendered pages do not have.",
     "case_custom_fields": "Added with case details, which the server-rendered pages do not have.",
     "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",

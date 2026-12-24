@@ -127,7 +127,7 @@ def authorize_generated_document_download(user_id, document, settings=None):
         group_doc = find_group_by_id(group_id)
         if not group_doc:
             raise LookupError('Document not found')
-        assert_group_role(user_id, group_id, allowed_roles=GROUP_DOWNLOAD_ROLES)
+        assert_group_role(user_id, group_id, allowed_roles=GROUP_DOWNLOAD_ROLES, agreement="open")
         if not is_group_workspace_file_download_enabled(settings, group_doc):
             raise PermissionError('File downloads are disabled for this group workspace')
         record = get_document_record(user_id=user_id, document_id=document_id, group_id=group_id)
