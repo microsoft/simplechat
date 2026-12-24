@@ -1,14 +1,14 @@
 # test_workflow_cancellation_controls.py
 """
 UI test for workflow cancellation controls.
-Version: 0.261.111
+Version: 1.0.414
 Implemented in: 0.250.062
 Updated for the current classic workflow modules: the modules they now import are served from the application: 1.0.336
 
 This test ensures personal and group workflow views expose a cancel control for
 active runs, send the cancellation request to the scoped API, and keep the
 control disabled while cancellation is in progress. From 1.0.330 it also covers the
-activity page's "Nothing found" state of a tool call.
+activity page's "Searched: nothing returned" state of a tool call.
 """
 
 from pathlib import Path
@@ -357,7 +357,7 @@ def test_activity_page_names_a_call_that_found_nothing():
         page.goto(f"{HARNESS_ORIGIN}/workflow-activity?workflowId=workflow-active&runId=run-active")
         badges = page.locator(".workflow-activity-badge")
         expect(badges).to_have_count(3)
-        expect(badges.nth(0)).to_contain_text("Nothing found")
+        expect(badges.nth(0)).to_contain_text("Searched: nothing returned")
         expect(badges.nth(0)).to_contain_text("The call worked.")
         expect(badges.nth(0)).to_have_attribute("data-outcome", "not_found")
         expect(badges.nth(1)).to_have_text("completed")

@@ -49,7 +49,7 @@ from copy import deepcopy
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from functions_call_outcomes import failed_result
+from functions_call_outcomes import failed_result, source_value
 
 
 PERSON_FIELDS_VERSION = 1
@@ -1383,7 +1383,7 @@ def prepared_content(named_inputs):
     """The content an item was to carry, for the reply when the item is not made. ``""`` for none."""
     texts = [
         value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
-        for value in (named_inputs or {}).values() if value not in (None, '', [], {})
+        for value in map(source_value, (named_inputs or {}).values()) if value not in (None, '', [], {})
     ]
     return '\n\n'.join(texts)
 
@@ -2009,7 +2009,7 @@ class PersonFieldGate(DirectoryRecord):
     def _source_values(self, found):
         if found['source'] == SOURCE_DIRECTORY:
             return self.directory
-        return set(_record_scalars(self.named_inputs.get(found['source'])))
+        return set(_record_scalars(source_value(self.named_inputs.get(found['source']))))
 
     def _people_hold(self, item, definition, value):
         called = set(people(value))
