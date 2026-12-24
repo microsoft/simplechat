@@ -161,7 +161,7 @@ def _original_blob(document):
     container, path = get_document_blob_storage_info(
         document, prefer_archived=document.get("is_current_version") is False,
     )
-    if CLIENTS.get("storage_account_office_docs_client") is None or not document.get("enhanced_citations", True):
+    if not path or CLIENTS.get("storage_account_office_docs_client") is None or not document.get("enhanced_citations", True):
         raise RasterLayerError("The file was not kept. SimpleChat keeps files only while Enhanced Citations is turned on.")
     return container, path
 
@@ -227,7 +227,7 @@ def prepare_map_raster(document, settings=None):
         return status, reason
     settings = settings or get_settings()
     container, path = _original_blob(document)
-    reason = _unavailable_reason(document)
+    layout, reason = None, _unavailable_reason(document)
     if reason is None:
         try:
             with BlobRangeOpener(_blob(container, path)).reading() as opener:
@@ -239,7 +239,7 @@ def prepare_map_raster(document, settings=None):
                 "document_id": document["id"], "error_type": type(error).__name__,
             }, level=logging.WARNING)
             raise RasterLayerError("The stored file can't be read just now. Try again shortly.") from error
-    if reason is None:
+    if layout is not None:
         limit = get_map_copy_limit_bytes(settings)
         if layout.drawable:
             _record(document, raster_map_status=READY)
@@ -261,7 +261,8 @@ def prepare_map_raster(document, settings=None):
 def _build_map_copy(app, document, container, path, raw_bytes):
     if app is not None:
         with app.app_context():
-            return _build_map_copy(None, document, container, path, raw_bytes)
+            _build_map_copy(None, document, container, path, raw_bytes)
+        return
     started, reason, stored = time.monotonic(), None, None
     try:
         with tempfile.TemporaryDirectory(prefix="sc_raster_map_") as directory:
