@@ -30,7 +30,7 @@ so it lists ``workflow_handoff`` for a missing role or a shared conversation exa
 
 The fixture was captured on the unmodified base (a5a5b1c5, 0.261.248, before workflow hand-off).
 
-Recaptured in 1.0.435 (map files an action saves). The only differences are two sentences of the
+Recaptured in 1.0.478 (map files an action saves). The only differences are two sentences of the
 planner prompt, on the files an action_invoke step may deliver.
 
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was

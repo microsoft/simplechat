@@ -10,7 +10,7 @@ class BasePlugin(ABC):
     # create, change or delete nothing; one that is not listed is treated as able to write.
     READ_ONLY_FUNCTIONS = frozenset()
     # The functions of this plugin that save a file in the conversation, and each one's formats (from
-    # 1.0.435): ``{"create_geojson_file": ("geojson",)}``. An orchestrated step lets no other function
+    # 1.0.478): ``{"create_geojson_file": ("geojson",)}``. An orchestrated step lets no other function
     # save one. This is the only place it is said: the action catalog, the plan rules and the list of an
     # answer's files all read it from the class.
     PUBLISHED_FILE_FORMATS: Dict[str, Any] = {}
@@ -159,7 +159,7 @@ class BasePlugin(ABC):
 
 
 def declared_publisher(class_name, function_name) -> bool:
-    """Whether the loaded plugin class of this name declares that this function saves files (from 1.0.435).
+    """Whether the loaded plugin class of this name declares that this function saves files (from 1.0.478).
 
     For the record of a call that ran, so its class is loaded.
     """

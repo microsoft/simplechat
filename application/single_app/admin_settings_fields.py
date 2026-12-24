@@ -150,6 +150,12 @@ from admin_settings_secret_utils import (
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    ARTIFACT_REVISION_LIMIT_MAX,
+    ARTIFACT_REVISION_LIMIT_MIN,
+    validate_artifact_revision_limit,
+)
 from functions_color_schemes import ColorSchemeError, normalize_color_scheme
 from functions_ai_notice import (
     AI_NOTICE_MAX_MESSAGE_LENGTH,
@@ -237,6 +243,7 @@ from functions_workflow_limits import (
     validate_workflow_max_repeat_iterations,
     validate_workflow_min_schedule_interval_seconds,
 )
+from public_errors import PublicValueError
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from support_menu_config import (
     get_support_latest_feature_catalog,
@@ -1351,6 +1358,48 @@ ADMIN_SETTINGS_FIELDS = {
                 "storage, knowledge bases and personal AI interactions."
             ),
             "default": True,
+        },
+        {
+            "key": "artifact_revision_limit",
+            "type": "number",
+            "label": "Versions Kept Per Saved Item",
+            "help": (
+                "How many versions a chart, diagram or image saved to a workspace keeps, from 20 to 50. "
+                "The first and the current version are always kept. A lower number applies to each "
+                "item the next time it is changed. Shared maps are not affected. 30 by default."
+            ),
+            "default": ARTIFACT_REVISION_LIMIT_DEFAULT,
+            "min": ARTIFACT_REVISION_LIMIT_MIN,
+            "max": ARTIFACT_REVISION_LIMIT_MAX,
+            "step": 1,
+        },
+        {
+            "key": "artifact_search_types",
+            "type": "checkbox_set",
+            "label": "Saved Items Found by Search",
+            "help": (
+                "Which kinds of saved item workspace search and chat answers can find. A kind you "
+                "clear stays in Documents and in conversations, and people can still select one of "
+                "its items for a question. Existing items follow a change in the background. "
+                "All kinds by default."
+            ),
+            "default": ["map", "chart", "diagram", "image"],
+            "options": [
+                {"value": "map", "label": "Maps"},
+                {"value": "chart", "label": "Charts"},
+                {"value": "diagram", "label": "Diagrams"},
+                {"value": "image", "label": "Generated images"},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "document-usage-backfill",
+            "label": "Older Conversations in Used In",
+            "help": (
+                "A document's Used in list starts with the release that added it. Add the documents "
+                "that older answers cited. This acts immediately, runs in the background and is not "
+                "part of Save."
+            ),
         },
     ],
     "model-catalog-section": [
@@ -4518,6 +4567,113 @@ ADMIN_SETTINGS_FIELDS = {
             "suffix": " MB",
         },
         {
+            "key": "enable_geotiff_processing",
+            "type": "switch",
+            "label": "Read GeoTIFF Files as Map Data",
+            "help": (
+                "A TIFF that carries map coordinates is indexed by where it is, its resolution and "
+                "its bands, in place of text extraction. Other TIFF files stay pictures. With this "
+                "off, every TIFF is a picture."
+            ),
+            "default": True,
+        },
+        {
+            "key": "upload_limit_raster_mb",
+            "type": "number",
+            "label": "GeoTIFF Limit (MB)",
+            "help": (
+                "Refuses larger GeoTIFF files in a workspace. Only the header is read, so memory "
+                "does not grow with the file, but each upload needs about twice its size in "
+                "temporary disk. A TIFF without map coordinates, and any TIFF attached to a chat, "
+                "has the picture limit."
+            ),
+            "default": 5000,
+            "min": 1,
+            "max": 5000,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_geotiff_processing", "equals": True},
+        },
+        {
+            "key": "enable_large_geospatial_uploads",
+            "type": "switch",
+            "label": "Allow GeoTIFF Uploads Over 5 GB",
+            "help": (
+                "Lets people send a GeoTIFF to a workspace in small blocks that can be resumed. The "
+                "file goes through SimpleChat into blob storage and is not written to temporary "
+                "disk. Needs Enhanced Citations, which provides the storage."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_geotiff_processing", "equals": True},
+                {"key": "enable_enhanced_citations", "equals": True},
+            ],
+        },
+        {
+            "key": "max_geospatial_file_size_mb",
+            "type": "number",
+            "label": "Largest GeoTIFF Sent in Blocks (MB)",
+            "help": (
+                "Applies only to GeoTIFF files sent in blocks. 51200 is 50 GB."
+            ),
+            "default": 51200,
+            "min": 1,
+            "max": 204800,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_block_size_mb",
+            "type": "number",
+            "label": "Block Size (MB)",
+            "help": (
+                "Each block is one request, held in memory while it is checked. Smaller blocks suit slow connections."
+            ),
+            "default": 8,
+            "min": 4,
+            "max": 32,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_session_idle_hours",
+            "type": "number",
+            "label": "Remove Unfinished Uploads After (Hours)",
+            "help": (
+                "An upload with no activity for this long is removed with its blocks. None is kept past 7 days."
+            ),
+            "default": 24,
+            "min": 1,
+            "max": 168,
+            "suffix": " hours",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_sessions_per_user",
+            "type": "number",
+            "label": "Unfinished Uploads per Person",
+            "help": (
+                "How many large files one person can be sending at a time."
+            ),
+            "default": 2,
+            "min": 1,
+            "max": 20,
+            "suffix": "",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_pending_gb_per_user",
+            "type": "number",
+            "label": "Unfinished Data per Person (GB)",
+            "help": (
+                "The total size of the files one person can be sending at a time."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 1000,
+            "suffix": " GB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
             "key": "upload_limit_audio_mb",
             "type": "number",
             "label": "Audio Limit (MB)",
@@ -6284,6 +6440,28 @@ ADMIN_SETTINGS_FIELDS = {
             "placeholder": "api://00000000-0000-0000-0000-000000000000",
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
+        {
+            "key": "enable_map_ask_ai",
+            "type": "switch",
+            "label": "Allow Ask AI on Maps",
+            "help": (
+                "Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map "
+                "in an answer in its editor. What is on the map goes to the person's chat model. Finding places by name also "
+                "needs the shared map server and Allow Location Lookups."
+            ),
+            "default": False,
+        },
+        {
+            "key": "enable_map_restore",
+            "type": "switch",
+            "label": "Allow Restoring Map Versions",
+            "help": (
+                "Lets a map's owner, or an Owner or Admin of its group, put a shared map back to an earlier version or "
+                "undo one change. Everyone who can open the map sees its history either way."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
     ],
     # Location lookups add functions to Azure Maps actions that turn them on. Azure Maps bills each one, so
     # they are off until an admin allows them, and counted per person and per conversation.
@@ -6355,6 +6533,30 @@ ADMIN_SETTINGS_FIELDS = {
             "max": 100000,
             "depends_on": {"key": "enable_geospatial_action", "equals": True},
         },
+        {
+            "key": "geospatial_max_features_returned",
+            "type": "number",
+            "label": "Most Features per Answer",
+            "help": (
+                "The most features of an uploaded map file one call can return, from 1 to 500. Counts and totals always "
+                "cover every feature that matches. Reading a file's features needs Enhanced Citations."
+            ),
+            "default": 500,
+            "min": 1,
+            "max": 500,
+            "depends_on": {"key": "enable_geospatial_action", "equals": True},
+        },
+        {
+            "key": "enable_map_data_layers",
+            "type": "switch",
+            "label": "Draw Uploaded Map Files on Maps",
+            "help": (
+                "Lets agents draw every feature of an uploaded map file on a map, colored by a property, with a legend. "
+                "The features go from the file to the browser and never through a model. Anyone who can open the map "
+                "sees them. Needs Enhanced Citations, which keeps the file. While this is off, maps show no data layers."
+            ),
+            "default": True,
+        },
     ],
     "planetary-computer-card": [
         {
@@ -6378,6 +6580,73 @@ ADMIN_SETTINGS_FIELDS = {
             "min": 1,
             "max": 50,
             "depends_on": {"key": "enable_planetary_computer_action", "equals": True},
+        },
+    ],
+    "map-imagery-card": [
+        {
+            "key": "enable_map_raster_layers",
+            "type": "switch",
+            "label": "Enable Imagery Layers on Maps",
+            "help": (
+                "Lets maps show imagery layers, such as a satellite scene, from the catalogs your Planetary Computer "
+                "actions read, and uploaded GeoTIFF files. SimpleChat fetches the pictures, so people's browsers never "
+                "contact a catalog. Anyone who can open a map sees a catalog's layers while the action that added them "
+                "is on, and an uploaded file only if they can open that file. While this is off, maps show no imagery "
+                "layers."
+            ),
+            "default": False,
+        },
+        {
+            "key": "enable_map_compare",
+            "type": "switch",
+            "label": "Allow Comparing Imagery Layers",
+            "help": (
+                "Lets people put two imagery layers of a map on either side of a divider. Agents can open a comparison "
+                "too. Nothing on the map changes."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
+            "key": "map_layer_tile_limit_per_user",
+            "type": "number",
+            "group": "Limits",
+            "label": "Tiles per Person",
+            "help": (
+                "How many map tiles SimpleChat fetches from a catalog for one person in the time below. A screen of "
+                "imagery is about 20 tiles. Each worker process counts separately."
+            ),
+            "default": 600,
+            "min": 10,
+            "max": 100000,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
+            "key": "map_layer_tile_limit_window_seconds",
+            "type": "number",
+            "group": "Limits",
+            "label": "Limit Window (seconds)",
+            "help": "The length of time the limit covers. 300 seconds is 5 minutes.",
+            "default": 300,
+            "min": 60,
+            "max": 86400,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
+            "key": "geotiff_map_copy_max_mb",
+            "type": "number",
+            "group": "Limits",
+            "label": "Largest GeoTIFF Prepared for Maps (MB)",
+            "help": (
+                "An uploaded GeoTIFF is drawn from a copy stored in blocks, written once in the background. This is "
+                "the largest one, unpacked, that a copy is written for: 10240 is 10 GB, which takes about 25 minutes "
+                "and up to 15 GB of temporary disk. A cloud-optimized GeoTIFF needs no copy at any size. 0 writes none."
+            ),
+            "default": 10240,
+            "min": 0,
+            "max": 102400,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
         },
     ],
     # --- Inbound MCP ------------------------------------------------------
@@ -9840,6 +10109,9 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "artifact_search_types": (
+        "Classic isn't extended for saved items. Its save leaves the key alone, so the choice made in V2 stays."
+    ),
     "embedding_model_selection": (
         "Both interfaces save the global embedding reference through the capability-models API. "
         "Classic has no named form field that could overwrite the shared binding or bypass compatibility checks."
@@ -11050,6 +11322,12 @@ def _normalize_field_value(key, value, field):
             return validate_workflow_min_schedule_interval_seconds(value), None, None
         except WorkflowLoopLimitError as error:
             return None, error.public_message, None
+
+    if key == "artifact_revision_limit":
+        try:
+            return validate_artifact_revision_limit(value), None, None
+        except PublicValueError as error:
+            return None, str(error), None
 
     if key == "chat_orchestration_max_workflows_per_user":
         try:

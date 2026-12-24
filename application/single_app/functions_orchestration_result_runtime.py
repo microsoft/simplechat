@@ -1358,7 +1358,7 @@ def retain_gather_result(step, context, result, *, source_manifest):
         prepared['operation_receipts'] = deepcopy(result['operation_receipts'])
     if result.get(PUBLISHED_FILES_KEY):
         # The files the step's functions saved, kept with its result so that an attempt that uses the
-        # result again still lists them (from 1.0.435).
+        # result again still lists them (from 1.0.478).
         prepared[PUBLISHED_FILES_KEY] = deepcopy(result[PUBLISHED_FILES_KEY])
     readers = getattr(context, 'integration_input_readers', {})
     for reader in readers.values():

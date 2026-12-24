@@ -13,7 +13,7 @@ data, so it stays small in the message's citations.
 
 import json
 import logging
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from flask import g, has_request_context
 from semantic_kernel.functions import kernel_function
@@ -23,6 +23,8 @@ from functions_action_files import ActionFileError, action_file_name, save_actio
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info
 from functions_document_usage import USE_KIND_SHOWN
+from functions_map_data_layers import build_document_layer, resolve_layer_changes
+from functions_map_layer_builder import LAYERS_OFF_MESSAGE, layer_from_reference
 from functions_map_artifacts import (
     MapAccess,
     attached_maps,
@@ -33,6 +35,8 @@ from functions_map_artifacts import (
     note_map_shown,
     record_map_use,
 )
+from functions_planetary_computer import CatalogClient, CatalogError
+from functions_settings import get_settings
 from functions_published_files import GENERATED_FILE_KEY
 from functions_shared_maps import (
     SHARED_MAP_CHANGE_RENDER_TYPE,
@@ -42,6 +46,9 @@ from functions_shared_maps import (
     require_shared_map_server_config,
     resolve_map_actor,
 )
+from geospatial_settings import DATA_LAYERS_OFF_MESSAGE, is_map_data_layers_enabled, offers_map_data_layers
+from map_layer_contract import LAYER_KIND_NAMES, LAYER_KINDS, RASTER_KIND, VECTOR_KIND
+from planetary_computer_settings import is_map_compare_enabled, is_map_raster_layers_enabled
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
@@ -56,6 +63,16 @@ SHARED_MAP_FUNCTION_NAMES = (
     "get_map_summary",
     "show_map",
     "export_map",
+    "set_basemap",
+    "add_map_layer",
+    "update_map_layer",
+    "remove_map_layer",
+    "add_document_features_to_map",
+    "compare_map_layers",
+)
+LAYER_SUMMARY_FIELDS = (
+    "id", "kind", "title", "acquired_at", "acquired_from", "acquired_to", "opacity", "visible", "order",
+    "feature_count", "label_property",
 )
 # The map server takes up to 40 features per call by default; larger sets are sent in parts.
 FEATURES_PER_CALL = 40
@@ -128,6 +145,26 @@ def invocation_context() -> Tuple[str, str, str]:
     return user_id, conversation_id, display_name
 
 
+def shared_map_functions() -> Tuple[str, ...]:
+    """The shared map functions an agent is offered now."""
+    settings = get_settings()
+    imagery, data = is_map_raster_layers_enabled(settings), offers_map_data_layers(settings)
+    # Each is offered only while an admin has a kind of layer on that it works with.
+    offered = {
+        "add_map_layer": imagery, "add_document_features_to_map": data,
+        "compare_map_layers": is_map_compare_enabled(settings),
+        "update_map_layer": imagery or data, "remove_map_layer": imagery or data,
+    }
+    return tuple(name for name in SHARED_MAP_FUNCTION_NAMES if offered.get(name, True))
+
+
+def _layer_summary(layer: Dict[str, Any]) -> Dict[str, Any]:
+    """A layer as an agent reads it: which it is and how it is shown, without its source or colors."""
+    summary = {name: layer[name] for name in LAYER_SUMMARY_FIELDS if layer.get(name) is not None}
+    color_by = (layer.get("style") or {}).get("color_by")
+    return {**summary, "colored_by": color_by["property"]} if color_by else summary
+
+
 def _phase_view(phase: Any) -> Dict[str, Any]:
     phase = phase if isinstance(phase, dict) else {}
     return {"id": phase.get("id"), "name": phase.get("name"), "color": phase.get("color")}
@@ -137,6 +174,7 @@ class SharedMapActionFunctions:
     """Kernel functions for the shared map source. Mixed into the Azure Maps action's plugin class."""
 
     _shared_map_client_factory: Optional[Callable[[Dict[str, str]], MapServerClient]] = None
+    _catalog_client_factory: Callable[[Dict[str, Any]], CatalogClient] = CatalogClient
 
     # --- Plumbing ---------------------------------------------------------------------------------
 
@@ -218,6 +256,7 @@ class SharedMapActionFunctions:
             "version": access.pinned_version,
             "current_phase_id": phases[-1].get("id") if phases else None,
             "phases": phases,
+            "layers": frozen.get("layers") or [],
             "counts": {"active": sum(len(frozen.get(kind) or []) for kind in ("markers", "paths", "areas"))},
         }
 
@@ -253,6 +292,8 @@ class SharedMapActionFunctions:
         updated: int = 0,
         retracted: int = 0,
         skipped: int = 0,
+        layers: Optional[Dict[str, int]] = None,
+        basemap: str = "",
         labels: Optional[List[str]] = None,
         summary: str,
         extra: Optional[Dict[str, Any]] = None,
@@ -272,9 +313,15 @@ class SharedMapActionFunctions:
             "conversation_id": actor.conversation_id,
             "source_action_name": str((self.manifest or {}).get("name") or ""),
         }
-        if action not in ("show", "create_map") and added + updated + retracted + (action == "start_phase"):
+        changed = added + updated + retracted + sum((layers or {}).values())
+        if action not in ("show", "create_map") and (changed or basemap or action == "start_phase"):
             note_map_changed(actor, map_id, version)
         result = {"success": True, "render_type": SHARED_MAP_CHANGE_RENDER_TYPE, "summary": summary, "shared_map": change}
+        # Beside the change and not in it: a saved citation keeps only so many entries of one object.
+        if layers:
+            result["layer_changes"] = layers
+        if basemap:
+            result["basemap"] = basemap
         if extra:
             result.update(extra)
         return result
@@ -519,7 +566,7 @@ class SharedMapActionFunctions:
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
     @kernel_function(
         description=(
-            "Read the shared map's phases, counts and most recent changes, so you know what is already on it before "
+            "Read the shared map's phases, counts, layers and most recent changes, so you know what is already on it before "
             "adding more."
         )
     )
@@ -530,6 +577,9 @@ class SharedMapActionFunctions:
             target, access = self._resolve_map(client, actor, map_id)
             details = self._map_details(client, access, target)
             version = int(details.get("version") or 0)
+            layers = details.get("layers")
+            if layers is None and client.supports_layers():
+                layers = (client.list_layers(access.actor, target) or {}).get("items")
             changes = client.list_changes(
                 access.actor, target, since_version=max(0, version - SUMMARY_RECENT_CHANGES), limit=SUMMARY_RECENT_CHANGES,
             )
@@ -540,6 +590,9 @@ class SharedMapActionFunctions:
                 "current_phase_id": details.get("current_phase_id"),
                 "phases": details.get("phases") or [],
                 "counts": details.get("counts") or {},
+                "layers": [
+                    _layer_summary(layer) for layer in layers or []
+                ],
                 "recent_changes": [
                     {key: change.get(key) for key in ("version", "action", "phase_id", "added", "updated", "retracted", "labels", "at")}
                     for change in (changes or {}).get("items") or []
@@ -592,7 +645,7 @@ class SharedMapActionFunctions:
             "Save the shared map as a file the person can download and open in mapping software. file_format is "
             "geojson or kml. Leave map_id empty for this conversation's map. phases limits it to phase IDs such as "
             "P1,P2; leave it empty for the whole map. The file holds the map's points, paths and areas with their "
-            "details, not its imagery layers, photos or background map. It is listed with the answer. "
+            "details, not its imagery or data layers, photos or background map. It is listed with the answer. "
             "Call it once for each format wanted, after the map is finished."
         )
     )
@@ -623,8 +676,205 @@ class SharedMapActionFunctions:
             return {
                 "file_name": card["file_name"], "title": title, "version": version,
                 "summary": f"Saved \"{title}\" at version {version} as {card['file_name']}.",
-                "left_out": "Imagery layers, photos and the background map are not in the file.",
+                "left_out": "Imagery and data layers, photos and the background map are not in the file.",
                 GENERATED_FILE_KEY: card,
             }
 
         return self._run("export_map", run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Show two imagery layers of the shared map side by side, with a divider people drag, such as the same place "
+            "before and after a date. Put the earlier layer on the left. It changes nothing on the map. get_map_summary "
+            "lists the layer ids and their dates; add the layers first if they aren't on the map."
+        )
+    )
+    def compare_map_layers(self, left_layer_id: str, right_layer_id: str, map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            if not is_map_compare_enabled(get_settings()):
+                raise SharedMapError(403, "compare_off", "Comparing imagery layers is turned off, or imagery layers are.")
+            left, right = str(left_layer_id or "").strip(), str(right_layer_id or "").strip()
+            if left == right:
+                raise SharedMapError(400, "same_layer", "Name two different layers to compare.")
+            client = self._shared_map_client()
+            client.require_layer_support()
+            actor = self._shared_map_actor()
+            target, access = self._resolve_map(client, actor, map_id)
+            details = self._map_details(client, access, target)
+            layers = details.get("layers")
+            if layers is None:
+                layers = (client.list_layers(access.actor, target) or {}).get("items")
+            titles = {layer.get("id"): str(layer.get("title") or "") for layer in layers or [] if layer.get("kind") == RASTER_KIND}
+            missing = [layer_id or "(empty)" for layer_id in (left, right) if layer_id not in titles]
+            if missing:
+                raise SharedMapError(
+                    404, "layer_not_on_map",
+                    f"Not an imagery layer on this map: {', '.join(missing)}. The map's imagery layers are: {', '.join(titles) or 'none'}.",
+                )
+            current = next(
+                (item for item in details.get("phases") or [] if item.get("id") == details.get("current_phase_id")), {},
+            )
+            result = self._change_result(
+                actor, target, details.get("title") or "", "compare_layers",
+                version=int(details.get("version") or 0), change_id=None, phase=current, labels=[titles[left], titles[right]],
+                summary=f"Comparing \"{titles[left]}\" on the left with \"{titles[right]}\" on the right on \"{details.get('title')}\".",
+                extra={"compare": {"left": left, "right": right}},
+            )
+            record_map_use(actor.conversation, map_document_id(target), USE_KIND_SHOWN, message_id=actor.message_id)
+            return result
+
+        return self._run("compare_map_layers", run)
+
+    def _change_layer(
+        self, operation: str, map_id: str, change: Callable[..., Tuple[Dict[str, Any], str, str]], *, kinds: Sequence[str] = LAYER_KINDS,
+    ) -> Dict[str, Any]:
+        """Run one change to a map's layers. ``change`` returns the server's reply, what was done and the verb for it.
+
+        ``kinds`` are the kinds of layer it can be about; one of them must be turned on.
+        """
+        def run() -> Dict[str, Any]:
+            settings = get_settings()
+            turned_on = {RASTER_KIND: is_map_raster_layers_enabled(settings), VECTOR_KIND: is_map_data_layers_enabled(settings)}
+            if not any(turned_on[kind] for kind in kinds):
+                raise SharedMapError(403, "layers_off", DATA_LAYERS_OFF_MESSAGE if kinds == (VECTOR_KIND,) else LAYERS_OFF_MESSAGE)
+            client = self._shared_map_client()
+            client.require_layer_support()
+            actor = self._shared_map_actor()
+            target = self._writable_map(client, actor, map_id)
+            result, kind, verb = change(client, actor, target, settings)
+            title = (client.get_map(actor, target) or {}).get("title") or ""
+            layer = result.get("layer") or {}
+            named = f"{LAYER_KIND_NAMES.get(layer.get('kind'), 'layer')} \"{layer.get('title')}\" on \"{title}\""
+            unchanged = bool(result.get("unchanged"))
+            return self._change_result(
+                actor, target, title, operation,
+                version=int(result.get("version") or 0), change_id=result.get("change_id"),
+                phase=result.get("phase") or {}, layers={} if unchanged else {kind: 1}, labels=[layer.get("title") or ""],
+                summary=(
+                    f"No change to the {named}." if unchanged else f"{verb} the {named}."
+                ),
+                extra={"layer": _layer_summary(layer)},
+            )
+
+        return self._run(operation, run)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Add imagery, such as a satellite scene or a vegetation index, to the shared map under its features. "
+            "layer_json is the layer that an imagery action's prepare_map_layer returned, unchanged. For an uploaded "
+            "GeoTIFF it is {\"document_id\": \"...\"} instead, with optional bands (one band number, or three for red, "
+            "green and blue), render (natural for three bands or class colors; grey, viridis, magma or terrain for one "
+            "band) and title. People who can't open that file don't see its layer. A map holds up to "
+            "8 layers; adding one that is already there changes nothing. Each new layer goes on top."
+        )
+    )
+    def add_map_layer(self, layer_json: str, map_id: str = "") -> dict:
+        def change(client: MapServerClient, actor: MapActor, target: str, settings: Dict[str, Any]):
+            try:
+                layer = layer_from_reference(
+                    actor.user_id, layer_json, settings, client_factory=self._catalog_client_factory,
+                )
+            except ValueError as exc:
+                raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+            except CatalogError as exc:
+                raise SharedMapError(502, exc.error_type, exc.message) from exc
+            return client.add_layer(actor, target, layer), "added", "Added"
+
+        return self._change_layer("add_layer", map_id, change, kinds=(RASTER_KIND,))
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Draw every feature of an uploaded map file (GeoJSON, KML, KMZ, GPX, a shapefile or a GeoPackage in a "
+            "workspace) on the shared map as a data layer, straight from the file. Use this instead of copying the "
+            "file's features into add_to_map. layer names one of the file's layers and is needed only when it has "
+            "several. style_json is a JSON object with any of color (#rrggbb), fill_opacity (0 to 1), line_width (1 to 8) "
+            "and color_by. color_by is a property's name, or an object with property, type (categories or range), "
+            "categories (a list of values, or of {value, color}, up to 12), ramp (yellow_red, blue, viridis or "
+            "purple_green), min, max, unit and other_color; what is left out comes from the values in the file, and the "
+            "map shows a legend. label_property is the property that names each feature. A map holds up to 8 data layers. "
+            "To color one that is already there differently, use update_map_layer."
+        )
+    )
+    def add_document_features_to_map(
+        self, document_id: str, layer: str = "", title: str = "", style_json: str = "", label_property: str = "", map_id: str = "",
+    ) -> dict:
+        def change(client: MapServerClient, actor: MapActor, target: str, settings: Dict[str, Any]):
+            client.require_data_layer_support()
+            try:
+                record = build_document_layer(
+                    actor.user_id, document_id, settings, layer=layer, title=title, style=style_json,
+                    label_property=label_property, conversation_id=actor.conversation_id,
+                )
+            except ValueError as exc:
+                raise SharedMapError(400, getattr(exc, "error_type", "invalid_layer"), str(exc)) from exc
+            return client.add_layer(actor, target, record), "added", "Added"
+
+        return self._change_layer("add_layer", map_id, change, kinds=(VECTOR_KIND,))
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Change how a layer already on the shared map is shown. changes_json is a JSON object with any of "
+            "title, opacity (0 to 1), visible (true or false) and order (higher is on top). A data layer also takes "
+            "style and label_property, as add_document_features_to_map does. To show other imagery or another file, add "
+            "a new layer. get_map_summary lists the layer ids."
+        )
+    )
+    def update_map_layer(self, layer_id: str, changes_json: str, map_id: str = "") -> dict:
+        def change(client: MapServerClient, actor: MapActor, target: str, _settings: Dict[str, Any]):
+            changes = _parse_json(changes_json, "changes_json", dict, {})
+            if {"style", "label_property"} & set(changes):
+                held = (client.list_layers(actor, target) or {}).get("items") or []
+                layer = next((item for item in held if item.get("id") == str(layer_id or "").strip()), None)
+                if layer and layer.get("kind") == VECTOR_KIND:
+                    try:
+                        changes = resolve_layer_changes(layer, changes, actor.user_id, conversation_id=actor.conversation_id)
+                    except ValueError as exc:
+                        raise SharedMapError(400, getattr(exc, "error_type", "invalid_layer"), str(exc)) from exc
+            return client.update_layer(actor, target, str(layer_id or "").strip(), changes), "updated", "Updated"
+
+        return self._change_layer("update_layer", map_id, change)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Take a layer off the shared map, with the reason. Earlier versions of the map still show it."
+        )
+    )
+    def remove_map_layer(self, layer_id: str, reason: str, map_id: str = "") -> dict:
+        def change(client: MapServerClient, actor: MapActor, target: str, _settings: Dict[str, Any]):
+            result = client.remove_layer(actor, target, str(layer_id or "").strip(), str(reason or "").strip())
+            return result, "removed", "Removed"
+
+        return self._change_layer("remove_layer", map_id, change)
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Set the background of the shared map for everyone: microsoft.base.road for streets, microsoft.imagery for "
+            "a satellite picture with no date, or none for a plain background. For imagery of a date, add a layer instead."
+        )
+    )
+    def set_basemap(self, basemap: str, map_id: str = "") -> dict:
+        def run() -> Dict[str, Any]:
+            chosen = str(basemap or "").strip()
+            client = self._shared_map_client()
+            client.require_layer_support()
+            actor = self._shared_map_actor()
+            target = self._writable_map(client, actor, map_id)
+            before = client.get_map(actor, target) or {}
+            result = client.update_map(actor, target, {"basemap": chosen})
+            title = before.get("title") or ""
+            version = int(result.get("version") or 0)
+            changed = version != int(before.get("version") or 0)
+            return self._change_result(
+                actor, target, title, "update_map",
+                version=version, change_id=result.get("change_id"),
+                phase=result.get("phase") or {}, basemap=chosen if changed else "",
+                summary=f"{'Set' if changed else 'Kept'} the background of \"{title}\" as {chosen}.",
+            )
+
+        return self._run("set_basemap", run)

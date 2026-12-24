@@ -52,6 +52,24 @@ Turning this off hides the destination and removes the personal scope from chat.
 already stored stay in place but become unreachable, so this retires the feature rather than
 clearing it.
 
+A chart, diagram or generated image saved to a workspace keeps its earlier versions, so people can see who changed
+it and go back. **Versions Kept Per Saved Item** sets how many. It applies to personal and group
+workspaces. The first and the current version are always kept, and lowering the number trims each item
+when it is next changed.
+
+**Saved Items Found by Search**, in the V2 admin settings, chooses which kinds of saved item, maps included, workspace search and chat
+answers can find. It also applies to personal and group workspaces. A kind you clear stays in Documents and in
+conversations, and people can still select one of its items for a question. Existing items follow a change in the background,
+which can take a while when there are many.
+
+A document's **Used in** list shows the conversations that used it, starting with the release that added the
+list. To add the documents that older answers cited, use **Older Conversations in Used In** in
+the V2 admin settings:
+
+1. Select **Check the cost**. This counts them, estimates the Cosmos DB request units and adds nothing.
+2. Select **Add older conversations**. It runs in the background, so you can leave the page.
+3. Select **Stop** to pause it. What was added stays, and **Carry on** continues from there.
+
 ### Group Workspaces {#group-workspaces-section}
 
 A group is a named membership sharing one document library, prompt set and agent catalogue.
@@ -84,6 +102,8 @@ about a setting still resolves to the same words.
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Enable Personal Workspaces | Gives every user a private space, shown to end users as My Workspace. | On | `enable_user_workspace`; capability toggle |
+| Versions Kept Per Saved Item | How many versions a saved chart, diagram or image keeps, from 20 to 50. Shared maps are not affected. | 30 | `artifact_revision_limit` |
+| Saved Items Found by Search | Which kinds of saved item workspace search and chat answers can find: maps, charts, diagrams and generated images. | All | `artifact_search_types` |
 | Enable Group Workspaces | Lets users form groups that share a document library, prompts and agents. Gates everything else in the section. | On | `enable_group_workspaces`; capability toggle |
 | Allow Users to Create Groups | Off freezes the group list without disabling existing groups, and overrides the role requirement below. | On | `enable_group_creation`; the classic page renders this inverted, as "Disable Group Creation" |
 | Require CreateGroups App Role | Narrows group creation to holders of the `CreateGroups` role. | Off | `require_member_of_create_group` |

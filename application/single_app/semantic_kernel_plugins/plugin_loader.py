@@ -48,7 +48,7 @@ def discover_plugins() -> Dict[str, Type[BasePlugin]]:
 
 
 def action_file_formats(manifest: Dict[str, Any]) -> List[str]:
-    """The file formats a stored action can save, as its plugin declares them (from 1.0.435).
+    """The file formats a stored action can save, as its plugin declares them (from 1.0.478).
 
     The plugin of type ``example`` is in ``example_plugin.py``. A type without such a module, and one that
     cannot be loaded here, saves none. No plugin is created and nothing is called outside the process.

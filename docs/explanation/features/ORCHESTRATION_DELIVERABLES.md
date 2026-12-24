@@ -7,7 +7,7 @@
 **Gathered results and charts must reach the user, with chart delivery checks, added in version: 0.261.293**
 **A hand-off may deliver the files its blueprint outputs name, added in version: 1.0.210**
 **An email or a meeting invite prepared for approval is a deliverable, added in version: 1.0.270**
-**An action may deliver a GeoJSON or KML file it saves itself, added in version: 1.0.435**
+**An action may deliver a GeoJSON or KML file it saves itself, added in version: 1.0.478**
 
 Deliverables shipped in the React V2 branch as 0.261.138. The V2 shared workspaces branch had already assigned 0.261.138 to its native group agents, so there deliverables arrive with the React V2 base merge in version **0.261.181**.
 
@@ -114,7 +114,7 @@ is shown, so the two cannot disagree:
 - `delivers` may reference only declared deliverables, and an unavailable deliverable may
   not be delivered by any step.
 - A step's capability must be able to produce what it delivers:
-  - a GeoJSON or KML file only from an `action_invoke` step whose action saves that format (from 1.0.435;
+  - a GeoJSON or KML file only from an `action_invoke` step whose action saves that format (from 1.0.478;
     see [Geospatial Calculations and Export](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md)),
   - any other file only from `render_file`, and its `output_format` must equal the file's format,
     or (from 1.0.210) from a `workflow_handoff` step whose blueprint `outputs` name the file

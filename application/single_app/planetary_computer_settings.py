@@ -40,6 +40,8 @@ GEOCATALOG_SCOPE_MESSAGE = (
     "Only a global action can read a GeoCatalog, because it reads with SimpleChat's own identity. "
     "Ask an admin to add it as a global action, or use the Planetary Computer data catalog."
 )
+# A map layer's source type, and the catalog an action of that kind reads.
+CATALOG_OF_LAYER_SOURCE = {"planetary_computer": CATALOG_SOURCE_PUBLIC, "geocatalog": CATALOG_SOURCE_GEOCATALOG}
 
 
 def _additional_fields(manifest: Any) -> Dict[str, Any]:
@@ -51,6 +53,15 @@ def get_catalog_source(manifest: Any) -> str:
     """The catalog an action reads. Anything but an exact ``geocatalog`` is the public catalog."""
     source = str(_additional_fields(manifest).get("catalog_source") or "").strip().lower()
     return source if source in CATALOG_SOURCES else CATALOG_SOURCE_PUBLIC
+
+
+def is_map_raster_layers_enabled(settings: Optional[Dict[str, Any]]) -> bool:
+    return (settings or {}).get("enable_map_raster_layers") is True
+
+
+def is_map_compare_enabled(settings: Optional[Dict[str, Any]]) -> bool:
+    """Whether two imagery layers can be compared. It is on unless an admin turned it off, and needs imagery layers."""
+    return is_map_raster_layers_enabled(settings) and (settings or {}).get("enable_map_compare", True) is not False
 
 
 def is_planetary_computer_enabled(settings: Optional[Dict[str, Any]]) -> bool:

@@ -35,8 +35,15 @@ from functions_authentication import login_required, user_required, get_current_
 from functions_appinsights import log_event
 from functions_workspace_saves import cancel_save_request, read_workspace_saves, save_generated_file
 from functions_settings import get_max_file_size_mb, get_settings, enabled_required
+from functions_documents import build_document_download_response
 from functions_documents import get_document_blob_storage_info, get_document_record
-from functions_image_formats import ImageFormatError, PREVIEW_VARIANTS, is_image_file_name, to_browser_image
+from functions_image_formats import (
+    ImageFormatError,
+    PREVIEW_VARIANTS,
+    is_image_file_name,
+    is_raster_too_large_to_load,
+    to_browser_image,
+)
 from functions_image_references import personal_document_metadata_reader
 from functions_conversation_memory import is_conversation_memory_blob_path
 from functions_visio import render_vsdx_page_preview
@@ -47,6 +54,7 @@ from functions_generated_file_approvals import assert_generated_file_approval_al
 from functions_generated_artifact_sources import authorize_generated_artifact_source, has_generated_artifact_source
 from functions_orchestration_artifact_binding import is_orchestration_artifact_source
 from functions_saved_analysis import authorize_analysis_artifact
+from functions_saved_images import read_saved_image_file
 from functions_simplechat_operations import (
     download_blob_content,
 )
@@ -353,6 +361,8 @@ def register_enhanced_citations_routes(bp):
             # Serve the image content directly
             return serve_enhanced_citation_content(raw_doc)
 
+        except ImageFormatError as exc:
+            return jsonify({"error": exc.public_message, "error_code": exc.code}), exc.status_code
         except Exception as e:
             log_route_exception('get_enhanced_citation_image', e)
             return jsonify({"error": 'An unexpected error occurred. Try again, or contact an administrator if it continues.'}), 500
@@ -750,7 +760,10 @@ def register_enhanced_citations_routes(bp):
                 # An unscoped read also searches group and public containers, bypassing their flags.
                 read_kwargs["metadata_reader"] = personal_document_metadata_reader
 
-            active_document, content = read_available_document_bytes(doc_id, **read_kwargs)
+            saved_image = None if scope == "public" else read_saved_image_file(
+                doc_id, user_id, group_id=scope_id if scope == "group" else None,
+            )
+            active_document, content = saved_image or read_available_document_bytes(doc_id, **read_kwargs)
             if scope == "personal" and (
                 active_document.get("group_id") or active_document.get("public_workspace_id")
             ):
@@ -1192,6 +1205,9 @@ def serve_enhanced_citation_content(raw_doc, content_type=None, force_download=F
     Server-side rendering: Serve enhanced citation file content directly
     Based on the logic from the existing view_pdf function but serves content directly
     """
+    if force_download and is_raster_too_large_to_load(raw_doc):
+        return build_document_download_response(raw_doc)
+
     # Get blob storage client
     blob_service_client = CLIENTS.get("storage_account_office_docs_client")
     if not blob_service_client:
@@ -1218,8 +1234,8 @@ def serve_enhanced_citation_content(raw_doc, content_type=None, force_download=F
             force_download=force_download,
         )
 
-        # Download blob content directly
-        raw_doc, content = read_available_document_bytes(raw_doc, purpose="citation")
+        # Download blob content directly. A download is the original file; anything else may be its preview.
+        raw_doc, content = read_available_document_bytes(raw_doc, purpose="download" if force_download else "citation")
         
         # Determine content type if not provided
         if not content_type:

@@ -21,14 +21,17 @@ from azure.cosmos.exceptions import (
 )
 
 from test_support import map_server_harness as harness
+from test_support.raster_layer_stub import raster_layers_stub
 
 APP_DIR = harness.REPO_ROOT / "application" / "single_app"
 MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
-    "map_layer_contract", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
-    "functions_map_artifact_jobs", "functions_shared_map_action",
+    "map_layer_contract", "map_operations", "functions_map_layer_tokens", "functions_map_data_layers", "shared_map_settings", "functions_workspace_artifacts", "functions_artifact_search", "functions_shared_maps", "functions_map_artifacts",
+    "functions_map_history", "functions_map_artifact_jobs", "functions_shared_map_action",
+    "map_assist_geometry", "functions_model_connection_requests", "functions_block_revision_assist", "functions_assist_submissions",
+    "functions_azure_maps_services", "functions_map_assist",
 )
 
 # What the stubbed SimpleChat modules answer. Each test sets what it needs.
@@ -51,7 +54,9 @@ def reset_state():
             },
             "team-2": {"id": "team-2", "name": "Team Two", "status": "active", "owner": {"id": "owner-2"}, "admins": []},
         },
-        uses=[], notifications=[], chunks={}, chunk_saves=0, logs=[],
+        # Document id -> (store, file name, scope), or the error opening it raises.
+        map_files={},
+        uses=[], notifications=[], chunks={}, chunk_saves=0, logs=[], lookups=[],
         conversations={
             PERSONAL_CONVERSATION: {"id": PERSONAL_CONVERSATION, "user_id": "user-1", "access": {}},
             GROUP_CONVERSATION: {
@@ -89,6 +94,14 @@ _CLAUSES = (
     (re.compile(r"^(c\.[\w.]+) <= (.+)$"), lambda left, right: left is not None and left <= right),
     (re.compile(r"^(c\.[\w.]+) > (.+)$"), lambda left, right: left is not None and left > right),
 )
+
+
+def summary_is_due(record, values):
+    """What ``functions_artifact_search.SUMMARY_DUE_CONDITION`` asks of one record."""
+    return record["artifact_refresh_after"] <= values["@now"] and (
+        record["artifact_version"] > record["artifact_indexed_version"]
+        or (record["artifact_type"] in values["@searchable_types"]) == (record.get("artifact_search_excluded") is True)
+    )
 
 
 class DocumentsContainer:
@@ -157,10 +170,19 @@ class DocumentsContainer:
         return int(text)
 
     def _holds(self, condition, record, values):
+        due = sys.modules["functions_artifact_search"].SUMMARY_DUE_CONDITION
+        if due in condition:
+            if not summary_is_due(record, values):
+                return False
+            condition = condition.replace(f" AND {due}", "")
         for clause in condition.split(" AND "):
             contains = re.match(r"^ARRAY_CONTAINS\((@\w+), c\.id\)$", clause)
             if contains:
                 if record["id"] not in values[contains.group(1)]:
+                    return False
+                continue
+            if clause == sys.modules["functions_artifact_search"].STILL_SEARCHABLE_CONDITION:
+                if record.get("artifact_search_excluded"):
                     return False
                 continue
             for pattern, test in _CLAUSES:
@@ -176,7 +198,7 @@ class DocumentsContainer:
         return True
 
 
-DOCUMENTS = {"user": DocumentsContainer(), "group": DocumentsContainer()}
+DOCUMENTS = {"user": DocumentsContainer(), "group": DocumentsContainer(), "public": DocumentsContainer()}
 
 
 def _cosmos_not_found():
@@ -230,6 +252,28 @@ def _selected_source_ids(user_metadata, selected_document_ids=None):
     return list(selected_document_ids or [])
 
 
+def _open_map_file(document_id, user_id, *, conversation_id=None):
+    """The features of an uploaded map file, for a person who can read it."""
+    held = STATE["map_files"].get(document_id)
+    if held is None:
+        raise ValueError("No document with that id is available to you.")
+    if isinstance(held, Exception):
+        raise held
+    return held
+
+
+def _open_map_document(document, user_id, *, resolver=None):
+    assert resolver("container", "path", user_id) is document, "The map vouches for the person, so the record is given."
+    return _open_map_file(document["id"], user_id)[:2]
+
+
+class LookupCounter:
+    """Counts lookups in STATE, in place of the limiter's Cosmos counters."""
+
+    def count_lookup(self, user_id, conversation_id):
+        STATE["lookups"].append((user_id, conversation_id))
+
+
 def _passthrough_decorator(*args, **kwargs):
     def decorate(function):
         return function
@@ -251,7 +295,10 @@ def shared_map_modules():
         "config": _stub(
             "config", cosmos_conversations_container=_Conversations(), SECRET_KEY="functional-test-secret",
             ALLOWED_EXTENSIONS={"pdf", "geojson", "docx"}, cosmos_user_documents_container=DOCUMENTS["user"],
-            cosmos_group_documents_container=DOCUMENTS["group"],
+            cosmos_group_documents_container=DOCUMENTS["group"], cosmos_public_documents_container=DOCUMENTS["public"],
+        ),
+        "functions_geospatial_features": _stub(
+            "functions_geospatial_features", open_feature_context=_open_map_file, open_document_store=_open_map_document,
         ),
         "functions_appinsights": _stub("functions_appinsights", log_event=lambda message, **kwargs: STATE["logs"].append((message, kwargs))),
         "functions_collaboration": _stub(
@@ -291,8 +338,19 @@ def shared_map_modules():
             "functions_documents", save_chunks=_save_chunks,
             delete_document_chunks=lambda document_id, **kwargs: STATE["chunks"].pop(document_id, None),
         ),
+        "functions_azure_maps": _stub(
+            "functions_azure_maps", AZURE_MAPS_DEFAULT_ENDPOINT="https://atlas.microsoft.com", AZURE_MAPS_GEOCODE_API_VERSION="1",
+            AZURE_MAPS_ROUTE_API_VERSION="1", AZURE_MAPS_SEARCH_API_VERSION="1", AZURE_MAPS_SOURCE_DIRECT="azure_maps",
+            AZURE_MAPS_SOURCE_SHARED_SERVER="shared_map_server", AZURE_MAPS_TIMEZONE_API_VERSION="1",
+        ),
+        "functions_azure_maps_lookup_limits": _stub(
+            "functions_azure_maps_lookup_limits", build_lookup_limiter=lambda settings: LookupCounter(),
+        ),
+        "functions_outbound_destinations": _stub("functions_outbound_destinations", OutboundDestinationError=type("OutboundDestinationError", (Exception,), {})),
+        "functions_outbound_http": _stub("functions_outbound_http", guarded_probe_request=None, create_guarded_session=None),
         "utils_cache": _stub("utils_cache", invalidate_document_cache=lambda *args, **kwargs: None),
         "functions_settings": _stub("functions_settings", get_settings=lambda: STATE["settings"]),
+        "functions_raster_layers": raster_layers_stub(),
         "functions_authentication": _stub(
             "functions_authentication", get_current_user_id=lambda: None, get_current_user_info=lambda: {},
         ),

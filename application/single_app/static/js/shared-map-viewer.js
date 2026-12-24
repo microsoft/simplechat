@@ -9,6 +9,10 @@
 // Every label, description, category and field is action output, so it is only ever written with
 // textContent. Tiles come only from SimpleChat's tile route, and the map is drawn on black where a
 // tile is missing.
+//
+// The list of changes, with undo and restore, is in shared-map-history.js.
+
+import { createMapHistory } from "./shared-map-history.js";
 
 const MAP_ID_PATTERN = /^map-[0-9a-f]{20}$/;
 const PHASE_ID_PATTERN = /^P\d{1,3}$/;
@@ -165,6 +169,8 @@ function readSnapshot(raw) {
         asOfVersion: finite(raw.as_of_version) || finite(raw.version) || 1,
         phases,
         features: readFeatures(raw),
+        canRestore: raw.access?.live !== false && raw.archived !== true && raw.access?.can_restore === true,
+        restoring: raw.restoring ? { toVersion: finite(raw.restoring.to_version) || 0, undoes: safeText(raw.restoring.undoes) } : null,
         notice: raw.access?.live === false
             ? FROZEN_NOTICES[raw.access.frozen_reason] || FROZEN_NOTICES.deleted
             : raw.archived === true ? "This map was deleted from the workspace, so it can no longer change." : "",
@@ -514,9 +520,15 @@ async function loadSnapshot({ highlightSince = null } = {}) {
         }
         renderHeader();
         renderPhases();
-    renderDownload();
+        renderDownload();
         renderLegendAndList();
         drawFeatures();
+        if (historyVersion !== snapshot.version) {
+            historyVersion = snapshot.version;
+            mapHistory.load();
+        } else {
+            mapHistory.render();
+        }
         if (state.highlighted.size > 0) {
             window.setTimeout(() => {
                 state.highlighted = new Set();
@@ -560,6 +572,20 @@ function followLive() {
 }
 
 let timelineTimer = null;
+
+const mapHistory = createMapHistory({
+    mapId,
+    accessQuery,
+    getView: () => ({
+        version: state.snapshot?.version || 0,
+        shownVersion: state.snapshot?.asOfVersion || 0,
+        canRestore: state.snapshot?.canRestore === true,
+        restoring: state.snapshot?.restoring || null,
+    }),
+    showVersion: (version) => showVersion(version),
+    onChanged: () => loadSnapshot(),
+});
+let historyVersion = 0;
 
 function showVersion(version) {
     state.asOfVersion = version && state.snapshot && version < state.lastVersion ? version : null;

@@ -42,7 +42,7 @@ def test_route_exposes_agent_citation_artifact_endpoint():
         'build_message_artifact_payload_map',
         "artifact_payload_map.get(str(artifact_id or ''))",
         # #912 refreshes Azure Maps tile tokens and disables caching on the response.
-        "response = jsonify({'citation': refresh_azure_maps_citation_payload(citation)})",
+        "response = jsonify({'citation': refresh_azure_maps_citation_payload(citation, user_id)})",
         'return _disable_response_caching(response)',
     ]
 

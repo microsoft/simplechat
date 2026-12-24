@@ -124,6 +124,11 @@ from functions_rate_limit import (
     build_rate_limit_message,
 )
 from functions_service_health_defaults import get_default_service_health
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    validate_artifact_revision_limit,
+)
+from functions_artifact_search import ARTIFACT_SEARCH_TYPES, validate_artifact_search_types
 from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from legacy_action_validation import validate_legacy_plugin_settings_update
@@ -1872,6 +1877,7 @@ UPLOAD_CATEGORY_LIMIT_DEFAULTS = {
     'upload_limit_picture_mb': 64,
     'upload_limit_tabular_mb': 250,
     'upload_limit_geospatial_mb': 100,
+    'upload_limit_raster_mb': 5000,
     'upload_limit_audio_mb': 300,
     'upload_limit_video_mb': 2000,
 }
@@ -1884,6 +1890,52 @@ def normalize_upload_limit_mb(value, default, maximum):
     except (TypeError, ValueError, OverflowError):
         megabytes = 0
     return min(megabytes if megabytes > 0 else default, maximum)
+
+
+def is_geotiff_processing_enabled(settings):
+    """Whether a georeferenced TIFF is read as map data. Off, every TIFF is a picture."""
+    return bool((settings or {}).get('enable_geotiff_processing', True))
+
+
+# Large GeoTIFF uploads, sent in blocks (functions_upload_sessions.py): key -> (default, least, most).
+LARGE_UPLOAD_LIMITS = {
+    'max_geospatial_file_size_mb': (51200, 1, 204800),
+    'large_upload_block_size_mb': (8, 4, 32),
+    'large_upload_session_idle_hours': (24, 1, 168),
+    'large_upload_max_sessions_per_user': (2, 1, 20),
+    'large_upload_max_pending_gb_per_user': (100, 1, 1000),
+}
+
+
+def get_large_upload_settings(settings):
+    """The large upload switch and its limits, in the units the code uses."""
+    limits = {
+        key: max(least, normalize_upload_limit_mb((settings or {}).get(key), default, most))
+        for key, (default, least, most) in LARGE_UPLOAD_LIMITS.items()
+    }
+    return {
+        'enabled': bool((settings or {}).get('enable_large_geospatial_uploads', False)),
+        'max_file_bytes': limits['max_geospatial_file_size_mb'] * 1024 * 1024,
+        'block_bytes': limits['large_upload_block_size_mb'] * 1024 * 1024,
+        'idle_hours': limits['large_upload_session_idle_hours'],
+        'max_sessions': limits['large_upload_max_sessions_per_user'],
+        'max_pending_bytes': limits['large_upload_max_pending_gb_per_user'] * 1024 ** 3,
+    }
+
+
+# The largest GeoTIFF, unpacked, that a copy for map tiles is written for. 0 writes none.
+DEFAULT_GEOTIFF_MAP_COPY_MAX_MB = 10240
+GEOTIFF_MAP_COPY_RANGE_MB = (0, 102400)
+
+
+def get_map_copy_limit_bytes(settings):
+    """The saved limit in bytes, held to its range, or the default when it isn't a number."""
+    least, most = GEOTIFF_MAP_COPY_RANGE_MB
+    try:
+        number = int(str((settings or {}).get('geotiff_map_copy_max_mb')).strip())
+    except (TypeError, ValueError):
+        number = DEFAULT_GEOTIFF_MAP_COPY_MAX_MB
+    return max(least, min(most, number)) * 1024 * 1024
 
 
 def get_max_file_size_mb(settings):
@@ -1940,6 +1992,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_shared_map_server': False,
         'shared_map_server_url': '',
         'shared_map_server_audience': '',
+        # Restoring a version of a shared map and undoing a change to it (functions_map_history.py).
+        'enable_map_restore': True,
+        # Ask AI on shared maps (functions_map_assist.py). It sends what is on the map to a model, so it starts off.
+        'enable_map_ask_ai': False,
         # Azure Maps location lookups (functions_azure_maps_lookup_action.py). Each one is billed, so they start off.
         'enable_azure_maps_lookups': False,
         'azure_maps_lookup_limit_per_user': 60,
@@ -1948,9 +2004,19 @@ def get_settings(use_cosmos=False, include_source=False):
         # The Planetary Computer action type (functions_planetary_computer.py).
         'enable_planetary_computer_action': False,
         'planetary_computer_max_scenes_per_search': 50,
+
+        # Imagery layers on maps (functions_map_layers.py)
+        'enable_map_raster_layers': False,
+        # Comparing two imagery layers with a divider and a strip of dates.
+        'enable_map_compare': True,
+        'enable_map_data_layers': True,
+        'map_layer_tile_limit_per_user': 600,
+        'map_layer_tile_limit_window_seconds': 300,
+        'geotiff_map_copy_max_mb': DEFAULT_GEOTIFF_MAP_COPY_MAX_MB,
         # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
         'enable_geospatial_action': True,
         'geospatial_max_vertices': 20000,
+        'geospatial_max_features_returned': 500,
         'enable_fact_memory_plugin': True,
         'enable_tabular_processing_plugin': False,
         'enable_analysis_deliverable_contract_telemetry': False,
@@ -2089,6 +2155,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workflow_plan_replay': False,
         # How many workflows created from chat one user may hold.
         'chat_orchestration_max_workflows_per_user': CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
+        # Versions a saved chart, diagram or image keeps, its original and current one always among them.
+        'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
+        # The kinds of saved item that workspace search can find.
+        'artifact_search_types': [*ARTIFACT_SEARCH_TYPES],
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
         # Planner model binding. Unset falls back to the deployment's default chat model,
@@ -2645,6 +2715,9 @@ def get_settings(use_cosmos=False, include_source=False):
         # Other
         'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
         **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
+        'enable_geotiff_processing': True,
+        'enable_large_geospatial_uploads': False,
+        **{key: default for key, (default, _least, _most) in LARGE_UPLOAD_LIMITS.items()},
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,
@@ -3065,6 +3138,16 @@ def update_settings(new_settings, *, expected_etag=None):
                     new_settings['chat_orchestration_max_workflow_handoffs_per_day']
                 )
             ),
+        }
+    if isinstance(new_settings, dict) and 'artifact_revision_limit' in new_settings:
+        new_settings = {
+            **new_settings,
+            'artifact_revision_limit': validate_artifact_revision_limit(new_settings['artifact_revision_limit']),
+        }
+    if isinstance(new_settings, dict) and 'artifact_search_types' in new_settings:
+        new_settings = {
+            **new_settings,
+            'artifact_search_types': validate_artifact_search_types(new_settings['artifact_search_types']),
         }
     if isinstance(new_settings, dict) and 'chat_orchestration_max_workflows_per_user' in new_settings:
         new_settings = {

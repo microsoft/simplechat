@@ -172,7 +172,7 @@ class AgentExecutionFrame:
     orchestration_allow_generated_files: Optional[bool] = field(
         default_factory=current_orchestration_file_policy,
     )
-    # Which step's declared publishers may save a file (from 1.0.435). None forbids it, as the policy does.
+    # Which step's declared publishers may save a file (from 1.0.478). None forbids it, as the policy does.
     orchestration_step_publications: Optional[object] = field(
         default_factory=current_step_publications, repr=False, compare=False,
     )

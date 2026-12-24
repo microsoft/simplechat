@@ -2,8 +2,8 @@
 # test_action_published_files.py
 """
 Functional test for map files an action saves: create_geojson_file and export_map.
-Version: 1.0.435
-Implemented in: 1.0.435
+Version: 1.0.478
+Implemented in: 1.0.478
 
 This test ensures that in an orchestrated step only a function its plugin declares can save a file, only in
 its declared formats and only for that step's person and conversation; that the planner may promise a

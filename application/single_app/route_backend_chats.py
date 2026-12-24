@@ -735,6 +735,24 @@ from functions_settings import is_chat_workflow_results_enabled_for_user
 from functions_document_readiness import withhold_unavailable_document_request
 from functions_document_usage import merge_cited_documents_and_record_usage, record_selected_sources
 from functions_map_artifacts import attach_selected_maps
+from functions_saved_images import (
+    REFERENCE_READERS,
+    open_saved_image,
+    restore_saved_image,
+    revise_saved_image,
+)
+from functions_saved_blocks import (
+    SavedBlockError,
+    attach_selected_blocks,
+    attached_block_context,
+    IMAGE_KIND,
+    has_saved_blocks,
+    hydrate_saved_blocks,
+    note_block_changed,
+    open_saved_block,
+    reply_saved,
+    shown_block_revisions,
+)
 from functions_simplechat_operations import (
     delete_generated_chat_artifact_for_current_user,
     derive_conversation_title_from_message,
@@ -4528,6 +4546,7 @@ def _persist_screened_assistant(message, user_id, settings=None, *, attempt_stor
             etag=result["_etag"], match_condition=MatchConditions.IfNotModified,
         )
         raise
+    reply_saved(user_id, result)
     return result
 
 
@@ -8041,6 +8060,10 @@ def register_route_backend_chats(bp):
             conversation_item, user_id, user_metadata, message_id=user_message_id,
             selected_document_ids=selected_document_ids,
         )
+        attach_selected_blocks(
+            conversation_item, user_id, user_metadata, message_id=user_message_id,
+            selected_document_ids=selected_document_ids,
+        )
 
         try:
             document_action_activity_context = {
@@ -9181,6 +9204,7 @@ def register_route_backend_chats(bp):
                     source_assistant_message_id=source_assistant_message_id or None,
                     store_in_blob=True,
                 )
+                reply_saved(user_id, image_result.get('image_message') or {})
 
                 conversation_item['last_updated'] = datetime.utcnow().isoformat()
                 cosmos_conversations_container.replace_item(item=conversation_item['id'], body=conversation_item)
@@ -10072,6 +10096,7 @@ def register_route_backend_chats(bp):
                         raw_image_references,
                         chat_image_reference_request.get('image_mask'),
                         chat_image_reference_request.get('mask_regions'),
+                        **REFERENCE_READERS,
                     )
                 except ImageGenerationError as exc:
                     error_payload, status_code = image_generation_error_response(exc)
@@ -10413,6 +10438,7 @@ def register_route_backend_chats(bp):
                     user_message_doc = _save_chat_user_metadata(user_message_doc, is_retry)
                     record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
                     attach_selected_maps(conversation_item, user_id, user_metadata, message_id=user_message_id)
+                    attach_selected_blocks(conversation_item, user_id, user_metadata, message_id=user_message_id)
 
                     debug_print(f"🔍 Chat API - Read retry user message:")
                     debug_print(f"    thread_id: {user_message_doc.get('metadata', {}).get('thread_info', {}).get('thread_id')}")
@@ -10684,6 +10710,7 @@ def register_route_backend_chats(bp):
                     )
                 record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
                 attach_selected_maps(conversation_item, user_id, user_metadata, message_id=user_message_id)
+                attach_selected_blocks(conversation_item, user_id, user_metadata, message_id=user_message_id)
 
                 # Log chat activity for real-time tracking
                 try:
@@ -11707,6 +11734,8 @@ def register_route_backend_chats(bp):
 
                         response_image_url = generated_image_url
 
+                    reply_saved(user_id, image_doc)
+
                     conversation_item['last_updated'] = datetime.utcnow().isoformat()
                     cosmos_conversations_container.replace_item(item=conversation_item['id'], body=conversation_item)
                     invalidate_conversation_cache_for_item(conversation_item, reason="chat_image_generated")
@@ -12253,6 +12282,9 @@ def register_route_backend_chats(bp):
                 # Add augmentation system messages (search, agents) next
                 # **Important**: Decide if you want these saved. If so, you need to upsert them now.
                 # For simplicity here, we're just adding them to the API call context.
+                saved_block_context = attached_block_context(conversation_item, user_id)
+                if saved_block_context:
+                    system_messages_for_augmentation.append(saved_block_context)
                 for aug_msg in system_messages_for_augmentation:
                     # 1. Extract the source documents list for this specific system message
                     # Use .get with a default empty list [] for safety in case 'documents' is missing
@@ -15612,6 +15644,7 @@ def register_route_backend_chats(bp):
                     )
                     record_selected_sources(conversation_item, user_metadata, message_id=user_message_id)
                     attach_selected_maps(conversation_item, user_id, user_metadata, message_id=user_message_id)
+                    attach_selected_blocks(conversation_item, user_id, user_metadata, message_id=user_message_id)
                     debug_print(
                         f"[STREAMING] Saved user message {user_message_id} | thread_id={current_user_thread_id} | previous_thread_id={previous_thread_id}"
                     )
@@ -17005,6 +17038,9 @@ def register_route_backend_chats(bp):
                         final_api_source_refs.append('system:summary_of_older')
 
                     # Add augmentation messages
+                    saved_block_context = attached_block_context(conversation_item, user_id)
+                    if saved_block_context:
+                        system_messages_for_augmentation.append(saved_block_context)
                     for aug_msg in system_messages_for_augmentation:
                         conversation_history_for_api.append({
                             'role': aug_msg['role'],
@@ -19770,6 +19806,27 @@ def register_route_backend_chats(bp):
 
         return message_doc, None
 
+    def _open_saved_block(user_id, conversation_id, message_doc, data):
+        """The saved item behind the block a request names, or None for a block that isn't saved.
+
+        Afterwards ``message_doc`` holds the item's versions as the block's own, so the code below
+        changes both the same way. It must then be stored with the edit, never as a message.
+        """
+        if not has_saved_blocks(message_doc):
+            return None
+        return open_saved_block(
+            user_id, message_doc, data.get('block_kind'), data.get('block_index'), data.get('source_hash') or '',
+            conversation=_authorize_personal_conversation_access(user_id, conversation_id),
+            expected_version=data.get('expected_version'),
+        )
+
+    def _store_block_change(saved_block, message_doc, data):
+        if saved_block is not None:
+            return saved_block.save(message_doc)
+        stored = persist_chat_reply(cosmos_messages_container, message_doc)
+        note_block_changed(stored, data.get('block_kind'), data.get('block_index'))
+        return stored
+
     def _read_expected_revision_count(data):
         """Return the caller's view of how many revisions exist, or None when it did not say."""
         if 'expected_revision_count' not in data:
@@ -19808,6 +19865,7 @@ def register_route_backend_chats(bp):
             )
             if error:
                 return error
+            saved_block = _open_saved_block(user_id, conversation_id, message_doc, data)
 
             current_user = get_current_user_info() or {}
             origin = data.get('origin') or ORIGIN_MANUAL
@@ -19829,19 +19887,21 @@ def register_route_backend_chats(bp):
                     author_name=resolve_mask_display_name(current_user),
                     origin=origin,
                     note=data.get('note') or '',
-                    expected_revision_count=_read_expected_revision_count(data),
+                    expected_revision_count=None if saved_block else _read_expected_revision_count(data),
                 )
             except BlockRevisionConflictError as ex:
                 return jsonify({
                     'error': str(ex),
-                    'block_revisions': read_block_revisions(message_doc),
+                    'block_revisions': shown_block_revisions(message_doc, user_id),
                 }), 409
             except BlockRevisionError as ex:
                 debug_print(f'[BLOCK_REVISION] Invalid request: {ex}')
                 return jsonify({'error': str(ex)}), 400
 
             try:
-                message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                message_doc = _store_block_change(saved_block, message_doc, data)
+            except SavedBlockError:
+                raise
             except Exception as e:
                 log_event(
                     f'[BLOCK_REVISION] Failed to update message: {e}',
@@ -19854,9 +19914,11 @@ def register_route_backend_chats(bp):
             return jsonify({
                 'success': True,
                 'message_id': message_id,
-                'block_revisions': read_block_revisions(message_doc),
+                'block_revisions': shown_block_revisions(message_doc, user_id),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
         except Exception as e:
             log_event(
                 f'[BLOCK_REVISION] Unhandled exception: {e}',
@@ -19890,6 +19952,7 @@ def register_route_backend_chats(bp):
             )
             if error:
                 return error
+            saved_block = _open_saved_block(user_id, conversation_id, message_doc, data)
 
             revision_id = str(data.get('revision_id') or '').strip()
             if not revision_id:
@@ -19908,7 +19971,9 @@ def register_route_backend_chats(bp):
                 return jsonify({'error': str(ex)}), 400
 
             try:
-                message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                message_doc = _store_block_change(saved_block, message_doc, data)
+            except SavedBlockError:
+                raise
             except Exception as e:
                 log_event(
                     f'[BLOCK_REVISION] Failed to update message: {e}',
@@ -19921,9 +19986,11 @@ def register_route_backend_chats(bp):
             return jsonify({
                 'success': True,
                 'message_id': message_id,
-                'block_revisions': read_block_revisions(message_doc),
+                'block_revisions': shown_block_revisions(message_doc, user_id),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
         except Exception as e:
             log_event(
                 f'[BLOCK_REVISION] Unhandled exception: {e}',
@@ -20043,6 +20110,7 @@ def register_route_backend_chats(bp):
             )
             if error:
                 return error
+            saved_block = _open_saved_block(user_id, conversation_id, message_doc, data)
 
             try:
                 instruction = normalize_instruction(data.get('instruction'))
@@ -20093,7 +20161,7 @@ def register_route_backend_chats(bp):
                     'success': True,
                     'message_id': message_id,
                     'source': current_source,
-                    'block_revisions': read_block_revisions(message_doc),
+                    'block_revisions': shown_block_revisions(message_doc, user_id),
                     'replayed': True,
                 }), 200
             try:
@@ -20144,7 +20212,7 @@ def register_route_backend_chats(bp):
                     author_name=resolve_mask_display_name(current_user),
                     origin=ORIGIN_AI,
                     note=instruction,
-                    expected_revision_count=_read_expected_revision_count(data),
+                    expected_revision_count=None if saved_block else _read_expected_revision_count(data),
                 )
                 # The assistant turn stores the source rather than the model's prose, because a
                 # follow-up instruction needs to refer to what the diagram became.
@@ -20164,7 +20232,7 @@ def register_route_backend_chats(bp):
             except BlockRevisionConflictError as ex:
                 return jsonify({
                     'error': str(ex),
-                    'block_revisions': read_block_revisions(message_doc),
+                    'block_revisions': shown_block_revisions(message_doc, user_id),
                 }), 409
             except BlockRevisionError as ex:
                 debug_print(f'[BLOCK_REVISION] Model reply was not storable: {ex}')
@@ -20173,7 +20241,9 @@ def register_route_backend_chats(bp):
                 }), 502
 
             try:
-                message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                message_doc = _store_block_change(saved_block, message_doc, data)
+            except SavedBlockError:
+                raise
             except Exception as e:
                 if submission_id and isinstance(e, ChatContentReviewConflict):
                     # The message was written while the model was answering. When that write was
@@ -20202,9 +20272,11 @@ def register_route_backend_chats(bp):
                 'success': True,
                 'message_id': message_id,
                 'source': result['source'],
-                'block_revisions': read_block_revisions(message_doc),
+                'block_revisions': shown_block_revisions(message_doc, user_id),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
         except Exception as e:
             log_event(
                 f'[BLOCK_REVISION] Unhandled assist exception: {e}',
@@ -20321,6 +20393,13 @@ def register_route_backend_chats(bp):
             message_doc = loaded['message']
             current_user = get_current_user_info() or {}
 
+            saved_image = open_saved_image(user_id, message_doc, conversation=loaded['conversation'])
+            if saved_image is not None:
+                return jsonify(revise_saved_image(
+                    saved_image, message_doc, data, settings,
+                    author_name=resolve_mask_display_name(current_user), image_url=f'/api/image/{message_id}',
+                )), 200
+
             try:
                 expected_revision_count = _read_expected_revision_count(data)
             except BlockRevisionError as ex:
@@ -20423,6 +20502,7 @@ def register_route_backend_chats(bp):
 
             try:
                 message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                note_block_changed(message_doc, IMAGE_KIND, 0)
             except Exception as e:
                 log_event(
                     f'[IMAGE_REVISION] Failed to update message: {e}',
@@ -20443,6 +20523,16 @@ def register_route_backend_chats(bp):
                 'image_revisions': serialize_image_revisions(read_image_revisions(message_doc)),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
+        except (AIConnectionError, ImageGenerationError) as ex:
+            log_event(
+                '[IMAGE_GENERATION] Saved image revision request failed',
+                extra={'message_id': message_id, **image_generation_error_log_context(ex)},
+                level=logging.WARNING,
+            )
+            error_payload, status_code = image_generation_error_response(ex)
+            return jsonify(error_payload), status_code
         except Exception as e:
             log_event(
                 f'[IMAGE_REVISION] Unhandled exception: {e}',
@@ -20476,6 +20566,11 @@ def register_route_backend_chats(bp):
                 return error
 
             message_doc = loaded['message']
+            saved_image = open_saved_image(user_id, message_doc, conversation=loaded['conversation'])
+            if saved_image is not None:
+                return jsonify(restore_saved_image(
+                    saved_image, message_doc, data, image_url=f'/api/image/{message_id}',
+                )), 200
             try:
                 set_current_image_revision(message_doc, data.get('revision_id'))
             except ImageRevisionError as ex:
@@ -20483,6 +20578,7 @@ def register_route_backend_chats(bp):
 
             try:
                 message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                note_block_changed(message_doc, IMAGE_KIND, 0)
             except Exception as e:
                 log_event(
                     f'[IMAGE_REVISION] Failed to restore version: {e}',
@@ -20501,6 +20597,8 @@ def register_route_backend_chats(bp):
                 'image_revisions': serialize_image_revisions(read_image_revisions(message_doc)),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
         except Exception as e:
             log_event(
                 f'[IMAGE_REVISION] Unhandled restore exception: {e}',
@@ -21670,6 +21768,8 @@ def build_conversation_history_segments(
     if retry_history:
         all_messages = retry_history_prefix(all_messages, user_message_id)
     all_messages = checked_history_messages(all_messages, for_model=True)
+    # A saved chart or diagram is sent as it is now, like one edited in place.
+    all_messages = hydrate_saved_blocks(all_messages)
     all_messages = _sanitize_saved_analysis_history(all_messages)
     conversation_history_messages = []
     recent_assistant_citation_retention = []

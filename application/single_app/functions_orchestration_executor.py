@@ -1400,7 +1400,7 @@ def _run_dependency_step(
         capability = get_capability(step['capability_id'], contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
         publishes = step['role'] == 'render' or (capability or {}).get('publishes_generated_images') is True
         # An action or agent step may save a file only through a function its plugin declares as a
-        # publisher (from 1.0.435); what those save is recorded here, never read from a model's text.
+        # publisher (from 1.0.478); what those save is recorded here, never read from a model's text.
         publications = StepPublications(
             run_id=context.run_id, step_id=step['step_id'], user_id=user_id,
             conversation_id=context.conversation_id,

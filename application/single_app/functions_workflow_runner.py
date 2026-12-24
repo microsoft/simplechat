@@ -7061,7 +7061,7 @@ def _create_assistant_message(conversation, workflow, result, trigger_source, ru
         if descriptor and descriptor not in saved_analyses:
             saved_analyses.append(descriptor)
     raw_agent_citations = list(result.get('agent_citations') or [])
-    # The files the agent's actions saved (from 1.0.435), unless the result lists them already.
+    # The files the agent's actions saved (from 1.0.478), unless the result lists them already.
     listed_files = {item.get('artifact_message_id') for item in generated_analysis_artifacts if isinstance(item, dict)}
     generated_analysis_artifacts.extend(
         card for card in files_from_citations(raw_agent_citations, conversation.get('id'))

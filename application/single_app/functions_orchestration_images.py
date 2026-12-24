@@ -223,10 +223,11 @@ def adapter_generate_image(step, context, *, settings, user_id, emit=None, cance
         if reference_request:
             from functions_image_edit_capability import resolve_image_edit_capability
             from functions_image_references import resolve_image_references, reference_prompt
+            from functions_saved_images import REFERENCE_READERS
 
             resolved = resolve_image_references(
                 settings, user_id, context.conversation_id, reference_request,
-                resolve_image_edit_capability(settings),
+                resolve_image_edit_capability(settings), **REFERENCE_READERS,
             )
             reference_sources = resolved['sources']
             reference_metadata = {'image_references': resolved['provenance']}
@@ -251,6 +252,10 @@ def adapter_generate_image(step, context, *, settings, user_id, emit=None, cance
         )
         recheck()
         message = generated.get('image_message') or {}
+        # Loaded only when an image is generated, like the clients above.
+        from functions_saved_blocks import reply_saved
+
+        reply_saved(user_id, message)
         value = validate_image_asset_value({
             'version': IMAGE_ASSET_VERSION, 'asset_id': step['step_id'],
             'message_id': generated['message_id'], 'title': title[:200], 'alt_text': image_alt_text(title),

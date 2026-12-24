@@ -5,13 +5,19 @@
 A built-in action type that computes distances, areas, buffers and overlaps in code, so an answer never states a number the
 model worked out from coordinates.
 
-- **Implemented in version:** 1.0.386; map export in 1.0.388; files saved by an agent in 1.0.435
+- **Implemented in version:** 1.0.386; functions that read a map file in 1.0.387; map export in 1.0.449; files saved by an agent in 1.0.478
 - **Issue:** microsoft/simplechat#2273, part of microsoft/simplechat#2264
 - **Dependencies:** `shapely` 2.2.0 (new) and `pyproj` 3.8.0 (from vector file support). No GDAL.
 - **On by default:** `enable_geospatial_action`. It makes no outbound call.
 
-It works on shapes given in a call. Reading the features of an uploaded file and drawing data layers on a map are separate
-changes of #2273.
+This holds the action type, its five calculations on shapes given in a call, three functions that read the features of an
+uploaded map file, and GeoJSON and KML export of a shared map. From 1.0.465 the kept features can also be drawn on a map: see
+[Map data layers](MAP_DATA_LAYERS.md). From 1.0.478 an agent can save an export, and shapes of its own, as a file.
+
+**The file functions need Enhanced Citations.** That is the only setting under which SimpleChat keeps the original of an
+upload, so it is the only one under which it keeps the features. With it off, for a file attached only to a chat, and for a
+file uploaded before 1.0.387, they answer that the features were not kept and say what to do. They do not fall back to the
+search index, which leaves out the coordinates of large features.
 
 ## Where a number comes from
 
@@ -20,7 +26,7 @@ flowchart TB
     Call["Agent calls a function<br/>GeoJSON, longitude first"] --> Parse["parse_geometry<br/>structure, limits, validity"]
     Parse -- "not valid" --> Refuse["Refused with the reason<br/>repaired only when asked"]
     Parse --> Measure["measure_distance, measure_geometry"]
-    Parse --> Plane["_LocalPlane<br/>azimuthal equidistant, centred on the shapes"]
+    Parse --> Plane["LocalPlane<br/>azimuthal equidistant, centred on the shapes"]
     Measure --> Geod["pyproj Geod<br/>WGS 84 ellipsoid"]
     Plane --> Shapely["shapely<br/>buffer, intersection, tests"]
     Shapely --> Back["Back to longitude and latitude"]
@@ -28,13 +34,46 @@ flowchart TB
     Geod --> Quantity["value + unit + method<br/>and other units"]
 ```
 
+## How a map file is read
+
+Reading a 100 MB file takes tens of seconds and close to a gigabyte of memory, so it is done once, at upload.
+
+```mermaid
+flowchart TB
+    subgraph Upload
+        File["Map file"] --> Convert["convert_vector_file<br/>GeoJSON in WGS 84"]
+        Convert --> Build["build_feature_store"]
+        Build --> ND["features.ndjson<br/>one feature on each line"]
+        Build --> IX["features.index.json.gz<br/>place, size, area, layer of each line"]
+    end
+    subgraph Call["Each call"]
+        Ask["find, summarize, nearest"] --> Access["Access to the document<br/>checked now"]
+        Access --> Tree["Index: which extents<br/>meet the place?"]
+        Tree --> Range["Read only those lines"]
+        Range --> Exact["Exact test and property filter"]
+    end
+    IX --> Tree
+    ND --> Range
+```
+
+- Both files are beside the original in Blob Storage, under `geo-features/<document id>/<digest>/`, and are deleted with it.
+  The document record holds `geo_features_blob_path`, `geo_features_index_path` and `geo_features_version`.
+- The index is kept in memory: the last four, or 200,000 features. The person's access is checked on every call.
+- A failure to write them does not fail the upload.
+- A calculation can name a feature as `{"document_id": "...", "feature": 12}` in place of a geometry, so coordinates do not
+  pass through the model.
+- A feature that is not a valid shape is tested as repaired, counted in the notes, and left out of totals of area and length.
+
 ## Technical specifications
 
 | File | Role |
 | --- | --- |
 | `geospatial_settings.py` | The switch, the vertex limit and what a saved action holds |
 | `functions_geospatial_operations.py` | The calculations. No storage, no request |
-| `semantic_kernel_plugins/geospatial_plugin.py` | The five calculations, which only read, and `create_geojson_file` |
+| `functions_geospatial_store.py` | Writes and reads the two feature files. Knows nothing of storage or access |
+| `functions_geospatial_features.py` | Opens a document's features for a person, filters, counts and ranks |
+| `functions_documents.py` | `_store_map_features` at upload; the files are among a document's delete targets |
+| `semantic_kernel_plugins/geospatial_plugin.py` | The calculations and file readers, which only read, and `create_geojson_file` |
 | `static/json/schemas/geospatial.definition.json` | `NoAuth` only |
 | `route_backend_plugins.py` | Defaults on save; the type cannot be created while turned off |
 | `functions_action_catalog.py`, `semantic_kernel_loader.py` | A turned-off action is neither offered to a plan nor loaded |
@@ -66,14 +105,32 @@ perimeter includes the cut, and the result says so. A bounding box whose west is
 | Vertices after long edges are divided | 200,000 | `MAX_DENSIFIED_VERTICES` |
 | Vertices in a buffer | 20,000 computed, 2,000 returned | `MAX_RESULT_VERTICES`, `MAX_RETURNED_VERTICES` |
 | Positions converted in a call | 1,000 | `MAX_CONVERTED_POSITIONS` |
+| Features in one answer | 500 | `geospatial_max_features_returned`, 1 to 500 |
+| Coordinates in one answer | 2,000 vertices | `MAX_ANSWER_VERTICES` |
+| Vertices tested against a place in a call | 2,000,000 | `MAX_TESTED_VERTICES` |
+| Time for one call on a file | 30 seconds | `MAX_CALL_SECONDS` |
+| Files read at once in a worker | 2 | `_READ_SLOTS` |
 
 On a developer workstation, a buffer of a 20,000-vertex polygon took 0.5 seconds, and comparing two of them took 1 second.
+
+Reading a file, on the same workstation with the files on a local disk:
+
+| File | Built at upload | Near one place | Every feature tested against a place | Grouped by a property | Memory added |
+| --- | --- | --- | --- | --- | --- |
+| 50,000 polygons, 1,000,000 vertices, 34 MB | 12 s | under 0.1 s | 6.4 s | 3.4 s | 63 MB |
+| 100,000 polygons, 600,000 vertices, 32 MB | 19 s | under 0.1 s | 8.1 s | 2.9 s | 22 MB |
+| 2,000 polygons, 1,982,000 vertices, 51 MB | 8 s | under 0.1 s | 6.0 s | 3.0 s | 122 MB |
+
+Opening the largest index took 0.5 seconds and 75 MB. These numbers do not include the time to read from Blob Storage.
 
 ### Security
 
 - PROJ's network access is switched off, so no grid file is downloaded.
 - A coordinate system is named by its EPSG or ESRI code. A PROJ or WKT definition is refused, because one can name a file.
 - Coordinates are left out of the logs, for each call and for an unexpected failure.
+- Where the features are stored is server-only. From 1.0.401, personal, group and public document responses leave out
+  `geo_features_blob_path`, `geo_features_index_path` and `geo_features_version` (`PRIVATE_DOCUMENT_FIELDS` in
+  `content_screening/access.py`).
 
 ## Map export
 
@@ -105,8 +162,9 @@ flowchart LR
 - KML has a folder for each phase. It holds no link that a tool would open by itself, and its balloons show an agent's text
   as text.
 - Someone whose access to a map ended downloads the last version they could see, under the title it had then.
+- After a restore or an undo, an earlier version exports as it was, including a place that was away and has come back.
 - A map with more than 2,000,000 positions is refused, with advice to export fewer phases.
-- Export needs map server 0.7.0. With an older one, the menu says that an admin must update it.
+- Export needs map server 0.9.0. With an older one, the menu says that an admin must update it.
 
 | File | Role |
 | --- | --- |
@@ -116,7 +174,7 @@ flowchart LR
 
 ## Files an agent saves
 
-From 1.0.435 an agent can save a map file itself: `create_geojson_file` on a Geospatial action, and `export_map` on an Azure
+From 1.0.478 an agent can save a map file itself: `create_geojson_file` on a Geospatial action, and `export_map` on an Azure
 Maps action that uses the shared map server.
 
 ```mermaid
@@ -168,6 +226,8 @@ never has to copy a buffer's coordinates from one call into the next.
 
 - `functional_tests/test_geospatial_operations.py`: published distances (Geoscience Australia, GeographicLib), the area of
   Antarctica round the pole and an eighth of the ellipsoid, buffers at six places and three sizes, overlaps, repair, limits
+- `functional_tests/test_geospatial_feature_store.py`: what is kept, range reads, filters, paging, ranking, access, upload and
+  deletion, and a comparison with a full search of 4,000 random places, at the poles and the 180th meridian
 - `functional_tests/test_geospatial_plugin.py`: the functions, logging, registration and the switch
 - `ui_tests/test_workspace_geospatial_action_modal.py`: the classic wizard
 - `functional_tests/test_shared_map_export.py`: both formats, earlier versions, hostile text, access and refusals
@@ -181,4 +241,8 @@ never has to copy a buffer's coordinates from one call into the next.
 - The map server keeps a polygon's outer ring only, so an exported area has no holes.
 - A ring is taken as its smaller side, so a shape larger than half the Earth is measured wrongly.
 - Datum changes use the best transformation that needs no grid file. Its accuracy is stated when PROJ states one.
-- A `GeometryCollection` is refused. Each geometry is sent on its own.
+- A document copied to another deployment by data migration does not take its feature files with it. The functions then say
+  the features are missing.
+- While content screening holds an upload, its features are not kept.
+- A feature that reaches more than 10,000 km from the place asked about is left out, and the answer says so.
+- A `GeometryCollection` passed to a call is refused. Each geometry is sent on its own.

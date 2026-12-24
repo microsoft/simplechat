@@ -5,7 +5,7 @@ The absent policy preserves standalone and workflow behavior. An inner scope
 cannot grant file publication when its owning orchestration task forbids it.
 This module deliberately has no application/bootstrap dependencies.
 
-An action or agent step forbids publication too, with one exception (from 1.0.435): a function its
+An action or agent step forbids publication too, with one exception (from 1.0.478): a function its
 plugin declares in ``PUBLISHED_FILE_FORMATS`` may save one file at a time, inside ``publisher_file_scope``.
 The step's ``StepPublications`` is what allows that. A step without one, and any scope that forbids
 publication inside the step, allows none.

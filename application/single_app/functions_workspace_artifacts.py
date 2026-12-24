@@ -2,7 +2,7 @@
 """What makes a documents record a workspace artifact, and the rules every document path applies to one.
 
 A workspace artifact is a record in the documents list that isn't an extracted file: today a live
-shared map, later charts, diagrams and images. It has no source blob, no document versions and one
+shared map, a chart, a diagram or a generated image. It has no source blob, no document versions and one
 search chunk, a text summary. The thing itself lives elsewhere and ``artifact_ref`` names it.
 
 This module only knows the shape of the record. What deleting or renaming an artifact does to the
@@ -19,6 +19,9 @@ from collections.abc import Mapping
 
 ARTIFACT_DOCUMENT_KIND = "artifact"
 ARTIFACT_TYPE_MAP = "map"
+ARTIFACT_TYPE_CHART = "chart"
+ARTIFACT_TYPE_DIAGRAM = "diagram"
+ARTIFACT_TYPE_IMAGE = "image"
 SYSTEM_TAGS_FIELD = "system_tags"
 DERIVED_FROM_FIELD = "derived_from"
 # Set by the server when it creates or refreshes an artifact, never by an edit.
@@ -26,7 +29,10 @@ _PROTECTED_FIELDS = frozenset({SYSTEM_TAGS_FIELD, DERIVED_FROM_FIELD})
 _PROTECTED_PREFIX = "artifact_"
 # An artifact's file name follows its title, and it never becomes another kind of document.
 _FIXED_ON_ARTIFACTS = frozenset({"document_kind", "file_name", "blob_path", "blob_container", "archived_blob_path"})
-_TYPE_LABELS = {ARTIFACT_TYPE_MAP: "map"}
+_TYPE_LABELS = {
+    ARTIFACT_TYPE_MAP: "map", ARTIFACT_TYPE_CHART: "chart", ARTIFACT_TYPE_DIAGRAM: "diagram",
+    ARTIFACT_TYPE_IMAGE: "image",
+}
 
 _handlers = {}
 

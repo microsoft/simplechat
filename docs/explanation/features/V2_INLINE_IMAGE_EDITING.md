@@ -22,6 +22,9 @@ what is on screen rather than appending to the thread.
 
 **Implemented in version: 0.261.058**
 
+> Since version **1.0.474** an image can be saved to a workspace. Its versions then belong to the saved item,
+> which other conversations can show and edit: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
+
 ### What this deliberately does not do
 
 An image is pixels. There is no source to edit, so **there is no hand-editing and no drawing
@@ -320,7 +323,7 @@ in their cache.
 
 | Limit | Value | Why |
 |---|---|---|
-| Versions per image | 20 | Bounds the message document and the stored blobs. The original is pinned at index 0 and never pruned. |
+| Versions per image that isn't saved to a workspace | 20 | Bounds the message document and the stored blobs. The original is pinned at index 0 and never pruned. |
 | Instruction length | 2,000 characters | Longer than this is a new image request, not a change. |
 | Prompt length | 4,000 characters | Matches the image proposal prompt cap. |
 | Mask size | 4 MB | The API's own cap. |

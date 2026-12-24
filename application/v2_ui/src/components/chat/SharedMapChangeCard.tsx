@@ -7,7 +7,7 @@
 // Everything on the card is action output and is rendered by React as text.
 
 import { useEffect, useMemo } from 'react';
-import { History, Map as MapIcon } from 'lucide-react';
+import { Columns2, History, Map as MapIcon } from 'lucide-react';
 import {
     collectSharedMapChanges,
     describeSharedMapChange,
@@ -54,14 +54,24 @@ export function SharedMapChangeCard({ change }: { change: SharedMapChange }) {
                     </>
                 )}
                 <span className="ml-auto flex gap-1">
-                    <button
+                    {change.compare && (
+                        <button
+                            type="button"
+                            onClick={() => openMap(change.mapId, change.version, change.compare)}
+                            className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-1 text-xs font-medium text-accent hover:brightness-110"
+                        >
+                            <Columns2 size={13} aria-hidden="true" />
+                            Open comparison
+                        </button>
+                    )}
+                    {!change.compare && <button
                         type="button"
                         onClick={() => openMap(change.mapId, change.version)}
                         className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-text-2 hover:bg-surface-2 hover:text-text-1"
                     >
                         <History size={13} aria-hidden="true" />
                         Open map at this point
-                    </button>
+                    </button>}
                     <button
                         type="button"
                         onClick={() => openMap(change.mapId)}

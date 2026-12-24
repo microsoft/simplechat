@@ -21,7 +21,7 @@ The fixture was captured on the unmodified base (0.261.209, before any workflow 
 The request names an old workflow and the newest workflow is not durable, so ranking the
 catalog for workflow runs would change it if that ranking leaked into proposals-only planning.
 
-Recaptured in 1.0.435 (map files an action saves). The only differences are two sentences of the
+Recaptured in 1.0.478 (map files an action saves). The only differences are two sentences of the
 planner prompt, on the files an action_invoke step may deliver.
 
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was

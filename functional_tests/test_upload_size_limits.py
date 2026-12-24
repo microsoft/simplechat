@@ -2,7 +2,7 @@
 # test_upload_size_limits.py
 """
 Functional test for the upload size limits.
-Version: 1.0.343
+Version: 1.0.393
 Implemented in: 1.0.343
 
 This test ensures that the default upload limit is 5000 MB with one fallback for every reader,
@@ -79,9 +79,12 @@ def test_admin_fields_match_the_enforced_limits():
     assert fields["max_file_size_mb"]["default"] == fields["max_file_size_mb"]["max"] == 5000
     pane = (APP_ROOT / "templates/admin/_panes/extraction.html").read_text(encoding="utf-8")
     assert 'id="max_file_size_mb" name="max_file_size_mb" min="1" max="5000"' in pane
-    adjustable = [category for category in limits.UPLOAD_SIZE_CATEGORIES if category.setting]
+    adjustable = [category for category in limits.ALL_UPLOAD_SIZE_CATEGORIES if category.setting]
     assert {category.setting for category in adjustable} == set(functions_settings.UPLOAD_CATEGORY_LIMIT_DEFAULTS)
-    assert set(fields) == {"max_file_size_mb"} | {category.setting for category in adjustable}
+    assert set(fields) == {
+        "max_file_size_mb", "enable_geotiff_processing", "enable_large_geospatial_uploads", *functions_settings.LARGE_UPLOAD_LIMITS,
+    } | {category.setting for category in adjustable}
+    assert fields["enable_geotiff_processing"]["default"] is True and 'name="enable_geotiff_processing"' in pane
     for category in adjustable:
         assert fields[category.setting]["default"] == category.default_mb
         assert fields[category.setting]["max"] == category.max_mb
@@ -89,7 +92,7 @@ def test_admin_fields_match_the_enforced_limits():
 
 
 @pytest.mark.parametrize("name,expected", [
-    ("report.docx", 500), ("deck.PPTX", 500), ("scan.pdf", 500), ("photo.png", 64), ("map.tif", 64),
+    ("report.docx", 500), ("deck.PPTX", 500), ("scan.pdf", 500), ("photo.png", 64), ("map.tif", 5000),
     ("rows.csv", 250), ("book.xlsx", 250), ("call.mp3", 300), ("clip.mp4", 2000), ("notes.one", 128),
     ("places.geojson", 100), ("places.kml", 100), ("places.kmz", 100), ("places.gpx", 100),
     ("places.gpkg", 100), ("places.zip", 100), ("data.json", 5000), ("noextension", 5000),
@@ -133,7 +136,7 @@ def test_a_submitted_form_is_clamped_and_absent_fields_are_kept():
     )
     assert stored == {
         "max_file_size_mb": 5000, "upload_limit_extraction_mb": 500, "upload_limit_picture_mb": 100,
-        "upload_limit_tabular_mb": 250, "upload_limit_geospatial_mb": 100,
+        "upload_limit_tabular_mb": 250, "upload_limit_geospatial_mb": 100, "upload_limit_raster_mb": 5000,
         "upload_limit_audio_mb": 200, "upload_limit_video_mb": 2000,
     }
     assert limits.normalize_upload_limit_settings({}, current)["max_file_size_mb"] == 150
@@ -147,7 +150,8 @@ def test_browser_table_holds_only_limits():
     assert secret not in json.dumps(table)
     assert set(table) == {"max_file_size_mb", "categories"}
     for category in table["categories"]:
-        assert set(category) == {"id", "label", "extensions", "limit_mb", "reason"}
+        assert set(category) == {"id", "label", "extensions", "limit_mb", "reason", "workspace_only"}
+        assert category["workspace_only"] is (category["id"] == "raster")
     extraction = next(item for item in table["categories"] if item["id"] == "extraction")
     assert "pdf" in extraction["extensions"]
     split = limits.build_upload_size_limits({**DEFAULTS, "enable_enhanced_citations": True})
@@ -298,13 +302,20 @@ def test_both_pickers_refuse_with_the_server_message():
         ("report.docx", 620 * MB), ("report.docx", 500 * MB), ("report.docx", 500 * MB + 1),
         ("data.json", 6000 * MB), ("photo.PNG", 65 * MB), ("noextension", 5001 * MB),
     ]
+    settings = {**DEFAULTS, "upload_limit_raster_mb": 900}
     payload = {
-        "limits": limits.build_upload_size_limits(DEFAULTS),
+        "limits": limits.build_upload_size_limits(settings),
         "cases": [
-            {"name": name, "size": size, "expected": limits.upload_size_refusal(name, size, DEFAULTS)}
-            for name, size in cases
+            {"name": name, "size": size, "target": "workspace", "expected": limits.upload_size_refusal(name, size, settings)}
+            for name, size in [*cases, ("map.tif", 65 * MB), ("map.TIFF", 901 * MB)]
+        ] + [
+            # A chat reads every TIFF as a picture.
+            {"name": name, "size": size, "target": "chat",
+             "expected": limits.upload_size_refusal(name, size, settings, georeferenced=False)}
+            for name, size in [*cases, ("map.tif", 65 * MB), ("map.tif", 64 * MB)]
         ],
     }
+    assert [case["expected"] is None for case in payload["cases"] if case["name"] == "map.tif"] == [True, False, True]
     result = subprocess.run(
         ["node", str(logic)], input=json.dumps(payload), capture_output=True, text=True, timeout=60, check=False,
     )

@@ -20,6 +20,10 @@ from urllib.parse import parse_qs, urlparse
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO_ROOT, "functional_tests"))
+
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
+
 PLUGIN_FILE = os.path.join(
     REPO_ROOT,
     "application",
@@ -43,6 +47,7 @@ def _install_test_stubs():
     functions_appinsights_module = types.ModuleType("functions_appinsights")
     functions_appinsights_module.log_event = lambda *args, **kwargs: None
     sys.modules["functions_appinsights"] = functions_appinsights_module
+    sys.modules["functions_raster_layers"] = raster_layers_stub()
 
     semantic_kernel_module = types.ModuleType("semantic_kernel")
     semantic_kernel_functions_module = types.ModuleType("semantic_kernel.functions")
@@ -63,8 +68,16 @@ def _install_test_stubs():
     kernel_plugin_module = types.ModuleType("semantic_kernel.functions.kernel_plugin")
     kernel_plugin_module.KernelPlugin = type("KernelPlugin", (), {})
     sys.modules["semantic_kernel.functions.kernel_plugin"] = kernel_plugin_module
+    data_layers_module = types.ModuleType("functions_map_data_layers")
+    data_layers_module.build_document_layer = None
+    sys.modules["functions_map_data_layers"] = data_layers_module
     shared_map_action_module = types.ModuleType("functions_shared_map_action")
-    shared_map_action_module.SHARED_MAP_FUNCTION_NAMES = ()
+    shared_map_action_module.shared_map_functions = lambda: ()
+    shared_map_action_module.invocation_context = lambda: ("user-1", "conversation-1", "")
+    # Imagery layers have their own test (test_map_layer_functions.py). None is given here.
+    functions_settings_module = types.ModuleType("functions_settings")
+    functions_settings_module.get_settings = lambda: {}
+    sys.modules["functions_settings"] = functions_settings_module
     shared_map_action_module.SharedMapActionFunctions = type("SharedMapActionFunctions", (), {})
     shared_map_action_module.MAP_EXPORT_FORMATS = ("geojson", "kml")
     sys.modules["functions_shared_map_action"] = shared_map_action_module

@@ -21,7 +21,7 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
-Recaptured in 1.0.435 (map files an action saves). The only differences are two sentences of the
+Recaptured in 1.0.478 (map files an action saves). The only differences are two sentences of the
 planner prompt, on the files an action_invoke step may deliver.
 
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was

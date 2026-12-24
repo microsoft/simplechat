@@ -72,6 +72,19 @@ def workspace_saves_payload():
     return {"mode": "ask", "destination": None, "personal_available": False, "files": {}}
 
 
+# The same question for a reply's charts and diagrams, and the ones from Documents that the open
+# conversation shows (1.0.408). A conversation without any reads as one that shows none.
+BLOCK_SAVES_PATH = "/api/saved-blocks/state"
+
+
+def block_saves_payload():
+    return {"mode": "ask", "destination": None, "personal_available": False, "blocks": []}
+
+
+def is_attached_blocks_list(method, path):
+    return method == "GET" and path.startswith("/api/conversations/") and path.endswith("/saved-blocks")
+
+
 def is_group_save_requests(method, path):
     """The group documents page's read of files waiting for approval (1.0.372)."""
     return method == "GET" and path.startswith("/api/groups/") and path.endswith("/documents/save-requests")
@@ -94,6 +107,10 @@ def background_poll_payload(method, path):
     """
     if method == "POST" and path == WORKSPACE_SAVES_PATH:
         return workspace_saves_payload()
+    if method == "POST" and path == BLOCK_SAVES_PATH:
+        return block_saves_payload()
+    if is_attached_blocks_list(method, path):
+        return {"items": []}
     if is_group_save_requests(method, path):
         return group_save_requests_payload()
     if method != "GET":

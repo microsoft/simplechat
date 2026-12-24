@@ -37,6 +37,7 @@ from functions_collaboration import (
 )
 from functions_image_messages import hydrate_image_messages
 from functions_message_image_revisions import publicize_message_image_revisions
+from functions_saved_blocks import hydrate_saved_blocks
 from functions_message_artifacts import (
     build_message_artifact_payload_map,
     filter_assistant_artifact_items,
@@ -76,7 +77,7 @@ def register_route_frontend_conversations(bp):
         response.headers['Expires'] = '0'
         return response
 
-    def _refresh_azure_maps_message_payloads(messages):
+    def _refresh_azure_maps_message_payloads(messages, user_id):
         refreshed_messages = []
         for message in messages or []:
             if not isinstance(message, dict):
@@ -85,7 +86,7 @@ def register_route_frontend_conversations(bp):
 
             refreshed_message = dict(message)
             refreshed_message['agent_citations'] = refresh_azure_maps_citation_payloads(
-                refreshed_message.get('agent_citations')
+                refreshed_message.get('agent_citations'), user_id,
             )
             if refreshed_message.get('role') == 'assistant':
                 refreshed_message['content'] = refresh_azure_maps_message_content(
@@ -143,7 +144,7 @@ def register_route_frontend_conversations(bp):
         artifact_payload_map = build_message_artifact_payload_map(messages)
         messages = filter_assistant_artifact_items(messages)
         messages = hydrate_agent_citations_from_artifacts(messages, artifact_payload_map)
-        messages = _refresh_azure_maps_message_payloads(messages)
+        messages = _refresh_azure_maps_message_payloads(messages, user_id)
         return render_template('chat.html', conversation_id=conversation_id, messages=messages)
     
     @bp.route('/conversation/<conversation_id>/messages', methods=['GET'])
@@ -174,7 +175,7 @@ def register_route_frontend_conversations(bp):
         artifact_payload_map = build_message_artifact_payload_map(all_items)
         all_items = filter_assistant_artifact_items(all_items)
         all_items = hydrate_agent_citations_from_artifacts(all_items, artifact_payload_map)
-        all_items = _refresh_azure_maps_message_payloads(all_items)
+        all_items = _refresh_azure_maps_message_payloads(all_items, user_id)
 
         debug_print(f"Frontend endpoint - Query returned {len(all_items)} total items (before filtering)")
         
@@ -205,7 +206,7 @@ def register_route_frontend_conversations(bp):
             debug_print(f"  {item.get('id')}: thread_id={thread_id}, prev={prev_thread_id}, attempt={attempt}, timestamp={timestamp}")
 
         # Sort messages using threading logic
-        all_items = sort_messages_by_thread(all_items)
+        all_items = sort_messages_by_thread(hydrate_saved_blocks(all_items, user_id))
         
         # Log thread info AFTER sorting
         debug_print(f"Frontend endpoint - AFTER SORT:")
@@ -303,7 +304,7 @@ def register_route_frontend_conversations(bp):
         if citation is None:
             return jsonify({'error': 'Agent citation payload not found'}), 404
 
-        response = jsonify({'citation': refresh_azure_maps_citation_payload(citation)})
+        response = jsonify({'citation': refresh_azure_maps_citation_payload(citation, user_id)})
         return _disable_response_caching(response)
 
     @bp.route('/api/azure-maps/tile', methods=['GET'])
@@ -445,6 +446,7 @@ def register_route_frontend_conversations(bp):
                 # this route returns the document verbatim, so it is reduced to its public
                 # shape here as it is everywhere else a message reaches a browser.
                 message = publicize_message_image_revisions(message)
+                message = hydrate_saved_blocks([message], user_id)[0]
                 return jsonify(strip_private_chat_checks(message))
 
         except CosmosResourceNotFoundError:

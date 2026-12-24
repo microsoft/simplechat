@@ -1,8 +1,8 @@
 # functions_action_files.py
 """Save a file an action's function made, in the conversation the call runs for.
 
-Version: 1.0.435
-Implemented in: 1.0.435
+Version: 1.0.478
+Implemented in: 1.0.478
 
 The one place a plugin saves a file. The plugin declares the function and its formats in
 ``PUBLISHED_FILE_FORMATS``; nothing else can be saved here. In an orchestrated step the save is recorded

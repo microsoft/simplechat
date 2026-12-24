@@ -115,12 +115,22 @@ for attachment processing and retry controls.
 - `.gpx` - GPS waypoints, routes and tracks
 - `.gpkg` - GeoPackage feature layers
 - `.zip` - A shapefile: `.shp`, `.shx`, `.dbf` and `.prj` in one archive. Other `.zip` files are refused.
+  If a map file doesn't name its coordinate system, you
+  [choose it after the upload](add-documents.md#choosing-a-coordinate-system) (from version **1.0.399**).
   See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md).
+
+To let agents search a map file and measure its features, turn on Enhanced Citations before you upload it. See the
+[Geospatial action](../reference/actions/geospatial.md#read-an-uploaded-map-file).
 
 **Maps an agent made** (from version **1.0.367**, when your admins have set up shared maps): these aren't uploads.
 A map an agent makes in a chat appears in Documents by itself, with a map icon and the `map` tag. Open its details
 to **View** the live map, chat with it, share it or **Duplicate** it. People you share it with can view it but
 not change it. Deleting it stops the map; chats that used it keep showing it.
+
+**Charts, diagrams and generated images you saved** (images from version **1.0.474**, the others from **1.0.408**): these aren't uploads either. They have their own
+icons and the `chart`, `diagram` or `image` tag. **View** opens one to look at, edit or see its history, and every chat that
+shows it follows. Share, **Chat** and **Duplicate** work as for maps. Deleting one leaves each chat the version it
+last showed. See [Save a chart, diagram or image]({{ '/guides/reuse-generated-files/#save-a-chart-diagram-or-image' | relative_url }}).
 
 **Office Documents**:
 - `.pdf` - PDF documents
@@ -151,7 +161,8 @@ for the enabled extraction paths and their dependencies.
 **Images** (with OCR):
 - `.jpg, .jpeg` - JPEG images
 - `.png` - PNG images
-- `.bmp, .tiff, .tif` - Other image formats
+- `.bmp, .tiff, .tif` - Other image formats. A TIFF with map coordinates is read as
+  [map data](../explanation/features/GEOTIFF_SUPPORT.md) in a workspace
 - `.heif` - High efficiency image format
 
 **Multimedia** (requires additional configuration):
@@ -242,7 +253,7 @@ has a **Provenance** section. It applies to personal, group, and public document
 
 - **Origin** shows whether the document was uploaded, or which workflow run or chat created it.
 - **Used in** lists the conversations that cited the document, selected it as a source, or had it
-  attached. Choose one to open it.
+  attached. For a chart, diagram, image or map, it lists those that showed or changed it. Choose one to open it.
 - **Use in a new chat** starts a chat with the document as its source.
 
 **Used in** shows only conversations you can open. When you share a document, the people you share
@@ -318,6 +329,30 @@ Example classifications:
 - **Download**: Get original file back
 - **Delete**: Remove from workspace (careful - this affects chat!)
 - **Re-process**: Retry failed processing
+
+### Saved Charts, Diagrams, Images and Maps
+
+Charts, diagrams and images you save from a chat, and maps an agent makes, are in the same list. Each has
+its own icon and a tag such as `chart`, so you can filter for them.
+
+{% include media.html src="guides/upload-and-manage-documents-saved-items.png"
+                      alt="The document list with a chart, a diagram, an image, a map and a file, each with its own icon and tag. The details of the chart are open. Its Provenance section lists two conversations that used it, and below are View, Chat, Tag, Edit, Duplicate and Delete."
+                      title="Saved items in the document list"
+                      capture="Open a V2 workspace with one saved chart, diagram, image and map and one file, select the chart and capture the page. Use sample data." %}
+
+- **View** opens the live item. You can change a chart, diagram or image there, and every conversation that
+  uses it shows the change.
+- **Chat** starts a chat with it as the source.
+- **Share** lets others view it. They can't change it.
+- **Duplicate** makes a separate copy that you can change.
+
+{% include media.html src="guides/upload-and-manage-documents-view-saved-item.png"
+                      alt="A saved chart opened from Documents. The chart is on the left. On the right are its data table and tabs for design, axes, source, Ask AI and history. A line at the top says that a change here shows in every conversation that uses it."
+                      title="A saved chart opened with View"
+                      capture="Select View on a saved chart in a V2 workspace and capture the dialog. Use sample data." %}
+
+Your administrator decides which of these kinds search can find. See
+[Reuse generated files](reuse-generated-files.md) for how to save one.
 
 ### Update Older Documents
 Documents uploaded before SimpleChat tracked processing progress still list and

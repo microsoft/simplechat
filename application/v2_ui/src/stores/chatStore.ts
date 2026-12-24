@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import {
     addMessageBlockRevision as addMessageBlockRevisionApi,
     addMessageImageRevision as addMessageImageRevisionApi,
+    imageChangeFields,
     assistMessageBlockRevision as assistMessageBlockRevisionApi,
     bulkHideConversations as bulkHideConversationsApi,
     bulkPinConversations as bulkPinConversationsApi,
@@ -165,6 +166,7 @@ import { readConversationParam } from '../lib/conversationUrl';
 import { refreshNotificationCount } from './notificationStore';
 import { useBootstrapStore } from './bootstrapStore';
 import { useContextUsageStore } from './contextUsageStore';
+import { useInlineMapStore } from './inlineMapStore';
 import { currentConnection, useTokenAllowanceStore } from './tokenAllowanceStore';
 import { adoptConversationModeDraft, conversationModes, forgetConversationMode, type DraftModeChoice } from '../lib/conversationMode';
 import { composerAttachmentDrafts, composerAttachmentOwner } from '../lib/composerAttachmentDrafts';
@@ -211,6 +213,9 @@ import { isCollaborative } from '../lib/types';
 import { fetchConversationKind, fetchConversationMetadata } from '../lib/endpoints';
 import type { ConversationKind } from '../lib/endpoints';
 import { randomUuid } from '../lib/randomUuid';
+import {
+    readSavedBlockConflict, readSavedImageConflict, type SavedBlockConflict, type SavedImageConflict, type SavedItemConflict,
+} from '../lib/savedBlocks';
 
 const FEED_PAGE_SIZE = 30;
 
@@ -456,6 +461,8 @@ interface ChatState {
     attemptsByThread: Record<string, number[]>;
     composerImageReferences: ImageReferenceRequest[];
     composerConversationReferences: ConversationSource[];
+    /** Text another part of the page wrote for the reader to send, or empty. */
+    composerText: string;
     conversationHandoffs: ConversationHandoff[];
 
     loadConversations: (options?: { reset?: boolean; search?: string }) => Promise<void>;
@@ -529,6 +536,9 @@ interface ChatState {
     consumeComposerImageReferences: () => ImageReferenceRequest[];
     addComposerConversationReference: (source: ConversationSource) => void;
     consumeComposerConversationReferences: () => ConversationSource[];
+    /** Put a request in the message box. It is never sent for the reader. */
+    suggestComposerText: (text: string) => void;
+    consumeComposerText: () => string;
     upsertConversationHandoff: (handoff: ConversationHandoff) => void;
     loadConversationHandoffs: (conversationId: string) => Promise<void>;
     cancelHandoff: (handoffId: string, destinationConversationId: string) => Promise<ConversationHandoff | null>;
@@ -707,6 +717,8 @@ interface ChatState {
         conversationId: string;
         conversationKind: ConversationKind | null;
         revisionId: string;
+        expectedVersion?: number;
+        onConflict?: (conflict: SavedImageConflict) => void;
     }) => Promise<string | null>;
     /**
      * Fold a revision response back into the thread.
@@ -772,6 +784,10 @@ interface BlockRevisionRequest {
      * rather than silently overwriting the first. Omitted when there is no history yet.
      */
     expectedRevisionCount?: number;
+    /** For a saved item: the version the change was made on. */
+    expectedVersion?: number;
+    /** Called instead of reporting an error when someone else changed a saved item meanwhile. */
+    onConflict?: (conflict: SavedBlockConflict) => void;
 }
 
 /** Whether a block revision write belongs to the collaboration API. */
@@ -810,7 +826,7 @@ export interface AssistRequestOutcome {
     earlierApplied?: boolean;
 }
 
-function isAbortError(error: unknown): boolean {
+export function isAbortError(error: unknown): boolean {
     return Boolean(error) && typeof error === 'object' && (error as { name?: unknown }).name === 'AbortError';
 }
 
@@ -862,10 +878,14 @@ function isSubmissionConflict(error: unknown): boolean {
  * A 409 is the interesting one: it is not a fault, it means someone else edited the same
  * diagram, and saying so is more useful than repeating whatever the server called it.
  */
+function conflictMessage(conflict: SavedItemConflict): string {
+    return `${conflict.changedBy} changed this while you were editing.`;
+}
+
 function describeBlockRevisionError(error: unknown, fallback: string): string {
     if (error instanceof ApiError) {
         if (error.status === 403) {
-            return 'You can only edit diagrams in conversations you take part in.';
+            return error.message || 'You can only edit diagrams in conversations you take part in.';
         }
         if (isSubmissionConflict(error)) {
             return error.message;
@@ -884,7 +904,7 @@ function describeBlockRevisionError(error: unknown, fallback: string): string {
  * Empty while an agent is selected or no model is, and the server then uses the default model,
  * as it would for a chat request that names none.
  */
-function composerModelIdentity(): ModelIdentity {
+export function composerModelIdentity(): ModelIdentity {
     const selectionKey = useContextUsageStore.getState().selectedModel?.selectionKey;
     if (!selectionKey) {
         return {};
@@ -910,6 +930,10 @@ export interface ImageRevisionActionRequest extends AssistRequestOptions {
     background?: string;
     expectedRevisionCount?: number;
     expectedCurrentRevisionId?: string;
+    /** For a saved image: the version the change was made on. */
+    expectedVersion?: number;
+    /** Called when someone else changed a saved image meanwhile. */
+    onConflict?: (conflict: SavedImageConflict) => void;
     /** The URL of one stored version, for showing a result recovered from a conflict. */
     revisionUrl?: (revisionId: string) => string;
 }
@@ -2382,6 +2406,16 @@ function attachCollaborationEvents(conversationId: string): void {
             }
         },
 
+        onMapRevised: (artifactId, updatedByUserId) => {
+            if (!stillOpen()) {
+                return;
+            }
+            useInlineMapStore.getState().noteChange(artifactId);
+            if (updatedByUserId && updatedByUserId !== currentUserId()) {
+                toast.info('A map in this conversation was edited.');
+            }
+        },
+
         onMessageVisualStyleUpdated: (message) => {
             if (!stillOpen()) {
                 return;
@@ -2719,6 +2753,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     attemptsByThread: {},
     composerImageReferences: [],
     composerConversationReferences: [],
+    composerText: '',
     conversationHandoffs: [],
 
     loadConversations: async (options = {}) => {
@@ -3475,6 +3510,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
             set({ composerImageReferences: [] });
         }
         return references;
+    },
+
+    suggestComposerText: (text) => set({ composerText: text }),
+
+    consumeComposerText: () => {
+        const { composerText } = get();
+        if (composerText) {
+            set({ composerText: '' });
+        }
+        return composerText;
     },
 
     addComposerConversationReference: (source) => set((state) => ({
@@ -5139,6 +5184,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         blockKind,
         blockIndex,
         sourceHash,
+        expectedVersion,
+        onConflict,
         source,
         originalSource,
         origin,
@@ -5154,6 +5201,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             block_kind: blockKind,
             block_index: blockIndex,
             source_hash: sourceHash,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             source,
             original_source: originalSource,
             origin,
@@ -5173,6 +5221,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             get().mergeBlockRevisions(messageId, result.block_revisions);
             return null;
         } catch (error) {
+            const conflict = readSavedBlockConflict(revisionConflictPayload(error), blockKind, blockIndex);
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return conflictMessage(conflict);
+            }
             return describeBlockRevisionError(error, 'That change could not be saved.');
         }
     },
@@ -5184,6 +5237,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         blockKind,
         blockIndex,
         sourceHash,
+        expectedVersion,
+        onConflict,
         revisionId,
     }) => {
         const shared = isSharedBlockRevision(get(), conversationId, conversationKind);
@@ -5191,6 +5246,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             block_kind: blockKind,
             block_index: blockIndex,
             source_hash: sourceHash,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             revision_id: revisionId,
         };
 
@@ -5204,6 +5260,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             get().mergeBlockRevisions(messageId, result.block_revisions);
             return null;
         } catch (error) {
+            const conflict = readSavedBlockConflict(revisionConflictPayload(error), blockKind, blockIndex);
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return conflictMessage(conflict);
+            }
             return describeBlockRevisionError(error, 'That version could not be restored.');
         }
     },
@@ -5215,6 +5276,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         blockKind,
         blockIndex,
         sourceHash,
+        expectedVersion,
+        onConflict,
         instruction,
         originalSource,
         expectedRevisionCount,
@@ -5227,6 +5290,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             block_kind: blockKind,
             block_index: blockIndex,
             source_hash: sourceHash,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             instruction,
             original_source: originalSource,
             ...(expectedRevisionCount === undefined
@@ -5264,6 +5328,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             if (stored && chatHoldsSubmission(storedChat, earlierSubmissionIds)) {
                 get().mergeBlockRevisions(messageId, stored as MessageBlockRevisions);
                 return { error: null, earlierApplied: true };
+            }
+            const conflict = readSavedBlockConflict(revisionConflictPayload(error), blockKind, blockIndex);
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return { error: conflictMessage(conflict) };
             }
             const blockNoun = blockKind === 'simplechart' ? 'chart' : 'diagram';
             return { error: describeBlockRevisionError(error, `The ${blockNoun} could not be updated.`) };
@@ -5321,6 +5390,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         background,
         expectedRevisionCount,
         expectedCurrentRevisionId,
+        expectedVersion,
+        onConflict,
         submissionId,
         signal,
         earlierSubmissionIds,
@@ -5332,15 +5403,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const shared = isSharedBlockRevision(get(), conversationId, conversationKind);
         const body = {
             conversation_id: conversationId,
-            ...(origin ? { origin } : {}),
-            ...(operation ? { operation } : {}),
-            ...(instruction ? { instruction } : {}),
-            ...(prompt ? { prompt } : {}),
-            ...(mask ? { mask } : {}),
-            ...(maskRegions ? { mask_regions: maskRegions } : {}),
-            ...(size ? { size } : {}),
-            ...(quality ? { quality } : {}),
-            ...(background ? { background } : {}),
+            ...imageChangeFields({ origin, operation, instruction, prompt, mask, maskRegions, size, quality, background }),
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             ...(expectedRevisionCount === undefined
                 ? {}
                 : { expected_revision_count: expectedRevisionCount }),
@@ -5372,6 +5436,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 get().mergeImageRevisions(messageId, stored, current?.id ? revisionUrl?.(current.id) : undefined);
                 return ownChange ? { error: null } : { error: null, earlierApplied: true };
             }
+            const conflict = readSavedImageConflict(revisionConflictPayload(error));
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return { error: conflictMessage(conflict) };
+            }
             return { error: describeImageRevisionError(error, 'That image could not be changed.') };
         }
     },
@@ -5381,9 +5450,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
         conversationId,
         conversationKind,
         revisionId,
+        expectedVersion,
+        onConflict,
     }) => {
         const shared = isSharedBlockRevision(get(), conversationId, conversationKind);
-        const body = { conversation_id: conversationId, revision_id: revisionId };
+        const body = {
+            conversation_id: conversationId, revision_id: revisionId,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
+        };
 
         try {
             const result = shared
@@ -5392,6 +5466,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             get().mergeImageRevisions(messageId, result.image_revisions, result.image_url);
             return null;
         } catch (error) {
+            const conflict = readSavedImageConflict(revisionConflictPayload(error));
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return conflictMessage(conflict);
+            }
             return describeImageRevisionError(error, 'That version could not be restored.');
         }
     },

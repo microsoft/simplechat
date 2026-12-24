@@ -14,14 +14,16 @@
         return tenths % 10 === 0 ? `${tenths / 10} MB` : `${(tenths / 10).toFixed(1)} MB`;
     }
 
-    function uploadSizeRefusal(file, limits = window.uploadSizeLimits) {
+    function uploadSizeRefusal(file, target = 'workspace', limits = window.uploadSizeLimits) {
         const generalMb = Number(limits?.max_file_size_mb);
         if (!(generalMb > 0)) {
             return null;
         }
         const dot = file.name.lastIndexOf('.');
         const extension = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : '';
-        const category = (limits.categories || []).find((item) => item.extensions.includes(extension));
+        const category = (limits.categories || []).find((item) => (
+            item.extensions.includes(extension) && !(target === 'chat' && item.workspace_only)
+        ));
         const isCategoryLimit = Boolean(category) && category.limit_mb < generalMb;
         const limitMb = isCategoryLimit ? category.limit_mb : generalMb;
         if (file.size <= limitMb * BYTES_PER_MB) {

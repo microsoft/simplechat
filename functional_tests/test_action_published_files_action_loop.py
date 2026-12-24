@@ -2,8 +2,8 @@
 # test_action_published_files_action_loop.py
 """
 Functional test for a file a plugin saves while the real action loop runs.
-Version: 1.0.435
-Implemented in: 1.0.435
+Version: 1.0.478
+Implemented in: 1.0.478
 
 This test ensures that a function called through the real plugin, action loop, adapter, capture and executor
 may save its declared file and no other, and that the step's stored result keeps the file for the answer. It

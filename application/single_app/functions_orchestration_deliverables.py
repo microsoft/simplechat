@@ -401,7 +401,7 @@ def build_deliverable_availability(
         else:
             record['status'] = 'available'
         formats[entry['format_id']] = record
-    # Formats an action of this caller saves itself (from 1.0.435), such as a map file. Described only
+    # Formats an action of this caller saves itself (from 1.0.478), such as a map file. Described only
     # where there is such an action; otherwise the planner is told exactly what it was before.
     action_files = publishing_action_refs(actions) if CAPABILITY_ACTION_INVOKE in available else {}
     for file_format, action_refs in action_files.items():

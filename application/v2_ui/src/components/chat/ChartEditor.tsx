@@ -25,6 +25,8 @@ import {
     X,
 } from 'lucide-react';
 import { GlassPanel } from '../ui/primitives';
+import { SavedBlockNotice, type SavedBlockEditing } from './SavedBlockNotice';
+import { describePlace, savedBlockReadOnlyReason } from '../../lib/savedBlocks';
 import { AssistThread, type AssistThreadTurn } from './AssistThread';
 import { useAssistThread, type AssistSend } from '../../lib/assistThread';
 import { describeSourceProblem, MAX_INSTRUCTION_LENGTH } from '../../lib/blockRevisions';
@@ -115,6 +117,8 @@ export interface ChartEditorProps {
     /** The Ask tab's thread, or null while the chart cannot be edited. */
     threadKey: string | null;
     conversationId: string | null;
+    /** Set apart from the rest because only a block saved to a workspace uses it. */
+    savedItem: SavedBlockEditing;
     onClose: () => void;
 }
 
@@ -124,7 +128,7 @@ export function ChartEditor({
     revisions,
     currentIndex,
     chat,
-    canPersist,
+    canPersist: replyFinished,
     busy,
     error,
     style,
@@ -134,6 +138,7 @@ export function ChartEditor({
     onAsk,
     threadKey,
     conversationId,
+    savedItem,
     onClose,
 }: ChartEditorProps) {
     const [tab, setTab] = useState<EditorTab>('data');
@@ -141,9 +146,16 @@ export function ChartEditor({
     // Which kind of edit produced the pending change, which is only used to label it in the
     // history. Typing in the source box is an edit; moving a slider is a change.
     const [typedInSource, setTypedInSource] = useState(false);
+    const [reviewing, setReviewing] = useState(false);
+    const canPersist = replyFinished && !savedBlockReadOnlyReason(savedItem.saved, savedItem.noun);
+    const historyLoading = savedItem.saved?.live === true && !savedItem.saved.complete;
     const closeRef = useRef<HTMLButtonElement>(null);
+
+    // A list of messages carries only the current version of a saved item.
+    const { loadHistory } = savedItem;
+    useEffect(() => loadHistory(), [loadHistory]);
     const thread = useAssistThread({
-        key: threadKey,
+        key: canPersist ? threadKey : null,
         conversationId,
         mode: 'stored',
         maxLength: MAX_INSTRUCTION_LENGTH,
@@ -202,7 +214,9 @@ export function ChartEditor({
 
     // The preview follows the draft, so a change is visible before it is saved. A draft that
     // cannot be read keeps showing the last good version rather than blanking on every keystroke.
-    const previewSpec = draftSpec ?? currentSpec;
+    const theirs = reviewing ? savedItem.conflict?.source : undefined;
+    const theirSpec = useMemo(() => (theirs ? parseInlineChart(theirs) : null), [theirs]);
+    const previewSpec = theirSpec ?? draftSpec ?? currentSpec;
 
     // Controls are driven by the draft, and are unavailable when it cannot be read — there is
     // nothing coherent for a slider to be set to, and moving one would overwrite whatever the
@@ -264,7 +278,10 @@ export function ChartEditor({
                     </button>
                 </div>
 
-                {!canPersist && (
+                <SavedBlockNotice editing={savedItem} draft={draft} hasDraft={dirty && !problem} busy={busy}
+                    reviewing={reviewing} onReview={setReviewing} />
+
+                {!replyFinished && (
                     <p className="shrink-0 border-b border-edge bg-surface-sunken px-5 py-2 text-xs text-text-3">
                         This chart cannot be edited until the reply has finished.
                     </p>
@@ -774,7 +791,9 @@ export function ChartEditor({
                                             This chart has not been edited yet.
                                         </li>
                                     )}
-                                    {revisions
+                                    {historyLoading ? (
+                                        <li role="status" className="text-xs text-text-3">Loading earlier versions…</li>
+                                    ) : revisions
                                         .map((revision, index) => ({ revision, index }))
                                         .reverse()
                                         .map(({ revision, index }) => (
@@ -814,7 +833,7 @@ export function ChartEditor({
                                                 )}
                                                 <p className="mt-1 text-[11px] text-text-3">
                                                     {[
-                                                        revision.author_name,
+                                                        revision.author_name, describePlace(revision.made_in),
                                                         formatTimestamp(revision.timestamp),
                                                     ]
                                                         .filter(Boolean)

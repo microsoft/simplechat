@@ -32,6 +32,9 @@ Control Center already lists every group to them, and everyone who opens the
 link is checked for membership. It may not name individual documents in that
 group, which the administrator cannot see.
 
+A selected document can also be a saved map, chart, diagram or image. See
+[Workspace artifacts](WORKSPACE_ARTIFACTS.md).
+
 Entry points open the builder already filled in: **Create link** on an agent in
 a workspace's Agents list or in the Agents catalog's details, and **Create
 link** in a workspace's document list. The chat itself no longer creates links

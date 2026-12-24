@@ -46,8 +46,15 @@ from functions_map_artifact_jobs import (
     map_server_supports_artifacts,
     reconcile_map_records,
     refresh_due_map_records,
+    remove_excluded_map_summaries,
     run_due_map_copies,
 )
+from functions_document_usage_backfill import (
+    STATUS_RUNNING as USAGE_BACKFILL_RUNNING,
+    get_usage_backfill_status,
+    run_usage_backfill_pass,
+)
+from functions_saved_block_jobs import refresh_due_block_records
 from functions_keyvault_reminders import (
     KEY_VAULT_SECRET_REMINDER_LOCK_NAME,
     check_due_key_vault_secret_reminders_once,
@@ -85,6 +92,7 @@ from functions_m365_runtime import (
     validate_m365_workflow_execution,
 )
 from functions_m365_workflow_access import load_current_workflow
+from functions_upload_sessions import clean_up_upload_sessions
 from functions_workflow_runner import _get_workflow_runner_app, create_workflow_run_id, run_group_workflow, run_personal_workflow
 from functions_m365_pending_delivery import dispatch_due_m365_deliveries
 from functions_workflow_runtime import queue_durable_workflow_run
@@ -92,6 +100,8 @@ from functions_workflow_runtime_worker import check_durable_workflows_once, resu
 
 
 MAP_ARTIFACT_LOOP_SECONDS = 30
+UPLOAD_SESSION_LOCK_NAME = 'upload_session_cleanup'
+UPLOAD_SESSION_LOOP_SECONDS = 15 * 60
 MAP_ARTIFACT_RECONCILE_SECONDS = 24 * 60 * 60
 
 
@@ -1050,7 +1060,9 @@ def _run_with_task_lock(task_name, lease_seconds, operation, *, keep_lock=False)
 
 
 def check_map_artifacts_once():
-    """Copy, summarize and list shared maps for Documents. Does nothing until the map server supports it."""
+    """Copy, summarize and list shared maps for Documents. Most of it waits until the map server supports it."""
+    # Needs no lease: two workers removing the same chunk do no harm.
+    remove_excluded_map_summaries()
     if not map_server_supports_artifacts():
         return None
     results = {
@@ -1065,9 +1077,36 @@ def check_map_artifacts_once():
     return results
 
 
+def check_saved_blocks_once():
+    """Bring the search summaries of saved charts and diagrams up to date."""
+    results = _run_with_task_lock('saved_block_summaries', 900, refresh_due_block_records)
+    if (results or {}).get('due'):
+        log_event('[SAVED_BLOCKS] Search summaries were updated.', extra=results, level=logging.INFO)
+    return results
+
+
+def check_document_usage_backfill_once():
+    """Do one pass of adding older conversations to "Used in", when an administrator started it."""
+    if get_usage_backfill_status()['status'] != USAGE_BACKFILL_RUNNING:
+        return None
+    results = _run_with_task_lock('document_usage_backfill', 600, run_usage_backfill_pass)
+    if results and results['status'] != USAGE_BACKFILL_RUNNING:
+        log_event('[DocumentUsage] Adding older conversations ended.', extra=results, level=logging.INFO)
+    return results
+
+
 def run_map_artifact_loop():
-    """Keep shared maps in Documents current: their copies, search summaries and missing records."""
+    """Keep artifacts in Documents current: maps' copies, summaries and records, and saved charts and diagrams."""
     while True:
+        try:
+            check_saved_blocks_once()
+        except Exception as exc:
+            log_event(
+                '[SAVED_BLOCKS] Updating search summaries failed.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
         try:
             check_map_artifacts_once()
         except Exception as exc:
@@ -1077,7 +1116,41 @@ def run_map_artifact_loop():
                 level=logging.ERROR,
                 exceptionTraceback=True,
             )
+        try:
+            check_document_usage_backfill_once()
+        except Exception as exc:
+            log_event(
+                '[DocumentUsage] Adding older conversations was interrupted. It carries on later.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.WARNING,
+            )
         time.sleep(MAP_ARTIFACT_LOOP_SECONDS)
+
+
+def check_upload_sessions_once():
+    """Remove abandoned large uploads, on one instance at a time."""
+    lock_document = acquire_distributed_task_lock(UPLOAD_SESSION_LOCK_NAME, lease_seconds=900)
+    if not lock_document:
+        return 0
+    try:
+        return clean_up_upload_sessions()
+    finally:
+        release_distributed_task_lock(lock_document)
+
+
+def run_upload_session_cleanup_loop():
+    """Remove the blocks of large uploads that were abandoned. Runs with the feature off too."""
+    while True:
+        try:
+            check_upload_sessions_once()
+        except Exception as exc:
+            log_event(
+                '[LARGE_UPLOAD] Removing unfinished uploads failed.',
+                extra={'error_type': type(exc).__name__},
+                level=logging.ERROR,
+                exceptionTraceback=True,
+            )
+        time.sleep(UPLOAD_SESSION_LOOP_SECONDS)
 
 
 def run_content_screening_release_cleanup_loop(app=None, *, sleep=time.sleep):
@@ -1215,6 +1288,7 @@ def start_background_task_threads(app=None):
         ('Support export scheduler background task started.', lambda: run_support_export_scheduler_loop(app=app)),
         ('Document search metadata sync background task started.', run_document_search_metadata_sync_loop),
         ('Shared map records background task started.', run_map_artifact_loop),
+        ('Large upload cleanup background task started.', run_upload_session_cleanup_loop),
         ('Content screening scheduler background task started.', lambda: run_content_screening_scheduler_loop(app=app)),
         ('App maintenance background task started.', run_app_maintenance_loop),
         ('Key Vault secret reminder background task started.', run_key_vault_secret_reminder_loop),

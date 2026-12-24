@@ -2,8 +2,8 @@
 # test_shared_map_export.py
 """
 Functional test for downloading a shared map as GeoJSON or KML.
-Version: 1.0.435
-Implemented in: 1.0.388
+Version: 1.0.478
+Implemented in: 1.0.449
 
 This test ensures that a map exports as valid GeoJSON and KML at its current and earlier versions, that a
 file says what it leaves out, that text from an agent stays text in every tool, that nobody's name is in
@@ -121,6 +121,35 @@ def test_a_retracted_feature_is_left_out_unless_asked_for(server):
     assert {item["properties"]["status"] for item in earlier} == {"active"}
 
 
+def test_a_feature_that_was_away_and_came_back_is_exported_as_each_version_had_it(server):
+    """Restoring a version puts a feature back. The versions in between still export without it."""
+    owner = actor_headers(can_restore=True)
+    first = server.add({**POINT, "label": "Gate"}, PATH)["version"]
+    gate = server.fetch().json()["features"][0]["id"]
+    path = f"/v1/maps/{server.map_id}"
+    renamed = server.client.patch(f"{path}/features/{gate}", json={"changes": {"label": "Main gate"}}, headers=server.headers)
+    away = server.client.post(f"{path}/features/{gate}:retract", json={"reason": "Closed"}, headers=server.headers)
+    back = server.client.post(f"{path}:restore", json={"to_version": first}, headers=owner)
+    assert (renamed.status_code, away.status_code, back.status_code) == (200, 200, 200), back.text
+
+    def exported(version, **params):
+        features = server.fetch(as_of_version=version, **params).json()["features"]
+        shown = {item["properties"]["label"]: item["properties"]["status"] for item in features}
+        root = ElementTree.fromstring(server.fetch("kml", as_of_version=version, **params).content)
+        assert [mark.text for mark in root.findall(".//k:Placemark/k:name", KML)] == list(shown)
+        if not params:
+            snapshot = server.client.get(f"{path}/snapshot", params={"as_of_version": version}, headers=server.headers).json()
+            assert sorted(shown) == sorted(item["label"] for shape in ("markers", "paths", "areas") for item in snapshot[shape])
+        return shown
+
+    assert exported(first) == {"Gate": "active", "Route": "active"}
+    assert exported(first + 1) == {"Main gate": "active", "Route": "active"}
+    assert exported(first + 2) == {"Route": "active"}
+    assert exported(first + 2, include_retracted="true") == {"Main gate": "retracted", "Route": "active"}
+    assert exported(first + 3) == {"Gate": "active", "Route": "active"}
+    assert exported(first + 3, include_retracted="true") == {"Gate": "active", "Route": "active"}
+
+
 def test_kml_opens_and_holds_the_same_features(server):
     server.add(POINT, PATH, AREA)
     response = server.fetch("kml")
@@ -224,6 +253,14 @@ def site(monkeypatch):
         monkeypatch.setitem(sys.modules, "swagger_wrapper", SimpleNamespace(
             get_auth_security=lambda: None, swagger_route=lambda **_options: lambda function: function,
         ))
+        # The other routes in the module use these. A download uses none of them.
+        for name, used in {
+            "functions_map_assist": ("ask_about_map", "may_ask"),
+            "functions_map_history": ("may_restore", "restore_map_version", "undo_map_change"),
+            "functions_map_layers": ("add_tile_tokens",),
+            "functions_model_connection_requests": ("MODEL_UNAVAILABLE_MESSAGE", "read_model_selection"),
+        }.items():
+            monkeypatch.setitem(sys.modules, name, SimpleNamespace(**dict.fromkeys(used)))
         sys.modules.pop("route_backend_shared_maps", None)
         routes = importlib.import_module("route_backend_shared_maps")
         app, blueprint = Flask(__name__), Blueprint("maps", __name__)
@@ -303,7 +340,7 @@ def test_a_reader_whose_access_ended_gets_no_later_version_or_title(site, monkey
 
 
 def test_an_older_map_server_is_named_as_the_cause(site, monkeypatch):
-    monkeypatch.setattr(site.modules.functions_shared_maps.MapServerClient, "server_version", lambda _self: (0, 6, 0))
+    monkeypatch.setattr(site.modules.functions_shared_maps.MapServerClient, "server_version", lambda _self: (0, 8, 0))
     response = site.http.get(site.url, query_string={"conversation_id": PERSONAL_CONVERSATION, "format": "geojson"})
     assert response.status_code == 503 and "updates the shared map server" in response.get_json()["error"]
 

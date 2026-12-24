@@ -2,7 +2,7 @@
 # test_planetary_computer_search_logging.py
 """
 Functional test for what an imagery search leaves in the logs.
-Version: 1.0.364
+Version: 1.0.468
 Implemented in: 1.0.364
 
 This test ensures that the area and filters of an imagery search reach the conversation's record of
@@ -18,8 +18,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "application" / "single_app"))
+sys.path.insert(0, str(ROOT / "functional_tests"))
 
 from semantic_kernel_plugins import plugin_invocation_logger as logger_module  # noqa: E402
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 AREA = "[-122.501, 47.503, -122.201, 47.703]"
 FILTERS = '{"platform": {"eq": "synthetic-platform"}}'
@@ -31,6 +33,7 @@ def search(monkeypatch):
     settings = types.ModuleType("functions_settings")
     settings.get_settings = lambda *_args, **_kwargs: {"enable_planetary_computer_action": True}
     monkeypatch.setitem(sys.modules, "functions_settings", settings)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     monkeypatch.delitem(sys.modules, "semantic_kernel_plugins.planetary_computer_plugin", raising=False)
     from semantic_kernel_plugins import planetary_computer_plugin as module
 

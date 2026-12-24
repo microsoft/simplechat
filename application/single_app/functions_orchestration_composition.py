@@ -853,7 +853,7 @@ def _run_files(context):
 
 
 def _made_files(context, inputs):
-    """The run's files so far, and those the actions behind this step's inputs saved (from 1.0.435)."""
+    """The run's files so far, and those the actions behind this step's inputs saved (from 1.0.478)."""
     return [*_run_files(context), *published_files(entry['value'] for entry in inputs.values())]
 
 

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     AlertTriangle,
+    Download,
     History,
     RotateCcw,
     Send,
@@ -17,6 +18,8 @@ import {
 import { GlassPanel } from '../ui/primitives';
 import { AssistThread } from './AssistThread';
 import { ImageMaskCanvas, type MaskSelection } from './ImageMaskCanvas';
+import { SavedBlockNotice } from './SavedBlockNotice';
+import { describePlace, savedBlockReadOnlyReason } from '../../lib/savedBlocks';
 import { useChatStore } from '../../stores/chatStore';
 import { useAssistThread, type AssistSend } from '../../lib/assistThread';
 import type { ImageReferenceRequest } from '../../lib/imageReferences';
@@ -90,6 +93,7 @@ export function ImageEditor({
     revisions,
     capability,
     reference,
+    downloadHref,
     onClose,
 }: {
     mode?: ImageEditorMode;
@@ -99,14 +103,23 @@ export function ImageEditor({
     revisions: ImageRevisionState;
     capability: ImageEditCapability;
     reference?: ImageReferenceRequest;
+    /** Where the image showing is saved from, for one opened by itself. */
+    downloadHref?: string;
     onClose: () => void;
 }) {
     const [tab, setTab] = useState<EditorTab>('ask');
     const [promptDraft, setPromptDraft] = useState(revisions.prompt);
     const [comparing, setComparing] = useState(false);
+    const [reviewing, setReviewing] = useState(false);
     const closeRef = useRef<HTMLButtonElement>(null);
     const generateImageFromReference = useChatStore((state) => state.generateImageFromReference);
     const deriveMode = mode === 'derive';
+    const { conflict, loadHistory, saved } = revisions;
+    const canChange = revisions.canPersist && !savedBlockReadOnlyReason(saved, revisions.noun);
+    const historyLoading = saved?.live === true && !saved.complete;
+
+    // A list of messages carries only the current version of a saved image.
+    useEffect(() => loadHistory(), [loadHistory]);
 
     const inferenceEnabled = capability.enabled && capability.mode !== 'unavailable'
         && capability.availability !== 'unavailable';
@@ -184,7 +197,7 @@ export function ImageEditor({
     const working = (!deriveMode && revisions.busy) || Boolean(thread.pending);
     const unavailable = deriveMode
         ? !inferenceEnabled || !capability.editing || !reference
-        : !revisions.canPersist || !inferenceEnabled;
+        : !canChange || !inferenceEnabled || Boolean(conflict);
     const inferenceDisabled = working || unavailable;
     const earlierChanges = deriveMode ? [] : revisions.chat
         .filter((turn) => turn.role === 'user'
@@ -227,10 +240,12 @@ export function ImageEditor({
         [promptDraft],
     );
 
-    const previewSrc =
-        comparing && revisions.previous
-            ? revisions.revisionUrl(revisions.previous.id)
-            : imageSrc;
+    const theirs = reviewing ? conflict?.entry.revisions?.[conflict.entry.current ?? 0] : undefined;
+    const previewSrc = theirs
+        ? revisions.revisionUrl(theirs.id)
+        : comparing && revisions.previous
+          ? revisions.revisionUrl(revisions.previous.id)
+          : imageSrc;
 
     const regenerate = (origin: 'prompt' | 'control') => {
         if (inferenceDisabled || (origin === 'prompt' && promptProblem)) {
@@ -274,6 +289,13 @@ export function ImageEditor({
                     {working && (
                         <span className="shrink-0 text-xs text-text-3">Generating…</span>
                     )}
+                    {downloadHref && (
+                        // xss-check: ignore reviewed: downloadHref is only ever built by savedImageUrl(), from a literal /api path and encoded segments.
+                        <a href={downloadHref} download title="Download" aria-label="Download this image"
+                            className="shrink-0 rounded-lg p-1.5 text-text-3 transition-colors hover:bg-surface-2 hover:text-text-1">
+                            <Download size={17} aria-hidden="true" />
+                        </a>
+                    )}
                     <button
                         ref={closeRef}
                         type="button"
@@ -286,9 +308,14 @@ export function ImageEditor({
                     </button>
                 </div>
 
+                {!deriveMode && (
+                    <SavedBlockNotice editing={revisions} draft="" busy={working} reviewing={reviewing} onReview={setReviewing}
+                        hasDraft={promptDraft.trim() !== revisions.prompt.trim()} />
+                )}
+
                 <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-[minmax(0,1fr)_26rem] lg:grid-rows-1">
                     <div className="flex min-h-0 min-w-0 flex-col gap-2 overflow-auto border-b border-edge p-4 lg:border-b-0 lg:border-r">
-                        {tab === 'ask' && masked ? (
+                        {tab === 'ask' && masked && !unavailable && !theirs ? (
                             <ImageMaskCanvas
                                 key={`${contextKey}:${maskReset}`}
                                 src={imageSrc}
@@ -576,6 +603,9 @@ export function ImageEditor({
                                             This image has not been changed yet.
                                         </p>
                                     )}
+                                    {historyLoading && (
+                                        <p role="status" className="text-xs text-text-3">Loading earlier versions…</p>
+                                    )}
 
                                     {revisions.revisions
                                         .map((revision, index) => ({ revision, index }))
@@ -611,6 +641,7 @@ export function ImageEditor({
                                                         <p className="text-[11px] text-text-3">
                                                             {[
                                                                 revision.author_name,
+                                                                describePlace(revision.made_in),
                                                                 formatTimestamp(revision.timestamp),
                                                                 revision.has_mask
                                                                     ? `${Math.round(
@@ -629,7 +660,7 @@ export function ImageEditor({
                                                             onClick={() =>
                                                                 void revisions.restore(revision.id)
                                                             }
-                                                            disabled={working || !revisions.canPersist}
+                                                            disabled={working || !canChange || Boolean(conflict)}
                                                             className="inline-flex h-fit shrink-0 items-center gap-1 self-center rounded-lg border border-edge-strong px-2 py-1 text-[11px] font-medium text-text-2 transition-colors hover:bg-surface-2 hover:text-text-1 disabled:cursor-not-allowed disabled:opacity-50"
                                                         >
                                                             <RotateCcw size={12} />

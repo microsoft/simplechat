@@ -1,8 +1,8 @@
 # test_shared_map_download.py
 """
 UI test for downloading a shared map from the V2 map panel and the classic map page.
-Version: 1.0.388
-Implemented in: 1.0.388
+Version: 1.0.449
+Implemented in: 1.0.449
 
 This test ensures that both Download menus offer GeoJSON and KML, ask for the version and phases on
 screen, save the file under the server's name, say what is left out, can be used from the keyboard, and
@@ -64,6 +64,8 @@ def panel(page):
 def open_panel(ui):
     open_map_details(ui).get_by_role("button", name="View", exact=True).click()
     dialog = ui.page.get_by_role("dialog", name=TITLE)
+    # Phases are shown and hidden in the Layers tab.
+    dialog.get_by_role("tab", name="Layers").click()
     expect(dialog.get_by_text("Follow-up")).to_be_visible()
     return dialog
 

@@ -9,6 +9,8 @@ import type { MapField, MapImage } from '../../lib/inlineMaps';
 
 /** What the popup and the list show for one marker, path or area. */
 export interface FeatureDetails {
+    /** The feature's ID on a shared map, so a question can be about it. */
+    featureId?: string;
     label: string;
     description: string;
     image: MapImage | null;
@@ -62,8 +64,13 @@ function createPhoto(image: MapImage, label: string, onOpenImage: OpenImage): HT
     return [button, caption];
 }
 
-/** The popup shown for a hovered or clicked marker, path or area. Built here so React never owns it. */
-export function createPopup(onOpenImage: OpenImage) {
+/**
+ * The popup shown for a hovered or clicked marker, path or area. Built here so React never owns it.
+ *
+ * `askAbout` answers what to do when the reader asks AI about the feature on show, or null while that isn't
+ * offered. It is read each time the popup opens, because it can change after the map was drawn.
+ */
+export function createPopup(onOpenImage: OpenImage, askAbout?: () => ((details: FeatureDetails) => void) | null) {
     const element = document.createElement('div');
     element.className =
         'hidden max-w-[16rem] rounded-lg border border-edge bg-surface-solid px-2.5 py-1.5 text-xs text-text-1 shadow-lift';
@@ -74,13 +81,21 @@ export function createPopup(onOpenImage: OpenImage) {
     description.className = 'mt-0.5 text-text-2';
     const fieldList = document.createElement('dl');
     fieldList.className = 'mt-1 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5';
-    element.append(media, title, description, fieldList);
+    const ask = document.createElement('button');
+    ask.type = 'button';
+    ask.textContent = 'Ask AI about this';
+    ask.className = 'mt-1.5 hidden rounded-md bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent hover:underline';
+    element.append(media, title, description, fieldList, ask);
     let shown: FeatureDetails | null = null;
+    ask.addEventListener('click', () => {
+        if (shown) askAbout?.()?.(shown);
+    });
 
     return {
         element,
         show(details: FeatureDetails) {
             element.classList.remove('hidden');
+            ask.classList.toggle('hidden', !details.featureId || !askAbout?.());
             if (details === shown) {
                 return;
             }

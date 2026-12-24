@@ -25,8 +25,8 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote
+from typing import Any, Collection, Dict, List, Optional, Tuple, Union
+from urllib.parse import quote, unquote
 
 import requests
 from azure.core.exceptions import AzureError
@@ -51,6 +51,7 @@ PLANETARY_COMPUTER_SCENES_RENDER_TYPE = "imagery_search_results"
 PUBLIC_STAC_PATH = "/api/stac/v1"
 PUBLIC_DATA_PATH = "/api/data/v1"
 GEOCATALOG_STAC_PATH = "/stac"
+GEOCATALOG_DATA_PATH = "/data"
 GEOCATALOG_API_VERSION = "2026-04-15"
 
 DEFAULT_SCENES = 10
@@ -77,6 +78,18 @@ COLLECTIONS_MAX_BYTES = 4 * 1024 * 1024
 SEARCH_MAX_BYTES = 2 * 1024 * 1024
 ITEM_MAX_BYTES = 1024 * 1024
 RENDER_OPTIONS_MAX_BYTES = 256 * 1024
+TILE_MAX_BYTES = 2 * 1024 * 1024
+
+# What a published view may ask of the tiler. A view that asks for anything else is not drawn, because
+# leaving the parameter out would draw a different picture. The last two only choose the file's form.
+TILER_PARAMETERS = frozenset({
+    "assets", "asset_bidx", "asset_as_band", "expression", "rescale", "color_formula", "colormap", "colormap_name",
+    "nodata", "resampling", "unscale",
+})
+IGNORED_TILER_PARAMETERS = frozenset({"format", "tile_format"})
+MAX_TILER_PARAMETERS = 40
+# The tiler's answers for a tile with no picture: outside the scene, or a scene the catalog no longer has.
+NO_TILE_STATUSES = frozenset({404, 424})
 
 PROPERTY_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9_:.-]{0,79}")
 DATE_ONLY_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -614,6 +627,32 @@ def _published_options(value: Any) -> List[Dict[str, Any]]:
     return options
 
 
+def parse_view_options(options: Any) -> List[Tuple[str, str]]:
+    """A published view's options, such as ``assets=B04&expression=(B08-B04)/(B08+B04)``, as parameters.
+
+    Catalogs publish band arithmetic unencoded, so ``+`` is a plus sign here and not a space.
+    """
+    if not isinstance(options, str) or not options.strip():
+        raise CatalogError("This view of the collection can't be drawn on a map.", "unsupported_view")
+    parameters = []
+    for part in options.strip().lstrip("?").split("&"):
+        name, separator, value = part.partition("=")
+        name = unquote(name).strip()
+        if not part or name in IGNORED_TILER_PARAMETERS:
+            continue
+        if not separator or name not in TILER_PARAMETERS or len(parameters) >= MAX_TILER_PARAMETERS:
+            raise CatalogError("This view of the collection can't be drawn on a map.", "unsupported_view")
+        parameters.append((name, unquote(value)))
+    return parameters
+
+
+def _preset_parameters(preset: Dict[str, Any]) -> List[Tuple[str, str]]:
+    return [
+        (name, item) for name, value in preset["parameters"].items()
+        for item in (value if isinstance(value, list) else [value])
+    ]
+
+
 def list_presets(
     source: str, collection_id: str, published: List[Dict[str, Any]], allowed: List[str],
 ) -> List[Dict[str, Any]]:
@@ -724,16 +763,25 @@ class CatalogClient:
 
     def _request(
         self, operation: str, method: str, path: str, max_bytes: int, *,
-        params: Optional[Dict[str, str]] = None, body: Optional[Dict[str, Any]] = None, collection_id: str = "",
+        params: Union[Dict[str, str], List[Tuple[str, str]], None] = None, body: Optional[Dict[str, Any]] = None,
+        collection_id: str = "", picture: bool = False, empty_statuses: Collection[int] = (),
     ) -> Any:
-        """One bounded request to this catalog's own host. ``path`` is built by this class only."""
-        query = dict(params or {})
+        """One bounded request to this catalog's own host. ``path`` is built by this class only.
+
+        The reply is read as JSON, or with ``picture`` as bytes. A status in ``empty_statuses`` is None.
+        """
+        query: Any = list(params) if isinstance(params, list) else dict(params or {})
         if self.source == CATALOG_SOURCE_GEOCATALOG:
-            query["api-version"] = GEOCATALOG_API_VERSION
+            if isinstance(query, list):
+                query.append(("api-version", GEOCATALOG_API_VERSION))
+            else:
+                query["api-version"] = GEOCATALOG_API_VERSION
         started = time.monotonic()
         status, outcome = None, "failed"
         try:
             headers = self._headers()
+            if picture:
+                headers["Accept"] = "image/webp"
             with self._session_factory() as session:
                 response = session.request(
                     method, f"{self._origin}{path}", params=query, json=body, headers=headers,
@@ -741,8 +789,11 @@ class CatalogClient:
                 )
                 try:
                     status = response.status_code
+                    if status in empty_statuses:
+                        outcome = "returned"
+                        return None
                     self._raise_for_status(status)
-                    payload = self._read(response, max_bytes, started)
+                    payload = (self._read_bytes if picture else self._read)(response, max_bytes, started)
                 finally:
                     response.close()
             outcome = "returned"
@@ -783,7 +834,7 @@ class CatalogClient:
         raise CatalogError(f"The catalog answered with HTTP {status}.", "service", status)
 
     @staticmethod
-    def _read(response: Any, max_bytes: int, started: float) -> Any:
+    def _read_bytes(response: Any, max_bytes: int, started: float) -> bytes:
         chunks, size = [], 0
         for chunk in response.iter_content(chunk_size=65536):
             size += len(chunk)
@@ -792,8 +843,12 @@ class CatalogClient:
             if time.monotonic() - started > REQUEST_DEADLINE_SECONDS:
                 raise CatalogError("The catalog took too long to answer.", "timeout")
             chunks.append(chunk)
+        return b"".join(chunks)
+
+    def _read(self, response: Any, max_bytes: int, started: float) -> Any:
+        content = self._read_bytes(response, max_bytes, started)
         try:
-            return json.loads(b"".join(chunks))
+            return json.loads(content)
         except ValueError as exc:
             raise CatalogError("The catalog's reply could not be read.", "invalid_reply") from exc
 
@@ -825,8 +880,8 @@ class CatalogClient:
             self._cache.put(key, cached)
         return cached
 
-    def published_views(self, collection_id: str) -> List[Dict[str, Any]]:
-        """The collection's published render options, with their tiler parameters left out."""
+    def _published(self, collection_id: str) -> List[Dict[str, Any]]:
+        """The collection's render options as the catalog publishes them, tiler parameters included."""
         path = self._collection_path(collection_id)
         key = (self._origin, "views", collection_id)
         cached = self._cache.get(key)
@@ -842,9 +897,38 @@ class CatalogClient:
                     params={"collection": collection_id}, collection_id=collection_id,
                 )
                 payload = payload.get("renderOptions") if isinstance(payload, dict) else None
-            cached = _published_options(payload)
+            cached = _dicts(payload)
             self._cache.put(key, cached)
         return cached
+
+    def published_views(self, collection_id: str) -> List[Dict[str, Any]]:
+        """The collection's published render options, with their tiler parameters left out."""
+        return _published_options(self._published(collection_id))
+
+    def _view_parameters(self, collection_id: str, render: str) -> List[Tuple[str, str]]:
+        """The tiler parameters of a render preset. They come from this file or from the catalog, never a caller."""
+        if self.source == CATALOG_SOURCE_PUBLIC and render != DEFAULT_PRESET:
+            preset = RENDER_PRESETS.get(collection_id, {}).get(render)
+            if preset is None:
+                raise CatalogError("This view of the collection is no longer offered.", "unsupported_view")
+            return _preset_parameters(preset)
+        for option in self._published(collection_id):
+            shown = _published_options([option])
+            if shown and (self.source == CATALOG_SOURCE_PUBLIC or shown[0]["id"] == render):
+                return parse_view_options(option.get("options"))
+        raise CatalogError("This view of the collection is no longer offered.", "unsupported_view")
+
+    def scene_tile(self, collection_id: str, item_id: str, render: str, z: int, x: int, y: int) -> Optional[bytes]:
+        """One map tile of one scene as WebP, or None where the scene has no picture."""
+        data = PUBLIC_DATA_PATH if self.source == CATALOG_SOURCE_PUBLIC else GEOCATALOG_DATA_PATH
+        collection = quote(require_id(collection_id, "collection_id"), safe="")
+        item = quote(require_id(item_id, "item_id"), safe="")
+        return self._request(
+            "tile", "GET",
+            f"{data}/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{int(z)}/{int(x)}/{int(y)}@1x.webp",
+            TILE_MAX_BYTES, params=self._view_parameters(collection_id, render), collection_id=collection_id,
+            picture=True, empty_statuses=NO_TILE_STATUSES,
+        )
 
     def search(self, body: Dict[str, Any], collection_id: str) -> Tuple[List[Dict[str, Any]], bool]:
         """One page of scenes, and whether the catalog has more."""
@@ -857,6 +941,19 @@ class CatalogClient:
         # The next page's address is not followed; its presence says that there is one.
         more = any(link.get("rel") == "next" for link in _dicts(payload.get("links")))
         return [row for row in rows if row is not None][:body["limit"]], more
+
+    def scenes_by_id(self, collection_id: str, item_ids: List[str]) -> List[Dict[str, Any]]:
+        """The named scenes in the order asked for, read in one request. One that isn't there is an error."""
+        wanted = [require_id(item_id, "item_ids") for item_id in item_ids]
+        found, _more = self.search({
+            "collections": [collection_id], "ids": wanted, "limit": len(wanted),
+            "fields": {"exclude": ["assets", "links", "geometry"]},
+        }, collection_id)
+        by_id = {scene["item_id"]: scene for scene in found}
+        missing = [item_id for item_id in wanted if item_id not in by_id]
+        if missing:
+            raise CatalogError(f"The collection has no scene {missing[0]}.", "not_found", 404)
+        return [by_id[item_id] for item_id in wanted]
 
     def scene(self, collection_id: str, item_id: str) -> Dict[str, Any]:
         path = f"{self._collection_path(collection_id)}/items/{quote(require_id(item_id, 'item_id'), safe='')}"

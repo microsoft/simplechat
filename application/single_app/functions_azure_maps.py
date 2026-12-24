@@ -19,6 +19,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from config import SECRET_KEY
 from functions_appinsights import log_event
+from functions_map_layer_tokens import renew_layer_tile_token
 
 
 AZURE_MAPS_PLUGIN_TYPE = "azure_maps_openlayers"
@@ -313,20 +314,32 @@ def refresh_tile_proxy_url_template(tile_url_template: str) -> Optional[str]:
     )
 
 
-def refresh_azure_maps_map_payload(map_payload: Any) -> Any:
+def refresh_azure_maps_map_payload(map_payload: Any, user_id: str = "") -> Any:
+    """A saved map with links that work now: a new basemap token, and new layer tokens for ``user_id``.
+
+    Pass ``user_id`` only for a map in a citation, after checking that the person may read its message. Text
+    in a message can be typed by anyone, so a map found there never gets imagery.
+    """
     if not isinstance(map_payload, dict):
         return map_payload
 
     refreshed_tile_url_template = refresh_tile_proxy_url_template(map_payload.get("tile_url_template"))
-    if not refreshed_tile_url_template:
+    layers = map_payload.get("layers") if user_id and isinstance(map_payload.get("layers"), list) else None
+    if not refreshed_tile_url_template and not layers:
         return map_payload
 
     refreshed_payload = deepcopy(map_payload)
-    refreshed_payload["tile_url_template"] = refreshed_tile_url_template
+    if refreshed_tile_url_template:
+        refreshed_payload["tile_url_template"] = refreshed_tile_url_template
+    if layers:
+        refreshed_payload["layers"] = [
+            {**layer, "tile_token": renew_layer_tile_token(layer.get("tile_token"), user_id)}
+            for layer in layers if isinstance(layer, dict)
+        ]
     return refreshed_payload
 
 
-def refresh_azure_maps_function_result(function_result: Any) -> Any:
+def refresh_azure_maps_function_result(function_result: Any, user_id: str = "") -> Any:
     if function_result is None:
         return function_result
 
@@ -349,7 +362,7 @@ def refresh_azure_maps_function_result(function_result: Any) -> Any:
         return function_result
 
     map_payload = parsed_result.get("map_payload")
-    refreshed_map_payload = refresh_azure_maps_map_payload(map_payload)
+    refreshed_map_payload = refresh_azure_maps_map_payload(map_payload, user_id)
     if refreshed_map_payload == map_payload:
         return function_result
 
@@ -361,11 +374,11 @@ def refresh_azure_maps_function_result(function_result: Any) -> Any:
     return refreshed_result
 
 
-def refresh_azure_maps_citation_payload(citation: Any) -> Any:
+def refresh_azure_maps_citation_payload(citation: Any, user_id: str = "") -> Any:
     if not isinstance(citation, dict):
         return citation
 
-    refreshed_function_result = refresh_azure_maps_function_result(citation.get("function_result"))
+    refreshed_function_result = refresh_azure_maps_function_result(citation.get("function_result"), user_id)
     if refreshed_function_result == citation.get("function_result"):
         return citation
 
@@ -374,14 +387,14 @@ def refresh_azure_maps_citation_payload(citation: Any) -> Any:
     return refreshed_citation
 
 
-def refresh_azure_maps_citation_payloads(citations: Any) -> Any:
+def refresh_azure_maps_citation_payloads(citations: Any, user_id: str = "") -> Any:
     if not isinstance(citations, list):
         return citations
 
-    return [refresh_azure_maps_citation_payload(citation) for citation in citations]
+    return [refresh_azure_maps_citation_payload(citation, user_id) for citation in citations]
 
 
-def refresh_azure_maps_message_citations(messages: Any) -> Any:
+def refresh_azure_maps_message_citations(messages: Any, user_id: str = "") -> Any:
     """Return messages whose stored map citations carry a fresh tile proxy token.
 
     Tile tokens expire, so a map in an older message only loads its tiles if the
@@ -395,7 +408,7 @@ def refresh_azure_maps_message_citations(messages: Any) -> Any:
         if isinstance(message, dict) and isinstance(message.get("agent_citations"), list):
             message = {
                 **message,
-                "agent_citations": refresh_azure_maps_citation_payloads(message["agent_citations"]),
+                "agent_citations": refresh_azure_maps_citation_payloads(message["agent_citations"], user_id),
             }
         refreshed_messages.append(message)
 

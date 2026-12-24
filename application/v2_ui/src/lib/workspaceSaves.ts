@@ -24,6 +24,8 @@ export interface WorkspaceSave {
     group_id?: string;
     public_workspace_id?: string;
     document_id?: string;
+    /** On a chart or diagram that is itself the saved item now. */
+    live_item_id?: string;
 }
 
 /** Where this conversation's files go. Null when the person has no workspace for them. */
@@ -69,6 +71,7 @@ const REASONS: Record<string, string> = {
     file_type_not_allowed: 'This type of file cannot be added to a workspace.',
     workspace_uploads_closed: 'The group is not accepting files at the moment.',
     no_workspace: 'You have no workspace this file can be saved to.',
+    no_file_storage: 'Images cannot be saved yet, because file storage is not set up. Ask an administrator.',
 };
 
 const NOTHING: SaveControl = { status: null, href: null, button: null, inMenu: false, note: null };

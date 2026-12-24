@@ -327,7 +327,7 @@ def _descriptor(action, scope_type, scope_id, scope_label):
         descriptor["operation_capabilities"] = capabilities
     file_formats = action_file_formats(action)
     if file_formats:
-        # The files a function of this action can save, as its plugin declares (from 1.0.435).
+        # The files a function of this action can save, as its plugin declares (from 1.0.478).
         descriptor["file_formats"] = file_formats
     return descriptor
 

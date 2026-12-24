@@ -1,8 +1,8 @@
 # functions_published_files.py
 """Files an action's function saves in the conversation, and what a plan knows about them.
 
-Version: 1.0.435
-Implemented in: 1.0.435
+Version: 1.0.478
+Implemented in: 1.0.478
 
 Some action functions make a file the person can download, such as ``export_map``. Which functions those
 are, and in which formats, is said once: by the plugin, in ``BasePlugin.PUBLISHED_FILE_FORMATS``. This
