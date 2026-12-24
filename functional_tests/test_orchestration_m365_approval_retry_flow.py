@@ -241,6 +241,8 @@ def test_export_leaves_out_a_replaced_attempt():
         "_filter_messages_for_export": list,
         "sanitize_saved_analysis_messages": lambda messages, user_id: messages,
         "hydrate_agent_citations_from_artifacts": lambda messages, payloads: messages,
+        # These conversations hold no map, so none has a layer to hide.
+        "hide_layers_in_messages": lambda shown, user_id: shown,
         "public_history_messages": lambda messages, user_id: messages,
         "exclude_superseded_orchestration_attempts": attempts.exclude_superseded_orchestration_attempts,
         "sort_messages_by_thread": list,

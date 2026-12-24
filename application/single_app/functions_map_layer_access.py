@@ -15,7 +15,6 @@ import logging
 from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 from functions_appinsights import log_event
-from functions_raster_layers import may_read_layer_file
 from map_layer_contract import SOURCE_UPLOADED_RASTER
 
 MAP_RENDER_TYPE = "azure_maps_openlayers"
@@ -29,6 +28,10 @@ def may_see_layer(layer: Any, user_id: str) -> bool:
     if not isinstance(source, Mapping) or source.get("type") != SOURCE_UPLOADED_RASTER:
         return True
     try:
+        # Loaded only for a layer drawn from a file: the check brings the document and storage modules with it,
+        # and every reader of a conversation comes through here, most with no map at all.
+        from functions_raster_layers import may_read_layer_file
+
         return bool(user_id) and may_read_layer_file(source, user_id)
     except Exception as exc:
         log_event(

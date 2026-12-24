@@ -15,6 +15,7 @@ document is a stand-in, which test_geotiff_map_layers.py covers.
 import ast
 import json
 import logging
+import subprocess
 import sys
 from pathlib import Path
 
@@ -274,6 +275,21 @@ def test_a_map_in_an_answer_gives_only_the_number(shared):
     assert placed["view"], "with places of its own the map opens on them"
 
 
+def test_a_conversation_without_uploaded_layers_loads_no_document_modules():
+    """Every reader of a conversation uses the rule, so it brings the file check only when a layer needs it."""
+    code = (
+        "import sys, types; sys.path.insert(0, sys.argv[1]);"
+        "sys.modules['functions_appinsights'] = types.SimpleNamespace(log_event=lambda *a, **k: None);"
+        "import functions_map_layer_access as access;"
+        "drawn = {'layers': [{'id': 'L-1', 'source': {'type': 'planetary_computer'}}]};"
+        "assert access.without_hidden_layers(drawn, 'user-1') == drawn;"
+        "loaded = {'functions_raster_layers', 'functions_documents', 'config'} & set(sys.modules);"
+        "assert not loaded, loaded"
+    )
+    ran = subprocess.run([sys.executable, "-c", code, str(ROOT / "application/single_app")], capture_output=True, text=True, timeout=120)
+    assert ran.returncode == 0, ran.stderr
+
+
 def test_messages_for_a_model_or_an_export_hide_what_the_reader_may_not_see(shared):
     access = shared.modules.functions_map_layer_access
     messages = [
@@ -321,7 +337,7 @@ def test_a_check_that_fails_hides_the_layer(shared, monkeypatch):
     def broken(_source, _user_id):
         raise RuntimeError("the store is down")
 
-    monkeypatch.setattr(access, "may_read_layer_file", broken)
+    monkeypatch.setattr(sys.modules["functions_raster_layers"], "may_read_layer_file", broken)
     assert access.split_layers([catalog_layer(), secret_layer()], "user-1") == ([catalog_layer()], 1)
 
 
