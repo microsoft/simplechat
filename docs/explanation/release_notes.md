@@ -13,6 +13,14 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A workflow task no longer fails without a decision when another worker lets go of its chat run at that moment.
     *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_recovery.py`, `functions_orchestration_runs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_follow_without_a_person.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
 
+### **(v1.0.415)**
+
+#### Bug Fixes
+
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
 ### **(v1.0.414)**
 
 #### Bug Fixes
