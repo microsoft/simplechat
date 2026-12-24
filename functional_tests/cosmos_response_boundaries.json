@@ -34953,10 +34953,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "140409e3de9ea300f26223f0aa01144fb8f8c9cd0fedd227f114de5ddb104758"
+        "module_sha256": "c8d3f34f92f54f7a607368d1f8b89bb573dd83a41021bd0d791e01bfbd7bb75a"
       },
       "classification": "sdk-compatible",
-      "contract": "Returns the conversation point read as the SDK mapping, which is read only with mapping access to check its owner and kind. It is never serialized. Not found becomes None.",
+      "contract": "Returns the conversation point read as the SDK mapping, which is read only with mapping access to check its owner and kind. It is never serialized. Not found becomes None. Re-review at 1.0.460: the boundary's own AST is unchanged; only the wording of the module's Ask AI guidance changed.",
       "tests": [
         "functional_tests/test_inline_map_editor.py::test_who_can_edit"
       ],
