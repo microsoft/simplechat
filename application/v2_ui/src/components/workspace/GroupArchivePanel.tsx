@@ -131,7 +131,7 @@ function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: s
             ) : null}
             <Step state={archive?.state === 'archived' ? 'done' : 'later'} title="Archived">
                 {archive?.state === 'archived' ? <>
-                    <p className="text-xs text-text-3">{when(archive.gaps_accepted_at || archive.finished_at)}. The group stays read-only. Conversations from after the approval are recorded, but they are not in the package.</p>
+                    <p className="text-xs text-text-3">{when(archive.gaps_accepted_at || archive.finished_at)}. The group is read-only, and conversations started after the archive was approved aren&apos;t in the package.</p>
                     <p className="text-xs text-text-3">Package hash (SHA-256)<span className="block break-all font-mono text-text-2">{archive.manifest_sha256}</span></p>
                     {work?.location ? <p className="text-xs text-text-3">Stored in<span className="block break-all font-mono text-text-2">{work.location.container}/{work.location.folder}</span></p> : null}
                 </> : null}
@@ -268,7 +268,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
             </div> : null}
             {unfinished ? <p className="text-xs text-text-3">{STOP_NOTE}</p> : null}
             {archive?.state === 'archived' && controlCenter ? <p className="text-xs text-text-3">
-                To open the group again, set its status to active in the Status tab. The archive stays on the group&apos;s record.
+                To open the group again, set its status to active in the Status tab. The archive package is kept.
             </p> : null}
         </SectionCard>
     );

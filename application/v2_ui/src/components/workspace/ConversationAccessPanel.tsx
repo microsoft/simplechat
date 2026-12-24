@@ -142,7 +142,7 @@ function RequestCard({ groupId, options, heading, chosen, everything, onEverythi
                     <GlassButton type="submit" variant="primary" className="w-full justify-center" disabled={busy || tooMany || !justification.trim()}>
                         {busy ? 'Sending...' : everything ? 'Ask to read all' : `Ask to read ${chosen.length}`}
                     </GlassButton>
-                    <p className="text-xs text-text-3">A different person approves this. The people in the conversations may be told. Every conversation you open is recorded.</p>
+                    <p className="text-xs text-text-3">Someone else needs to approve this, and the people in the conversations may be notified. Each conversation you open is recorded in the activity log.</p>
                 </form>
             ) : null}
         </GlassPanel>
@@ -158,7 +158,7 @@ function WaitingRow({ groupId, request }: { groupId: string; request: Conversati
                 {everything ? 'All ' : ''}{request.conversation_count} {request.conversation_count === 1 ? 'conversation' : 'conversations'} for {days(request.days)}
             </p>
             <p className="break-words">{request.reason}</p>
-            <p className="text-text-3">Expires {shortDate(request.expires_at)} if nobody decides</p>
+            <p className="text-text-3">Expires {shortDate(request.expires_at)} if it isn&apos;t reviewed</p>
             <Link className="text-accent underline" to={`/approvals/group/${encodeURIComponent(request.id)}?${new URLSearchParams({ group_id: groupId }).toString()}`}>
                 {request.can_decide ? 'Review request' : 'Open request'}
             </Link>

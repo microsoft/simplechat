@@ -303,7 +303,7 @@ After approval:
 4. The group is marked archived, with the package's hash. Members see that it is archived and the date. They don't see who asked, the reason or the case number. The case status of a legal workspace becomes **Archived**.
 
 An archived group stays read-only until a Control Center administrator sets its status to active.
-Members can still use its documents in chat. Conversations from after the approval are recorded, but they aren't in the package.
+Members can still use its documents in chat. Conversations started after the approval aren't in the package.
 Don't change backup storage while a group is being archived: the archive can't go on until it is changed back.
 A restore or migration that could write to the group is refused until the archive is finished or stopped.
 

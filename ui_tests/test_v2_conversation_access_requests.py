@@ -161,7 +161,7 @@ def test_everything_can_be_asked_for_and_says_what_that_means(request_ui):
     listing = open_list(request_ui)
     request = listing.get_by_role("region", name="Your request")
     request.get_by_role("button", name="ask for all of them").click()
-    expect(request).to_contain_text("including ones the filters hide")
+    expect(request).to_contain_text("even ones your filters are hiding")
     expect(row(listing, "Vendor payments")).to_contain_text("In your request")
     request.get_by_role("button", name="Choose instead").click()
     expect(listing.get_by_role("button", name="Ask to read Vendor payments")).to_be_visible()

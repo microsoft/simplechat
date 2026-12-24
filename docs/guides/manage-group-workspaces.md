@@ -470,7 +470,7 @@ read conversations in the list. A different person has to approve.
 2. In **Your request**, enter a reason and, if you have one, a case number. Choose
    how long you need, then choose the **Ask to read** button.
 3. The conversations show **Waiting for approval**. The request expires after three
-   days if nobody decides. To cancel it, choose **Open request** and deny it.
+   days if nobody reviews it. To cancel it, choose **Open request** and deny it.
 4. Once it's approved, choose **Read** on a conversation. It opens in place of the
    list, with your reason, who approved it and the time left in **Your access**.
    Choose **Back to conversations** to return.

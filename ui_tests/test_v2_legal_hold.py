@@ -128,7 +128,7 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
     ui = with_hold(GroupSettingsFixture)(page, server)
     ui.open("/groups/group-a/legal-hold", theme=theme, width=width, height=height)
     expect(panel(page).get_by_text("Not on hold")).to_be_visible()
-    expect(panel(page).get_by_role("note")).to_contain_text("haven't all been read")
+    expect(panel(page).get_by_role("note")).to_contain_text("still checking older conversations")
 
     panel(page).get_by_role("button", name="Place on legal hold").click()
     dialog = page.get_by_role("dialog", name="Place this group on legal hold?")

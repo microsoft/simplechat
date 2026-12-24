@@ -303,7 +303,7 @@ def test_an_admin_sees_and_restarts_the_reading_of_past_conversations(page):
     expect(panel.get_by_text("1,200")).to_be_visible()
     again = panel.get_by_role("button", name="Check all history again")
     again.click()
-    expect(panel.get_by_role("status")).to_contain_text("Requested")
+    expect(panel.get_by_role("status")).to_contain_text("This will start within a few minutes")
     expect(again).to_be_disabled()
     assert ui.backfill_methods == ["GET", "POST"]
     ui.assert_clean()

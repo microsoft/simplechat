@@ -95,7 +95,7 @@ def test_the_owner_checks_the_change_before_it_is_saved(agreement_ui):  # noqa: 
     check.click()
     expect(dialog.get_by_role("list", name="Changed lines").get_by_role("listitem")).to_have_text(["+ Added: New words."])
     expect(dialog.get_by_role("note")).to_contain_text("Everyone will need to accept the agreement again.")
-    expect(dialog.get_by_role("note")).to_contain_text("scheduled workflows and File Sync on this group stop until each person accepts")
+    expect(dialog.get_by_role("note")).to_contain_text("scheduled workflows and File Sync on this group pause until each person accepts")
     assert ui.saves == []
     dialog.get_by_role("button", name="Save and ask everyone again").click()
     expect(dialog).to_have_count(0)
@@ -107,7 +107,7 @@ def test_the_owner_checks_the_change_before_it_is_saved(agreement_ui):  # noqa: 
     dialog.get_by_label("Opening the workspace").uncheck()
     dialog.get_by_label("Uploading a document").uncheck()
     check.click()
-    expect(dialog).to_contain_text("Nobody has to accept again.")
+    expect(dialog).to_contain_text("Members won't need to accept it again.")
     dialog.get_by_role("button", name="Save", exact=True).click()
     expect(dialog).to_have_count(0)
     assert ui.saves == [
@@ -138,7 +138,7 @@ def test_another_change_is_loaded_and_the_text_is_kept(agreement_ui):  # noqa: F
     dialog.get_by_role("textbox", name="Agreement").fill("Mine.")
     dialog.get_by_role("button", name="Review changes").click()
     dialog.get_by_role("button", name="Save and ask everyone again").click()
-    expect(dialog.get_by_role("alert")).to_contain_text("your changes are kept")
+    expect(dialog.get_by_role("alert")).to_contain_text("kept your changes")
     expect(dialog.get_by_role("list", name="Changed lines")).to_contain_text("Theirs.")
     dialog.get_by_role("button", name="Save and ask everyone again").click()
     expect(card).to_contain_text("Version 6")

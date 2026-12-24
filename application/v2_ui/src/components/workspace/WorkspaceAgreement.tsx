@@ -170,7 +170,7 @@ const STEPS = ['Write', 'Review and save'];
 
 /** What saving does to everyone, which the Owner sees before saving. */
 function EffectNote({ effect }: { effect: AgreementEffect }) {
-    if (effect.asks === 'nobody') return <p className="text-sm text-text-2">Nobody has to accept again.</p>;
+    if (effect.asks === 'nobody') return <p className="text-sm text-text-2">Members won&apos;t need to accept it again.</p>;
     const stopped = [...(effect.stopsWorkflows ? ['scheduled workflows'] : []), ...(effect.stopsSync ? ['File Sync'] : [])].join(' and ');
     return (
         <div role="note" className="flex items-start gap-2 rounded-xl border border-edge bg-warn-soft px-3 py-2 text-sm text-text-1">
