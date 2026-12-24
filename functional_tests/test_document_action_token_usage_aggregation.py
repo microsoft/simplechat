@@ -20,6 +20,8 @@ if sys_path not in os.sys.path:
     os.sys.path.insert(0, sys_path)
 
 import functions_mixed_source_orchestration as orchestration
+from semantic_kernel_plugins import azure_maps_openlayers_plugin
+from semantic_kernel_plugins.plugin_loader import files_from_citations
 
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -316,6 +318,7 @@ def test_workflow_assistant_persists_token_usage():
             'log_token_usage': lambda **kwargs: logged_usage.append(kwargs),
             'debug_print': lambda *args, **kwargs: None,
             'uuid': uuid,
+            'files_from_citations': files_from_citations,
             # Not inside a durable run, and the result has no saved analysis, export rows,
             # XSD contract, citations or Microsoft 365 items: each helper has nothing to add.
             'assert_workflow_execution_owned': lambda: None,
@@ -335,6 +338,16 @@ def test_workflow_assistant_persists_token_usage():
             'attach_m365_message_provenance': lambda assistant_doc: assistant_doc,
         },
     )
+
+    # A file the agent's action saved (1.0.478), as its call's own result records it.
+    saved_file = {
+        'capability': 'action_file', 'artifact_message_id': 'file-1', 'conversation_id': 'conversation-1',
+        'storage_scope': 'chat', 'file_name': 'sites.geojson', 'output_format': 'geojson', 'summary': '1 feature',
+    }
+    export_call = {
+        'plugin_name': azure_maps_openlayers_plugin.AzureMapsOpenLayersPlugin.__name__,
+        'function_name': 'export_map', 'function_result': {'generated_file': saved_file},
+    }
 
     assistant_doc = namespace['_create_assistant_message'](
         conversation={'id': 'conversation-1', 'title': 'Workflow conversation'},
@@ -358,7 +371,7 @@ def test_workflow_assistant_persists_token_usage():
                 'request_count': 2,
             },
             'analysis_coverage': {'processed_windows': 2},
-            'agent_citations': [],
+            'agent_citations': [export_call, export_call],
         },
         trigger_source='manual',
         run_id='run-1',
@@ -373,6 +386,9 @@ def test_workflow_assistant_persists_token_usage():
     )
 
     assert_equal(assistant_doc['metadata']['token_usage']['total_tokens'], 240, 'workflow assistant token total')
+    assert_equal(
+        assistant_doc['metadata']['generated_analysis_artifacts'], [saved_file], 'files the workflow agent saved',
+    )
     assert_equal(len(message_container.items), 1, 'workflow assistant message upsert count')
     assert_equal(len(logged_usage), 1, 'workflow token usage log count')
     assert_equal(logged_usage[0]['total_tokens'], 240, 'workflow logged token total')

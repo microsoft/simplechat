@@ -421,6 +421,23 @@ def test_a_promised_file_that_was_not_saved_is_said(world, store):
     assert "Not delivered: The map file. The action did not save the file." in answer(world)["content"]
 
 
+def test_an_answer_stands_when_the_step_behind_a_file_can_no_longer_be_read(world, store):
+    promise(world, file_entry())
+
+    def gone(_execution, _reference):
+        raise importlib.import_module("functions_orchestration_results").ResultUnavailableError(
+            "result_external_source_unavailable",
+        )
+
+    world.monkeypatch.setattr(world.harness.execution.HarnessExecution, "_read_gathered_value", gone)
+    world.start()
+    assert world.harness.read()["status"] == "completed", world.harness.read().get("failures")
+    reply = answer(world)
+    assert "The map file is ready." in reply["content"]
+    assert "Not delivered: The map file. The result of the step that makes it could not be read." in reply["content"]
+    assert "generated_analysis_artifacts" not in reply["metadata"]
+
+
 def test_a_file_nobody_promised_is_listed_too(world, store):
     promise(world)
     world.start()
@@ -475,6 +492,32 @@ def test_fewer_files_than_promised_are_counted_by_format():
     assert state({"a": [card()]})["message"] == "Only 1 of the 2 planned files were saved."
     assert state({"a": [card(output_format="kml")]})["message"] == "The action did not save the file."
     assert state({}, {"a": "failed", "b": "completed"})["message"] == "The step that makes it did not finish."
+    unread = "The result of the step that makes it could not be read."
+    assert state({"a": None})["message"] == state({"a": [card()], "b": None})["message"] == unread
+
+
+def test_a_step_whose_result_cannot_be_read_hides_no_other_steps_file():
+    plan = {"steps": [{"step_id": name, "capability_id": "action_invoke"} for name in ("a", "b", "c")]}
+    tasks = {
+        name: SimpleNamespace(status="complete", outputs=[SimpleNamespace(output_name="prepared", step=name)])
+        for name in ("a", "b", "c")
+    }
+    refused, told = PermissionError("gone"), []
+
+    def read(reference):
+        if reference.step == "b":
+            raise refused
+        return {published.PUBLISHED_FILES_KEY: [card()]} if reference.step == "c" else {"notes": []}
+
+    made = published.published_by_step(plan, tasks, read, "conversation-1", told.append)
+    assert made == {"b": None, "c": [card()]} and told == [refused]
+
+    def stop(error):
+        raise error
+
+    # A failure that must stop the ending still does.
+    with pytest.raises(PermissionError):
+        published.published_by_step(plan, tasks, read, "conversation-1", stop)
 
 
 def test_a_call_answered_from_its_record_gives_the_step_its_file():

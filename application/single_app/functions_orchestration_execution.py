@@ -1685,6 +1685,21 @@ class HarnessExecution:
             _log_failure("The approval cards of an ended run could not be read.", self.record, exc)
             return None
 
+    def _published_files(self):
+        """The files its action and agent steps saved, by step (from 1.0.478).
+
+        The reply lists them beside the answer, so a result that cannot be read leaves out its own
+        files: it never fails the answer or hides what else the run finished.
+        """
+        def failed(exc):
+            self._raise_delivery_infrastructure_failure(exc)
+            _log_failure("The files a step saved could not be read.", self.record, exc)
+
+        return published_by_step(
+            self.record["plan"], self.context.task_results, self._read_gathered_value,
+            self.record["conversation_id"], failed,
+        )
+
     def _gathered_m365_records(self):
         """The Microsoft 365 emails, events and files the run's action and agent steps read.
 
@@ -2108,10 +2123,7 @@ class HarnessExecution:
                         assets = generated_image_assets(self.context.task_results, self._read_image_asset)
                         charts = gathered_charts(self.record["plan"], self.context.task_results, self._read_gathered_value)
                         held = held_by_step(self.record["plan"], self.context.task_results, self._read_gathered_value)
-                        saved_files = published_by_step(
-                            self.record["plan"], self.context.task_results, self._read_gathered_value,
-                            self.record["conversation_id"],
-                        )
+                        saved_files = self._published_files()
                         m365_records = self._gathered_m365_records()
                         external_citations = self._gathered_external_citations(include_memory=bool(prepared))
             except Exception as exc:
@@ -2543,7 +2555,7 @@ class HarnessExecution:
                 current, user_id=self.record["user_id"], message_id=message_id,
                 load_result=self.services.results.store.load_orchestration,
             )
-        action_files = [card for cards in (saved_files or {}).values() for card in cards]
+        action_files = [card for cards in (saved_files or {}).values() for card in cards or ()]
         if action_files and error is None and not output_check.blocked:
             # Read, listed and copied as every other generated file of a reply is.
             metadata["generated_analysis_artifacts"] = action_files

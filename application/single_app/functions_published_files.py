@@ -29,6 +29,7 @@ _STEP_CAPABILITIES = ('action_invoke', 'agent_invoke')
 _MESSAGES = {
     'step_not_completed': 'The step that makes it did not finish.',
     'no_file': 'The action did not save the file.',
+    'not_readable': 'The result of the step that makes it could not be read.',
     'fewer_files': 'Only {made} of the {expected} planned files were saved.',
 }
 
@@ -85,12 +86,13 @@ def published_outputs(values):
     ]
 
 
-def published_by_step(plan, task_results, read_value, conversation_id):
-    """The files each action and agent step saved, by step id.
+def published_by_step(plan, task_results, read_value, conversation_id, failed):
+    """The files each action and agent step saved, by step id; None for a step whose result cannot be read.
 
     Read from the step's saved result, so a step an earlier attempt finished counts the same, and a file
     of an attempt whose result was not kept is not listed. ``read_value(reference)`` reads a retained
-    value through the owning authorization service.
+    value through the owning authorization service, and ``failed(error)`` is told of one that could not be
+    read (it raises for a failure that must stop the ending). Such a step never hides another's files.
     """
     found = {}
     for step in plan.get('steps') or ():
@@ -99,10 +101,15 @@ def published_by_step(plan, task_results, read_value, conversation_id):
         task = (task_results or {}).get(step['step_id'])
         if getattr(task, 'status', None) not in ('complete', 'partial'):
             continue
-        cards = published_files((
-            read_value(reference) for reference in getattr(task, 'outputs', None) or ()
-            if reference.output_name == 'prepared'
-        ), conversation_id)
+        try:
+            cards = published_files([
+                read_value(reference) for reference in getattr(task, 'outputs', None) or ()
+                if reference.output_name == 'prepared'
+            ], conversation_id)
+        except Exception as error:
+            failed(error)
+            found[step['step_id']] = None
+            continue
         if cards:
             found[step['step_id']] = cards
     return found
@@ -133,7 +140,11 @@ def published_file_delivery(plan, statuses, made):
         state = {'id': deliverable['id'], 'kind': 'file', 'state': 'delivered'}
         if count < expected:
             unfinished = any(statuses.get(step['step_id']) not in ('completed', 'partial') for step in producers)
-            reason = 'fewer_files' if count else 'step_not_completed' if unfinished else 'no_file'
+            unread = any((made or {}).get(step['step_id'], ()) is None for step in producers)
+            reason = (
+                'not_readable' if unread else 'fewer_files' if count else 'step_not_completed' if unfinished
+                else 'no_file'
+            )
             state.update(state='not_delivered', message=_MESSAGES[reason].format(made=count, expected=expected))
         states.append(state)
     return states

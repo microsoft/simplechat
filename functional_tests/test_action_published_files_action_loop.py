@@ -48,7 +48,7 @@ def test_a_file_saved_inside_the_real_action_loop_is_kept_with_the_steps_result(
     read = importlib.import_module("functions_orchestration_result_runtime").read_complete_input
     kept = published.published_by_step(
         run.plan, run.context.task_results,
-        lambda reference: read(run.context.result_service.open_result(reference, allow_partial=True)), "conversation-1",
+        lambda reference: read(run.context.result_service.open_result(reference, allow_partial=True)), "conversation-1", pytest.fail,
     )
     assert [item["file_name"] for item in kept[step["step_id"]]] == ["sites.geojson"]
     assert "sites.geojson, a GeoJSON file" in json.dumps(turn.compose_calls[0])
