@@ -75,6 +75,8 @@ PAGES_PER_FOLLOW_UP = 10
 PAGE_MAX_CHARACTERS = 3000
 # After this many checks in a row that failed, the web search is taken to be down.
 FAILED_CHECKS_IN_A_ROW = 3
+# Why a check failed when the search itself worked.
+NOT_JUDGED = 'not_judged'
 
 SYSTEM_PROMPT = (
     'You compare new documents in a team\'s workspace with what the team already has. A person reviews '
@@ -471,7 +473,7 @@ def _check_on_the_web(services, group_id, run_id, monitor, follow_up):
         except Exception as error:
             services.check()
             _log_outside_failure('judge', group_id, run_id, error)
-            taken.update(failed=taken['failed'] or 'not_judged', tokens=taken['tokens'] + getattr(error, 'tokens', 0))
+            taken.update(failed=taken['failed'] or NOT_JUDGED, tokens=taken['tokens'] + getattr(error, 'tokens', 0))
         else:
             judged = _save_all(group_id, run_id, findings, refused, 0, FOLLOW_UP_RELATIONS)
             taken['tokens'] += tokens
@@ -638,7 +640,7 @@ def _carry_out(services, group_id, run_id, plan, started_at):
     checks = plan.get('web')  # A run that was under way when web checks were added has none.
     web = checks and {
         'allowed': checks['allowed'], 'due': len(checks['due']) + checks['waiting'], 'checked': 0, 'searches': 0,
-        'results': 0, 'new_results': 0, 'failed': 0, 'waiting': checks['waiting'], 'down': False,
+        'results': 0, 'new_results': 0, 'failed': 0, 'failed_searches': 0, 'waiting': checks['waiting'], 'down': False,
     }
     if web:
         tokens['web'] = 0
@@ -698,6 +700,8 @@ def _carry_out(services, group_id, run_id, plan, started_at):
         for name in ('searches', 'results', 'new_results'):
             web[name] += result[name]
         web['failed' if result['failed'] else 'checked'] += 1
+        # The others failed later, when the pages were read.
+        web['failed_searches'] += result['failed'] not in (None, NOT_JUDGED)
         in_a_row = in_a_row + 1 if result['failed'] else 0
         web['down'] = in_a_row >= FAILED_CHECKS_IN_A_ROW
     if web and web['failed'] and not web['checked']:
@@ -784,7 +788,7 @@ def _run(services, group, run_id, started_at, settings):
     if saved:
         notify_managers(
             group, 'New findings to review',
-            f'Monitoring found {_count_of(saved, "thing", "things")} for a person to review.', f'run:{run_id}',
+            f'Monitoring has {_count_of(saved, "new finding", "new findings")} for you to review.', f'run:{run_id}',
         )
     if documents or looked_up:
         log_workspace_monitoring_event('run', group_id=group_id, details={
@@ -795,19 +799,22 @@ def _run(services, group, run_id, started_at, settings):
     if result['stopped_by'] == ATTENTION_READ_ONLY:
         message += ' It stopped because the group can no longer be changed.'
     elif not finished:
-        message += ' It reached its limit, so the next run goes on from here.'
+        message += ' It reached its limit, so the next run will continue from here.'
     elif window['more']:
         message += ' More new documents are waiting for the next run.'
     elif result['stopped_by']:
-        message += ' It reached its limit, so the other web checks wait for the next run.'
+        message += ' It reached its limit, so the next run will search for the remaining follow-ups.'
     elif web and web['waiting'] and not web_down:
-        message += ' More follow-ups are waiting to be searched for by the next run.'
+        message += ' The next run will search for the remaining follow-ups.'
     if web_down:
-        message += ' The web could not be searched, so the next run tries again.'
+        message += ' The web search failed, so the next run will try again.'
     elif web and web['failed']:
-        message += f' {_count_of(web["failed"], "web check", "web checks")} failed, so the next run tries again.'
+        message += (
+            f' The web search for {_count_of(web["failed"], "follow-up", "follow-ups")} didn\'t finish, '
+            'so the next run will try again.'
+        )
     elif web and not web['allowed']:
-        message += ' The web was not searched, because the administrator does not allow it now.'
+        message += ' The web wasn\'t searched because your administrator doesn\'t currently allow it.'
     mark = plan['mark']
     everything = finished and not window['more'] and not (web and (web['waiting'] or web['failed']))
     return {

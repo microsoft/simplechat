@@ -7,7 +7,7 @@
 
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
-import { ArrowLeft, CalendarClock, Check, FileSearch, Info, Loader2, Pause, Play, Power, UserRound } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Check, FileSearch, Globe, Info, Loader2, Pause, Play, Power, UserRound } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { GlassButton, GlassPanel, Toggle } from '../../components/ui/primitives';
 import { SectionCard } from '../../components/ui/SectionCard';
@@ -16,10 +16,10 @@ import { errorMessage } from '../../components/workspace/useSectionResource';
 import { browserTimeZone } from '../../components/workflows/WorkflowScheduleFields';
 import { followUpsApi } from '../../lib/followUps';
 import {
-    LIMIT_LABELS, changedSetup, counted, isMonitoringConflict, lookBackSentence, monitoringApi,
+    LIMIT_LABELS, WEB_SEARCH_OFTEN, changedSetup, counted, isMonitoringConflict, lookBackSentence, monitoringApi,
     monitoringSetup, monitoringState, setupProblem, setupSentence, timeZones, typicalTokens, withFrequency,
     type LookBack, type Monitoring, type MonitoringChange, type MonitoringLimitName, type MonitoringRun,
-    type MonitoringSetup as Setup,
+    type MonitoringSetup as Setup, type WebSearchSetup,
 } from '../../lib/workspaceMonitoring';
 import { WORKFLOW_SCHEDULE_DAYS, type WorkflowScheduleFrequency } from '../../lib/workflowSettings';
 
@@ -32,8 +32,12 @@ const LOOK_BACK: readonly [number, string][] = [
 ];
 const LIMIT_HINTS: Record<MonitoringLimitName, string> = {
     max_tokens_per_run: '', max_documents_per_run: 'The rest wait for the next run.',
-    max_run_minutes: 'A run that takes longer goes on next time.',
+    max_run_minutes: 'A run that takes longer continues next time.',
+    max_outside_checks_per_run: 'The rest wait for the next run.',
 };
+
+const RUN_LIMITS: readonly MonitoringLimitName[] = ['max_tokens_per_run', 'max_documents_per_run', 'max_run_minutes'];
+const COVERAGE: readonly [WebSearchSetup['follow_ups'], string][] = [['chosen', 'Only the ones you turn on'], ['all', 'All open follow-ups']];
 
 /** A labelled field. The label is tied to one control by id, so help beside it isn't read as its name. */
 function Field({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: ReactNode }) {
@@ -101,6 +105,8 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
 
     const set = (fields: Partial<Setup>) => { setNotice(''); setDraft((current) => ({ ...current, ...fields })); };
     const schedule = (fields: Partial<Setup['schedule']>) => set({ schedule: { ...draft.schedule, ...fields } });
+    const web = (fields: Partial<WebSearchSetup>) => set({ web_search: { ...draft.web_search, ...fields } });
+    const { allowed: webAllowed, open_follow_ups: open, covered_follow_ups: covered } = monitoring.web_search;
     const limit = (name: MonitoringLimitName, value: string) => {
         const limits = { ...draft.limits };
         if (value.trim()) limits[name] = Number(value);
@@ -129,7 +135,7 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                 const latest = await monitoringApi.read(groupId).catch(() => null);
                 if (latest) accept(latest, changes);
             }
-            setError(errorMessage(cause, 'Monitoring could not be changed. Try again.'));
+            setError(errorMessage(cause, 'Your change couldn\'t be saved. Try again.'));
         } finally {
             setBusy(false);
             onBusyChange(false);
@@ -153,6 +159,15 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
         return done;
     });
 
+    const limitField = (name: MonitoringLimitName) => (
+        <Field key={name} label={LIMIT_LABELS[name]} htmlFor={`${ids}-${name}`}
+            hint={`Your administrator allows up to ${monitoring.highest_limits[name].toLocaleString()}. ${LIMIT_HINTS[name]}`.trim()}>
+            <input id={`${ids}-${name}`} type="number" min={1} max={monitoring.highest_limits[name]} aria-describedby={`${ids}-${name}-hint`}
+                value={draft.limits[name] ?? ''} placeholder={String(monitoring.highest_limits[name])}
+                onChange={(event) => limit(name, event.target.value)} className={clsx(FIELD, 'w-40')} />
+        </Field>
+    );
+
     return (
         <div className="mx-auto w-full max-w-4xl space-y-4 p-4 lg:px-6" data-testid="monitoring-setup">
             <GlassButton size="sm" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />Back to findings</GlassButton>
@@ -163,7 +178,7 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
             </GlassPanel>
             {!monitoring.can_set_up ? (
                 <p role="status" className="rounded-xl border border-warn/30 bg-warn-soft px-3 py-2 text-sm text-text-1">
-                    {monitoring.blocked?.message ?? 'This group is read-only right now.'} Its setup can be read here, not changed.
+                    {monitoring.blocked?.message ?? 'This group is read-only right now.'} You can still see the setup, but you can&apos;t change it.
                 </p>
             ) : null}
 
@@ -174,16 +189,16 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                         <div className="flex items-start gap-3 py-2">
                             <Check size={18} aria-hidden="true" className="mx-3 mt-0.5 shrink-0 text-ok" />
                             <div>
-                                <p className="text-sm font-medium text-text-1">Compares with the open follow-ups</p>
+                                <p className="text-sm font-medium text-text-1">Compare with open follow-ups</p>
                                 <p className="mt-0.5 text-xs text-text-3">
-                                    {openFollowUps === null ? 'Every run does this.' : `${counted(openFollowUps, 'open follow-up', 'open follow-ups')} today.`}
+                                    {openFollowUps === null ? 'Every run does this.' : `Every run does this. There ${openFollowUps === 1 ? 'is' : 'are'} ${counted(openFollowUps, 'open follow-up', 'open follow-ups')} right now.`}
                                 </p>
                             </div>
                         </div>
                         <Toggle checked={draft.compare_earlier} disabled={locked} onChange={(value) => set({ compare_earlier: value })}
                             label="Compare with earlier material"
-                            description="Looks for conflicts and connections with documents already here. Reads the start of each new document." />
-                        <Field label="What matters to this team" hint="In your own words. Every check is given this." htmlFor={`${ids}-matters`}>
+                            description="Uses the beginning of each new document to look for conflicts and connections with documents that are already here." />
+                        <Field label="What matters to this team" hint="Describe it in your own words. Every check uses this." htmlFor={`${ids}-matters`}>
                             <textarea id={`${ids}-matters`} aria-describedby={`${ids}-matters-hint`} rows={3} value={draft.what_matters}
                                 onChange={(event) => set({ what_matters: event.target.value })}
                                 className="block w-full resize-y rounded-xl border border-edge bg-surface-1 p-3 text-sm text-text-1 focus:border-accent focus:outline-none disabled:opacity-60" />
@@ -191,15 +206,56 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                         <div className="flex gap-2 rounded-xl bg-surface-2 p-3 text-xs leading-relaxed text-text-2" data-testid="monitoring-limits-note">
                             <Info size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-text-3" />
                             <div className="space-y-1">
-                                <p>Only documents added after monitoring is turned on are compared. Older ones are read only if you look back when you turn it on.</p>
-                                <p>Adding a follow-up doesn&apos;t search older documents for it. It is compared with documents added from then on.</p>
+                                <p>Monitoring checks documents added after you turn it on. To include older ones, choose an earlier start when you turn it on.</p>
+                                <p>A new follow-up is compared with documents added from then on. Older documents aren&apos;t searched for it.</p>
                             </div>
                         </div>
                     </div>
                 </SectionCard>
 
+                {webAllowed || draft.web_search.on || draft.limits.max_outside_checks_per_run !== undefined ? (
+                    <SectionCard id={`${ids}-web`} title="Outside sources" icon={Globe}>
+                        <div className="space-y-4">
+                            <Toggle checked={draft.web_search.on} disabled={locked || (!webAllowed && !draft.web_search.on)} onChange={(on) => web({ on })}
+                                label="Search the web for follow-ups"
+                                description={webAllowed ? undefined : 'Your administrator doesn\'t currently allow monitoring to search the web.'} />
+                            {draft.web_search.on ? (
+                                <>
+                                    <fieldset>
+                                        <legend className="text-sm font-medium text-text-1">Which follow-ups should be searched?</legend>
+                                        <p id={`${ids}-covers-hint`} className="mt-0.5 text-xs text-text-3">
+                                            Searches use each follow-up&apos;s search terms, or its title if there aren&apos;t any. You can see every search in the run&apos;s details.
+                                        </p>
+                                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                                            {COVERAGE.map(([value, label]) => (
+                                                <label key={value} className={clsx('flex items-start gap-2 rounded-xl border p-3 text-sm text-text-1',
+                                                    draft.web_search.follow_ups === value ? 'border-accent bg-accent-soft' : 'border-edge-strong')}>
+                                                    <input type="radio" name={`${ids}-covers`} value={value} className="mt-1" aria-describedby={`${ids}-covers-hint`}
+                                                        checked={draft.web_search.follow_ups === value} onChange={() => web({ follow_ups: value })} />
+                                                    <span>{label}
+                                                        {covered && open !== null ? <span className="mt-0.5 block text-xs text-text-2">{covered[value].toLocaleString()} of {counted(open, 'follow-up', 'follow-ups')} right now</span> : null}
+                                                    </span>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </fieldset>
+                                    <div className="grid gap-5 sm:grid-cols-2">
+                                        <Field label="How often to search for each follow-up" htmlFor={`${ids}-often`}>
+                                            <select id={`${ids}-often`} value={draft.web_search.how_often} className={FIELD}
+                                                onChange={(event) => web({ how_often: event.target.value as WebSearchSetup['how_often'] })}>
+                                                {Object.entries(WEB_SEARCH_OFTEN).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                                            </select>
+                                        </Field>
+                                        {limitField('max_outside_checks_per_run')}
+                                    </div>
+                                </>
+                            ) : null}
+                        </div>
+                    </SectionCard>
+                ) : null}
+
                 <SectionCard id={`${ids}-when`} title="Schedule and limits" icon={CalendarClock}
-                    meta={usual === null ? 'No run has read new documents here yet.' : `A typical run here uses about ${usual.toLocaleString()} tokens.`}>
+                    meta={usual === null ? 'No run has read anything here yet.' : `A typical run here uses about ${usual.toLocaleString()} tokens.`}>
                     <div className="grid gap-5 sm:grid-cols-2">
                         <Field label="Runs">
                             <div className="flex flex-wrap gap-2">
@@ -231,7 +287,7 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                         </Field>
                         {off ? (
                             <Field label="Start from" htmlFor={`${ids}-from`}
-                                hint={lookBackDays ? 'The first runs also read documents added since then.' : 'The first run reads nothing old.'}>
+                                hint={lookBackDays ? 'The first runs also check documents added since then.' : 'The first run only checks documents added from now on.'}>
                                 <select id={`${ids}-from`} aria-describedby={`${ids}-from-hint`} value={lookBackDays} className={FIELD}
                                     onChange={(event) => setLookBackDays(Number(event.target.value))}>
                                     {LOOK_BACK.map(([days, label]) => <option key={days} value={days}>{label}</option>)}
@@ -244,24 +300,17 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                                 ) : null}
                             </Field>
                         ) : (
-                            <Field label="Start from"><p className="text-sm text-text-2">Goes on from the last run.</p></Field>
+                            <Field label="Start from"><p className="text-sm text-text-2">Continues from the last run.</p></Field>
                         )}
-                        {(Object.keys(LIMIT_LABELS) as MonitoringLimitName[]).map((name) => (
-                            <Field key={name} label={LIMIT_LABELS[name]} htmlFor={`${ids}-${name}`}
-                                hint={`Your administrator allows up to ${monitoring.highest_limits[name].toLocaleString()}. ${LIMIT_HINTS[name]}`.trim()}>
-                                <input id={`${ids}-${name}`} type="number" min={1} max={monitoring.highest_limits[name]} aria-describedby={`${ids}-${name}-hint`}
-                                    value={draft.limits[name] ?? ''} placeholder={String(monitoring.highest_limits[name])}
-                                    onChange={(event) => limit(name, event.target.value)} className={clsx(FIELD, 'w-40')} />
-                            </Field>
-                        ))}
+                        {RUN_LIMITS.map(limitField)}
                     </div>
                 </SectionCard>
             </fieldset>
 
             <p className="flex items-start gap-2 text-xs text-text-3">
                 <UserRound size={13} aria-hidden="true" className="mt-0.5 shrink-0" />
-                Runs on the authority of the workspace Owner (now: {monitoring.runs_as.display_name || 'nobody'}). It can reach this workspace, nothing else.
-                Only this group&apos;s own documents are read as new.
+                Monitoring runs with the access of the group&apos;s Owner{monitoring.runs_as.display_name ? `, currently ${monitoring.runs_as.display_name}` : ''}.
+                It can only read this workspace{draft.web_search.on ? ' and search the web' : ''}, and it only treats this group&apos;s own documents as new.
             </p>
             {error ? <SectionError message={error} /> : null}
             {dirty && problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
@@ -274,10 +323,10 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                 ) : (
                     <>
                         {monitoring.state === 'on' ? (
-                            <GlassButton variant="subtle" disabled={locked} onClick={() => void change('pause', 'Monitoring is paused. Documents added meanwhile are read when it goes on.')}>
+                            <GlassButton variant="subtle" disabled={locked} onClick={() => void change('pause', 'Monitoring is paused. Documents added in the meantime will be checked when you resume it.')}>
                                 <Pause size={15} aria-hidden="true" />Pause monitoring</GlassButton>
                         ) : (
-                            <GlassButton variant="subtle" disabled={locked} onClick={() => void change('resume', 'Monitoring goes on from where it was paused.')}>
+                            <GlassButton variant="subtle" disabled={locked} onClick={() => void change('resume', 'Monitoring has resumed from where it was paused.')}>
                                 <Play size={15} aria-hidden="true" />Resume monitoring</GlassButton>
                         )}
                         <GlassButton variant="ghost" disabled={locked} onClick={() => setTurningOff(true)}><Power size={15} aria-hidden="true" />Turn off</GlassButton>
@@ -290,8 +339,9 @@ export function MonitoringSetup({ groupId, monitoring, runs, interactionDisabled
                 <ConfirmDialog title="Turn off monitoring?" confirmLabel="Turn off" busy={busy} onClose={() => setTurningOff(false)}
                     onConfirm={() => { setTurningOff(false); void change('turn-off', 'Monitoring is off.'); }}>
                     <p className="text-sm text-text-2">
-                        No more runs start. The setup, the findings and the runs stay here. Documents added while it is off are not
-                        compared, unless you look back when you turn it on again. To keep its place, pause it instead.
+                        No more runs will start, but the setup, findings and past runs stay here. Documents added while monitoring is
+                        off are only checked if you choose an earlier start when you turn it back on. If you want it to continue from
+                        where it stopped, pause it instead.
                     </p>
                 </ConfirmDialog>
             ) : null}

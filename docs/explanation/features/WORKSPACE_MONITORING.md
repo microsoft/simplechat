@@ -45,47 +45,48 @@ Every finding quotes the passages it rests on. The code checks that each quote i
 
 ### Searching the web
 
-Off by default. The administrator allows it with **Monitoring May Search the Web**, and the Owner then turns it on for the group with `web_search` in the setup:
+Off by default. The administrator allows it with **Monitoring May Search the Web**, and the Owner then turns it on for the group in the setup, under **Outside sources**. The API calls the choice `web_search`:
 
 | Field | Values |
 | --- | --- |
 | `on` | `true` or `false` |
 | `how_often` | How often each follow-up is looked up: `every_run`, `weekly` or `monthly` |
-| `follow_ups` | `chosen`: only those with `look_outside` on. `all`: every open one except those with `look_outside` off |
+| `follow_ups` | `chosen`: only those with `look_outside` on. `all`: every open one except those with `look_outside` off. The setup shows how many each choice covers |
 
-**What is sent.** Only the follow-up's search texts, or its title when it has none. The search adds the date, and a fixed instruction for the search agent. The detail, the group's name, its documents and its criteria are never sent to the web search. The search uses the provider and the identity the administrator set up under Search. Each search is recorded before it is sent, and `GET /runs/<run_id>` lists them all under `searches`.
+**What is sent.** Only the follow-up's search terms, or its title when it has none. The search adds the date, and a fixed instruction for the search agent. The detail, the group's name, its documents and its criteria are never sent to the web search. The search uses the provider and the identity the administrator set up under Search. Each search is recorded before it is sent, and `GET /runs/<run_id>` lists them all under `searches`.
 
 **What becomes a finding.** The group's model reads the pages that were not judged for that follow-up before, up to ten at a time. It sees the follow-up's title and detail, and what matters to the team. A finding is `answers_follow_up` or `adds_to_follow_up`, and quotes text the search returned for one page. A page that a search names without saying anything from it can't support a finding.
 
 **When a page is judged again.** A dismissed finding stays dismissed, and a page that was not relevant is not judged again, except when:
 
 - the search gives a newer date for the page than before. Only Web IQ gives dates; or
-- a person changes the follow-up's title, detail or search texts and sends `check_outside_again`. A finding that still waits for a review, or was accepted, is left alone.
+- a person changes the follow-up's title, details or search terms and ticks **Review previous results** (`check_outside_again`). A finding that still waits for a review, or was accepted, is left alone.
 
 A new finding then names the dismissed one in `follows`.
 
-**When a follow-up is checked.** The first time, when its interval has passed, when its search texts changed, and when the last check failed. Over the limit for each run, those waiting longest come first. The run reads its documents before it searches, and web checks that are left never make the next run read documents again.
+**When a follow-up is checked.** The first time, when its interval has passed, when its search terms changed, and when the last check failed. Over the limit for each run, those waiting longest come first. The run reads its documents before it searches, and web checks that are left never make the next run read documents again.
 
 **When a search fails.** The run goes on, ends as `completed_partial`, and the next run tries that follow-up again. After three failures in a row it stops searching. `attention` is then `web_search_failed`, told once.
 
-The run's numbers are under `monitoring.web`: `due`, `checked`, `searches`, `results`, `new_results`, `failed` and `waiting`. Its tokens are in `tokens.web`. They count what the search agent and the model report.
+The run's numbers are under `monitoring.web`: `due`, `checked`, `searches`, `results`, `new_results`, `failed`, `failed_searches` and `waiting`. `failed` counts follow-ups, also those whose pages were found but could not be judged. Its tokens are in `tokens.web`. They count what the search agent and the model report.
 
 ### The screens
 
 A group has a **Monitoring** section under **Automation** while the setting is on. Every member can open it.
 
-- **Findings:** a list beside the finding that is open, under **To review**, **Accepted** and **Dismissed**. Filters choose the source (a new document compared with a follow-up, or with earlier material) or one follow-up. The Owner and Admins accept or dismiss one, or several together. After a decision the next finding opens.
-- **Runs:** what each run read, found and used, what it left out, and why it stopped if it did not finish.
-- **Setup:** for the Owner. One sentence at the top says what the current choices mean. Looking back shows about how many documents that is, and over how many runs.
-- **Elsewhere:** each follow-up shows how many findings wait for a review, and the group's Overview has one line with the total.
+- **Findings:** a list beside the finding that is open, under **To review**, **Accepted** and **Dismissed**. Filters choose the source (a new document that matches a follow-up, earlier material, or the web) or one follow-up. A finding from the web shows the page's title, site and date, what the search said about it, and a link that opens the page. The Owner and Admins accept or dismiss one, or several together. After a decision the next finding opens.
+- **Runs:** what each run read, found and used, what it left out, and why it stopped if it did not finish. A run that searched the web lists each search, the follow-up it was for and what came back.
+- **Setup:** for the Owner. One sentence at the top says what the current choices mean. Looking back shows about how many documents that is, and over how many runs. **Outside sources** has the web search: on or off, which follow-ups, how often, and the most follow-ups for each run. It appears while the administrator allows the web search.
+- **Elsewhere:** each follow-up shows how many findings wait for a review and whether the web is searched for it, and the group's Overview has one line with the total.
 
 The status line says **On** only when a run would start. Otherwise the page names the reason:
 
 | What happened | What the page says |
 | --- | --- |
-| A run reached its token or time limit | The limit it reached, and that the next run goes on from there |
+| A run reached its token or time limit | The limit it reached, and that the next run will continue from there |
 | The Owner left or can't run workflows, the agreement isn't accepted, workflows were taken away, or the group is read-only | **On, but it can't run**, with the reason |
-| The last run failed | When it failed, and that the next run looks at the same documents again |
+| The last run failed | When it failed, and that the next run will check the same documents again |
+| The web search failed | Which run it failed in, and that the next run will try again |
 | The group is being archived or is archived | **Stopped: archived**, or that it is being archived |
 
 If two people change the setup, the second is told. Their page then shows the saved setup with what they typed still in it.
@@ -153,7 +154,7 @@ All paths start with `/api/groups/<group_id>/monitoring`. Every route answers 40
 | `POST /run` | Start a run now |
 | `GET /runs`, `/runs/<run_id>` | The latest 50 runs, or one, with the numbers under `monitoring`. One run also has its web `searches` |
 | `GET /findings` | List. Takes `state`, `about` (`follow_up` or `document`), `source` (`document` or `web`), `follow_up_id`, `run_id`, `relation`, `page` and `page_size`. `total` follows the filters, and `counts` has every finding in each state |
-| `GET /findings/summary?state=<state>` | How many findings are in a state, in all and for each follow-up |
+| `GET /findings/summary?state=<state>` | How many findings are in a state: in all, from the web, and for each follow-up |
 | `GET /findings/<id>` | One finding with its quotes and reviews |
 | `POST /findings/<id>/review` | Takes `decision` (`accept` or `dismiss`), `reason`, `note` and `revision` |
 | `POST /findings/review` | The same decision for up to 50 findings, in `ids`. The answer names any that were left |
@@ -201,9 +202,10 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 ## Usage
 
 1. In Admin Settings, open **Workspaces**. Turn on **Follow-ups** and **Workspace Monitoring**, and set the limits.
-2. As the group's Owner, open **Monitoring** in the group and choose **Set up monitoring**. Choose a schedule, say what matters to the team, and set lower limits if you want them.
+2. As the group's Owner, open **Monitoring** in the group and choose **Set up monitoring**. Choose a schedule, say what matters to the team, and set lower limits if you want them. To search the web as well, turn it on under **Outside sources**.
 3. Choose where to start from, then **Save and turn on**.
-4. The Owner and Admins open **Monitoring** and accept or dismiss each finding under **To review**.
+4. To choose which follow-ups are searched for on the web, open a follow-up, select **Edit** and use **Search the web for this follow-up**.
+5. The Owner and Admins open **Monitoring** and accept or dismiss each finding under **To review**.
 
 ## Testing and validation
 
@@ -212,7 +214,7 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functional_tests/test_workspace_monitoring_findings.py`: reviewing findings
 - `functional_tests/test_workspace_monitoring_web_search.py`: who turns the web search on, what is sent, quotes, pages judged before, limits and failures
 - `functional_tests/test_v2_workspace_monitoring_logic.mjs`: the wording of each state, and what the forms send
-- `ui_tests/test_v2_workspace_monitoring.py`: the screens in a browser, for the Owner, an Admin and a member
+- `ui_tests/test_v2_workspace_monitoring.py`: the screens in a browser, for the Owner, an Admin and a member, with the web search
 
 The first four run the real services, routes, scheduler and workflow engine. Storage, the document and web search providers and the model are stand-ins, so they don't measure how good the findings are.
 
@@ -224,4 +226,3 @@ The first four run the real services, routes, scheduler and workflow engine. Sto
 - Step 3 compares the opening of a new document, about 12,000 characters, not all of it.
 - It doesn't read connected sources.
 - A web finding quotes what the search returned, not the page itself. With the Foundry provider that is the search agent's own wording about the page, so open the page before relying on it.
-- The web search is set up through the API. It has no screens yet.

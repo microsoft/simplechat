@@ -183,7 +183,7 @@ def _clean_assigned_to(value, group):
 
 def _clean_look_outside(value):
     if value is not None and type(value) is not bool:
-        raise PublicValueError('Choose whether monitoring may look for this outside the workspace.')
+        raise PublicValueError('Choose whether monitoring searches the web for this follow-up.')
     return value
 
 
@@ -192,11 +192,11 @@ def _clean_search_text(value):
     if value is None:
         return []
     if not isinstance(value, list):
-        raise PublicValueError('Send the search texts as a list.')
-    texts = [' '.join(_clean_text(text, 'A search text', SEARCH_TEXT_MAX_LENGTH).split()) for text in value]
+        raise PublicValueError('Send the search terms as a list.')
+    texts = [' '.join(_clean_text(text, 'A search term', SEARCH_TEXT_MAX_LENGTH).split()) for text in value]
     texts = list(dict.fromkeys(text for text in texts if text))
     if len(texts) > MAX_SEARCH_TEXTS:
-        raise PublicValueError(f'A follow-up can have up to {MAX_SEARCH_TEXTS} search texts.')
+        raise PublicValueError(f'A follow-up can have up to {MAX_SEARCH_TEXTS} search terms.')
     return texts
 
 
@@ -204,7 +204,7 @@ def _clean_field(name, value, group, current=None):
     if name == 'title':
         return _clean_text(value, 'The title', TITLE_MAX_LENGTH, required=True)
     if name == 'detail':
-        return _clean_text(value, 'The detail', DETAIL_MAX_LENGTH)
+        return _clean_text(value, 'The details', DETAIL_MAX_LENGTH)
     if name == 'due_on':
         return _clean_due_on(value)
     if name == 'tags':
@@ -432,7 +432,7 @@ def update_follow_up(user, group_id, follow_up_id, body):
     group, role = open_group(user['user_id'], group_id, write=True)
     body = _body(body, ('revision', 'check_outside_again', *EDITABLE_FIELDS))
     if type(body.get('check_outside_again', False)) is not bool:
-        raise PublicValueError('Choose whether earlier results are checked again.')
+        raise PublicValueError('Choose whether previous results are reviewed again.')
     follow_up = _opened_follow_up(group_id, follow_up_id, body.get('revision'))
     _require_operation(follow_up, 'edit', user_id=user['user_id'], role=role)
     changes = []
@@ -450,7 +450,7 @@ def update_follow_up(user, group_id, follow_up_id, body):
         _require_operation(follow_up, 'assign', user_id=user['user_id'], role=role)
     if body.get('check_outside_again'):
         if not any(change['field'] in WORDING_FIELDS for change in changes):
-            raise PublicValueError('Change the title, the detail or the search text to check earlier results again.')
+            raise PublicValueError('Change the title, details or search terms to review previous results again.')
         before = follow_up.get('outside_round') or 0
         changes.append({'field': 'outside_round', 'before': before, 'after': before + 1})
     if changes:

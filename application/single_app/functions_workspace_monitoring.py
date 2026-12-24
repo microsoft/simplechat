@@ -216,7 +216,7 @@ def _open_as_owner(user, group_id):
     if role != 'Owner':
         raise PublicPermissionError('Only the group\'s Owner can set up monitoring.')
     if not is_group_workflows_enabled_for_group(get_settings(), group_id):
-        raise PublicPermissionError('Group workflows are not available to this group, and monitoring needs them.')
+        raise PublicPermissionError('Monitoring needs group workflows, which aren\'t available to this group.')
     return group
 
 
@@ -269,7 +269,11 @@ def _web_search_payload(group_id, monitor, settings):
     follow_ups = list_open_follow_ups(group_id) if allowed else []
     return {
         **web_search, 'allowed': allowed, 'open_follow_ups': len(follow_ups) if allowed else None,
-        'covered_follow_ups': sum(looks_outside(row, web_search) for row in follow_ups) if allowed else None,
+        # For each choice of ``follow_ups``, so the Owner sees what the other one would search for.
+        'covered_follow_ups': {
+            choice: sum(looks_outside(row, {'follow_ups': choice}) for row in follow_ups)
+            for choice in (FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL)
+        } if allowed else None,
     }
 
 
@@ -372,7 +376,7 @@ def save_monitoring_setup(user, group_id, body):
         before = monitor.get('web_search') or WEB_SEARCH_OFF
         # A choice the administrator has since taken back may stay, so the rest of the page still saves.
         if cleaned['web_search']['on'] and not before['on'] and not web_search_allowed(settings):
-            raise PublicPermissionError('Your administrator does not allow monitoring to search the web.')
+            raise PublicPermissionError('Your administrator doesn\'t allow monitoring to search the web.')
         if cleaned['web_search'] == before:
             del cleaned['web_search']
     changed = [name for name in cleaned if monitor.get(name) != cleaned[name]]

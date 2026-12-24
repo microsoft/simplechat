@@ -111,7 +111,7 @@ def test_it_is_off_until_the_administrator_and_the_owner_turn_it_on(world):
     payload = world.set_up()
     assert payload['web_search'] == {
         'on': False, 'how_often': 'weekly', 'follow_ups': 'chosen', 'allowed': True,
-        'open_follow_ups': 1, 'covered_follow_ups': 1,
+        'open_follow_ups': 1, 'covered_follow_ups': {'chosen': 1, 'all': 1},
     }
     assert world.run()['status'] == 'skipped'
     assert not world.sent
@@ -119,7 +119,7 @@ def test_it_is_off_until_the_administrator_and_the_owner_turn_it_on(world):
     world.settings['enable_workspace_monitoring_outside_sources'] = False
     revision = world.ok('GET')['revision']
     status, refused = world.call('PUT', revision=revision, web_search=ON)
-    assert (status, refused['error']) == (403, 'Your administrator does not allow monitoring to search the web.')
+    assert (status, refused['error']) == (403, 'Your administrator doesn\'t allow monitoring to search the web.')
     assert world.ok('GET')['web_search']['allowed'] is False
 
 
@@ -130,7 +130,7 @@ def test_nothing_is_sent_after_the_administrator_takes_it_back(world, setting):
     world.settings[setting] = False
     run = world.run()
     assert run['status'] == 'skipped' and not world.sent
-    assert run['response_preview'].endswith('The web was not searched, because the administrator does not allow it now.')
+    assert run['response_preview'].endswith('The web wasn\'t searched because your administrator doesn\'t currently allow it.')
     # The Owner can still save the rest of the page, and turn the web search off.
     revision = world.ok('GET')['revision']
     revision = world.ok('PUT', revision=revision, web_search=ON, what_matters='Dates')['revision']
@@ -156,12 +156,12 @@ def test_only_the_owner_turns_it_on_and_the_change_is_in_the_activity_log(world)
 
 
 @pytest.mark.parametrize('body, message', [
-    ({'look_outside': 'yes'}, 'Choose whether monitoring may look for this outside the workspace.'),
-    ({'search_text': 'final rule'}, 'Send the search texts as a list.'),
-    ({'search_text': [7]}, 'A search text must be text.'),
-    ({'search_text': ['a', 'b', 'c', 'd']}, 'A follow-up can have up to 3 search texts.'),
-    ({'search_text': ['x' * 201]}, 'A search text can have up to 200 characters.'),
-    ({'detail': 'New', 'check_outside_again': 1}, 'Choose whether earlier results are checked again.'),
+    ({'look_outside': 'yes'}, 'Choose whether monitoring searches the web for this follow-up.'),
+    ({'search_text': 'final rule'}, 'Send the search terms as a list.'),
+    ({'search_text': [7]}, 'A search term must be text.'),
+    ({'search_text': ['a', 'b', 'c', 'd']}, 'A follow-up can have up to 3 search terms.'),
+    ({'search_text': ['x' * 201]}, 'A search term can have up to 200 characters.'),
+    ({'detail': 'New', 'check_outside_again': 1}, 'Choose whether previous results are reviewed again.'),
 ])
 def test_what_a_follow_up_sends_outside_is_checked(world, body, message):
     item = world.add_follow_up('Final rule on vendor data')
@@ -193,7 +193,9 @@ def test_a_follow_up_a_person_left_out_is_never_sent(world, follow_ups, searched
     world.add_follow_up('No thanks', look_outside=False)
     world.add_follow_up('Not decided')
     payload = world.set_up(web_search={**ON, 'follow_ups': follow_ups})
-    assert (payload['web_search']['open_follow_ups'], payload['web_search']['covered_follow_ups']) == (3, len(searched))
+    # Both counts, so the Owner sees what the other choice would search for.
+    assert payload['web_search']['open_follow_ups'] == 3
+    assert payload['web_search']['covered_follow_ups'] == {'chosen': 1, 'all': 2}
     world.run()
     assert sorted(row['text'] for row in rows(world, 'outside_search')) == searched
     assert len(world.sent) == len(searched)
@@ -257,7 +259,7 @@ def test_a_page_that_answers_a_follow_up_is_a_finding_with_its_address(world):
     assert (run['status'], run['response_preview']) == ('completed', 'Searched the web for 1 follow-up and saved 1 finding.')
     assert run['monitoring']['web'] == {
         'allowed': True, 'due': 1, 'checked': 1, 'searches': 1, 'results': 2, 'new_results': 2, 'failed': 0,
-        'waiting': 0, 'down': False,
+        'failed_searches': 0, 'waiting': 0, 'down': False,
     }
     assert run['monitoring']['tokens'] == {'follow_ups': 0, 'earlier': 0, 'web': 1500, 'total': 1500}
     [saved] = world.ok('GET', '/monitoring/findings', user='uma', query={'source': 'web'})['findings']
@@ -265,6 +267,8 @@ def test_a_page_that_answers_a_follow_up_is_a_finding_with_its_address(world):
     assert saved['trigger']['kind'] == 'web' and saved['trigger']['address'] == PAGE
     assert saved['quotes'] == [{'address': PAGE, 'title': f'Page at {PAGE}', 'source_date': '', 'text': RULE}]
     assert world.ok('GET', '/monitoring/findings', query={'source': 'document'})['findings'] == []
+    summary = world.ok('GET', '/monitoring/findings/summary', user='uma')
+    assert (summary['total'], summary['web']) == (1, 1) and summary['follow_ups'][0]['id'] == item['id']
     assert world.call('GET', '/monitoring/findings', query={'source': 'agent'})[0] == 400
     assert [row['address'] for row in shown(world.requests[0])['results']] == [PAGE, OTHER]
     assert {user for user, _key in world.notices} == {'olga', 'adam'}
@@ -415,7 +419,7 @@ def test_over_the_limit_those_waiting_longest_come_next(world):
     runs = [world.run() for _ in range(3)]
     assert [run['monitoring']['web']['waiting'] for run in runs] == [3, 1, 0]
     assert [run['status'] for run in runs] == ['completed_partial', 'completed_partial', 'completed']
-    assert 'More follow-ups are waiting' in runs[0]['response_preview']
+    assert 'The next run will search for the remaining follow-ups.' in runs[0]['response_preview']
     texts = [row['text'] for row in rows(world, 'outside_search')]
     assert sorted(texts) == [f'Rule number {number}' for number in range(5)], 'each once'
     assert world.run()['status'] == 'skipped'
@@ -431,7 +435,7 @@ def test_a_token_limit_leaves_web_checks_for_later_and_not_the_documents(world):
     assert (run['status'], run['monitoring']['stopped_by']) == ('completed_partial', 'tokens')
     assert run['monitoring']['web']['checked'] == 1 and run['monitoring']['web']['waiting'] == 2
     assert run['monitoring']['window']['moved'] is True and world.monitor['unfinished'] is None
-    assert 'the other web checks wait for the next run' in run['response_preview']
+    assert 'It reached its limit, so the next run will search for the remaining follow-ups.' in run['response_preview']
     assert world.run()['monitoring']['new_documents'] == 0
 
 
@@ -461,8 +465,8 @@ def test_a_failed_search_does_not_fail_the_run_and_is_tried_again(world):
     world.set_up(compare_earlier=False, web_search={**ON, 'how_often': 'weekly'})
     run = world.run(reply(), found())
     assert (run['status'], run['success']) == ('completed_partial', True)
-    assert run['monitoring']['web']['failed'] == 1 and run['monitoring']['saved'] == 1
-    assert '1 web check failed, so the next run tries again.' in run['response_preview']
+    assert run['monitoring']['web']['failed'] == run['monitoring']['web']['failed_searches'] == run['monitoring']['saved'] == 1
+    assert 'The web search for 1 follow-up didn\'t finish, so the next run will try again.' in run['response_preview']
     assert world.monitor['attention'] is None, 'one failure is not a source that is down'
     searches = world.ok('GET', f'/monitoring/runs/{run["id"]}')['searches']
     assert {row['text']: row['state'] for row in searches} == {first['title']: 'failed', second['title']: 'answered'}
@@ -497,6 +501,7 @@ def test_pages_the_model_could_not_judge_are_judged_by_the_next_run(world):
     world.set_up(web_search={**ON, 'how_often': 'weekly'})
     run = world.run(ValueError('the model refused this text'))
     assert run['success'] is True and run['monitoring']['web']['failed'] == 1
+    assert run['monitoring']['web']['failed_searches'] == 0, 'the search itself worked'
     assert not rows(world, 'seen_result')
     world.run(found())
     assert len(world.findings) == 1

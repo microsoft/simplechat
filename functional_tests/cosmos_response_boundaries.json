@@ -18370,7 +18370,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "sdk-compatible",
       "contract": "Every query of the module, always in one group's partition. Rows are plain JSON or single values; whole rows are normalized by the callers before they are projected. Re-reviewed at 1.0.472: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can be linked to a follow-up, and the function that opens a group is public). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -18391,7 +18391,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "response-unused",
       "contract": "One transaction replaces the follow-up on the ETag that was read and creates its history entry, both from plain dicts without system fields; the batch response is unused. A 412 is a change by someone else and any other error is raised. The follow-up is read again for the answer. Re-reviewed at 1.0.472: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can be linked to a follow-up, and the function that opens a group is public). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -18412,7 +18412,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "normalized-strict",
       "contract": "The point read is normalized to a plain dict before its type and group are compared and it is projected, changed or written back. A 404 is an unknown follow-up; any other error reaches the caller. Re-reviewed at 1.0.472: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can be linked to a follow-up, and the function that opens a group is public). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -18434,7 +18434,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "response-unused",
       "contract": "A new plain history entry is created; the response is unused and the history is read again. Re-reviewed at 1.0.472: the body calls open_group by its new name. Its storage calls are unchanged. Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -18455,7 +18455,7 @@
             "response": "unused"
           }
         ],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "response-unused",
       "contract": "One transaction creates the follow-up and its first history entry from plain dicts; the batch response is unused and the follow-up is read again for the answer. Re-reviewed at 1.0.472: the body calls open_group by its new name. Its storage calls are unchanged. Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -18476,7 +18476,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "response-unused",
       "contract": "Deletes by the ids of one group's partition after the legal hold check; responses are unused. Any error is logged by type and reported as not finished. Re-reviewed at 1.0.472: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can be linked to a follow-up, and the function that opens a group is public). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -18497,7 +18497,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "65b1cf4855be6b5f84ce02ab141748b25ba5cd1b47622425d5dbcf54a5c6fca6"
+        "module_sha256": "3f845f22d8bc9d7b480d10834168a1ceee1f99c6645395991a86c8d6cea69855"
       },
       "classification": "response-unused",
       "contract": "Creates one plain history entry whose id comes from the finding; the response is unused. A 409 means it is already linked. Any other error is raised before the finding is saved as accepted. Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (follow-ups gained what monitoring may search for outside, and one more list of fields in the open follow-ups query).",
@@ -32013,7 +32013,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7c3f962f8afeb2609092416f313787740a52d82f42c6718101614196a97a7e44"
+        "module_sha256": "fb1763003d183a49052579a130c2d840ace858f2437d08efc13f05b4ed2230b1"
       },
       "classification": "normalized-strict",
       "contract": "Creates the record, or replaces it on the ETag that was read, from a plain dict without system fields. The response is normalized and is the caller's next copy. A 409 or 412 is a change by someone else; any other error is raised. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained why a run can't start now and a count of the documents looking back would read, which the document access index reads). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the setup gained the Owner's web search choice).",
@@ -32040,7 +32040,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "7c3f962f8afeb2609092416f313787740a52d82f42c6718101614196a97a7e44"
+        "module_sha256": "fb1763003d183a49052579a130c2d840ace858f2437d08efc13f05b4ed2230b1"
       },
       "classification": "response-unused",
       "contract": "Deletes by the ids of one group's partition after the legal hold check; responses are unused. Any error is logged by type and reported as not finished. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained why a run can't start now and a count of the documents looking back would read, which the document access index reads). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the setup gained the Owner's web search choice).",
@@ -32062,7 +32062,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "7c3f962f8afeb2609092416f313787740a52d82f42c6718101614196a97a7e44"
+        "module_sha256": "fb1763003d183a49052579a130c2d840ace858f2437d08efc13f05b4ed2230b1"
       },
       "classification": "normalized-strict",
       "contract": "The point read is normalized to a plain dict before it is compared, projected or changed. A 404 is a group that never set monitoring up; any other error reaches the caller. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained why a run can't start now and a count of the documents looking back would read, which the document access index reads). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the setup gained the Owner's web search choice).",
@@ -32083,10 +32083,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "a528443c3f81eb2dbcd71c7efcc65f44aa87b939acb62a817a33b52abbf6627d"
+        "module_sha256": "4e25d647cf6dc98980b2b1667393ec7361a6afa459ecdc1e48c95a62a311063b"
       },
       "classification": "sdk-compatible",
-      "contract": "Every query of the module, always in one group's partition. Rows are plain JSON or single values; whole rows are normalized by the caller before they are projected. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can come from a web page, and the list can be filtered by that).",
+      "contract": "Every query of the module, always in one group's partition. Rows are plain JSON or single values; whole rows are normalized by the caller before they are projected. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can come from a web page, and the list can be filtered and counted by that).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_lists_can_be_narrowed_and_paged"
@@ -32104,10 +32104,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a528443c3f81eb2dbcd71c7efcc65f44aa87b939acb62a817a33b52abbf6627d"
+        "module_sha256": "4e25d647cf6dc98980b2b1667393ec7361a6afa459ecdc1e48c95a62a311063b"
       },
       "classification": "normalized-strict",
-      "contract": "Replaces the finding on the ETag that was read, from a plain dict without system fields. The response is normalized before it is projected. A 412 is a decision by someone else; any other error is raised. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can come from a web page, and the list can be filtered by that).",
+      "contract": "Replaces the finding on the ETag that was read, from a plain dict without system fields. The response is normalized before it is projected. A 412 is a decision by someone else; any other error is raised. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can come from a web page, and the list can be filtered and counted by that).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_two_people_cannot_overwrite_each_others_decision"
@@ -32125,10 +32125,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a528443c3f81eb2dbcd71c7efcc65f44aa87b939acb62a817a33b52abbf6627d"
+        "module_sha256": "4e25d647cf6dc98980b2b1667393ec7361a6afa459ecdc1e48c95a62a311063b"
       },
       "classification": "normalized-strict",
-      "contract": "The point read is normalized to a plain dict before its type is compared and it is projected or changed. A 404, or another type of record, is an unknown finding; any other error reaches the caller. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can come from a web page, and the list can be filtered by that).",
+      "contract": "The point read is normalized to a plain dict before its type is compared and it is projected or changed. A 404, or another type of record, is an unknown finding; any other error reaches the caller. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query). Re-reviewed for monitoring's web search: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (a finding can come from a web page, and the list can be filtered and counted by that).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_the_monitors_own_record_is_not_a_finding"
@@ -32146,7 +32146,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "a528443c3f81eb2dbcd71c7efcc65f44aa87b939acb62a817a33b52abbf6627d"
+        "module_sha256": "4e25d647cf6dc98980b2b1667393ec7361a6afa459ecdc1e48c95a62a311063b"
       },
       "classification": "response-unused",
       "contract": "Creates a new plain record; the response is unused. A 409 is a finding that already exists, which is then read to see whether this run saved it. Any other error fails the run, and the next one reads the same documents. Re-reviewed at 1.0.473: the body names the follow-up kind through a constant with the same value. Its storage calls are unchanged. Re-reviewed for monitoring's web search: the id also covers a web page, through trigger_key, and gives documents the same id as before. Its storage calls are unchanged.",

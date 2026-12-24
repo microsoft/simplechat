@@ -310,7 +310,7 @@ def test_two_people_cannot_overwrite_each_other(world):
     ({"title": "   "}, "The title is required."),
     ({"title": "x" * 201}, "The title can have up to 200 characters."),
     ({"title": 7}, "The title must be text."),
-    ({"title": "A", "detail": "x" * 4001}, "The detail can have up to 4,000 characters."),
+    ({"title": "A", "detail": "x" * 4001}, "The details can have up to 4,000 characters."),
     ({"title": "A", "due_on": "20270109"}, "Write the due date as YYYY-MM-DD."),
     ({"title": "A", "due_on": "2027-02-30"}, "Write the due date as YYYY-MM-DD."),
     ({"title": "A", "due_on": 5}, "Write the due date as YYYY-MM-DD."),

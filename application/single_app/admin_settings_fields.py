@@ -4306,8 +4306,9 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Follow-ups",
             "help": (
                 "Gives each group a list of what it is still waiting on or looking for. Every member "
-                "can add one and write notes. The Owner, Admins and the person it is assigned to "
-                "close them. Follow-ups are closed, never deleted, and keep their history."
+                "can add a follow-up and write notes, and the Owner, Admins and the person it is "
+                "assigned to can close it. Follow-ups can't be deleted, so closed ones stay in the "
+                "group with their history."
             ),
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
@@ -4319,9 +4320,9 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Workspace Monitoring",
             "help": (
                 "Lets a group's Owner schedule a run that compares new documents with the group's "
-                "follow-ups and earlier documents, and saves what it finds for a person to review. A run "
-                "changes nothing else. It uses the default model, runs as the group's current Owner, and "
-                "needs Follow-ups and group workflows."
+                "follow-ups and earlier documents. A run only saves findings for someone to review. It "
+                "uses the default model and the access of the group's current Owner. Needs Follow-ups "
+                "and group workflows."
             ),
             "default": False,
             "depends_on": [
@@ -4333,7 +4334,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_most_frequent",
             "type": "select",
             "label": "Most Frequent Monitoring Schedule",
-            "help": "The most often an Owner may have monitoring run.",
+            "help": "The most often an Owner can schedule monitoring to run.",
             "default": "daily",
             "options": [
                 {"value": "daily", "label": "Every day"},
@@ -4345,7 +4346,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_max_tokens_per_run",
             "type": "number",
             "label": "Monitoring Tokens per Run",
-            "help": "A run stops before this many model tokens, and the next run goes on from there. Owners can set less.",
+            "help": "A run stops before this many model tokens, and the next run continues from there. Owners can set a lower limit.",
             "default": 1000000,
             "min": 50000,
             "max": 10000000,
@@ -4355,7 +4356,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_max_documents_per_run",
             "type": "number",
             "label": "Monitoring Documents per Run",
-            "help": "The most new documents one run reads, oldest first. The rest wait for the next run. Owners can set less.",
+            "help": "The most new documents one run reads, starting with the oldest. The rest wait for the next run. Owners can set a lower limit.",
             "default": 25,
             "min": 1,
             "max": 500,
@@ -4365,7 +4366,7 @@ ADMIN_SETTINGS_FIELDS = {
             "key": "workspace_monitoring_max_run_minutes",
             "type": "number",
             "label": "Monitoring Minutes per Run",
-            "help": "A run starts no new work after this long, and the next run goes on from there. Owners can set less.",
+            "help": "After this long a run stops taking on new work, and the next run continues from there. Owners can set a lower limit.",
             "default": 30,
             "min": 5,
             "max": 240,
@@ -4376,10 +4377,10 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "switch",
             "label": "Monitoring May Search the Web",
             "help": (
-                "Lets a group's Owner have monitoring look up follow-ups on the web. It stays off in each "
-                "group until its Owner turns it on. A search sends only the follow-up's search text, or its "
-                "title when it has none, to the web search set up under Search. Every search is recorded. "
-                "Needs web search."
+                "Lets a group's Owner have monitoring search the web for follow-ups. It stays off in each "
+                "group until its Owner turns it on. A search uses only the follow-up's search terms, or its "
+                "title if there aren't any, and goes to the web search set up under Search. Every search is "
+                "recorded. Needs web search."
             ),
             "default": False,
             "depends_on": [
@@ -4392,8 +4393,8 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "number",
             "label": "Monitoring Web Checks per Run",
             "help": (
-                "The most follow-ups one run looks up on the web, those waiting longest first. Each one makes "
-                "up to three searches. Owners can set less."
+                "The most follow-ups one run searches for on the web, starting with those that have waited "
+                "longest. Each one can use up to three searches. Owners can set a lower limit."
             ),
             "default": 25,
             "min": 1,

@@ -183,7 +183,7 @@ def list_findings(user_id, group_id, filters):
 
 
 def count_findings(user_id, group_id, state):
-    """How many findings are in a state: all of them, and for each follow-up that has any."""
+    """How many findings are in a state: all of them, those from the web, and for each follow-up that has any."""
     open_group(user_id, group_id)
     state = _clean_state(state)
     subjects = list(_query(group_id, 'VALUE c.subject', ['c.state = @state'], {'@state': state}))
@@ -194,6 +194,7 @@ def count_findings(user_id, group_id, state):
             entry['count'] += 1
     return {
         'state': state, 'total': len(subjects),
+        'web': _count(group_id, ['c.state = @state', 'c.trigger.kind = @source'], {'@state': state, '@source': 'web'}),
         'follow_ups': sorted(follow_ups.values(), key=lambda entry: (entry['title'].casefold(), entry['id'])),
     }
 

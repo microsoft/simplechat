@@ -22,7 +22,7 @@ export function MonitoringOverviewLine({ groupId }: { groupId: string }) {
         <Link to={`/groups/${encodeURIComponent(groupId)}/monitoring`} data-testid="monitoring-overview-line"
             className="flex items-center gap-2 rounded-xl border border-edge bg-surface-1 px-3 py-2 text-sm text-text-1 hover:border-accent">
             <Radar size={15} aria-hidden="true" className="shrink-0 text-accent" />
-            <span>Monitoring found {counted(count, 'thing', 'things')} for a person to review.</span>
+            <span>Monitoring has {counted(count, 'finding', 'findings')} to review.</span>
         </Link>
     );
 }

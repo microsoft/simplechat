@@ -20,23 +20,25 @@ export const REVIEW_NOTE_MAX = 2000;
 export type FindingState = 'new' | 'accepted' | 'dismissed';
 export type FindingRelation = 'answers_follow_up' | 'adds_to_follow_up' | 'conflicts_with_earlier' | 'connects_to_earlier';
 export type FindingSubjectKind = 'follow_up' | 'document';
+/** Where a finding came from: a new document that matches a follow-up or an earlier document, or a web page. */
+export type FindingSource = FindingSubjectKind | 'web';
 export type DismissReason = 'not_relevant' | 'already_known' | 'wrong' | 'other';
 
 export const DISMISS_REASON_LABELS: Record<DismissReason, string> = {
     not_relevant: 'Not relevant',
     already_known: 'We already knew this',
-    wrong: 'It is wrong',
+    wrong: 'It\'s wrong',
     other: 'Another reason',
 };
 export const RELATION_LABELS: Record<FindingRelation, string> = {
-    answers_follow_up: 'May settle the follow-up',
+    answers_follow_up: 'May answer the follow-up',
     adds_to_follow_up: 'Adds to the follow-up',
     conflicts_with_earlier: 'Conflicts with an earlier document',
     connects_to_earlier: 'Connects to an earlier document',
 };
 /** Where a finding came from, as its badge says it. */
-export const SOURCE_LABELS: Record<FindingSubjectKind, string> = {
-    follow_up: 'New document', document: 'Earlier material',
+export const SOURCE_LABELS: Record<FindingSource, string> = {
+    follow_up: 'New document', document: 'Earlier material', web: 'Web',
 };
 
 export interface MonitoringPerson {
@@ -48,14 +50,29 @@ export interface MonitoringLimits {
     max_tokens_per_run: number;
     max_documents_per_run: number;
     max_run_minutes: number;
+    max_outside_checks_per_run: number;
 }
 export type MonitoringLimitName = keyof MonitoringLimits;
+
+/** What the Owner chose about searching the web. */
+export interface WebSearchSetup {
+    on: boolean;
+    how_often: 'every_run' | 'weekly' | 'monthly';
+    /** Only the follow-ups someone turned it on for, or all but those someone turned it off for. */
+    follow_ups: 'chosen' | 'all';
+}
 
 export interface Monitoring {
     state: 'on' | 'paused' | 'off';
     schedule: WorkflowCalendarSchedule | null;
     compare_earlier: boolean;
     what_matters: string;
+    web_search: WebSearchSetup & {
+        /** Whether the administrator allows it. The counts are null when they don't. */
+        allowed: boolean;
+        open_follow_ups: number | null;
+        covered_follow_ups: Record<WebSearchSetup['follow_ups'], number> | null;
+    };
     limits: Partial<MonitoringLimits>;
     effective_limits: MonitoringLimits;
     highest_limits: MonitoringLimits;
@@ -74,6 +91,29 @@ export interface Monitoring {
     can_review: boolean;
 }
 
+/** What a run did on the web. There is none while the Owner has it turned off. */
+export interface MonitoringRunWeb {
+    allowed: boolean;
+    /** Follow-ups whose search was finished, and those whose search or reading failed. */
+    checked: number;
+    failed: number;
+    searches: number;
+    failed_searches: number;
+    waiting: number;
+}
+
+/** One text a run sent to the web search. */
+export interface MonitoringSearch {
+    id: string;
+    follow_up_id: string;
+    follow_up_title: string;
+    text: string;
+    at: string;
+    /** ``sent`` until the answer is back, and for good when the run stopped before that. */
+    state: 'sent' | 'answered' | 'failed';
+    results: number | null;
+}
+
 export interface MonitoringRunWork {
     saved?: number;
     known?: number;
@@ -81,7 +121,8 @@ export interface MonitoringRunWork {
     new_documents?: number;
     follow_ups_checked?: number;
     stopped_by?: string | null;
-    tokens?: { follow_ups: number; earlier: number; total: number };
+    tokens?: { follow_ups: number; earlier: number; web?: number; total: number };
+    web?: MonitoringRunWeb;
     window?: { more?: boolean; remaining?: number; remaining_exact?: boolean; passed_over?: number };
     limits?: MonitoringLimits;
 }
@@ -97,12 +138,14 @@ export interface MonitoringRun {
     monitoring: MonitoringRunWork | null;
 }
 
-export interface FindingQuote {
-    document_id: string;
-    file_name: string;
-    page_number: number | null;
-    text: string;
-}
+/** Words from a document, or what the web search returned for a page. */
+export type FindingQuote =
+    | { document_id: string; file_name: string; page_number: number | null; text: string }
+    | { address: string; title: string; source_date: string; text: string };
+
+export type FindingTrigger =
+    | { kind: 'document'; document_id: string; file_name: string; added_at: string }
+    | { kind: 'web'; address: string; title: string; source_date: string };
 
 export interface FindingReview {
     id: string;
@@ -118,12 +161,12 @@ export interface Finding {
     relation: FindingRelation;
     statement: string;
     quotes: FindingQuote[];
-    trigger: { document_id: string; file_name: string; added_at: string };
+    trigger: FindingTrigger;
     subject: { kind: FindingSubjectKind; id: string; title: string };
     follow_up_id: string | null;
     state: FindingState;
     reviews: FindingReview[];
-    /** The dismissed finding an earlier version of the document made. */
+    /** The dismissed finding an earlier version of the document, or the same web page, made. */
     follows: string | null;
     found_at: string;
     first_run_id: string;
@@ -133,7 +176,7 @@ export interface Finding {
 
 export interface FindingFilters {
     state: FindingState;
-    about: FindingSubjectKind | '';
+    source: FindingSource | '';
     followUpId: string;
     runId: string;
     page: number;
@@ -150,6 +193,7 @@ export interface FindingPage {
 export interface FindingSummary {
     state: FindingState;
     total: number;
+    web: number;
     follow_ups: { id: string; title: string; count: number }[];
 }
 
@@ -170,7 +214,9 @@ export function findingsPath(groupId: string, filters: FindingFilters): string {
     const params = new URLSearchParams({
         state: filters.state, page: String(filters.page), page_size: String(FINDINGS_PAGE_SIZE),
     });
-    if (filters.about) params.set('about', filters.about);
+    if (filters.source === 'web') params.set('source', 'web');
+    else if (filters.source) params.set('about', filters.source);
+    if (filters.source === 'follow_up') params.set('source', 'document');
     if (filters.followUpId) params.set('follow_up_id', filters.followUpId);
     if (filters.runId) params.set('run_id', filters.runId);
     return monitoringPath(groupId, `/findings?${params}`);
@@ -189,6 +235,8 @@ export const monitoringApi = {
         api.get<LookBack>(monitoringPath(groupId, `/look-back?days=${days}`), signal),
     runs: (groupId: string, signal?: AbortSignal) =>
         api.get<{ runs: MonitoringRun[] }>(monitoringPath(groupId, '/runs'), signal),
+    searches: (groupId: string, runId: string, signal?: AbortSignal) =>
+        api.get<{ searches: MonitoringSearch[] }>(monitoringPath(groupId, `/runs/${encodeURIComponent(runId)}`), signal),
     findings: (groupId: string, filters: FindingFilters, signal?: AbortSignal) =>
         api.get<FindingPage>(findingsPath(groupId, filters), signal),
     summary: (groupId: string, state: FindingState, signal?: AbortSignal) =>
@@ -221,6 +269,7 @@ export interface MonitoringSetup {
     schedule: WorkflowCalendarSchedule;
     compare_earlier: boolean;
     what_matters: string;
+    web_search: WebSearchSetup;
     limits: Partial<MonitoringLimits>;
 }
 
@@ -241,10 +290,12 @@ export function withFrequency(schedule: WorkflowCalendarSchedule, frequency: Wor
 }
 
 export function monitoringSetup(monitoring: Monitoring, timezone: string): MonitoringSetup {
+    const web = monitoring.web_search;
     return {
         schedule: monitoring.schedule ?? defaultSchedule(monitoring.allowed_frequencies, timezone),
         compare_earlier: monitoring.compare_earlier,
         what_matters: monitoring.what_matters,
+        web_search: { on: web.on, how_often: web.how_often, follow_ups: web.follow_ups },
         limits: { ...monitoring.limits },
     };
 }
@@ -275,7 +326,7 @@ export function setupProblem(setup: MonitoringSetup, highest: MonitoringLimits):
     for (const name of Object.keys(highest) as MonitoringLimitName[]) {
         const value = setup.limits[name];
         if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > highest[name])) {
-            return `${LIMIT_LABELS[name]} has to be a whole number from 1 to ${highest[name].toLocaleString()}.`;
+            return `${LIMIT_LABELS[name]} must be a whole number from 1 to ${highest[name].toLocaleString()}.`;
         }
     }
     return '';
@@ -285,6 +336,11 @@ export const LIMIT_LABELS: Record<MonitoringLimitName, string> = {
     max_tokens_per_run: 'Most tokens per run',
     max_documents_per_run: 'Most new documents per run',
     max_run_minutes: 'Most minutes per run',
+    max_outside_checks_per_run: 'Most follow-ups searched per run',
+};
+
+export const WEB_SEARCH_OFTEN: Record<WebSearchSetup['how_often'], string> = {
+    every_run: 'Every run', weekly: 'Once a week', monthly: 'Once a month',
 };
 
 /** The time zones to offer. The one in use stays in the list, even when the browser doesn't know it. */
@@ -297,10 +353,13 @@ export function timeZones(current: string): string[] {
 export function setupSentence(setup: MonitoringSetup, highest: MonitoringLimits): string {
     const limit = (name: MonitoringLimitName) => (setup.limits[name] ?? highest[name]).toLocaleString();
     const earlier = setup.compare_earlier ? ' and earlier material' : '';
+    const { on, how_often: often, follow_ups: which } = setup.web_search;
+    const web = on ? ` Search the web ${often === 'every_run' ? 'on every run' : WEB_SEARCH_OFTEN[often].toLowerCase()} for ${
+        which === 'all' ? 'all open follow-ups' : 'the follow-ups you turn on'}.` : '';
     const matters = setup.what_matters.trim().replace(/\s+/g, ' ');
     return `${scheduleSentence(setup.schedule)}, check new documents against the open follow-ups${earlier}`
         + `${matters ? `, looking for: ${matters}${/[.!?]$/.test(matters) ? '' : '.'}` : '.'}`
-        + ` Stop a run at ${limit('max_tokens_per_run')} tokens, ${limit('max_documents_per_run')} new documents`
+        + `${web} Stop a run at ${limit('max_tokens_per_run')} tokens, ${limit('max_documents_per_run')} new documents`
         + ` or ${limit('max_run_minutes')} minutes.`;
 }
 
@@ -320,12 +379,12 @@ export function scheduleLabel(schedule: WorkflowCalendarSchedule | null): string
 
 /** How much looking back would read, and over how many runs the documents limit spreads it. */
 export function lookBackSentence(lookBack: LookBack, documentsPerRun: number): string {
-    if (lookBack.documents === null) return 'The documents could not be counted just now.';
+    if (lookBack.documents === null) return 'The documents couldn\'t be counted right now.';
     if (!lookBack.documents) return 'No documents were added in that time.';
     const runs = Math.ceil(lookBack.documents / documentsPerRun);
     const count = `${lookBack.more ? 'More than' : 'About'} ${counted(lookBack.documents, 'document', 'documents')}`;
     return runs === 1 && !lookBack.more ? `${count}, which fits in one run.`
-        : `${count}, read over ${lookBack.more ? 'more than' : 'about'} ${counted(runs, 'run', 'runs')} of ${documentsPerRun.toLocaleString()}.`;
+        : `${count}. At ${documentsPerRun.toLocaleString()} per run, that takes ${lookBack.more ? 'more than' : 'about'} ${counted(runs, 'run', 'runs')}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -371,18 +430,18 @@ export function lastRun(runs: readonly MonitoringRun[]): MonitoringRun | null {
     return runs.find(runEnded) ?? null;
 }
 
-/** Why a run ended before its work was done, or ''. The next run goes on from there. */
+/** Why a run ended before its work was done, or ''. The next run continues from there. */
 export function stoppedEarly(run: MonitoringRun): string {
     const work = run.monitoring;
     const limits = work?.limits;
     if (work?.stopped_by === 'tokens') {
-        return `It stopped at its limit of ${limits?.max_tokens_per_run.toLocaleString() ?? ''} tokens. The next run goes on from there.`;
+        return `It reached its limit of ${limits?.max_tokens_per_run.toLocaleString() ?? ''} tokens, so the next run will continue from there.`;
     }
     if (work?.stopped_by === 'time') {
-        return `It stopped at its limit of ${counted(limits?.max_run_minutes ?? 0, 'minute', 'minutes')}. The next run goes on from there.`;
+        return `It reached its limit of ${counted(limits?.max_run_minutes ?? 0, 'minute', 'minutes')}, so the next run will continue from there.`;
     }
     if (work?.stopped_by === 'workspace_read_only') {
-        return 'It stopped because the group became read-only. The next run that can start goes on from there.';
+        return 'It stopped because the group became read-only. Monitoring will continue from there once the group can be changed again.';
     }
     return '';
 }
@@ -396,24 +455,28 @@ export function monitoringNotices(monitoring: Monitoring, runs: readonly Monitor
     if (blocked && (monitoring.state !== 'off' || archived)) {
         notices.push({
             tone: archived ? 'info' : 'warn',
-            text: archived ? blocked.message : `${blocked.message} Monitoring goes on by itself when that is put right.`,
+            text: archived ? blocked.message : `${blocked.message} Monitoring will start again on its own once that is fixed.`,
         });
     }
     if (monitoring.state !== 'on' || archived) return notices;
     if (monitoring.run_is_waiting) {
-        notices.push({ tone: 'warn', text: 'A run stopped part-way and is waiting. The next run takes its place.', runId: monitoring.active_run_id });
+        notices.push({ tone: 'warn', text: 'A run stopped partway and is still waiting. The next run will replace it.', runId: monitoring.active_run_id });
     }
     if (attention?.code === 'run_failed') {
-        notices.push({ tone: 'danger', text: `The run on ${when(attention.since)} failed. The next run looks at the same documents again.`, runId: attention.run_id });
+        notices.push({ tone: 'danger', text: `The run on ${when(attention.since)} failed. The next run will check the same documents again.`, runId: attention.run_id });
+    } else if (attention?.code === 'web_search_failed') {
+        if (!blocked) {
+            notices.push({ tone: 'warn', text: `The web search failed in the run on ${when(attention.since)}. The next run will try again.`, runId: attention.run_id });
+        }
     } else if (attention && !blocked) {
         // The Owner is the only reason `blocked` can't see for certain. The others are over when it is null.
         notices.push({ tone: 'warn', text: attention.code === 'owner_unavailable'
-            ? `The run on ${when(attention.since)} did not start. ${attention.message}`
-            : `The run on ${when(attention.since)} did not start. What stopped it has been put right, so the next run goes ahead.` });
+            ? `The run on ${when(attention.since)} didn't start. ${attention.message}`
+            : `The run on ${when(attention.since)} didn't start. The problem has been fixed, so the next run will go ahead.` });
     }
     if (last && attention?.code !== 'run_failed') {
         const stopped = stoppedEarly(last);
-        if (stopped) notices.push({ tone: 'warn', text: `The last run did not finish. ${stopped}`, runId: last.id });
+        if (stopped) notices.push({ tone: 'warn', text: `The last run didn't finish. ${stopped}`, runId: last.id });
     }
     return notices;
 }
@@ -424,8 +487,9 @@ export function runOutcome(run: MonitoringRun, statusLabel: (status: string) => 
     if (!runEnded(run)) return statusLabel(run.status);
     if (run.status === 'failed' || run.status === 'cancelled') return statusLabel(run.status);
     if (!work || work.new_documents === undefined) return run.response_preview || statusLabel(run.status);
-    if (!work.new_documents) return 'Nothing new';
-    return `${counted(work.saved ?? 0, 'finding', 'findings')} from ${counted(work.new_documents, 'new document', 'new documents')}`;
+    if (!work.new_documents && !work.web?.checked) return work.web?.failed ? 'The web search didn\'t finish' : 'Nothing new';
+    const from = [work.new_documents ? counted(work.new_documents, 'new document', 'new documents') : '', work.web?.checked ? 'the web' : ''];
+    return `${counted(work.saved ?? 0, 'finding', 'findings')} from ${from.filter(Boolean).join(' and ')}`;
 }
 
 /** The rest of what a run did: what it used, what it left out and what waits. */
@@ -434,28 +498,57 @@ export function runDetails(run: MonitoringRun): string[] {
     const lines: string[] = [];
     const stopped = stoppedEarly(run);
     if (stopped) lines.push(stopped);
-    if (work?.tokens && work.limits && work.new_documents) {
+    if (usedTokens(run) && work?.tokens && work.limits) {
+        const uses = [`${work.tokens.follow_ups.toLocaleString()} on follow-ups`, `${work.tokens.earlier.toLocaleString()} on earlier material`,
+            ...(work.tokens.web === undefined ? [] : [`${work.tokens.web.toLocaleString()} on the web search`])];
         lines.push(`Used ${work.tokens.total.toLocaleString()} of ${work.limits.max_tokens_per_run.toLocaleString()} tokens: `
-            + `${work.tokens.follow_ups.toLocaleString()} on follow-ups and ${work.tokens.earlier.toLocaleString()} on earlier material.`);
+            + `${new Intl.ListFormat('en', { type: 'conjunction' }).format(uses)}.`);
     }
     if (work?.follow_ups_checked) lines.push(`Checked ${counted(work.follow_ups_checked, 'open follow-up', 'open follow-ups')}.`);
     if (work?.known) lines.push(`${counted(work.known, 'finding was', 'findings were')} already known from an earlier run.`);
-    if (work?.refused) lines.push(`${counted(work.refused, 'finding was', 'findings were')} left out because the documents did not support ${work.refused === 1 ? 'it' : 'them'}.`);
+    if (work?.refused) lines.push(`${counted(work.refused, 'finding was', 'findings were')} left out because the source didn't support ${work.refused === 1 ? 'it' : 'them'}.`);
     if (work?.window?.remaining) {
-        lines.push(`${work.window.remaining_exact === false ? 'At least ' : ''}${counted(work.window.remaining, 'more document waits', 'more documents wait')} for the next run.`);
+        lines.push(`${work.window.remaining_exact === false ? 'At least ' : ''}${counted(work.window.remaining, 'more document is', 'more documents are')} waiting for the next run.`);
     } else if (work?.window?.more) {
-        lines.push('More documents wait for the next run.');
+        lines.push('More documents are waiting for the next run.');
     }
     if (work?.window?.passed_over) {
-        lines.push(`${counted(work.window.passed_over, 'document was', 'documents were')} passed over because processing ${work.window.passed_over === 1 ? 'it' : 'them'} failed or did not finish.`);
+        lines.push(`${counted(work.window.passed_over, 'document was', 'documents were')} skipped because processing ${work.window.passed_over === 1 ? 'it' : 'them'} failed or didn't finish.`);
     }
+    if (work?.web) lines.push(...webDetails(work.web));
     if (run.error) lines.push(run.error);
     return lines;
 }
 
+function webDetails(web: MonitoringRunWeb): string[] {
+    if (!web.allowed) return ['The web wasn\'t searched because your administrator doesn\'t currently allow it.'];
+    const unread = web.failed - web.failed_searches;
+    return [
+        ...(unread > 0 ? [`The pages found for ${counted(unread, 'follow-up', 'follow-ups')} couldn't be read, so the next run will try again.`] : []),
+        ...(web.waiting ? [`The next run will search the web for ${counted(web.waiting, 'more follow-up', 'more follow-ups')}.`] : []),
+    ];
+}
+
+/** What the button that opens a run's searches says. */
+export function searchesLabel(web: MonitoringRunWeb): string {
+    return `${counted(web.searches, 'web search', 'web searches')} for ${counted(web.checked + web.failed, 'follow-up', 'follow-ups')}`;
+}
+
+/** What came back from one search. */
+export function searchOutcome(search: MonitoringSearch, running: boolean): string {
+    if (search.state === 'failed') return 'Failed. The next run tries again.';
+    if (search.state === 'sent') return running ? 'Waiting for the answer' : 'The run stopped before the answer came back';
+    return search.results ? counted(search.results, 'page', 'pages') : 'Nothing found';
+}
+
+/** Whether a run read something, so that what it used says something about the next ones. */
+export function usedTokens(run: MonitoringRun): boolean {
+    return Boolean(run.monitoring?.tokens && (run.monitoring.new_documents || run.monitoring.web?.checked));
+}
+
 /** The middle of what the runs that read something used, or null before there is one. */
 export function typicalTokens(runs: readonly MonitoringRun[]): number | null {
-    const used = runs.filter((run) => run.monitoring?.new_documents && run.monitoring.tokens)
+    const used = runs.filter(usedTokens)
         .map((run) => run.monitoring?.tokens?.total ?? 0).sort((left, right) => left - right);
     return used.length ? used[Math.floor((used.length - 1) / 2)] : null;
 }
@@ -464,11 +557,31 @@ export function typicalTokens(runs: readonly MonitoringRun[]): number | null {
 // Findings
 // ---------------------------------------------------------------------------
 
+export function findingSource(finding: Pick<Finding, 'trigger' | 'subject'>): FindingSource {
+    return finding.trigger.kind === 'web' ? 'web' : finding.subject.kind;
+}
+
+/** A web page's link, or null for an address that isn't a web address. */
+export function safeWebPageUrl(address: string): string | null {
+    try {
+        const url = new URL(address);
+        return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    } catch {
+        return null;
+    }
+}
+
+/** The site a web page is on. An address that can't be a link is shown as it is. */
+export function webPageSite(address: string): string {
+    const link = safeWebPageUrl(address);
+    return link ? new URL(link).hostname : address;
+}
+
 /** Who decided last and why, or '' while nobody has. */
 export function reviewSentence(review: FindingReview): string {
     const reason = DISMISS_REASON_LABELS[review.reason as DismissReason] ?? '';
     if (review.action === 'accept') return `Accepted by ${review.by.display_name}.`;
-    if (review.action === 'reopen') return `Put back to review by ${review.by.display_name}.`;
+    if (review.action === 'reopen') return `Moved back to review by ${review.by.display_name}.`;
     return `Dismissed by ${review.by.display_name}${reason ? `: ${reason.toLowerCase()}` : ''}.`;
 }
 

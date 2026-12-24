@@ -59,13 +59,13 @@ BLOCKED_ARCHIVED = 'workspace_archived'
 BLOCKED_WORKFLOWS = 'workflows_unavailable'
 ATTENTION_MESSAGES = {
     ATTENTION_READ_ONLY: 'The group is read-only, so nothing can be added to it.',
-    ATTENTION_OWNER: 'Monitoring runs on the authority of the group\'s Owner, who can\'t run group workflows here now.',
+    ATTENTION_OWNER: 'Monitoring runs with the access of the group\'s Owner, who can\'t run group workflows here right now.',
     ATTENTION_AGREEMENT: 'The group\'s Owner has to accept the workspace agreement first.',
-    ATTENTION_RUN_FAILED: 'The last run failed. The next run looks at the same documents again.',
-    ATTENTION_WEB_SEARCH: 'The web could not be searched. The next run tries again.',
-    BLOCKED_ARCHIVING: 'The group is being archived, so monitoring doesn\'t run.',
-    BLOCKED_ARCHIVED: 'The group is archived, so monitoring doesn\'t run.',
-    BLOCKED_WORKFLOWS: 'Group workflows are not available to this group, and monitoring needs them.',
+    ATTENTION_RUN_FAILED: 'The last run failed. The next run will check the same documents again.',
+    ATTENTION_WEB_SEARCH: 'The web search failed. The next run will try again.',
+    BLOCKED_ARCHIVING: 'The group is being archived, so monitoring has stopped.',
+    BLOCKED_ARCHIVED: 'The group is archived, so monitoring has stopped.',
+    BLOCKED_WORKFLOWS: 'Monitoring needs group workflows, which aren\'t available to this group.',
 }
 
 # name: (setting, default, lowest, highest)
@@ -170,6 +170,6 @@ def workspace_monitoring_setting_errors(updates, current_settings):
     if updates.get(MONITORING_ENABLED_SETTING) is True:
         return {MONITORING_ENABLED_SETTING: message}
     return {
-        name: 'Turn off workspace monitoring first. It needs this.'
+        name: 'Workspace monitoring needs this setting. Turn monitoring off first.'
         for name in names[1:] if name in updates and updates[name] is not True
     }
