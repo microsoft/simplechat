@@ -70,7 +70,7 @@ ITEM_KINDS = (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY, KIND_DOCUMENT, KI
 NOT_INCLUDED = (
     'activity_log', 'agent_and_action_configuration', 'approvals', 'chat_attachment_files',
     'conversation_access_records', 'documents_shared_from_other_groups', 'extracted_text', 'membership_history',
-    'readable_transcripts', 'workflow_definitions', 'workflow_run_steps',
+    'readable_transcripts', 'related_cases', 'workflow_definitions', 'workflow_run_steps',
 )
 NOTE_GROUP_WAS_WRITABLE = 'group_was_writable_while_building'
 NOTE_PAST_CONVERSATIONS_FAILED = 'some_past_conversations_could_not_be_read'
@@ -89,6 +89,7 @@ MAX_FAILURES_IN_A_ROW = 10
 GROUP_FIELDS = (
     'id', 'name', 'description', 'status', 'statusHistory', 'lifecycle', 'retention_policy',
     'disable_file_downloads', 'createdDate', 'modifiedDate', 'workspace_type',
+    'case_details',
 )
 MEMBER_FIELDS = ('owner', 'admins', 'documentManagers', 'users', 'pendingUsers')
 # Derived from the fact's text, and large.
@@ -415,7 +416,13 @@ def _write_workspace(item, plan, files, _source_blobs):
     group = find_group_by_id(plan['group_id'])
     if not group:
         return OUTCOME_GAP, 'group_missing'
-    files.json('workspace/group.json', {name: group[name] for name in GROUP_FIELDS if name in group})
+    record = {name: group[name] for name in GROUP_FIELDS if name in group}
+    if isinstance(record.get('case_details'), dict):
+        # A package is read by people who may not be members of a related case. NOT_INCLUDED names it.
+        record['case_details'] = {
+            name: value for name, value in record['case_details'].items() if name != 'related_cases'
+        }
+    files.json('workspace/group.json', record)
     files.json('workspace/members.json', {name: group[name] for name in MEMBER_FIELDS if name in group})
     # Names only: the group record also holds connections with credentials.
     files.json('workspace/fields_not_copied.json', sorted(

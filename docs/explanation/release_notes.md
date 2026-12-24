@@ -2,6 +2,26 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.439)**
+
+#### New Features
+
+*   **Case Details For Legal Workspaces**
+    *   A legal workspace has a **Case** section under **Manage** with the case number and title, type, lead investigator, status, dates, records schedule, classification, reference numbers and related cases. Every member reads it, and the Owner and Admins edit it one card at a time.
+    *   Administrators set the case types people choose from and add their own fields in Data Lifecycle: text, a date, a number or a choice.
+    *   Someone sees a related case only if they are a member of it.
+    *   A disposition date reminds the Owner and Admins when it arrives. Nothing is deleted.
+    *   Each change is recorded in Activity Logs with the values before and after. The group's own activity feed says only that the details changed.
+    *   Control Center has a **Legal workspaces** list with case columns, filters for status, type and opened date, and sorting by case number or opened date. The export has the same columns.
+    *   (Ref: `functions_case_details.py`, `functions_case_details_policy.py`, `functions_control_center_groups.py`, `route_backend_group_settings.py`, `CaseDetailsSection.tsx`, `GroupsSection.tsx`, `LEGAL_WORKSPACES.md`)
+
+#### User Interface Enhancements
+
+*   **Clearer Legal Workspace Notices**
+    *   Every section of a legal workspace shows a bar that says it is on hold. **What this means** opens the full rules, with a link to **Legal hold** for the Owner and Admins.
+    *   Creating a legal workspace lists what the choice means before the workspace is made.
+    *   (Ref: `LegalWorkspace.tsx`, `CreateGroupDialog.tsx`, `GroupWorkspacePage.tsx`)
+
 ### **(v1.0.425)**
 
 #### New Features

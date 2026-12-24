@@ -222,10 +222,17 @@ group's **Legal hold** tab. To ask for one item, open the document or prompt, ma
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
-hold first. The hold of a legal workspace can't be released, even by two people, so for now nobody
-can delete the workspace or the conversations that used its documents. One document, prompt or agent
-memory can still be deleted by two people. This includes administrators, and retention removes nothing. Turning legal workspaces off stops new
-ones; existing ones stay legal and on hold.
+hold first. The hold of a legal workspace can't be released, even by two people. Deleting one
+document, prompt or agent memory needs a second person. For now nobody can delete the workspace
+itself, or the conversations that used its documents. This includes administrators, and retention
+removes nothing. Turning legal workspaces off stops new ones; existing ones stay legal and on hold.
+
+Each legal workspace has case details that its members read and its Owner and Admins edit. **Case
+types** is the list they choose a type from, and **Extra case fields** adds your own fields: text, a
+date, a number or a choice. Renaming a field keeps its values. Removing a type or a field doesn't
+change what cases already have. In Control Center, **Groups** has a **Legal workspaces**
+list once there is one. It can be filtered by case status, case type and the date a case was opened,
+and sorted by case number or that date. The export has the same columns. Every change to a case is recorded in Activity Logs with the values before and after.
 
 **Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
 conversations that use its documents. Members see a line in chat while a workspace keeps the
@@ -238,6 +245,8 @@ each turn in a legal workspace. Turning this off keeps the copies that exist and
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
 | Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
+| Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
+| Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person

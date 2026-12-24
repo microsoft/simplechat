@@ -150,6 +150,7 @@ from admin_settings_secret_utils import (
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
+from functions_case_details_policy import CASE_TYPE_MAX_LENGTH, normalize_custom_fields
 from functions_color_schemes import ColorSchemeError, normalize_color_scheme
 from functions_ai_notice import (
     AI_NOTICE_MAX_MESSAGE_LENGTH,
@@ -7718,6 +7719,34 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
         },
         {
+            "key": "case_types",
+            "type": "string_list",
+            "label": "Case types",
+            "help": (
+                "The types a case can be given in its case details. Removing one doesn't change the "
+                "cases that already have it."
+            ),
+            "default": [],
+            "placeholder": "Civil",
+            "max_item_length": CASE_TYPE_MAX_LENGTH,
+            "max_entries": 100,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            # Writes case_custom_fields into the draft. Validated on save by
+            # _COMPONENT_VALUE_VALIDATORS, which also gives a new field its key.
+            "key": "case_custom_fields",
+            "type": "component",
+            "component": "case-custom-fields",
+            "label": "Extra case fields",
+            "help": (
+                "Fields every legal workspace gets in its case details, after the built-in ones. "
+                "Renaming a field keeps its values. Removing one hides its values and doesn't delete them."
+            ),
+            "default": [],
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
             "key": "enable_legal_case_records",
             "type": "switch",
             "role": "capability",
@@ -9896,6 +9925,8 @@ V2_ONLY_FIELDS = {
     ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
     "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "case_types": "Added with case details, which the server-rendered pages do not have.",
+    "case_custom_fields": "Added with case details, which the server-rendered pages do not have.",
     "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
@@ -11006,6 +11037,7 @@ def _validate_color_scheme(value):
 # lets it refuse a value with a message -- the delegated normalizers below return a
 # value only and have no way to say no.
 _COMPONENT_VALUE_VALIDATORS = {
+    "case_custom_fields": normalize_custom_fields,
     "retention_policy_execution_hour": _validate_retention_execution_hour,
     "document_classification_categories": _normalize_document_classification_categories,
     "v2_color_scheme": _validate_color_scheme,

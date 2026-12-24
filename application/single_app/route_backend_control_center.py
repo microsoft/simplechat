@@ -102,6 +102,8 @@ from functions_group import (
     update_group_document_with_etag_guard,
 )
 from functions_control_center_groups import (
+    CASE_ROW_FIELDS,
+    case_summary,
     GROUP_SNAPSHOT_TTL,
     GroupRequestError,
     filter_group_inventory,
@@ -3503,6 +3505,7 @@ def register_route_backend_control_center(bp):
             page = clamp_control_center_page(page, total_pages)
             return jsonify({
                 "groups": rows[(page - 1) * per_page:page * per_page],
+                "cases": case_summary(inventory["rows"]),
                 "pagination": {
                     "page": page, "per_page": per_page, "total_items": len(rows),
                     "total_pages": total_pages, "has_prev": page > 1, "has_next": page < total_pages,
@@ -3633,11 +3636,14 @@ def register_route_backend_control_center(bp):
             rows = filter_group_inventory(_control_center_group_inventory()["rows"], filters)
             buffer = StringIO()
             writer = csv.writer(buffer)
-            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity"])
+            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity",
+                             "workspace_type", *(name if name.startswith("case_") else f"case_{name}" for name in CASE_ROW_FIELDS)])
             for row in rows:
+                case = row.get("case") or {}
                 writer.writerow(_control_center_csv_safe_cell(value) for value in (
                     row["id"], row["name"], row["owner"]["email"], row["status"],
                     row["members"], row["documents"], row["tokens"], row["last_activity"],
+                    row.get("workspace_type"), *(case.get(name) for name in CASE_ROW_FIELDS),
                 ))
             return Response(buffer.getvalue(), mimetype="text/csv",
                             headers={"Content-Disposition": 'attachment; filename="control-center-groups.csv"'}), 200

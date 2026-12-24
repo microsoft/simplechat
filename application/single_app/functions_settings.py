@@ -2475,6 +2475,8 @@ def get_settings(use_cosmos=False, include_source=False):
         # Legal workspaces: groups for a case, on legal hold from creation. Needs legal hold.
         'enable_legal_workspaces': False,
         'require_member_of_create_legal_workspace': False,
+        'case_types': [],
+        'case_custom_fields': [],
         # A legal workspace keeps its own copy of the conversations that use it. Only a copy: who can
         # read or delete a conversation doesn't change.
         'enable_legal_case_records': False,

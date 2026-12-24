@@ -228,6 +228,8 @@ def test_every_guarded_writer_names_its_cache_reason():
         "functions_group_endpoint_access.py": {"GROUP_ENDPOINT_CACHE_REASON"},
         "functions_group_directory.py": {"None"},
         "functions_group_membership.py": {"cache_reason"},
+        # No bootstrap payload reads a case's details.
+        "functions_case_details.py": {"None"},
         # No bootstrap payload reads a group's legal hold.
         "functions_legal_hold.py": {"None"},
         # The native group settings writes name theirs at each _write call.
