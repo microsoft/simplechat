@@ -12,7 +12,7 @@ import { Loader2 } from 'lucide-react';
 import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
 import { codePointLength, type WorkspaceType } from '../../lib/groupDirectory';
-import { LEGAL_WORKSPACE_CREATE_HINT } from './LegalWorkspace';
+import { LegalWorkspaceRules } from './LegalWorkspace';
 
 const NAME_MAX_LENGTH = 80;
 const DESCRIPTION_MAX_LENGTH = 500;
@@ -43,7 +43,7 @@ function validate(name: string, description: string): string | null {
 
 const WORKSPACE_TYPE_CHOICES: { id: WorkspaceType; label: string; hint: string }[] = [
     { id: 'standard', label: 'Standard', hint: 'A shared workspace for a team or a project.' },
-    { id: 'legal', label: 'Legal', hint: LEGAL_WORKSPACE_CREATE_HINT },
+    { id: 'legal', label: 'Legal', hint: 'For an investigation or a case.' },
 ];
 
 export function CreateGroupDialog({
@@ -103,15 +103,20 @@ export function CreateGroupDialog({
                     <fieldset className="space-y-2" disabled={submitting}>
                         <legend className="text-xs text-text-2">Workspace type</legend>
                         {WORKSPACE_TYPE_CHOICES.map((choice) => (
-                            <label key={choice.id}
-                                className="flex cursor-pointer items-start gap-2 rounded-xl border border-edge bg-surface-1 px-3 py-2 has-[:checked]:border-accent">
-                                <input type="radio" name="workspace-type" value={choice.id} className="mt-1 accent-accent"
-                                    checked={workspaceType === choice.id} onChange={() => setWorkspaceType(choice.id)} />
-                                <span className="min-w-0">
-                                    <span className="block text-sm text-text-1">{choice.label}</span>
-                                    <span className="block text-xs leading-relaxed text-text-3">{choice.hint}</span>
-                                </span>
-                            </label>
+                            <div key={choice.id} className="rounded-xl border border-edge bg-surface-1 px-3 py-2 has-[:checked]:border-accent">
+                                <label className="flex cursor-pointer items-start gap-2">
+                                    <input type="radio" name="workspace-type" value={choice.id} className="mt-1 accent-accent"
+                                        aria-describedby={choice.id === 'legal' ? 'legal-workspace-rules' : undefined}
+                                        checked={workspaceType === choice.id} onChange={() => setWorkspaceType(choice.id)} />
+                                    <span className="min-w-0">
+                                        <span className="block text-sm text-text-1">{choice.label}</span>
+                                        <span className="block text-xs leading-relaxed text-text-3">{choice.hint}</span>
+                                    </span>
+                                </label>
+                                {choice.id === 'legal' ? (
+                                    <div className="mt-2 border-t border-edge pt-2 pl-5"><LegalWorkspaceRules id="legal-workspace-rules" /></div>
+                                ) : null}
+                            </div>
                         ))}
                     </fieldset>
                 ) : null}

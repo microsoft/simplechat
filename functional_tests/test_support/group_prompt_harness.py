@@ -178,6 +178,7 @@ def environment(monkeypatch):
         group_namespace = {
             "Iterable": Iterable,
             "find_group_by_id": lambda group_id: deepcopy(groups.get(group_id)),
+            "require_workspace_agreement": lambda *_args, **_kwargs: None,
         }
         execute_functions("functions_group.py", {
             "get_user_role_in_group", "assert_group_role", "check_group_status_allows_operation",
@@ -193,7 +194,7 @@ def environment(monkeypatch):
         # --- prompt data layer (real functions over the stub) -------------
         prompts_namespace = {
             "MatchConditions": MatchConditions,
-            "assert_group_data_deletable": lambda group_id: env.hold_check(group_id),
+            "assert_group_data_deletable": lambda group_id, _item_id=None: env.hold_check(group_id),
             "assert_group_editable": lambda _group_id: None,
             "CosmosHttpResponseError": CosmosHttpResponseError,
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError,

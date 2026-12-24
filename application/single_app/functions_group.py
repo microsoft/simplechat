@@ -17,6 +17,12 @@ from azure.core import MatchConditions
 
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
 from functions_appinsights import log_event
+from functions_workspace_agreement import (
+    needs_acceptance,
+    require_workspace_agreement,
+    require_workspace_run_agreement,
+)
+from functions_workspace_agreement_policy import WorkspaceAgreementRequired, WorkspaceAgreementUnavailable
 from functions_workspace_branding import DEFAULT_WORKSPACE_HERO_COLOR
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
@@ -352,14 +358,20 @@ def discover_group_records(search=""):
 def require_active_group(
     user_id: str,
     allowed_roles: Iterable[str] = ("Owner", "Admin", "DocumentManager", "User"),
+    agreement: str = None,
 ) -> str:
-    """Return the active group id for a user after validating current membership."""
+    """Return the active group id for a user after validating current membership.
+
+    ``agreement`` is passed to ``assert_group_role``.
+    """
     settings = functions_settings.get_user_settings(user_id)
     active_group_id = settings.get("settings", {}).get("activeGroupOid")
     if not active_group_id:
         raise PublicValueError("No active group selected")
 
-    assert_group_role(user_id, active_group_id, allowed_roles=allowed_roles)
+    # Named only where it is used, so a caller that doesn't need it asks for exactly what it did before.
+    checks = {"agreement": agreement} if agreement else {}
+    assert_group_role(user_id, active_group_id, allowed_roles=allowed_roles, **checks)
     return active_group_id
 
 
@@ -382,8 +394,16 @@ def get_optional_active_group(user_id):
     return None
 
 
-def assert_group_role(user_id: str, group_id: str, allowed_roles: Iterable[str] = ("Owner", "Admin")) -> str:
-    """Ensure the user holds one of the allowed roles for the group."""
+def assert_group_role(
+    user_id: str, group_id: str, allowed_roles: Iterable[str] = ("Owner", "Admin"), agreement: str = None,
+) -> str:
+    """Ensure the user holds one of the allowed roles for the group.
+
+    ``agreement`` is ``"open"``, ``"upload"`` or ``"chat"`` where the caller reads, adds to or uses the
+    group's content. The user must then also have accepted the group's current workspace agreement.
+    Managing the group itself, such as its members and settings, passes nothing: a manager has to
+    be able to change an agreement they haven't accepted.
+    """
     group_doc = find_group_by_id(group_id)
     if not group_doc:
         raise PublicLookupError("Group not found")
@@ -396,7 +416,69 @@ def assert_group_role(user_id: str, group_id: str, allowed_roles: Iterable[str] 
     if role.lower() not in allowed:
         raise PublicPermissionError("Insufficient permissions for this group")
 
+    if agreement:
+        require_workspace_agreement(group_doc, user_id, agreement)
     return role
+
+
+def require_group_agreement(user_id, group_id, moment):
+    """Require the agreement where membership is checked elsewhere. Does nothing for anyone who isn't a member."""
+    group_doc = find_group_by_id(group_id)
+    if group_doc and get_user_role_in_group(group_doc, user_id):
+        require_workspace_agreement(group_doc, user_id, moment)
+
+
+def require_group_run_agreement(group_id, user_id, moment):
+    """Require the agreement of whoever a run works as. ``None`` means no person: the current Owner counts."""
+    group_doc = find_group_by_id(group_id)
+    if not group_doc:
+        raise PublicLookupError("Group not found")
+    if user_id is None:
+        require_workspace_run_agreement(group_doc, moment)
+        return
+    try:
+        require_workspace_agreement(group_doc, user_id, moment)
+    except WorkspaceAgreementRequired as error:
+        if not get_user_role_in_group(group_doc, user_id):
+            # They left the group, so they can't accept and aren't told about it.
+            error.user_id = None
+        raise
+
+
+def agreed_request_groups(data, group_ids, user_id):
+    """The ``group_ids`` of a chat request, without those whose agreement still has to be accepted.
+
+    A page also sends groups nobody picked: the active group, or every group when the person searches
+    everything. Those are left out. One the person picked is refused instead, so they learn why. It
+    is named in ``selected_group_ids``, or is any of them when the search is limited to groups.
+    """
+    selected = data.get("selected_group_ids")
+    selected = selected if isinstance(selected, list) else []
+    agreed = []
+    for group_id in group_ids:
+        group_doc = find_group_by_id(group_id)
+        if group_doc and get_user_role_in_group(group_doc, user_id):
+            if group_id in selected or data.get("doc_scope") == "group":
+                require_workspace_agreement(group_doc, user_id, "chat")
+            elif needs_acceptance(group_doc, user_id, "chat"):
+                continue
+        agreed.append(group_id)
+    return agreed
+
+
+def groups_with_accepted_agreement(groups, user_id, moment):
+    """The ``groups`` a search nobody named a group for may use: those whose agreement is accepted.
+
+    A group a person names is refused instead, with ``assert_group_role``, so they learn why.
+    """
+    usable = []
+    for group in groups:
+        try:
+            if not needs_acceptance(group, user_id, moment):
+                usable.append(group)
+        except WorkspaceAgreementUnavailable:
+            continue
+    return usable
 
 
 def map_group_list_for_frontend(groups, current_user_id):

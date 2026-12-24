@@ -39,6 +39,8 @@ export interface ApprovalRequest {
     can_deny?: boolean;
     approval_scope?: string;
     context?: Record<string, unknown>;
+    /** Only on one `view_workspace_conversations` request read by its id. */
+    conversation_access?: unknown;
 }
 
 interface ApprovalListResponse {
@@ -55,7 +57,11 @@ export const GROUP_REQUEST_TYPES = [
     'delete_user_documents',
     'release_legal_hold',
     'archive_workspace',
+    'view_workspace_conversations',
+    'delete_held_item',
 ] as const;
+
+export const CONVERSATION_ACCESS_TYPE = 'view_workspace_conversations';
 
 /** Warn, suspend and block requests raised from safety violation reviews. */
 export const SAFETY_REMEDIATION_TYPES = ['warn_user', 'suspend_user', 'block_user'] as const;
@@ -73,6 +79,8 @@ export const REQUEST_TYPE_LABELS: Record<string, string> = {
     delete_user_documents: 'Delete User Documents',
     release_legal_hold: 'Release Legal Hold',
     archive_workspace: 'Archive Group',
+    view_workspace_conversations: 'Read Group Conversations',
+    delete_held_item: 'Delete an Item on Legal Hold',
     warn_user: 'Warn User',
     suspend_user: 'Suspend User',
     block_user: 'Block User',
@@ -137,10 +145,12 @@ export async function fetchApprovalRequest(id: string, groupId?: string, signal?
     return approval;
 }
 
-export function approveApprovalRequest(id: string, groupId: string | undefined, comment: string) {
+/** `notifyOwner` is only for a request to read conversations, when the approver decides it. */
+export function approveApprovalRequest(id: string, groupId: string | undefined, comment: string, notifyOwner?: boolean) {
     return api.post<unknown>(`/api/approvals/${encodeURIComponent(id)}/approve`, {
         group_id: groupId,
         comment: comment.trim() || null,
+        ...(notifyOwner === undefined ? {} : { notify_owner: notifyOwner }),
     });
 }
 

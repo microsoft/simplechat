@@ -16,6 +16,7 @@ from functions_m365_workflow_binding import M365_WAITING_STATES
 from functions_workflow_definitions import workflow_definition_revision
 from functions_workflow_execution import DurableWorkflowExecution, WorkflowSuspended, workflow_execution_scope
 from functions_workflow_execution_access import _authorize_execution
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_identity import workflow_definition_scope
 from functions_orchestration_waits import wait_ended
@@ -99,11 +100,15 @@ def continue_durable_workflow_run(workflow, run_id):
         control = lease.check()
         try:
             _authorize_execution(current, control["actor_user_id"], settings)
-        except PermissionError:
+        except PermissionError as error:
             control = store.wait(lease.token, state="paused", gate={
                 "id": uuid.uuid4().hex, "kind": "pause", "unit_id": "authorization",
                 "input_digest": control["definition_revision"],
-                "reason": "The initiating user's current workflow access must be restored before this run can continue.",
+                "reason": (
+                    f"The person this run counts as has to act first. {error.public_message}"
+                    if isinstance(error, WorkspaceAgreementError) else
+                    "The initiating user's current workflow access must be restored before this run can continue."
+                ),
                 "choices": ["resume", "cancel"],
             })
             return _project_runtime_run(services, current, run_id, control)

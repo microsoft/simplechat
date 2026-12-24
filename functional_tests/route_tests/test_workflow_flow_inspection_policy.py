@@ -136,7 +136,7 @@ def api(monkeypatch):
         item = workspaces[group_id][kind]
         return copy.deepcopy(item) if item["id"] == identifier else None
 
-    def assert_role(user_id, group_id, *, allowed_roles):
+    def assert_role(user_id, group_id, *, allowed_roles, agreement=None):
         assert user_id == state["user"]
         if group_id != "fictional-group" or state["group_role"] not in allowed_roles:
             raise PermissionError("Fictional current membership denied")

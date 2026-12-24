@@ -757,9 +757,9 @@ def _read_pass_state():
 
 
 def _legal_groups():
-    return _query(
-        _container('cosmos_groups_container'), "SELECT * FROM c WHERE c.workspace_type = 'legal'", {}, None,
-    )
+    # Imported by name, not through _container, so the check on writes to groups can see it.
+    from config import cosmos_groups_container
+    return _query(cosmos_groups_container, "SELECT * FROM c WHERE c.workspace_type = 'legal'", {}, None)
 
 
 def _due_conversations(group, since):

@@ -2,7 +2,7 @@
 # test_legal_hold.py
 """
 Functional test for legal hold on group workspaces and the conversations it keeps.
-Version: 1.0.357
+Version: 1.0.461
 Implemented in: 1.0.357
 
 This test ensures that a hold keeps the conversations that used the group's documents, that the

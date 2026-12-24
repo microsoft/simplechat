@@ -76,7 +76,7 @@ export function ArchiveGapReview({ state, disabled, backLabel, error, onBack, on
                             You are recorded as the person who accepted these gaps, with the list as you see it now.
                         </> : 'You asked for this archive, so someone else has to accept what is missing from it.'}
                     </p>
-                    <div className="ml-auto flex flex-wrap items-center gap-2">    
+                    <div className="ml-auto flex flex-wrap items-center gap-2">
                         <GlassButton size="sm" disabled={disabled} onClick={onStop}>Stop the archive</GlassButton>
                         {canAccept ? <GlassButton size="sm" variant="primary" disabled={disabled || !reasons.length || readCount < reasons.length}
                             onClick={onAccept}>Accept and archive</GlassButton> : null}

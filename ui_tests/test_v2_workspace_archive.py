@@ -1,8 +1,8 @@
 # test_v2_workspace_archive.py
 """
 Browser test for the group archive screens.
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.441
+Implemented in: 1.0.441
 
 This test ensures that a group's Owner can ask for an archive and see it through each step, that a
 failed package can be retried or stopped, that every reason for a gap has to be ticked before someone

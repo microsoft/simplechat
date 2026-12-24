@@ -1,6 +1,7 @@
 // GroupWorkspacePage.tsx
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Archive, Compass, LayoutGrid, Loader2, Lock, Users } from 'lucide-react';
 import { AgentDelegationManager } from '../components/agents/AgentDelegationManager';
@@ -9,8 +10,10 @@ import { EmptyState, GlassButton, Skeleton } from '../components/ui/primitives';
 import { GroupWorkspacePicker } from '../components/workspace/GroupWorkspacePicker';
 import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFrame';
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
+import { LegalHoldPanel } from '../components/workspace/LegalHoldPanel';
 import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
-import { LegalWorkspaceBadge, LegalWorkspaceNotice } from '../components/workspace/LegalWorkspace';
+import { AgreementOnOverview, WorkspaceAgreementEditor, WorkspaceAgreementPage } from '../components/workspace/WorkspaceAgreement';
+import { LegalWorkspaceBar } from '../components/workspace/LegalWorkspace';
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
@@ -18,8 +21,8 @@ import {
     groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
-import { resolveWorkspaceSections, withoutUnreportedConversations } from '../lib/workspaceSections';
-import { archivedGroupText } from '../lib/workspaceArchive';
+import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
+import { ARCHIVE_ROLES, archivedGroupText } from '../lib/workspaceArchive';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -32,8 +35,9 @@ import { GroupIdentitiesSection } from './workspace/GroupIdentitiesSection';
 import { GroupEndpointsSection } from './workspace/GroupEndpointsSection';
 import { GroupFileSourcesSection } from './workspace/GroupFileSourcesSection';
 import { GroupMembersSection } from './workspace/GroupMembersSection';
-import { ARCHIVE_ROLES } from '../lib/workspaceArchive';
+import { HOLD_ROLES, legalHoldAvailable } from '../lib/legalHold';
 import { GroupSettingsSection } from './workspace/GroupSettingsSection';
+import { CaseDetailsSection } from './workspace/CaseDetailsSection';
 import { GroupActivitySection } from './workspace/GroupActivitySection';
 import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
 import { ConversationsSection } from './workspace/ConversationsSection';
@@ -50,6 +54,10 @@ import { createGroupIdentityWorkbench } from '../lib/identityWorkbench';
 import { createGroupModelConnectionsAdapter } from '../lib/modelConnections';
 import { createGroupFileSourceWorkbench } from '../lib/fileSourceWorkbench';
 import { createGroupSettingsAdapter } from '../lib/groupSettings';
+
+// The group itself stays manageable before the agreement is accepted: an Owner has to be able to correct
+// its text, and anyone has to be able to leave.
+const SECTIONS_WITHOUT_AGREEMENT = new Set(['members', 'settings', 'activity', 'statistics', 'legal-hold']);
 
 export function GroupWorkspacePage() {
     const { groupId, section, resourceId } = useParams<{ groupId?: string; section?: string; resourceId?: string }>();
@@ -186,9 +194,14 @@ export function GroupWorkspacePage() {
     }), [context?.sections.actions.enabled, context?.native_delegation?.enabled]);
     // The Manage group's sections (M7B Members) resolve against the same server context, so one
     // navigation tree serves the whole group workspace.
-    const resolved = useMemo(() => resolveWorkspaceSections(
-        withoutUnreportedConversations([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], context), context ? groupWorkspaceNavigationAvailability(context) : null,
-    ), [sections, context]);
+    const holdAvailable = legalHoldAvailable(bootstrap?.features);
+    const resolved = useMemo(() => {
+        const availability = context
+            ? groupWorkspaceNavigationAvailability(context, holdAvailable && HOLD_ROLES.includes(context.role)) : null;
+        return resolveWorkspaceSections(
+            withoutUnreportedSections([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], availability), availability,
+        );
+    }, [sections, context, holdAvailable]);
     const selected = resolved.find((entry) => entry.section.id === section);
     // Where an agent's or the document list's Create link goes: this group's Links section, offered
     // only to the people who can create links here.
@@ -392,7 +405,6 @@ export function GroupWorkspacePage() {
                             <p className="break-words text-sm font-semibold text-text-1">{context.workspace.name}</p>
                             <p className="text-xs text-text-3">Role: {groupRoleLabel(context.role)}</p>
                         </div>
-                        {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceBadge /> : null}
                         {/* The line below says what being locked means for an archived group. */}
                         {context.archived_at && context.status === 'locked' ? null
                             : <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>}
@@ -410,9 +422,18 @@ export function GroupWorkspacePage() {
                     </p>
                 </div>
             ) : null}
+            {ready && context.workspace.workspace_type === 'legal' ? (
+                <LegalWorkspaceBar key={context.scope.id} keepsRecord={context.workspace.keeps_case_record === true}
+                    holdGroupId={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
+                        ? context.scope.id : undefined} />
+            ) : null}
         </>
     );
 
+    const agreementNeeded = Boolean(context?.agreement?.needed);
+    const fullBleed = nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows;
+    // The agreement is read like a page, so it scrolls even where the section itself fills the pane.
+    const fillsPane = fullBleed && !agreementNeeded;
     if (!enabled) return (
         <div className="flex h-full flex-col">
             <PageHeader title="Group workspaces" />
@@ -423,7 +444,7 @@ export function GroupWorkspacePage() {
 
     const error = notice || state.error;
     return (
-        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows}>
+        <WorkspaceShell header={header} basePath={basePath} sections={ready ? resolved : []} fullBleed={fillsPane}>
             {error ? <div role="alert" className="mb-4 space-y-2 rounded-xl border border-danger/30 bg-danger-soft p-3 text-sm text-danger">
                 <p>{error}</p>
                 {state.needsReconciliation ? <GlassButton size="sm" disabled={state.loading || state.activating} onClick={() => void recover()}>Refresh workspace selection</GlassButton>
@@ -453,15 +474,17 @@ export function GroupWorkspacePage() {
                         <Compass size={14} />Browse the group directory</GlassButton>} />
             ) : ready ? (
                 <div key={`${context.scope.id}:${section ?? 'overview'}`}
-                    className={nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
-                    {!section ? (
+                    className={fillsPane ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'}>
+                    {agreementNeeded && !(section && SECTIONS_WITHOUT_AGREEMENT.has(section)) ? (
+                        <WorkspaceAgreementPage groupId={context.scope.id} ownerName={context.workspace.owner.display_name} onAccepted={refreshContextNow} />
+                    ) : !section ? (
                         <>
                             <dl className="space-y-2 text-sm text-text-2">
                                 <div><dt className="text-xs text-text-3">About this group</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
-                            {context.workspace.workspace_type === 'legal' ? <LegalWorkspaceNotice keepsRecord={context.workspace.keeps_case_record === true} /> : null}
                             <WorkspaceConversationNotice scopeType="group" />
+                            {context.agreement?.applies ? <AgreementOnOverview groupId={context.scope.id} ownerName={context.workspace.owner.display_name} /> : null}
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
                                 description="Shared documents, prompts and automation for this group. A locked section shows why it's unavailable to you." />
                         </>
@@ -544,18 +567,29 @@ export function GroupWorkspacePage() {
                                 ) : section === 'sync' && !resourceId && groupFileSourceAdapter ? (
                                     <GroupFileSourcesSection adapter={groupFileSourceAdapter} />
                                 ) : section === 'settings' && !resourceId && groupSettingsAdapter ? (
-                                    <GroupSettingsSection adapter={groupSettingsAdapter} management={context.settings_management}
-                                        archiveGroupId={ARCHIVE_ROLES.includes(context.role) ? context.scope.id : null}
-                                        interactionDisabled={accessUnconfirmed}
+                                    <SettingsWithAgreement groupId={context.scope.id} owner={context.role === 'Owner'}
+                                        interactionDisabled={accessUnconfirmed} onSaved={refreshContextNow}
                                         onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty}
-                                        onAccessChanged={revalidate} onSaved={refreshContextNow}
-                                        onDeleted={deletedGroup} />
+                                        settings={(report) => (
+                                            <GroupSettingsSection adapter={groupSettingsAdapter} management={context.settings_management}
+                                                archiveGroupId={ARCHIVE_ROLES.includes(context.role) ? context.scope.id : null}
+                                                onReviewingArchive={report.covering}
+                                                interactionDisabled={accessUnconfirmed}
+                                                onBusyChange={report.busy} onDirtyChange={report.dirty}
+                                                onAccessChanged={revalidate} onSaved={refreshContextNow}
+                                                onDeleted={deletedGroup} />
+                                        )} />
+                                ) : section === 'case' && !resourceId ? (
+                                    <CaseDetailsSection groupId={context.scope.id} interactionDisabled={accessUnconfirmed}
+                                        onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty} onAccessChanged={revalidate} />
                                 ) : section === 'activity' && !resourceId && groupSettingsAdapter ? (
                                     <GroupActivitySection adapter={groupSettingsAdapter} />
                                 ) : section === 'statistics' && !resourceId && groupSettingsAdapter ? (
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
                                 ) : section === 'conversations' && !resourceId ? (
                                     <ConversationsSection scopeType="group" scopeId={context.scope.id} />
+                                ) : section === 'legal-hold' && !resourceId ? (
+                                    <LegalHoldPanel groupId={context.scope.id} disabled={accessUnconfirmed} />
                                 ) : section === 'links' && !resourceId ? (
                                     <LinksSection owner={{ kind: 'group', id: context.scope.id }} />
                                 ) : (
@@ -575,5 +609,31 @@ export function GroupWorkspacePage() {
                     blocker.proceed();
                 }} /> : null}
         </WorkspaceShell>
+    );
+}
+
+/** Settings and the Owner's agreement editor hold separate drafts, so the page guards both. */
+function SettingsWithAgreement({ groupId, owner, interactionDisabled, onSaved, onBusyChange, onDirtyChange, settings }: {
+    groupId: string;
+    owner: boolean;
+    interactionDisabled: boolean;
+    onSaved: () => void;
+    onBusyChange: (busy: boolean) => void;
+    onDirtyChange: (dirty: boolean) => void;
+    settings: (report: { busy: (value: boolean) => void; dirty: (value: boolean) => void; covering: (value: boolean) => void }) => ReactNode;
+}) {
+    // An archive's gaps are read in place of the settings. The editor is hidden, not removed, so its draft stays.
+    const [covered, setCovered] = useState(false);
+    const flags = useRef({ dirty: [false, false], busy: [false, false] });
+    const reports = useMemo(() => [0, 1].map((index) => ({
+        dirty: (value: boolean) => { flags.current.dirty[index] = value; onDirtyChange(flags.current.dirty.some(Boolean)); },
+        busy: (value: boolean) => { flags.current.busy[index] = value; onBusyChange(flags.current.busy.some(Boolean)); },
+    })), [onBusyChange, onDirtyChange]);
+    return (
+        <div className="space-y-4">
+            {settings({ ...reports[0], covering: setCovered })}
+            {owner ? <div className={covered ? 'hidden' : undefined}><WorkspaceAgreementEditor groupId={groupId} interactionDisabled={interactionDisabled}
+                onSaved={onSaved} onBusyChange={reports[1].busy} onDirtyChange={reports[1].dirty} /></div> : null}
+        </div>
     );
 }

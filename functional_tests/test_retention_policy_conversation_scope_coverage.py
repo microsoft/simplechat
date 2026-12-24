@@ -1,7 +1,7 @@
 # test_retention_policy_conversation_scope_coverage.py
 """
 Functional test for retention policy conversation scope coverage.
-Version: 0.261.272
+Version: 1.0.461
 Implemented in: 0.250.103
 Public workspace conversation retention added in: 0.261.272
 

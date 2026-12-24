@@ -13,6 +13,7 @@ connection support uses DefaultAzureCredential when a workspace is configured.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -44,6 +45,7 @@ def group_row():
 class GroupsFixture(UsersFixture):
     def __init__(self, page):
         self.group = group_row()
+        self.cases = {"total": 0, "types": []}
         self.member_manager = True
         self.members = [
             {"id": "owner-1", "display_name": "Olive Owner", "email": "owner@example.test", "role": "Owner"},
@@ -66,6 +68,7 @@ class GroupsFixture(UsersFixture):
             self.requests.append((method, path, parsed.query))
             route.fulfill(json={
                 "groups": [self.group],
+                "cases": self.cases,
                 "pagination": {"page": 1, "total_items": 2},
                 "metrics_freshness": {"calculated_at": "2026-10-07T00:00:00Z", "ttl_seconds": 90},
             })
@@ -188,6 +191,40 @@ def test_filters_cross_page_bulk_reason_and_export(groups_ui):
         page.get_by_label("Filter by group status").select_option("locked")
     assert "force_refresh" not in filtered.value.url
     expect(page.get_by_role("button", name="Refresh groups")).to_be_enabled()
+
+
+def test_legal_workspaces_have_their_own_list(groups_ui):
+    page = groups_ui.page
+    groups_ui.open()
+    expect(page.get_by_role("button", name=f"Open details for {GROUP_NAME}")).to_be_visible()
+    lists = page.get_by_role("group", name="Which groups to list")
+    # Nothing about cases until there is a legal workspace.
+    expect(lists).to_have_count(0)
+    groups_ui.cases = {"total": 1, "types": ["Civil"]}
+    groups_ui.group.update(workspace_type="legal", case={
+        "case_number": "C-7", "case_title": "Supplier fraud", "case_type": "Civil", "lead_investigator": "Lee",
+        "status": "cold", "opened_on": "2026-05-01", "closed_on": None, "disposition_date": None,
+    })
+    groups_ui.open("?status=active")
+    lists.get_by_role("button", name="Legal workspaces").click()
+    # The other list's filters don't come along unseen.
+    expect(page).to_have_url(f"{ORIGIN}/v2/control-center/groups?workspace_type=legal")
+    expect(page.get_by_label("Filter by group status")).to_have_count(0)
+    row = page.get_by_role("row").filter(has_text=GROUP_NAME)
+    for text in ("C-7", "Cold", "Civil", "Lee"):
+        expect(row).to_contain_text(text)
+    page.get_by_label("Case status").select_option("cold")
+    page.get_by_label("Case type").select_option("Civil")
+    page.get_by_role("button", name="Sort by Case number").click()
+    page.get_by_role("button", name="Sort by Opened").click()
+    expect(page).to_have_url(re.compile("sort=opened_on"))
+    page.wait_for_load_state("networkidle")
+    query = groups_ui.requests[-1][2]
+    for part in ("workspace_type=legal", "case_status=cold", "case_type=Civil", "sort=opened_on", "direction=asc"):
+        assert part in query
+    lists.get_by_role("button", name="All groups").click()
+    expect(page).to_have_url(f"{ORIGIN}/v2/control-center/groups")
+    expect(page.get_by_role("button", name="Sort by Case number")).to_have_count(0)
 
 
 def test_partial_bulk_failure_survives_reload(groups_ui):

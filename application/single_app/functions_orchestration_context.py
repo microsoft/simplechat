@@ -638,7 +638,7 @@ def _authorize_reference_scope(scope, user_id, settings, locked_contexts=None):
         # Membership must be rechecked at this boundary, not inferred from an active ID.
         from functions_group import assert_group_role, find_group_by_id
 
-        assert_group_role(user_id, scope_id, allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'))
+        assert_group_role(user_id, scope_id, allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'), agreement="chat")
         workspace = find_group_by_id(scope_id)
     else:
         from functions_public_workspaces import (

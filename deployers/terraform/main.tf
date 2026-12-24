@@ -443,6 +443,7 @@ locals {
     orchestration_run_steps            = { partition_key_path = "/run_id", default_ttl = null }
     document_access_index              = { partition_key_path = "/scope_key", default_ttl = null }
     workspace_conversation_usage       = { partition_key_path = "/scope_key", default_ttl = null }
+    workspace_agreements               = { partition_key_path = "/group_id", default_ttl = null }
     conversation_access_grants         = { partition_key_path = "/scope_key", default_ttl = null }
     case_conversation_records          = { partition_key_path = "/record_key", default_ttl = null }
     content_screening                  = { partition_key_path = "/partition_key", default_ttl = null }

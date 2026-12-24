@@ -1,8 +1,8 @@
 # test_v2_case_record_notice.py
 """
 Browser test for the notices about a legal workspace's case record.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.461
+Implemented in: 1.0.425
 
 This test ensures that chat says a legal workspace keeps the conversation as soon as the workspace is
 chosen and before anything is sent, that the line can't be dismissed and goes when the workspace is no
@@ -105,6 +105,8 @@ def test_the_delete_question_and_the_workspace_page_say_only_what_is_true(page, 
     expect(question.get_by_text("its copy stays")).to_have_count(1 if keeps_record else 0)
 
     ui.open("/groups/group-a")
-    notice = page.get_by_role("note").filter(has_text="This is a legal workspace")
+    page.get_by_role("button", name="What this means").click()
+    notice = page.get_by_text("This is a legal workspace, and it is on legal hold.")
     expect(notice).to_contain_text("Who can read your conversations has not changed.")
-    expect(notice.get_by_text("kept as part of its record")).to_have_count(1 if keeps_record else 0)
+    rule = "kept as part of its record" if keeps_record else "can\u2019t be deleted for now. Who can read"
+    expect(notice).to_contain_text(rule)

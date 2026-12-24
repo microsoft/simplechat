@@ -2188,6 +2188,78 @@ def log_legal_workspace_created(
         )
 
 
+def log_case_details_changed(group_id: str, user_id: str, user_email: str, changes: Dict[str, Any]) -> None:
+    """
+    Record a change to a legal workspace's case details, with the values before and after.
+
+    Related cases are recorded as group ids. Only Control Center administrators see the values; the
+    group's own activity feed says just that the details changed.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the person who changed them
+        user_email (str): Email of the person who changed them
+        changes (Dict[str, Any]): {field: {'from': value, 'to': value}}
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'case_details_changed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'case_changes': changes,
+            'description': 'Changed the case details',
+        })
+    except Exception as error:
+        log_event(
+            message='Case details were changed but the activity record could not be saved.',
+            extra={'group_id': group_id, 'fields': sorted(changes), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
+def log_workspace_agreement_changed(
+    group_id: str, user_id: str, user_email: str, before: Dict[str, Any], after: Dict[str, Any],
+) -> None:
+    """
+    Record a change to a group's workspace agreement, with the text before and after.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the Owner who changed it
+        user_email (str): Email of the Owner who changed it
+        before (Dict[str, Any]): {'enabled', 'version', 'text', 'ask_on'} before the change
+        after (Dict[str, Any]): the same fields after it
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'workspace_agreement_changed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'agreement_change': {'from': before, 'to': after},
+            'description': 'Changed the workspace agreement',
+        })
+    except Exception as error:
+        log_event(
+            message='A workspace agreement was changed but the activity record could not be saved.',
+            extra={'group_id': group_id, 'version': after.get('version'), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
     """
     Record that a group's legal hold was released. The group keeps the released hold too.
@@ -2221,6 +2293,46 @@ def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
         log_event(
             message='A legal hold was released but its activity record could not be saved.',
             extra={'group_id': group_id, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
+def log_held_item_deleted(approval: Dict[str, Any], item: Dict[str, Any]) -> None:
+    """
+    Record that one item was deleted while its group stayed on legal hold.
+
+    Args:
+        approval (Dict[str, Any]): The approved request
+        item (Dict[str, Any]): The item, as functions_held_item_delete.delete_held_item returns it
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(approval['approved_by_id'])
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'held_item_deleted',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': approval.get('approved_by_email')},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': approval['group_id']},
+            'legal_hold': {
+                'reason': approval.get('reason'),
+                'case_number': item.get('case_number', ''),
+                'requested_by': approval.get('requester_email'),
+                'approval_id': approval.get('id'),
+                'item_type': item['item_type'],
+                'item_id': item['item_id'],
+                'item_title': item['item_title'],
+                'item_state': item['item_state'],
+            },
+            'description': 'Deleted an item on legal hold',
+        })
+    except Exception as error:
+        log_event(
+            message='A held item was deleted but its activity record could not be saved.',
+            extra={'group_id': approval.get('group_id'), 'error_type': type(error).__name__},
             level=logging.ERROR
         )
 

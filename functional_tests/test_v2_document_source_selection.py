@@ -57,7 +57,8 @@ def sources(monkeypatch):
     dependency(monkeypatch, "functions_document_access_index", query_document_access_index_documents=index)
     dependency(monkeypatch, "functions_document_revisions", select_current_documents=list)
     dependency(monkeypatch, "functions_settings", get_settings=lambda: settings)
-    dependency(monkeypatch, "functions_group", get_user_groups=lambda user_id: groups)
+    dependency(monkeypatch, "functions_group", get_user_groups=lambda user_id: groups,
+               groups_with_accepted_agreement=lambda groups, user_id, moment: groups)
     dependency(monkeypatch, "functions_public_workspaces",
                get_all_public_workspaces=lambda: public,
                resolve_public_chat_workspace_ids=lambda *args, **kwargs: [row["id"] for row in public])

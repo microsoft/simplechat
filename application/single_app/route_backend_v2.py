@@ -2709,9 +2709,9 @@ def register_route_backend_v2_admin(bp):
                 if str(AZURE_ENVIRONMENT).lower() not in ("public", "azurecloud"):
                     if {"web_search_provider", "enable_web_search", "web_iq"} & normalized.keys():
                         errors["web_search_provider"] = "Web IQ is available on Azure Public only."
-            errors.update(case_record_setting_errors(normalized, current_settings))
-            errors.update(legal_workspace_setting_errors(normalized, current_settings))
             errors.update({
+                **case_record_setting_errors(normalized, current_settings),
+                **legal_workspace_setting_errors(normalized, current_settings),
                 **workspace_archive_setting_errors(normalized, current_settings),
                 **legal_hold_setting_errors(normalized, current_settings),
             })

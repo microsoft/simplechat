@@ -2,8 +2,8 @@
 # test_case_record_removal.py
 """
 Functional test for removing a conversation that a legal workspace has its own copy of.
-Version: 1.0.402
-Implemented in: 1.0.402
+Version: 1.0.461
+Implemented in: 1.0.461
 
 This test ensures that a person or retention may remove a whole conversation only when every group that
 holds it is a legal workspace with a complete copy; that anything the copy lacks, a group being

@@ -57,7 +57,7 @@ export function readGroupDocumentTarget(search: string): { id: string | null; er
     }
 }
 
-export function groupWorkspaceNavigationAvailability(context: GroupWorkspaceContext): WorkspaceAvailability {
+export function groupWorkspaceNavigationAvailability(context: GroupWorkspaceContext, canUseHold = false): WorkspaceAvailability {
     return {
         ...context,
         sections: {
@@ -65,6 +65,8 @@ export function groupWorkspaceNavigationAvailability(context: GroupWorkspaceCont
             // The existing Call agent tools remain reachable even when full legacy
             // agent/action tabs are unavailable under the personal-kernel setting.
             actions: context.native_delegation?.enabled ? context.native_delegation : context.sections.actions,
+            // The server reports legal hold as a feature, not as a section of the group.
+            ...(canUseHold ? { 'legal-hold': { enabled: true, reason: null, group: 'manage' as const } } : {}),
         },
     };
 }

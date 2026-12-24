@@ -31,6 +31,7 @@ from functions_embedding_compatibility import (
     read_embedding_settings,
     search_with_embedding_profile,
 )
+from functions_group import require_group_agreement
 from functions_workspace_conversation_usage import note_document_use
 from public_source_access import get_public_source_workspace_ids
 from utils_cache import (
@@ -438,6 +439,11 @@ def hybrid_search(query, user_id, document_id=None, document_ids=None, top_n=12,
         active_public_workspace_id=active_public_workspace_id,
         enforce_public_workspace_visibility=enforce_public_workspace_visibility,
     )
+
+    if doc_scope in ("all", "group"):
+        # Before any cached result is returned. Every chat, agent and workflow search comes through here.
+        for group_id in active_group_ids or []:
+            require_group_agreement(user_id, group_id, "chat")
 
     # Resolve document_ids from single document_id for backwards compat
     if document_ids and len(document_ids) > 0:

@@ -150,6 +150,7 @@ from admin_settings_secret_utils import (
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
+from functions_case_details_policy import CASE_TYPE_MAX_LENGTH, normalize_custom_fields
 from functions_color_schemes import ColorSchemeError, normalize_color_scheme
 from functions_ai_notice import (
     AI_NOTICE_MAX_MESSAGE_LENGTH,
@@ -4298,6 +4299,18 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
         },
+        {
+            "key": "enable_group_workspace_agreements",
+            "type": "switch",
+            "label": "Workspace agreements",
+            "help": (
+                "A group's Owner can write an agreement that members accept before they use the "
+                "group. Changing the text asks everyone again. Turning this off stops asking and "
+                "keeps the texts and acceptances. Legal workspaces always have an agreement."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspaces", "equals": True},
+        },
     ],
     "public-workspaces-section": [
         {
@@ -7718,6 +7731,34 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
         },
         {
+            "key": "case_types",
+            "type": "string_list",
+            "label": "Case types",
+            "help": (
+                "The types a case can be given in its case details. Removing one doesn't change the "
+                "cases that already have it."
+            ),
+            "default": [],
+            "placeholder": "Civil",
+            "max_item_length": CASE_TYPE_MAX_LENGTH,
+            "max_entries": 100,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            # Writes case_custom_fields into the draft. Validated on save by
+            # _COMPONENT_VALUE_VALIDATORS, which also gives a new field its key.
+            "key": "case_custom_fields",
+            "type": "component",
+            "component": "case-custom-fields",
+            "label": "Extra case fields",
+            "help": (
+                "Fields every legal workspace gets in its case details, after the built-in ones. "
+                "Renaming a field keeps its values. Removing one hides its values and doesn't delete them."
+            ),
+            "default": [],
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
             "key": "enable_legal_case_records",
             "type": "switch",
             "role": "capability",
@@ -7770,6 +7811,36 @@ ADMIN_SETTINGS_FIELDS = {
             "default": 30,
             "min": 1,
             "max": 365,
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_second_approver",
+            "type": "select",
+            "label": "Who can approve",
+            "help": (
+                "Always someone other than the person who asked, and never someone whose own "
+                "conversation is in the request. If nobody in the group can approve, a platform "
+                "administrator can."
+            ),
+            "default": "either",
+            "options": [
+                {"value": "either", "label": "Another group Owner or Admin, or a platform administrator"},
+                {"value": "group", "label": "Another group Owner or Admin"},
+                {"value": "platform", "label": "A platform administrator"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_notify_owner",
+            "type": "select",
+            "label": "Tell people their conversation can be read",
+            "help": "A notification to everyone in the conversation when access is approved. It does not name the reader.",
+            "default": "approver_decides",
+            "options": [
+                {"value": "approver_decides", "label": "The approver decides each time"},
+                {"value": "always", "label": "Always"},
+                {"value": "never", "label": "Never"},
+            ],
             "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
         },
         {
@@ -9871,6 +9942,11 @@ V2_ONLY_FIELDS = {
     ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
     "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "enable_group_workspace_agreements": (
+        "Added with workspace agreements, which the server-rendered pages do not have."
+    ),
+    "case_types": "Added with case details, which the server-rendered pages do not have.",
+    "case_custom_fields": "Added with case details, which the server-rendered pages do not have.",
     "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
@@ -9882,6 +9958,12 @@ V2_ONLY_FIELDS = {
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "conversation_access_content_scope": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_second_approver": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_notify_owner": (
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "enable_workspace_conversation_usage_index": (
@@ -10975,6 +11057,7 @@ def _validate_color_scheme(value):
 # lets it refuse a value with a message -- the delegated normalizers below return a
 # value only and have no way to say no.
 _COMPONENT_VALUE_VALIDATORS = {
+    "case_custom_fields": normalize_custom_fields,
     "retention_policy_execution_hour": _validate_retention_execution_hour,
     "document_classification_categories": _normalize_document_classification_categories,
     "v2_color_scheme": _validate_color_scheme,

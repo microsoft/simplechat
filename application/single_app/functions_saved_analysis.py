@@ -182,7 +182,7 @@ def _load_authorized_workflow(user_id, binding):
         if binding.get("execution_id") else _workflow_task_run_item_id(binding["run_id"], binding["task_id"])
     )
     if group_id:
-        assert_group_role(user_id, group_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User"))
+        assert_group_role(user_id, group_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User"), agreement="open")
         workflow = get_group_workflow(group_id, binding["workflow_id"])
         run = get_group_workflow_run(group_id, binding["run_id"])
         item = get_group_workflow_run_item(

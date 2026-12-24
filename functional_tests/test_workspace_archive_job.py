@@ -2,7 +2,7 @@
 # test_workspace_archive_job.py
 """
 Functional test for building a workspace archive package through the data management engine.
-Version: 1.0.392
+Version: 1.0.461
 Implemented in: 1.0.392
 
 This test ensures that a package holds every document version, prompt, group memory and used
@@ -390,7 +390,8 @@ def test_the_indexes_and_the_manifest_say_what_is_in_the_package(world):
     assert json.loads(files["conversations/gone/usage.json"])["documents"] == [{"document_id": "v2"}]
     manifest = json.loads(files["manifest.json"])
     assert {entry["path"] for entry in manifest["files"]} == set(files) - {"manifest.json", "manifest.sha256"}
-    assert "chat_attachment_files" in manifest["not_included"]
+    assert {"chat_attachment_files", "related_cases", "workspace_agreement_acceptances"} <= set(manifest["not_included"])
+    assert "case_conversation_records" not in manifest["not_included"]
     assert manifest["notes"] == ["group_was_read_only_while_building", "group_documents_could_be_used_in_chat_while_building",
                                  "messages_after_the_approval_were_left_out"]
     assert manifest["archive"]["content_until"] == "2026-12-02T12:00:00"

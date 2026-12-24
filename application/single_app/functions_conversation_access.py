@@ -6,9 +6,9 @@ documents. A grant is always the result of two people: the one who reads and a d
 approved. It is read-only and time-limited, and it can be revoked.
 
 ``resolve_conversation_content_access`` is the one check. Every condition is read again each time,
-so a revoked grant, a lost role or a setting turned off counts from the next read. None of the
-functions that decide whether someone may use a conversation (send, edit, delete, fork, export,
-join) know about grants, and they must not: that is what keeps a grant read-only.
+so a revoked grant, a lost role, a changed workspace agreement or a setting turned off counts from
+the next read. None of the functions that decide whether someone may use a conversation (send, edit,
+delete, fork, export, join) know about grants, and they must not: that is what keeps a grant read-only.
 ``test_conversation_access_routes`` lists who may import this module.
 
 Expiry is worked out from the dates and never stored, so no background task has to run for access
@@ -32,6 +32,8 @@ from functions_workspace_conversation_usage import (
     usage_scope_key,
     workspace_conversation_list_enabled,
 )
+from functions_workspace_agreement import require_workspace_agreement
+from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreementError
 from public_errors import PublicError, PublicValueError
 
 
@@ -54,7 +56,8 @@ MAX_CONVERSATIONS_PER_GRANT = 200
 JUSTIFICATION_MAX_LENGTH = 1000
 CASE_NUMBER_MAX_LENGTH = 100
 GRANT_WRITE_ATTEMPTS = 5
-_READABLE_KINDS = (USAGE_KIND_PERSONAL, USAGE_KIND_COLLABORATION)
+GRANTS_LISTED = 100
+READABLE_KINDS = (USAGE_KIND_PERSONAL, USAGE_KIND_COLLABORATION)
 
 
 class ConversationAccessError(PublicError):
@@ -96,7 +99,7 @@ def _text(value):
     return str(value or '').strip()
 
 
-def _utc_now():
+def utc_now():
     return datetime.now(timezone.utc)
 
 
@@ -145,7 +148,7 @@ def grant_is_usable(grant, settings, now=None):
     return (
         grant.get('status') == GRANT_STATUS_ACTIVE
         and expires_at is not None
-        and (now or _utc_now()) < expires_at
+        and (now or utc_now()) < expires_at
     )
 
 
@@ -213,7 +216,7 @@ def _end_grants_after_role_loss(scope_id, user_id):
     try:
         for grant in _active_grants(scope_key, user_id):
             ended = _update_active_grant(scope_key, grant['id'], {
-                'status': GRANT_STATUS_ENDED, 'ended_at': _utc_now().isoformat(),
+                'status': GRANT_STATUS_ENDED, 'ended_at': utc_now().isoformat(),
                 'ended_reason': GRANT_ENDED_ROLE_LOST,
             })
             if ended:
@@ -241,7 +244,8 @@ def _grant_log_details(grant):
     }
 
 
-def _assert_reader_runs_workspace(user_id, scope_type, scope_id, settings):
+def assert_reader_runs_workspace(user_id, scope_type, scope_id, settings):
+    """Return the group, or refuse someone who does not run it now or a workspace without the feature."""
     if not content_access_enabled(settings, scope_type) or not _text(user_id):
         raise ConversationAccessNotFoundError()
     group = find_group_by_id(scope_id)
@@ -252,6 +256,18 @@ def _assert_reader_runs_workspace(user_id, scope_type, scope_id, settings):
         raise ConversationAccessError()
     if not check_group_status_allows_operation(group, 'view')[0]:
         raise ConversationAccessError()
+    return group
+
+
+def assert_reader_may_read(user_id, scope_type, scope_id, settings):
+    """``assert_reader_runs_workspace``, and the reader has accepted the group's current agreement.
+
+    For asking to read and for reading. Seeing who has access and ending it don't need the agreement.
+    Raises ``WorkspaceAgreementError`` when it is missing or can't be checked.
+    """
+    group = assert_reader_runs_workspace(user_id, scope_type, scope_id, settings)
+    require_workspace_agreement(group, user_id, ASK_ON_OPEN, settings=settings)
+    return group
 
 
 def _resolve(user_id, scope_type, scope_id, conversation_id):
@@ -259,7 +275,7 @@ def _resolve(user_id, scope_type, scope_id, conversation_id):
     from config import cosmos_workspace_conversation_usage_container
 
     settings = get_settings()
-    _assert_reader_runs_workspace(user_id, scope_type, scope_id, settings)
+    assert_reader_may_read(user_id, scope_type, scope_id, settings)
     scope_key = usage_scope_key(scope_type, scope_id)
     try:
         usage = dict(cosmos_workspace_conversation_usage_container.read_item(
@@ -267,9 +283,9 @@ def _resolve(user_id, scope_type, scope_id, conversation_id):
         ))
     except CosmosResourceNotFoundError:
         raise ConversationAccessNotFoundError() from None
-    if usage.get('conversation_id') != conversation_id or usage.get('conversation_kind') not in _READABLE_KINDS:
+    if usage.get('conversation_id') != conversation_id or usage.get('conversation_kind') not in READABLE_KINDS:
         raise ConversationAccessNotFoundError()
-    now = _utc_now()
+    now = utc_now()
     grants = [
         grant for grant in _active_grants(scope_key, user_id)
         if grant_is_usable(grant, settings, now) and grant_covers(grant, usage)
@@ -289,12 +305,12 @@ def _resolve(user_id, scope_type, scope_id, conversation_id):
 def resolve_conversation_content_access(user_id, scope_type, scope_id, conversation_id):
     """Return the grant and list entry that let this person read the conversation, or refuse.
 
-    Raises ``ConversationAccessError`` or one of its kinds. A check that can't be completed is a
-    refusal.
+    Raises ``ConversationAccessError`` or one of its kinds, or ``WorkspaceAgreementError``. A check
+    that can't be completed is a refusal.
     """
     try:
         return _resolve(_text(user_id), scope_type, scope_id, conversation_id)
-    except ConversationAccessError:
+    except (ConversationAccessError, WorkspaceAgreementError):
         raise
     except Exception as error:
         log_event(
@@ -331,8 +347,8 @@ def list_reader_grants(user_id, scope_type, scope_id):
     try:
         settings = get_settings()
         user_id = _text(user_id)
-        _assert_reader_runs_workspace(user_id, scope_type, scope_id, settings)
-        now = _utc_now()
+        assert_reader_runs_workspace(user_id, scope_type, scope_id, settings)
+        now = utc_now()
         return [
             public_grant_row(grant, settings)
             for grant in _active_grants(usage_scope_key(scope_type, scope_id), user_id)
@@ -349,11 +365,63 @@ def list_reader_grants(user_id, scope_type, scope_id):
         raise ConversationAccessUnavailableError() from error
 
 
-def _checked_coverage(scope_key, coverage):
+def grant_id_for_approval(approval_id):
+    """One grant per approval: carrying the same approval out twice finds the first."""
+    return f'approval:{approval_id}'
+
+
+def get_workspace_grant(group_id, grant_id):
+    """One of the group's grants in any state, or None. The caller decides who may see it."""
+    from azure.cosmos.exceptions import CosmosResourceNotFoundError
+    from config import cosmos_conversation_access_grants_container as container
+
+    try:
+        grant = dict(container.read_item(
+            item=grant_id, partition_key=usage_scope_key(CONTENT_ACCESS_SCOPE_TYPE, group_id),
+        ))
+    except CosmosResourceNotFoundError:
+        return None
+    return grant if grant.get('type') == GRANT_ITEM_TYPE else None
+
+
+def list_workspace_grants(group_id, limit=GRANTS_LISTED):
+    """The group's newest grants in any state. The caller decides who may see each one."""
+    from config import cosmos_conversation_access_grants_container as container
+
+    scope_key = usage_scope_key(CONTENT_ACCESS_SCOPE_TYPE, group_id)
+    return list(container.query_items(
+        query=(
+            'SELECT * FROM c WHERE c.scope_key = @scope_key AND c.type = @type '
+            'ORDER BY c.granted_at DESC OFFSET 0 LIMIT @limit'
+        ),
+        parameters=[
+            {'name': '@scope_key', 'value': scope_key}, {'name': '@type', 'value': GRANT_ITEM_TYPE},
+            {'name': '@limit', 'value': limit},
+        ],
+        partition_key=scope_key,
+    ))
+
+
+def checked_access_terms(settings, justification, case_number, days):
+    """The reason, case number and length of a request or grant, or say what to correct."""
+    justification, case_number = _text(justification), _text(case_number)
+    if not justification:
+        raise PublicValueError('Enter a reason for the request.')
+    if len(justification) > JUSTIFICATION_MAX_LENGTH or len(case_number) > CASE_NUMBER_MAX_LENGTH:
+        raise PublicValueError('The reason or case number is too long.')
+    max_days = content_access_max_days(settings)
+    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= max_days:
+        raise PublicValueError(f'Access can last between 1 and {max_days} days.')
+    return justification, case_number, days
+
+
+def checked_coverage(group_id, coverage):
+    """What a request or grant covers, or say what to correct."""
+    scope_key = usage_scope_key(CONTENT_ACCESS_SCOPE_TYPE, group_id)
     coverage = coverage if isinstance(coverage, dict) else {}
     if coverage.get('mode') == COVERAGE_WORKSPACE:
         as_of = _parse_time(coverage.get('as_of'))
-        if as_of is None or as_of > _utc_now():
+        if as_of is None or as_of > utc_now():
             raise PublicValueError('The date the request covers is not valid.')
         return {'mode': COVERAGE_WORKSPACE, 'as_of': as_of.isoformat()}
     if coverage.get('mode') != COVERAGE_CONVERSATIONS or not isinstance(coverage.get('conversation_ids'), list):
@@ -379,12 +447,14 @@ def _checked_coverage(scope_key, coverage):
 
 def create_conversation_access_grant(
     group_id, *, approval_id, grantee, approved_by, coverage, justification, days, case_number='',
-    owner_notified=False,
+    owner_notified=False, subject_user_ids=(),
 ):
     """Create the grant an approved request stands for, once, and return it.
 
     The caller has decided that ``approved_by`` may approve. This still refuses a grant with one
     person behind it, one with no approval, and one for somebody who does not run the group.
+    ``subject_user_ids`` are the people whose conversations it covers, kept so that the grant can be
+    hidden from them.
     """
     from azure.cosmos.exceptions import CosmosResourceExistsError
     from config import cosmos_conversation_access_grants_container as container
@@ -393,33 +463,25 @@ def create_conversation_access_grant(
     if not content_access_enabled(settings):
         raise PublicValueError('Approved access to conversations is not turned on.')
     approval_id, grantee, approved_by = _text(approval_id), _person(grantee), _person(approved_by)
-    justification, case_number = _text(justification), _text(case_number)
     if not approval_id or not grantee['user_id'] or not approved_by['user_id']:
         raise PublicValueError('Access needs an approved request.')
     if grantee['user_id'].lower() == approved_by['user_id'].lower():
         raise PublicValueError('Someone else has to approve this request.')
-    if not justification:
-        raise PublicValueError('Enter a reason for the request.')
-    if len(justification) > JUSTIFICATION_MAX_LENGTH or len(case_number) > CASE_NUMBER_MAX_LENGTH:
-        raise PublicValueError('The reason or case number is too long.')
-    max_days = content_access_max_days(settings)
-    if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= max_days:
-        raise PublicValueError(f'Access can last between 1 and {max_days} days.')
+    justification, case_number, days = checked_access_terms(settings, justification, case_number, days)
     if get_user_role_in_group(find_group_by_id(group_id), grantee['user_id']) not in CONTENT_ACCESS_ROLES:
         raise PublicValueError('Only the group\'s Owner and Admins can be given access.')
 
     scope_key = usage_scope_key(CONTENT_ACCESS_SCOPE_TYPE, group_id)
-    now = _utc_now()
+    now = utc_now()
     grant = {
-        # One grant per approval: carrying the same approval out twice finds the first.
-        'id': f'approval:{approval_id}',
+        'id': grant_id_for_approval(approval_id),
         'type': GRANT_ITEM_TYPE,
         'schema_version': GRANT_SCHEMA_VERSION,
         'scope_key': scope_key,
         'scope_type': CONTENT_ACCESS_SCOPE_TYPE,
         'scope_id': group_id,
         'status': GRANT_STATUS_ACTIVE,
-        'coverage': _checked_coverage(scope_key, coverage),
+        'coverage': checked_coverage(group_id, coverage),
         'grantee': grantee,
         'approved_by': approved_by,
         'approval_id': approval_id,
@@ -428,6 +490,7 @@ def create_conversation_access_grant(
         'granted_at': now.isoformat(),
         'expires_at': (now + timedelta(days=days)).isoformat(),
         'owner_notified': owner_notified is True,
+        'subject_user_ids': sorted({_text(value) for value in subject_user_ids} - {''}),
     }
     try:
         container.create_item(body=grant)
@@ -446,7 +509,7 @@ def revoke_conversation_access_grant(group_id, grant_id, *, revoked_by, reason='
     if not revoked_by['user_id']:
         raise PublicValueError('Say who is ending the access.')
     grant = _update_active_grant(usage_scope_key(CONTENT_ACCESS_SCOPE_TYPE, group_id), grant_id, {
-        'status': GRANT_STATUS_REVOKED, 'revoked_at': _utc_now().isoformat(),
+        'status': GRANT_STATUS_REVOKED, 'revoked_at': utc_now().isoformat(),
         'revoked_by': revoked_by, 'revoke_reason': reason,
     })
     if grant:

@@ -119,7 +119,7 @@ def environment(monkeypatch):
             is_action_scope_access_allowed=action_governance,
         ),
         "functions_settings": module_stub(
-            "functions_settings", **settings_namespace,
+            "functions_settings", get_settings=lambda: settings, **settings_namespace,
             is_group_workspace_file_download_enabled=downloads_enabled,
             is_public_workspace_file_download_enabled=Mock(return_value=True),
         ),
@@ -445,7 +445,7 @@ def test_conversations_is_reported_only_while_the_list_is_on(environment, user_i
         assert (entry["reason"] is None) is manager
 
 
-def test_a_legal_workspace_is_named_to_every_member_and_shows_no_more_sections(environment):
+def test_a_legal_workspace_is_named_to_every_member_and_adds_only_its_case(environment):
     standard = read_as(environment, "reader").get_json()
     assert (standard["workspace"]["workspace_type"], standard["workspace"]["legal_since"]) == ("standard", None)
     sections = {user: read_as(environment, user).get_json()["sections"] for user in ("owner", "admin", "reader")}
@@ -455,8 +455,12 @@ def test_a_legal_workspace_is_named_to_every_member_and_shows_no_more_sections(e
     for user, before in sections.items():
         body = read_as(environment, user).get_json()
         assert (body["workspace"]["workspace_type"], body["workspace"]["legal_since"]) == ("legal", since)
-        # The type opens nothing: the conversation list still depends on its own setting.
-        assert body["sections"] == before and "conversations" not in body["sections"]
+        # The type opens the case details, which every member reads, and nothing else: the
+        # conversation list still depends on its own setting.
+        assert body["sections"].pop("case") == {
+            "enabled": True, "can_manage": user != "reader", "reason": None, "group": "manage",
+        }
+        assert body["sections"] == before and "conversations" not in before and "case" not in before
 
 
 def test_members_section_needs_no_capability_setting(environment):

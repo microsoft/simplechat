@@ -44,9 +44,14 @@ TYPE_READERS = {
     "functions_group_directory_policy.py": "the hint that offers creating one",
     "functions_group_directory.py": "creates one on request and names the type to members",
     "functions_legal_hold.py": "refuses to release its hold",
+    "functions_case_details.py": "case details exist only for one; reads the group alone",
+    "functions_control_center_groups.py": "shows and filters the case fields to administrators",
+    "functions_workspace_agreement_policy.py": "always gives one an agreement; decides from the group alone",
+    "functions_workspace_agreement_settings.py": "keeps its agreement on and offers the standard text; reads the group alone",
+    "functions_workspace_context.py": "offers the case details and names the type on the workspace page",
     "functions_case_record_policy.py": "decides which groups keep a copy of the conversations that use them",
     "functions_case_records.py": "makes that copy, from when the group became legal, and shows it to nobody",
-    "functions_workspace_context.py": "names the type on the workspace page",
+    "functions_workspace_archive_state.py": "keeps the case status in step with the group's archive; reads the group alone",
     "route_backend_v2.py": "refuses the setting without the settings it needs",
 }
 

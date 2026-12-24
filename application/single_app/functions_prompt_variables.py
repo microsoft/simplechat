@@ -407,7 +407,7 @@ def _validate_document_context(context, document_id, user_id, settings):
         if not settings.get("enable_group_workspaces", False):
             raise PromptKnowledgeFillError(ACCESS_ERROR, 403)
         group_id = context.get("group_id")
-        assert_group_role(user_id, group_id, allowed_roles=GROUP_READ_ROLES)
+        assert_group_role(user_id, group_id, allowed_roles=GROUP_READ_ROLES, agreement="chat")
         if document.get("group_id") != group_id and not (
             sharing and f"{group_id},approved" in (document.get("shared_group_ids") or [])
         ):
@@ -618,7 +618,7 @@ def _build_scope(data, user_id, settings, policy):
     for group_id in groups:
         if not settings.get("enable_group_workspaces", False):
             raise PromptKnowledgeFillError(ACCESS_ERROR, 403)
-        assert_group_role(user_id, group_id, allowed_roles=GROUP_READ_ROLES)
+        assert_group_role(user_id, group_id, allowed_roles=GROUP_READ_ROLES, agreement="chat")
     for workspace_id in public:
         if not settings.get("enable_public_workspaces", False):
             raise PromptKnowledgeFillError(ACCESS_ERROR, 403)
@@ -629,7 +629,7 @@ def _build_scope(data, user_id, settings, policy):
             discovered_groups = _ids([group["id"] for group in get_user_groups(user_id)], "Group workspaces", MAX_SCOPE_IDS)
             for group_id in discovered_groups:
                 try:
-                    assert_group_role(user_id, group_id, allowed_roles=GROUP_READ_ROLES)
+                    assert_group_role(user_id, group_id, allowed_roles=GROUP_READ_ROLES, agreement="chat")
                 except (PermissionError, LookupError):
                     continue
                 groups.append(group_id)

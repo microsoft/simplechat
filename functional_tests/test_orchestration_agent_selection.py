@@ -1,7 +1,7 @@
 # test_orchestration_agent_selection.py
 """
 Functional test for orchestration agent selection.
-Version: 0.261.544
+Version: 1.0.413
 Implemented in: 0.261.087
 
 An agent's configuration is not all equally safe to show a planner. Its naming fields are
@@ -23,6 +23,7 @@ from unittest.mock import Mock, patch
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT, stubbed_app_imports  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.orchestration_research import _definitions  # noqa: E402
@@ -249,7 +250,7 @@ def test_route_resolves_the_catalog_once_per_plan():
     """Planning, execution, and retry each reauthorize once, never per step."""
     print("Testing catalog resolution placement...")
     try:
-        tree = _tree(ROUTE)
+        tree = ast.parse(attempt_source())
 
         calls = [
             node for node in ast.walk(tree)
@@ -266,8 +267,9 @@ def test_route_resolves_the_catalog_once_per_plan():
             while not isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 owner = parents[owner]
             resolutions[owner.name] = resolutions.get(owner.name, 0) + 1
-        # bec830218 moved execution into _run_saved_plan, which orchestration_run calls.
-        expected = {'generate': 1, '_run_saved_plan': 1, '_validate_retry_context': 1}
+        # bec830218 moved execution into _run_saved_plan, which orchestration_run calls; its
+        # admission is _admit_attempt from 1.0.413.
+        expected = {'generate': 1, '_admit_attempt': 1, '_validate_retry_context': 1}
         if resolutions != expected:
             raise AssertionError(
                 f"expected one catalog resolution at each planning, execution and retry "

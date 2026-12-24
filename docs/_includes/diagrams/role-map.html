@@ -1,0 +1,14 @@
+{%- comment -%}
+diagrams/role-map.html: security groups assigned to app roles, and what each
+role allows. Styled by .dgm-rolemap in assets/css/main.scss.
+{%- endcomment -%}
+<figure class="dgm dgm-rolemap" aria-labelledby="dgm-rolemap-caption">
+  <div class="dgm-rolemap-head" aria-hidden="true"><span>Security group</span><span>App role</span><span>What it allows</span></div>
+  <ul class="dgm-rolemap-rows">
+    <li><span class="dgm-rm-group"><i class="bi bi-people" aria-hidden="true"></i>SimpleChat users</span><span class="dgm-rm-role"><span class="visually-hidden">has the app role</span><code>User</code></span><span class="dgm-rm-grant"><span class="visually-hidden">which allows:</span>Use SimpleChat</span></li>
+    <li><span class="dgm-rm-group"><i class="bi bi-people" aria-hidden="true"></i>SimpleChat admins</span><span class="dgm-rm-role"><span class="visually-hidden">has the app role</span><code>Admin</code></span><span class="dgm-rm-grant"><span class="visually-hidden">which allows:</span>Admin Settings</span></li>
+    <li><span class="dgm-rm-group"><i class="bi bi-people" aria-hidden="true"></i>Research analysts</span><span class="dgm-rm-role"><span class="visually-hidden">has the app role</span><code>DeepResearchUser</code></span><span class="dgm-rm-grant"><span class="visually-hidden">which allows:</span>Deep Research, once admins require the role</span></li>
+    <li><span class="dgm-rm-group"><i class="bi bi-people" aria-hidden="true"></i>Workspace owners</span><span class="dgm-rm-role"><span class="visually-hidden">has the app role</span><code>CreateGroups</code></span><span class="dgm-rm-grant"><span class="visually-hidden">which allows:</span>Create group workspaces, once admins require the role</span></li>
+  </ul>
+  <figcaption id="dgm-rolemap-caption">Assign app roles to security groups on the enterprise application, so access follows group membership. The group names are examples.</figcaption>
+</figure>

@@ -321,7 +321,7 @@ def pipeline(monkeypatch):
         "hold_data_management_search_write_slot": search_write_slot,
         "hold_group_document_projection": hold_group_document_projection,
         "GroupDocumentProjectionConflict": GroupDocumentProjectionConflict,
-        "nullcontext": nullcontext,
+        "nullcontext": nullcontext, "system_work": lambda: lambda function: function,
         "_build_archived_scope_value": helpers._build_archived_scope_value,
         "prepare_embedding_search_documents": embedding_compatibility.prepare_embedding_search_documents,
         "cosmos_data_management_jobs_container": None,

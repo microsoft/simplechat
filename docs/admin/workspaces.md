@@ -7,9 +7,6 @@ audience: admin
 admin_tab: workspaces
 ---
 
-
-# Workspaces settings
-
 ## What this group controls
 
 Workspaces decides which of the three workspace types exist in your deployment, who is
@@ -29,8 +26,6 @@ decide whether a file can leave that audience, which is the point at which a doc
 management decision becomes a data movement decision.
 
 {% include media.html src="admin-settings/workspaces.png" alt="Screenshot of the Workspaces group in Admin Settings." title="Workspaces settings" %}
-
-{% include media.html type="video" title="Workspaces settings walkthrough" poster="video-posters/admin-workspaces.png" capture="Recording planned. Walk through each tab in the Workspaces group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -87,6 +82,7 @@ about a setting still resolves to the same words.
 | Enable Group Workspaces | Lets users form groups that share a document library, prompts and agents. Gates everything else in the section. | On | `enable_group_workspaces`; capability toggle |
 | Allow Users to Create Groups | Off freezes the group list without disabling existing groups, and overrides the role requirement below. | On | `enable_group_creation`; the classic page renders this inverted, as "Disable Group Creation" |
 | Require CreateGroups App Role | Narrows group creation to holders of the `CreateGroups` role. | Off | `require_member_of_create_group` |
+| Workspace agreements | Lets a group's Owner write an agreement that members accept before they use the group. Off stops asking and keeps the texts and acceptances. Legal workspaces always have one. | Off | `enable_group_workspace_agreements` |
 | Require Owner to Manage Group Agents, Actions and Workflows | Restricts changing a group's agents, actions and workflows to the Owner; Admins keep read access. | Off | `require_owner_for_group_agent_management` |
 | Enable Public Workspaces | Adds a workspace type signed-in app users can read without being a member. | Off | `enable_public_workspaces`; capability toggle |
 | End-user display name | Renames the type for end users only, up to 32 characters. Admin settings keep saying Public Workspace. | Empty | `public_workspace_display_name` |
@@ -111,8 +107,6 @@ downloads were never enabled.
 Lets a user hand a workspace file to another user or workspace from inside the application,
 rather than downloading it and sending it on. It is a separate decision from downloads: you
 can allow movement within SimpleChat while still refusing to hand out the original file.
-
-{% include media.html id="slide-file-sharing" %}
 
 The recipient's access does not transfer ownership of the original. Removing
 a shared reference, deleting the source, approving access, and allowing a

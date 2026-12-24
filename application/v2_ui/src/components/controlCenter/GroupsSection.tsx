@@ -4,6 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/apiClient';
+import { CASE_STATUS_LABELS, caseDayText } from '../../lib/caseDetails';
+import { clsx } from 'clsx';
+import { Scale } from 'lucide-react';
 import { toast } from '../../stores/toastStore';
 import { GlassButton } from '../ui/primitives';
 import { DataTable, ExportButton, FilterBar, ReasonConfirmDialog, StatusBadge, useCrossPageSelection, useUrlQueryParams, type DataColumn } from './ControlCenterPrimitives';
@@ -13,11 +16,15 @@ import { useReloadOnDataRefresh } from './refreshContext';
 
 interface GroupsResponse {
     groups: GroupRow[];
+    /** Every legal workspace, before filtering. */
+    cases?: { total: number; types: string[] };
     pagination: { total_items: number; page: number };
     metrics_freshness: { calculated_at: string; ttl_seconds: number };
 }
 
-const FILTER_KEYS = ['search', 'status', 'owner', 'members_min', 'members_max', 'has_documents', 'created_from', 'created_to', 'activity_from', 'activity_to'];
+const FILTER_KEYS = ['search', 'status', 'owner', 'members_min', 'members_max', 'has_documents', 'created_from', 'created_to', 'activity_from', 'activity_to',
+    'workspace_type', 'case_status', 'case_type', 'opened_from', 'opened_to'];
+const LIST_PARAMS = [...FILTER_KEYS, 'sort', 'direction', 'page'];
 const STATUSES = ['active', 'locked', 'upload_disabled', 'inactive'];
 
 function groupQuery(params: URLSearchParams) {
@@ -76,16 +83,36 @@ export function GroupsSection() {
         setParam('page', null);
         setParam(key, value === 'all' || !value ? null : value);
     };
-    const columns: DataColumn<GroupRow>[] = [
-        { id: 'name', label: 'Group', sortable: true, render: (row) =>
+    const legal = params.get('workspace_type') === 'legal';
+    // Each list has its own filters and columns, so nothing hidden is carried from one to the other.
+    const showList = (next: boolean) => {
+        if (next === legal) return;
+        LIST_PARAMS.forEach((key) => setParam(key, null));
+        if (next) setParam('workspace_type', 'legal');
+    };
+    const hasLegal = legal || (response?.cases?.total ?? 0) > 0;
+    const caseTypes = [...new Set([...(response?.cases?.types ?? []), params.get('case_type') ?? ''])].filter(Boolean);
+    const nameColumn: DataColumn<GroupRow> = { id: 'name', label: 'Group', sortable: true, render: (row) =>
             <button type="button" className="text-left font-medium text-text-1 hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-                aria-label={`Open details for ${row.name || row.id}`} onClick={() => setParam('id', row.id)}>{row.name || 'Unnamed group'}</button> },
+                aria-label={`Open details for ${row.name || row.id}`} onClick={() => setParam('id', row.id)}>{row.name || 'Unnamed group'}</button> };
+    const ownerColumn: DataColumn<GroupRow> = { id: 'owner', label: 'Owner', sortable: true, render: (row) => row.owner.id
+        ? <Link className="text-accent underline" to={`/control-center/users?user_id=${encodeURIComponent(row.owner.id)}`}>{row.owner.display_name || row.owner.email || row.owner.id}</Link>
+        : 'No owner recorded' };
+    const documentsColumn: DataColumn<GroupRow> = { id: 'documents', label: 'Documents', sortable: true, render: (row) => row.documents?.toLocaleString() ?? 'Not recorded' };
+    const columns: DataColumn<GroupRow>[] = legal ? [
+        nameColumn,
+        { id: 'case_number', label: 'Case number', sortable: true, render: (row) => row.case?.case_number || 'Not set' },
+        { id: 'case_status', label: 'Case status', render: (row) => CASE_STATUS_LABELS[row.case?.status ?? ''] ?? '' },
+        { id: 'case_type', label: 'Type', render: (row) => row.case?.case_type || 'Not set' },
+        { id: 'lead_investigator', label: 'Lead', render: (row) => row.case?.lead_investigator || 'Not set' },
+        { id: 'opened_on', label: 'Opened', sortable: true, render: (row) => caseDayText(row.case?.opened_on ?? null) || 'Not set' },
+        ownerColumn, documentsColumn,
+    ] : [
+        nameColumn,
         { id: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-        { id: 'owner', label: 'Owner', sortable: true, render: (row) => row.owner.id
-            ? <Link className="text-accent underline" to={`/control-center/users?user_id=${encodeURIComponent(row.owner.id)}`}>{row.owner.display_name || row.owner.email || row.owner.id}</Link>
-            : 'No owner recorded' },
+        ownerColumn,
         { id: 'members', label: 'Members', sortable: true, render: (row) => row.members.toLocaleString() },
-        { id: 'documents', label: 'Documents', sortable: true, render: (row) => row.documents?.toLocaleString() ?? 'Not recorded' },
+        documentsColumn,
         { id: 'tokens', label: 'Tokens', sortable: true, render: (row) => row.tokens?.toLocaleString() ?? 'Not recorded' },
         { id: 'last_activity', label: 'Last activity', sortable: true, render: (row) => entityDate(row.last_activity) },
     ];
@@ -130,6 +157,36 @@ export function GroupsSection() {
                 <ExportButton entity="groups" filename="control-center-groups.csv" serverQuery={exportQuery.toString()} />
             </div>
         </div>
+        {hasLegal ? (
+            <div role="group" aria-label="Which groups to list" className="flex gap-1 border-b border-edge">
+                {[false, true].map((item) => (
+                    <button key={String(item)} type="button" aria-pressed={item === legal} onClick={() => showList(item)}
+                        className={clsx('-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-accent',
+                            item === legal ? 'border-accent font-medium text-accent' : 'border-transparent text-text-2 hover:text-text-1')}>
+                        {item ? <Scale size={14} aria-hidden="true" /> : null}{item ? 'Legal workspaces' : 'All groups'}
+                    </button>
+                ))}
+            </div>
+        ) : null}
+        {legal ? (
+            <FilterBar search={params.get('search') ?? ''} onSearch={(value) => updateFilter('search', value)}>
+                <label className="grid gap-1 text-xs text-text-3">Case status
+                    <select className={GROUP_INPUT} value={params.get('case_status') ?? 'all'} onChange={(event) => updateFilter('case_status', event.target.value)}>
+                        <option value="all">Any status</option>
+                        {Object.entries(CASE_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    </select>
+                </label>
+                <label className="grid gap-1 text-xs text-text-3">Case type
+                    <select className={GROUP_INPUT} value={params.get('case_type') ?? ''} onChange={(event) => updateFilter('case_type', event.target.value)}>
+                        <option value="">Any type</option>
+                        {caseTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+                    </select>
+                </label>
+                {[['opened_from', 'Opened from'], ['opened_to', 'Opened through']].map(([key, label]) => <label key={key} className="grid gap-1 text-xs text-text-3">{label}
+                    <input type="date" className={GROUP_INPUT} value={params.get(key) ?? ''} onChange={(event) => updateFilter(key, event.target.value)} />
+                </label>)}
+            </FilterBar>
+        ) : <>
         <FilterBar search={params.get('search') ?? ''} onSearch={(value) => updateFilter('search', value)}>
             <label className="grid gap-1 text-xs text-text-3">Status
                 <select className={GROUP_INPUT} aria-label="Filter by group status" value={params.get('status') ?? 'all'} onChange={(event) => updateFilter('status', event.target.value)}>
@@ -159,6 +216,7 @@ export function GroupsSection() {
                 </label>)}
             </div>
         </details>
+        </>}
         {count ? <div role="region" aria-label="Bulk group actions" className="flex flex-wrap items-center gap-3 rounded-xl border border-edge bg-surface-2 p-3">
             <span className="mr-auto text-sm text-text-1">{selection.allMatchingSelected ? `All ${count} matching groups selected` : `${count} selected`} (limit 500)</span>
             <label className="text-xs text-text-3">Bulk status

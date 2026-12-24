@@ -2,13 +2,13 @@
 # test_conversation_access_routes.py
 """
 Functional test for the routes that read a conversation through approved access.
-Version: 1.0.375
+Version: 1.0.440
 Implemented in: 1.0.375
 
 This test ensures that the routes only read, that each read is recorded before it is returned and
 refused when it can't be, that Control Center shows the record, that a storage error is not shown,
-and that nothing else in the application uses a grant: the functions that let someone use a
-conversation must not learn about them.
+that a reader has to have accepted the group's current agreement, and that nothing else in the
+application uses a grant: the functions that let someone use a conversation must not learn about them.
 """
 
 import ast
@@ -33,6 +33,7 @@ GRANTS_CONTAINER = "cosmos_conversation_access_grants_container"
 ALLOWED_IMPORTERS = {
     "functions_conversation_access": {
         "functions_conversation_access_view.py", "route_backend_conversation_access.py",
+        "functions_conversation_access_requests.py", "route_backend_conversation_access_requests.py",
     },
     "functions_conversation_access_view": {"route_backend_conversation_access.py"},
 }
@@ -97,6 +98,65 @@ def test_a_refused_read_says_why_and_leaves_no_view_record(world, user, path, ex
     response = world.client.get(path)
     assert response.status_code == expected and set(response.get_json()) == {"error", "code"}
     assert "conversation_content_viewed" not in world.activities()
+
+
+def refused_for_agreement(world, status=403, code="workspace_agreement_required"):
+    response = world.client.get(READ)
+    assert response.status_code == status and response.headers["Cache-Control"] == "no-store"
+    body = response.get_json()
+    assert set(body) == {"error", "error_code", "group_id"}
+    assert (body["error_code"], body["group_id"]) == (code, "gx")
+    assert "secret" not in repr(body) and "conversation_content_viewed" not in world.activities()
+
+
+def test_a_read_waits_for_the_current_agreement(world):
+    world.set_agreement()
+    refused_for_agreement(world)
+    # Knowing about the access, unlike reading, does not wait for it.
+    assert world.client.get(f"{BASE}/grants").status_code == 200
+    world.accept("olga")
+    refused_for_agreement(world)
+    world.accept("adam")
+    assert world.client.get(READ).status_code == 200
+    # The text changes while access is running: the next read is refused, and the grant still stands.
+    world.activity.items.clear()
+    world.set_agreement(version=2)
+    refused_for_agreement(world)
+    assert world.grants.items["g1"]["status"] == "active"
+    world.accept("adam")
+    assert world.client.get(READ).status_code == 200
+
+
+def test_a_read_is_refused_when_the_agreement_cannot_be_checked(world):
+    world.set_agreement()
+    world.accept("adam")
+    # As on a server that has not seen the acceptance yet.
+    sys.modules["functions_workspace_agreement"]._accepted.clear()
+    world.agreements.error = RuntimeError("AccountKey=secret")
+    refused_for_agreement(world, 503, "workspace_agreement_unavailable")
+    world.agreements.error = None
+    assert world.client.get(READ).status_code == 200
+
+
+def test_a_legal_workspace_asks_whatever_the_setting_says(world):
+    world.groups["gx"].update(workspace_type="legal", lifecycle={"legal": {"since": "2026-09-01T00:00:00+00:00"}})
+    refused_for_agreement(world)
+    world.accept("adam")
+    assert world.client.get(READ).status_code == 200
+
+
+@pytest.mark.parametrize("agreement, setting", [({"enabled": False}, True), ({}, False), ({"ask_on": ["chat"]}, True)])
+def test_a_group_that_does_not_ask_reads_nothing_more(world, agreement, setting):
+    world.set_agreement(**agreement)
+    world.settings["enable_group_workspace_agreements"] = setting
+    world.agreements.error = RuntimeError("not read")
+    assert world.client.get(READ).status_code == 200
+
+
+def test_someone_who_may_not_read_is_not_told_about_the_agreement(world):
+    world.set_agreement()
+    world.user = "uma"
+    assert set(world.client.get(READ).get_json()) == {"error", "code"}
 
 
 def test_a_storage_error_is_not_shown(world):

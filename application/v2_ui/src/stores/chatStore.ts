@@ -3930,6 +3930,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
         if (options.promptInfo) {
             requestBody.prompt_info = options.promptInfo;
         }
+        // The groups the person picked, so the server refuses one whose agreement isn't accepted instead of leaving it out.
+        if (contextWorkspaces.groupIds.length > 0) {
+            requestBody.selected_group_ids = contextWorkspaces.groupIds;
+        }
         // Only when both kinds are present. With one kind the mode has no effect, and an
         // unnecessary field in the request is one more thing to account for later.
         if (filterMode && !requestBody.document_source_selection) {

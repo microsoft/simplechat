@@ -198,7 +198,7 @@ class ScreeningAccessFixture(unittest.TestCase):
             },
         }
 
-    def assert_group_role(self, user_id, group_id, allowed_roles):
+    def assert_group_role(self, user_id, group_id, allowed_roles, agreement=None):
         if (user_id, group_id) not in self.memberships:
             raise PermissionError("Membership revoked.")
         self.assertIn("Owner", allowed_roles)

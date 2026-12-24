@@ -29,6 +29,11 @@ APP_DIR = Path(__file__).resolve().parents[1] / "application" / "single_app"
 NEW_ROUTE_FILE = "route_backend_group_settings.py"
 ALL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 EXPECTED_NEW_ROUTES = {
+    ("GET", "/api/groups/<group_id>/agreement", "api_group_agreement_read"),
+    ("PATCH", "/api/groups/<group_id>/agreement", "api_group_agreement_update"),
+    ("POST", "/api/groups/<group_id>/agreement/accept", "api_group_agreement_accept"),
+    ("GET", "/api/groups/<group_id>/case-details", "api_group_case_details_read"),
+    ("PATCH", "/api/groups/<group_id>/case-details", "api_group_case_details_update"),
     ("GET", "/api/groups/<group_id>/settings", "api_group_settings_read"),
     ("PATCH", "/api/groups/<group_id>/settings/profile", "api_group_settings_profile_update"),
     ("PUT", "/api/groups/<group_id>/settings/logo", "api_group_settings_logo_replace"),

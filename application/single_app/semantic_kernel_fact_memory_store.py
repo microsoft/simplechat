@@ -203,7 +203,7 @@ class FactMemoryStore:
 
     def delete_fact(self, scope_id, fact_id):
         # The scope is a user or a group. Only a group can be on hold.
-        assert_group_data_deletable(scope_id)
+        assert_group_data_deletable(scope_id, fact_id)
         assert_group_editable(scope_id)
         partition_key = self.get_partition_key(scope_id)
         try:

@@ -1,27 +1,9 @@
 ---
 layout: showcase-page
-title: "External Applications Overview"
+title: "External applications"
 section: "Reference"
 permalink: /reference/external-applications/
-menubar: docs_menu
-accent: emerald
-eyebrow: "Supporting Utilities"
-description: "Simple Chat ships with helper applications for teams that need to load content in bulk or seed administrative configuration outside the main UI."
-hero_icons:
-  - bi-box-arrow-up-right
-  - bi-upload
-  - bi-database-gear
-hero_pills:
-  - Bulk content onboarding
-  - Configuration seeding
-  - Useful for environment setup and migration
-hero_links:
-  - label: Manual setup guide
-    url: /setup_instructions_manual/
-    style: primary
-  - label: Admin configuration
-    url: /admin_configuration/
-    style: secondary
+description: "SimpleChat ships with helper applications for teams that need to load content in bulk or seed administrative configuration outside the main UI."
 redirect_from:
   - /external_apps_overview/
 ---
