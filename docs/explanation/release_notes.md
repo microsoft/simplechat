@@ -2,6 +2,16 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.481)**
+
+#### User Interface Enhancements
+
+*   **Clearer Text On The Workspace Screens**
+    *   The screens for legal hold, archiving, workspace agreements, legal workspaces, conversation access, case details and the **Conversations** list now explain things in plain, ordinary sentences. Their dialogs, notices, notifications and admin settings are reworded too.
+    *   Some buttons have new names. **Read and accept the gaps** is now **Review missing items** in an archive, **Check the changes** is now **Review changes** in a workspace agreement, and **Read all history again** is now **Check all history again** in the admin settings.
+    *   Only the text changed. Rules, permissions and settings work as before, and nobody has to accept a workspace agreement again.
+    *   (Ref: `GroupArchivePanel.tsx`, `LegalHoldPanel.tsx`, `WorkspaceAgreement.tsx`, `LegalWorkspace.tsx`, `ConversationAccessPanel.tsx`, `GrantedConversationViewer.tsx`, `conversationUsage.ts`, `admin_settings_fields.py`)
+
 ### **(v1.0.479)**
 
 #### New Features

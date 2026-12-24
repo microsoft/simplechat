@@ -209,7 +209,7 @@ def test_the_workspace_page_says_who_can_read(page, reads):
     ui = CaseFixture(page, reads=reads)
     ui.open("/groups/group-a")
     page.get_by_role("button", name="What this means").click()
-    rules = page.get_by_text("This is a legal workspace, and it is on legal hold.")
+    rules = page.get_by_text("This is a legal workspace, so it is always on legal hold.")
     expect(rules).to_contain_text("The Owner and Admins can read conversations that started after" if reads else "Your conversations are as private as they are in any other group.")
     approval = page.get_by_text("for a limited time if someone else approves")
     expect(approval).to_have_count(0 if reads else 1)

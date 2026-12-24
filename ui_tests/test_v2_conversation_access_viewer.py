@@ -177,7 +177,7 @@ def test_an_approved_conversation_can_be_read_and_nothing_else(access_ui, theme,
 
     # Beside the messages, or above them where there is no room, with the facts opened on request.
     access = viewer.get_by_role("complementary", name="Your access")
-    expect(access.get_by_text("You can't change, export or join it")).to_be_visible()
+    expect(access.get_by_text("This view is read-only")).to_be_visible()
     details = access.get_by_role("button", name="Show details")
     if width < 1024:
         expect(access.get_by_text("Invoice 4471 was paid twice")).to_be_hidden()
