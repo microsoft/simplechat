@@ -137,7 +137,8 @@ def test_values_that_cannot_be_drawn_leave_no_preview(tmp_path, monkeypatch):
 def test_a_large_raster_is_drawn_small(tmp_path):
     path = raster_files.write_geotiff(tmp_path / "wide.tif", width=5000, height=1000, dtype="int16")
     preview = geotiff.render_preview(path)
-    assert Image.open(io.BytesIO(preview.png)).size == (1280, 256)
+    picture = Image.open(io.BytesIO(preview.png))
+    assert picture.size == (1280, 256)
 
 
 def test_preview_memory_does_not_follow_the_file(tmp_path):
@@ -269,7 +270,8 @@ def test_a_preview_that_fails_does_not_fail_the_upload(ingest, raster, trouble):
     ingest.settings["enable_multimodal_vision"] = True
     ingest.fail = trouble == "storage"
     ingest.analysis = RuntimeError("model is down") if trouble == "analysis" else {"error": "no"}
-    assert ingest.run(raster)[0] == 1
+    result = ingest.run(raster)
+    assert result[0] == 1
     assert len(ingest.chunks) == 1 and "vision_analysis" not in ingest.record
     assert ("raster_has_preview" in ingest.record) is (trouble != "storage")
 
