@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 from azure.cosmos import exceptions
+from azure.cosmos._cosmos_responses import CosmosDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 
@@ -36,6 +37,7 @@ from functions_workflow_definitions import (
     normalize_workflow_definition,
     workflow_definition_for_editor,
 )
+from functions_workspace_monitoring_policy import MANAGED_WORKFLOW_MESSAGE, is_monitor_workflow
 
 
 APP_ROOT = Path(__file__).resolve().parents[1] / "application" / "single_app"
@@ -49,7 +51,7 @@ class WorkflowContainer:
 
     def read_item(self, *, item, partition_key):
         try:
-            return copy.deepcopy(self.items[(partition_key, item)])
+            return CosmosDict(copy.deepcopy(self.items[(partition_key, item)]), response_headers={})
         except KeyError:
             raise exceptions.CosmosResourceNotFoundError(status_code=404) from None
 
@@ -59,7 +61,7 @@ class WorkflowContainer:
             raise exceptions.CosmosResourceExistsError(status_code=409)
         self.items[key] = {**copy.deepcopy(body), "_etag": "1"}
         self.writes += 1
-        return copy.deepcopy(self.items[key])
+        return CosmosDict(copy.deepcopy(self.items[key]), response_headers={})
 
     def replace_item(self, *, item, body, etag, match_condition):
         key = (body[self.scope_field], item)
@@ -67,7 +69,7 @@ class WorkflowContainer:
             raise exceptions.CosmosHttpResponseError(status_code=412)
         self.items[key] = {**copy.deepcopy(body), "_etag": str(int(etag) + 1)}
         self.writes += 1
-        return copy.deepcopy(self.items[key])
+        return CosmosDict(copy.deepcopy(self.items[key]), response_headers={})
 
     def query_items(self, *, parameters, partition_key, **kwargs):
         return iter(copy.deepcopy([
@@ -111,6 +113,8 @@ def load_group_store():
         "save_workflow_definition_record": save_workflow_definition_record,
         "refuse_save_of_deleted_workflow": refuse_save_of_deleted_workflow,
         "WorkflowPublicValidationError": WorkflowPublicValidationError,
+        "WorkflowDefinitionConflict": WorkflowDefinitionConflict,
+        "MANAGED_WORKFLOW_MESSAGE": MANAGED_WORKFLOW_MESSAGE, "is_monitor_workflow": is_monitor_workflow,
         "WorkflowSourceUnavailableError": WorkflowSourceUnavailableError,
         "update_workflow_runtime_record": update_workflow_runtime_record,
         "authorize_workflow_reference": lambda workflow, reference, **kwargs: reference_reads.append(
@@ -122,6 +126,7 @@ def load_group_store():
         "normalize_workflow_max_tasks", "_normalize_workflow_error_handling",
         "_apply_group_document_action_scope", "build_group_workflow_document", "save_group_workflow",
         "get_group_workflow", "get_group_workflows", "update_group_workflow_runtime_fields",
+        "_refuse_managed_workflow_id",
     }
     nodes = []
     for file_name in ("functions_personal_workflows.py", "functions_group_workflows.py"):

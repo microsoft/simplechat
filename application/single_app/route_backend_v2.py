@@ -193,6 +193,7 @@ from functions_case_record_policy import case_record_setting_errors, keeps_case_
 from functions_legal_hold import legal_hold_setting_errors
 from functions_legal_workspace_policy import legal_workspace_setting_errors
 from functions_workspace_archive_approval import workspace_archive_setting_errors
+from functions_workspace_monitoring_policy import workspace_monitoring_setting_errors
 from functions_m365_connections import ensure_m365_workflow_encryption_key
 from functions_safety_remediation import count_pending_safety_warnings
 from functions_source_review import (
@@ -2714,6 +2715,7 @@ def register_route_backend_v2_admin(bp):
                 **legal_workspace_setting_errors(normalized, current_settings),
                 **workspace_archive_setting_errors(normalized, current_settings),
                 **legal_hold_setting_errors(normalized, current_settings),
+                **workspace_monitoring_setting_errors(normalized, current_settings),
             })
             for key in ('allow_private_custom_model_endpoints', 'allow_insecure_custom_model_endpoints'):
                 if key in updates and not isinstance(updates[key], bool):

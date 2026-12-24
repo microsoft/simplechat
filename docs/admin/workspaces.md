@@ -85,6 +85,11 @@ about a setting still resolves to the same words.
 | Workspace agreements | Lets a group's Owner write an agreement that members accept before they use the group. Off stops asking and keeps the texts and acceptances. Legal workspaces always have one. | Off | `enable_group_workspace_agreements` |
 | Require Owner to Manage Group Agents, Actions and Workflows | Restricts changing a group's agents, actions and workflows to the Owner; Admins keep read access. | Off | `require_owner_for_group_agent_management` |
 | Follow-ups | Gives each group a list of what it is still waiting on or looking for. Every member can add one and write notes; nobody can delete one. New interface only. | Off | `enable_workspace_follow_ups`; capability toggle |
+| Workspace Monitoring | Lets a group's Owner schedule a run that compares new documents with the group's follow-ups and earlier documents, and saves findings for review. Uses the default model. Needs Follow-ups and group workflows. API only in this version. | Off | `enable_workspace_monitoring`; capability toggle |
+| Most Frequent Monitoring Schedule | The most often an Owner may have monitoring run: every day or once a week. | Every day | `workspace_monitoring_most_frequent` |
+| Monitoring Tokens per Run | A run stops before this many model tokens, and the next run goes on from there. | 1,000,000 | `workspace_monitoring_max_tokens_per_run` |
+| Monitoring Documents per Run | The most new documents one run reads, oldest first. | 25 | `workspace_monitoring_max_documents_per_run` |
+| Monitoring Minutes per Run | A run starts no new work after this long, and the next run goes on from there. | 30 | `workspace_monitoring_max_run_minutes` |
 | Enable Public Workspaces | Adds a workspace type signed-in app users can read without being a member. | Off | `enable_public_workspaces`; capability toggle |
 | End-user display name | Renames the type for end users only, up to 32 characters. Admin settings keep saying Public Workspace. | Empty | `public_workspace_display_name` |
 | Require CreatePublicWorkspaces App Role | Narrows public workspace creation to holders of the `CreatePublicWorkspaces` role. | Off | `require_member_of_create_public_workspace` |

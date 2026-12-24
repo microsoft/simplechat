@@ -4,6 +4,21 @@
 from functions_workflow_definitions import validate_workflow_publication_completion
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workspace_agreement_policy import WorkspaceAgreementRequired
+from functions_workspace_monitoring_policy import monitoring_enabled
+
+
+def authorize_monitor_start(workflow, actor_user_id, settings):
+    """A group's monitor starts only as the group's current Owner, and only while monitoring is on.
+
+    Every way to start a run comes through here, so a member can't run the monitor as themselves.
+    """
+    from functions_group import find_group_by_id
+
+    if not monitoring_enabled(settings):
+        raise PermissionError("Workspace monitoring is turned off.")
+    owner = (find_group_by_id(workflow["group_id"]) or {}).get("owner") or {}
+    if not actor_user_id or owner.get("id") != actor_user_id:
+        raise PermissionError("Only the group's Owner can run its monitoring.")
 
 
 def _authorize_execution(workflow, actor_user_id, settings):

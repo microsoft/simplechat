@@ -184,6 +184,7 @@ class ExtractionModelSettingsSaveTests(unittest.TestCase):
             "update_settings": update_settings,
             "legal_hold_setting_errors": lambda *_args: {},
             "workspace_archive_setting_errors": lambda *_args: {},
+            "workspace_monitoring_setting_errors": lambda *_args: {},
             "case_record_setting_errors": lambda *_args: {},
             "legal_workspace_setting_errors": lambda *_args: {},
             "normalize_admin_settings_updates": self.fields_module.normalize_admin_settings_updates,

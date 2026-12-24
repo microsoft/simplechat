@@ -2,6 +2,22 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.472)**
+
+#### New Features
+
+*   **Workspace Monitoring, Service And API**
+    *   A group's Owner can schedule a run that compares new documents with the group's open follow-ups and its earlier documents, and saves what it finds for a person to review. A run changes nothing else.
+    *   Every finding quotes the passages it rests on, and the application checks that each quote is in the document.
+    *   The Owner and Admins accept or dismiss findings. Accepting one notes it on the follow-up, which stays open. A dismissed finding doesn't come back for the same document.
+    *   A run acts as the group's current Owner. It reads each new document once, and with nothing new it asks no model.
+    *   Administrators set how often it may run and the most tokens, documents and minutes for each run. A run that reaches a limit goes on from there the next time.
+    *   If monitoring can't run, it says why, tells the Owner and Admins once, and goes on by itself when the reason is gone.
+    *   Legal hold covers findings, and an archive package has all of them. No run starts in a group that is being archived or is archived.
+    *   It is stored in a new Azure Cosmos DB container, `group_monitoring_records`, which the Bicep and Terraform deployments create and backups include.
+    *   Administrators turn it on with **Workspace Monitoring** in the workspace settings. It is off by default and needs Follow-ups and group workflows. This version is used through the API and has no screens yet.
+    *   (Ref: `functions_workspace_monitoring.py`, `functions_workspace_monitoring_run.py`, `functions_workspace_monitoring_findings.py`, `functions_workspace_monitoring_policy.py`, `route_backend_workspace_monitoring.py`, `functions_workflow_runner.py`, `WORKSPACE_MONITORING.md`)
+
 ### **(v1.0.470)**
 
 #### New Features

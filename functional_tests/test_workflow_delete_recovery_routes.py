@@ -69,6 +69,7 @@ def recovery_routes():
             "WorkflowResultIntegrityError": WorkflowResultIntegrityError,
             "WorkflowResultStorageUnavailableError": WorkflowResultStorageUnavailableError,
             "jsonify": jsonify,
+            "is_monitor_workflow": lambda workflow: False,
             "logging": logging,
             "log_event": events,
             "sanitize_log_message": lambda value: str(value).replace("\n", " ").replace("\r", " "),
