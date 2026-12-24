@@ -1,5 +1,5 @@
 // test_v2_conversation_usage_logic.mjs
-// Version: 1.0.356
+// Version: 1.0.479
 // Implemented in: 1.0.356
 // The Conversations list: the route each reader uses, what is said about history that was not
 // counted, which documents can be opened, and who each notice names.
@@ -25,6 +25,8 @@ assert.equal(
     conversationUsagePath(admin, { ...EMPTY_CONVERSATION_USAGE_FILTERS, state: 'deleted' }),
     '/api/v2/control-center/workspaces/group/g%201/conversation-usage/export.csv?state=deleted',
 );
+
+assert.match(conversationUsagePath(group, { ...EMPTY_CONVERSATION_USAGE_FILTERS, user_id: 'ana' }, 1), /\?user_id=ana&page=1/);
 
 // A past conversation's turns were not counted, so it never reads as zero.
 assert.equal(describeConversationTurns({ backfilled: true, turn_count: 0 }), 'Turns not counted');

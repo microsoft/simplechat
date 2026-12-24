@@ -2,7 +2,7 @@
 """
 Selected-group context authorization, safe projection, and activation contracts.
 
-Version: 0.261.448
+Version: 1.0.479
 Implemented in: 0.261.126
 Shared shell and native delegation integration: 0.261.127
 Members navigation section (M7B): 0.261.155
@@ -486,6 +486,20 @@ def test_a_legal_workspace_is_named_to_every_member_and_adds_only_its_case(envir
             "enabled": True, "can_manage": user != "reader", "reason": None, "group": "manage",
         }
         assert body["sections"] == before and "conversations" not in before and "case" not in before
+
+
+@pytest.mark.parametrize("user_id,manager", [("owner", True), ("admin", True), ("manager", False), ("reader", False)])
+def test_a_legal_workspace_whose_record_can_be_read_has_conversations(environment, user_id, manager):
+    """Its Owner and Admins need the list to open a conversation, so it doesn't wait for the list's setting."""
+    environment.settings.update(enable_legal_case_records=True, enable_legal_case_conversation_reading=True)
+    body = read_as(environment, user_id).get_json()
+    assert body["workspace"]["case_team_reads"] is False and "conversations" not in body["sections"]
+    environment.records["group-a"].update(
+        workspace_type="legal", lifecycle={"legal": {"since": "2026-12-22T18:00:00+00:00"}},
+    )
+    body = read_as(environment, user_id).get_json()
+    assert body["workspace"]["case_team_reads"] is True
+    assert body["sections"]["conversations"]["enabled"] is manager
 
 
 def test_members_section_needs_no_capability_setting(environment):

@@ -2,6 +2,27 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.479)**
+
+#### New Features
+
+*   **Read The Conversations Of A Legal Workspace**
+    *   With **Owner and Admins can read case conversations** on, the current Owner and Admins of a legal workspace can read its own copy of a conversation without asking for approval. Other members can't, and nobody gets this in a standard group.
+    *   A conversation opens only if it began after everyone who wrote in it had accepted an agreement that says the Owner and Admins can read. Earlier conversations stay closed.
+    *   Only turns that used nothing but the case, public workspaces and the web are shown. Once a conversation uses another source, that turn and every later one stay closed. The page says how many questions are hidden, and readers can request access if requests are turned on.
+    *   The page shows the workspace's copy, never the member's own conversation. Masked text stays masked. A conversation that a member removed from their list can still be read.
+    *   Every read is in the activity log, with the number of messages shown and questions hidden. If the read can't be recorded, nothing is shown.
+    *   The **Conversations** section shows the list and the open conversation side by side. Chat and the workspace tell members when the Owner and Admins can read.
+    *   Administrators turn it on in the workspace settings. It is off by default, needs **Keep case conversations with the legal workspace**, and is in the React interface only.
+    *   (Ref: `functions_case_reading.py`, `functions_case_reading_policy.py`, `functions_case_records.py`, `functions_conversation_access.py`, `route_backend_conversation_access.py`, `CaseConversations.tsx`, `ClosedTurns.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+#### Breaking Changes
+
+*   **Legal Workspace Agreements Must Be Accepted Again**
+    *   The agreement of every legal workspace now says that its Owner and Admins can read conversations that use it, whether or not reading is turned on. Every member must accept it again before opening the workspace or using it in chat.
+    *   Scheduled workflows, File Sync and monitoring of a legal workspace stop until the person they run as has accepted.
+    *   (Ref: `functions_workspace_agreement_policy.py`, `WORKSPACE_AGREEMENTS.md`)
+
 ### **(v1.0.473)**
 
 #### New Features

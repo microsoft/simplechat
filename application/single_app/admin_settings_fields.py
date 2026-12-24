@@ -7838,10 +7838,24 @@ ADMIN_SETTINGS_FIELDS = {
             "help": (
                 "A legal workspace keeps its own copy of the conversations that use its documents. "
                 "Members can then remove a conversation without files from their own list, and the "
-                "copy stays. Nobody can read more than before."
+                "copy stays. The copy alone lets nobody read more than before."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            "key": "enable_legal_case_conversation_reading",
+            "type": "switch",
+            "role": "capability",
+            "label": "Owner and Admins can read case conversations",
+            "help": (
+                "The Owner and Admins of a legal workspace can read its conversations without asking for "
+                "approval. This covers conversations that started after everyone in them accepted the "
+                "workspace agreement, up to the point where they use a private source from outside the "
+                "case. The activity log records each conversation they open."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_case_records", "equals": True},
         },
         {
             "key": "enable_workspace_archive",
@@ -10026,6 +10040,9 @@ V2_ONLY_FIELDS = {
     "case_types": "Added with case details, which the server-rendered pages do not have.",
     "case_custom_fields": "Added with case details, which the server-rendered pages do not have.",
     "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "enable_legal_case_conversation_reading": (
+        "Added with legal workspaces, which the server-rendered pages do not have."
+    ),
     "require_member_of_create_legal_workspace": (
         "Added with legal workspaces, which the server-rendered pages do not have."
     ),
