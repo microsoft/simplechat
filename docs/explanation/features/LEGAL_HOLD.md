@@ -74,6 +74,7 @@ A released hold moves to `lifecycle.hold_history` with the reason, who asked, wh
 An item that should not be in the group, such as a file uploaded by mistake, can be deleted while the hold stays. The same people ask and approve as for a release, and never the same person.
 
 - It covers a document the group owns, with all its versions, a prompt, or an agent memory. The approval is for that item only.
+- It is refused while the group is archived or being archived, both when someone asks and when an earlier request is approved.
 - Nothing is deleted, and the request is marked failed, when the document has a different set of versions than when it was requested, the prompt or memory was edited, the hold was released or replaced, or another group's hold also covers the document.
 - For a document that came from file sync, the remote file is ignored from then on, so it does not come back.
 - A `held_item_deleted` activity record keeps the item's name, type, ID and versions, both people, the reason and the case number. The approval request is kept too.
@@ -100,7 +101,9 @@ An item request takes `item_type` (`document`, `prompt` or `memory`), `item_id` 
 
 ### Configuration
 
-`enable_legal_hold`, off by default. It needs `enable_workspace_conversation_usage_index`. Neither can be turned off while a group is on hold. While legal hold is off, deletes do no extra reads.
+`enable_legal_hold`, off by default. It needs `enable_workspace_conversation_usage_index`. Neither can be turned off while a group is on hold. While legal hold and archiving are both off, deletes do no extra reads.
+
+Archiving a group places a hold on it when it is approved, if legal hold is on. The same checks also refuse to delete a group, its documents, prompts and agent memory, and the conversations that used its documents while its archive is unfinished, even with legal hold off. See [WORKSPACE_ARCHIVE_PACKAGE.md](WORKSPACE_ARCHIVE_PACKAGE.md).
 
 ### Files
 

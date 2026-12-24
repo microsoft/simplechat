@@ -195,6 +195,7 @@ def environment(monkeypatch):
         prompts_namespace = {
             "MatchConditions": MatchConditions,
             "assert_group_data_deletable": lambda group_id, _item_id=None: env.hold_check(group_id),
+            "assert_group_editable": lambda _group_id: None,
             "CosmosHttpResponseError": CosmosHttpResponseError,
             "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
             "PromptConflictError": PromptConflictError,

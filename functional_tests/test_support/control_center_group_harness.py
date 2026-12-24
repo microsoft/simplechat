@@ -29,6 +29,7 @@ provide fails with a ``NameError`` where it's used.
 import ast
 import copy
 import logging
+import sys
 import typing
 import uuid
 from contextlib import contextmanager
@@ -41,6 +42,9 @@ from flask import Blueprint, Flask, jsonify, request, session
 from test_file_sync_concurrent_write_safety import FakeContainer
 from test_support.agent_delegation import APP_ROOT, execute_functions
 from test_support.group_directory_harness import group_directory_environment
+
+sys.path.insert(0, str(APP_ROOT))
+from functions_workspace_archive_state import ARCHIVE_UNFINISHED_MESSAGE, archive_unfinished, follow_status_change  # noqa: E402
 
 
 SOURCE = "route_backend_control_center.py"
@@ -159,6 +163,9 @@ def control_center_group_environment():
             "log_event": env.log_event,
             "debug_print": lambda *args, **kwargs: None,
             "is_m365_approval": lambda approval: False,
+            # Pure functions over the group's own record.
+            "archive_unfinished": archive_unfinished, "follow_status_change": follow_status_change,
+            "ARCHIVE_UNFINISHED_MESSAGE": ARCHIVE_UNFINISHED_MESSAGE,
             "mark_approval_executed": approvals_namespace["mark_approval_executed"],
             "TYPE_TAKE_OWNERSHIP": approvals_namespace["TYPE_TAKE_OWNERSHIP"],
             "TYPE_TRANSFER_OWNERSHIP": approvals_namespace["TYPE_TRANSFER_OWNERSHIP"],

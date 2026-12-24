@@ -129,6 +129,7 @@ from functions_settings import get_settings, is_user_workflows_enabled_for_user
 from functions_saved_analysis import analysis_artifact_metadata, authorize_analysis_artifact
 from functions_temp_files import scratch_file_dir
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
+from functions_workspace_archive_state import ARCHIVE_UNFINISHED_MESSAGE, archive_unfinished
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
@@ -1833,6 +1834,8 @@ def make_group_inactive_for_current_user(
         old_status = str(fresh_group_doc.get("status") or "active").strip() or "active"
         if old_status == "inactive":
             raise _GroupAlreadyInactive(fresh_group_doc)
+        if archive_unfinished(fresh_group_doc):
+            raise PublicPermissionError(ARCHIVE_UNFINISHED_MESSAGE)
         changed_at = datetime.utcnow().isoformat()
         fresh_group_doc["status"] = "inactive"
         fresh_group_doc["modifiedDate"] = changed_at

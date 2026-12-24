@@ -8,11 +8,13 @@ import { ASSIGNABLE_MEMBER_ROLES, ASSIGNABLE_ROLE_OPTIONS, type AssignableMember
 import { conversationUsageRecorded } from '../../lib/conversationUsage';
 import { CASE_STATUS_LABELS } from '../../lib/caseDetails';
 import { legalHoldAvailable } from '../../lib/legalHold';
+import { workspaceArchiveAvailable } from '../../lib/workspaceArchive';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { toast } from '../../stores/toastStore';
 import { GlassButton } from '../ui/primitives';
 import { LegalHoldPanel } from '../workspace/LegalHoldPanel';
 import { ConversationUsageList } from '../workspace/ConversationUsageList';
+import { GroupArchivePanel } from '../workspace/GroupArchivePanel';
 import { AddMemberDialog } from '../membership/AddMemberDialog';
 import { ImportMembersDialog, type ImportRowOutcome } from '../membership/ImportMembersDialog';
 import { ApprovalSubmittedNotice, DetailDrawer, KpiCard, ReasonConfirmDialog, StatusBadge } from './ControlCenterPrimitives';
@@ -76,7 +78,7 @@ interface GroupDetail {
 
 type WorkspaceDetail = Omit<GroupDetail, 'group'> & { workspace: GroupRow };
 
-const TABS = ['overview', 'members', 'ownership', 'status', 'retention', 'activity', 'documents', 'conversations', 'legal hold'] as const;
+const TABS = ['overview', 'members', 'ownership', 'status', 'retention', 'activity', 'documents', 'conversations', 'legal hold', 'archive'] as const;
 const CASE_ROWS = [
     ['case_number', 'Case number'], ['case_title', 'Case title'], ['case_type', 'Case type'], ['status', 'Case status'],
     ['lead_investigator', 'Lead investigator'], ['opened_on', 'Opened'], ['closed_on', 'Closed'], ['disposition_date', 'Disposition date'],
@@ -106,6 +108,7 @@ export function GroupDetailDrawer({ id, onClose, onChanged, entity = 'group' }: 
     const roleOptions = ASSIGNABLE_ROLE_OPTIONS.filter((role) => memberRoles.includes(role.value));
     const listsConversations = useBootstrapStore((state) => conversationUsageRecorded(state.data?.features));
     const holdAvailable = useBootstrapStore((state) => legalHoldAvailable(state.data?.features)) && !isPublic;
+    const archiveAvailable = useBootstrapStore((state) => workspaceArchiveAvailable(state.data?.features)) && !isPublic;
     const [detail, setDetail] = useState<GroupDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -253,7 +256,8 @@ export function GroupDetailDrawer({ id, onClose, onChanged, entity = 'group' }: 
                     to={`/control-center/activity-logs?workspace_type=${entity}&workspace_id=${encodeURIComponent(id)}&${isPublic ? 'public_workspace_id' : 'group_id'}=${encodeURIComponent(id)}`}>
                     View in Activity Logs
                 </Link>
-                <EntityDetailTabs tabs={TABS.filter((name) => (name !== 'conversations' || listsConversations) && (name !== 'legal hold' || holdAvailable))} selected={tab} onSelect={setTab}>
+                <EntityDetailTabs tabs={TABS.filter((name) => (name !== 'conversations' || listsConversations)
+                    && (name !== 'legal hold' || holdAvailable) && (name !== 'archive' || archiveAvailable))} selected={tab} onSelect={setTab}>
                     {tab === 'overview' ? <>
                         <p className="break-words text-sm text-text-2">{detail.group.description || 'No description recorded.'}</p>
                         <dl className="space-y-2 text-sm text-text-2">
@@ -349,6 +353,7 @@ export function GroupDetailDrawer({ id, onClose, onChanged, entity = 'group' }: 
                     {tab === 'activity' ? <EntityActivity items={detail.activity} entityLabel={noun} /> : null}
                     {tab === 'conversations' ? <ConversationUsageList scopeType={entity} scopeId={id} controlCenter /> : null}
                     {tab === 'legal hold' && holdAvailable ? <LegalHoldPanel groupId={id} controlCenter /> : null}
+                    {tab === 'archive' && archiveAvailable ? <GroupArchivePanel groupId={id} controlCenter onChanged={changed} /> : null}
                     {tab === 'documents' ? <>
                         <p className="text-sm text-text-2">{detail.documents_summary.count.toLocaleString()} document metadata records in this {noun}.</p>
                         <dl className="space-y-2 text-sm text-text-2">

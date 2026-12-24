@@ -79,6 +79,7 @@ from functions_settings import (
 )
 from functions_workspace_agreement import needs_acceptance
 from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreementUnavailable, current_agreement
+from functions_workspace_archive_state import archived_at
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
 from functions_workspace_conversation_usage import workspace_conversation_list_enabled
 from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
@@ -353,6 +354,7 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         "agreement": _agreement_state(group, user_id, settings),
         "role": role,
         "status": status,
+        "archived_at": archived_at(group),
         "can_manage_workspace": role in ("Owner", "Admin"),
         "sections": sections,
         "native_delegation": {

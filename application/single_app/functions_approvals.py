@@ -53,6 +53,7 @@ from functions_safety_remediation import (
 # here that is missing, or when a name here has no user. Modules import what this
 # module imports (logging, os, log_event, config names) themselves.
 __all__ = [
+    "TYPE_ARCHIVE_WORKSPACE",
     "TYPE_BLOCK_USER",
     "TYPE_DELETE_DOCUMENTS",
     "TYPE_DELETE_GROUP",
@@ -93,6 +94,7 @@ TYPE_SUSPEND_USER = "suspend_user"
 TYPE_BLOCK_USER = "block_user"
 TYPE_CONTENT_SCREENING_REVIEW = "content_screening_review"
 TYPE_RELEASE_LEGAL_HOLD = "release_legal_hold"
+TYPE_ARCHIVE_WORKSPACE = "archive_workspace"
 TYPE_VIEW_WORKSPACE_CONVERSATIONS = "view_workspace_conversations"
 TYPE_DELETE_HELD_ITEM = "delete_held_item"
 
@@ -101,7 +103,7 @@ TYPE_DELETE_HELD_ITEM = "delete_held_item"
 # only if nobody decided first, and the request is kept after it expires.
 # For a request to read conversations, functions_conversation_access_review narrows who that is.
 GROUP_ADMIN_APPROVAL_TYPES = frozenset({
-    TYPE_RELEASE_LEGAL_HOLD, TYPE_DELETE_HELD_ITEM, TYPE_VIEW_WORKSPACE_CONVERSATIONS,
+    TYPE_RELEASE_LEGAL_HOLD, TYPE_ARCHIVE_WORKSPACE, TYPE_DELETE_HELD_ITEM, TYPE_VIEW_WORKSPACE_CONVERSATIONS,
 })
 GROUP_ADMIN_APPROVER_ROLES = ('Owner', 'Admin')
 
@@ -1680,6 +1682,7 @@ def _format_request_type(request_type: str) -> str:
         TYPE_BLOCK_USER: "Block User",
         TYPE_CONTENT_SCREENING_REVIEW: "Content Screening Review",
         TYPE_RELEASE_LEGAL_HOLD: "Release Legal Hold",
+        TYPE_ARCHIVE_WORKSPACE: "Archive Group",
         TYPE_VIEW_WORKSPACE_CONVERSATIONS: "Read Group Conversations",
         TYPE_DELETE_HELD_ITEM: "Delete an Item on Legal Hold",
     }

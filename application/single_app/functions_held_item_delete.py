@@ -9,9 +9,11 @@ Left out on purpose:
 
 - A document another group owns: that group decides.
 - A conversation: it belongs to the person who had it, so a group Admin must not be able to ask.
+- Anything in a group that is archived or being archived: its package has to match what is kept.
 
 The request names the item as it was when someone asked. When it is carried out, all of it is
-checked again: the same hold is active, the item is unchanged, and no other hold covers it.
+checked again: the same hold is active, the item is unchanged, no other hold covers it, and the
+group is not archived.
 """
 
 from functions_documents import (
@@ -21,6 +23,7 @@ from functions_file_sync import FILE_SYNC_SCOPE_GROUP, apply_synced_document_del
 from functions_group import find_group_by_id
 from functions_legal_hold import (
     ItemHeldError, LegalHoldConflictError, active_hold, approved_item_delete, assert_document_deletable,
+    assert_group_editable,
 )
 from functions_prompts import delete_prompt_doc, get_prompt_doc
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
@@ -92,6 +95,7 @@ def describe_held_item(group_id, item_type, item_id):
     group_id, item_type, item_id = _text(group_id), _text(item_type), _text(item_id)
     if not item_id:
         raise PublicValueError('Choose the item to delete.')
+    assert_group_editable(group_id)
     hold = active_hold(find_group_by_id(group_id))
     if not hold:
         raise LegalHoldConflictError('This group is not on legal hold, so no approval is needed.')

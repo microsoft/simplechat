@@ -2,13 +2,13 @@
 # test_legal_hold_delete_item.py
 """
 Functional test for deleting one item on legal hold with two people.
-Version: 1.0.413
+Version: 1.0.441
 Implemented in: 1.0.413
 
 This test ensures that a document with its versions, a prompt or an agent memory on legal hold is
 deleted only after a different person approves it, that the approval covers that item alone, that
-nothing is deleted when the item or the hold changed or a second hold applies, that a synced file
-does not come back, and that a record stays. The application modules and routes run offline in a new
+nothing is deleted when the item or the hold changed or a second hold applies, that a group that is
+archived or being archived refuses it, that a synced file does not come back, and that a record stays. The application modules and routes run offline in a new
 process with in-memory storage.
 """
 
@@ -222,6 +222,49 @@ with offline_app_imports(), ExitStack() as stack:
         held(lambda: hold.assert_document_deletable(group_docs.read_item("b1", "b1")), "An item that was not named")
         held(lambda: hold.assert_group_data_deletable("case"), "Everything at once")
     held(lambda: hold.assert_document_deletable(group_docs.read_item("b2", "b2")), "After the block")
+
+    # An archived group, or one being archived, refuses it at every step: when someone asks, when a
+    # request from before the archive is approved, and when the archive starts during the delete.
+    settings["enable_workspace_archive"] = True
+    group_docs.upsert_item({**group_docs.read_item("b1", "b1"), "shared_group_ids": []})
+    items = (("document", "b1"), ("prompt", "p2"), ("memory", "f2"))
+    left = (names(group_docs), names(prompt_rows), names(facts))
+    def set_archive(state):
+        current = group()
+        current["lifecycle"].pop("archive", None)
+        if state:
+            current["lifecycle"]["archive"] = {"state": state}
+        group_rows.upsert_item(current)
+    def archive_refuses(call, label):
+        try:
+            call()
+        except hold.GroupArchivedError:
+            return
+        raise AssertionError(f"{label} was deleted from an archived group.")
+    ignored.reset_mock()
+    for state in ("archiving", "gaps", "archived"):
+        set_archive(None)
+        as_user("olga")
+        waiting = [request_id(ask(*item)) for item in items]
+        set_archive(state)
+        for item in items:
+            answer = ask(*item)
+            check(answer.status_code == 409 and "archived" in answer.get_json()["error"], f"{state}, asking for {item}: {answer.get_data(as_text=True)}")
+        as_user("adam")
+        for pending in waiting:
+            answer = decide(pending)
+            check(answer.status_code == 409 and "archived" in answer.get_json()["error"], f"{state}, approving: {answer.get_data(as_text=True)}")
+            check(approval_rows.read_item(pending, "case")["status"] == "failed", f"{state}: the request must show that it failed.")
+        with hold.approved_item_delete("case", ["b1", "b2", "p2", "f2"]):
+            archive_refuses(lambda: documents.delete_document_revision("adam", "b1", group_id="case"), f"{state}: the document")
+            archive_refuses(lambda: prompts.delete_prompt_doc(None, "p2", group_id="case"), f"{state}: the prompt")
+            archive_refuses(lambda: memory.FactMemoryStore().delete_fact("case", "f2"), f"{state}: the memory")
+    check((names(group_docs), names(prompt_rows), names(facts)) == left and not ignored.mock_calls, "Something was deleted from an archived group.")
+    set_archive(None)
+    as_user("olga")
+    again = request_id(ask("prompt", "p2"))
+    as_user("adam")
+    check(decide(again).status_code == 200 and names(prompt_rows) == set(), "A group that was opened again must allow it.")
     # The delete itself refuses a request without a second person, however it was reached.
     for broken in ({"approved_by_id": "olga"}, {"approved_by_id": ""}, {"status": "pending"}):
         try:

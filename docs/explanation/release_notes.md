@@ -2,6 +2,24 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.441)**
+
+#### New Features
+
+*   **Archive A Group Workspace With Two People**
+    *   A group's Owner or an Admin asks to archive the group under **Settings**, or a Control Center administrator asks on the group's **Archive** tab. A different person approves on the **Approvals** page. The archive package is made only after that.
+    *   From the approval on, the group is read-only. Nobody can add, change or delete its documents, prompts or agent memory, and a delete of an item on legal hold that two people agreed to is refused too. Members can still use the documents in chat.
+    *   The panel shows the steps of the archive. A failed package can be retried or stopped, and stopping puts the group back to its earlier status.
+    *   If something is missing from the package, someone other than the requester reads what is missing, grouped by reason, and accepts it before the group is marked archived.
+    *   Members see that the group is archived and the date. They don't see who asked, the reason or the case number.
+    *   If legal hold is on, approving places the group on hold. The hold stays when the archive is stopped or finished.
+    *   The case status of a legal workspace becomes **Archived**. Its package has the case details and the agreement, but not who accepted it.
+    *   Data Management restores and migrations that could write to a group are refused while it is being archived.
+    *   A Control Center administrator can open an archived group again. The earlier package and its record are kept.
+    *   Making a package without a request is no longer possible, through the API either.
+    *   Administrators turn it on with **Archiving of group workspaces** under Data Lifecycle. It is off by default, needs conversation recording and backup storage, and is in the React interface only.
+    *   (Ref: `functions_workspace_archive_approval.py`, `functions_workspace_archive_state.py`, `functions_workspace_archive.py`, `functions_legal_hold.py`, `functions_data_management.py`, `route_backend_workspace_archive.py`, `GroupArchivePanel.tsx`, `ArchiveGapReview.tsx`, `WORKSPACE_ARCHIVE_PACKAGE.md`)
+
 ### **(v1.0.440)**
 
 #### New Features

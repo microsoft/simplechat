@@ -56,6 +56,7 @@ export const GROUP_REQUEST_TYPES = [
     'delete_group',
     'delete_user_documents',
     'release_legal_hold',
+    'archive_workspace',
     'view_workspace_conversations',
     'delete_held_item',
 ] as const;
@@ -77,6 +78,7 @@ export const REQUEST_TYPE_LABELS: Record<string, string> = {
     delete_group: 'Delete Entire Group',
     delete_user_documents: 'Delete User Documents',
     release_legal_hold: 'Release Legal Hold',
+    archive_workspace: 'Archive Group',
     view_workspace_conversations: 'Read Group Conversations',
     delete_held_item: 'Delete an Item on Legal Hold',
     warn_user: 'Warn User',

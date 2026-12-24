@@ -435,10 +435,10 @@ NOT_ASKED = {
         "route_backend_model_ca_bundles.py", "route_backend_models.py", "route_backend_plugins.py",
         "route_backend_workspace_identities.py", "semantic_kernel_loader.py", "semantic_kernel_plugins/msgraph_plugin.py",
     },
-    "The group itself: its members, settings, hold, usage list, reviews and pages, which never hold document text": {
+    "The group itself: its members, settings, hold, archive, usage list, reviews and pages, which never hold document text": {
         "content_screening/permissions.py", "functions_group.py", "functions_notifications.py",
         "functions_workspace_context.py", "route_backend_groups.py", "route_backend_legal_hold.py",
-        "route_backend_workspace_conversation_usage.py", "route_frontend_chats.py", "route_frontend_group_workspaces.py",
+        "route_backend_workspace_archive.py", "route_backend_workspace_conversation_usage.py", "route_frontend_chats.py", "route_frontend_group_workspaces.py",
     },
     "Leaving, declining, cancelling, or a status or name without content": {
         "functions_artifact_publication.py", "functions_artifact_publication_access.py", "functions_collaboration.py",

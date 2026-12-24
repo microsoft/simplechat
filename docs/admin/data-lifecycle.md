@@ -280,15 +280,41 @@ added each version. Turn it on before the files you need hashes for are added: e
 show **Not recorded**. See
 [Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
 
-**Archive packages of group workspaces** (`enable_workspace_archive`, off by default) lets a
-Control Center administrator copy a group's documents with every version, its prompts, its agent
-memory and the conversations that used its documents into one package, with a hash of every file.
-Before you turn it on:
+**Archiving of group workspaces** (`enable_workspace_archive`, off by default) copies a group's
+documents with every version, its prompts, its agent memory and the conversations that used its
+documents into one package, with a hash of every file. Before you turn it on:
 
 - Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.
 - Turn on conversation recording and let **Past conversations** finish. An archive can't start before that.
+- Decide whether to turn on legal hold. If it is on, a group is placed on hold when its archive is approved, and the hold stays until two people end it. If it is off, the request says that no hold is placed.
 
-Starting a package is through the API in this version; see
+Archiving takes two people. The group's Owner or an Admin asks under **Settings** in the group, or
+a Control Center administrator asks on the group's **Archive** tab. A different Owner or Admin, or a
+platform admin, approves on the **Approvals** page within three days.
+
+After approval:
+
+1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts or agent memory, or delete an item on legal hold. Let uploads finish first: a document still being processed is listed as a gap.
+2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had. It does not release the legal hold: that needs its own request and a second person.
+3. If something is missing, someone other than the requester chooses **Read and accept the gaps**, ticks each reason and accepts them.
+4. The group is marked archived, with the package's hash. Members see that it is archived and the date. They don't see who asked, the reason or the case number. The case status of a legal workspace becomes **Archived**.
+
+An archived group stays read-only until a Control Center administrator sets its status to active.
+Members can still use its documents in chat. Conversations from after the approval are recorded, but they aren't in the package.
+Don't change backup storage while a group is being archived: the archive can't go on until it is changed back.
+A restore or migration that could write to the group is refused until the archive is finished or stopped.
+
+For a legal workspace, the package has the case details and the current agreement. It doesn't have the
+related cases, the record of who accepted the agreement, or the workspace's own copies of its conversations.
+The conversations themselves are in it.
+
+Some things can still change after a group is archived. The package keeps its own copy:
+
+- Retention can remove content from an archived group that isn't on legal hold. Keep legal hold on.
+- The group's name, logo, members, agents, actions, workflows, identities, endpoints and file sources can be changed.
+- An administrator can edit records directly in the database.
+
+The screens are in the new interface. For the package's contents and the API, see
 [Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).
 
 For how the list is kept, see

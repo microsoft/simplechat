@@ -245,6 +245,7 @@ def intake(screening_on):
         "initial_document_marker": service.initial_document_marker,
         "_new_version_receipt_fields": lambda *args, **kwargs: {},
         "add_file_task_to_file_processing_log": lambda *args, **kwargs: None,
+        "assert_group_editable": lambda group_id: None,
         "log_event": lambda *args, **kwargs: None,
     }
     load_functions("functions_document_revisions.py", {"_document_revision_sort_key", "_safe_int"}, namespace)

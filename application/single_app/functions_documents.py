@@ -80,6 +80,7 @@ from typing import List
 from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
 from functions_document_status import (
+    is_document_being_processed,
     is_document_processing_complete,
     is_document_processing_failure,
     resolve_metadata_completion_status,
@@ -137,7 +138,8 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
-from functions_legal_hold import assert_document_deletable
+from functions_legal_hold import GroupArchivedError, assert_document_deletable, assert_group_editable
+from functions_workspace_archive_state import group_archive
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
     assert_group_document_source_writable,
@@ -2080,6 +2082,8 @@ def create_document(
         raise ScreeningValidationError("The screening exemption is invalid.")
     current_time = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     is_group = group_id is not None
+    if is_group:
+        assert_group_editable(group_id)
     is_public_workspace = public_workspace_id is not None
     xsd_capability = require_xsd_ingestion_capability(
         file_name,
@@ -3689,6 +3693,9 @@ def update_document(**kwargs):
 
 
         existing_document = existing_documents[0]
+        if is_group and not is_document_being_processed(existing_document.get('status')):
+            # A document that arrived before its group was archived may finish processing.
+            assert_group_editable(group_id)
         if strict and (not expected_etag or expected_etag != existing_document.get("_etag")):
             raise ScreeningConflictError()
         capture = current_extraction(document_id)
@@ -14139,6 +14146,8 @@ def get_or_create_tag_definition(user_id, tag_name, workspace_type='personal', c
                 fresh_defs = fresh.get('tag_definitions') or {}
                 if tag_name in fresh_defs:
                     raise _GroupTagDefinitionPresent(fresh_defs[tag_name])
+                if group_archive(fresh):
+                    raise GroupArchivedError()
                 fresh_defs[tag_name] = {
                     'color': safe_color,
                     'created_at': created_at

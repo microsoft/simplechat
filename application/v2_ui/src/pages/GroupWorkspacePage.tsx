@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useBlocker, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Compass, LayoutGrid, Loader2, Lock, Users } from 'lucide-react';
+import { Archive, Compass, LayoutGrid, Loader2, Lock, Users } from 'lucide-react';
 import { AgentDelegationManager } from '../components/agents/AgentDelegationManager';
 import { PageHeader } from '../components/layout/PageHeader';
 import { EmptyState, GlassButton, Skeleton } from '../components/ui/primitives';
@@ -22,6 +22,7 @@ import {
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
+import { ARCHIVE_ROLES, archivedGroupText } from '../lib/workspaceArchive';
 import { useBootstrapStore } from '../stores/bootstrapStore';
 import { useGroupWorkspaceStore, WorkspaceRequestSuperseded } from '../stores/groupWorkspaceStore';
 import { WORKSPACE_SECTIONS_BY_ID } from './workspace/sections';
@@ -404,12 +405,23 @@ export function GroupWorkspacePage() {
                             <p className="break-words text-sm font-semibold text-text-1">{context.workspace.name}</p>
                             <p className="text-xs text-text-3">Role: {groupRoleLabel(context.role)}</p>
                         </div>
-                        <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>
+                        {/* The line below says what being locked means for an archived group. */}
+                        {context.archived_at && context.status === 'locked' ? null
+                            : <Pill tone={context.status === 'active' ? 'neutral' : 'warn'}>Status: {GROUP_STATUS_LABELS[context.status]}</Pill>}
                     </div>
                 ) : null}
                 {dirty ? <p role="status" className="text-xs text-warn">Save or cancel your group changes before switching groups.</p> : null}
                 {state.refreshing ? <p role="status" className="text-xs text-text-3">Refreshing workspace access...</p> : null}
             </div>
+            {ready && context.archived_at ? (
+                <div role="note" data-testid="group-archived-line" className="flex shrink-0 items-start gap-3 border-b border-edge bg-surface-2 px-4 py-2.5">
+                    <Archive size={16} className="mt-0.5 shrink-0 text-text-2" aria-hidden="true" />
+                    <p className="min-w-0 flex-1 text-sm text-text-1">
+                        <span className="font-semibold">Archived on {new Date(context.archived_at).toLocaleDateString(undefined, { dateStyle: 'long' })}.</span>{' '}
+                        {archivedGroupText(context.document_permissions)}
+                    </p>
+                </div>
+            ) : null}
             {ready && context.workspace.workspace_type === 'legal' ? (
                 <LegalWorkspaceBar key={context.scope.id}
                     holdGroupId={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
@@ -560,6 +572,8 @@ export function GroupWorkspacePage() {
                                         onBusyChange={reportDocumentBusy} onDirtyChange={reportDocumentDirty}
                                         settings={(report) => (
                                             <GroupSettingsSection adapter={groupSettingsAdapter} management={context.settings_management}
+                                                archiveGroupId={ARCHIVE_ROLES.includes(context.role) ? context.scope.id : null}
+                                                onReviewingArchive={report.covering}
                                                 interactionDisabled={accessUnconfirmed}
                                                 onBusyChange={report.busy} onDirtyChange={report.dirty}
                                                 onAccessChanged={revalidate} onSaved={refreshContextNow}
@@ -606,8 +620,10 @@ function SettingsWithAgreement({ groupId, owner, interactionDisabled, onSaved, o
     onSaved: () => void;
     onBusyChange: (busy: boolean) => void;
     onDirtyChange: (dirty: boolean) => void;
-    settings: (report: { busy: (value: boolean) => void; dirty: (value: boolean) => void }) => ReactNode;
+    settings: (report: { busy: (value: boolean) => void; dirty: (value: boolean) => void; covering: (value: boolean) => void }) => ReactNode;
 }) {
+    // An archive's gaps are read in place of the settings. The editor is hidden, not removed, so its draft stays.
+    const [covered, setCovered] = useState(false);
     const flags = useRef({ dirty: [false, false], busy: [false, false] });
     const reports = useMemo(() => [0, 1].map((index) => ({
         dirty: (value: boolean) => { flags.current.dirty[index] = value; onDirtyChange(flags.current.dirty.some(Boolean)); },
@@ -615,9 +631,9 @@ function SettingsWithAgreement({ groupId, owner, interactionDisabled, onSaved, o
     })), [onBusyChange, onDirtyChange]);
     return (
         <div className="space-y-4">
-            {settings(reports[0])}
-            {owner ? <WorkspaceAgreementEditor groupId={groupId} interactionDisabled={interactionDisabled} onSaved={onSaved}
-                onBusyChange={reports[1].busy} onDirtyChange={reports[1].dirty} /> : null}
+            {settings({ ...reports[0], covering: setCovered })}
+            {owner ? <div className={covered ? 'hidden' : undefined}><WorkspaceAgreementEditor groupId={groupId} interactionDisabled={interactionDisabled}
+                onSaved={onSaved} onBusyChange={reports[1].busy} onDirtyChange={reports[1].dirty} /></div> : null}
         </div>
     );
 }

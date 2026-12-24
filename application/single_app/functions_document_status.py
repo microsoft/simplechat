@@ -32,6 +32,13 @@ def is_document_processing_complete(status):
     return isinstance(status, str) and _COMPLETE.match(status.strip()) is not None
 
 
+def is_document_being_processed(status):
+    """Recognize a document whose processing has not ended yet. One without a status is not."""
+    return bool(isinstance(status, str) and status.strip()) and not (
+        is_document_processing_complete(status) or is_document_processing_failure(status)
+    )
+
+
 def resolve_metadata_completion_status(status, metadata_extraction_status):
     """Retire only the legacy metadata warning after a genuinely successful analysis."""
     if (

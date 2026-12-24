@@ -405,6 +405,7 @@ def file_sync_harness():
             "normalize_file_sync_allowed_group_ids": lambda value: [str(entry) for entry in (value or [])],
             "normalize_file_sync_allowed_public_workspace_ids": lambda value: [str(entry) for entry in (value or [])],
         },
+        "functions_legal_hold": {"assert_group_editable": lambda group_id: None},
         "functions_group": {
             "assert_group_role": lambda user_id, group_id, allowed_roles=None: "Owner",
             "require_group_run_agreement": lambda group_id, user_id, moment: AGREEMENT_CHECKS.append((group_id, user_id, moment)),

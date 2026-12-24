@@ -69,7 +69,7 @@ from functions_keyvault import (
     ui_trigger_word,
 )
 from functions_public_workspaces import find_public_workspace_by_id, get_user_role_in_public_workspace
-from functions_legal_hold import ItemHeldError, assert_document_deletable
+from functions_legal_hold import ItemHeldError, assert_document_deletable, assert_group_editable
 from functions_settings import (
     get_settings,
     normalize_file_sync_allowed_group_ids,
@@ -2719,6 +2719,8 @@ def _process_file_sync_source(
         if not source.get("enabled", True):
             raise RuntimeError("File sync source is disabled")
         if source["scope_type"] == FILE_SYNC_SCOPE_GROUP:
+            # Before the agreement, so nobody is asked to accept one for a group that can't change.
+            assert_group_editable(_source_scope_id(source))
             # A scheduled run counts as the person who last set up the source. One that signs in with the
             # group's own identity has no person behind it.
             run_as = triggered_by or (

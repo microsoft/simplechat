@@ -13,7 +13,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from config import cosmos_approvals_container
 from config import *
 import uuid
-from flask import jsonify, request, session
+from flask import current_app, jsonify, request, session
 from flask import make_response
 from functions_authentication import *
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
@@ -150,7 +150,16 @@ from functions_legal_hold import (
     release_legal_hold,
 )
 from functions_activity_logging import log_held_item_deleted, log_legal_hold_released
+from functions_data_management import (
+    DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
+    DataManagementSettingsValidationError,
+    queue_data_management_job,
+    require_workspace_archive_storage,
+    submit_data_management_job,
+)
 from functions_held_item_delete import delete_held_item
+from functions_workspace_archive_approval import start_approved_archive
+from functions_workspace_archive_state import ARCHIVE_UNFINISHED_MESSAGE, archive_unfinished, follow_status_change
 from public_errors import PublicError
 from functions_route_errors import log_route_exception
 
@@ -3816,7 +3825,12 @@ def register_route_backend_control_center(bp):
                 # Only update and log if status actually changed
                 if old_status == new_status:
                     raise _GroupChangeAnswer(({'message': 'Group status unchanged', 'status': new_status}, 200))
+                if archive_unfinished(fresh):
+                    raise _GroupChangeAnswer(({'error': ARCHIVE_UNFINISHED_MESSAGE}, 409))
                 changed_at = datetime.utcnow().isoformat()
+                follow_status_change(
+                    fresh, new_status, by={'user_id': admin_user_id, 'email': admin_email}, at=changed_at,
+                )
                 # Update group status
                 fresh['status'] = new_status
                 fresh['modifiedDate'] = changed_at
@@ -7443,6 +7457,9 @@ def register_route_backend_control_center(bp):
             elif request_type == TYPE_RELEASE_LEGAL_HOLD:
                 result = _execute_release_legal_hold(approval)
 
+            elif request_type == TYPE_ARCHIVE_WORKSPACE:
+                result = _execute_archive_workspace(approval)
+
             elif request_type == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
                 result = _execute_conversation_access(approval)
 
@@ -7497,6 +7514,25 @@ def register_route_backend_control_center(bp):
             return {'success': False, 'message': error.public_message}
         log_legal_hold_released(approval['group_id'], hold)
         return {'success': True, 'message': 'The legal hold was released.'}
+
+    def _execute_archive_workspace(approval):
+        """Make the group read-only and start the one package an approved request is for."""
+        def queue_job(plan, archive_id):
+            return queue_data_management_job(
+                DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE, requested_by=plan['requested_by']['user_id'],
+                requested_by_email=plan['requested_by']['email'], options={'archive_plan': plan}, occurrence_id=archive_id,
+            )
+
+        try:
+            require_workspace_archive_storage()
+            job = start_approved_archive(approval, queue_job)
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+        except DataManagementSettingsValidationError as error:
+            # The engine raises this with sentences written for administrators.
+            return {'success': False, 'message': str(error)}
+        submit_data_management_job(current_app._get_current_object(), job['id'])
+        return {'success': True, 'message': 'The group is read-only now, and its archive package is being built.'}
 
     def _execute_conversation_access(approval):
         """Give the read-only access an approved request asks for."""

@@ -37,12 +37,12 @@ It does not change who can read a conversation or list conversations. `test_lega
 Stored on the group as `case_details`. A legal workspace without them is an open case with nothing entered. See `functions_case_details_policy.py` for the fields and their rules.
 
 - Members read them, and the Owner and Admins change them while the group is active or only uploads are turned off.
-- A person sets the status to `open`, `cold` or `closed`. `archived` is refused, and an archived case keeps that status.
+- A person sets the status to `open`, `cold` or `closed`. `archived` is refused: a finished archive of the group sets it, and reopening the group puts the earlier status back.
 - `related_cases` holds group ids. A person is told about a related case only when they are a member of it. The others are left out of the answer without a count, are kept when that person saves, and don't affect the `revision` they get. Linking a case that doesn't exist, isn't legal or isn't theirs gives one answer. Links are one-way.
 - `disposition_date` sends the Owner and Admins one notification when it arrives, from a background check every six hours. `lifecycle.disposition_reminder` records the date they were reminded of. Nothing is deleted.
 - Each change writes a `case_details_changed` activity record with the values before and after. The group's own activity feed says only that the details changed.
 - Control Center administrators see the case number, title, type, lead investigator, status and dates, and can filter, sort by case number or opened date, and export by them. Once a legal workspace exists, the Groups page has a **Legal workspaces** list with its own filters and columns. They don't see related cases, reference numbers or the extra fields in the list. The activity record has them.
-- An archive package includes the details, except the related cases, which `not_included` names. Whoever reads a package may not be a member of them.
+- An archive package includes the details, except the related cases, which `not_included` names. Whoever reads a package may not be a member of them. See [WORKSPACE_ARCHIVE_PACKAGE.md](WORKSPACE_ARCHIVE_PACKAGE.md#legal-workspaces).
 
 ### Agreement
 

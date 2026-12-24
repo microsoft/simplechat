@@ -52,6 +52,17 @@ GROUP = "group-1"
 TAGS = "/api/group_documents/tags"
 DEFINED = {"color": "#112233", "created_at": "2026-09-01T00:00:00+00:00"}
 
+
+class GroupArchivedError(Exception):
+    """The refusal ``functions_legal_hold`` raises for an archived group."""
+
+    code, status_code = "group_archived", 409
+
+
+def group_archive(group):
+    return ((group or {}).get("lifecycle") or {}).get("archive")
+
+
 ROUTE_MODULE_LEVEL = {
     "_require_active_group_document_context", "GROUP_TAG_MANAGER_ROLES", "GROUP_TAG_PERMISSION_MESSAGE",
     "_GroupTagAnswer", "_save_group_tag_definitions",
@@ -108,6 +119,7 @@ def tag_environment():
         document_namespace = {
             "re": re, "datetime": datetime, "timezone": timezone, "logging": logging,
             "log_event": env.log_event, "cosmos_groups_container": env.groups,
+            "GroupArchivedError": GroupArchivedError, "group_archive": group_archive,
         }
         # normalize_tag lives below functions_documents (import layering part C).
         exec(compile(source_definitions("functions_document_tag_filters.py", {"normalize_tag"}),
@@ -137,6 +149,7 @@ def tag_environment():
             "GroupDocumentWriteConflict": group.GroupDocumentWriteConflict,
             "GROUP_WRITE_CONFLICT_MESSAGE": group.GROUP_WRITE_CONFLICT_MESSAGE,
             "GROUP_WRITE_CONFLICT_CODE": group.GROUP_WRITE_CONFLICT_CODE,
+            "GroupArchivedError": GroupArchivedError, "group_archive": group_archive,
             "WorkspaceAgreementError": sys.modules["functions_workspace_agreement_policy"].WorkspaceAgreementError,
             "cosmos_group_documents_container": documents,
             "invalidate_group_search_cache": lambda group_id: events.append(("invalidate", group_id)),
@@ -561,6 +574,19 @@ def test_a_definition_added_meanwhile_is_kept_and_answered(env):
     assert answer == DEFINED
     assert definitions(env) == {"alpha": DEFINED}
     assert len(group_writes(env)) == 1, "the definition found on the current copy is not written again"
+
+
+def test_an_archive_that_starts_meanwhile_refuses_the_definition(env):
+    archived = {"archive": {"state": "archiving", "archive_id": "a"}}
+    concurrently(env, lambda group: group.update(lifecycle=dict(archived)))
+    with pytest.raises(GroupArchivedError):
+        get_or_create(env)
+    assert definitions(env) == {}
+    env.tags.reset()
+    concurrently(env, lambda group: group.update(lifecycle=dict(archived)))
+    answer = env.tags.client.post(TAGS, json={"tag_name": "alpha", "color": "#abcdef"})
+    assert (answer.status_code, answer.get_json()["code"]) == (409, "group_archived")
+    assert definitions(env) == {}
 
 
 def test_an_existing_definition_is_answered_without_a_write(env):

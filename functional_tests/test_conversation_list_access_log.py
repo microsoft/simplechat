@@ -100,7 +100,7 @@ def test_an_archive_package_is_recorded_and_shown(world):
     assert (record["activity_type"], record["user_id"]) == ("workspace_archive_requested", "ada")
     assert record["workspace_context"] == {"scope_type": "group", "group_id": "g1"} and record["id"] and record["timestamp"]
     requested, sealed = (display.describe_activity(item) for item in world.container.items)
-    assert (requested["label"], requested["category"], requested["detail"]) == ("Archive package requested", "groups", "24-1")
+    assert (requested["label"], requested["category"], requested["detail"]) == ("Archive requested", "groups", "24-1")
     facts = {fact["label"]: fact["value"] for fact in sealed["facts"]}
     assert sealed["label"] == "Archive package sealed" and facts["Requested by"] == "ada@example.test"
     assert (str(facts["Gaps"]), facts["Manifest SHA-256"]) == ("2", "f" * 64)
