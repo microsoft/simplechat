@@ -92,7 +92,7 @@ properties as plain text.
 A layer with more than one answer can hold is loaded for the part of the map on screen. When that still holds too much,
 nothing is drawn and the list says **Zoom in to see this layer.** Shapes are never thinned or simplified.
 
-![Two data layers that say to zoom in](../../images/map-layers/data-layers-zoom-in.png)
+![The Layers tab, where one data layer says to zoom in](../../images/map-layers/data-layers-zoom-in.png)
 
 ## How features reach the browser
 
