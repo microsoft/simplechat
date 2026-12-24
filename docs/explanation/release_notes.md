@@ -11,6 +11,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Two functional tests no longer import a name they do not use.
     *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `test_orchestration_continuation_offer_paths.py`, `test_orchestration_run25_offer_lineage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
 
+### **(v1.0.417)**
+
+#### Bug Fixes
+
+*   **A Prepared Answer Isn't Lost When Storage Fails**
+    *   If storage failed while a prepared answer was being given, a chat turn could end with no answer and no retry. The answer is now saved in one step, and the server tries again for about half an hour.
+    *   If the answer still can't be saved, you can retry it from the reply.
+    *   A reply no longer keeps saying that the next attempt follows on its own when the server couldn't update it the first time.
+    *   A workflow task no longer fails without a decision when another worker lets go of its chat run at that moment.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_recovery.py`, `functions_orchestration_runs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_follow_without_a_person.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.415)**
 
 #### Bug Fixes
