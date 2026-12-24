@@ -38,7 +38,6 @@ FIX_DOC = os.path.join(
     REPO_ROOT, "docs", "explanation", "fixes",
     "ORCHESTRATION_SELECTED_AGENT_DISABLED_PREFERENCE_FIX.md",
 )
-ADMIN_DOC = os.path.join(REPO_ROOT, "docs", "admin", "orchestration.md")
 
 # The composer's selection as the client sends it. It narrows the catalog; it never proves access.
 SELECTION = {"name": "Lookup", "id": "agent-1", "is_group": True, "group_id": "group-a"}
@@ -84,11 +83,9 @@ def test_version_includes_seeded_agent_preference_fix():
     assert_app_version_at_least("0.261.289")
 
 
-def test_fix_and_troubleshooting_docs_describe_the_fix():
+def test_fix_doc_describes_the_fix():
     with open(FIX_DOC, encoding="utf-8") as handle:
         fix_doc = handle.read()
-    with open(ADMIN_DOC, encoding="utf-8") as handle:
-        admin_doc = handle.read()
     assert "Fixed in version: **0.261.289**" in fix_doc
     assert "result_external_capability_unavailable" in fix_doc
 

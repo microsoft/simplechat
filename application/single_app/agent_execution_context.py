@@ -5,7 +5,7 @@ from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
-from threading import Lock
+from threading import Event, Lock
 from typing import Callable, Optional
 import uuid
 
@@ -176,6 +176,9 @@ class AgentExecutionFrame:
 
 _execution_frame = ContextVar("agent_execution_frame", default=None)
 _workflow_identity = ContextVar("workflow_execution_identity", default=None)
+# Whether the scope that bound that principal is still open. A copy of the context keeps the
+# principal after the scope has ended; this says so to work that was handed on (from 1.0.413).
+_workflow_scope = ContextVar("workflow_execution_scope", default=None)
 
 
 def current_workflow_identity(user_id, conversation_id):
@@ -193,10 +196,28 @@ def workflow_identity_scope(identity):
     if type(identity) is not ExecutionIdentity or not identity.user_id or not identity.conversation_id:
         raise PermissionError("The workflow execution identity is unavailable.")
     token = _workflow_identity.set(identity)
+    scope = Event()
+    scope_token = _workflow_scope.set(scope)
     try:
         yield identity
     finally:
+        scope.set()
+        _workflow_scope.reset(scope_token)
         _workflow_identity.reset(token)
+
+
+def workflow_scope_check():
+    """A check, to call later or on another thread, that the workflow scope open here still is.
+
+    It raises once that scope has ended. Where no workflow principal is bound it never does.
+    """
+    scope = _workflow_scope.get()
+
+    def check():
+        if scope is not None and scope.is_set():
+            raise PermissionError("The workflow task this work belongs to has ended.")
+
+    return check
 
 
 def current_agent_execution():

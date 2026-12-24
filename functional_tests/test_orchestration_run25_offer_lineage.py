@@ -2,7 +2,7 @@
 # test_orchestration_run25_offer_lineage.py
 """
 Functional test for earlier results offered with everything they were made from.
-Version: 1.0.250
+Version: 1.0.413
 Implemented in: 1.0.250
 
 This test ensures, on the scrubbed saved turns of FEMA-02, FDA-10 and USFS-08 in run 25
@@ -25,6 +25,7 @@ import pytest
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(TESTS_DIR)
 
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.earlier_outputs import CONVERSATION_ID, USER_ID, build_runs  # noqa: E402
 from test_support.offline_bootstrap import offline_app_imports  # noqa: E402
 
@@ -79,7 +80,7 @@ class Messages:
 def route():
     before = set(sys.modules)
     with offline_app_imports():
-        yield importlib.import_module("route_backend_orchestration")
+        yield attempt_modules()
     for name in set(sys.modules) - before:
         path = getattr(sys.modules.get(name), "__file__", None)
         if path and "single_app" in path:
