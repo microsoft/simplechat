@@ -2,7 +2,7 @@
 # test_call_identity_by_action.py
 """
 Functional test for which action a call went to, in the rule that says a failed call was corrected.
-Version: 1.0.414
+Version: 1.0.419
 Implemented in: 1.0.414
 
 This test ensures that a failed call is made good only by a call of the same action, on the action
@@ -265,6 +265,34 @@ def test_a_delegation_saved_before_the_key_is_told_apart_by_its_action(app, call
     kept = results._provenance_references(saved)
     assert len({reference["action_key"] for reference in kept}) == second + 1
     assert app.workflow_validation.failed_workflow_tool_citation_count(kept) == second
+
+
+@pytest.mark.parametrize("second", [1, 0], ids=["another_agent", "same_agent"])
+def test_a_delegation_in_a_reply_saved_before_the_key_keeps_its_failure(  # noqa: F811
+    app, calls, integration, monkeypatch, second,
+):
+    """A chat task that failed before the upgrade is read again from its reply on each later pass.
+
+    The reply's citations say neither which action was called nor which agent. The earlier rule told
+    a failed delegation from one that returned by their labels, so it was never corrected.
+    """
+    delegations = importlib.import_module("agent_delegation_runtime")
+    maps = ModuleType("functions_azure_maps")
+    maps.refresh_azure_maps_citation_payload = lambda payload: payload
+    monkeypatch.setitem(sys.modules, "functions_azure_maps", maps)
+    artifacts = importlib.import_module("functions_message_artifacts")
+
+    def in_a_saved_reply(citation):
+        stored = before_1_0_414(artifacts.build_compact_agent_citation(citation))
+        assert stored["function_name"] == "call_agent" and "delegation" not in stored
+        return stored
+
+    invocations, _root_id = calls(
+        [delegation("review"), delegation("summary")],
+        (0, "call_agent", {"task": "Review the plan."}), (second, "call_agent", {"task": "Summarize the notes."}),
+        replies=[delegations.AgentDelegationError("The delegated agent returned no answer."), "The notes say so."],
+    )
+    assert workflow_task(integration, invocations, saved=in_a_saved_reply) == NOT_DONE
 
 
 def test_two_apis_saved_before_the_key_are_not_told_apart(app, calls, integration):  # noqa: F811

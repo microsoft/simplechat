@@ -2,6 +2,14 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.419)**
+
+#### Bug Fixes
+
+*   **A Workflow Task's Failed Agent Call Stays Failed After An Upgrade**
+    *   When a workflow started before 1.0.414 continued after the upgrade, a chat task that had failed because one agent call failed could end as succeeded if the agent had also called another agent that answered. The task now stays failed.
+    *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
 ### **(v1.0.414)**
 
 #### Bug Fixes
