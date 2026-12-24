@@ -119,6 +119,7 @@ class Container:
                 for entry in row.get("hybrid_citations") or []
             ),
             "@documents": lambda row, value: True,
+            "@unfinished": lambda row, value: True,
         }
         rows = [
             row for (partition, _id), row in self.items.items()
@@ -127,7 +128,10 @@ class Container:
         if "workspace_type = 'legal'" in query:
             rows = [row for row in rows if row.get("workspace_type") == "legal"]
         if "lifecycle.hold.active = true" in query:
-            rows = [row for row in rows if row.get("lifecycle", {}).get("hold", {}).get("active") is True]
+            rows = [
+                row for row in rows if row.get("lifecycle", {}).get("hold", {}).get("active") is True
+                or row.get("lifecycle", {}).get("archive", {}).get("state") in given.get("@unfinished", [])
+            ]
         if "SELECT VALUE c.id" in query or "TOP 1 VALUE c.id" in query:
             return iter([row["id"] for row in rows])
         return iter(copy.deepcopy(rows))

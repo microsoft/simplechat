@@ -2479,7 +2479,7 @@ def get_settings(use_cosmos=False, include_source=False):
         'case_types': [],
         'case_custom_fields': [],
         # A legal workspace keeps its own copy of the conversations that use it. Only a copy: who can
-        # read or delete a conversation doesn't change.
+        # read a conversation doesn't change.
         'enable_legal_case_records': False,
 
         # Review center AI assist: suggested reviews for feedback and safety records, which a

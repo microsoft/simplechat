@@ -2,7 +2,7 @@
 # test_case_records.py
 """
 Functional test for the case record of a legal workspace.
-Version: 1.0.425
+Version: 1.0.461
 Implemented in: 1.0.425
 
 This test ensures that only a legal workspace keeps a copy of the conversations that use it; that the
@@ -380,7 +380,6 @@ CONTAINER_READERS = {
     "config.py": "creates it",
     "functions_case_records.py": "writes it",
     "functions_data_management.py": "backs it up and restores it",
-    "functions_workspace_archive.py": "names it among what an archive package leaves out; never opens it",
 }
 
 

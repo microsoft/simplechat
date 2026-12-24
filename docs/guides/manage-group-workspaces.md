@@ -91,11 +91,12 @@ your organization uses legal workspaces and lets you create them. Choose
 
 - The workspace is on legal hold from the start, and the hold can't be released.
 - Deleting a document, prompt or agent memory needs a second person. The workspace
-  itself, and the conversations that use its documents, can't be deleted for now.
-  Check what you upload.
+  itself, and the conversations that use its documents, can't be deleted for now,
+  with the exception in the next point. Check what you upload.
 - Your organization can have the workspace keep its own copy of the
   conversations that use it. Chat then shows a **Case record** line above the
-  message box.
+  message box. You can delete such a conversation from your own list if it has
+  no files or saved results, and the workspace keeps its copy.
 - The type can't be changed after the workspace is created.
 - A bar on every section tells members that the workspace is on hold. **What this
   means** opens the full rules, and for the Owner and Admins a link to **Legal hold**. The directory shows a badge only to members.

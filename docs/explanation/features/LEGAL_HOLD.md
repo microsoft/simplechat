@@ -28,7 +28,7 @@ A held group's prompts, its agent memory and the group itself are also held.
 
 | Action | Result |
 | --- | --- |
-| Delete a conversation | 409, code `conversation_retained` |
+| Delete a conversation | 409, code `conversation_retained`, unless every group that holds it is a legal workspace with a complete [case record](LEGAL_CASE_RECORDS.md) |
 | Delete several | Held ones are listed in `failures`; the rest are deleted |
 | Delete a message or a thread | 409, code `conversation_retained` |
 | Delete a shared conversation or message | 409, before participants are told it is gone |
@@ -38,7 +38,7 @@ A held group's prompts, its agent memory and the group itself are also held.
 | Delete a prompt or an agent memory | 409, code `item_retained` |
 | Delete the group, or all its documents | 409 when asked for. A deletion approved before the hold does not run. |
 | Delete a group that owns a document shared with a held group | Refused, so the document keeps its group. |
-| Retention | Conversations and documents are kept and checked again on the next run |
+| Retention | Conversations and documents are kept and checked again on the next run. The exception for case records applies here too |
 | File sync, when a file is gone from its source | The document is kept and the file is marked missing. A later run deletes it if the hold has ended. |
 | Delete a sync source together with its files | Refused, and the source is kept |
 
@@ -139,7 +139,7 @@ Archiving a group places a hold on it when it is approved, if legal hold is on. 
 
 - A document in a personal workspace, a public workspace or another group is not held because a held conversation used it. It is held only when it is shared with the held group or was uploaded in the conversation.
 - Editing a document's details, a prompt or an agent memory is not blocked, and neither is ending a share.
-- A held conversation, or a document another group owns, can't be deleted one at a time. Release the hold first. In a legal workspace, that isn't possible.
+- A held conversation, or a document another group owns, can't be deleted one at a time. Release the hold first. In a legal workspace, that isn't possible; a conversation it keeps its own copy of can be removed (see [LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)).
 - The screens are in the React interface only. Asking to delete an agent memory, or asking as a Control Center administrator to delete one item, is through the API.
 - Changing or hiding a message is not blocked.
 - A document used in a turn that is still running is held once that turn ends, unless the conversation names the group.

@@ -2,7 +2,7 @@
 # test_workspace_archive_job.py
 """
 Functional test for building a workspace archive package through the data management engine.
-Version: 1.0.441
+Version: 1.0.461
 Implemented in: 1.0.392
 
 This test ensures that a package holds every document version, prompt, group memory and used
@@ -38,7 +38,7 @@ from test_support.cosmos_query_guard import assert_cosmos_query_supported
 LOADED = (
     "functions_data_management", "functions_workspace_archive", "functions_workspace_archive_approval",
     "functions_workspace_archive_package", "functions_workspace_archive_state", "functions_legal_hold",
-    "functions_workspace_conversation_usage", "public_errors",
+    "functions_case_records", "functions_workspace_conversation_usage", "public_errors",
 )
 CONTAINERS = {
     "cosmos_data_management_jobs_container": "id", "cosmos_data_management_job_items_container": "job_id",
@@ -49,6 +49,7 @@ CONTAINERS = {
     "cosmos_collaboration_conversations_container": "id", "cosmos_collaboration_messages_container": "conversation_id",
     "cosmos_group_conversations_container": "id", "cosmos_group_messages_container": "conversation_id",
     "cosmos_archived_conversations_container": "id", "cosmos_archived_messages_container": "conversation_id",
+    "cosmos_case_conversation_records_container": "record_key",
     "cosmos_thoughts_container": "user_id", "cosmos_archived_thoughts_container": "user_id",
     "cosmos_personal_workflow_runs_container": "user_id", "cosmos_group_workflow_runs_container": "group_id",
 }
@@ -71,14 +72,14 @@ class Cosmos:
         self.rows[(saved.get(self.partition), saved["id"])] = saved
         return CosmosDict(copy.deepcopy(saved), response_headers={})
 
-    def read_item(self, item, partition_key):
+    def read_item(self, item, partition_key, response_hook=None):
         if self.fail:
             raise self.fail
         if (partition_key, item) not in self.rows:
             raise CosmosResourceNotFoundError(message="missing")
         return CosmosDict(copy.deepcopy(self.rows[(partition_key, item)]), response_headers={})
 
-    def create_item(self, body):
+    def create_item(self, body, response_hook=None):
         if (body.get(self.partition), body["id"]) in self.rows:
             raise CosmosResourceExistsError(message="exists")
         return self._store(body)
@@ -86,7 +87,7 @@ class Cosmos:
     def upsert_item(self, body):
         return self._store(body)
 
-    def replace_item(self, item, body, etag=None, match_condition=None):
+    def replace_item(self, item, body, etag=None, match_condition=None, response_hook=None):
         current = self.rows.get((body.get(self.partition), item))
         if current is None or (etag and current["_etag"] != etag):
             raise CosmosAccessConditionFailedError(message="changed")
@@ -389,7 +390,8 @@ def test_the_indexes_and_the_manifest_say_what_is_in_the_package(world):
     assert json.loads(files["conversations/gone/usage.json"])["documents"] == [{"document_id": "v2"}]
     manifest = json.loads(files["manifest.json"])
     assert {entry["path"] for entry in manifest["files"]} == set(files) - {"manifest.json", "manifest.sha256"}
-    assert {"chat_attachment_files", "related_cases", "workspace_agreement_acceptances", "case_conversation_records"} <= set(manifest["not_included"])
+    assert {"chat_attachment_files", "related_cases", "workspace_agreement_acceptances"} <= set(manifest["not_included"])
+    assert "case_conversation_records" not in manifest["not_included"]
     assert manifest["notes"] == ["group_was_read_only_while_building", "group_documents_could_be_used_in_chat_while_building",
                                  "messages_after_the_approval_were_left_out"]
     assert manifest["archive"]["content_until"] == "2026-12-02T12:00:00"
@@ -432,6 +434,117 @@ def test_what_should_be_there_and_is_not_is_a_named_gap(world, break_it, reason)
     assert manifest["completeness"] == "gaps" and [gap["reason"] for gap in manifest["gaps"]] == [reason]
     if reason == "original_replaced_by_another_version":
         assert "documents/v1/v1/original.pdf" not in package(world, archive_id)
+
+
+# --- a legal workspace's own copy of a conversation -------------------------
+
+def remove_after_keeping(world, *names):
+    """One conversation is copied to the case record, then the person removes it from their list."""
+    world.settings["enable_legal_case_records"] = True
+    world.group["lifecycle"] = {"legal": {"since": "2026-11-01T00:00:00+00:00", "origin": "created"}}
+    cosmos = world.cosmos
+    cosmos["cosmos_messages_container"].rows.clear()
+    for message_id, conversation_id, role, at in (
+        ("m1", "mine", "user", "2026-12-01T10:00:00"), ("m2", "mine", "assistant", "2026-12-01T10:01:00"),
+        ("late", "mine", "user", "2026-12-03T10:00:00"), ("m3", "hidden", "user", "2026-12-01T10:00:00"),
+    ):
+        cosmos["cosmos_messages_container"].add(
+            {"id": message_id, "conversation_id": conversation_id, "role": role, "timestamp": at, "content": message_id})
+    cosmos["cosmos_thoughts_container"].add(
+        {"id": "t1", "user_id": "uma", "conversation_id": "mine", "message_id": "m2", "content": "step"})
+    used = {"scope_type": "group", "scope_id": "g1", "first_used_at": "2026-12-01T10:00:30+00:00",
+            "last_used_at": "2026-12-01T10:00:30+00:00"}
+    use(world, "mine", **used)
+    use(world, "shared", conversation_kind="collaboration", **used)
+    records = sys.modules["functions_case_records"]
+    for name in names:
+        assert records.sync_case_record(world.group, name) is not None
+        use(world, name, **used, conversation_state="deleted",
+            conversation_kind="collaboration" if name == "shared" else "personal")
+        source = "hidden" if name == "shared" else name
+        for container in ("cosmos_conversations_container", "cosmos_collaboration_conversations_container"):
+            cosmos[container].rows.pop((name, name), None)
+            cosmos[container].rows.pop((source, source), None)
+        for container in ("cosmos_messages_container", "cosmos_collaboration_messages_container", "cosmos_thoughts_container"):
+            rows = cosmos[container].rows
+            for key in [key for key, row in rows.items() if row["conversation_id"] in (name, source)]:
+                rows.pop(key)
+
+
+def conversation_row(files, conversation_id):
+    return next(row for row in json.loads(files["conversations/index.json"]) if row["conversation_id"] == conversation_id)
+
+
+def test_a_removed_conversation_is_in_the_package_from_the_cases_own_copy(world):
+    remove_after_keeping(world, "mine", "shared")
+    archive_id, archive = run(world)
+    assert archive["completeness"] == "complete", archive["gaps"]
+    files = package(world, archive_id)
+    messages = [json.loads(line) for line in files["conversations/mine/case_record/messages.jsonl"].splitlines()]
+    assert sorted(message["id"] for message in messages) == ["m1", "m2"]
+    # As it was stored, with what is known about the copy beside it.
+    assert messages[0]["content"] == messages[0]["id"] and messages[0]["case_record"]["sha256"]
+    assert b'"t1"' in files["conversations/mine/case_record/thoughts.jsonl"]
+    assert json.loads(files["conversations/mine/case_record/record.json"])["group_id"] == "g1"
+    row = conversation_row(files, "mine")
+    # One message is from after the approval.
+    assert (row["copied_from"], row["left_out_after_approval"], row["changed_after_approval"]) == ("case_record", 1, 0)
+    assert b'"m3"' in files["conversations/shared/case_record/messages.jsonl"]
+
+
+def test_a_conversation_that_still_exists_is_copied_from_itself_and_counted_once(world):
+    remove_after_keeping(world)
+    archive_id, archive = run(world)
+    assert archive["completeness"] == "complete", archive["gaps"]
+    files = package(world, archive_id)
+    row = conversation_row(files, "mine")
+    assert "copied_from" not in row and row["left_out_after_approval"] == 1
+    # The case's copy was brought up to date for the package, although the group is locked.
+    assert b'"m2"' in files["conversations/mine/case_record/messages.jsonl"]
+
+
+@pytest.mark.parametrize("change, reason", [
+    (lambda header: header["sync"].update(pending=True), "case_record_incomplete"),
+    (lambda header: header.update(too_large=["message|conversations:mine|m9"]), "case_record_incomplete"),
+    (lambda header: header.update(complete_from_first_use=False), "case_record_incomplete"),
+    # A later turn used the group and was never copied.
+    (lambda header: header["sync"].update(synced_at="2026-12-01T09:00:00+00:00"), "case_record_incomplete"),
+])
+def test_a_removed_conversation_that_was_not_kept_in_full_is_a_named_gap(world, change, reason):
+    remove_after_keeping(world, "mine")
+    change(world.cosmos["cosmos_case_conversation_records_container"].rows[("group:g1|mine", "record")])
+    archive_id, archive = run(world)
+    assert [(gap["id"], gap["reason"]) for gap in archive["gaps"]] == [("mine", reason)]
+    assert "conversations/mine/case_record/messages.jsonl" in package(world, archive_id)
+
+
+def test_a_removed_shared_conversation_without_its_hidden_source_is_a_gap(world):
+    remove_after_keeping(world, "shared")
+    rows = world.cosmos["cosmos_case_conversation_records_container"].rows
+    del rows[("group:g1|shared", "conversation|conversations:hidden")]
+    _, archive = run(world)
+    assert [(gap["id"], gap["reason"]) for gap in archive["gaps"]] == [("shared", "source_conversation_missing")]
+
+
+def test_a_record_that_can_not_be_brought_up_to_date_fails_the_item_and_a_retry_finishes_it(world):
+    remove_after_keeping(world)
+    records = world.cosmos["cosmos_case_conversation_records_container"]
+    records.fail = RuntimeError("busy")
+    archive_id, archive = run(world)
+    assert archive["status"] == "failed" and "manifest.sha256" not in package(world, archive_id)
+    records.fail = None
+    world.engine.retry_data_management_workspace_archive_job(archive_id)
+    run(world, archive_id)
+    assert b'"m2"' in package(world, archive_id)["conversations/mine/case_record/messages.jsonl"]
+    assert "manifest.sha256" in package(world, archive_id)
+
+
+def test_a_copy_made_before_copying_was_turned_off_is_still_used(world):
+    remove_after_keeping(world, "mine")
+    world.settings["enable_legal_case_records"] = False
+    archive_id, archive = run(world)
+    assert archive["completeness"] == "complete", archive["gaps"]
+    assert conversation_row(package(world, archive_id), "mine")["copied_from"] == "case_record"
 
 
 def test_two_versions_on_one_unstamped_file_are_not_guessed(world):

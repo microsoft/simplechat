@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.461)**
+
+#### New Features
+
+*   **Remove A Conversation That A Legal Workspace Keeps**
+    *   With **Keep case conversations with the legal workspace** on, a member can delete a conversation that used a legal workspace from their own list. The workspace keeps its copy. Retention can remove one too.
+    *   The copy is brought up to date first. The delete is refused if the copy isn't complete, if the conversation has files or saved analysis results stored outside its messages, if another hold covers it, or while the workspace is being archived. If this can't be checked, the delete is refused and can be tried again.
+    *   The **Case record** line in chat, the question before a delete and **What this means** in the workspace say that the copy stays.
+    *   An archive package of a legal workspace now includes the workspace's own copies, so it has the conversations members removed. A copy that isn't complete is listed as a gap.
+    *   Who can read a conversation doesn't change. Deleting one message is refused as before.
+    *   (Ref: `functions_case_records.py`, `functions_legal_hold.py`, `functions_workspace_archive.py`, `functions_retention_policy.py`, `ConversationRail.tsx`, `LegalWorkspace.tsx`, `LEGAL_CASE_RECORDS.md`, `WORKSPACE_ARCHIVE_PACKAGE.md`)
+
 ### **(v1.0.441)**
 
 #### New Features

@@ -48,6 +48,7 @@ import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
 import { selectInFlightCount, useImageProposalStore } from '../../stores/imageProposalStore';
 import { isWorkflowConversation, workspaceBadge, type WorkspaceBadgeTone } from '../../lib/conversationBadges';
+import { caseRecordDeleteNote } from '../../lib/caseRecord';
 import { canShareConversation, panelTargetForConversation } from '../../lib/sharing';
 import { isCollaborative } from '../../lib/types';
 import { isEverythingSelected, selectionIntentFromEvent } from '../../lib/listSelection';
@@ -572,6 +573,8 @@ export function ConversationRail({
         removeConversation,
     } = useChatStore();
 
+    const recordGroups = useBootstrapStore((state) => state.data?.scope?.groups);
+
     const sentinelRef = useRef<HTMLDivElement>(null);
     const selectAllRef = useRef<HTMLInputElement>(null);
     const headerRef = useRef<HTMLDivElement>(null);
@@ -973,7 +976,7 @@ export function ConversationRail({
                 >
                     <p className="text-xs text-text-2">
                         {removalSummary.deleteCount > 0
-                            ? 'Deleted conversations and their messages cannot be recovered.'
+                            ? `Deleted conversations and their messages cannot be recovered.${caseRecordDeleteNote(recordGroups)}`
                             : 'You can be invited back, but you will not see what was said while you were away.'}
                     </p>
                 </ConfirmDialog>
