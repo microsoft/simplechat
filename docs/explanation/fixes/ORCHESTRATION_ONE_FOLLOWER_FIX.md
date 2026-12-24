@@ -416,6 +416,10 @@ The tests of the moved code read it where it is now. What they check is the same
 - A look whose worker is lost is not counted. The attempt is looked at again when that worker's claim
   ends, after ten minutes, and a new question waits until then. If every look is lost, there is no
   upper limit.
+- A workflow's task without saved checkpoints counts its ten-minute wait limit from the start of the
+  pass, not from the failure. If its run worked that long before it failed, and what follows cannot be
+  saved at the first ask, the task ends at once with "The task outcome has not been saved." Its next
+  try is a new run.
 - A retry is refused when a setting that the saved steps are bound to changed after the attempt ran,
   as turning off next attempts does. The person asks again. This is so for every turn.
 - A task that needs the person's answer or session still fails and says so
