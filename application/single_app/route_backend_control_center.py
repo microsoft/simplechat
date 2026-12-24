@@ -140,6 +140,8 @@ from datetime import datetime, timedelta, timezone
 from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_follow_ups import delete_group_follow_ups
+from functions_workspace_monitoring import delete_group_monitoring
 from functions_legal_hold import (
     LegalHoldRefusal,
     LegalHoldUnavailableError,
@@ -8615,6 +8617,10 @@ def register_route_backend_control_center(bp):
             debug_print(f"✅ [DELETE GROUP] Group {group_id} successfully deleted")
             
             problems = []
+            if not delete_group_follow_ups(group_id):
+                problems.append('Follow-ups: some could not be deleted.')
+            if not delete_group_monitoring(group_id):
+                problems.append('Monitoring: some records could not be deleted.')
             if not document_result['success']:
                 problems.append(f"Documents: {document_result['message']}")
             if conversation_counts['conversations_failed'] or conversation_counts['messages_failed']:

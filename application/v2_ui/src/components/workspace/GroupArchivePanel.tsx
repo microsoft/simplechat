@@ -6,10 +6,12 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive, Check, Circle, Loader2, TriangleAlert } from 'lucide-react';
 import { ApiError } from '../../lib/apiClient';
+import { FOLLOW_UPS_LABEL } from '../../lib/followUps';
 import {
     ARCHIVE_CASE_NUMBER_MAX_LENGTH, ARCHIVE_REASON_MAX_LENGTH, askToArchiveGroup, changeGroupArchive, holdPlanText,
     readGroupArchive, type ArchiveChange, type ArchivePerson, type GroupArchiveSource, type GroupArchiveState,
 } from '../../lib/workspaceArchive';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { toast } from '../../stores/toastStore';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { GlassButton } from '../ui/primitives';
@@ -145,6 +147,8 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
     /** The group's status may have changed: read again whatever shows it. */
     onChanged?: () => void;
 }) {
+    const followUps = useBootstrapStore((store) => store.data?.features?.enable_workspace_follow_ups === true);
+    const monitoring = useBootstrapStore((store) => store.data?.features?.enable_workspace_monitoring === true);
     const [state, setState] = useState<GroupArchiveState | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -243,8 +247,8 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
         <SectionCard id="group-archive" title="Archive" icon={Archive} headingLevel={3} bodyClassName="space-y-3" data-testid="group-archive-panel"
             meta={badge ? <span className={badge.warn ? 'font-medium text-warn' : undefined}>{badge.label}</span> : undefined}>
             <p className="text-xs leading-relaxed text-text-3">
-                An archive copies the group&apos;s documents, prompts, agent memory and the conversations that used its documents
-                into one package. It takes two people, and the group is read-only from then on.
+                An archive copies the group&apos;s documents, prompts, agent memory{followUps ? `, ${FOLLOW_UPS_LABEL.toLowerCase()}` : ''}{monitoring ? ', monitoring findings' : ''} and
+                the conversations that used its documents into one package. It takes two people, and the group is read-only from then on.
             </p>
             {loading && !state ? <p role="status" className="flex items-center gap-2 text-sm text-text-3">
                 <Loader2 size={14} className="animate-spin" aria-hidden="true" />Reading the archive...

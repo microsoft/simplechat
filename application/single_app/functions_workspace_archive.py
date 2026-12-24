@@ -1,10 +1,11 @@
 # functions_workspace_archive.py
 """Copy everything a group workspace holds into one archive package.
 
-The package holds the group's documents with every version, its prompts, its agent memory, and
-every conversation that used its documents. ``functions_workspace_archive_package`` defines the
-format. ``functions_data_management`` runs the work as a durable job and calls
-``run_workspace_archive`` with the destination and a checkpoint; this module never imports it.
+The package holds the group's documents with every version, its prompts, its agent memory,
+its follow-ups, its monitoring findings, and every conversation that used its documents.
+``functions_workspace_archive_package`` defines the format. ``functions_data_management`` runs the
+work as a durable job and calls ``run_workspace_archive`` with the destination and a checkpoint; this
+module never imports it.
 
 The work is one saved item per document version and per conversation, so a restart carries on
 from the last finished item. Each item ends as written, absent, a gap, or failed:
@@ -41,6 +42,7 @@ from functions_case_records import (
 )
 from functions_document_status import is_document_being_processed
 from functions_document_version_receipt import VERSION_RECEIPT_FIELD
+from functions_follow_ups_policy import RECORD_FOLLOW_UP, RECORD_NOTE
 from functions_group import find_group_by_id
 from functions_m365_data_lifecycle import strip_m365_runtime_references
 from functions_settings import get_settings
@@ -49,6 +51,7 @@ from functions_workspace_archive_package import (
     SEALABLE_OUTCOMES, SEAL_PATH, WORKSPACE_ARCHIVE_OPERATION, build_manifest, count_outcomes, file_entry, hash_chunks,
     json_bytes, json_line, safe_segment, seal_line, stored_file_name, verify_package,
 )
+from functions_workspace_monitoring_policy import RECORD_FINDING, RECORD_MONITOR
 from functions_workspace_archive_state import workspace_archive_enabled
 from functions_workspace_conversation_usage import (
     USAGE_KIND_WORKFLOW_RUN, USAGE_STATE_ACTIVE, USAGE_STATE_DELETED,
@@ -67,9 +70,13 @@ ARCHIVE_LIST_LIMIT = 100
 KIND_WORKSPACE = 'workspace'
 KIND_PROMPTS = 'prompts'
 KIND_AGENT_MEMORY = 'agent_memory'
+KIND_FOLLOW_UPS = 'follow_ups'
+KIND_MONITORING = 'monitoring'
 KIND_DOCUMENT = 'documents'
 KIND_CONVERSATION = 'conversations'
-ITEM_KINDS = (KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY, KIND_DOCUMENT, KIND_CONVERSATION)
+ITEM_KINDS = (
+    KIND_WORKSPACE, KIND_PROMPTS, KIND_AGENT_MEMORY, KIND_FOLLOW_UPS, KIND_MONITORING, KIND_DOCUMENT, KIND_CONVERSATION,
+)
 
 # Named in every manifest, so a reader is never left to guess what the package leaves out.
 NOT_INCLUDED = (
@@ -372,12 +379,31 @@ def _group_memory(plan):
     ))
 
 
+def _group_follow_ups(plan):
+    """Every follow-up and history entry of the group."""
+    return list(_container('cosmos_group_follow_ups_container').query_items(
+        query='SELECT * FROM c WHERE c.group_id = @group_id',
+        parameters=[{'name': '@group_id', 'value': plan['group_id']}], partition_key=plan['group_id'],
+    ))
+
+
+def _group_monitoring(plan):
+    """The group's monitoring setup and every finding."""
+    return list(_container('cosmos_group_monitoring_records_container').query_items(
+        query='SELECT * FROM c WHERE c.group_id = @group_id',
+        parameters=[{'name': '@group_id', 'value': plan['group_id']}], partition_key=plan['group_id'],
+    ))
+
+
 def _planned_items(plan, archive_id):
     """List the parts of the package. ``listed_as`` is how a part was then, so a later change is noticed."""
     group_id = plan['group_id']
     yield _item(archive_id, KIND_WORKSPACE, group_id, listed_as=plan.get('group_state'))
     yield _item(archive_id, KIND_PROMPTS, group_id, listed_as=_state_of(_group_prompts(plan)))
     yield _item(archive_id, KIND_AGENT_MEMORY, group_id, listed_as=_state_of(_group_memory(plan)))
+    # Follow-ups are listed even while they are turned off, because that keeps the records.
+    yield _item(archive_id, KIND_FOLLOW_UPS, group_id, listed_as=_state_of(_group_follow_ups(plan)))
+    yield _item(archive_id, KIND_MONITORING, group_id, listed_as=_state_of(_group_monitoring(plan)))
     documents = list(_container('cosmos_group_documents_container').query_items(
         query=(
             'SELECT c.id, c.blob_container, c.blob_path, c.blob_path_mode, c.archived_blob_path, c.status, c._etag '
@@ -512,6 +538,27 @@ def _write_agent_memory(item, plan, files, _source_blobs):
     facts = sorted((_stored_record(fact, FACT_FIELDS_LEFT_OUT) for fact in stored), key=lambda fact: fact['id'])
     item['index'] = {'count': len(facts)}
     files.json('agent_memory/facts.json', facts)
+    return _written_unless_changed(item, _state_of(stored))
+
+
+def _write_follow_ups(item, plan, files, _source_blobs):
+    stored = _group_follow_ups(plan)
+    records = [_stored_record(record) for record in stored]
+    follow_ups = sorted((row for row in records if row['record_type'] == RECORD_FOLLOW_UP), key=lambda row: row['id'])
+    notes = sorted((row for row in records if row['record_type'] == RECORD_NOTE), key=lambda row: (row['at'], row['id']))
+    item['index'] = {'count': len(follow_ups), 'note_count': len(notes)}
+    files.json('follow_ups/follow_ups.json', follow_ups)
+    files.lines('follow_ups/notes.jsonl', notes)
+    return _written_unless_changed(item, _state_of(stored))
+
+
+def _write_monitoring(item, plan, files, _source_blobs):
+    stored = _group_monitoring(plan)
+    records = [_stored_record(record) for record in stored]
+    findings = sorted((row for row in records if row['record_type'] == RECORD_FINDING), key=lambda row: (row['found_at'], row['id']))
+    item['index'] = {'count': len(findings)}
+    files.json('monitoring/monitor.json', next((row for row in records if row['record_type'] == RECORD_MONITOR), None))
+    files.lines('monitoring/findings.jsonl', findings)
     return _written_unless_changed(item, _state_of(stored))
 
 
@@ -712,6 +759,7 @@ def _write_conversation(item, plan, files, _source_blobs):
 
 ITEM_WRITERS = {
     KIND_WORKSPACE: _write_workspace, KIND_PROMPTS: _write_prompts, KIND_AGENT_MEMORY: _write_agent_memory,
+    KIND_FOLLOW_UPS: _write_follow_ups, KIND_MONITORING: _write_monitoring,
     KIND_DOCUMENT: _write_document, KIND_CONVERSATION: _write_conversation,
 }
 

@@ -428,6 +428,7 @@ def test_runner_returns_cancelled_terminal_state_and_clears_active_run():
         "get_settings": lambda: {},
         "_save_workflow_run_record": lambda workflow, run_record: saved_runs.append(dict(run_record)),
         "m365_display_time_zone": m365_display_time_zone,
+        "is_monitor_workflow": lambda workflow: False,
         "_raise_if_workflow_run_cancelled": lambda workflow, run_id: None,
         "_get_current_workflow_runtime": lambda workflow: {
             "cancellation_requested_at": "2026-07-27T12:00:00+00:00",
@@ -481,6 +482,7 @@ def test_m365_authorization_denial_finishes_the_run_instead_of_waiting_again():
             **RUN_SCOPE,
             "workflow_alert_signal_scope": lambda *args: nullcontext(),
             "_run_personal_workflow_impl": denied,
+            "is_monitor_workflow": lambda workflow: False,
             "_get_workflow_run_record": lambda *args: None,
             "_save_workflow_run_record": lambda workflow, run: saved.append(dict(run)),
             "_utc_now_iso": lambda: "2026-09-17T12:00:00+00:00",

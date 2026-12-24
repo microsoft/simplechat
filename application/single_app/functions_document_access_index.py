@@ -2591,9 +2591,12 @@ class DocumentAccessIndexEnumerationError(RuntimeError):
 
 def iter_document_access_index_candidates(
     source_scope, *, user_id=None, group_ids=None, public_workspace_ids=None,
-    settings=None, page_size=100, check=None,
+    settings=None, page_size=100, check=None, uploaded_after=None,
 ):
     """Page current candidate IDs without the preview helper's 1,001-row ceiling.
+
+    ``uploaded_after`` is a UTC ``YYYY-MM-DDTHH:MM:SS`` text. It leaves out documents added
+    before that second and returns the rest oldest first, so a reader can stop early.
 
     These projection rows are not permission grants. The caller must authorize
     each requested scope before enumeration and each source before consumption.
@@ -2628,13 +2631,15 @@ def iter_document_access_index_candidates(
                 'FROM c WHERE c.type = @type AND c.source_scope = @source_scope '
                 'AND c.scope_key = @scope_key AND c.access_granted = true '
                 'AND c.is_current_version = true AND c.projection_version = @projection_version '
-                'ORDER BY c.document_id ASC'
+                + ('AND c.upload_date >= @uploaded_after ORDER BY c.upload_date ASC'
+                   if uploaded_after is not None else 'ORDER BY c.document_id ASC')
             ),
             parameters=[
                 {'name': '@type', 'value': DOCUMENT_ACCESS_INDEX_TYPE},
                 {'name': '@source_scope', 'value': source_scope},
                 {'name': '@scope_key', 'value': scope_key},
                 {'name': '@projection_version', 'value': DOCUMENT_ACCESS_INDEX_SCHEMA_VERSION},
+                *([{'name': '@uploaded_after', 'value': uploaded_after}] if uploaded_after is not None else []),
             ],
             partition_key=scope_key,
             max_item_count=page_size,

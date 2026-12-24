@@ -144,6 +144,7 @@ from route_backend_agents import (
     _resolve_agent_instruction_client,
 )
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_workspace_monitoring_policy import MANAGED_WORKFLOW_MESSAGE, is_monitor_workflow
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError, public_error_message
 
 
@@ -800,6 +801,8 @@ def _workflow_document_selection_preview_response(*, group=False):
         return jsonify({
             'count': result['count'], 'count_exact': True, 'limit': limit, 'within_limit': True,
             'cutoff_ts': result['cutoff_ts'], 'items': [entry['document'] for entry in result['entries'][:50]],
+            # A since-last-run preview has no run behind it, so it shows what a first run would read.
+            **({'window': result['window']} if 'window' in result else {}),
             'advisory': True,
         })
     except DocumentSelectionError as exc:
@@ -2619,6 +2622,8 @@ def register_route_backend_workflows(bp):
         workflow = get_group_workflow(group_id, workflow_id)
         if not workflow:
             return jsonify({'error': 'Workflow not found.'}), 404
+        if is_monitor_workflow(workflow):
+            return jsonify({'error': MANAGED_WORKFLOW_MESSAGE, 'code': 'workflow_managed'}), 409
 
         try:
             deleted = delete_group_workflow(group_id, workflow_id)

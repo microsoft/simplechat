@@ -124,7 +124,7 @@ that card. A case with nothing in it yet opens every card so you can fill it in 
 
 Some groups have an agreement that every member accepts first. A legal workspace always has
 one. Open the group, read the text, tick **I have read this agreement** and choose **Accept**. Until then its documents, prompts,
-conversations and workflows stay closed to you, and a chat that names the group tells you to
+follow-ups, conversations and workflows stay closed to you, and a chat that names the group tells you to
 open it. **Members**, **Settings** and, for the Owner and Admins, **Legal hold** stay available. A group can also ask only before you
 add documents or chat. Then its overview has **Read and accept the agreement**. If the Owner changes the text, everyone
 accepts again.
@@ -212,6 +212,27 @@ explorer (version **0.261.131**). A generated file that a member asked to
 publish into the group waits for an owner-side decision, and reviewers approve,
 reject or cancel it without leaving the workspace. Group-specific saved views
 and content previews remain deferred.
+
+### Keep track of what is missing
+
+When your administrator has turned on **Follow-ups**, choose it to see what the
+team is still waiting on or looking for, such as a signed copy or a missing
+receipt.
+
+- **Add a follow-up** with a title. The detail, a due date and tags are
+  optional. Every member can add one.
+- **Add a note** when you learn something. Every member can write notes.
+- **Edit** and **Close** are for the Owner, Admins and the person it is
+  assigned to. You can also edit one you added while it is open. Owners and
+  Admins choose who it is assigned to.
+- Closing asks for a reason. A closed follow-up keeps its history and can be
+  reopened. Nobody can delete one, so close a mistake as **Added by mistake**.
+
+When a group is archived, follow-ups can still be read but not added or changed.
+
+**Mine** lists the open ones assigned to you. The history shows every change
+with who made it, when, and the earlier values. If someone else changes a
+follow-up while you edit it, your text stays in the form and you can save again.
 
 ### Prompts, actions, and agents
 

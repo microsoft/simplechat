@@ -2,6 +2,90 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.479)**
+
+#### New Features
+
+*   **Read The Conversations Of A Legal Workspace**
+    *   With **Owner and Admins can read case conversations** on, the current Owner and Admins of a legal workspace can read its own copy of a conversation without asking for approval. Other members can't, and nobody gets this in a standard group.
+    *   A conversation opens only if it began after everyone who wrote in it had accepted an agreement that says the Owner and Admins can read. Earlier conversations stay closed.
+    *   Only turns that used nothing but the case, public workspaces and the web are shown. Once a conversation uses another source, that turn and every later one stay closed. The page counts closed turns without giving a reason and offers a request that a different person approves, if that is turned on.
+    *   The page shows the workspace's copy, never the member's own conversation. Masked text stays masked. A conversation that a member removed from their list can still be read.
+    *   Every read is in the activity log, with the number of messages shown and turns not shown. If the read can't be recorded, nothing is shown.
+    *   The **Conversations** section shows the list and the open conversation side by side. Chat and the workspace tell members when the Owner and Admins can read.
+    *   Administrators turn it on in the workspace settings. It is off by default, needs **Keep case conversations with the legal workspace**, and is in the React interface only.
+    *   (Ref: `functions_case_reading.py`, `functions_case_reading_policy.py`, `functions_case_records.py`, `functions_conversation_access.py`, `route_backend_conversation_access.py`, `CaseConversations.tsx`, `ClosedTurns.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+#### Breaking Changes
+
+*   **Legal Workspace Agreements Must Be Accepted Again**
+    *   The agreement of every legal workspace now says that its Owner and Admins can read conversations that use it, whether or not reading is turned on. Every member must accept it again before opening the workspace or using it in chat.
+    *   Scheduled workflows, File Sync and monitoring of a legal workspace stop until the person they run as has accepted.
+    *   (Ref: `functions_workspace_agreement_policy.py`, `WORKSPACE_AGREEMENTS.md`)
+
+### **(v1.0.473)**
+
+#### New Features
+
+*   **Workspace Monitoring Screens**
+    *   A group has a **Monitoring** section while the setting is on. It lists the findings to review beside the one that is open, with the quotes it rests on and links to the documents.
+    *   The Owner and Admins accept, dismiss or put back a finding, one at a time or several together. The next finding opens by itself.
+    *   The Owner sets it up on one page: what a run checks, when it runs, its limits and how far back it starts. A sentence at the top says what the choices mean, and looking back shows about how many documents that is.
+    *   The setup page says what monitoring doesn't do: only documents added after it is turned on are compared, and adding a follow-up doesn't search older documents.
+    *   The page always says why monitoring isn't doing its work: a run that reached its token or time limit, an Owner who can't run it, an agreement that isn't accepted, a failed run, or an archived group.
+    *   Each follow-up shows how many findings wait for a review, and the group's Overview has one line with the total.
+    *   The workflow behind monitoring is shown in **Workflows** as kept by Monitoring, without buttons to change or run it there.
+    *   The API has two new routes, for the number of findings for each follow-up and for how many documents looking back would read.
+    *   (Ref: `MonitoringSection.tsx`, `MonitoringFindings.tsx`, `MonitoringSetup.tsx`, `workspaceMonitoring.ts`, `functions_workspace_monitoring.py`, `route_backend_workspace_monitoring.py`, `WORKSPACE_MONITORING.md`)
+
+#### Bug Fixes
+
+*   **Review Lists On A Phone**
+    *   In the Review center and in Follow-ups, long titles made the list and the details wider than a narrow screen, so their right side was cut off. They now fit.
+    *   (Ref: `ReviewWorkbenchLayout.tsx`)
+
+### **(v1.0.472)**
+
+#### New Features
+
+*   **Workspace Monitoring, Service And API**
+    *   A group's Owner can schedule a run that compares new documents with the group's open follow-ups and its earlier documents, and saves what it finds for a person to review. A run changes nothing else.
+    *   Every finding quotes the passages it rests on, and the application checks that each quote is in the document.
+    *   The Owner and Admins accept or dismiss findings. Accepting one notes it on the follow-up, which stays open. A dismissed finding doesn't come back for the same document.
+    *   A run acts as the group's current Owner. It reads each new document once, and with nothing new it asks no model.
+    *   Administrators set how often it may run and the most tokens, documents and minutes for each run. A run that reaches a limit goes on from there the next time.
+    *   If monitoring can't run, it says why, tells the Owner and Admins once, and goes on by itself when the reason is gone.
+    *   Legal hold covers findings, and an archive package has all of them. No run starts in a group that is being archived or is archived.
+    *   It is stored in a new Azure Cosmos DB container, `group_monitoring_records`, which the Bicep and Terraform deployments create and backups include.
+    *   Administrators turn it on with **Workspace Monitoring** in the workspace settings. It is off by default and needs Follow-ups and group workflows. This version is used through the API and has no screens yet.
+    *   (Ref: `functions_workspace_monitoring.py`, `functions_workspace_monitoring_run.py`, `functions_workspace_monitoring_findings.py`, `functions_workspace_monitoring_policy.py`, `route_backend_workspace_monitoring.py`, `functions_workflow_runner.py`, `WORKSPACE_MONITORING.md`)
+
+### **(v1.0.470)**
+
+#### New Features
+
+*   **Workflow Tasks That Read Only What Is New**
+    *   A workflow task's document selection can read only the documents added, or added and updated, since the task's last good run. The first run reads the last day unless the selection says otherwise.
+    *   After a failed or cancelled run, the next run reads the same documents again. A document that is still being processed is picked up once it is ready.
+    *   When there are more new documents than the task's limit, the oldest are read first and the rest wait for the next run. The run's activity says how many were left.
+    *   A run with nothing new can be skipped before it creates a message, calls a model or sends an alert.
+    *   Saved workflows don't change. It is set through the API in this version, and the workflow editor doesn't have a control for it yet.
+    *   (Ref: `functions_workflow_document_selection.py`, `functions_workflow_runner.py`, `functions_workflow_runtime.py`, `functions_document_access_index.py`, `WORKFLOW_DOCUMENT_SELECTION.md`)
+
+### **(v1.0.467)**
+
+#### New Features
+
+*   **Follow-ups In Group Workspaces**
+    *   A group has a **Follow-ups** section: a list of what the team is still waiting on or looking for, each with a title, detail, the person it is assigned to, a due date, tags and a history.
+    *   Every member can add one and write notes. The Owner, Admins and the assigned person edit and close. Nobody can delete one.
+    *   Each change is saved together with a history entry that has the values before and after. If two people edit the same follow-up, the second is told and nothing is overwritten.
+    *   Legal hold covers follow-ups, and an archive package has all of them with their history. From the approval of an archive on, they can be read but not changed.
+    *   A group that asks for its workspace agreement before opening it asks before follow-ups too.
+    *   They are stored in a new Azure Cosmos DB container, `group_follow_ups`, which the Bicep and Terraform deployments create and backups include.
+    *   Administrators turn it on with **Follow-ups** in the workspace settings. It is off by default and is in the React interface only.
+    *   (Ref: `functions_follow_ups.py`, `functions_follow_ups_policy.py`, `route_backend_follow_ups.py`, `functions_workspace_archive.py`, `FollowUpsSection.tsx`, `FollowUpForm.tsx`, `WORKSPACE_FOLLOW_UPS.md`)
+
 ### **(v1.0.461)**
 
 #### New Features
@@ -125,6 +209,23 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **A Mask Saved In An Unexpected Form Hides The Whole Message**
     *   When approved access can't read where a message's masked text starts and ends, the whole message is hidden.
     *   (Ref: `functions_conversation_access_view.py`, `test_conversation_access_view.py`)
+
+*   **A Workflow Task's Failed Agent Call Stays Failed After An Upgrade**
+    *   When a workflow started before 1.0.414 continued after the upgrade, a chat task that had failed because one agent call failed could end as succeeded if the agent had also called another agent that answered. The task now stays failed.
+    *   Two functional tests no longer import a name they do not use.
+    *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `test_orchestration_continuation_offer_paths.py`, `test_orchestration_run25_offer_lineage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
+### **(v1.0.417)**
+
+#### Bug Fixes
+
+*   **A Prepared Answer Isn't Lost When Storage Fails**
+    *   If storage failed while a prepared answer was being given, a chat turn could end with no answer and no retry. The answer is now saved in one step, and the server tries again for about half an hour.
+    *   If the answer still can't be saved, you can retry it from the reply.
+    *   A reply no longer keeps saying that the next attempt follows on its own when the server couldn't update it the first time.
+    *   A workflow task no longer fails without a decision when another worker lets go of its chat run at that moment.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_recovery.py`, `functions_orchestration_runs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_follow_without_a_person.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.415)**
 
 #### Bug Fixes

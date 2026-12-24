@@ -44,7 +44,9 @@ CONTAINERS = {
     "cosmos_data_management_jobs_container": "id", "cosmos_data_management_job_items_container": "job_id",
     "cosmos_approvals_container": "group_id", "cosmos_settings_container": "id", "cosmos_activity_logs_container": "user_id",
     "cosmos_group_documents_container": "id", "cosmos_group_prompts_container": "id",
-    "cosmos_agent_facts_container": "scope_id", "cosmos_workspace_conversation_usage_container": "scope_key",
+    "cosmos_agent_facts_container": "scope_id", "cosmos_group_follow_ups_container": "group_id",
+    "cosmos_group_monitoring_records_container": "group_id",
+    "cosmos_workspace_conversation_usage_container": "scope_key",
     "cosmos_conversations_container": "id", "cosmos_messages_container": "conversation_id",
     "cosmos_collaboration_conversations_container": "id", "cosmos_collaboration_messages_container": "conversation_id",
     "cosmos_group_conversations_container": "id", "cosmos_group_messages_container": "conversation_id",
@@ -288,6 +290,18 @@ def fill(world):
         {"id": "f1", "scope_id": "g1", "scope_type": "group", "value": "Fact", "value_embedding": [0.1]},
         {"id": "f2", "scope_id": "uma", "scope_type": "user", "conversation_id": "mine", "value": "Tied"},
     )
+    cosmos["cosmos_group_follow_ups_container"].add(
+        {"id": "n2", "group_id": "g1", "record_type": "note", "follow_up_id": "w1", "kind": "closed", "at": "2026-12-02"},
+        {"id": "w1", "group_id": "g1", "record_type": "follow_up", "title": "Signed amendment", "status": "closed"},
+        {"id": "n1", "group_id": "g1", "record_type": "note", "follow_up_id": "w1", "kind": "created", "at": "2026-12-01"},
+        {"id": "w2", "group_id": "g2", "record_type": "follow_up", "title": "Private to g2", "status": "open"},
+    )
+    cosmos["cosmos_group_monitoring_records_container"].add(
+        {"id": "f_2", "group_id": "g1", "record_type": "finding", "state": "dismissed", "found_at": "2026-12-02"},
+        {"id": "monitor", "group_id": "g1", "record_type": "monitor", "state": "off"},
+        {"id": "f_1", "group_id": "g1", "record_type": "finding", "state": "new", "found_at": "2026-12-01"},
+        {"id": "f_3", "group_id": "g2", "record_type": "finding", "state": "new", "found_at": "2026-12-01"},
+    )
     cosmos["cosmos_conversations_container"].add(
         {"id": "mine", "user_id": "uma"}, {"id": "hidden", "user_id": "uma"}, {"id": "unrelated", "user_id": "uma"},
     )
@@ -364,6 +378,13 @@ def test_a_package_holds_everything_the_group_has_and_nothing_else(world):
     assert files["documents/v1/v2/original.pdf"] == b"second version"
     assert [prompt["id"] for prompt in json.loads(files["prompts/prompts.json"])] == ["p1"]
     assert json.loads(files["agent_memory/facts.json"]) == [{"id": "f1", "scope_id": "g1", "scope_type": "group", "value": "Fact"}]
+    # Closed follow-ups are included, with their history oldest first.
+    assert json.loads(files["follow_ups/follow_ups.json"]) == [{
+        "id": "w1", "group_id": "g1", "record_type": "follow_up", "title": "Signed amendment", "status": "closed"}]
+    assert [note["id"] for note in rows(files["follow_ups/notes.jsonl"])] == ["n1", "n2"]
+    # Every finding is included, whatever was decided about it, with the setup that found it.
+    assert json.loads(files["monitoring/monitor.json"]) == {"id": "monitor", "group_id": "g1", "record_type": "monitor", "state": "off"}
+    assert [row["id"] for row in rows(files["monitoring/findings.jsonl"])] == ["f_1", "f_2"]
     # A deleted message is part of the record.
     assert [row["id"] for row in rows(files["conversations/mine/conversations/messages.jsonl"])] == ["m1", "m2"]
     assert rows(files["conversations/mine/thoughts.jsonl"])[0]["id"] == "t1"
@@ -1086,6 +1107,8 @@ def test_the_package_is_what_the_group_had_when_it_was_approved(world):
     ("cosmos_group_documents_container", ("v2", "v2"), {"title": "Changed"}, "v2"),
     ("cosmos_group_prompts_container", ("p1", "p1"), {"content": "Changed"}, "g1"),
     ("cosmos_agent_facts_container", ("g1", "f1"), {"value": "Changed"}, "g1"),
+    ("cosmos_group_follow_ups_container", ("g1", "w1"), {"title": "Changed"}, "g1"),
+    ("cosmos_group_monitoring_records_container", ("g1", "f_1"), {"state": "accepted"}, "g1"),
 ])
 def test_a_retry_names_what_changed_since_the_archive_started(world, container, key, change, gap):
     world.archives.on_write = lambda name: (_ for _ in ()).throw(RuntimeError("down"))

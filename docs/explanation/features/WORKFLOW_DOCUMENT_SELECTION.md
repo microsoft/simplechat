@@ -65,6 +65,98 @@ Regex matching has a 20 ms per-match timeout. Capture is bounded by 10,000
 candidates, 30 seconds, and the action's document limit. These are safeguards,
 not new admin settings. A failure never becomes an empty or truncated success.
 
+## Since the last run
+
+**Implemented in version: 1.0.470** (server contract; the editor control is
+tracked separately in issue 2175).
+
+A selection can carry a `window` instead of a rolling number of minutes. A task
+then reads only the documents that are new since its last good run:
+
+```json
+{
+  "scopes": [{"scope_type": "group", "scope_id": "<group-id>"}],
+  "filters": {"operator": "and", "conditions": []},
+  "window": {"kind": "since_last_run", "first_run_minutes": 1440},
+  "time_basis": "added",
+  "on_empty": "skip_run"
+}
+```
+
+| Window | Meaning |
+| --- | --- |
+| `{"kind": "rolling", "minutes": N}` | The existing rolling window. It is stored as `recent_window_minutes`, so saved selections don't change. |
+| `{"kind": "since_last_run", "first_run_minutes": N}` | New since the last good run. The first run reads the last `N` minutes: 1,440 by default, 525,600 at most. |
+
+Any other kind is refused with `document_selection_window_unsupported`. It is
+never read as a rolling window. With a `since_last_run` window, `time_basis`
+defaults to `added`.
+
+### The mark
+
+Each task keeps a mark on the workflow record, in `selection_watermarks`, under
+its task ID (or `workflow` for a workflow with no task list). The mark is a time
+and a document ID, so documents that share a second are still told apart. The
+next window starts just after it.
+
+- The mark moves only when the run ends well: completed, partly completed or
+  skipped, with every requested file delivered. After a failed, cancelled or
+  incomplete run, the next run reads the same documents again.
+- It is saved in the same write that finishes the run. The runtime owns it, so
+  saving the workflow in an editor neither sets nor clears it.
+- It belongs to one selection. When the workspaces, filters or time basis
+  change, or the file kind of a merge does, the task starts again from the
+  first-run window.
+
+```mermaid
+flowchart LR
+    A[Mark from the last good run] --> B[Read new documents, oldest first]
+    B --> C{Anything new?}
+    C -- Yes --> D[Run the task]
+    C -- "No, on_empty: skip_run" --> E[Skip quietly]
+    D -- Ended well --> F[Move the mark]
+    D -- Failed --> G[Leave the mark]
+    E --> F
+```
+
+### Where a window ends
+
+The window ends 10 seconds before the documents are chosen, because an upload is
+stamped shortly before it is written. It ends earlier in three cases:
+
+- **A document is still processing.** The window stops before it for up to 24
+  hours from its upload, so it is read once it is ready. After that, or when its
+  processing failed, it is passed over and counted.
+- **There are more new documents than the task's limit.** The oldest are read
+  first and the mark stops after them. The rest wait for the next run.
+- **Reading reached its candidate or time limit.** The window ends at the last
+  second that was read completely, so a large import is worked through over
+  several runs.
+
+The task's selection summary reports this in `window`: `remaining`,
+`remaining_exact` (false when `remaining` is only a lower bound), `more` and
+`passed_over`. The run's activity says the same in words.
+
+### Nothing new
+
+`on_empty: "skip_run"` is available only with this window. When every task that
+uses it finds nothing, the run ends as `skipped` before it creates a message,
+calls a model or sends an alert, and those marks move. The workflow's other
+tasks don't run either. If the check can't be completed, the run goes ahead and
+the task reports the problem.
+
+### Limits
+
+- `added` looks at upload time. A document that is shared into a workspace, or
+  given a matching tag, after the mark passed its upload time isn't picked up.
+  Use `added_or_updated` when a filter depends on tags or other details that
+  are set later.
+- `added_or_updated` can't use the catalog's order. More than 10,000 candidates
+  in the chosen workspaces fail with `document_selection_incomplete`.
+- A task inside a loop can't use this window, because one mark can't describe
+  several rounds of the same task.
+- Preview has no run behind it, so it shows what a first run would read.
+
 ## Authorization, capture, and native actions
 
 The preview and runtime share `functions_workflow_document_selection.py` and
@@ -178,6 +270,11 @@ typed conversational edits. Preview policy tests are in
 `functional_tests/test_workflow_goal_first_authoring.py` covers partial calendars,
 3/10/16/64 operations, upload-time semantics, every runtime action, strict
 decision validation, selected/scoped authorization and retry/resume integrity.
+
+`functional_tests/test_workflow_selection_since_last_run.py` covers the
+`since_last_run` window: when the mark moves, batches that share a second,
+documents still processing, large imports, changed selections, quiet runs, and
+whole durable runs through the production queue and runner.
 
 `ui_tests/test_v2_workflow_document_selection.py` exercises the production bundle
 at mobile and desktop widths, exact save payloads, explanatory controls,

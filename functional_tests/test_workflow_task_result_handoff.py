@@ -32,6 +32,7 @@ from test_support.workflow_results import workflow_result_helpers
 from functions_m365_citations import m365_display_time_zone
 from functions_orchestration_execution_policy import generated_file_publication_allowed
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
+from functions_workflow_document_selection import collect_selection_marks, selection_marks_to_save
 from functions_workflow_result_store import WorkflowResultStore
 from functions_workflow_schedules import WORKFLOW_SCHEDULED_TRIGGER_TYPES, workflow_run_time_context
 from functions_workflow_results import (
@@ -212,6 +213,7 @@ def build_inventory_run(record_count=1, note_size=0, *, blob=True):
         "DOCUMENT_ACTION_TYPE_COMPARISON": "compare",
         "DOCUMENT_ACTION_TYPE_SEARCH": "search",
         "DOCUMENT_ACTION_TYPE_MERGE": "merge",
+        "DOCUMENT_ACTION_TARGET_MODE_RECENT": "recent",
         "DOCUMENT_ACTION_CONTEXT_WORKFLOW": "workflow",
         "DOCUMENT_ACTION_ANALYSIS_MODE_PER_DOCUMENT": "per_document",
         "normalize_document_action_analysis_mode": lambda value: value or "combined",
@@ -230,8 +232,12 @@ def build_inventory_run(record_count=1, note_size=0, *, blob=True):
         # Real, dependency-free schedule rules used when a run entrypoint prepares its workflow.
         "WORKFLOW_SCHEDULED_TRIGGER_TYPES": WORKFLOW_SCHEDULED_TRIGGER_TYPES,
         "workflow_run_time_context": workflow_run_time_context,
+        # Real, dependency-free rules for the marks a since-last-run selection leaves.
+        "collect_selection_marks": collect_selection_marks,
+        "selection_marks_to_save": selection_marks_to_save,
         # The real Microsoft 365 time zone scope a run holds for its steps.
         "m365_display_time_zone": m365_display_time_zone,
+        "is_monitor_workflow": lambda workflow: False,
     })
     runner.update({
         "_result_reads": loaded_refs,

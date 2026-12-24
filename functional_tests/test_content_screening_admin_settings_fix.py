@@ -77,6 +77,7 @@ def patch_handler(settings, *, write_succeeds=True, validation_error=None):
         "get_settings": Mock(side_effect=lambda **kwargs: deepcopy(settings)),
         "legal_hold_setting_errors": lambda *_args: {},
         "workspace_archive_setting_errors": lambda *_args: {},
+        "workspace_monitoring_setting_errors": lambda *_args: {},
         "case_record_setting_errors": lambda *_args: {},
         "legal_workspace_setting_errors": lambda *_args: {},
         "normalize_admin_settings_updates": fields.normalize_admin_settings_updates,

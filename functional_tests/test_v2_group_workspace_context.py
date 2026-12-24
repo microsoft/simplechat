@@ -2,7 +2,7 @@
 """
 Selected-group context authorization, safe projection, and activation contracts.
 
-Version: 0.261.448
+Version: 1.0.479
 Implemented in: 0.261.126
 Shared shell and native delegation integration: 0.261.127
 Members navigation section (M7B): 0.261.155
@@ -443,6 +443,31 @@ def test_conversations_is_reported_only_while_the_list_is_on(environment, user_i
         entry = read_as(environment, user_id).get_json()["sections"]["conversations"]
         assert (entry["group"], entry["enabled"], entry["can_manage"]) == ("manage", manager, False)
         assert (entry["reason"] is None) is manager
+
+
+def test_follow_ups_is_reported_to_every_member_only_while_it_is_on(environment):
+    """The section is left out until an administrator turns it on, and follows the group's status."""
+    assert "follow-ups" not in read_as(environment, "reader").get_json()["sections"]
+    environment.settings["enable_workspace_follow_ups"] = True
+    for user_id in ("owner", "admin", "manager", "reader"):
+        entry = read_as(environment, user_id).get_json()["sections"]["follow-ups"]
+        assert (entry["group"], entry["enabled"], entry["reason"]) == ("knowledge", True, None)
+    environment.records["group-a"]["status"] = "inactive"
+    entry = read_as(environment, "reader").get_json()["sections"]["follow-ups"]
+    assert entry["enabled"] is False and entry["reason"]
+
+
+def test_monitoring_is_reported_only_while_everything_it_needs_is_on(environment):
+    """Every member may open it, and only the Owner may set it up."""
+    needed = ("enable_workspace_follow_ups", "allow_group_workflows", "enable_workspace_monitoring")
+    environment.settings.update(dict.fromkeys(needed, True))
+    for user_id in ("owner", "admin", "manager", "reader"):
+        entry = read_as(environment, user_id).get_json()["sections"]["monitoring"]
+        assert (entry["group"], entry["enabled"], entry["can_manage"]) == ("automation", True, user_id == "owner")
+    for name in needed:
+        environment.settings[name] = False
+        assert "monitoring" not in read_as(environment, "reader").get_json()["sections"], name
+        environment.settings[name] = True
 
 
 def test_a_legal_workspace_is_named_to_every_member_and_adds_only_its_case(environment):

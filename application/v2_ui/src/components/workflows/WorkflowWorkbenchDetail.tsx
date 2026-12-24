@@ -8,6 +8,7 @@
 
 import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { clsx } from 'clsx';
+import { Link } from 'react-router-dom';
 import { Ban, Eye, GitBranch, Loader2, Pencil, Play, Trash2 } from 'lucide-react';
 import { GlassButton } from '../ui/primitives';
 import { ConfirmAction, Pill } from '../workspace/primitives';
@@ -18,6 +19,7 @@ import { WorkflowActivityLink } from '../workflowActivity/WorkflowActivityLinks'
 import { workflowScopeKey, type WorkflowDefinition, type WorkflowScope } from '../../lib/workflowEditor';
 import { workflowTriggerSummary } from '../../lib/workflowEditorSections';
 import { workflowDetailMeta, workflowIsRunning, workflowOverviewFacts } from '../../lib/workflowWorkbench';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 
 export type WorkflowDetailTab = 'overview' | 'runs' | 'flow';
 
@@ -83,6 +85,9 @@ export function WorkflowWorkbenchDetail({
     const tabRefs = useRef<Partial<Record<WorkflowDetailTab, HTMLButtonElement | null>>>({});
     const workflowId = workflow.id ?? '';
     const activeRun = workflowIsRunning(workflow);
+    // The server refuses these for a workflow another feature keeps, so they are not offered.
+    const managed = Boolean(workflow.managed_by);
+    const monitoringOn = useBootstrapStore((store) => store.data?.features?.enable_workspace_monitoring === true);
     const name = String(workflow.name ?? '');
     const description = String(workflow.description ?? '');
     const scopeKey = workflowScopeKey(scope);
@@ -122,7 +127,7 @@ export function WorkflowWorkbenchDetail({
                                 {busy ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : <Ban size={14} aria-hidden="true" />}
                                 Cancel
                             </GlassButton>
-                        ) : null) : permissions.canRun ? (
+                        ) : null) : permissions.canRun && !managed ? (
                             <GlassButton type="button" variant="primary" size="sm" disabled={busy || statusUnavailable || !workflowId}
                                 aria-label={`Run ${workflow.name ?? 'workflow'}`} onClick={onRun}>
                                 {busy ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : <Play size={14} aria-hidden="true" />}
@@ -130,7 +135,7 @@ export function WorkflowWorkbenchDetail({
                             </GlassButton>
                         ) : null}
                         <WorkflowActivityLink scope={scope} workflow={workflow} />
-                        <GlassButton type="button" variant="subtle" size="sm" disabled={activeRun || statusUnavailable || !workflowId}
+                        {managed ? null : <GlassButton type="button" variant="subtle" size="sm" disabled={activeRun || statusUnavailable || !workflowId}
                             aria-label={!permissions.canEdit ? `View ${workflow.name || 'workflow'}`
                                 : activeRun ? `${workflow.name || 'Workflow'} is running; cancel or wait before editing`
                                     : `Edit ${workflow.name || 'workflow'}`}
@@ -138,8 +143,8 @@ export function WorkflowWorkbenchDetail({
                             onClick={onEdit}>
                             {permissions.canEdit ? <Pencil size={14} aria-hidden="true" /> : <Eye size={14} aria-hidden="true" />}
                             {permissions.canEdit ? 'Edit' : 'View'}
-                        </GlassButton>
-                        {permissions.canDelete ? (
+                        </GlassButton>}
+                        {permissions.canDelete && !managed ? (
                             <ConfirmAction
                                 icon={<Trash2 size={15} />}
                                 label={`Delete ${workflow.name ?? 'workflow'}`}
@@ -153,6 +158,13 @@ export function WorkflowWorkbenchDetail({
                 </div>
                 {description ? (
                     <p className="mt-3 max-w-[80ch] text-sm leading-relaxed break-words text-text-2">{description}</p>
+                ) : null}
+                {managed && scope.type === 'group' ? (
+                    <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm text-text-2">
+                        Monitoring keeps this workflow. It is set up, run and turned off on the group&apos;s Monitoring page.
+                        {monitoringOn ? <> <Link to={`/groups/${encodeURIComponent(scope.groupId)}/monitoring`}
+                            className="text-accent underline underline-offset-2">Open Monitoring</Link></> : null}
+                    </p>
                 ) : null}
                 {actionError ? (
                     <p role="alert" className="mt-3 rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-sm text-danger">

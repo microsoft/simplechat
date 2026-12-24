@@ -2,8 +2,8 @@
 # test_case_reading.py
 """
 Functional test for reading a legal workspace's case record.
-Version: 1.0.461
-Implemented in: 1.0.461
+Version: 1.0.479
+Implemented in: 1.0.479
 
 This test ensures that the Owner and Admins of a legal workspace can read its own copy of a conversation
 only when stored facts prove that everyone in it had been told first and that nothing private had been

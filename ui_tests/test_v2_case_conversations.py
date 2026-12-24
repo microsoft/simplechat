@@ -1,8 +1,8 @@
 # test_v2_case_conversations.py
 """
 Browser test for reading the conversations a legal workspace keeps.
-Version: 1.0.461
-Implemented in: 1.0.461
+Version: 1.0.479
+Implemented in: 1.0.479
 
 This test ensures that a legal workspace's Owner finds the case's list with the reader beside it, that
 nothing opens by itself and each choice sends one read, that turns the record doesn't open are counted

@@ -209,8 +209,8 @@ recorded in the activity log. While a list is on, people see a notice on the wor
 in chat that says who can list their conversations.
 
 **Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
-administrator, put a group on hold. The group, its documents, prompts and agent memory, and the
-conversations that used its documents then can't be deleted by people, by retention or by file
+administrator, put a group on hold. The group, its documents, prompts, agent memory,
+follow-ups and monitoring findings, and the conversations that used its documents then can't be deleted by people, by retention or by file
 sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
@@ -293,8 +293,8 @@ show **Not recorded**. See
 [Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
 
 **Archiving of group workspaces** (`enable_workspace_archive`, off by default) copies a group's
-documents with every version, its prompts, its agent memory and the conversations that used its
-documents into one package, with a hash of every file. Before you turn it on:
+documents with every version, its prompts, its agent memory, its follow-ups, its monitoring findings
+and the conversations that used its documents into one package, with a hash of every file. Before you turn it on:
 
 - Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.
 - Turn on conversation recording and let **Past conversations** finish. An archive can't start before that.
@@ -306,7 +306,7 @@ platform admin, approves on the **Approvals** page within three days.
 
 After approval:
 
-1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts or agent memory, or delete an item on legal hold. Let uploads finish first: a document still being processed is listed as a gap.
+1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts, agent memory or follow-ups, or delete an item on legal hold. Monitoring starts no new run. Let uploads finish first: a document still being processed is listed as a gap.
 2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had. It does not release the legal hold: that needs its own request and a second person.
 3. If something is missing, someone other than the requester chooses **Read and accept the gaps**, ticks each reason and accepts them.
 4. The group is marked archived, with the package's hash. Members see that it is archived and the date. They don't see who asked, the reason or the case number. The case status of a legal workspace becomes **Archived**.

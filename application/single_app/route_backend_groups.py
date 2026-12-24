@@ -41,6 +41,8 @@ from functions_settings import (
     is_group_workspace_file_download_enabled,
 )
 from swagger_wrapper import swagger_route, get_auth_security
+from functions_follow_ups import delete_group_follow_ups
+from functions_workspace_monitoring import delete_group_monitoring
 from functions_legal_hold import LegalHoldRefusal, assert_group_deletable
 from functions_route_errors import log_route_exception
 from public_errors import public_error_message
@@ -420,6 +422,9 @@ def register_route_backend_groups(bp):
             return jsonify({"error": str(error), "code": error.code}), error.status_code
         except exceptions.CosmosAccessConditionFailedError:
             return jsonify({"error": "The group changed. Refresh and try again."}), 409
+        # The group is gone either way. A failure here is in the application log.
+        delete_group_follow_ups(group_id)
+        delete_group_monitoring(group_id)
         return jsonify({"message": "Group deleted successfully"}), 200
 
     @bp.route("/api/groups/<group_id>", methods=["PATCH", "PUT"])

@@ -2,7 +2,7 @@
 
 ## Overview
 
-A workspace archive package is one folder with a copy of what a group workspace holds: its documents with every version, its prompts, its agent memory, and every conversation that used its documents. A manifest lists every file with its SHA-256, so the package can be checked later, with or without SimpleChat.
+A workspace archive package is one folder with a copy of what a group workspace holds: its documents with every version, its prompts, its agent memory, its follow-ups, its monitoring findings, and every conversation that used its documents. A manifest lists every file with its SHA-256, so the package can be checked later, with or without SimpleChat.
 
 Archiving a group takes two people. One asks, a different one approves, and only then is the package made. The group is read-only from the approval on, and is marked archived with the package's hash once the package is confirmed.
 
@@ -40,7 +40,7 @@ Archiving uses the existing `locked` status, with a record in the group's `lifec
 
 ### What read-only covers
 
-While a group is being archived or is archived, nobody can add or change its documents, versions, tags, sharing, prompts or agent memory, and file sync doesn't run for it. The check is in the functions that write, so it covers every route and agent. A document that was already being processed when the archive began may finish.
+While a group is being archived or is archived, nobody can add or change its documents, versions, tags, sharing, prompts, agent memory or follow-ups, and file sync and monitoring don't run for it. The check is in the functions that write, so it covers every route and agent. A document that was already being processed when the archive began may finish.
 
 Deleting is refused too, for people and agents, including a held item that two people agreed to delete (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). Someone who asks is told that the group is archived, and a request from before the archive fails when it is approved. Retention is the exception: see the limitations.
 
@@ -93,7 +93,7 @@ A finished package is never written to again. `manifest.sha256` shows whether it
 The package is what the group had when the archive was approved, however often it is retried.
 
 - **Conversations:** one that first used the group's documents after the approval is left out, and so are messages from after it. The conversation's row in `conversations/index.json` counts the messages left out, and the ones that were changed after the approval.
-- **Documents, prompts and agent memory:** the group is read-only, so these shouldn't change. If one did change after the package was planned and before it was copied, the package has the changed copy and names it as a gap, `changed_while_archiving`.
+- **Documents, prompts, agent memory, follow-ups and monitoring:** the group is read-only, so these shouldn't change. If one did change after the package was planned and before it was copied, the package has the changed copy and names it as a gap, `changed_while_archiving`.
 - **The group's details and members:** compared with what they were at the approval, in the same way.
 - **Storage:** the storage account is fixed when the archive starts. If backup storage is changed after that, the archive can't go on until it is changed back.
 
@@ -107,7 +107,7 @@ If legal hold is on, the group is placed on hold when the archive is approved, w
 
 A package is built by a `workspace_archive` job on the Data Management engine. The job has the engine's lease, recovery, cancel and retry. It is not a backup: backup retention does not remove packages, and backups do not contain them.
 
-The work is one saved item per document version and per conversation, plus one each for the group record, prompts and agent memory. A job that stops carries on from the last finished item.
+The work is one saved item per document version and per conversation, plus one each for the group record, prompts, agent memory, follow-ups and monitoring. A job that stops carries on from the last finished item.
 
 1. **Plan:** list what the group holds and save one item for each part.
 2. **Items:** copy each part and hash the bytes as they are sent.
@@ -125,6 +125,8 @@ The work is one saved item per document version and per conversation, plus one e
   documents/<family id>/<version id>/record.json, original.<ext>
   prompts/prompts.json
   agent_memory/facts.json
+  follow_ups/follow_ups.json, notes.jsonl  every follow-up, open and closed, and their history
+  monitoring/monitor.json, findings.jsonl  the setup, and every finding with the decisions about it
   conversations/index.json
   conversations/<id>/usage.json           which of the group's documents it used
   conversations/<id>/<store>/conversation.json, messages.jsonl

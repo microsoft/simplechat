@@ -1,5 +1,5 @@
 // test_v2_conversation_access_logic.mjs
-// Version: 1.0.420
+// Version: 1.0.479
 // Implemented in: 1.0.419
 // Reading a group's conversation with approval: where it is offered, which conversations a grant
 // opens and until when, how long is left, how sources that can't be named and content that isn't

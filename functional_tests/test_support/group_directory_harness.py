@@ -640,6 +640,10 @@ def group_directory_environment():
         }, operations_namespace)
         env.operations_namespace = operations_namespace
         stack.enter_context(patch.dict(sys.modules, {
+            # Only deleting a group reads it, and it would load the workflow engine.
+            "functions_workspace_monitoring": module_stub(
+                "functions_workspace_monitoring", delete_group_monitoring=lambda group_id: True,
+            ),
             "functions_simplechat_operations": module_stub(
                 "functions_simplechat_operations",
                 create_group_for_current_user=operations_namespace["create_group_for_current_user"],

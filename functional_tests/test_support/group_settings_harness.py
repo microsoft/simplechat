@@ -509,6 +509,10 @@ def group_settings_environment():
                 _log_group_member_addition=_refuse("_log_group_member_addition"),
                 _notify_group_member_addition=_refuse("_notify_group_member_addition"),
             ),
+            # Only deleting a group reads it, and it would load the workflow engine.
+            "functions_workspace_monitoring": module_stub(
+                "functions_workspace_monitoring", delete_group_monitoring=lambda group_id: True,
+            ),
             "functions_group_document_reads": module_stub(
                 "functions_group_document_reads",
                 count_current_group_documents=env.count_current_group_documents,

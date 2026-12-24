@@ -162,6 +162,7 @@ class RunHarness:
         namespace = {
             "RUN_CLOCK_FIELD": "_run_clock",
             "m365_display_time_zone": citations.m365_display_time_zone,
+            "is_monitor_workflow": lambda workflow: False,
             "workflow_run_time_context": schedules.workflow_run_time_context,
             "WORKFLOW_SCHEDULED_TRIGGER_TYPES": schedules.WORKFLOW_SCHEDULED_TRIGGER_TYPES,
             "RESULTS_RECEIPT_KEY": "results_receipt",
@@ -184,6 +185,10 @@ class RunHarness:
             "workflow_unit": lambda name, operation, inputs=None, replay_safe=False: operation(),
             "_execute_workflow_file_sync": lambda workflow, run_id, trigger_source: None,
             "_apply_file_sync_context_to_workflow": _unexpected("_apply_file_sync_context_to_workflow"),
+            # No task here selects documents; test_workflow_selection_since_last_run.py covers that look.
+            "_new_document_selection_empty": lambda workflow, settings, run_id: None,
+            "collect_selection_marks": lambda execution_result: {},
+            "selection_marks_to_save": lambda run, marks: {},
             "_ensure_workflow_conversation": lambda workflow, run_record=None, run_id=None: {"id": "conversation-1"},
             "cosmos_messages_container": None,
             "_create_user_message": lambda conversation_id, workflow, trigger_source, run_id: {"id": "message-1"},

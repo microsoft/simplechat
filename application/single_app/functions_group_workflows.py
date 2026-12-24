@@ -8,6 +8,7 @@ import logging
 import uuid
 from datetime import datetime, timezone
 
+from azure.core import MatchConditions
 from azure.cosmos import exceptions
 
 from config import (
@@ -61,12 +62,14 @@ from functions_workflow_alerts import normalize_workflow_alert_settings
 from functions_workflow_result_store import delete_workflow_run_results
 from functions_workflow_bindings import authorize_workflow_reference
 from functions_workflow_definition_store import (
+    WORKFLOW_RUNTIME_FIELDS,
     create_workflow_definition_record_if_absent,
     refuse_save_of_deleted_workflow,
     save_workflow_definition_record,
     update_workflow_runtime_record,
 )
 from functions_workflow_definitions import (
+    WorkflowDefinitionConflict,
     WorkflowPublicValidationError,
     WorkflowSourceUnavailableError,
     apply_workflow_origin,
@@ -75,6 +78,7 @@ from functions_workflow_definitions import (
     workflow_definition_for_editor,
 )
 from functions_workflow_runtime_store import workflow_runtime_store
+from functions_workspace_monitoring_policy import MANAGED_WORKFLOW_MESSAGE, is_monitor_workflow
 
 
 WORKFLOW_CONVERSATION_ACCESS_ERROR = 'Workflow conversation not found or access denied.'
@@ -502,6 +506,11 @@ def get_due_group_workflows(limit=20):
         return []
 
 
+def _refuse_managed_workflow_id(group_id, workflow_id):
+    if is_monitor_workflow({'group_id': group_id, 'id': workflow_id}):
+        raise WorkflowDefinitionConflict(MANAGED_WORKFLOW_MESSAGE)
+
+
 def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_info=None, *, settings=None,
                                   workflow_id=None, origin=None, resolve_document=None, sanitize_source=None):
     """Normalize and authorize a group workflow exactly as saving it would, without writing.
@@ -535,6 +544,7 @@ def build_group_workflow_document(group_id, workflow_data, actor_user_id, user_i
         existing_workflow = None
     else:
         workflow_id = str(workflow_data.get('id') or '').strip()
+        _refuse_managed_workflow_id(group_id, workflow_id)
         existing_workflow = get_group_workflow(group_id, workflow_id) if workflow_id else None
         refuse_save_of_deleted_workflow(cosmos_group_workflows_container, group_id, workflow_data, existing_workflow)
 
@@ -825,6 +835,37 @@ def create_group_workflow_if_absent(group_id, workflow_data, actor_user_id, user
         return existing_server_created_workflow(record, proposal_id), False
     debug_print(f"[GROUP_WORKFLOW_STORE] Created workflow {record.get('id')} for group {group_id}")
     return record, True
+
+
+def save_managed_group_workflow(group_id, workflow_id, managed_by, workflow_data, actor_user_id):
+    """Create or change the workflow a feature owns, under the id that feature gives it.
+
+    Its schedule and whether it is on can change while a run is active: that run keeps the copy it
+    started with. The next run time is worked out again on every save, and where each selection got
+    to is kept.
+    """
+    document, _existing = build_group_workflow_document(group_id, workflow_data, actor_user_id)
+    document.update(id=workflow_id, managed_by=managed_by)
+    kept = WORKFLOW_RUNTIME_FIELDS - {'next_run_at'} | {'created_at', 'created_by'}
+    for _attempt in range(5):
+        try:
+            current = cosmos_group_workflows_container.read_item(item=workflow_id, partition_key=group_id)
+        except exceptions.CosmosResourceNotFoundError:
+            try:
+                return _strip_cosmos_metadata(cosmos_group_workflows_container.create_item(body=document))
+            except exceptions.CosmosResourceExistsError:
+                continue
+        if current.get('deleting'):
+            break
+        body = {**document, **{name: current[name] for name in kept if name in current}}
+        try:
+            return _strip_cosmos_metadata(cosmos_group_workflows_container.replace_item(
+                item=workflow_id, body=body, etag=current['_etag'], match_condition=MatchConditions.IfNotModified,
+            ))
+        except exceptions.CosmosHttpResponseError as exc:
+            if exc.status_code != 412:
+                raise
+    raise WorkflowDefinitionConflict('This workflow is being updated. Try again.')
 
 
 def update_group_workflow_runtime_fields(group_id, workflow_id, updates):

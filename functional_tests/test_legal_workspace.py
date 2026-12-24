@@ -2,7 +2,7 @@
 # test_legal_workspace.py
 """
 Functional test for creating a legal workspace.
-Version: 1.0.402
+Version: 1.0.479
 Implemented in: 1.0.402
 
 This test ensures that a legal workspace is saved once, already legal and already on a hold in the

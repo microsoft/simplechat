@@ -2,7 +2,7 @@
 """
 Functional contracts for the lightweight V2 active-scope read and phase timings.
 
-Version: 1.0.425
+Version: 1.0.479
 Implemented in: 0.261.305
 Updated in: 1.0.142 (the OrchestrationUser per-user check is stubbed with the others)
 Updated in: 1.0.425 (a legal workspace that keeps a case record is marked)

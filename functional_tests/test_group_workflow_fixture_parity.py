@@ -402,6 +402,7 @@ class RealWorkflowRoutes:
             "WorkflowPublicValidationError": RuntimeError,
             "AnalysisResultUnavailable": RuntimeError,
             "M365_ACTIVE_STATES": ("waiting_approval", "waiting_sign_in"),
+            "is_monitor_workflow": lambda workflow: False,
             # The M365User run check admits everyone while the requirement is off (1.0.294).
             "M365PolicyError": type("M365PolicyError", (Exception,), {}),
             "require_m365_workflow_admission": lambda workflow, user_roles, settings=None: None,

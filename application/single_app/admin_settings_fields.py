@@ -4300,6 +4300,78 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
         },
         {
+            "key": "enable_workspace_follow_ups",
+            "type": "switch",
+            "role": "capability",
+            "label": "Follow-ups",
+            "help": (
+                "Gives each group a list of what it is still waiting on or looking for. Every member "
+                "can add one and write notes. The Owner, Admins and the person it is assigned to "
+                "close them. Follow-ups are closed, never deleted, and keep their history."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspaces", "equals": True},
+        },
+        {
+            "key": "enable_workspace_monitoring",
+            "type": "switch",
+            "role": "capability",
+            "label": "Workspace Monitoring",
+            "help": (
+                "Lets a group's Owner schedule a run that compares new documents with the group's "
+                "follow-ups and earlier documents, and saves what it finds for a person to review. A run "
+                "changes nothing else. It uses the default model, runs as the group's current Owner, and "
+                "needs Follow-ups and group workflows."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_workspace_follow_ups", "equals": True},
+                {"key": "allow_group_workflows", "equals": True},
+            ],
+        },
+        {
+            "key": "workspace_monitoring_most_frequent",
+            "type": "select",
+            "label": "Most Frequent Monitoring Schedule",
+            "help": "The most often an Owner may have monitoring run.",
+            "default": "daily",
+            "options": [
+                {"value": "daily", "label": "Every day"},
+                {"value": "weekly", "label": "Once a week"},
+            ],
+            "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
+        },
+        {
+            "key": "workspace_monitoring_max_tokens_per_run",
+            "type": "number",
+            "label": "Monitoring Tokens per Run",
+            "help": "A run stops before this many model tokens, and the next run goes on from there. Owners can set less.",
+            "default": 1000000,
+            "min": 50000,
+            "max": 10000000,
+            "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
+        },
+        {
+            "key": "workspace_monitoring_max_documents_per_run",
+            "type": "number",
+            "label": "Monitoring Documents per Run",
+            "help": "The most new documents one run reads, oldest first. The rest wait for the next run. Owners can set less.",
+            "default": 25,
+            "min": 1,
+            "max": 500,
+            "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
+        },
+        {
+            "key": "workspace_monitoring_max_run_minutes",
+            "type": "number",
+            "label": "Monitoring Minutes per Run",
+            "help": "A run starts no new work after this long, and the next run goes on from there. Owners can set less.",
+            "default": 30,
+            "min": 5,
+            "max": 240,
+            "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
+        },
+        {
             "key": "enable_group_workspace_agreements",
             "type": "switch",
             "label": "Workspace agreements",
@@ -7793,8 +7865,8 @@ ADMIN_SETTINGS_FIELDS = {
             "help": (
                 "A group's Owner or Admin, or a Control Center administrator, can ask to archive the "
                 "group. After a different person approves, the group becomes read-only and its "
-                "documents, prompts, agent memory and the conversations that used its documents are "
-                "copied into one package, with a hash of every file. Packages are kept in the backup "
+                "documents, prompts, agent memory, follow-ups and the conversations that used its "
+                "documents are copied into one package, with a hash of every file. Packages are kept in the backup "
                 "storage account set in Data Management."
             ),
             "default": False,
@@ -9950,6 +10022,12 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "enable_workspace_monitoring": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_most_frequent": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_max_tokens_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_max_documents_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_max_run_minutes": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "enable_workspace_follow_ups": "Added with Follow-ups, which the server-rendered pages do not have.",
     "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
     "enable_document_version_hashes": (
         "Added with the version list in the documents list, which the server-rendered pages do not have."
