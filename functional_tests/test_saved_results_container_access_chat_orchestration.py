@@ -429,6 +429,8 @@ class ContainerAccessAndInputReadTests(ScreeningAccessFixture):
             "_filter_messages_for_export": list,
             "sanitize_saved_analysis_messages": saved.sanitize_saved_analysis_messages,
             "hydrate_agent_citations_from_artifacts": lambda raw_messages, payloads: raw_messages,
+            # These conversations hold no map, so none has a layer to hide.
+            "hide_layers_in_messages": lambda shown, user_id: shown,
             "public_history_messages": screening_history.public_history_messages,
             "exclude_superseded_orchestration_attempts": import_app_module(
                 "functions_orchestration_attempts",

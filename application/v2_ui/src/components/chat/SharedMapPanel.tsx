@@ -41,6 +41,7 @@ import { mapThreadKey, sharedMapAssistPath, type MapViewTarget } from '../../lib
 import { loadOpenLayers } from '../../lib/vendorAssets';
 import { comparableLayers, type ComparePair } from '../../lib/mapCompare';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
+import { layersLabel } from '../../lib/mapLayers';
 import type { OlFeature, OlMap, OlVectorSource, OlView, OpenLayersStatic } from '../../lib/vendor';
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { useChatStore } from '../../stores/chatStore';
@@ -364,10 +365,12 @@ const SIDE_TABS: ReadonlyArray<{ id: SideTab; label: string }> = [
     { id: 'history', label: 'History' },
 ];
 
-function SideTabs({ tabs, layerCount, tab, onTab, panelId }: {
+function SideTabs({ tabs, layerCount, hiddenLayers, tab, onTab, panelId }: {
     tabs: typeof SIDE_TABS;
     /** How many imagery layers the map has, in words and as a badge on the Layers tab. */
     layerCount: number;
+    /** How many more this reader may not see. */
+    hiddenLayers: number;
     tab: SideTab;
     onTab: (tab: SideTab) => void;
     panelId: string;
@@ -389,7 +392,7 @@ function SideTabs({ tabs, layerCount, tab, onTab, panelId }: {
                     role="tab"
                     data-tab={item.id}
                     aria-selected={tab === item.id}
-                    aria-label={item.id === 'layers' && layerCount ? `Layers, ${layerCount} on this map` : undefined}
+                    aria-label={item.id === 'layers' && layerCount + hiddenLayers ? layersLabel(layerCount, hiddenLayers) : undefined}
                     aria-controls={panelId}
                     tabIndex={tab === item.id ? 0 : -1}
                     onClick={() => onTab(item.id)}
@@ -788,6 +791,7 @@ export function SharedMapView({
                         <SideTabs
                             tabs={SIDE_TABS.filter((item) => item.id !== 'ask' || canAsk)}
                             layerCount={snapshot.layers.length}
+                            hiddenLayers={snapshot.hiddenLayers}
                             tab={tab}
                             onTab={setTab}
                             panelId={`${fieldId}-side`}
@@ -799,6 +803,7 @@ export function SharedMapView({
                                     basemap={imagery.basemap}
                                     onBasemap={imagery.onBasemap}
                                     layers={imagery.shown}
+                                    hiddenLayers={snapshot.hiddenLayers}
                                     problems={imagery.problems}
                                     zoom={place?.zoom ?? 0}
                                     compare={imagery.canCompare ? { pair, onCompare: imagery.onCompare, onSide: imagery.onSide } : undefined}

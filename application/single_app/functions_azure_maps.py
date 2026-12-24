@@ -19,6 +19,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from config import SECRET_KEY
 from functions_appinsights import log_event
+from functions_map_layer_access import without_hidden_layers
 from functions_map_layer_tokens import renew_layer_tile_token
 
 
@@ -318,7 +319,8 @@ def refresh_azure_maps_map_payload(map_payload: Any, user_id: str = "") -> Any:
     """A saved map with links that work now: a new basemap token, and new layer tokens for ``user_id``.
 
     Pass ``user_id`` only for a map in a citation, after checking that the person may read its message. Text
-    in a message can be typed by anyone, so a map found there never gets imagery.
+    in a message can be typed by anyone, so a map found there never gets imagery. Layers this person may not
+    see are left out and counted.
     """
     if not isinstance(map_payload, dict):
         return map_payload
@@ -336,6 +338,7 @@ def refresh_azure_maps_map_payload(map_payload: Any, user_id: str = "") -> Any:
             {**layer, "tile_token": renew_layer_tile_token(layer.get("tile_token"), user_id)}
             for layer in layers if isinstance(layer, dict)
         ]
+        refreshed_payload = without_hidden_layers(refreshed_payload, user_id)
     return refreshed_payload
 
 

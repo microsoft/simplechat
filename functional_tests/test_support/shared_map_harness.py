@@ -28,7 +28,7 @@ MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
-    "map_layer_contract", "map_operations", "functions_map_layer_tokens", "functions_map_data_layers", "shared_map_settings", "functions_workspace_artifacts", "functions_artifact_search", "functions_shared_maps", "functions_map_artifacts",
+    "map_layer_contract", "map_operations", "functions_map_layer_tokens", "functions_map_layer_access", "functions_map_data_layers", "shared_map_settings", "functions_workspace_artifacts", "functions_artifact_search", "functions_shared_maps", "functions_map_artifacts",
     "functions_map_history", "functions_map_artifact_jobs", "functions_shared_map_action",
     "map_assist_geometry", "functions_model_connection_requests", "functions_block_revision_assist", "functions_assist_submissions",
     "functions_azure_maps_services", "functions_map_assist",

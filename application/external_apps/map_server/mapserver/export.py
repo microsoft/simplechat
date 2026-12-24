@@ -72,7 +72,7 @@ def about_text(about: Dict[str, Any]) -> str:
     if about["includes_retracted"]:
         parts.append("Retracted features are included and marked.")
     if about["left_out_layers"]:
-        parts.append(f"Layers left out: {', '.join(about['left_out_layers'])}.")
+        parts.append(f"Layers left out: {about['left_out_layers']}.")
     if about["left_out_photos"]:
         parts.append(f"Photos left out: {about['left_out_photos']}.")
     return " ".join(parts)

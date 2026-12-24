@@ -274,12 +274,12 @@ These are checked on the server:
 | `PATCH /v1/maps/{id}/features/{feature_id}` | Update a feature, with an optional `expected_revision`. |
 | `POST /v1/maps/{id}/features/{feature_id}:retract` | Retract a feature with a reason. |
 | `GET /v1/maps/{id}/features` | Features, filtered by phase, category, `since_version`, `as_of_version` or bounding box. Paged. |
-| `POST /v1/maps/{id}/layers`, `GET /v1/maps/{id}/layers` | Add an imagery layer, or list the ones on the map. |
+| `POST /v1/maps/{id}/layers`, `GET /v1/maps/{id}/layers` | Add an imagery layer, or list the ones on the map. From 0.13.0, `include_removed=true` lists removed ones too. |
 | `PATCH /v1/maps/{id}/layers/{layer_id}`, `POST /v1/maps/{id}/layers/{layer_id}:remove` | Change how a layer is shown, or remove it with a reason. |
 | `GET /v1/maps/{id}/snapshot` | A render-ready payload, as of a version and for chosen phases, in the shape today's `map_payload` uses, so existing renderers can draw it. |
 | `GET /v1/maps/{id}/export` | The map as a file: `format` is `geojson` or `kml`, as of a version and for chosen phases. `include_retracted=true` adds retracted features. From 0.7.0. |
 | `GET /v1/maps/{id}/changes` | The change log since a version. Paged. |
-| `GET /v1/maps/{id}/events` | Server-sent events, one per change: version, phase and counts. |
+| `GET /v1/maps/{id}/events` | Server-sent events, one per change: its id, version, action, phase and time. Before 0.13.0 they also held names. |
 | `GET /v1/tiles/{tileset}/{z}/{x}/{y}` | Cached Azure Maps tiles, for the basemaps the server offers. Answers 404 for any other, and when Azure Maps isn't configured. |
 
 ## SimpleChat integration
@@ -453,6 +453,9 @@ stores a record of the file and its colors, never its features. See [Map data la
 
 From map server `0.12.0` (SimpleChat **1.0.468**) an imagery layer can be an uploaded GeoTIFF. The map server stores which
 file and how to draw it, never the file. See [GeoTIFF support](GEOTIFF_SUPPORT.md#on-a-map).
+
+From map server `0.13.0` (SimpleChat **1.0.480**) live events and exported files name no layer, because a person may not be
+allowed to see one. See [Layers a person may not see](MAP_RASTER_LAYERS.md#layers-a-person-may-not-see).
 
 Imagery was built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its
 features. The map server never fetches the imagery. The contract and the rules are in [Map raster layers](MAP_RASTER_LAYERS.md).

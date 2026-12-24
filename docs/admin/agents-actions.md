@@ -395,8 +395,9 @@ use. People's browsers never contact a catalog. Anyone who can open a map sees
 its layers while the action that added them is on.
 
 From **1.0.468**, an uploaded [GeoTIFF](../explanation/features/GEOTIFF_SUPPORT.md)
-can be a layer too. Each person sees it only if they can open that file. It needs
-Enhanced Citations, and for shared maps map server 0.12.0 or later: run its deploy
+can be a layer too. Each person sees it only if they can open that file. From
+**1.0.480**, everyone else is told how many layers they don't see. It needs
+Enhanced Citations, and for shared maps map server 0.13.0 or later: run its deploy
 script again first. A file that isn't cloud-optimized is copied once in the
 background, on the application's temporary disk.
 
@@ -461,7 +462,7 @@ for how it's built.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. Downloading a map needs map server 0.9.0 or later. | Off | `enable_shared_map_server` |
+| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. Downloading a map needs map server 0.13.0 or later. | Off | `enable_shared_map_server` |
 | Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
 | Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
 | Allow Ask AI on Maps | Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map in an answer in its editor. | Off | `enable_map_ask_ai` |

@@ -40,6 +40,29 @@ const tests = {
         // A map in an answer has no ids.
         assert.deepEqual(layers.readMapLayers([SCENE, MOSAIC].map((layer) => ({ ...layer, order: null }))).map((layer) => layer.id), ['layer-1', 'layer-2']);
     },
+    'only a plain count of hidden layers is read'() {
+        assert.deepEqual([3, 0, -1, 1.5, '2', null, undefined, ['Secret']].map(layers.readHiddenLayerCount), [3, 0, 0, 0, 0, 0, 0, 0]);
+    },
+    'the notice counts the layers a reader does not see'() {
+        assert.equal(layers.hiddenLayersText(0, 2), '');
+        assert.equal(layers.hiddenLayersText(1, 2), "1 more layer you don't have permission to see");
+        assert.equal(layers.hiddenLayersText(2, 1), "2 more layers you don't have permission to see");
+        assert.equal(layers.hiddenLayersText(1, 0), "1 layer you don't have permission to see");
+        assert.equal(layers.layersLabel(2, 0), 'Layers, 2 on this map');
+        assert.equal(layers.layersLabel(0, 0), 'Layers');
+        assert.equal(layers.layersLabel(2, 1), "Layers, 2 on this map, 1 more layer you don't have permission to see");
+    },
+    'a map in an answer with only hidden layers is still shown, and compares nothing by itself'() {
+        const map = (payload) => inline.readInlineMap({
+            render_type: 'azure_maps_openlayers', success: true, map_payload: { title: 'Harbour', tile_url_template: '/api/azure-maps/tile?z={z}&x={x}&y={y}&token=t', ...payload },
+        });
+        assert.equal(map({ layers: [] }), null);
+        const hidden = map({ layers: [], hidden_layer_count: 2 });
+        assert.deepEqual([hidden.layers, hidden.hiddenLayers], [[], 2]);
+        const two = [stored({ acquired_at: '2026-06-01T00:00:00Z' }), stored({ id: 'L-0002', acquired_at: '2026-07-01T00:00:00Z' })];
+        assert.ok(map({ layers: two }).compare);
+        assert.equal(map({ layers: two, hidden_layer_count: 1 }).compare, null);
+    },
     'tiles come from one address whatever a map says'() {
         const [layer] = layers.readMapLayers([stored({ url_template: 'https://example.com/{z}' })]);
         const template = layers.mapLayerTileTemplate(layer.tileToken);

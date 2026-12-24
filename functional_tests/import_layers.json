@@ -381,6 +381,7 @@
     "functions_map_data_layers": "services",
     "functions_map_history": "services",
     "functions_map_layer_builder": "services",
+    "functions_map_layer_access": "services",
     "functions_map_layer_tokens": "services",
     "functions_map_layers": "services",
     "functions_markdown_task_lists": "base",
