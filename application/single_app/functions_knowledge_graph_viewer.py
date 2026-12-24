@@ -59,17 +59,24 @@ def compose_for_viewer(element, can_open):
     return shown
 
 
-def compose_theme_for_viewer(cluster, *, entity_count, sub_theme_count, top_members, denied_source_ids):
+def readable_theme_summary(cluster, denied_source_ids):
+    """The theme's written summary, or None unless the viewer can read every document it was written from."""
+    written_from = cluster.get('summary_source_ids') or []
+    if not written_from or set(written_from).intersection(denied_source_ids or ()):
+        return None
+    return cluster.get('summary') or None
+
+
+def compose_theme_for_viewer(
+    cluster, *, entity_count, sub_theme_count, top_members, denied_source_ids, document_count=None,
+):
     """Return a theme as a viewer sees it.
 
     ``top_members`` are the viewer's own most connected members, already composed for them, and
     the counts are theirs too. ``denied_source_ids`` are the sources of the version the viewer
     cannot read. Nothing the cluster stores about its members is passed on.
     """
-    written_from = cluster.get('summary_source_ids') or []
-    summary = cluster.get('summary') if written_from and not set(written_from).intersection(
-        denied_source_ids or ()
-    ) else None
+    summary = readable_theme_summary(cluster, denied_source_ids)
     # An email's addresses and subjects name a theme only when nothing else does.
     named = sorted(top_members, key=lambda member: bool((member.get('attributes') or {}).get('structural')))
     names = [member['name'] for member in named[:THEME_TITLE_MEMBERS] if member.get('name')]
@@ -78,7 +85,8 @@ def compose_theme_for_viewer(cluster, *, entity_count, sub_theme_count, top_memb
         # A title the model wrote belongs to its summary and is shown or withheld with it.
         'title': (cluster.get('title') if summary else None) or ', '.join(names),
         'entity_count': entity_count, 'sub_theme_count': sub_theme_count,
-        'summary': summary or None, 'summary_generated_at': cluster.get('summary_generated_at') if summary else None,
+        'document_count': document_count,
+        'summary': summary, 'summary_generated_at': cluster.get('summary_generated_at') if summary else None,
         'top_entities': [
             {'id': member['id'], 'name': member.get('name'), 'entity_type': member.get('entity_type')}
             for member in top_members
@@ -86,4 +94,4 @@ def compose_theme_for_viewer(cluster, *, entity_count, sub_theme_count, top_memb
     }
 
 
-__all__ = ['compose_for_viewer', 'compose_theme_for_viewer', 'separate_source_ids']
+__all__ = ['compose_for_viewer', 'compose_theme_for_viewer', 'readable_theme_summary', 'separate_source_ids']

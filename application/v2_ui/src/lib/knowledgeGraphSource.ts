@@ -36,6 +36,8 @@ function createDevClient(scope: KnowledgeGraphScope, nodes: number): KnowledgeGr
         node: async (nodeId, signal) => (await loaded).node(nodeId, signal),
         neighborhood: async (nodeId, options, signal) => (await loaded).neighborhood(nodeId, options, signal),
         edges: async (query, signal) => (await loaded).edges(query, signal),
+        themes: async (query, signal) => (await loaded).themes(query, signal),
+        theme: async (themeId, signal) => (await loaded).theme(themeId, signal),
         versions: async (signal) => (await loaded).versions(signal),
         rebuild: async () => (await loaded).rebuild(),
         sourceItems: async (query, signal) => (await loaded).sourceItems(query, signal),

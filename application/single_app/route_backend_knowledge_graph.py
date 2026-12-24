@@ -177,10 +177,10 @@ def register_route_backend_knowledge_graph(bp):
     @user_required
     @_knowledge_graph_read_boundary
     def api_knowledge_graph_themes(scope_type, scope_id):
-        """List themes, the largest first: ``level`` is 0 or 1, ``parent`` a theme's id, ``page``, ``page_size``."""
+        """List themes, the largest first: ``query``, ``level`` (0 or 1), ``parent`` (a theme's id), ``page``, ``page_size``."""
         return read_graph_themes(
             get_current_user_id(), scope_type, scope_id,
-            level=int(_choice('level', THEME_LEVELS, '0')), parent=_text('parent'), **_page(),
+            query=_text('query'), level=int(_choice('level', THEME_LEVELS, '0')), parent=_text('parent'), **_page(),
         )
 
     @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/themes/<theme_id>', methods=['GET'])

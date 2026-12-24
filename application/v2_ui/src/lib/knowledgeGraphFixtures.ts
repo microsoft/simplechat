@@ -11,7 +11,8 @@
 
 import {
     readKnowledgeGraphEdgePage, readKnowledgeGraphNeighborhood, readKnowledgeGraphNodeDetail,
-    readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphSourcePage, readKnowledgeGraphStatus, readKnowledgeGraphVersions,
+    readKnowledgeGraphNodePage, readKnowledgeGraphSchema, readKnowledgeGraphSourcePage, readKnowledgeGraphStatus,
+    readKnowledgeGraphThemeDetail, readKnowledgeGraphThemePage, readKnowledgeGraphVersions,
     type KnowledgeGraphClient, type KnowledgeGraphScope,
 } from './knowledgeGraph';
 
@@ -25,6 +26,8 @@ export interface KnowledgeGraphFixture {
     edges: Json[];
     versions: Json[];
     documents: { id: string; file_name: string; title: string }[];
+    /** Themes and sub-themes, as the read API sends them. */
+    themes: Json[];
 }
 
 export interface KnowledgeGraphFixtureOptions {
@@ -122,7 +125,7 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
         const node: Json = {
             id, graph_key: graphKey, scope_key: scopeKey, version, item_type: 'node', node_kind: kind,
             entity_type: type, name, name_normalized: name.toLowerCase(), description, aliases: [], degree: 0,
-            cluster_ids: [`cluster-${(nodes.length % 12) + 1}`], source_document_ids: sources,
+            cluster_ids: kind === 'entity' ? [`cluster-${(nodes.length % 12) + 1}`] : [], source_document_ids: sources,
             source_refs: sources.map((documentId, index) => ({
                 document_id: documentId, chunk_id: `${documentId}-chunk-${index + 1}`, page_number: 1 + Math.floor(next() * 30),
             })),
@@ -199,12 +202,33 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
     documents.forEach((document, index) => connect(nodeById.get(`node-${document.id}`)!,
         nodeById.get(`tag-${(index % tagCount) + 1}`)!, 'tagged', '', [document.id]));
 
+    // The first theme has two sub-themes, and every third has no summary yet.
+    nodes.filter((node) => (node.cluster_ids as string[])[0] === 'cluster-1')
+        .forEach((node, index) => (node.cluster_ids as string[]).push(`cluster-1-${(index % 2) + 1}`));
+    const themes = [...Array.from({ length: 12 }, (_, index) => `cluster-${index + 1}`), 'cluster-1-1', 'cluster-1-2']
+        .map((id, index): Json => {
+            const members = themeMembers(nodes, id);
+            const [first, second, third] = members.map((node) => node.name as string);
+            const level = index < 12 ? 0 : 1;
+            const written = index % 3 !== 2;
+            return {
+                id, level, parent_id: level ? 'cluster-1' : null,
+                title: written ? `${first} and its commitments` : [first, second, third].filter(Boolean).join(', '),
+                entity_count: members.length, sub_theme_count: id === 'cluster-1' ? 2 : 0,
+                document_count: new Set(members.flatMap((node) => node.source_document_ids as string[])).size,
+                summary: written ? `${first} is named most often, together with ${second}. The files describe what they agreed and what is still open.` : null,
+                summary_generated_at: written ? '2026-12-19T09:30:00Z' : null,
+                top_entities: members.slice(0, 5).map(({ id: memberId, name, entity_type }) => ({ id: memberId, name, entity_type })),
+            };
+        }).sort((left, right) => (right.entity_count as number) - (left.entity_count as number));
+
     const size = nodes.length * 900 + edges.length * 420;
     const countBy = (items: Json[], field: string, name: string) => items.filter((item) => item[field] === name).length;
     return {
         documents,
         nodes,
         edges,
+        themes,
         status: {
             enabled: true, published_version: version, building_version: options.building ? version + 1 : null,
             node_count: nodes.length, edge_count: edges.length, size_bytes: size, updated_at: '2026-12-18T15:42:00Z',
@@ -244,6 +268,12 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
             },
         ],
     };
+}
+
+/** A theme's entities, the most connected first. */
+function themeMembers(nodes: Json[], themeId: string): Json[] {
+    return nodes.filter((node) => (node.cluster_ids as string[]).includes(themeId)).sort((left, right) =>
+        (right.degree as number) - (left.degree as number) || String(left.name).localeCompare(String(right.name)));
 }
 
 /** What `/status` answers for a workspace that has not turned its graph on. */
@@ -303,6 +333,7 @@ export function createKnowledgeGraphFixtureClient(
             const sources = (node?.source_document_ids ?? []) as string[];
             return readKnowledgeGraphNodeDetail({
                 node, source_documents: fixture.documents.filter((document) => sources.includes(document.id)),
+                theme: fixture.themes.find((theme) => theme.id === (node?.cluster_ids as string[] | undefined)?.[0]) ?? null,
             }, nodeId);
         },
         neighborhood: async (nodeId, { depth = 1, limit = 200 } = {}, signal) => {
@@ -339,6 +370,22 @@ export function createKnowledgeGraphFixtureClient(
                 && (!query.relationshipType || edge.relationship_type === query.relationshipType)
                 && (!query.nodeId || edge.source_node_id === query.nodeId || edge.target_node_id === query.nodeId));
             return readKnowledgeGraphEdgePage(page(items, query.page, query.pageSize));
+        },
+        themes: async (query = {}, signal) => {
+            await wait(signal);
+            const text = query.query?.trim().toLowerCase() ?? '';
+            return readKnowledgeGraphThemePage(page(fixture.themes.filter((theme) => theme.level === 0 && (
+                matches(theme.title, text) || matches(theme.summary, text)
+                || themeMembers(fixture.nodes, theme.id as string).some((node) => matches(node.name, text))
+            )), query.page, query.pageSize));
+        },
+        theme: async (themeId, signal) => {
+            await wait(signal);
+            return readKnowledgeGraphThemeDetail({
+                theme: fixture.themes.find((theme) => theme.id === themeId),
+                sub_themes: fixture.themes.filter((theme) => theme.parent_id === themeId),
+                nodes: page(themeMembers(fixture.nodes, themeId)),
+            }, themeId);
         },
         versions: async (signal) => { await wait(signal); return readKnowledgeGraphVersions({ items: fixture.versions }); },
         sourceItems: async (query = {}, signal) => {

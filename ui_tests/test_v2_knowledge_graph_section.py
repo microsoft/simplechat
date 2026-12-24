@@ -1,7 +1,7 @@
 # test_v2_knowledge_graph_section.py
 """
 Browser coverage for the V2 knowledge graph section, its tabs and the overview indicator.
-Version: 1.0.415
+Version: 1.0.457
 Implemented in: 1.0.357
 
 Loads the real production SPA over a closed HTTP boundary that serves the read API contract from the
@@ -214,6 +214,96 @@ def test_drawing_controls_keep_the_same_nodes(make_ui):
     expect(canvas(ui)).to_have_attribute("data-node-count", str(before))
 
 
+def theme_card(ui, theme):
+    return ui.page.get_by_role("list", name="Themes", exact=True).get_by_role("listitem").filter(
+        has=ui.page.get_by_role("button", name=theme["title"], exact=True),
+    )
+
+
+def test_themes_tab_opens_a_theme_and_shows_it_in_the_graph(make_ui):
+    ui = make_ui("group")
+    open_graph(ui, "themes")
+    themes = [theme for theme in ui.graph["themes"] if theme["level"] == 0]
+    whole = next(theme for theme in themes if theme["sub_theme_count"])
+    unwritten = next(theme for theme in themes if not theme["summary"])
+    expect(ui.page.get_by_text(f"1–{len(themes)} of {len(themes)} themes")).to_be_visible()
+    card = theme_card(ui, whole)
+    expect(card.get_by_text(whole["summary"])).to_be_visible()
+    expect(card.get_by_text(
+        f"{whole['entity_count']} entities · {whole['document_count']} files · 2 sub-themes",
+    )).to_be_visible()
+    expect(theme_card(ui, unwritten).get_by_text("No summary to show yet.")).to_be_visible()
+    # Reading is all this page does: nothing on it has a summary written.
+    expect(ui.page.get_by_role("tabpanel").get_by_role("button", name=re.compile("write|generate|summar", re.I))).to_have_count(0)
+
+    card.get_by_role("button", name=whole["title"], exact=True).click()
+    expect(ui.page).to_have_url(re.compile(rf"tab=themes&theme={whole['id']}$"))
+    expect(card.get_by_role("region", name="Sub-themes", exact=True).get_by_role("listitem")).to_have_count(2)
+    members = ui.theme_members(whole["id"])
+    expect(card.get_by_role("region", name="Entities", exact=True).get_by_role("listitem")).to_have_count(len(members))
+    card.get_by_role("button", name=f"Show {members[1]['name']} in the graph", exact=True).click()
+    expect(ui.page.get_by_role("tab", name="Graph", exact=True)).to_have_attribute("aria-selected", "true")
+    expect(details(ui).get_by_role("heading", name=members[1]["name"], exact=True)).to_be_visible()
+    expect(ui.page).to_have_url(re.compile(r"/groups/group-a/graph$"))
+
+
+def test_themes_are_searched_by_what_they_hold(make_ui):
+    ui = make_ui("group")
+    open_graph(ui, "themes")
+    wanted = next(theme for theme in ui.graph["themes"] if theme["level"] == 0)
+    member = ui.theme_members(wanted["id"])[-1]["name"]
+    box = ui.page.get_by_role("searchbox", name="Search themes", exact=True)
+    box.fill(member)
+    expect(theme_card(ui, wanted)).to_have_count(1)
+    box.fill("nothing by this name")
+    expect(ui.page.get_by_text("No themes match")).to_be_visible()
+
+
+def test_the_selected_nodes_theme_opens_from_the_graph(make_ui):
+    ui = make_ui("group")
+    hub = open_hub(ui)
+    theme = next(theme for theme in ui.graph["themes"] if theme["id"] == hub["cluster_ids"][0])
+    details(ui).get_by_role("region", name="Theme", exact=True).get_by_role("button", name=theme["title"], exact=True).click()
+    expect(ui.page.get_by_role("tab", name="Themes", exact=True)).to_have_attribute("aria-selected", "true")
+    opened = theme_card(ui, theme).get_by_role("button", name=theme["title"], exact=True)
+    expect(opened).to_have_attribute("aria-expanded", "true")
+    opened.click()
+    expect(opened).to_have_attribute("aria-expanded", "false")
+
+
+def test_a_theme_on_another_page_of_the_list_is_shown_above_it(make_ui):
+    ui = make_ui("group")
+    first = next(theme for theme in ui.graph["themes"] if theme["level"] == 0)
+    ui.graph["themes"] = [
+        *({**first, "id": f"filler-{number}", "title": f"Filler {number}"} for number in range(20)), *ui.graph["themes"],
+    ]
+    open_graph(ui, f"themes&theme={first['id']}")
+    opened = ui.page.get_by_role("region", name="Opened theme", exact=True)
+    expect(opened.get_by_role("button", name=first["title"], exact=True)).to_have_attribute("aria-expanded", "true")
+    expect(ui.page.get_by_text("1–20 of 32 themes")).to_be_visible()
+
+
+@pytest.mark.parametrize("resource,retry", [("themes", "Retry themes"), ("theme", "Retry theme")])
+def test_a_failed_theme_read_can_be_retried(make_ui, resource, retry):
+    ui = make_ui("group")
+    ui.fail_graph_once(resource)
+    first = next(theme for theme in ui.graph["themes"] if theme["level"] == 0)
+    open_graph(ui, f"themes&theme={first['id']}")
+    ui.page.get_by_role("button", name=retry, exact=True).click()
+    expect(theme_card(ui, first).get_by_role("region", name="Entities", exact=True).get_by_role("listitem").first).to_be_visible()
+    expect(ui.page.get_by_role("alert")).to_have_count(0)
+
+
+def test_a_node_in_no_theme_and_a_graph_without_themes(make_ui):
+    ui = make_ui("group")
+    ui.graph["themes"] = []
+    open_hub(ui)
+    expect(details(ui).get_by_role("region", name="Sources", exact=True).get_by_role("listitem").first).to_be_visible()
+    expect(details(ui).get_by_role("region", name="Theme", exact=True)).to_have_count(0)
+    choose_tab(ui, "Themes")
+    expect(ui.page.get_by_text("No themes yet")).to_be_visible()
+
+
 def test_schema_tab_lists_both_kinds_of_type(make_ui):
     ui = make_ui("group")
     open_graph(ui)
@@ -420,7 +510,7 @@ def test_every_tab_fits_and_is_captured(make_ui, theme, width, height):
     name = f"{theme}-{width}"
     capture(ui, f"graph-{name}")
     ui.assert_no_overflow()
-    for tab in ("Schema", "Entities", "Relationships", "Sources", "Versions"):
+    for tab in ("Themes", "Schema", "Entities", "Relationships", "Sources", "Versions"):
         choose_tab(ui, tab)
         expect(ui.page.get_by_role("tabpanel", name=tab, exact=True).get_by_role("listitem").first).to_be_visible()
         capture(ui, f"{tab.lower()}-{name}")

@@ -546,6 +546,7 @@ def _themes(query, rows_by_node, *, may_use, user_id, settings, budget):
             cluster, entity_count=entity_count, sub_theme_count=sub_theme_count,
             top_members=[query.written(node) for node, _rows in members], denied_source_ids=query.denied,
         )
+        shown.pop('document_count')  # ``documents`` names the ones this answer read.
         if may_use is None:
             # Counted over the whole workspace, which this question does not cover.
             shown.update(entity_count=None, sub_theme_count=None)

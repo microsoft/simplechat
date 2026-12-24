@@ -32,6 +32,7 @@ from functions_knowledge_graph_store import (
     get_cluster,
     is_document_source,
     list_clusters,
+    list_version_source_ids,
     query_clusters,
 )
 
@@ -278,7 +279,12 @@ def _cluster(cluster_id, level, parent_id, group, members):
     ranked = sorted(group, key=lambda node_id: member_rank(members[node_id]))
     return {
         'id': cluster_id, 'item_type': 'cluster', 'level': level, 'parent_cluster_id': parent_id,
-        'node_count': len(group), 'sub_theme_count': 0, 'top_node_ids': ranked[:TOP_NODES],
+        'node_count': len(group), 'sub_theme_count': 0,
+        'document_count': len({
+            source_id for node_id in group for source_id in members[node_id]['source_document_ids']
+            if is_document_source(source_id)
+        }),
+        'top_node_ids': ranked[:TOP_NODES],
         'title': None, 'summary': None, 'summary_generated_at': None,
     }
 
@@ -346,10 +352,12 @@ class ReaderThemes:
     def __init__(self, graph_key, denied_source_ids):
         self.graph_key = graph_key
         # A theme's members all come from documents, so only a document the reader cannot read
-        # changes a count. A conversation they cannot open never does.
-        self.counts = count_cluster_members(graph_key, denied_source_ids) if any(
-            map(is_document_source, denied_source_ids or ())
-        ) else None
+        # changes a count. A conversation they cannot open never does, and neither does a file the
+        # build left out: it is on the denied list, but nothing in the version comes from it.
+        denied = [source_id for source_id in denied_source_ids or () if is_document_source(source_id)]
+        self.counts = count_cluster_members(graph_key, denied_source_ids) if denied and not set(
+            list_version_source_ids(graph_key)
+        ).isdisjoint(denied) else None
         self._visible = None
 
     def _clusters(self):
@@ -374,15 +382,25 @@ class ReaderThemes:
                 self.graph_key, level=level, parent_cluster_id=parent, page=page, page_size=page_size,
             )
             return {**found, 'items': [self._counted(cluster) for cluster in found['items']]}
-        wanted = [
-            cluster for cluster in self._clusters()
+        return self.among(self._clusters(), level=level, parent=parent, page=page, page_size=page_size)
+
+    def among(self, clusters, *, level=LEVEL_THEME, parent=None, page=1, page_size=50):
+        """Like ``page``, from the given clusters only."""
+        wanted = sorted((
+            (cluster, cluster['node_count'] if self.counts is None else self.counts.get(cluster['id'], 0))
+            for cluster in clusters
             if cluster.get('level') == level and (not parent or cluster.get('parent_cluster_id') == parent)
-        ]
+        ), key=lambda entry: (-entry[1], entry[0]['id']))
+        wanted = [cluster for cluster, members in wanted if members]
         start = (page - 1) * page_size
         return {
             'items': [self._counted(cluster) for cluster in wanted[start:start + page_size]],
             'page': page, 'page_size': page_size, 'total': len(wanted),
         }
+
+    def document_count(self, cluster):
+        """How many documents name the theme's members, or None when some of them are not the reader's."""
+        return cluster.get('document_count') if self.counts is None else None
 
     def get(self, cluster_id):
         """Return one theme, or None when it is not there for this reader."""

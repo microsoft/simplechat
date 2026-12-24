@@ -17,11 +17,13 @@ import { GraphViewTab } from '../../components/knowledgeGraph/GraphViewTab';
 import { RelationshipsTab } from '../../components/knowledgeGraph/RelationshipsTab';
 import { SchemaTab } from '../../components/knowledgeGraph/SchemaTab';
 import { SourcesTab } from '../../components/knowledgeGraph/SourcesTab';
+import { ThemesTab } from '../../components/knowledgeGraph/ThemesTab';
 import { BuildProgress, VersionsTab } from '../../components/knowledgeGraph/VersionsTab';
 import { useGraphRead, useKnowledgeGraphExplorer, useKnowledgeGraphStatus } from '../../components/knowledgeGraph/useKnowledgeGraph';
 
 const TABS = [
     { id: 'graph', label: 'Graph' },
+    { id: 'themes', label: 'Themes' },
     { id: 'schema', label: 'Schema' },
     { id: 'entities', label: 'Entities' },
     { id: 'relationships', label: 'Relationships' },
@@ -58,6 +60,14 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
         const updated = new URLSearchParams(current);
         if (next === 'graph') updated.delete('tab');
         else updated.set('tab', next);
+        updated.delete('theme');
+        return updated;
+    }, { replace: true });
+    const openTheme = (themeId: string | null) => setParams((current) => {
+        const updated = new URLSearchParams(current);
+        updated.set('tab', 'themes');
+        if (themeId) updated.set('theme', themeId);
+        else updated.delete('theme');
         return updated;
     }, { replace: true });
     const show = (nodeId: string) => {
@@ -97,10 +107,13 @@ function PublishedGraph({ client, status, canSeeVersions, documentHref }: {
                                 ? "The last build failed, so there is no graph yet."
                                 : "The graph appears here once this workspace's files have been read."} />
                 ) : tab === 'graph' ? (
-                    <GraphViewTab client={client} explorer={explorer} schemaTypes={entityTypes} documentHref={documentHref} />
+                    <GraphViewTab client={client} explorer={explorer} schemaTypes={entityTypes} documentHref={documentHref}
+                        onOpenTheme={openTheme} />
                 ) : (
                     <div className="max-w-5xl">
-                        {tab === 'schema' ? <SchemaTab schema={schema} />
+                        {tab === 'themes' ? <ThemesTab client={client} schemaTypes={entityTypes} openId={params.get('theme')}
+                            onOpen={openTheme} onShow={show} />
+                            : tab === 'schema' ? <SchemaTab schema={schema} />
                             : tab === 'entities' ? <EntitiesTab client={client} schemaTypes={entityTypes} onShow={show} />
                                 : tab === 'relationships' ? <RelationshipsTab client={client} relationshipTypes={relationshipTypes} onShow={show} />
                                     : tab === 'sources' ? <SourcesTab client={client} status={status} />
