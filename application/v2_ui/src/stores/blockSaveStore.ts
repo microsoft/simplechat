@@ -1,5 +1,5 @@
 // blockSaveStore.ts
-// How far each chart and diagram got on its way into a workspace, as the server last said.
+// How far each chart, diagram and generated image got on its way into a workspace, as the server last said.
 //
 // The counterpart of `workspaceSaveStore.ts` for items that are part of a reply instead of a file.
 // Blocks ask as they mount, and the requests of one render are sent together.

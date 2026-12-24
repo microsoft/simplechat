@@ -1,14 +1,15 @@
 # route_backend_saved_blocks.py
-"""Saving charts and diagrams to a workspace, and opening, changing and listing the saved ones.
+"""Saving charts, diagrams and generated images to a workspace, and opening, changing and listing the saved ones.
 
 Changes made from a conversation go through the block revision routes in ``route_backend_chats`` and
 ``route_backend_collaboration``. The routes here change an item opened from Documents, or one a
 conversation shows without a reply of its own to hold it.
 """
 
+import io
 import logging
 
-from flask import jsonify, request
+from flask import jsonify, request, send_file
 
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info, login_required, user_required
@@ -23,6 +24,9 @@ from functions_collaboration_participation import (
     build_conversation_participation_context,
     get_collaboration_conversation,
 )
+from functions_ai_connections import AIConnectionError
+from functions_image_api_route import ImageGenerationError
+from functions_image_generation import image_generation_error_response
 from functions_model_connection_requests import read_model_selection
 from functions_message_block_revisions import (
     BlockRevisionError,
@@ -37,6 +41,7 @@ from functions_message_block_revisions import (
     set_current_revision,
 )
 from functions_saved_blocks import (
+    IMAGE_KIND,
     SavedBlockError,
     _read_conversation,
     block_shows_item,
@@ -48,6 +53,14 @@ from functions_saved_blocks import (
     require_editable,
     save_as_new_version,
     save_block,
+)
+from functions_saved_image_files import load_version_file, served_image_type
+from functions_saved_images import (
+    download_name,
+    image_answer,
+    readable_image,
+    restore_saved_image,
+    revise_saved_image,
 )
 from functions_settings import get_settings
 from swagger_wrapper import get_auth_security, swagger_route
@@ -74,20 +87,30 @@ def _run(handler, *args):
         raise SavedBlockError(str(error)) from error
 
 
-def _answer(handler, *args):
-    """Run one handler, answering a refusal as it is worded and anything else without detail."""
+def _attempt(handler, *args):
+    """``(result, None)``, or ``(None, answer)`` with a refusal as it is worded and anything else without detail."""
     try:
-        return jsonify(_run(handler, *args)), 200
+        return _run(handler, *args), None
     except SavedBlockError as refusal:
-        return jsonify(refusal.payload), refusal.status_code
+        return None, (jsonify(refusal.payload), refusal.status_code)
     except BlockAssistError as error:
-        return jsonify({"error": assist_reader_message(error.code, "simplechart"), "code": error.code}), error.http_status
+        message = assist_reader_message(error.code, "simplechart")
+        return None, (jsonify({"error": message, "code": error.code}), error.http_status)
+    except (AIConnectionError, ImageGenerationError) as error:
+        payload, status = image_generation_error_response(error)
+        return None, (jsonify(payload), status)
     except Exception as error:
         log_event(
-            "[SAVED_BLOCKS] A request on a saved chart or diagram failed.",
+            "[SAVED_BLOCKS] A request on a saved chart, diagram or image failed.",
             extra={"error_type": type(error).__name__}, level=logging.ERROR, exceptionTraceback=True,
         )
-        return jsonify({"error": "That could not be completed. Try again."}), 500
+        return None, (jsonify({"error": "That could not be completed. Try again."}), 500)
+
+
+def _answer(handler, *args):
+    """Run one handler and answer with its result as JSON."""
+    result, refusal = _attempt(handler, *args)
+    return refusal or (jsonify(result), 200)
 
 
 def _conversation(user_id, conversation_id, shared):
@@ -132,7 +155,21 @@ def _open(document_id, values):
     return user_id, name, edit, message
 
 
+def _image_url(edit):
+    """Where the item's image is read. The caller adds its own workspace or conversation, and the version."""
+    return f"/api/saved-blocks/{edit.record['id']}/image"
+
+
+def _image_view(edit, answer):
+    return {
+        **answer, "document_id": edit.record["id"], "title": edit.record["title"], "block_kind": IMAGE_KIND,
+        "block_index": 0, "source_hash": edit.source_hash,
+    }
+
+
 def _item_view(edit, message):
+    if edit.kind == IMAGE_KIND:
+        return _image_view(edit, image_answer(edit, message, _image_url(edit)))
     entry = edit.entry(message)
     return {
         "document_id": edit.record["id"], "title": edit.record["title"], "block_kind": edit.kind, "block_index": 0,
@@ -157,9 +194,20 @@ def _save(body):
     return save_block(place, original_source=original_source, to_personal=body.get("workspace_scope") == "personal")
 
 
+def _revise_image(edit, message, body, name):
+    settings = get_settings() or {}
+    if not settings.get("enable_image_generation"):
+        raise SavedBlockError("Image generation is not enabled", 403)
+    return _image_view(edit, revise_saved_image(
+        edit, message, body, settings, author_name=name, image_url=_image_url(edit),
+    ))
+
+
 def _add_version(document_id, body):
     user_id, name, edit, message = _open(document_id, body)
     require_editable(edit)
+    if edit.kind == IMAGE_KIND:
+        return _revise_image(edit, message, body, name)
     edit.check(message, body.get("expected_version"))
     origin = body.get("origin") or ORIGIN_MANUAL
     if origin not in (ORIGIN_MANUAL, ORIGIN_CONTROL):
@@ -174,6 +222,8 @@ def _add_version(document_id, body):
 def _restore_version(document_id, body):
     _user_id, _name, edit, message = _open(document_id, body)
     require_editable(edit)
+    if edit.kind == IMAGE_KIND:
+        return _image_view(edit, restore_saved_image(edit, message, body, image_url=_image_url(edit)))
     edit.check(message, body.get("expected_version"))
     set_current_revision(message, edit.kind, 0, str(body.get("revision_id") or ""), edit.source_hash)
     return _item_view(edit, edit.save(message))
@@ -182,6 +232,8 @@ def _restore_version(document_id, body):
 def _ask_for_version(document_id, body):
     user_id, name, edit, message = _open(document_id, body)
     require_editable(edit)
+    if edit.kind == IMAGE_KIND:
+        return _revise_image(edit, message, body, name)
     instruction = normalize_instruction(body.get("instruction"))
     edit.check(message, body.get("expected_version"))
     entry = edit.entry(message)
@@ -198,13 +250,39 @@ def _ask_for_version(document_id, body):
     return _item_view(edit, edit.save(message))
 
 
+def _read_image(document_id, values):
+    """A version's title, type, bytes and caching: the current one, unless the address names another they may see."""
+    user_id = get_current_user_id()
+    conversation = _conversation(
+        user_id, str(values.get("conversation_id") or "").strip(), values.get("shared") in ("true", "1"),
+    )
+    asked = str(values.get("rev") or "").strip()
+    record, revision = readable_image(
+        user_id, document_id, str(values.get("workspace") or "").strip(), conversation=conversation, revision_id=asked,
+    )
+    # A version never changes, so its own address can be kept. Whether the person may see it can change.
+    kept = "private, max-age=3600" if asked == revision["id"] else "private, no-store"
+    mime_type, image_bytes = load_version_file(revision)
+    return record["title"], mime_type, image_bytes, kept
+
+
+def _send_image(title, mime_type, image_bytes, kept, download):
+    response = send_file(
+        io.BytesIO(image_bytes), mimetype=served_image_type(mime_type), as_attachment=download,
+        download_name=download_name(title, mime_type) if download else None,
+    )
+    response.headers["Cache-Control"] = kept
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 def register_route_backend_saved_blocks(bp):
     @bp.route("/api/saved-blocks/state", methods=["POST"])
     @swagger_route(security=get_auth_security())
     @login_required
     @user_required
     def read_saved_block_states_api():
-        """How far each named chart or diagram of a conversation got into a workspace."""
+        """How far each named chart, diagram or image of a conversation got into a workspace."""
         def handler():
             body = _body()
             return read_block_saves(
@@ -217,7 +295,7 @@ def register_route_backend_saved_blocks(bp):
     @login_required
     @user_required
     def save_block_api():
-        """Save a chart or diagram, or add it to a saved one as its newest version."""
+        """Save a chart, diagram or image, or add it to a saved one as its newest version."""
         return _answer(lambda: _save(_body()))
 
     @bp.route("/api/saved-blocks/cancel", methods=["POST"])
@@ -233,18 +311,27 @@ def register_route_backend_saved_blocks(bp):
     @login_required
     @user_required
     def read_saved_block_api(document_id):
-        """A saved chart or diagram with its whole history."""
+        """A saved chart, diagram or image with its whole history."""
         def handler():
             _user_id, _name, edit, message = _open(document_id, request.args)
             return _item_view(edit, message)
         return _answer(handler)
+
+    @bp.route("/api/saved-blocks/<document_id>/image", methods=["GET"])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    def read_saved_image_api(document_id):
+        """The file of a saved image. rev names a version, and download=1 sends it as a file to keep."""
+        found, refusal = _attempt(_read_image, document_id, request.args)
+        return refusal or _send_image(*found, download=request.args.get("download") == "1")
 
     @bp.route("/api/saved-blocks/<document_id>/revision", methods=["POST"])
     @swagger_route(security=get_auth_security())
     @login_required
     @user_required
     def add_saved_block_version_api(document_id):
-        """Add a version to a saved chart or diagram and make it the current one."""
+        """Add a version to a saved chart, diagram or image and make it the current one."""
         return _answer(lambda: _add_version(document_id, _body()))
 
     @bp.route("/api/saved-blocks/<document_id>/current", methods=["POST"])
@@ -252,7 +339,7 @@ def register_route_backend_saved_blocks(bp):
     @login_required
     @user_required
     def restore_saved_block_version_api(document_id):
-        """Make an earlier version of a saved chart or diagram the current one."""
+        """Make an earlier version of a saved chart, diagram or image the current one."""
         return _answer(lambda: _restore_version(document_id, _body()))
 
     @bp.route("/api/saved-blocks/<document_id>/assist", methods=["POST"])
@@ -260,7 +347,7 @@ def register_route_backend_saved_blocks(bp):
     @login_required
     @user_required
     def assist_saved_block_api(document_id):
-        """Ask the model for a new version of a saved chart or diagram."""
+        """Ask the model for a new version of a saved chart, diagram or image."""
         return _answer(lambda: _ask_for_version(document_id, _body()))
 
     @bp.route("/api/conversations/<conversation_id>/saved-blocks", methods=["GET"])
@@ -268,7 +355,7 @@ def register_route_backend_saved_blocks(bp):
     @login_required
     @user_required
     def list_conversation_saved_blocks_api(conversation_id):
-        """The charts and diagrams from Documents that a conversation shows."""
+        """The charts, diagrams and images from Documents that a conversation shows."""
         def handler():
             user_id = _person()[0]
             conversation = _conversation(user_id, conversation_id, request.args.get("shared") in ("true", "1"))

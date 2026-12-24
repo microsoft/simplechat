@@ -87,7 +87,14 @@ from functions_message_masking import (
     resolve_mask_display_name,
 )
 from functions_message_deletion import NOT_SOFT_DELETED_COSMOS_FILTER, is_soft_deleted_message
+from functions_saved_images import (
+    open_saved_image,
+    restore_saved_image,
+    revise_saved_image,
+    saved_image_version,
+)
 from functions_saved_blocks import (
+    IMAGE_KIND,
     SavedBlockError,
     adopt_saved_blocks,
     has_saved_blocks,
@@ -924,10 +931,48 @@ def _load_collaboration_image_revision_message(user_id, conversation_id, message
     )
 
     return {
+        'conversation': conversation_doc,
         'message': message_doc,
         'source': source_doc,
         'source_conversation_id': source_conversation_id,
         'content': complete_content,
+    }
+
+
+def _answer_saved_collaboration_image(conversation_id, message_id, user_id, answer):
+    """Tell the other participants about a change to a saved image, and answer the one who made it.
+
+    The item holds the change, so neither stored copy of the message is written.
+    """
+    if not answer.get('replayed'):
+        COLLABORATION_EVENT_REGISTRY.publish(
+            conversation_id,
+            _build_collaboration_event(
+                conversation_id,
+                'collaboration.message.image_revised',
+                {
+                    'message_id': message_id,
+                    'image_revisions': make_json_serializable(_without_places(answer['image_revisions'])),
+                    'image_url': answer['image_url'],
+                    'updated_by_user_id': user_id,
+                },
+            ),
+        )
+    return jsonify({
+        **answer, 'message_id': message_id, 'conversation_id': conversation_id,
+        'image_revisions': make_json_serializable(answer['image_revisions']),
+    }), 200
+
+
+def _without_places(revisions):
+    """Versions for everyone at once. Where one was made is worded for a single reader, so it is left out."""
+    return {
+        **revisions,
+        'revisions': [
+            {key: value for key, value in revision.items() if key != 'made_in'}
+            for revision in revisions.get('revisions') or []
+        ],
+        **({'artifact': {**revisions['artifact'], 'complete': False}} if revisions.get('artifact') else {}),
     }
 
 
@@ -964,6 +1009,7 @@ def _save_collaboration_image_revisions(
         metadata.pop(IMAGE_REVISIONS_METADATA_KEY, None)
 
     cosmos_collaboration_messages_container.upsert_item(message_doc)
+    note_block_changed(source_doc, IMAGE_KIND, 0)
 
     revisions = serialize_image_revisions(read_image_revisions(source_doc))
     COLLABORATION_EVENT_REGISTRY.publish(
@@ -2581,6 +2627,19 @@ def register_route_backend_collaboration(bp):
                 current_user['user_id'], conversation_id, message_id
             )
             source_doc = loaded['source']
+            saved_image = open_saved_image(
+                current_user['user_id'], source_doc, conversation=loaded['conversation'],
+                shared_message_id=message_id,
+            )
+            if saved_image is not None:
+                return _answer_saved_collaboration_image(
+                    conversation_id, message_id, current_user['user_id'],
+                    revise_saved_image(
+                        saved_image, source_doc, data, settings,
+                        author_name=resolve_mask_display_name(current_user),
+                        image_url=build_collaboration_image_url(conversation_id, message_id),
+                    ),
+                )
             try:
                 submission_id = normalize_submission_id(data.get('submission_id'))
             except SubmissionIdError as exc:
@@ -2700,6 +2759,16 @@ def register_route_backend_collaboration(bp):
                 ),
                 'image_revisions': make_json_serializable(revisions),
             }), 200
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
+        except (ImageGenerationError, AIConnectionError) as exc:
+            log_event(
+                '[COLLABORATION_IMAGE_REVISION] Saved image operation failed',
+                extra={'message_id': message_id, 'error_code': exc.code},
+                level=logging.WARNING,
+            )
+            payload, status = image_generation_error_response(exc)
+            return jsonify(payload), status
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative image not found'}), 404
         except ValueError as exc:
@@ -2739,6 +2808,19 @@ def register_route_backend_collaboration(bp):
             )
             source_doc = loaded['source']
 
+            saved_image = open_saved_image(
+                current_user['user_id'], source_doc, conversation=loaded['conversation'],
+                shared_message_id=message_id,
+            )
+            if saved_image is not None:
+                return _answer_saved_collaboration_image(
+                    conversation_id, message_id, current_user['user_id'],
+                    restore_saved_image(
+                        saved_image, source_doc, data,
+                        image_url=build_collaboration_image_url(conversation_id, message_id),
+                    ),
+                )
+
             try:
                 set_current_image_revision(source_doc, revision_id)
             except ImageRevisionError as exc:
@@ -2761,6 +2843,8 @@ def register_route_backend_collaboration(bp):
                 ),
                 'image_revisions': make_json_serializable(revisions),
             }), 200
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
         except CosmosResourceNotFoundError:
             return jsonify({'error': 'Collaborative image not found'}), 404
         except ValueError as exc:
@@ -2918,12 +3002,16 @@ def register_route_backend_collaboration(bp):
             # otherwise identical before and after an edit while being served with an hour of
             # public caching.
             requested_revision = str(request.args.get('rev') or '').strip()
-            served_revision = resolve_served_revision(source_image_doc, requested_revision)
+            # An image saved to a workspace keeps its versions with the saved item.
+            served_revision = saved_image_version(
+                source_image_doc, current_user['user_id'], conversation_doc, requested_revision,
+            ) or resolve_served_revision(source_image_doc, requested_revision)
             if served_revision:
                 return _stream_blob_backed_image_message(
                     served_revision,
                     cache_control='private, max-age=31536000, immutable'
-                    if requested_revision
+                    # Someone a saved image is no longer shared with is sent another version than they asked for.
+                    if requested_revision and served_revision.get('id', requested_revision) == requested_revision
                     else 'private, max-age=60',
                 )
 

@@ -98,7 +98,7 @@ import { DEFAULT_DOCUMENT_COLUMNS, DocumentTable } from './DocumentTable';
 import { DocumentTiles } from './DocumentTiles';
 import { DocumentDetailsPane } from './DocumentDetailsPane';
 import { MapViewDialog } from './MapViewDialog';
-import { SavedBlockDialog } from '../chat/SavedBlockView';
+import { SavedBlockDialog, SavedImageDialog } from '../chat/SavedBlockView';
 import { DocumentCollaborationDialog } from './DocumentCollaborationDialog';
 import { LegacyUpgradeBanner } from './LegacyUpgradeBanner';
 import {
@@ -1593,6 +1593,7 @@ function ScopedDocumentExplorer({
         }}
     />;
 
+    const ArtifactDialog = dialog?.kind === 'block' && dialog.document.artifact_type === 'image' ? SavedImageDialog : SavedBlockDialog;
     return (
         <fieldset ref={containerRef} disabled={interactionDisabled || chatPending || busy} aria-label="Documents explorer"
             aria-busy={loading}
@@ -1823,7 +1824,7 @@ function ScopedDocumentExplorer({
             ) : null}
 
             {dialog?.kind === 'block' ? (
-                <SavedBlockDialog access={documentAccess(reader.scope, dialog.document)}
+                <ArtifactDialog access={documentAccess(reader.scope, dialog.document)}
                     title={documentDisplayName(dialog.document).primary}
                     // The list shows what changed, such as a new title, once the reader is done.
                     onClose={() => { setDialog(null); void refreshAll(); }} />

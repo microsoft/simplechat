@@ -28,6 +28,11 @@ import type {
 } from './endpoints';
 import type { ImageEditCapability } from './types';
 
+import {
+    fetchSavedBlock, IMAGE_BLOCK_HASH, readSavedBlock,
+    type SavedBlockInfo, type SavedImageConflict, type SavedImageItem,
+} from './savedBlocks';
+
 export type { ImageRevision, ImageRevisionChatTurn, ImageRevisionOrigin, ImageRevisionOperation } from './endpoints';
 export type { ImageEditCapability } from './types';
 
@@ -190,6 +195,20 @@ export function describeImageRevisionProblem(
     return null;
 }
 
+/** Everything that would stop a change: the operation itself, and the text it is made from. */
+export function describeImageChangeProblem(
+    capability: ImageEditCapability,
+    request: ImageRevisionChange,
+): string | null {
+    const origin = request.origin ?? 'ai';
+    return describeImageRevisionProblem(capability, request) || (
+        origin === 'ai'
+            ? describeInstructionProblem(request.instruction ?? '')
+            : origin === 'prompt'
+              ? describePromptProblem(request.prompt ?? '')
+              : null);
+}
+
 /** The revisions in a stored entry, ignoring anything that is not one. */
 function readRevisions(entry: ImageRevisionEntry | undefined): ImageRevision[] {
     if (!entry || !Array.isArray(entry.revisions)) {
@@ -235,6 +254,22 @@ export function describePromptProblem(prompt: string): string | null {
     return null;
 }
 
+/** What a stored entry says about an image: its versions, the one showing, and the one before it. */
+export function readImageEntryState(entry: ImageRevisionEntry | undefined, saved: SavedBlockInfo | null) {
+    const revisions = readRevisions(entry);
+    const currentIndex = readCurrentIndex(entry, revisions.length);
+    return {
+        revisions,
+        currentIndex,
+        current: revisions[currentIndex] ?? null,
+        previous: currentIndex > 0 ? revisions[currentIndex - 1] : null,
+        chat: Array.isArray(entry?.chat) ? entry.chat : [],
+        // A list of messages carries only a saved image's current version, so its number says it.
+        isEdited: saved?.live ? saved.version > 1 : currentIndex > 0,
+        hasHistory: revisions.length > 1,
+    };
+}
+
 export interface ImageRevisionState {
     /** Every stored version, oldest first, with the original at index zero. */
     revisions: ImageRevision[];
@@ -273,6 +308,16 @@ export interface ImageRevisionState {
     restore: (revisionId: string) => Promise<boolean>;
     /** The URL of one stored version, for the history thumbnails. */
     revisionUrl: (revisionId: string) => string;
+    /** The saved item this image is, or null for an ordinary one. */
+    saved: SavedBlockInfo | null;
+    /** Set when someone else changed the saved item first. Nothing of the reader's was stored. */
+    conflict: SavedImageConflict | null;
+    useTheirs: () => void;
+    /** Read a saved image's whole history, which a list of messages doesn't carry. */
+    loadHistory: () => void;
+    /** Show this image as the saved item it has become. */
+    adopt: (documentId: string) => void;
+    noun: 'image';
 }
 
 /**
@@ -306,15 +351,20 @@ export function useImageRevisions(
         return stored && typeof stored === 'object' ? (stored as ImageRevisionEntry) : undefined;
     }, [storedMetadata]);
 
-    const revisions = useMemo(() => readRevisions(entry), [entry]);
-    const currentIndex = readCurrentIndex(entry, revisions.length);
-    const chat = useMemo(() => (Array.isArray(entry?.chat) ? entry.chat : []), [entry]);
-
-    const current = revisions.length > 0 ? revisions[currentIndex] ?? null : null;
-    const previous = currentIndex > 0 ? revisions[currentIndex - 1] ?? null : null;
+    const saved = useMemo(() => readSavedBlock(entry), [entry]);
+    const state = useMemo(() => readImageEntryState(entry, saved), [entry, saved]);
+    const { revisions, current } = state;
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [conflict, setConflict] = useState<SavedImageConflict | null>(null);
+
+    // What a change is checked against. A saved image has one version number for everyone. One that
+    // was deleted is an ordinary image again, whose own history the server knows better than the entry.
+    const guard = useMemo(() => (saved
+        ? { expectedVersion: saved.live ? saved.version : undefined, onConflict: setConflict }
+        : { expectedRevisionCount: revisions.length || undefined, expectedCurrentRevisionId: current?.id }
+    ), [saved, revisions.length, current?.id]);
 
     const reviseImage = useChatStore((state) => state.reviseImage);
     const restoreImageRevision = useChatStore((state) => state.restoreImageRevision);
@@ -352,6 +402,7 @@ export function useImageRevisions(
                     setError(failure);
                     return false;
                 }
+                setConflict(null);
                 return true;
             } finally {
                 setBusy(false);
@@ -364,12 +415,7 @@ export function useImageRevisions(
         (request: ImageRevisionChange) => {
             const capability = toImageEditCapability(useBootstrapStore.getState().data?.capabilities?.image_edit);
             const origin = request.origin ?? 'ai';
-            const problem = describeImageRevisionProblem(capability, request) || (
-                origin === 'ai'
-                    ? describeInstructionProblem(request.instruction ?? '')
-                    : origin === 'prompt'
-                      ? describePromptProblem(request.prompt ?? '')
-                      : null);
+            const problem = describeImageChangeProblem(capability, request);
             if (problem) {
                 setError(problem);
                 return Promise.resolve(false);
@@ -389,13 +435,12 @@ export function useImageRevisions(
                     size: request.size,
                     quality: request.quality,
                     background: request.background,
-                    expectedRevisionCount: revisions.length || undefined,
-                    expectedCurrentRevisionId: current?.id,
+                    ...guard,
                 });
                 return outcome.error;
             });
         },
-        [current?.id, messageId, revisions.length, reviseImage, run],
+        [guard, messageId, reviseImage, run],
     );
 
     const restore = useCallback(
@@ -406,9 +451,10 @@ export function useImageRevisions(
                     conversationId,
                     conversationKind,
                     revisionId,
+                    ...(saved ? guard : {}),
                 }),
             ),
-        [messageId, restoreImageRevision, run],
+        [guard, messageId, restoreImageRevision, run, saved],
     );
 
     // Each version is addressed by its own id, which is what lets the history show several of
@@ -429,8 +475,7 @@ export function useImageRevisions(
         async (request: AssistSendRequest, change: ImageRevisionChange): Promise<AssistSendResult> => {
             const capability = toImageEditCapability(useBootstrapStore.getState().data?.capabilities?.image_edit);
             const asked: ImageRevisionChange = { ...change, origin: 'ai', instruction: request.text };
-            const problem = describeImageRevisionProblem(capability, asked)
-                || describeInstructionProblem(request.text);
+            const problem = describeImageChangeProblem(capability, asked);
             if (problem) {
                 return { ok: false, error: problem };
             }
@@ -454,8 +499,7 @@ export function useImageRevisions(
                     size: change.size,
                     quality: change.quality,
                     background: change.background,
-                    expectedRevisionCount: revisions.length || undefined,
-                    expectedCurrentRevisionId: current?.id,
+                    ...guard,
                     submissionId: request.submissionId,
                     signal: request.signal,
                     earlierSubmissionIds: request.earlierSubmissionIds,
@@ -474,23 +518,46 @@ export function useImageRevisions(
                 setBusy(false);
             }
         },
-        [canPersist, current?.id, messageId, revisionUrl, revisions.length, reviseImage],
+        [canPersist, guard, messageId, revisionUrl, reviseImage],
     );
 
-    const activeConversationId = useChatStore((state) => state.activeConversationId);
+    const showEntry = useCallback((next: ImageRevisionEntry, openId: string, shared: boolean) => {
+        const shown = next.revisions?.[next.current ?? 0]?.id;
+        // Named here instead of taken from the image showing, which can be inline and have no address.
+        const endpoint = shared
+            ? `/api/collaboration/conversations/${encodeURIComponent(openId)}/images/${encodeURIComponent(messageId ?? '')}`
+            : `/api/image/${encodeURIComponent(messageId ?? '')}`;
+        useChatStore.getState().mergeImageRevisions(
+            messageId ?? '', next, `${endpoint}${shown ? `?rev=${encodeURIComponent(shown)}` : ''}`,
+        );
+    }, [messageId]);
+
+    const readItem = useCallback((documentId: string) => {
+        const { activeConversationId: openId, activeConversationKind } = useChatStore.getState();
+        if (!messageId || !openId) {
+            return;
+        }
+        const shared = activeConversationKind === 'collaborative';
+        fetchSavedBlock<SavedImageItem>({
+            documentId, conversationId: openId, shared,
+            block: { message_id: messageId, block_kind: 'image', block_index: 0, source_hash: IMAGE_BLOCK_HASH },
+        }).then((item) => {
+            if (item?.image_revisions) showEntry(item.image_revisions, openId, shared);
+        }).catch(() => setError('The earlier versions could not be loaded. Close and reopen the editor to try again.'));
+    }, [messageId, showEntry]);
+    const loadHistory = useCallback(() => {
+        if (saved?.live && !saved.complete) readItem(saved.documentId);
+    }, [readItem, saved]);
+
+    const activeConversationId = useChatStore((store) => store.activeConversationId);
     const conversationId = canPersist ? activeConversationId : null;
 
     return {
-        revisions,
-        currentIndex,
-        current,
-        previous,
-        chat,
-        isEdited: revisions.length > 0 && currentIndex > 0,
-        hasHistory: revisions.length > 1,
+        ...state,
         canPersist,
         busy,
-        error,
+        // A conflict has its own message, with the choices that go with it.
+        error: conflict ? null : error,
         clearError: useCallback(() => setError(null), []),
         prompt: current?.prompt || fallbackPrompt,
         revise,
@@ -499,5 +566,16 @@ export function useImageRevisions(
         conversationId,
         restore,
         revisionUrl,
+        saved,
+        conflict,
+        useTheirs: () => {
+            const { activeConversationId: openId, activeConversationKind } = useChatStore.getState();
+            if (conflict && openId) showEntry(conflict.entry, openId, activeConversationKind === 'collaborative');
+            setConflict(null);
+            setError(null);
+        },
+        loadHistory,
+        adopt: readItem,
+        noun: 'image',
     };
 }

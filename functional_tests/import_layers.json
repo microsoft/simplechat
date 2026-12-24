@@ -598,6 +598,8 @@
     "functions_saved_block_jobs": "services",
     "functions_saved_block_text": "services",
     "functions_saved_blocks": "services",
+    "functions_saved_image_files": "services",
+    "functions_saved_images": "services",
     "functions_saved_report_checks": "services",
     "functions_scheduled_work_facts": "services",
     "functions_schema_diagnostics": "base",

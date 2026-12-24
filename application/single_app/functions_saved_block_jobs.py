@@ -1,5 +1,5 @@
 # functions_saved_block_jobs.py
-"""Search summaries for saved charts and diagrams, and making a separate copy of one.
+"""Search summaries for saved charts, diagrams and images, and making a separate copy of one.
 
 A change to an item marks its record as behind. Once the item has been quiet for a moment its one
 search chunk is rebuilt from the current version, so a burst of edits costs one rebuild. Maps follow the
@@ -11,8 +11,8 @@ import uuid
 from datetime import timedelta
 
 from functions_appinsights import log_event
-from functions_artifact_content import create_content, read_head, read_revision
-from functions_documents import delete_document_chunks, save_chunks
+from functions_artifact_content import annotate_revision, create_content, read_head, read_revision
+from functions_documents import analyze_image_with_vision_model, delete_document_chunks, save_chunks
 from functions_map_artifact_jobs import REFRESH_BATCH, REFRESH_RETRY_MINUTES, _duplicate_scope
 from functions_map_artifacts import (
     documents_container,
@@ -25,16 +25,46 @@ from functions_map_artifacts import (
     utc_now,
 )
 from functions_message_block_revisions import ORIGIN_ORIGINAL
-from functions_saved_block_text import block_summary
+from functions_saved_block_text import block_summary, image_summary
 from functions_saved_blocks import (
     BLOCK_ARTIFACT_TYPES,
+    IMAGE_KIND,
     TITLE_MAX,
     build_block_record,
     is_block_record,
     is_pending_request,
     read_block_record,
 )
+from functions_saved_image_files import copy_version_files, describe_image
+from functions_settings import get_settings
 from functions_workspace_artifacts import ARTIFACT_DOCUMENT_KIND, ArtifactOperationError
+
+
+def _described(record, revision):
+    """An image's version with what the image model sees in it, asked for once and kept with the version."""
+    settings = get_settings() or {}
+    if "description" in revision or not settings.get("enable_multimodal_vision", False):
+        return revision
+    try:
+        seen = describe_image(revision, lambda path: analyze_image_with_vision_model(
+            path, record.get("user_id"), record["id"], settings,
+        ))
+    except Exception as error:
+        log_event(
+            "[SAVED_BLOCKS] A saved image could not be described. Search finds it by its prompt.",
+            extra={"document_id": record["id"], "error_type": type(error).__name__}, level=logging.WARNING,
+        )
+        return revision
+    if not seen:
+        return revision
+    annotate_revision(record["id"], revision["id"], seen)
+    return {**revision, **seen}
+
+
+def _summary(record, head, revision):
+    if head["block_kind"] == IMAGE_KIND:
+        return image_summary(record["title"], _described(record, revision))
+    return block_summary(head["block_kind"], record["title"], revision["source"])
 
 
 def refresh_block_record(record):
@@ -46,7 +76,7 @@ def refresh_block_record(record):
         raise LookupError("The item has no current version.")
     group_id = record.get("group_id")
     save_chunks(
-        block_summary(head["block_kind"], record["title"], revision["source"]), 1, record["file_name"],
+        _summary(record, head, revision), 1, record["file_name"],
         record.get("user_id"), document_id, group_id=group_id,
     )
     version = head["version"]
@@ -84,7 +114,7 @@ def _due_records():
 
 
 def refresh_due_block_records():
-    """Rebuild the summaries of charts and diagrams that changed and have been quiet since."""
+    """Rebuild the summaries of charts, diagrams and images that changed and have been quiet since."""
     summary = {"due": 0, "refreshed": 0, "failed": 0}
     due = _due_records()
     summary["due"] = len(due)
@@ -120,6 +150,9 @@ def duplicate_block(user_id, document_id, workspace, *, display_name=""):
         "id": str(uuid.uuid4()), "origin": ORIGIN_ORIGINAL, "author_id": user_id, "author_name": display_name,
         "note": "", "timestamp": utc_now().isoformat(), "made_in": {"view": "documents"},
     }
+    if head["block_kind"] == IMAGE_KIND:
+        # A copy has a file of its own, so neither image depends on the other.
+        first = copy_version_files(scope, copy_id, [first])[0]
     new_head, _created = create_content(
         copy_id, artifact_type=source["artifact_type"], block_kind=head["block_kind"], revisions=[first],
         current_revision_id=first["id"],

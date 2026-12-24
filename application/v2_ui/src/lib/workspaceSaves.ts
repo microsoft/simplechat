@@ -71,6 +71,7 @@ const REASONS: Record<string, string> = {
     file_type_not_allowed: 'This type of file cannot be added to a workspace.',
     workspace_uploads_closed: 'The group is not accepting files at the moment.',
     no_workspace: 'You have no workspace this file can be saved to.',
+    no_file_storage: 'Images cannot be saved yet, because file storage is not set up. Ask an administrator.',
 };
 
 const NOTHING: SaveControl = { status: null, href: null, button: null, inMenu: false, note: null };

@@ -1,5 +1,5 @@
 # functions_saved_block_text.py
-"""A saved chart's or diagram's title, and the text search finds it by.
+"""A saved chart's, diagram's or image's title, and the text search finds it by.
 
 Everything here comes from blocks a model or a person wrote, so it is treated as text only.
 """
@@ -10,6 +10,7 @@ from functions_chart_export import _normalize_export_chart_spec, _parse_chart_pa
 SUMMARY_LIMIT = 12_000
 MAX_SERIES = 40
 MAX_LABELS = 60
+IMAGE_TITLE_LIMIT = 80
 
 
 def _one_line(value, limit=160):
@@ -41,6 +42,19 @@ def saved_block_title(block_kind, source, conversation_title=""):
         return own
     where = _one_line(conversation_title, 100)
     return f"{noun} from {where}" if where and where.lower() != "new conversation" else noun
+
+
+def saved_image_title(message, prompt):
+    """The title an image was proposed with, or the start of the prompt it was made from."""
+    metadata = message.get("metadata") if isinstance(message.get("metadata"), dict) else {}
+    proposal = metadata.get("image_proposal") if isinstance(metadata.get("image_proposal"), dict) else {}
+    title = _one_line(proposal.get("title"), IMAGE_TITLE_LIMIT)
+    if title:
+        return title
+    prompt = _one_line(prompt, 2000)
+    if len(prompt) <= IMAGE_TITLE_LIMIT:
+        return prompt or "Image"
+    return prompt[:IMAGE_TITLE_LIMIT - 1].rstrip() + "\u2026"
 
 
 def _number(value):
@@ -96,6 +110,18 @@ def diagram_summary(title, source):
     if len(source) <= room:
         return heading + source
     return f"{heading}{source[:room]}\n{len(source) - room} more characters in the diagram."
+
+
+def image_summary(title, revision):
+    """What an image was asked for, and what the image model saw in it when that is turned on."""
+    lines = [f"Image: {title}"]
+    for name, text in (
+        ("Prompt", revision.get("prompt")), ("Description", revision.get("description")),
+        ("Text in the image", revision.get("visible_text")),
+    ):
+        if text:
+            lines.append(f"{name}: {_one_line(text, 5000)}")
+    return "\n".join(lines)[:SUMMARY_LIMIT]
 
 
 def block_summary(block_kind, title, source):

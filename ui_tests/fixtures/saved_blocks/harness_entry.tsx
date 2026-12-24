@@ -1,8 +1,9 @@
 // harness_entry.tsx
 //
-// Test-only harness entry (NOT application source) for ui_tests/test_v2_saved_blocks.py.
+// Test-only harness entry (NOT application source) for ui_tests/test_v2_saved_blocks.py and
+// ui_tests/test_v2_saved_images.py.
 //
-// Mounts the real message list, or the dialog Documents opens for a saved chart or diagram. Nothing
+// Mounts the real message list, or the dialog Documents opens for a saved item. Nothing
 // in application/v2_ui/src is replaced: the test answers HTTP and seeds the stores that say which
 // conversation is open.
 
@@ -11,7 +12,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
 import { MessageList } from '../../../application/v2_ui/src/components/chat/MessageList';
-import { SavedBlockDialog } from '../../../application/v2_ui/src/components/chat/SavedBlockView';
+import { SavedBlockDialog, SavedImageDialog } from '../../../application/v2_ui/src/components/chat/SavedBlockView';
 import { Toaster } from '../../../application/v2_ui/src/components/ui/Toaster';
 import { useBootstrapStore } from '../../../application/v2_ui/src/stores/bootstrapStore';
 import { useChatStore } from '../../../application/v2_ui/src/stores/chatStore';
@@ -19,7 +20,8 @@ import { useUserSettingsStore } from '../../../application/v2_ui/src/stores/user
 
 let root: Root | null = null;
 
-function mount(view: { dialog?: { documentId: string; workspace: string; title: string } }): void {
+function mount(view: { dialog?: { documentId: string; workspace: string; title: string; image?: boolean } }): void {
+    const Dialog = view.dialog?.image ? SavedImageDialog : SavedBlockDialog;
     root?.unmount();
     const container = document.getElementById('root');
     if (!container) {
@@ -30,7 +32,7 @@ function mount(view: { dialog?: { documentId: string; workspace: string; title: 
         <StrictMode>
             <MemoryRouter>
                 {view.dialog
-                    ? <SavedBlockDialog access={view.dialog} title={view.dialog.title} onClose={() => root?.unmount()} />
+                    ? <Dialog access={view.dialog} title={view.dialog.title} onClose={() => root?.unmount()} />
                     : <MessageList />}
                 <Toaster />
             </MemoryRouter>

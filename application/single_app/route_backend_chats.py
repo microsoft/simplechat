@@ -734,10 +734,17 @@ from functions_settings import is_chat_workflow_results_enabled_for_user
 from functions_document_readiness import withhold_unavailable_document_request
 from functions_document_usage import merge_cited_documents_and_record_usage, record_selected_sources
 from functions_map_artifacts import attach_selected_maps
+from functions_saved_images import (
+    REFERENCE_READERS,
+    open_saved_image,
+    restore_saved_image,
+    revise_saved_image,
+)
 from functions_saved_blocks import (
     SavedBlockError,
     attach_selected_blocks,
     attached_block_context,
+    IMAGE_KIND,
     has_saved_blocks,
     hydrate_saved_blocks,
     note_block_changed,
@@ -9196,6 +9203,7 @@ def register_route_backend_chats(bp):
                     source_assistant_message_id=source_assistant_message_id or None,
                     store_in_blob=True,
                 )
+                reply_saved(user_id, image_result.get('image_message') or {})
 
                 conversation_item['last_updated'] = datetime.utcnow().isoformat()
                 cosmos_conversations_container.replace_item(item=conversation_item['id'], body=conversation_item)
@@ -10087,6 +10095,7 @@ def register_route_backend_chats(bp):
                         raw_image_references,
                         chat_image_reference_request.get('image_mask'),
                         chat_image_reference_request.get('mask_regions'),
+                        **REFERENCE_READERS,
                     )
                 except ImageGenerationError as exc:
                     error_payload, status_code = image_generation_error_response(exc)
@@ -11723,6 +11732,8 @@ def register_route_backend_chats(bp):
                             cosmos_messages_container.upsert_item(image_document)
 
                         response_image_url = generated_image_url
+
+                    reply_saved(user_id, image_doc)
 
                     conversation_item['last_updated'] = datetime.utcnow().isoformat()
                     cosmos_conversations_container.replace_item(item=conversation_item['id'], body=conversation_item)
@@ -20373,6 +20384,13 @@ def register_route_backend_chats(bp):
             message_doc = loaded['message']
             current_user = get_current_user_info() or {}
 
+            saved_image = open_saved_image(user_id, message_doc, conversation=loaded['conversation'])
+            if saved_image is not None:
+                return jsonify(revise_saved_image(
+                    saved_image, message_doc, data, settings,
+                    author_name=resolve_mask_display_name(current_user), image_url=f'/api/image/{message_id}',
+                )), 200
+
             try:
                 expected_revision_count = _read_expected_revision_count(data)
             except BlockRevisionError as ex:
@@ -20475,6 +20493,7 @@ def register_route_backend_chats(bp):
 
             try:
                 message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                note_block_changed(message_doc, IMAGE_KIND, 0)
             except Exception as e:
                 log_event(
                     f'[IMAGE_REVISION] Failed to update message: {e}',
@@ -20495,6 +20514,16 @@ def register_route_backend_chats(bp):
                 'image_revisions': serialize_image_revisions(read_image_revisions(message_doc)),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
+        except (AIConnectionError, ImageGenerationError) as ex:
+            log_event(
+                '[IMAGE_GENERATION] Saved image revision request failed',
+                extra={'message_id': message_id, **image_generation_error_log_context(ex)},
+                level=logging.WARNING,
+            )
+            error_payload, status_code = image_generation_error_response(ex)
+            return jsonify(error_payload), status_code
         except Exception as e:
             log_event(
                 f'[IMAGE_REVISION] Unhandled exception: {e}',
@@ -20528,6 +20557,11 @@ def register_route_backend_chats(bp):
                 return error
 
             message_doc = loaded['message']
+            saved_image = open_saved_image(user_id, message_doc, conversation=loaded['conversation'])
+            if saved_image is not None:
+                return jsonify(restore_saved_image(
+                    saved_image, message_doc, data, image_url=f'/api/image/{message_id}',
+                )), 200
             try:
                 set_current_image_revision(message_doc, data.get('revision_id'))
             except ImageRevisionError as ex:
@@ -20535,6 +20569,7 @@ def register_route_backend_chats(bp):
 
             try:
                 message_doc = persist_chat_reply(cosmos_messages_container, message_doc)
+                note_block_changed(message_doc, IMAGE_KIND, 0)
             except Exception as e:
                 log_event(
                     f'[IMAGE_REVISION] Failed to restore version: {e}',
@@ -20553,6 +20588,8 @@ def register_route_backend_chats(bp):
                 'image_revisions': serialize_image_revisions(read_image_revisions(message_doc)),
             }), 200
 
+        except SavedBlockError as refusal:
+            return jsonify(refusal.payload), refusal.status_code
         except Exception as e:
             log_event(
                 f'[IMAGE_REVISION] Unhandled restore exception: {e}',

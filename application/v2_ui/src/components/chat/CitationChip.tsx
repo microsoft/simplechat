@@ -21,7 +21,7 @@ import { useWebCitation, WebProviderBadge } from './WebCitationCards';
 import { isSharedMapId } from '../../lib/sharedMaps';
 import { artifactKind, isBlockDocument } from '../../lib/mapArtifacts';
 import { MapViewDialog } from '../documents/MapViewDialog';
-import { SavedBlockDialog } from './SavedBlockView';
+import { SavedBlockDialog, SavedImageDialog } from './SavedBlockView';
 import { safeWebSourceUrl } from '../../lib/webCitations';
 import { GlassPanel } from '../ui/primitives';
 import type { CitationGroup, ParsedCitation } from '../../lib/citations';
@@ -333,7 +333,7 @@ function CitationTarget({
         type: EnhancedCitationType;
         metadata: EnhancedCitationMetadata;
     } | null>(null);
-    const [citedBlock, setCitedBlock] = useState<string | null>(null);
+    const [citedBlock, setCitedBlock] = useState<{ title: string; isImage: boolean } | null>(null);
     const [citedMap, setCitedMap] = useState<{ mapId: string; title: string } | null>(null);
     const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
@@ -360,14 +360,14 @@ function CitationTarget({
                 return;
             }
 
-            // Only an explicit false is a refusal. A map, chart or diagram has no file view to refuse.
+            // Only an explicit false is a refusal. A map, chart, diagram or generated image has no file view to refuse.
             if (metadata?.enhanced_citations === false && !artifactKind(metadata)) {
                 setResolving(false);
                 return;
             }
 
             if (metadata && isBlockDocument(metadata)) {
-                setCitedBlock(metadata.file_name || group.fileName);
+                setCitedBlock({ title: metadata.file_name || group.fileName, isImage: metadata.artifact_type === 'image' });
                 setResolving(false);
                 return;
             }
@@ -425,7 +425,8 @@ function CitationTarget({
     }
 
     if (citedBlock) {
-        return <SavedBlockDialog access={{ documentId: citation.documentId }} title={citedBlock} onClose={onClose} />;
+        const Dialog = citedBlock.isImage ? SavedImageDialog : SavedBlockDialog;
+        return <Dialog access={{ documentId: citation.documentId }} title={citedBlock.title} onClose={onClose} />;
     }
 
     if (citedMap) {

@@ -411,7 +411,7 @@ export const addCollaborationImageRevision = (
 export const setCollaborationImageRevision = (
     conversationId: string,
     messageId: string,
-    body: { conversation_id: string; revision_id: string },
+    body: { conversation_id: string; revision_id: string; expected_version?: number },
 ) =>
     api.post<ImageRevisionResponse>(
         `${base(conversationId)}/messages/${encodeURIComponent(messageId)}/image-revision/current`,

@@ -45,6 +45,7 @@ from functions_collaboration import (
     serialize_collaboration_conversation,
 )
 from functions_saved_blocks import hydrate_saved_blocks
+from functions_saved_images import saved_image_version
 from functions_settings import *
 from functions_conversation_feed import (
     CONVERSATION_FEED_SOURCE_COLLABORATION,
@@ -1751,7 +1752,7 @@ def register_route_backend_conversations(bp):
 
             debug_print(f"Serving image {image_id} from conversation {conversation_id}")
 
-            _authorize_image_conversation_read(user_id, conversation_id)
+            conversation_item, _kind = _authorize_image_conversation_read(user_id, conversation_id)
             image_message, complete_content = get_complete_image_content(
                 cosmos_messages_container,
                 conversation_id,
@@ -1783,11 +1784,15 @@ def register_route_backend_conversations(bp):
             # reader just replaced. Because the URL is addressed by revision, that response can
             # be cached hard rather than briefly.
             requested_revision = str(request.args.get('rev') or '').strip()
-            served_revision = resolve_served_revision(image_message, requested_revision)
+            # An image saved to a workspace keeps its versions with the saved item.
+            served_revision = saved_image_version(
+                image_message, user_id, conversation_item, requested_revision,
+            ) or resolve_served_revision(image_message, requested_revision)
             if served_revision:
                 cache_control = (
                     'private, max-age=31536000, immutable'
-                    if requested_revision
+                    # Someone a saved image is no longer shared with is sent another version than they asked for.
+                    if requested_revision and served_revision.get('id', requested_revision) == requested_revision
                     else 'private, max-age=60'
                 )
                 if variant:

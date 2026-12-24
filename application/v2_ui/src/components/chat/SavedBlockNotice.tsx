@@ -1,5 +1,5 @@
 // SavedBlockNotice.tsx
-// What an editor says about a saved chart or diagram: which version it is, whether the reader may
+// What an editor says about a saved chart, diagram or image: which version it is, whether the reader may
 // change it, and what to do when someone else changed it first.
 //
 // A conflict never discards what the reader wrote. Their draft stays in the editor while they look
@@ -7,16 +7,27 @@
 
 import { GlassButton } from '../ui/primitives';
 import type { BlockRevisionState } from '../../lib/blockRevisions';
-import { describePlace, savedBlockReadOnlyReason } from '../../lib/savedBlocks';
+import {
+    describePlace, savedBlockReadOnlyReason, type SavedBlockInfo, type SavedItemConflict,
+} from '../../lib/savedBlocks';
 
 export type SavedBlockEditing = Pick<
     BlockRevisionState, 'saved' | 'conflict' | 'saveOver' | 'useTheirs' | 'loadHistory' | 'noun'
 >;
 
+/** What the notice needs, which an image has too, except a draft it could save over the other version. */
+export interface SavedItemEditing {
+    saved: SavedBlockInfo | null;
+    conflict: SavedItemConflict | null;
+    useTheirs: () => void;
+    noun: string;
+    saveOver?: (draft: string) => Promise<boolean>;
+}
+
 const LINE = 'shrink-0 border-b border-edge bg-surface-sunken px-5 py-2 text-xs text-text-3';
 
 export function SavedBlockNotice({ editing, draft, hasDraft, busy, reviewing, onReview }: {
-    editing: SavedBlockEditing;
+    editing: SavedItemEditing;
     draft: string;
     /** Whether the reader has changes that aren't stored. */
     hasDraft: boolean;
@@ -53,9 +64,9 @@ export function SavedBlockNotice({ editing, draft, hasDraft, busy, reviewing, on
                         onClick={() => { onReview(false); editing.useTheirs(); }}>
                         {hasDraft ? 'Discard mine and use theirs' : 'Use their version'}
                     </GlassButton>
-                    {hasDraft && (
+                    {hasDraft && editing.saveOver && (
                         <GlassButton size="sm" variant="primary" disabled={busy}
-                            onClick={() => { onReview(false); void editing.saveOver(draft); }}>
+                            onClick={() => { onReview(false); void editing.saveOver?.(draft); }}>
                             Save mine as the newest version
                         </GlassButton>
                     )}

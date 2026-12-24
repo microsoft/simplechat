@@ -797,6 +797,8 @@ def _build_authorized_manifest_entry(document_id, user_id, document_context):
         "xsd_dependency_count": document_item.get("xsd_dependency_count"),
         "authorization_status": AUTHORIZATION_STATUS_AUTHORIZED,
     }
+    if is_artifact_document(document_item):
+        entry["artifact_type"] = document_item.get("artifact_type")
     if scope != SOURCE_SCOPE_CHAT:
         entry[PROVENANCE_FIELD] = document_provenance(document_item)
     return entry

@@ -1,7 +1,7 @@
 # test_v2_saved_block_documents.py
 """
-Production-SPA coverage for saved charts and diagrams in Documents.
-Version: 1.0.408
+Production-SPA coverage for saved charts, diagrams and images in Documents.
+Version: 1.0.474
 Implemented in: 1.0.408
 
 The real SPA runs against closed synthetic document APIs, with no live data. This test ensures that a
@@ -31,6 +31,7 @@ pytestmark = pytest.mark.ui
 ITEMS = {
     "chart-doc": ("chart", "simplechart", "Revenue by region", CHART),
     "diagram-doc": ("diagram", "mermaid", "Intake process", DIAGRAM),
+    "image-doc": ("image", "image", "A red lighthouse", ""),
 }
 
 
@@ -59,18 +60,22 @@ class SavedBlockDocumentsFixture(ProvenanceDocumentsFixture):
         if method == "GET" and read:
             self.reads.append(entry.query)
             _type, kind, title, source = ITEMS[read.group(1)]
+            entry = {
+                "source_hash": fingerprint(source), "current": 0, "chat": [],
+                "revisions": [{"id": "v1", "source": source, "origin": "original", "prompt": title}],
+                "artifact": {
+                    "document_id": read.group(1), "title": title, "version": 1, "live": True, "can_edit": True,
+                    "can_open": True, "complete": True,
+                },
+            }
             self._json(route, {
                 "document_id": read.group(1), "title": title, "block_kind": kind, "block_index": 0,
                 "source_hash": fingerprint(source), "original_source": source,
-                "block_revisions": {kind: {"0": {
-                    "source_hash": fingerprint(source), "current": 0, "chat": [],
-                    "revisions": [{"id": "v1", "source": source, "origin": "original"}],
-                    "artifact": {
-                        "document_id": read.group(1), "title": title, "version": 1, "live": True, "can_edit": True,
-                        "can_open": True, "complete": True,
-                    },
-                }}},
+                **({"image_revisions": entry} if kind == "image" else {"block_revisions": {kind: {"0": entry}}}),
             })
+        elif method == "GET" and re.fullmatch(r"/api/saved-blocks/[^/]+/image", path):
+            self.reads.append({"workspace": entry.query["workspace"]})
+            route.fulfill(content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')
         elif method == "POST" and re.fullmatch(r"/api/documents/[^/]+/duplicate", path):
             source = self.workspace_documents[path.split("/")[3]]
             self.duplicates.append(source["id"])
@@ -102,8 +107,10 @@ def test_an_item_opens_from_its_details_and_has_no_file_actions(documents, ident
     expect(pane.get_by_role("button", name=re.compile(rf"Remove.*\b{artifact_type}\b"))).to_have_count(0)
 
     pane.get_by_role("button", name="View", exact=True).click()
-    dialog = documents.page.get_by_role("dialog", name=f"Editing {title}")
+    dialog = documents.page.get_by_role("dialog", name="Edit image" if artifact_type == "image" else f"Editing {title}")
     expect(dialog.get_by_text("Saved to workspace · version 1.")).to_be_visible()
+    # It listens for Escape from when it takes the focus.
+    expect(dialog.get_by_role("button", name="Close the editor")).to_be_focused()
     assert documents.reads and all(query == {"workspace": ["personal"]} for query in documents.reads), documents.reads
     documents.page.keyboard.press("Escape")
     expect(dialog).to_have_count(0)

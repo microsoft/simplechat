@@ -577,7 +577,7 @@ def test_a_chart_that_does_not_parse_is_still_found_by_its_text(modules):
 def test_every_route_is_documented_and_needs_a_signed_in_user():
     source = (APP / "route_backend_saved_blocks.py").read_text(encoding="utf-8")
     routes = source.split("@bp.route(")[1:]
-    assert len(routes) == 8
+    assert len(routes) == 9
     for route in routes:
         decorators = route[:route.index("def ")]
         assert decorators.index("@swagger_route(security=get_auth_security())") < decorators.index("@login_required") < decorators.index("@user_required")

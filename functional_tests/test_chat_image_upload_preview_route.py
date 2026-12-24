@@ -138,6 +138,7 @@ class ChatImagePreviewRouteTests(unittest.TestCase):
             "get_complete_image_content": get_complete_image_content,
             "_authorize_image_conversation_read": lambda user_id, conversation_id: ({"id": conversation_id}, "personal"),
             "resolve_served_revision": lambda _message, _rev: None,
+            "saved_image_version": lambda *_args: None,
             "is_blob_backed_image_message": lambda _message: False,
             "is_external_image_url": lambda value: str(value or "").startswith("https://images.example/"),
             "decode_image_content": lambda value: (
@@ -166,8 +167,12 @@ class ChatImagePreviewRouteTests(unittest.TestCase):
         app.add_url_rule("/api/image/<image_id>", view_func=namespace["api_get_image"])
         return SimpleNamespace(client=app.test_client(), state=state)
 
-    def build_workspace_client(self, *, settings=None, read_result=None, read_error=None):
-        state = {"reads": [], "personal_reader": object()}
+    def build_workspace_client(self, *, settings=None, read_result=None, read_error=None, saved_image=None):
+        state = {"reads": [], "saved_image_reads": [], "personal_reader": object()}
+
+        def read_saved_image_file(document_id, user_id, *, group_id=None):
+            state["saved_image_reads"].append((document_id, user_id, group_id))
+            return saved_image
 
         def read_available_document_bytes(document_id, **kwargs):
             state["reads"].append((document_id, kwargs))
@@ -188,6 +193,7 @@ class ChatImagePreviewRouteTests(unittest.TestCase):
                 "enable_public_workspaces": True,
             },
             "read_available_document_bytes": read_available_document_bytes,
+            "read_saved_image_file": read_saved_image_file,
             "personal_document_metadata_reader": state["personal_reader"],
             "ImageFormatError": ImageFormatError,
             "PREVIEW_VARIANTS": PREVIEW_VARIANTS,
@@ -248,6 +254,16 @@ class ChatImagePreviewRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.mimetype, "image/png")
         self.assertIn('filename="scan.png"', response.headers["Content-Disposition"])
+
+    def test_an_image_saved_to_a_workspace_is_read_from_its_own_file(self):
+        saved = ({"id": "saved-1", "file_name": "A red lighthouse.png"}, make_image_bytes("PNG", size=(40, 30)))
+        runtime = self.build_workspace_client(saved_image=saved)
+        url = "/api/workspace_documents/image_preview?doc_id=saved-1&variant=thumbnail"
+        response = runtime.client.get(f"{url}&scope=group&scope_id=team-1")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertEqual(runtime.state["saved_image_reads"], [("saved-1", "user-1", "team-1")])
+        self.assertEqual(runtime.state["reads"], [])
 
     def test_workspace_heic_display_passthrough(self):
         runtime = self.build_chat_client(

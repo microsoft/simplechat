@@ -1364,7 +1364,7 @@ ADMIN_SETTINGS_FIELDS = {
             "type": "number",
             "label": "Versions Kept Per Saved Item",
             "help": (
-                "How many versions a chart or diagram saved to a workspace keeps, from 20 to 50. "
+                "How many versions a chart, diagram or image saved to a workspace keeps, from 20 to 50. "
                 "The first and the current version are always kept. A lower number applies to each "
                 "item the next time it is changed. Shared maps are not affected. 30 by default."
             ),

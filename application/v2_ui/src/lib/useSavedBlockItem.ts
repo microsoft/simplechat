@@ -79,7 +79,8 @@ export function useSavedBlockItem(
         return () => controller.abort();
     }, [target, refreshKey]);
 
-    const kind = item?.block_kind ?? shown?.block_kind ?? 'simplechart';
+    // Images have a hook of their own, `useSavedImageItem`.
+    const kind = item?.block_kind ?? (shown?.block_kind === 'mermaid' ? 'mermaid' : 'simplechart');
     const entry = item?.block_revisions?.[kind]?.['0'] ?? (shown ? shownEntry(shown) : null);
     const saved = readSavedBlock(entry);
     const version = saved?.version;

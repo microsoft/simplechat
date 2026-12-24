@@ -536,7 +536,7 @@ export interface BlockRevision {
     /** A short label for the change, which for an AI edit is the instruction that caused it. */
     note?: string;
     timestamp?: string;
-    /** Where the version was made. Only a saved chart or diagram has it. */
+    /** Where the version was made. Only a saved item has it. */
     made_in?: RevisionPlace;
 }
 
@@ -717,6 +717,8 @@ export interface ImageRevision {
     has_mask?: boolean;
     mask_coverage?: number;
     mask_regions?: number;
+    /** For a saved image: where this version was made. */
+    made_in?: RevisionPlace;
 }
 
 /** One turn of the sub-conversation attached to an image. */
@@ -739,6 +741,8 @@ export interface ImageRevisionEntry {
     current?: number;
     revisions?: ImageRevision[];
     chat?: ImageRevisionChatTurn[];
+    /** Present when the image is a saved item, whose versions are kept with the item. */
+    artifact?: SavedBlockMarker;
 }
 
 export interface ImageRevisionResponse {
@@ -781,8 +785,35 @@ export interface ImageRevisionRequest extends ModelIdentity {
      * never changes again.
      */
     expected_current_revision_id?: string;
+    /** For a saved image: the version the change was made on. */
+    expected_version?: number;
     /** Optional client id for an AI edit; a repeat with the same id returns the stored result. */
     submission_id?: string;
+}
+
+/** What was asked for, as the server's fields. Anything not chosen is left out. */
+export function imageChangeFields(change: {
+    origin?: ImageRevisionOrigin;
+    operation?: ImageRevisionOperation;
+    instruction?: string;
+    prompt?: string;
+    mask?: string;
+    maskRegions?: number;
+    size?: string;
+    quality?: string;
+    background?: string;
+}): Partial<ImageRevisionRequest> {
+    return {
+        ...(change.origin ? { origin: change.origin } : {}),
+        ...(change.operation ? { operation: change.operation } : {}),
+        ...(change.instruction ? { instruction: change.instruction.trim() } : {}),
+        ...(change.prompt ? { prompt: change.prompt.trim() } : {}),
+        ...(change.mask ? { mask: change.mask } : {}),
+        ...(change.maskRegions ? { mask_regions: change.maskRegions } : {}),
+        ...(change.size ? { size: change.size } : {}),
+        ...(change.quality ? { quality: change.quality } : {}),
+        ...(change.background ? { background: change.background } : {}),
+    };
 }
 
 /**
@@ -802,7 +833,7 @@ export const addMessageImageRevision = (messageId: string, body: ImageRevisionRe
 /** Point an image at one of its stored versions. Nothing is deleted; the pointer moves. */
 export const setMessageImageRevision = (
     messageId: string,
-    body: { conversation_id: string; revision_id: string },
+    body: { conversation_id: string; revision_id: string; expected_version?: number },
 ) =>
     api.post<ImageRevisionResponse>(
         `/api/message/${encodeURIComponent(messageId)}/image-revision/current`,
