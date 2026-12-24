@@ -21,6 +21,12 @@ from datetime import timedelta
 from typing import Any, Dict, Iterator, List, Optional
 
 from functions_appinsights import log_event
+from functions_artifact_search import (
+    SEARCH_EXCLUDED_FIELD,
+    STILL_SEARCHABLE_CONDITION,
+    SUMMARY_DUE_CONDITION,
+    get_artifact_search_types,
+)
 from functions_document_provenance import chat_upload_origin
 from functions_document_revisions import _upsert_document_and_sync_access_index
 from functions_documents import delete_document_chunks, save_chunks
@@ -49,6 +55,7 @@ from functions_map_artifacts import (
 from functions_group import find_group_by_id
 from functions_notifications import create_notification
 from functions_map_layer_access import split_layers
+from functions_settings import get_settings
 from functions_shared_maps import (
     ARTIFACT_SERVER_VERSION,
     VIA_DOCUMENT,
@@ -192,8 +199,11 @@ def _described_fields(details: Mapping, record: Mapping) -> Dict[str, Any]:
     return fields
 
 
-def refresh_map_record(client: MapServerClient, record: Mapping) -> None:
-    """Rebuild one map's summary, and its record's title and description."""
+def refresh_map_record(client: MapServerClient, record: Mapping, *, searchable: bool = True) -> None:
+    """Rebuild one map's summary, and its record's title and description.
+
+    A map whose kind is left out of search keeps its title and description current and has no summary.
+    """
     scope, map_id, document_id = record_scope(record), record_map_id(record), record["id"]
     actor = system_actor(scope)
     details = client.get_map(actor, map_id) or {}
@@ -211,20 +221,25 @@ def refresh_map_record(client: MapServerClient, record: Mapping) -> None:
         )
         invalidate_record_cache(saved)
     group_id = record.get("group_id")
-    save_chunks(text, 1, fields["file_name"], record.get("user_id"), document_id, group_id=group_id)
+    if searchable:
+        save_chunks(text, 1, fields["file_name"], record.get("user_id"), document_id, group_id=group_id)
+    else:
+        delete_document_chunks(document_id, group_id=group_id)
     # The chunk counts only once it is saved, so a failure before this line is tried again.
     if not patch_map_record(scope, document_id, {
-        "artifact_version": version, "artifact_indexed_version": version,
+        "artifact_version": version, "artifact_indexed_version": version, SEARCH_EXCLUDED_FIELD: not searchable,
     }, only_if=f"c.artifact_version <= {version}"):
         if read_map_record(map_id, scope) is None:
             # The map was deleted while its summary was being saved.
             delete_document_chunks(document_id, group_id=group_id)
             return
-        patch_map_record(scope, document_id, {"artifact_indexed_version": version})
+        patch_map_record(scope, document_id, {
+            "artifact_indexed_version": version, SEARCH_EXCLUDED_FIELD: not searchable,
+        })
     invalidate_record_cache(record)
 
 
-def _due_records(condition: str, limit: int) -> List[Dict[str, Any]]:
+def _due_records(condition: str, limit: int, *extra: Dict[str, Any]) -> List[Dict[str, Any]]:
     records: List[Dict[str, Any]] = []
     for kind in ("user", "group"):
         records.extend(documents_container(kind).query_items(
@@ -236,26 +251,47 @@ def _due_records(condition: str, limit: int) -> List[Dict[str, Any]]:
                 {"name": "@document_kind", "value": ARTIFACT_DOCUMENT_KIND},
                 {"name": "@artifact_type", "value": ARTIFACT_TYPE_MAP},
                 {"name": "@now", "value": time_text(utc_now())},
+                *extra,
             ],
             enable_cross_partition_query=True,
         ))
     return [record for record in records if record_map_id(record)]
 
 
+def remove_excluded_map_summaries() -> int:
+    """Take maps out of search when the administrator left them out. Doesn't need the map server."""
+    if ARTIFACT_TYPE_MAP in get_artifact_search_types(get_settings()):
+        return 0
+    removed = 0
+    for record in _due_records(STILL_SEARCHABLE_CONDITION, REFRESH_BATCH):
+        try:
+            delete_document_chunks(record["id"], group_id=record.get("group_id"))
+            patch_map_record(record_scope(record), record["id"], {SEARCH_EXCLUDED_FIELD: True})
+            removed += 1
+        except Exception as exc:
+            log_event(
+                "[MAP_ARTIFACTS] A map couldn't be taken out of search. It is tried again later.",
+                extra={"document_id": record["id"], "error_type": type(exc).__name__},
+                level=logging.WARNING,
+            )
+    return removed
+
+
 def refresh_due_map_records() -> Dict[str, int]:
-    """Rebuild the summaries of maps that changed and have been quiet since."""
+    """Rebuild the summaries of maps that changed and have been quiet since, and follow the search setting."""
     summary = {"due": 0, "refreshed": 0, "failed": 0}
     config = get_shared_map_server_config()
     if config is None:
         return summary
     client = MapServerClient(config)
+    searchable_types = get_artifact_search_types(get_settings())
     due = _due_records(
-        "c.artifact_version > c.artifact_indexed_version AND c.artifact_refresh_after <= @now", REFRESH_BATCH,
+        SUMMARY_DUE_CONDITION, REFRESH_BATCH, {"name": "@searchable_types", "value": searchable_types},
     )
     summary["due"] = len(due)
     for record in due:
         try:
-            refresh_map_record(client, record)
+            refresh_map_record(client, record, searchable=ARTIFACT_TYPE_MAP in searchable_types)
             summary["refreshed"] += 1
         except Exception as exc:
             summary["failed"] += 1

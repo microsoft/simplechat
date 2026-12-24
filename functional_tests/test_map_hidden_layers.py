@@ -2,8 +2,8 @@
 # test_map_hidden_layers.py
 """
 Functional test for map layers a person may not see.
-Version: 1.0.477
-Implemented in: 1.0.477
+Version: 1.0.480
+Implemented in: 1.0.480
 
 A layer drawn from an uploaded GeoTIFF is only for people who can open the file. This test ensures that everyone
 else is told how many such layers a map has and nothing more: that its title, file and place are in no answer of
@@ -67,7 +67,8 @@ class Shared:
         self.action = map_action(modules, session)
         self.map_id = self.action.open_map(title="Harbour")["shared_map"]["map_id"]
         if places:
-            assert self.action.add_to_map(features_json=json.dumps(points(places)))["success"] is True
+            added = self.action.add_to_map(features_json=json.dumps(points(places)))
+            assert added["success"] is True
         self.server = modules.functions_map_artifacts.MapServerClient(modules.functions_shared_maps.require_shared_map_server_config())
         self.actor = modules.functions_shared_maps.resolve_map_actor("user-1", GROUP_CONVERSATION)
         self.open_id = self.server.add_layer(self.actor, self.map_id, catalog_layer())["layer"]["id"]
@@ -157,6 +158,34 @@ def test_the_exported_file_counts_every_layer_and_names_none(shared):
         exported = shared.get("export", user_id, format="geojson").get_data(as_text=True)
         assert json.loads(exported)["simplechat"]["left_out_layers"] == 2
         assert_unnamed(exported)
+
+
+@pytest.mark.parametrize("file_format", ["geojson", "kml"])
+def test_the_file_an_agent_saves_names_no_layer_either(shared, monkeypatch, file_format):
+    saved = []
+
+    def save(_action, _function, **options):
+        saved.append(options)
+        return {"file_name": options["file_name"], "artifact_message_id": "file-1"}
+
+    monkeypatch.setattr(shared.modules.functions_shared_map_action, "save_action_file", save)
+    STATE["identity"] = ("user-2", GROUP_CONVERSATION)
+    result = shared.action.export_map(file_format=file_format)
+    assert result["success"] is True, result
+    assert_unnamed(result)
+    text = saved[0]["content"].decode("utf-8")
+    assert "Stop 0" in text and "Open imagery" not in text
+    assert_unnamed(text)
+    assert_unnamed({name: value for name, value in saved[0].items() if name != "content"})
+
+
+def test_no_file_comes_from_a_map_server_that_would_name_the_layers(shared, monkeypatch):
+    monkeypatch.setattr(shared.modules.functions_shared_maps.MapServerClient, "server_version", lambda _self: (0, 12, 0))
+    refused = shared.action.export_map()
+    assert refused["success"] is False and "updates the shared map server" in refused["error"]
+    STATE["signed_in"] = "user-1"
+    response = shared.client.get(f"/api/shared-maps/{shared.map_id}/export", query_string={**QUERY, "format": "geojson"})
+    assert response.status_code == 503
 
 
 def test_an_agent_learns_only_how_many_layers_are_hidden(shared):

@@ -176,8 +176,8 @@ export function DocumentsSection({ syncEnabled, linksPath }: { syncEnabled: bool
                 <div className="min-w-0">
                     <h2 className="text-base font-semibold text-text-1">Documents</h2>
                     <p className="mt-0.5 text-sm text-text-3">
-                        Files you upload here are indexed and can be cited in chat. Everything
-                        in this section is private to you.
+                        Your files and the charts, diagrams, images and maps you saved, ready to use in chat.
+                        They are private to you unless you share them.
                     </p>
                 </div>
 

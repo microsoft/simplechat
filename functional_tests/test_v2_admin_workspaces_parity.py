@@ -240,7 +240,7 @@ def test_schema_does_not_invent_workspace_fields():
         if section_id not in workspace_sections:
             continue
         key = field.get("key")
-        if not key:
+        if not key or key in fields_module.V2_ONLY_FIELDS:
             continue
         legacy = fields_module.LEGACY_FIELD_NAMES.get(key, [key])
         if not any(name in v1_names for name in legacy):
@@ -248,7 +248,8 @@ def test_schema_does_not_invent_workspace_fields():
 
     assert not invented, (
         "These schema fields have no matching field in the V1 Workspaces panes, so V2 "
-        "would write settings the rest of the application never reads:\n  "
+        "would write settings the rest of the application never reads. Remove them, or record "
+        "the reason in V2_ONLY_FIELDS:\n  "
         + "\n  ".join(invented)
     )
 

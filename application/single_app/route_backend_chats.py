@@ -281,6 +281,7 @@ from functions_person_wait_alerts import alert_person_wait
 from copy import deepcopy
 from azure.core import MatchConditions
 from functions_prompt_metadata import build_prompt_selection_metadata
+from semantic_kernel_plugins.plugin_loader import files_from_citations
 from functions_settings import *
 from functions_model_catalog import ModelCatalogError
 from public_chat_scope_state import PublicChatScopeError
@@ -13642,6 +13643,8 @@ def register_route_backend_chats(bp):
             )
             if requested_length_usage:
                 token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
+            # A file an action saved is the turn's already, so no second one is made for it.
+            generated_analysis_artifacts_list.extend(files_from_citations(agent_citations_list, conversation_id))
             try:
                 reply_files = publish_owed_files(
                     turn_owed_files,
@@ -13678,7 +13681,8 @@ def register_route_backend_chats(bp):
             # (from 1.0.162): the person is told why whatever the reply model wrote.
             ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
             generated_analysis_metadata = _build_generated_analysis_metadata(
-                generated_analysis_artifacts=generated_analysis_artifacts_list,
+                generated_analysis_artifacts=generated_analysis_artifacts_list
+                + files_from_citations(agent_citations_list, conversation_id),
                 generated_tabular_outputs=generated_tabular_outputs_list,
             )
             source_review_used = _source_review_metadata_used(source_review_result)
@@ -17518,7 +17522,8 @@ def register_route_backend_chats(bp):
                             user_info=user_info_for_assistant,
                         )
                         generated_analysis_metadata = {} if mixed_source_manifest else _build_generated_analysis_metadata(
-                            generated_analysis_artifacts=generated_analysis_artifacts_list,
+                            generated_analysis_artifacts=generated_analysis_artifacts_list
+                            + files_from_citations(agent_citations_list, conversation_id),
                             generated_tabular_outputs=generated_tabular_outputs_list,
                         )
                         assistant_doc = make_json_serializable({
@@ -18470,6 +18475,8 @@ def register_route_backend_chats(bp):
                         'artifact_publication',
                         request_correlation_id=mixed_source_request_correlation_id,
                     )
+                    # A file an action saved is the turn's already, so no second one is made for it.
+                    generated_analysis_artifacts_list.extend(files_from_citations(agent_citations_list, conversation_id))
                     try:
                         # Every file the turn owes, in order (from 1.0.332), from this turn's
                         # calls and the earlier turns' the agent may have named.
@@ -18549,7 +18556,8 @@ def register_route_backend_chats(bp):
                             request_correlation_id=mixed_source_request_correlation_id,
                         )
                     generated_analysis_metadata = _build_generated_analysis_metadata(
-                        generated_analysis_artifacts=generated_analysis_artifacts_list,
+                        generated_analysis_artifacts=generated_analysis_artifacts_list
+                        + files_from_citations(agent_citations_list, conversation_id),
                         generated_tabular_outputs=generated_tabular_outputs_list,
                     )
                     agent_runtime_metadata = _build_foundry_runtime_metadata(selected_agent) if use_agent_streaming else {}
@@ -18905,7 +18913,8 @@ def register_route_backend_chats(bp):
                             user_info=user_info_for_assistant,
                         )
                         generated_analysis_metadata = _build_generated_analysis_metadata(
-                            generated_analysis_artifacts=generated_analysis_artifacts_list,
+                            generated_analysis_artifacts=generated_analysis_artifacts_list
+                            + files_from_citations(agent_citations_list, conversation_id),
                             generated_tabular_outputs=generated_tabular_outputs_list,
                         )
 

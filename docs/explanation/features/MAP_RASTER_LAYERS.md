@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.368** (the layer contract and the shared map server's part), **1.0.417** (tiles),
 **1.0.460** (agent functions), **1.0.464** (layers on maps and the Layers tab in V2),
-**1.0.468** (uploaded GeoTIFF files), **1.0.471** (comparing two layers in V2) and **1.0.477** (a count of hidden layers).
+**1.0.468** (uploaded GeoTIFF files), **1.0.471** (comparing two layers in V2) and **1.0.480** (a count of hidden layers).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268) and
 [#2274](https://github.com/microsoft/simplechat/issues/2274), part of
@@ -172,7 +172,7 @@ map.
 | Background | Road, Satellite or None: the basemaps the map server offers, and the map's own. |
 | Data layers | From 1.0.465, uploaded map files drawn on the map. See [Map data layers](MAP_DATA_LAYERS.md). |
 | Imagery | The layers, top one first, each with its date or range. Show or hide one, set its opacity, or zoom to it. |
-| Hidden from you | From 1.0.477, how many more layers the map has that you may not see. Shown only when there are any. |
+| Hidden from you | From 1.0.480, how many more layers the map has that you may not see. Shown only when there are any. |
 | Phases | A shared map's phases, to show or hide. Before 1.0.464 these were in the **Map** tab. |
 | Legend | The color ramp or classes of each layer that's shown, then the feature categories. Layers with the same legend share one entry. |
 

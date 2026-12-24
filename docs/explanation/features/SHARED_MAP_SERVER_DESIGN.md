@@ -454,7 +454,7 @@ stores a record of the file and its colors, never its features. See [Map data la
 From map server `0.12.0` (SimpleChat **1.0.468**) an imagery layer can be an uploaded GeoTIFF. The map server stores which
 file and how to draw it, never the file. See [GeoTIFF support](GEOTIFF_SUPPORT.md#on-a-map).
 
-From map server `0.13.0` (SimpleChat **1.0.477**) live events and exported files name no layer, because a person may not be
+From map server `0.13.0` (SimpleChat **1.0.480**) live events and exported files name no layer, because a person may not be
 allowed to see one. See [Layers a person may not see](MAP_RASTER_LAYERS.md#layers-a-person-may-not-see).
 
 Imagery was built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its

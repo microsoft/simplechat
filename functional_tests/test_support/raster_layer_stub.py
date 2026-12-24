@@ -1,7 +1,7 @@
 # raster_layer_stub.py
 """A stand-in for functions_raster_layers, for tests of map modules that load without the document store.
 
-Version: 1.0.477
+Version: 1.0.480
 Implemented in: 1.0.468
 
 Uploaded rasters have their own tests in test_geotiff_map_layers.py.

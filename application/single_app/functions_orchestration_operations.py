@@ -28,7 +28,9 @@ from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
 from functions_operation_journal_context import OPERATION_JOURNAL, current_step_calls
+from functions_orchestration_execution_policy import current_step_publications
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
+from functions_published_files import GENERATED_FILE_KEY, PUBLISHED_FILES_KEY, published_files
 
 
 MAX_INTEGRATION_INPUT_BYTES = 64000
@@ -235,6 +237,18 @@ def named_arguments(arguments):
     if set(arguments) == {'kwargs'} and isinstance(arguments['kwargs'], dict):
         return dict(arguments['kwargs'])
     return arguments
+
+
+def _record_replayed_file(plugin, function_name, result):
+    """A file an earlier attempt's call saved is this step's too when the call is answered from its record."""
+    publications = current_step_publications()
+    if publications is None or not isinstance(result, dict) or function_name not in (
+        getattr(plugin, 'PUBLISHED_FILE_FORMATS', None) or {}
+    ):
+        return
+    saved = {PUBLISHED_FILES_KEY: [result.get(GENERATED_FILE_KEY)]}
+    for card in published_files([saved], publications.conversation_id):
+        publications.record(card)
 
 
 def _service_refused(value):
@@ -535,6 +549,7 @@ class OperationJournal:
         if cached is not _NO_RECEIPT:
             invocation.result = FunctionResult(function=invocation.function.metadata, value=cached)
             self._receive(key, name, cached)
+            _record_replayed_file(plugin, invocation.function.name, cached)
             return
         from action_credential_contracts import SafeCredentialPause, find_credential_stop
         from agent_interaction_contracts import find_agent_interaction

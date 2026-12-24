@@ -72,6 +72,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_conversation_handoffs": ("login_required", "user_required"),
     "backend_conversations": ("login_required", "user_required"),
     "backend_data_management": ("login_required", "admin_required"),
+    "backend_document_usage_admin": ("login_required", "admin_required"),
     "backend_enterprise_connections": ("login_required", "admin_required"),
     "backend_documents": ("login_required", "user_required"),
     "backend_feedback": ("login_required", "user_required"),

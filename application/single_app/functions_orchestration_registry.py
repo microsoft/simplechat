@@ -1583,6 +1583,8 @@ CAPABILITY_REGISTRY = (
         'cost_class': COST_CLASS_MEDIUM,
         'max_per_plan': None,
         'adapter': CAPABILITY_ACTION_INVOKE,
+        # Its functions may save a file, where the plugin declares it (functions_published_files).
+        'runs_file_publishers': True,
         # An action's functions can change something in an external service.
         'external_effects': True,
     },
@@ -1645,6 +1647,8 @@ CAPABILITY_REGISTRY = (
         # records how long that takes, which decides whether a loaded agent is worth caching.
         'max_per_plan': None,
         'adapter': CAPABILITY_AGENT_INVOKE,
+        # Its functions may save a file, where the plugin declares it (functions_published_files).
+        'runs_file_publishers': True,
         # An agent runs its own tools, which can change something in an external service.
         'external_effects': True,
     },

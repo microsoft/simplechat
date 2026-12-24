@@ -1,6 +1,6 @@
 # Document Provenance and Usage
 
-Implemented in version: **1.0.349**.
+Implemented in version: **1.0.349**. Adding older conversations: **1.0.475**.
 
 Application version tracking: `application\single_app\config.py`.
 
@@ -26,7 +26,8 @@ other entries exist.
 - The Cosmos DB container `document_usage`. The application creates it at startup, and the Bicep,
   ARM, Terraform and Azure CLI deployers create it too.
 - Conversation access rules in `functions_collaboration_participation.py`.
-- There is no admin setting and no new search index field.
+- No new search index field. One admin action, described under
+  [Older conversations](#older-conversations).
 
 ## Technical specifications
 
@@ -105,6 +106,37 @@ A duplicated map, chart, diagram or image also names the item it was copied from
 - Deleting a conversation or a document removes its items. If that removal fails, readers never see
   the leftover items, because an entry is shown only when its conversation can be opened.
 
+### Older conversations
+
+The index starts with version 1.0.349. An older conversation still lists the documents its answers
+cited, so an admin can add those once.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Measured: Check the cost
+    Measured --> Running: Add older conversations
+    Running --> Stopped: Stop
+    Stopped --> Running: Carry on
+    Running --> Complete: every conversation read
+```
+
+- **Check the cost** counts the conversations and uses, and writes nothing to the index. It shows what the
+  count cost, and estimates the run at 10 request units for each use.
+- The run works in the background, one use at a time and up to 20 seconds in every pass. It saves its place
+  after each page of 50 conversations, so it carries on after a stop or a restart.
+- It shows the request units it really used, from the charge Cosmos DB reports.
+- A use gets the time of the conversation's last activity. One that is already recorded keeps its time.
+- If the database is busy, the page is tried again in a later pass. A use that can't be added for another
+  reason is counted and logged with ids only.
+
+| Route | Purpose |
+| --- | --- |
+| `GET /api/admin/document-usage/backfill` | The last count and the progress. Admins only. |
+| `POST /api/admin/document-usage/backfill` | `action` is `measure`, `start` or `stop`. Admins only. |
+
+The state is one item, `document_usage_backfill`, in the `settings` container. The code is in
+`functions_document_usage_backfill.py` and `route_backend_document_usage_admin.py`.
+
 ### Read routes
 
 | Route | Document access |
@@ -136,7 +168,8 @@ included, so a new version keeps the list. A list shows at most 50 conversations
 3. Under **Provenance**, choose an entry in **Used in** to open that conversation, or choose
    **Use in a new chat**.
 
-There is nothing to configure.
+To add older conversations, an admin opens the workspace settings in V2, **Personal Workspaces**, **Older
+Conversations in Used In**, and selects **Check the cost**, then **Add older conversations**.
 
 ## Testing and validation
 
@@ -145,6 +178,8 @@ There is nothing to configure.
 | `functional_tests/test_document_usage_index.py` | Item shape, write points, reconciling, cleanup, access for each kind of conversation and route guards. |
 | `functional_tests/test_v2_document_provenance_logic.py` | The V2 rules and readers, run under Node. |
 | `ui_tests/test_v2_document_provenance.py` | The Provenance section in the browser. |
+| `functional_tests/test_document_usage_backfill.py` | Counting, running, stopping and carrying on, and the reported cost. |
+| `ui_tests/test_admin_saved_item_settings.py` | The action on the V2 admin page. |
 
 Performance: recording a use costs one point read and at most one write per document, off the
 request thread. Opening a document's details adds a single-partition query for each version, and a
@@ -152,6 +187,9 @@ read for each conversation it returns.
 
 ## Known limitations
 
-- Conversations from before this version appear after they next use the document.
-- The classic interface does not show the section.
+- Conversations from before this version appear after they next use the document, or after an admin adds
+  older conversations. Documents that were only selected or attached back then can't be recovered.
+- The cost of adding older conversations hasn't been measured on a deployment. The estimate is for small
+  items and the default indexing.
+- The classic interface does not show the section or the admin action.
 - An entry opens the conversation. It does not scroll to the message.

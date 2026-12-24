@@ -50,6 +50,8 @@ MAX_DENSIFIED_VERTICES = 200_000
 # A stored feature can be larger than one passed to a call.
 MAX_FEATURE_EDGE_VERTICES = 5_000_000
 MAX_CONVERTED_POSITIONS = 1_000
+# The features one saved GeoJSON file may hold.
+MAX_FILE_FEATURES = 2_000
 # A long edge is divided along its geodesic before it is drawn on the plane, so it stays that path.
 DENSIFY_METERS = 25_000
 # A quarter circle in 32 parts: a buffer's radius is short by at most 0.03% between its vertices.
@@ -299,6 +301,55 @@ def parse_geometry(value, name, *, max_vertices=DEFAULT_MAX_VERTICES, repair=Fal
         )
         geometry = fixed
     return ParsedGeometry(geometry, notes)
+
+
+_WGS84_NAMES = ("CRS84", "4326")
+
+
+def feature_collection(value, name):
+    """One GeoJSON FeatureCollection from a collection, a list of Features, a Feature or a geometry.
+
+    Every feature keeps its id, geometry and properties; other members are dropped. Nothing is repaired:
+    a file states what it was given, or is not made.
+    """
+    data = _load_json(value, name)
+    crs = data.get("crs") if isinstance(data, dict) else None
+    if crs is not None and not any(known in json.dumps(crs) for known in _WGS84_NAMES):
+        raise GeospatialInputError(
+            f"{name} names a coordinate system other than WGS 84. Convert its positions to longitude and latitude first.",
+        )
+    if isinstance(data, dict) and data.get("type") == "FeatureCollection":
+        features = data.get("features")
+    elif isinstance(data, dict):
+        features = [data]
+    else:
+        features = data
+    if not isinstance(features, list) or not features:
+        raise GeospatialInputError(f"{name} must be a GeoJSON FeatureCollection or a list of at least one Feature.")
+    if len(features) > MAX_FILE_FEATURES:
+        raise GeospatialInputError(
+            f"{name} has {len(features):,} features. A file can hold {MAX_FILE_FEATURES:,}.", error_type="too_large",
+        )
+    kept = []
+    for index, feature in enumerate(features):
+        if isinstance(feature, dict) and feature.get("type") != "Feature" and (
+            "coordinates" in feature or "geometries" in feature
+        ):
+            feature = {"type": "Feature", "geometry": feature}
+        if not isinstance(feature, dict) or not feature.get("geometry"):
+            raise GeospatialInputError(f"{name}: feature {index + 1} has no geometry.", error_type="invalid_geometry")
+        kept.append({
+            "type": feature.get("type"),
+            **({"id": feature["id"]} if feature.get("id") is not None else {}),
+            "geometry": feature["geometry"], "properties": feature.get("properties") or {},
+        })
+    collection = {"type": "FeatureCollection", "features": kept}
+    try:
+        validate_geojson(collection)
+    except (GeoJsonValidationError, RecursionError) as exc:
+        reason = getattr(exc, "public_message", "it is nested too deeply")
+        raise GeospatialInputError(f"{name} is not usable: {reason}", error_type="invalid_geometry") from exc
+    return collection
 
 
 # ---------------------------------------------------------------------------

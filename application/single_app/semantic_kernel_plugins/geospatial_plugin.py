@@ -1,11 +1,11 @@
 # geospatial_plugin.py
 """
-Geospatial action: distances, areas, buffers and overlaps computed in code.
+Geospatial action: distances, areas, buffers and overlaps computed in code, and shapes saved as a file.
 
-The arithmetic is in ``functions_geospatial_operations``, and reading the features of an uploaded map
-file is in ``functions_geospatial_features``, and the values of an uploaded GeoTIFF in
-``functions_raster_layers``. Each function here reads its arguments, runs one calculation
-and returns numbers that name their unit and method. Nothing is sent anywhere.
+The arithmetic is in ``functions_geospatial_operations``, reading the features of an uploaded map file is in
+``functions_geospatial_features``, and the values of an uploaded GeoTIFF in ``functions_raster_layers``. Each
+calculation reads its arguments, runs and returns numbers that name their unit and method. ``create_geojson_file``
+saves features as a GeoJSON file in the conversation (functions_action_files). Nothing is sent anywhere.
 """
 
 import json
@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 from semantic_kernel.functions import kernel_function
 
 from content_screening.contracts import ScreeningError
+from functions_action_files import ActionFileError, action_file_name, save_action_file
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id
 from functions_call_outcomes import failed_result
@@ -30,12 +31,14 @@ from functions_geospatial_operations import (
     GeospatialInputError,
     buffer_geometry,
     convert_coordinates,
+    feature_collection,
     measure_distance,
     measure_geometry,
     parse_geometry,
     parse_meters,
     relate_geometries,
 )
+from functions_published_files import GENERATED_FILE_KEY
 from functions_raster_layers import RasterLayerError, raster_statistics, raster_values
 from functions_raster_tiles import MAX_VALUE_POINTS
 from functions_settings import get_settings
@@ -51,10 +54,12 @@ from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
-FUNCTION_NAMES = (
+CALCULATION_NAMES = (
     "measure_distance", "measure_geometry", "buffer_geometry", "relate_geometries", "convert_coordinates",
     "find_features", "summarize_features", "nearest_features", "raster_values", "raster_statistics",
 )
+FUNCTION_NAMES = (*CALCULATION_NAMES, "create_geojson_file")
+GEOJSON_FORMAT = "geojson"
 
 
 _REFERENCE_HELP = (
@@ -97,7 +102,8 @@ def _positions(value: Any) -> List[List[float]]:
 
 
 class GeospatialPlugin(BasePlugin):
-    READ_ONLY_FUNCTIONS = frozenset(FUNCTION_NAMES)
+    READ_ONLY_FUNCTIONS = frozenset(CALCULATION_NAMES)
+    PUBLISHED_FILE_FORMATS = {"create_geojson_file": (GEOJSON_FORMAT,)}
 
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)
@@ -118,14 +124,18 @@ class GeospatialPlugin(BasePlugin):
             "description": (
                 "Compute distances, areas, buffers and overlaps of points, lines and areas on the ground, find, count "
                 "and rank the features of an uploaded map file, read values from an uploaded GeoTIFF, and convert coordinates between systems. Every number names its unit and method. Use it instead of working out "
-                "a distance or an area from coordinates."
+                "a distance or an area from coordinates. It can also save points, lines and areas as a GeoJSON file."
             ),
             "methods": [
                 {
                     "name": name,
                     "description": str(getattr(getattr(self, name), "__kernel_function_description__", "") or ""),
                     "parameters": [],
-                    "returns": {"type": "dict", "description": "Numbers with their unit and method."},
+                    "returns": {
+                        "type": "dict",
+                        "description": "Numbers with their unit and method." if name in CALCULATION_NAMES
+                        else "The saved file.",
+                    },
                 }
                 for name in FUNCTION_NAMES
             ],
@@ -164,6 +174,8 @@ class GeospatialPlugin(BasePlugin):
             }
         except GeospatialInputError as exc:
             return failed_result({"success": False, "error": exc.public_message, "error_type": exc.error_type})
+        except ActionFileError as exc:
+            return failed_result({"success": False, "error": exc.public_message, "error_type": "file_not_saved"})
         except RasterLayerError as exc:
             return failed_result({"success": False, "error": exc.public_message, "error_type": exc.error_type})
         except ScreeningError as exc:
@@ -367,3 +379,31 @@ class GeospatialPlugin(BasePlugin):
             return raster_statistics(document_id, get_current_user_id(), area, band)
 
         return self._answer("raster_statistics", compute)
+
+    @plugin_function_logger("GeospatialPlugin", log_content=False)
+    @kernel_function(
+        description=(
+            "Save points, lines and areas as a GeoJSON file the person can download, for example computed buffers or "
+            "sites with their measurements. features_json is a GeoJSON FeatureCollection or a list of up to 2,000 "
+            "Features in WGS 84 with [longitude, latitude] positions; put what is known about each in its properties. "
+            "file_name is a short name. Call it once for each file wanted, with every feature in that call. The file "
+            "is listed with the answer. Do not repeat its contents."
+        )
+    )
+    def create_geojson_file(self, features_json: str, file_name: str = "") -> dict:
+        def save(_read):
+            # Loaded with the call: the shared map functions bring the storage modules with them.
+            from functions_shared_map_action import invocation_context
+
+            collection = feature_collection(features_json, "features_json")
+            count = len(collection["features"])
+            user_id, conversation_id, _display_name = invocation_context()
+            card = save_action_file(
+                self, "create_geojson_file", file_name=action_file_name(file_name, GEOJSON_FORMAT, "features"),
+                content=json.dumps(collection, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+                file_format=GEOJSON_FORMAT, user_id=user_id, conversation_id=conversation_id,
+                summary=f"{count:,} {'feature' if count == 1 else 'features'}, WGS 84",
+            )
+            return {"file_name": card["file_name"], "feature_count": count, GENERATED_FILE_KEY: card}
+
+        return self._answer("create_geojson_file", save)

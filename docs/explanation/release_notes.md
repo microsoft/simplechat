@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.477)**
+### **(v1.0.480)**
 
 #### User Interface Enhancements
 
@@ -11,9 +11,32 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Only the number is given. The layer's name, file and place no longer reach someone who can't open the file through the map, its history, live updates, exported files, agents, Ask AI or search.
     *   A layer whose file was deleted or is held for review is counted too. Data layers and catalog imagery still show to anyone who can open the map.
     *   Names already written in a conversation's text are not changed.
-    *   An exported map file now says how many layers it leaves out, instead of naming them.
-    *   Shared maps need map server 0.13.0. Deploy it before you upgrade SimpleChat.
+    *   A map saved as a file, from the **Download** menu or by an agent, now says how many layers it leaves out, instead of naming them.
+    *   Shared maps need map server 0.13.0. Deploy it before you upgrade SimpleChat; until then maps can't be downloaded or saved as files.
     *   (Ref: `functions_map_layer_access.py`, `functions_raster_layers.py`, `route_backend_shared_maps.py`, `functions_shared_map_action.py`, `functions_map_assist.py`, `MapLayersPanel.tsx`, `mapLayers.ts`, `test_map_hidden_layers.py`, `MAP_RASTER_LAYERS.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
+### **(v1.0.478)**
+
+#### New Features
+
+*   **An Agent Can Give You a Map as a File**
+    *   Ask for a map as **GeoJSON** or **KML** and the agent saves it in the conversation, listed under the answer. The **Azure Maps** action does this with `export_map` when it uses the shared map server. It needs map server 0.7.0.
+    *   The **Geospatial** action saves computed shapes, such as buffers with their areas, as a GeoJSON file with `create_geojson_file`.
+    *   Both work in a direct chat, a planned answer and a workflow's agent. A planned answer lists a file only when it was saved, and says so when one you asked for was not.
+    *   In a planned answer, steps that gather or act still cannot save files in any other way. Only functions an action declares can, each in its own formats.
+    *   (Ref: `functions_published_files.py`, `functions_action_files.py`, `functions_orchestration_execution_policy.py`, `functions_orchestration_deliverables.py`, `geospatial_plugin.py`, `functions_shared_map_action.py`, `test_action_published_files.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
+### **(v1.0.475)**
+
+#### New Features
+
+*   **Choose Which Saved Items Search Can Find**
+    *   New admin setting **Saved Items Found by Search**, in the V2 interface: maps, charts, diagrams and generated images, all on by default. A kind that is cleared is removed from workspace search and stays in Documents and in conversations. Choosing it again brings it back. Existing items follow in the background.
+    *   (Ref: `functions_artifact_search.py`, `functions_saved_block_jobs.py`, `functions_map_artifact_jobs.py`, `test_artifact_search_setting.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+*   **Add Older Conversations to "Used In"**
+    *   In the V2 admin settings, admins can add the documents that older answers cited to each document's **Used in** list. It shows the expected cost first, runs in the background, and can be stopped and carried on. Nothing runs until an admin starts it.
+    *   Documents that were only selected or attached in older conversations can't be added.
+    *   (Ref: `functions_document_usage_backfill.py`, `route_backend_document_usage_admin.py`, `UsageBackfill.tsx`, `test_document_usage_backfill.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
 ### **(v1.0.474)**
 

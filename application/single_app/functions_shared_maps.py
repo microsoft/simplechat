@@ -67,7 +67,8 @@ RESTORE_SERVER_VERSION = (0, 6, 0)
 # The first map server that knows a request sent again, and reads features by id.
 ASK_AI_SERVER_VERSION = (0, 8, 0)
 # The first map server that writes a map as a file.
-EXPORT_SERVER_VERSION = (0, 9, 0)
+# The first to count the layers a file leaves out. Earlier ones wrote each name into it, hidden or not.
+EXPORT_SERVER_VERSION = (0, 13, 0)
 EXPORT_MEDIA_TYPES = {"geojson": "application/geo+json", "kml": "application/vnd.google-earth.kml+xml"}
 EXPORT_FILE_NAME_PATTERN = re.compile(r'filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"')
 # The first map server that keeps layers from uploaded rasters.
@@ -351,7 +352,7 @@ class MapServerClient:
             )
 
     def require_export_support(self) -> None:
-        """Refuse an export that an older map server has no route for."""
+        """Refuse an export from a map server that has no route for it, or that names every layer in the file."""
         if self.server_version() < EXPORT_SERVER_VERSION:
             raise SharedMapError(
                 503, "map_server_outdated", "Maps can't be downloaded until an admin updates the shared map server.",

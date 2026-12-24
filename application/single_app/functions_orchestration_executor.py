@@ -76,6 +76,7 @@ from functions_orchestration_output_wait import (
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
 from functions_orchestration_approval_items import approval_functions
+from functions_published_files import PUBLISHED_FILES_KEY
 from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
@@ -1330,7 +1331,9 @@ def _run_dependency_step(
     input_fingerprint, native_pending=None, finished_stop=None, execution_control=None,
 ):
     # The file policy is loaded where steps run, not when the executor is imported.
-    from functions_orchestration_execution_policy import orchestration_file_policy, OrchestrationFilePolicyError
+    from functions_orchestration_execution_policy import (
+        OrchestrationFilePolicyError, StepPublications, orchestration_file_policy, step_publications_scope,
+    )
 
     # Once the step's work has returned, the owner decides which stops still discard it.
     after_return = finished_stop if callable(finished_stop) else cancel_probe
@@ -1396,7 +1399,17 @@ def _run_dependency_step(
         # to create. Every other Gather or Reason step stays unable to publish anything.
         capability = get_capability(step['capability_id'], contract_version=DEPENDENCY_PLAN_CONTRACT_VERSION)
         publishes = step['role'] == 'render' or (capability or {}).get('publishes_generated_images') is True
-        with public_chat_execution_scope(scoped, user_id, settings), orchestration_file_policy(allow_generated_files=publishes), model_scope:
+        # An action or agent step may save a file only through a function its plugin declares as a
+        # publisher (from 1.0.478); what those save is recorded here, never read from a model's text.
+        publications = StepPublications(
+            run_id=context.run_id, step_id=step['step_id'], user_id=user_id,
+            conversation_id=context.conversation_id,
+        ) if (capability or {}).get('runs_file_publishers') is True else None
+        with (
+            public_chat_execution_scope(scoped, user_id, settings),
+            orchestration_file_policy(allow_generated_files=publishes),
+            step_publications_scope(publications), model_scope,
+        ):
             if step['capability_id'] == 'render_file':
                 result = _render_dependency_step(
                     runtime_step, scoped, settings=settings, user_id=user_id, cancel_requested=cancel_probe,
@@ -1465,6 +1478,9 @@ def _run_dependency_step(
             result.get('artifacts') or any(entry.get('generated_artifacts') for entry in result.get('evidence') or [])
         ):
             raise OrchestrationFilePolicyError()
+        saved_files = publications.cards() if publications is not None else []
+        if saved_files and result['status'] in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL):
+            result[PUBLISHED_FILES_KEY] = saved_files
         if step['role'] == 'render':
             return _validate_render_step_result(step, result)
         task = result.get('task_result')

@@ -9,6 +9,19 @@ class BasePlugin(ABC):
     # names its reads here. A function is listed only after it has been read and found to send,
     # create, change or delete nothing; one that is not listed is treated as able to write.
     READ_ONLY_FUNCTIONS = frozenset()
+    # The functions of this plugin that save a file in the conversation, and each one's formats (from
+    # 1.0.478): ``{"create_geojson_file": ("geojson",)}``. An orchestrated step lets no other function
+    # save one. This is the only place it is said: the action catalog, the plan rules and the list of an
+    # answer's files all read it from the class.
+    PUBLISHED_FILE_FORMATS: Dict[str, Any] = {}
+
+    @classmethod
+    def file_formats_for(cls, manifest: Dict[str, Any]) -> Dict[str, Any]:
+        """The declared file functions an action saved with this manifest offers.
+
+        Overridden where that depends on the action's configuration. Reads the manifest and nothing else.
+        """
+        return cls.PUBLISHED_FILE_FORMATS
 
     def call_only_reads(self, function_name: str, arguments: Optional[Dict[str, Any]] = None) -> bool:
         """Whether a call of this function with these arguments can only read.
@@ -144,4 +157,16 @@ class BasePlugin(ABC):
                 methods.append({"name": name, "description": desc})
         return methods
 
-    
+
+def declared_publisher(class_name, function_name) -> bool:
+    """Whether the loaded plugin class of this name declares that this function saves files (from 1.0.478).
+
+    For the record of a call that ran, so its class is loaded.
+    """
+    classes = [BasePlugin]
+    while classes:
+        for found in classes.pop().__subclasses__():
+            if found.__name__ == class_name and function_name in found.PUBLISHED_FILE_FORMATS:
+                return True
+            classes.append(found)
+    return False

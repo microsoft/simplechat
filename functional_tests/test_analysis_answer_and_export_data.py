@@ -35,6 +35,7 @@ from test_workflow_result_contract import SerializedSections
 exports = import_app_module("functions_generated_file_exports")
 workflow_execution = import_app_module("functions_workflow_execution")
 request_intent = import_app_module("functions_request_intent")
+files_from_citations = import_app_module("semantic_kernel_plugins.plugin_loader").files_from_citations
 # The copied export route checks the turn's request-intent decision; none is bound here,
 # so no export is withheld.
 REQUEST_INTENT_NAMES = {
@@ -193,6 +194,7 @@ def test_workflow_explanation_exports_keep_the_original_source_restrictions(save
     noop = lambda *args, **kwargs: None
     namespace = {
         "uuid": uuid,
+        "files_from_citations": files_from_citations,
         "assert_workflow_execution_owned": workflow_execution.assert_workflow_execution_owned,
         "workflow_saved_analysis_descriptor": saved.workflow_saved_analysis_descriptor,
         "saved_analysis_context": saved.saved_analysis_context,

@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.393**
 
-Previews and image analysis: version **1.0.453**. On maps, and reading values: version **1.0.468**. Hidden layers counted: version **1.0.477**
+Previews and image analysis: version **1.0.453**. On maps, and reading values: version **1.0.468**. Hidden layers counted: version **1.0.480**
 
 Tracking issues: [#2269](https://github.com/microsoft/simplechat/issues/2269), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -107,7 +107,7 @@ A tile needs the person to be able to open the file itself, now. That is stricte
 who can open the map sees, because an uploaded file is private to its workspace. Access is checked again at most a
 minute after the last time. An agent can only add a file that the person it works for can open.
 
-Someone without access sees the map without that layer. From 1.0.477 the **Layers** tab tells them how many layers they
+Someone without access sees the map without that layer. From 1.0.480 the **Layers** tab tells them how many layers they
 don't see, and nothing else about them. See [Layers a person may not see](MAP_RASTER_LAYERS.md#layers-a-person-may-not-see).
 
 ### Reading values
