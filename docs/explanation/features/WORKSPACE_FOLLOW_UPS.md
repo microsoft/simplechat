@@ -4,7 +4,7 @@
 
 Follow-ups is a list in each group workspace of what the team is still waiting on or looking for. Each one has a title, detail, the person it is assigned to, a due date, tags and a history. A follow-up is open or closed, and nobody can delete one.
 
-**Version implemented: 1.0.456**
+**Version implemented: 1.0.467**
 
 **Dependencies:** group workspaces, Azure Cosmos DB, the new interface (V2).
 
@@ -37,7 +37,7 @@ Every change writes a history entry in the same transaction as the change, so ne
 | `note` | What someone wrote |
 | `closed` | The reason and an optional note |
 | `reopened` | Who reopened it |
-| `finding_linked` | A [monitoring](WORKSPACE_MONITORING.md) finding about it that someone accepted, from 1.0.459 |
+| `finding_linked` | A [monitoring](WORKSPACE_MONITORING.md) finding about it that someone accepted, from 1.0.472 |
 
 Entries are never changed. The reasons for closing are `resolved`, `no_longer_needed` and `added_by_mistake`.
 

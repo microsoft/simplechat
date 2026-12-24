@@ -2,8 +2,8 @@
 # test_workspace_monitoring_findings.py
 """
 Functional test for reviewing what a group's monitor found.
-Version: 1.0.459
-Implemented in: 1.0.459
+Version: 1.0.472
+Implemented in: 1.0.472
 
 This test ensures that every member sees findings and only the Owner and Admins decide about them,
 that accepting one notes it on its follow-up exactly once and leaves the follow-up open, that a

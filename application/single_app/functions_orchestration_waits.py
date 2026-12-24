@@ -276,6 +276,16 @@ def _lease_live(run, moment):
     return expires_at is None or expires_at > moment
 
 
+def publication_pending(run):
+    """Whether a run has ended and its reply is still to be written to the conversation (from 1.0.413)."""
+    return (run or {}).get("status") in ("completed", "failed") and run.get("finalization_status") == "pending"
+
+
+def reply_being_written(run, now=None):
+    """Whether a worker that holds an ended run is writing its reply (from 1.0.413)."""
+    return publication_pending(run) and _lease_live(run, now or datetime.now(timezone.utc))
+
+
 def child_run_verdict(run, *, holder, need, person_wait_open, deadline_at, job_ended, now):
     """What a workflow does about the chat run its task started, read from that run as saved.
 
@@ -285,6 +295,10 @@ def child_run_verdict(run, *, holder, need, person_wait_open, deadline_at, job_e
     whether a calculation is no longer running, whatever became of it.
     """
     moment = _moment(now)
+    if (publication_pending(run) or (run or {}).get("status") == "failed") and _lease_live(run, moment):
+        # Its worker is writing the reply or has just closed it, or was lost a moment ago. What
+        # follows a failed run can be decided once its lease has ended (from 1.0.413).
+        return WaitVerdict(NOT_READY)
     if run is None or run.get("status") in _TERMINAL_RUN_STATES or run.get("cancellation_requested_at"):
         return WaitVerdict(READY)
     deadline = _moment(deadline_at)

@@ -32,7 +32,7 @@ import json
 import logging
 import uuid
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from azure.core import MatchConditions
 from azure.cosmos import exceptions
@@ -619,6 +619,136 @@ def update_orchestration_run(run_id, user_id, updates, conversation_id=None):
         except exceptions.CosmosAccessConditionFailedError:
             continue
     raise exceptions.CosmosAccessConditionFailedError(status_code=412, message='Run changed.')
+
+
+# How long one worker may take to decide what follows a failed attempt before another may ask. It
+# covers the planner's revision; once the next attempt is saved the claim no longer matters.
+FOLLOW_CLAIM_SECONDS = 600
+FOLLOW_CLAIMED = 'claimed'
+FOLLOW_DECIDED = 'decided'
+FOLLOW_BUSY = 'busy'
+
+# How often a decision that could not be saved is left for a later look, and how long until the first
+# of them. Each wait is twice the one before, so the last look is about half an hour after the first.
+FOLLOW_TRIES = 5
+FOLLOW_RETRY_SECONDS = 60
+
+
+def follow_claimed(record, now=None):
+    """Whether a worker is deciding what follows this failed attempt, or settling its reply."""
+    try:
+        held_until = datetime.fromisoformat(str((record or {}).get('follow_claimed_until')))
+    except ValueError:
+        return False
+    return held_until > (now or datetime.now(timezone.utc)) and not (
+        record.get('latest_attempt_run_id') or record.get('server_continuation_ended_at')
+    )
+
+
+def _write_once(run_id, user_id, conversation_id, decide):
+    """Write what ``decide(record)`` returns, if it returns fields; it is asked again after a lost write."""
+    for _ in range(8):
+        try:
+            current = cosmos_orchestration_runs_container.read_item(item=run_id, partition_key=conversation_id)
+        except exceptions.CosmosResourceNotFoundError:
+            return None
+        if not _is_run_record(current) or current.get('user_id') != user_id or current.get('checkpoints_deleted'):
+            return None
+        outcome, fields = decide(current)
+        if not fields:
+            return outcome
+        try:
+            cosmos_orchestration_runs_container.replace_item(
+                item=run_id, body={**_strip_cosmos_metadata(deepcopy(current)), **fields},
+                etag=current['_etag'], match_condition=MatchConditions.IfNotModified,
+            )
+            return outcome
+        except exceptions.CosmosAccessConditionFailedError:
+            continue
+    raise exceptions.CosmosAccessConditionFailedError(status_code=412, message='Run changed.')
+
+
+def follow_left_open(record, now=None):
+    """Whether what follows this failed attempt was asked and never decided (from 1.0.417).
+
+    A worker claimed the decision and was lost, or could not save what it came to
+    (``leave_run_follow``). The claim itself says so once it has lapsed, so nothing more has to be
+    saved for somebody to come back: storage that fails could not save it either.
+    """
+    return (
+        (record or {}).get('status') == 'failed' and isinstance(record.get('follow_claimed_until'), str)
+        and not record.get('latest_attempt_run_id') and not record.get('server_continuation_ended_at')
+        and not follow_claimed(record, now)
+    )
+
+
+def follow_tries_left(record):
+    """Whether a decision that cannot be saved now may be left for a later look."""
+    return int((record or {}).get('follow_tries') or 0) < FOLLOW_TRIES
+
+
+def claim_run_follow(run_id, user_id, conversation_id, *, sole_driver=False):
+    """Claim the one decision about what follows a failed attempt (from 1.0.413).
+
+    Whoever runs attempts may ask about any that failed, any number of times. The attempt itself
+    says whether it was decided: it names its next attempt, or records that the server is not
+    going on. Returns ``claimed``, ``decided``, or ``busy`` while another worker decides, and None
+    for a run that is gone or did not fail. ``sole_driver`` is a workflow's worker: nobody else
+    drives its task's run, so a claim found there is a lost worker's.
+    """
+    now = datetime.now(timezone.utc)
+
+    def decide(record):
+        if record.get('status') != 'failed':
+            return None, None
+        if record.get('latest_attempt_run_id') or record.get('server_continuation_ended_at'):
+            return FOLLOW_DECIDED, None
+        if follow_claimed(record, now) and not sole_driver:
+            return FOLLOW_BUSY, None
+        return FOLLOW_CLAIMED, {
+            'follow_claimed_until': (now + timedelta(seconds=FOLLOW_CLAIM_SECONDS)).isoformat(),
+            # Set when the decision was left for this look; a publication saved by it is due at once.
+            **({'scheduler_not_before': None} if record.get('scheduler_not_before') is not None else {}),
+        }
+
+    return _write_once(run_id, user_id, conversation_id, decide)
+
+
+def leave_run_follow(run_id, user_id, conversation_id, *, until_saved=False):
+    """Leave a decision that could not be saved for a later look (from 1.0.417).
+
+    The claim ends now and the attempt stays undecided (``follow_left_open``): the scheduler selects
+    it for a chat run, after a wait that grows. Returns False, and writes nothing, once it was left
+    as often as it may be: whoever asks then ends the turn with what can be saved.
+
+    ``until_saved`` leaves it however often it was left, the longest wait apart: the turn cannot end
+    before the write that is missing, because the person would have no retry.
+    """
+    def decide(record):
+        if not (until_saved or follow_tries_left(record)):
+            return False, None
+        now, tries = datetime.now(timezone.utc), int(record.get('follow_tries') or 0)
+        return True, {
+            'follow_claimed_until': now.isoformat(), 'follow_tries': tries + 1,
+            'scheduler_not_before': (now + timedelta(seconds=FOLLOW_RETRY_SECONDS * 2 ** min(tries, FOLLOW_TRIES - 1))).isoformat(),
+        }
+
+    return _write_once(run_id, user_id, conversation_id, decide) is True
+
+
+def release_run_follow(run_id, user_id, conversation_id):
+    """Give a claim back undecided: whoever asks next about the attempt decides."""
+    _write_once(run_id, user_id, conversation_id, lambda record: (None, {'follow_claimed_until': None}))
+
+
+def claim_turn_record(run_id, user_id, conversation_id):
+    """Whether the turn's one summary is still to be written for this ended run, which marks it so."""
+    def decide(record):
+        if record.get('turn_recorded_at'):
+            return False, None
+        return True, {'turn_recorded_at': _utc_now_iso()}
+
+    return _write_once(run_id, user_id, conversation_id, decide) is True
 
 
 class ProposalDecisionBusy(Exception):

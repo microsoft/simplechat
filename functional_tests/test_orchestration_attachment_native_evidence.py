@@ -1,7 +1,7 @@
 # test_orchestration_attachment_native_evidence.py
 """Real planning, inventory paging, retained evidence and composition regressions.
 
-Version: 1.0.201
+Version: 1.0.414
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.416
 Word-native comment routing and evidence delivery: 0.261.422
@@ -484,6 +484,9 @@ def test_complete_empty_native_inventory_remains_supporting_evidence(
     case.fixture.sources["document-1"] = {**source(), "file_name": f"review.{source_format}"}
     result = execute(runtime, case)
     assert result["status"] == "completed", result["steps"]
+    # The inspection was made and found no comment: said as any other read is (from 1.0.414).
+    (inspected,) = next(row for row in result["steps"] if row["step_id"] == "comments")["request_coverage"]["requests"]
+    assert (inspected["label"], inspected["outcome"], inspected["returned_count"]) == ("Document comments", "not_found", 0)
     reader = importlib.import_module("functions_orchestration_result_runtime")
     reopened = SimpleNamespace(result_service=case.fixture.restart())
     for reference in (

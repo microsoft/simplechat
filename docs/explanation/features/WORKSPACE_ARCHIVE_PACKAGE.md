@@ -6,7 +6,7 @@ A workspace archive package is one folder with a copy of what a group workspace 
 
 Archiving a group takes two people. One asks, a different one approves, and only then is the package made. The group is read-only from the approval on, and is marked archived with the package's hash once the package is confirmed.
 
-**Version implemented: 1.0.392** (packages), **1.0.441** (asking, approval, read-only groups and the screens)
+**Version implemented: 1.0.392** (packages), **1.0.441** (asking, approval, read-only groups and the screens), **1.0.461** (a legal workspace's own copies of its conversations)
 
 **Dependencies:** the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Data Management backup storage, Azure Cosmos DB, Azure Blob Storage.
 
@@ -50,10 +50,10 @@ Search normally corrects which version of a document is the current one. It does
 
 A Data Management restore or migration is refused while a group it could write to is being archived, until that archive is finished or stopped:
 
-- A restore writes whatever its backup holds, so any group being archived at the destination stops it. The restore review shows this as **Groups being archived**.
+- A restore writes whatever its backup holds, so any group being archived at the destination stops it. The restore review shows this as **Groups being archived**. A restore that includes no Cosmos DB records, search documents or files writes nothing, so it isn't checked.
 - A migration of all groups is stopped by any of them. A migration of selected groups is stopped only by one that was selected.
 - If an archive starts while a restore or migration is running, the job stops within about 10 seconds and can be retried later. If something was written to the group in that time, the package names it as a `changed_while_archiving` gap.
-- If the check can't be made, nothing is written.
+- If the check can't be made, the job stops before it writes anything more, and says that the check failed.
 
 A finished archive doesn't stop a restore or migration.
 
@@ -66,6 +66,7 @@ Members see that the group is archived, the date, and what they can still do. Th
 - The case status becomes `archived` when the archive is finished. Until then, and after a stop, it stays as it was. Reopening the group puts the earlier status back.
 - The Owner and Admins can't change the case details while the group is read-only, and the Owner can't change its agreement.
 - The package has the case details and the current agreement, in `workspace/group.json`. The case status there is the one from before the archive.
+- The package has the workspace's own copies of its conversations ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)), including those a member removed from their list.
 
 These parts of a legal workspace are not in the package. `not_included` names them:
 
@@ -73,7 +74,6 @@ These parts of a legal workspace are not in the package. `not_included` names th
 | --- | --- |
 | `related_cases` | The links to other cases. Whoever reads the package may not be a member of them |
 | `workspace_agreement_acceptances` | Who accepted the agreement, when, and which version. They stay in the `workspace_agreements` container |
-| `case_conversation_records` | The workspace's own copies of its conversations ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)). The conversations themselves are in the package |
 
 ### What can still change
 
@@ -131,6 +131,7 @@ The work is one saved item per document version and per conversation, plus one e
   conversations/<id>/usage.json           which of the group's documents it used
   conversations/<id>/<store>/conversation.json, messages.jsonl
   conversations/<id>/source/<id>/...      the hidden source of a shared conversation
+  conversations/<id>/case_record/         a legal workspace's own copy: record.json, conversations.jsonl, messages.jsonl, thoughts.jsonl
   conversations/<id>/thoughts.jsonl, agent_facts.jsonl
 ```
 
@@ -160,6 +161,8 @@ The requester can't accept the gaps. Whoever does must be an Owner or Admin at t
 A folder without `manifest.sha256` is unfinished and is not a package. If a file doesn't match the manifest when it is read back, the package is not sealed and the job fails. A retry copies the affected items again.
 
 ### Conversations that used other workspaces
+
+A legal workspace can keep its own copy of the conversations that use it ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)). The package includes that copy, brought up to date first. If a member removed the conversation from their list, the copy is all there is: the row in `conversations/index.json` then has `"copied_from": "case_record"`. Each line has a `case_record` field with when it was copied and the hash of the first and the latest copy. A copy that doesn't hold everything since the group was first used is a `case_record_incomplete` gap.
 
 The whole conversation is included. Its row in `conversations/index.json` lists the other workspaces it used, by type and ID. Their documents are not in the package.
 
@@ -236,6 +239,6 @@ To check a package without SimpleChat, download its folder and run `sha256sum -c
 - Not everything about an archived group is read-only. See [What can still change](#what-can-still-change).
 - There is no download link. The files are read from the storage account.
 - Documents that other groups shared with this group are not included. The conversations that used them are.
-- Agreement acceptances and a legal workspace's own copies of its conversations are not included. See [Legal workspaces](#legal-workspaces).
+- Agreement acceptances and links to related cases are not included. See [Legal workspaces](#legal-workspaces).
 - **Masked text can be read in the package.** Masking hides text in chat but keeps it in the stored message, and stored messages are copied as they are. The full text is in `messages.jsonl`, with the mask beside it in `metadata`.
 - Finished packages stay when the group is deleted.

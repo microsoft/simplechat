@@ -2,8 +2,8 @@
 # test_workspace_monitoring_setup.py
 """
 Functional test for setting up a group's monitor and starting its runs.
-Version: 1.0.459
-Implemented in: 1.0.459
+Version: 1.0.472
+Implemented in: 1.0.472
 
 This test ensures that only the Owner sets monitoring up while every member can see it, that the
 administrator's limits always hold, that nobody else can change, delete or run the managed workflow,

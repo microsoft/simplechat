@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # test_tool_call_outcome_state.py
 """
-Functional test for the "Nothing found" state of a tool call.
-Version: 1.0.330
+Functional test for the "Searched: nothing returned" state of a tool call.
+Version: 1.0.414
 Implemented in: 1.0.330
 
 This test ensures that what a tool call came to is typed once, where the invocation logger
@@ -149,7 +149,7 @@ def _export_functions(*names):
 
 @pytest.mark.parametrize("record, printed, absent", [
     ({"success": True, "outcome": "returned"}, "Tool call succeeded", "Success"),
-    ({"success": True, "outcome": "not_found"}, "Nothing found", "Success"),
+    ({"success": True, "outcome": "not_found"}, "Searched: nothing returned", "Success"),
     ({"success": False, "outcome": "failed"}, "Tool call failed", "Success"),
     ({"success": True}, "Success", "Outcome"),
     # The typed result of a call saved before the field is not read.

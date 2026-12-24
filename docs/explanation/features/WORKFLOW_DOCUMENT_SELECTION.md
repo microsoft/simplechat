@@ -67,7 +67,7 @@ not new admin settings. A failure never becomes an empty or truncated success.
 
 ## Since the last run
 
-**Implemented in version: 1.0.424** (server contract; the editor control is
+**Implemented in version: 1.0.470** (server contract; the editor control is
 tracked separately in issue 2175).
 
 A selection can carry a `window` instead of a rolling number of minutes. A task

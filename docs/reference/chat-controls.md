@@ -591,14 +591,25 @@ conclusions are complete or correct.
 | Tool-call disclosure in Sources | Recorded operation label, arguments, result when available, execution outcome, and error when recorded. A failure without a result still shows its arguments and error. | Distinguish an executed operation's result from a failed request or the assistant's description of what it intended to do. |
 | Show reasoning | The reply's recorded reasoning activities, including failed tool activity when execution recorded a failure. | Understand the progression of work without treating reasoning text as proof of a tool result. |
 
-The tool disclosure says **Tool call succeeded**, **Nothing found**, **Tool call
-failed**, or **Outcome not recorded** according to the recorded execution outcome.
-**Nothing found** means the call worked and the service answered that what was asked
+The tool disclosure says **Tool call succeeded**, **Searched: nothing
+returned**, **Tool call failed**, or **Outcome not recorded** according to the recorded execution outcome.
+**Searched: nothing returned** means the call worked and the service answered that what was asked
 for was not found: a search that matched nothing, or a file or record that isn't there.
 A wrong address can get the same answer from a service, so check the arguments when
 you expected a result.
 
-{% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Nothing found with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
+{% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Searched: nothing returned with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
+
+An answer can end with **What was checked for this answer**, since **1.0.414**. The
+application writes these lines from its own records, in chat and in a workflow's reply:
+
+| Line | What it means |
+| --- | --- |
+| **Searched: nothing returned** | The search or read worked and the source had nothing for it. |
+| **Not checked**, with a reason | The search was not made or did not finish, so the answer cannot say what is there. Ask again, or check that source yourself. |
+| The source states the date | The date a page gives in its own published details. |
+| The search service answered without naming a source | The answer was given the service's text, with no page to check it against. |
+| The source did not say how current its data is | Nothing came back, and the source gave no date, so newer items may be missing. |
 
 An error any action returns is recorded as a failed invocation, even when the
 action returns an error object instead of raising an exception. A read that the

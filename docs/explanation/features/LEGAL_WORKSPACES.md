@@ -26,7 +26,7 @@ All three are saved in the write that creates the group, so it never exists with
 
 ### What it changes
 
-- The group, its documents, prompts and agent memory, and the conversations that used its documents are kept by the rules of legal hold. Deleting a document, prompt or agent memory needs a second person (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). The group itself and those conversations can't be deleted for now.
+- The group, its documents, prompts and agent memory, and the conversations that used its documents are kept by the rules of legal hold. Deleting a document, prompt or agent memory needs a second person (see [LEGAL_HOLD.md](LEGAL_HOLD.md)). The group itself and those conversations can't be deleted for now. The exception is a conversation the workspace keeps its own copy of ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)), when an administrator has turned that on.
 - The hold can't be released while the workspace is legal. Asking is refused with a 409 and no request is stored. `release_legal_hold` checks again when it saves, so a request approved after the group became legal changes nothing and is marked failed. This still applies when `enable_legal_workspaces` is off.
 - Members see a bar on every section of the workspace, which opens the full rules, and a badge in the directory. For the Owner and Admins the rules link to the **Legal hold** section. The directory doesn't tell anyone else that a group is a legal workspace.
 
@@ -100,5 +100,5 @@ Turning `enable_legal_workspaces` off stops new legal workspaces. Existing ones 
 
 - An existing group can't be turned into a legal workspace yet, and a legal one can't be turned back.
 - The hold has the limits of legal hold: editing a document's details or a prompt is not blocked.
-- A conversation that used the workspace's documents can't be deleted, even with approval.
+- A conversation that used the workspace's documents can't be deleted, even with approval, unless the workspace has a complete copy of it ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md)).
 - The server-rendered pages don't offer or name legal workspaces.

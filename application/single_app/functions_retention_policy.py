@@ -29,7 +29,7 @@ from functions_orchestration_backing_deletion import delete_orchestration_backin
 from functions_legal_hold import (
     ConversationHeldError,
     LegalHoldRefusal,
-    assert_conversation_deletable,
+    assert_conversation_removable,
     assert_document_deletable,
     assert_group_data_deletable,
 )
@@ -481,7 +481,7 @@ def _delete_standard_conversation_for_retention(
         return None
 
     conversation_item = live_conversation_item
-    assert_conversation_deletable(conversation_item)
+    assert_conversation_removable(conversation_item)
     cancel_m365_conversation_deliveries(conversation_id)
     # A grounded chat names its workspace in its primary context, not at the top level.
     grounded_public_workspace_id = (

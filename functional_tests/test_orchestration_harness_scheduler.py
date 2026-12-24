@@ -90,7 +90,12 @@ class DueQueryContainer:
                     item.get("record_type") not in {"run", "orchestration_run"}
                     or item.get("planner_contract_version") != 2
                     or (item.get("plan") or {}).get("planner_contract_version") != 2
-                    or not item.get("started_at") or item.get("checkpoints_deleted")
+                    # Not started, unless this scheduler prepared it and is to start it (from 1.0.413).
+                    or not (item.get("started_at") or (
+                        item.get("scheduler_starts") is True and item.get("server_continuation") is True
+                    ) or (
+                        item.get("status") == "failed" and isinstance(item.get("follow_claimed_until"), str)
+                    )) or item.get("checkpoints_deleted")
                     or item.get("outputs_deleted") or item.get("superseded_by_run_id")
                     or item.get("latest_attempt_run_id")
                 ):
@@ -103,8 +108,15 @@ class DueQueryContainer:
                 if not_before and not_before > now.isoformat() and not item.get("cancellation_requested_at"):
                     continue
                 due = item.get("status") in {"waiting", "running"} or (
+                    item.get("status") == "approved" and item.get("scheduler_starts") is True
+                ) or (
                     item.get("status") in {"completed", "failed", "cancelled"}
                     and item.get("finalization_status") == "pending"
+                ) or (
+                    # What follows it was asked and never decided (from 1.0.417).
+                    item.get("status") == "failed" and isinstance(item.get("follow_claimed_until"), str)
+                    and item["follow_claimed_until"] <= now.isoformat()
+                    and not item.get("server_continuation_ended_at")
                 )
             if due:
                 rows.append(deepcopy(item))
@@ -157,6 +169,9 @@ def test_due_query_is_bounded_in_sql_and_iterator_consumption(limit):
     assert "c.planner_contract_version = 2" in container.call["query"]
     assert "c.plan.planner_contract_version = 2" in container.call["query"]
     assert 'c.finalization_status = "pending"' in container.call["query"]
+    # A failed run whose decision was left open, also one that never started (from 1.0.417).
+    assert 'c.status = "failed" AND IS_STRING(c.follow_claimed_until)))' in container.call["query"]
+    assert "c.follow_claimed_until <= @now" in container.call["query"]
     assert "c.latest_attempt_run_id = c.id" not in container.call["query"]
     assert container.call["max_item_count"] == limit
     assert container.call["enable_cross_partition_query"] is True

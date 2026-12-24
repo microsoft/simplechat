@@ -216,6 +216,44 @@ def test_semantic_failure_does_not_invalidate_completed_effectful_invocation(int
     assert len(requests) == 1
 
 
+@pytest.mark.parametrize("answer, kept", [("The inventory was read.", False), (None, True)], ids=["rewritten", "kept"])
+def test_the_chat_runs_finding_is_said_only_of_the_answer_it_was_about(integration, answer, kept):
+    """From 1.0.414: through the lines that run in a task, with the check's own correction of the answer."""
+    workflow, runner, services, make_store, clock, requests = integration
+    settings = {"allow_user_workflows": True, "enable_workflow_completeness_check": True}
+    services["settings"] = lambda: settings
+    runner["get_settings"] = lambda: settings
+    merge, replies = runner["_merge_workflow_task_execution_results"], []
+    note = "NOTHING WAS CHECKED FOR THIS"
+
+    def chat_run(*args, **kwargs):
+        return {"reply": "No updates were found.", "absence_reports": [{
+            "status": "incomplete", "delivered_with_gaps": True,
+            "requirements": [{"id": "claims_hold", "status": "unsupported", "shown": note, "absence_shown": note}],
+        }]}
+
+    def checked(candidate, *, policy, **kwargs):
+        return answer or candidate, {
+            "version": 2, "status": "complete", "policy": policy, "requirements": [], "checks": 1, "corrections": bool(answer),
+        }
+
+    def merged(results):
+        value = merge(results)
+        replies.append(value["reply"])
+        return value
+
+    for task in workflow["tasks"]:
+        task.pop("output_contract", None)
+    services["definitions"].upsert_item(workflow)
+    runner.update(
+        _execute_workflow_dispatch=chat_run, check_and_correct=checked, _merge_workflow_task_execution_results=merged,
+    )
+    queued = runtime.queue_durable_workflow_run(workflow, actor_user_id="owner")
+    runtime_worker.continue_durable_workflow_run(workflow, queued["run"]["id"])
+    assert replies and (note in replies[-1]) is kept, replies
+    assert (answer or "No updates were found.") in replies[-1]
+
+
 def test_a_later_task_reads_an_answer_delivered_with_findings_and_the_run_completes(integration):
     """From 1.0.273: the findings stay in the reply, and the next task is given the answer alone."""
     workflow, runner, services, make_store, clock, requests = integration
