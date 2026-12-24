@@ -43,7 +43,8 @@ const tests = {
         const [layer] = layers.readMapLayers([stored({ url_template: 'https://example.com/{z}' })]);
         const template = layers.mapLayerTileTemplate(layer.tileToken);
         assert.ok(template.startsWith('/api/map-layers/tile?token='));
-        assert.ok(!JSON.stringify(layer).includes('example.com'));
+        // An address in the map leaves no trace on the layer that is drawn.
+        assert.deepEqual(layer, layers.readMapLayers([stored({})])[0]);
         assert.equal(layers.mapLayerTileToken(`https://api.test${template}`), TOKEN);
     },
     'dates are one day, a range, or none'() {
