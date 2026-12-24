@@ -207,8 +207,10 @@ def test_which_files_are_drawn_as_they_are(tmp_path, monkeypatch):
     monkeypatch.setattr(tiles, "_MAX_COARSEST_SIDE", 512)
     assert not tiles.map_layout(small).drawable
     blocks = {"tiled": True, "blockxsize": 256, "blockysize": 256}
-    assert not tiles.map_layout(write(tmp_path / "blocks.tif", values, **blocks)).drawable
-    assert tiles.map_layout(write(tmp_path / "ready.tif", values, overviews=(2, 4), **blocks)).drawable
+    tiled = write(tmp_path / "blocks.tif", values, **blocks)
+    ready = write(tmp_path / "ready.tif", values, overviews=(2, 4), **blocks)
+    assert not tiles.map_layout(tiled).drawable
+    assert tiles.map_layout(ready).drawable
     tiles.write_map_copy(small, tmp_path / "copy.tif")
     assert tiles.map_layout(tmp_path / "copy.tif").drawable
 
@@ -533,7 +535,8 @@ def test_the_tile_route_serves_an_uploaded_raster(world, monkeypatch):
     x, y, _pixel_x, _pixel_y = tile_of((layer["bounds"][0] + layer["bounds"][2]) / 2, (layer["bounds"][1] + layer["bounds"][3]) / 2, 13)
     token = world.tokens.create_layer_tile_token(layer, OWNER)
     content = service.tile(token, OWNER, world.settings, 13, x, y)
-    assert Image.open(io.BytesIO(content)).size == (256, 256) and content != routes.EMPTY_TILE
+    picture = Image.open(io.BytesIO(content))
+    assert picture.size == (256, 256) and content != routes.EMPTY_TILE
     world.storage.reads.clear()
     assert service.tile(token, OWNER, world.settings, 13, x, y) == content and world.storage.reads == []
     assert service.tile(token, OWNER, world.settings, 13, x + 100, y) == routes.EMPTY_TILE
