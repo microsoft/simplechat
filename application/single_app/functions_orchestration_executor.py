@@ -80,6 +80,9 @@ from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
 )
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_NOT_ASKED, REQUEST_LABELS, request_coverage, request_record,
+)
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_shown_outputs import step_shown_outputs
 from functions_orchestration_registry import (
@@ -973,6 +976,43 @@ def _recorded_observation_codes():
     )
 
 
+# The gather capabilities whose completed step states no record of what it asked: each reads the one
+# thing its plan names, so it completes only with that read, and a failed one is recorded here.
+# A new gather capability states a record or is placed here with its reason.
+GATHERS_WITHOUT_RECORD = {
+    'document_inspect': 'Reads the structure of a document the plan names.',
+    'tabular_inspect': 'Reads the sheets and columns of a file the plan names.',
+    'conversation_read': 'Reads messages of the conversations the person named.',
+    'workflow_results': 'Reads the saved result of a run the plan names, and its own note says what was read.',
+    'workflow_run': 'Runs a saved workflow, whose reply carries its own lines about what was checked.',
+}
+
+
+def _step_coverage(step, status, result):
+    """What a gather step covered: its own record, or one failed request for a step that failed.
+
+    A step that ended before it could state its requests was not checked, whatever stopped it, so
+    no producer has to remember to say so (from 1.0.414). A completed step with no record is left
+    without one, which is never read as unchecked: ``GATHERS_WITHOUT_RECORD`` says why each such
+    capability needs none.
+    """
+    if step['role'] != 'gather' or not isinstance(result, dict):
+        return None
+    if isinstance(result.get('request_coverage'), dict):
+        return result['request_coverage']
+    failure = result.get('failure')
+    if status not in (STEP_STATUS_FAILED, STEP_STATUS_SKIPPED) or not isinstance(failure, dict):
+        return None
+    skipped = failure.get('code') == 'dependency_unavailable'
+    return request_coverage([request_record(
+        CALL_NOT_ASKED if skipped else CALL_FAILED,
+        label=REQUEST_LABELS.get(step['capability_id']) or (get_capability(step['capability_id']) or {}).get('label'),
+        capability_id=step['capability_id'],
+        code=failure.get('code'), message=failure.get('message'),
+        reads_only=(step.get('arguments') or {}).get('execution_intent') != 'operate',
+    )])
+
+
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
     result = result if isinstance(result, dict) else {}
     record = {
@@ -1007,6 +1047,10 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # digest of each one's identity (from 1.0.145). Server-only: public_step_record does not
         # name it.
         record['gathered'] = deepcopy(result['gathered'])
+    if isinstance(result.get('request_coverage'), dict):
+        # What the step's searches and calls covered (from 1.0.414): the reply's lines about what
+        # was checked are written from it. Server-only: public_step_record does not name it.
+        record['request_coverage'] = deepcopy(result['request_coverage'])
     if result.get('person_fields_not_made'):
         # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
         # states each. Server-only: public_step_record does not name it.
@@ -2046,6 +2090,15 @@ def _execute_dependency_plan(
         row['step_id']: deepcopy(row['gathered']) for row in (getattr(checkpoints, 'records', None) or ())
         if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict)
     })
+    # What each gather step's searches and calls covered, by step ID (from 1.0.414;
+    # functions_call_outcomes): the answer's check and the lines under the answer read it. A step
+    # this attempt reuses keeps what its saved record states.
+    context.request_coverage = {
+        row['step_id']: deepcopy(row['request_coverage'])
+        for row in (getattr(checkpoints, 'records', None) or ())
+        if isinstance(row, dict) and isinstance(row.get('step_id'), str)
+        and isinstance(row.get('request_coverage'), dict)
+    }
     # Whether no attempt follows this one by itself: its answer is then delivered with what its
     # check found stated, never lost to the check alone (from 1.0.85).
     context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
@@ -2417,6 +2470,7 @@ def _execute_dependency_plan(
             completeness = result.get('task_completeness')
             held_result = result.get('held_result')
             observation = result.get('observation')
+            covered = result.get('request_coverage')
             # A waited run that failed, was cancelled or was left running when the user stopped the
             # plan was started: its step keeps saying so, for the answer's facts and the reply's note.
             run_sidecar = result.get('workflow_run') if step['capability_id'] == CAPABILITY_WORKFLOW_RUN else None
@@ -2445,6 +2499,8 @@ def _execute_dependency_plan(
                 # record carries it to the plan revision (from 1.0.58: a filter whose values
                 # lie outside the data, with each column's range).
                 result['observation'] = deepcopy(observation)
+            if isinstance(covered, dict):
+                result['request_coverage'] = covered
             context.failures.append(failure)
         if result.get('replan_hint') and len(hints) < hint_limit:
             hints.append({'step_id': step_id, 'capability_id': step['capability_id'], 'hint': result['replan_hint']})
@@ -2480,6 +2536,12 @@ def _execute_dependency_plan(
             # record keeps it, so an attempt continued after a wait or a restart still has it.
             context.gather_evidence[step_id] = gathered_evidence(result.get('citations'))
             result['gathered'] = deepcopy(context.gather_evidence[step_id])
+        coverage = _step_coverage(step, status, result)
+        if coverage is not None:
+            context.request_coverage[step_id] = deepcopy(coverage)
+            result['request_coverage'] = coverage
+        elif status not in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL):
+            context.request_coverage.pop(step_id, None)
         record = _step_record(context, step, index, status, result, started_at, completed_at, elapsed)
         record.update({
             'checkpoint_available': checkpoints is not None

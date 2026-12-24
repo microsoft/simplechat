@@ -1,0 +1,144 @@
+{
+  "about": "Run 27 (2026-12-22), two saved workflow tasks as their answer checks read them. Names, identifiers and the product code are replaced; the requested items, the labels, the verdicts, the calls and the answers' own words about what was found are as saved. searched_nothing: a scheduled task whose web search step returned no source, and whose answer held with no note. queried_nothing: a task whose two reads the service answered 404. true_absences: two answers of the same run that said truly that a table they had read has no such fields.",
+  "searched_nothing": {
+    "request": "Search official public-web sources for newly posted or materially changed flight-restriction information since the preceding weekday run. Prioritize temporary restrictions. Return three concise bullets with official links. If there is none, return the exact statement \"No updates were found.\"",
+    "answer": "No updates were found.",
+    "items": [
+      {
+        "what": "Search official public-web sources for newly posted or materially changed flight-restriction information since the preceding weekday run",
+        "request_parts": [
+          "r1"
+        ]
+      },
+      {
+        "what": "Prioritize temporary restrictions",
+        "request_parts": [
+          "r2"
+        ]
+      },
+      {
+        "what": "Return the exact statement \"No updates were found.\"",
+        "request_parts": [
+          "r4"
+        ]
+      }
+    ],
+    "labels": {
+      "u1": [
+        "absence",
+        [
+          "i1",
+          "i2",
+          "i3"
+        ],
+        []
+      ]
+    },
+    "verdicts": {},
+    "evidence": {
+      "submitted_task_context": "The workflow task and its schedule.",
+      "tool:0": "A saved preference of the person.",
+      "tool:1": "A second saved preference of the person.",
+      "tool:2": "2026-12-22T11:00:07Z"
+    },
+    "query": "official newly posted flight restriction updates"
+  },
+  "queried_nothing": {
+    "request": "Compare the report counts for ZZZ0 of the last two seven-day windows. Say whether the newer window increased.",
+    "answer": "The newer window, 15 to 21 December 2026, has 0 reports. The prior window, 8 to 14 December 2026, has 0 reports. The newer window did not increase.",
+    "items": [
+      {
+        "what": "The report counts of the two windows",
+        "request_parts": [
+          "r1"
+        ]
+      },
+      {
+        "what": "Whether the newer window increased",
+        "request_parts": [
+          "r2"
+        ]
+      }
+    ],
+    "labels": {
+      "u1": [
+        "source",
+        [
+          "i1"
+        ],
+        []
+      ],
+      "u2": [
+        "source",
+        [
+          "i1"
+        ],
+        []
+      ],
+      "u3": [
+        "conclusion",
+        [
+          "i2"
+        ],
+        [
+          "u1",
+          "u2"
+        ]
+      ]
+    },
+    "verdicts": {
+      "u1": {
+        "tool:0": "supports"
+      },
+      "u2": {
+        "tool:1": "supports"
+      }
+    },
+    "evidence": {
+      "tool:0": {
+        "status_code": 404,
+        "outcome": "not_found",
+        "message": "No matches found."
+      },
+      "tool:1": {
+        "status_code": 404,
+        "outcome": "not_found",
+        "message": "No matches found."
+      }
+    },
+    "calls": [
+      {
+        "function": "queryReports",
+        "outcome": "not_found",
+        "status_code": 404,
+        "error_type": "http_status",
+        "reads_only": true,
+        "arguments": {
+          "search": "product_code:ZZZ0 AND date_received:[20261215 TO 20261221]",
+          "count": "date_received"
+        }
+      },
+      {
+        "function": "queryReports",
+        "outcome": "not_found",
+        "status_code": 404,
+        "error_type": "http_status",
+        "reads_only": true,
+        "arguments": {
+          "search": "product_code:ZZZ0 AND date_received:[20261208 TO 20261214]",
+          "count": "date_received"
+        }
+      }
+    ]
+  },
+  "true_absences": [
+    {
+      "answer": "No effectiveness fields are present in the supplied training analysis.",
+      "input": "training_analysis"
+    },
+    {
+      "answer": "The receipts dataset schema does not include those fields.",
+      "input": "receipts_dataset"
+    }
+  ]
+}

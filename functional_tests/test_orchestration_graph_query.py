@@ -2,7 +2,7 @@
 # test_orchestration_graph_query.py
 """
 Functional test for the graph_query capability and the agents' knowledge graph functions.
-Version: 1.0.363
+Version: 1.0.476
 Implemented in: 1.0.363
 
 This test ensures that graph_query is offered only when a workspace of the caller has a published
@@ -53,14 +53,14 @@ def install(monkeypatch, name, **members):
     return module
 
 
-def install_graph(monkeypatch, *, hits=HITS, error=None):
+def install_graph(monkeypatch, *, hits=HITS, error=None, graph=GRAPH):
     calls = []
 
     def run_graph_query(user_id, operation, arguments, search_scopes, **kwargs):
         calls.append((user_id, operation, arguments, search_scopes))
         if error is not None:
             raise error
-        return {**deepcopy(GRAPH), 'evidence': deepcopy(hits)}
+        return {**deepcopy(graph), 'evidence': deepcopy(hits)}
 
     install(monkeypatch, 'functions_knowledge_graph_query', run_graph_query=run_graph_query)
     return calls
@@ -174,6 +174,32 @@ def test_an_error_fails_the_step(runtime, monkeypatch):  # noqa: F811
         case.plan['steps'][0], case.context, settings=case.settings, user_id='owner', emit=None, cancel_requested=None,
     )
     assert result['status'] == 'failed' and result['failure_cause']['error_type'] == 'RuntimeError'
+    (record,) = result['request_coverage']['requests']
+    assert (record['label'], record['outcome'], record['capability_id']) == ('Knowledge graph', 'failed', 'graph_query')
+
+
+EMPTY_GRAPH = {**GRAPH, 'entities': [], 'relationships': [], 'paths': [], 'findings': []}
+
+
+@pytest.mark.parametrize('graph,hits,outcome,count', [
+    (GRAPH, HITS, 'returned', 4),
+    # Entities with no excerpt were still found; only an empty graph answer is "nothing found".
+    (GRAPH, [], 'returned', 4),
+    (EMPTY_GRAPH, [], 'not_found', 0),
+])
+def test_the_step_states_what_it_asked_the_graph_and_what_came_back(
+    runtime, monkeypatch, graph, hits, outcome, count,  # noqa: F811
+):
+    install_graph(monkeypatch, hits=hits, graph=graph)
+    monkeypatch.setattr(runtime.executor, 'resolve_available_capability_ids', lambda *args, **kwargs: list(AVAILABLE))
+    case = runtime.make([STEP], available=AVAILABLE)
+    result = execute(runtime, case)
+    assert result['status'] == 'completed', result
+    coverage = case.context.request_coverage['graph']
+    assert coverage['outcome'] == outcome
+    (record,) = coverage['requests']
+    assert (record['label'], record['outcome'], record['returned_count']) == ('Knowledge graph', outcome, count)
+    assert record['request']['operation'] == 'path' and 'doc_scope' not in record['request']
 
 
 def test_a_document_search_step_passes_the_graph_findings_on(runtime, monkeypatch):  # noqa: F811

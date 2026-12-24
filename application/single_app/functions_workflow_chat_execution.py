@@ -1,7 +1,7 @@
 # functions_workflow_chat_execution.py
 """Workflow-owned planning and execution through the existing chat runtime.
 
-Version: 1.0.413
+Version: 1.0.414
 The application factories are deliberately deferred until task dispatch. Importing
 workflow definitions or the scheduler must not initialize provider clients.
 """
@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from agent_execution_context import capture_execution_identity, workflow_identity_scope
+from functions_answer_delivery import absence_reports, final_answer_inputs
 from functions_appinsights import log_event
 from functions_orchestration_failures import FAILURE_MESSAGES
 from functions_orchestration_result_contracts import ResultRef
@@ -196,8 +197,9 @@ class WorkflowChatRuntime:
     verdict: Callable[[dict], WaitVerdict]
     stop: Callable[[dict, str], dict]
     # Following a run that ended failed with its next attempt, run to where it ends or waits, as
-    # the server does for a chat turn (from 1.0.413).
-    follow: Callable[[dict], None] = lambda record: None
+    # the server does for a chat turn (from 1.0.413). Returns whether it is left undecided, to be
+    # asked about again.
+    follow: Callable[[dict], bool | None] = lambda record: None
 
 
 def _request_digest(workflow, configuration):
@@ -312,7 +314,16 @@ def workflow_chat_result(record, answer):
         or answer.get("role") != "assistant"
     ):
         raise WorkflowChatExecutionError("The saved task outcome is unavailable.")
+    # What the run's answer was to read and what each came to (from 1.0.414). Before, the task's
+    # check never saw the run's searches (run 27, WF-09).
+    answer_inputs = final_answer_inputs(record.get("plan"), record.get("execution_steps"))
+    # The finding its reply leaves out for the task to state.
+    absences = absence_reports([
+        row.get("task_completeness") for row in record.get("execution_steps") or () if isinstance(row, dict)
+    ])
     return {
+        **({"answer_inputs": answer_inputs} if answer_inputs else {}),
+        **({"absence_reports": absences} if absences else {}),
         "reply": answer.get("content") or "",
         "model_deployment_name": answer.get("model_deployment_name") or "",
         "provider": answer.get("model_provider") or "",
@@ -447,12 +458,14 @@ def execute_workflow_chat_task(
                 # Whether anything follows it, and whether that was decided before this worker, is
                 # read from the attempt. What follows is followed there too, until one completes or waits.
                 failed_id = record["id"]
-                runtime.follow(record)
+                undecided = runtime.follow(record)
                 record = last_attempt(runtime.read(failed_id) or record)
-                # One that a worker held again meanwhile was left undecided, and is asked about after that.
-                if record["id"] != failed_id or runtime.verdict(record).state == READY:
+                # One left undecided is asked about again: a worker held it again meanwhile, or what
+                # follows could not be saved. The follower says so, whatever its lease is by now. The
+                # next ask is after a look's wait, and the asks end with the wait's own limit.
+                if record["id"] != failed_id or not undecided:
                     asked.add(failed_id)
-                continue
+                    continue
             # A run can end before its reply is written: the publication failed, or its worker was lost.
             # The scheduler makes that publication for a chat run, and here the task's own pass does.
             publishing = asking or (publication_pending(record) and record["id"] not in unpublished)

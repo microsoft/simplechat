@@ -1184,6 +1184,7 @@ def _complete(count, limitations=(), *, partial=False):
 
 def retain_document_search_result(
     step, context, results, *, source_manifest, citations, search_scope, capability_id='document_search', graph=None,
+    request_coverage=None,
 ):
     """Commit returned hits before any presentation envelope can shorten them.
 
@@ -1258,6 +1259,9 @@ def retain_document_search_result(
     }
     if graph is not None:
         prepared['graph'] = deepcopy(graph)
+    if request_coverage:
+        # What the search covered (functions_call_outcomes, from 1.0.414).
+        prepared['request_coverage'] = deepcopy(request_coverage)
     if native_coverage:
         prepared['content_scope'] = (
             'native_excel_annotations' if all(
@@ -1366,6 +1370,10 @@ def retain_gather_result(step, context, result, *, source_manifest):
     }
     if result.get('operation_receipts'):
         prepared['operation_receipts'] = deepcopy(result['operation_receipts'])
+    if isinstance(result.get('request_coverage'), dict):
+        # What each search or call covered, kept with what it returned (from 1.0.414): an empty
+        # result says whether its source was asked, and a later turn's answer reads the same.
+        prepared['request_coverage'] = deepcopy(result['request_coverage'])
     readers = getattr(context, 'integration_input_readers', {})
     for reader in readers.values():
         reader.recheck()

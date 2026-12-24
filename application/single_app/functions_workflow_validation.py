@@ -7,7 +7,8 @@ from collections.abc import Mapping
 from jsonschema import Draft202012Validator
 
 from functions_call_outcomes import (
-    CALL_FAILED, CALL_RETURNED, is_refused_result, made_good, result_object,
+    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, answer_input, call_request_record, called_operation, cited_action_key,
+    is_refused_result, made_good, refused_operation_name, request_coverage, result_object, returned_count,
 )
 from functions_workflow_definitions import normalize_workflow_output_contract, workflow_output_kind_matches
 
@@ -88,16 +89,65 @@ def workflow_check_contract(contract):
     return {**normalized, **({"schema": schema} if schema else {})}
 
 
+def _citation_outcome(citation):
+    """What a cited call came to: its record's ``outcome``, or ``success`` before 1.0.330, else None."""
+    outcome = citation.get("outcome")
+    if isinstance(outcome, str) and outcome in (CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED):
+        return outcome
+    success = citation.get("success")
+    if not isinstance(success, bool):
+        return None
+    return CALL_RETURNED if success else CALL_FAILED
+
+
+def workflow_answer_inputs(result):
+    """What a task's answer was to read and what each came to (from 1.0.414).
+
+    ``result`` is the task's execution result. A task a chat run did, and one that read links,
+    states its inputs (``answer_inputs``). An agent task's are the calls it made itself.
+    """
+    result = result if isinstance(result, Mapping) else {}
+    inputs = [dict(item) for item in result.get("answer_inputs") or () if isinstance(item, Mapping)]
+    if result.get("orchestration_run_id"):
+        return inputs  # Its cited calls are its chat run's, which that run's inputs state.
+    calls = []
+    for citation in result.get("agent_citations") or ():
+        outcome = _citation_outcome(citation) if isinstance(citation, Mapping) else None
+        if outcome is None:
+            continue
+        value = result_object(citation.get("function_result"))
+        arguments = citation.get("function_arguments")
+        calls.append({
+            "label": str(citation.get("plugin_name") or citation.get("tool_name") or "Tool call"),
+            "action": cited_action_key(citation), "plugin": str(citation.get("plugin_name") or ""),
+            "function": str(citation.get("function_name") or ""), "outcome": outcome,
+            "arguments": dict(arguments) if isinstance(arguments, Mapping) else {},
+            **({"count": returned_count(citation.get("_verification_evidence", citation.get("function_result")))}
+               if outcome == CALL_RETURNED else {
+                   "error_type": value.get("error_type"), "status_code": value.get("status_code"),
+                   "refused": is_refused_result(value),
+                   "name_refused": refused_operation_name(citation.get("function_name"), value),
+                   # Known to have only read when the service answered "not there", or by its method.
+                   "reads_only": outcome == CALL_NOT_FOUND or value.get("method") in ("GET", "HEAD"),
+               }),
+        })
+    for position in range(len(calls)):
+        if made_good(calls, position):
+            calls[position]["corrected"] = True
+    coverage = request_coverage([call_request_record(call, label=call["label"]) for call in calls])
+    return [*inputs, *([answer_input("tools", coverage)] if coverage else [])]
+
+
 def failed_workflow_tool_citation_count(citations):
     """Count the failed tool calls no later call made good.
 
-    Each citation's ``success`` is its invocation record's, set by the one rule of every route
-    (``functions_call_outcomes.call_outcome``). A failed call is made good by a later call that
+    Each citation's ``outcome`` is its invocation record's, set by the one rule of every route
+    (``functions_call_outcomes.call_outcome``); one saved without it is read by ``success``. A failed call is made good by a later call that
     succeeded by the rule the orchestration action step reads (``made_good``, from 1.0.329): the
-    same function with the same arguments, or the same function at all when the failed call was
+    same function with the same arguments, or the same operation when the failed call was
     refused for what it asked. Before, only the same arguments made it good, so an agent that
-    corrected a refused query would have left its task failed. Calls with the same function and
-    arguments count once.
+    corrected a refused query would have left its task failed. Calls of one action with the same
+    function and arguments count once.
     """
     if not isinstance(citations, list):
         return 0
@@ -106,9 +156,10 @@ def failed_workflow_tool_citation_count(citations):
     for item in citations:
         if not isinstance(item, Mapping):
             continue
-        success = item.get("success")
-        if not isinstance(success, bool):
+        outcome = _citation_outcome(item)
+        if outcome is None:
             continue
+        failed_call = outcome == CALL_FAILED
         plugin_name = str(item.get("plugin_name") or "").strip()
         function_name = str(item.get("function_name") or "").strip()
         tool_name = str(item.get("tool_name") or "").strip()
@@ -123,17 +174,23 @@ def failed_workflow_tool_citation_count(citations):
         elif isinstance(item.get("arguments_sha256"), str):
             arguments_key = item["arguments_sha256"]
         if not (plugin_name or function_name or tool_name or arguments_key):
-            anonymous_failures += success is False
+            anonymous_failures += failed_call
             continue
         result = item.get("function_result")
+        called = called_operation(function_name, result_object(item.get("function_arguments")))
+        # ``tool_name`` is the label a person reads. It can name the file, title or person of the
+        # call, so a refused call and its correction may differ in it: it stands for the function
+        # only in a citation that has none. What tells two calls apart is the action each went to.
         records.append({
-            "function": (plugin_name, function_name, tool_name), "arguments": arguments_key,
-            "outcome": CALL_RETURNED if success else CALL_FAILED,
-            "refused": not success and is_refused_result(result),
-            "error_type": None if success else result_object(result).get("error_type"),
+            "action": cited_action_key(item), "plugin": plugin_name, "function": function_name or tool_name,
+            "arguments": arguments_key, "called": called,
+            "outcome": outcome,
+            "refused": failed_call and is_refused_result(result),
+            "name_refused": failed_call and refused_operation_name(function_name, result),
+            "error_type": result_object(result).get("error_type") if failed_call else None,
         })
     failed = {
-        (record["function"], record["arguments"]) for position, record in enumerate(records)
+        (record["action"], record["plugin"], record["function"], record["arguments"]) for position, record in enumerate(records)
         if record["outcome"] == CALL_FAILED and not made_good(records, position)
     }
     return len(failed) + anonymous_failures
@@ -216,7 +273,10 @@ def validate_workflow_task_output(envelope, contract=None):
     elif coverage_state == "pending":
         incomplete.append("producer_pending")
     agent_citations = ((envelope.get("provenance") or {}).get("citations") or {}).get("agent_citations") or []
-    failed_tool_calls = failed_workflow_tool_citation_count(agent_citations)
+    # The saved references hold no call's result, so they cannot say that a refused call was
+    # corrected. A succeeded producer was already judged on the whole records, when its result was
+    # built (``functions_workflow_results._execution_state``), and had no failed call left.
+    failed_tool_calls = 0 if producer_state == "succeeded" else failed_workflow_tool_citation_count(agent_citations)
     if failed_tool_calls:
         reasons.append("tool_invocation_failed")
         counts["failed_tool_calls"] = failed_tool_calls

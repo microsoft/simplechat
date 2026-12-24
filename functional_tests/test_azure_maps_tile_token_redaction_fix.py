@@ -70,6 +70,7 @@ def _load_modules():
         APP_DIR / "semantic_kernel_plugins" / "plugin_invocation_logger.py",
         agent_execution_context=_stub(
             "agent_execution_context", current_agent_execution=lambda: None, called_plugin_name=lambda name: None,
+            running_plugin_name=lambda: None,
         ),
         functions_appinsights=_stub("functions_appinsights", log_event=no_op, get_appinsights_logger=lambda: None),
         functions_authentication=_stub("functions_authentication", get_current_user_id=lambda: None),

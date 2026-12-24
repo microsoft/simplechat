@@ -8,6 +8,7 @@ category: Version History
 
 - [Control Center Public Workspace Refresh Fix](CONTROL_CENTER_PUBLIC_WORKSPACE_REFRESH_FIX.md)
 - [Knowledge Graph Build Recovery Fix](KNOWLEDGE_GRAPH_BUILD_RECOVERY_FIX.md)
+- [What Was Searched Is Recorded, and "Nothing Found" Needs a Search Fix](SEARCH_AND_READ_COVERAGE_FIX.md)
 - [The Answer Check Reads What Each Step Did Fix](ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md)
 - [Agent Table Answer Kept Fix](AGENT_TABLE_ANSWER_KEPT_FIX.md)
 - [V2 New Chat First Message Fix](V2_NEW_CHAT_FIRST_MESSAGE_FIX.md)

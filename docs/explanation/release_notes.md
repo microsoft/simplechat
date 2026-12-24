@@ -2,6 +2,15 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.476)**
+
+#### Bug Fixes
+
+*   **A Knowledge Graph Query States What It Searched**
+    *   A `graph_query` step now records what it asked the graph and how much came back, like a document search does, so the note on what was checked for an answer includes it.
+    *   A graph that held nothing for the question is recorded as searched with nothing returned, and a query that failed as not checked.
+    *   (Ref: `functions_orchestration_adapters.py`, `functions_call_outcomes.py`, `test_orchestration_graph_query.py`, `test_request_coverage_absence_rule.py`)
+
 ### **(v1.0.457)**
 
 #### User Interface Enhancements
@@ -99,6 +108,26 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Turning a graph off, by its owner or by an administrator, clears the graph status of the workspace's files. The graph itself is kept, so turning it on again reads only what changed.
     *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_queue.py`, `functions_knowledge_graph_jobs.py`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`)
 
+### **(v1.0.419)**
+
+#### Bug Fixes
+
+*   **A Workflow Task's Failed Agent Call Stays Failed After An Upgrade**
+    *   When a workflow started before 1.0.414 continued after the upgrade, a chat task that had failed because one agent call failed could end as succeeded if the agent had also called another agent that answered. The task now stays failed.
+    *   Two functional tests no longer import a name they do not use.
+    *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `test_orchestration_continuation_offer_paths.py`, `test_orchestration_run25_offer_lineage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
+### **(v1.0.417)**
+
+#### Bug Fixes
+
+*   **A Prepared Answer Isn't Lost When Storage Fails**
+    *   If storage failed while a prepared answer was being given, a chat turn could end with no answer and no retry. The answer is now saved in one step, and the server tries again for about half an hour.
+    *   If the answer still can't be saved, you can retry it from the reply.
+    *   A reply no longer keeps saying that the next attempt follows on its own when the server couldn't update it the first time.
+    *   A workflow task no longer fails without a decision when another worker lets go of its chat run at that moment.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_recovery.py`, `functions_orchestration_runs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_follow_without_a_person.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.416)**
 
 #### New Features
@@ -120,6 +149,27 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A **Sources** tab in the knowledge graph lists conversations, memories and generated files, and removes a single one or adds it back. It is hidden from answers at once and left out of the next version.
     *   Every change is recorded in the activity log.
     *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_settings.py`, `functions_knowledge_graph_source_items.py`, `route_backend_knowledge_graph.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `SourcesTab.tsx`, `SourceSwitches.tsx`, `test_knowledge_graph_source_controls.py`, `KNOWLEDGE_GRAPH.md`)
+
+#### Bug Fixes
+
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
+### **(v1.0.414)**
+
+#### Bug Fixes
+
+*   **"Nothing Found" Says Whether Anything Was Searched**
+    *   A search that worked and returned nothing, one that failed and one that was never made could look the same in an answer. Each search, page read and action call now keeps one record of what it came to, and the reply lists them under **What was checked for this answer**: **Searched: nothing returned**, or **Not checked** with the reason.
+    *   An answer that says something was not found, when no search, read or call made for it completed, is now delivered with a note that says so.
+    *   When a page states a date in its own published details, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
+    *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply uses the same lines, so a failed web search says **Not checked** with its reason instead of "returned no results".
+    *   This covers chat, orchestrated answers and saved workflow tasks. A task's lines are in the workflow's reply, never in the output a later task or file uses. A workflow's answer check also names the gaps its answer states.
+    *   A change that a service refused is no longer counted as done because another call to the same action worked afterward. Only the same operation of the same action, called again and completed, counts.
+    *   When an agent has two actions of one type, or can call two other agents, a failed call to one is no longer hidden by a call to the other that worked. A workflow task now ends as failed in that case.
+    *   A workflow task no longer fails, and an agent's answer no longer lists a failed call, for a tool call that was refused for its arguments and then corrected.
+    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py`, `test_request_coverage_absence_rule.py`, `test_workflow_request_coverage.py`, `test_request_coverage_full_turn.py`, `test_request_coverage_is_not_source_content.py`, `test_call_identity_by_action.py`, `plugin_invocation_logger.py`, `test_mcp_call_correction_agent_calls.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
 
 ### **(v1.0.413)**
 

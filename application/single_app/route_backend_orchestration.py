@@ -2064,6 +2064,8 @@ def _turn_in_progress(conversation_id, user_id, settings, turn_id):
             elif (
                 run.get('status') == PLAN_STATUS_FAILED and not run.get('latest_attempt_run_id')
                 and not run.get('server_continuation_ended_at')
+                # Left to a later look, which does not hold the person's next question (from 1.0.417).
+                and not run.get('follow_tries')
                 and within_start_window(run.get('completed_at'))
                 and _automatic_continuation(run, recovery_projection(run), user_id, settings)[0] is not None
             ):
