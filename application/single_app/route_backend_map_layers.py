@@ -30,9 +30,13 @@ def _tile_number(name: str) -> int:
     return int(raw)
 
 
-def _refused(exc: LayerTileError, what: str):
+def _refused(exc: LayerTileError, requested: str):
     if exc.status >= 500:
-        log_event(f"[MAP_LAYERS] {what} wasn't served.", extra={"error_code": exc.code}, level=logging.INFO)
+        log_event(
+            "[MAP_LAYERS] A layer request wasn't served.",
+            extra={"requested": requested, "error_code": exc.code},
+            level=logging.INFO,
+        )
     response = jsonify({"error": exc.message, "error_code": exc.code})
     response.status_code = exc.status
     response.headers["Cache-Control"] = "no-store"
@@ -54,7 +58,7 @@ def register_route_backend_map_layers(bp):
                 _tile_number("z"), _tile_number("x"), _tile_number("y"),
             )
         except LayerTileError as exc:
-            return _refused(exc, "An imagery tile")
+            return _refused(exc, "imagery_tile")
         return Response(content, mimetype=TILE_MEDIA_TYPE, headers={
             "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff",
         })
@@ -70,7 +74,7 @@ def register_route_backend_map_layers(bp):
                 request.args.get("token"), get_current_user_id(), get_settings(), parse_box(request.args.get("bbox")),
             )
         except LayerTileError as exc:
-            return _refused(exc, "A data layer")
+            return _refused(exc, "data_layer_features")
         content = json.dumps(features, ensure_ascii=False, separators=(",", ":"))
         return Response(content, mimetype="application/geo+json", headers={
             "Cache-Control": "private, max-age=300", "X-Content-Type-Options": "nosniff",
