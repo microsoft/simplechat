@@ -663,7 +663,8 @@ This page includes the latest release notes inline. Older release sections are s
 
 *   **A Workflow Task's Failed Agent Call Stays Failed After An Upgrade**
     *   When a workflow started before 1.0.414 continued after the upgrade, a chat task that had failed because one agent call failed could end as succeeded if the agent had also called another agent that answered. The task now stays failed.
-    *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+    *   Two functional tests no longer import a name they do not use.
+    *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `test_orchestration_continuation_offer_paths.py`, `test_orchestration_run25_offer_lineage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
 
 ### **(v1.0.415)**
 
