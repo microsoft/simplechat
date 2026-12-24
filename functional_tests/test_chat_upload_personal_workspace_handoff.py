@@ -220,7 +220,7 @@ def test_document_action_scope_authorization_contract():
     assert_contains(route_backend_chats, "if resolved_group_id not in authorized_group_ids:", "tabular related-document rejects unauthorized group id")
     assert_contains(route_backend_chats, "if resolved_public_workspace_id not in authorized_public_workspace_ids:", "tabular related-document rejects unauthorized public workspace id")
 
-    assert_contains(functions_search_service, "def _get_user_accessible_group_ids(user_id):", "search service group access helper")
+    assert_contains(functions_search_service, "def _get_user_accessible_group_ids(user_id, *, agreed_only=False):", "search service group access helper")
     assert_contains(functions_search_service, "authorized_group_ids = set(accessible_group_ids)", "search service builds authorized group set")
     assert_contains(functions_search_service, "return [group_id for group_id in requested_group_ids if group_id in authorized_group_ids]", "search service intersects requested group ids")
     assert_contains(functions_search_service, "visible_workspace_id_set = set(visible_workspace_ids)", "search service builds visible public workspace set")
