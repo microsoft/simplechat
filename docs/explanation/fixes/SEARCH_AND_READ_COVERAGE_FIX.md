@@ -111,10 +111,15 @@ call states:
 
 | What the call states | For |
 |---|---|
-| The configured action's own scope and id, bound to its functions when it is registered | Every personal, group and global action, and a function that another one of the same action calls |
+| The configured action's own scope and id, bound to its functions when it is registered | Every personal, group and global action, and a function that another one of the same action calls. While a delegation runs, every call the delegated agent makes to a built-in plugin too: it has the key of the delegation action |
 | The id of the action a delegation was made through | A delegation whose action has no bound origin. Each delegation action calls one agent |
-| The name its plugin has on the agent's kernel | A built-in plugin, which has no stored action |
+| The name its plugin has on the agent's kernel | A built-in plugin, which has no stored action, called outside a delegation |
 
+- A delegated agent's failed call to a built-in plugin is therefore not corrected when the agent that
+  delegated makes the same call itself. The failure is still reported.
+- A tool citation saved before this version has no key. One of a delegation holds the id of the action
+  it was made through, and its key is made from that when it is read (`cited_action_key`). A run that
+  resumes after the upgrade still tells two delegations apart.
 - An action step runs one action. It compares the name of that action's plugin on its own kernel.
 - A call to another agent no longer corrects a failed delegation, and the same operation of a second
   API no longer corrects a write the first refused. Before, an agent step took both as corrected.
@@ -267,6 +272,9 @@ and result store.
 `test_request_coverage_full_turn.py` runs whole turns with the real document search step: a failed
 search in a chat, the same in the chat run of a workflow's task, and a search reused by a retry.
 
+`test_held_answer_keeps_its_coverage.py` holds a workflow task's answer to gather again and refuses
+every next attempt. The answer the task is then given keeps what its search came to and the finding.
+
 `test_workflow_request_coverage.py` puts the same two cases through a workflow task: its chat run's
 result, its saved result, its check and the reply.
 
@@ -300,7 +308,9 @@ step's record, which holds the calls of one action, is tested on the same rule.
   only the same call made again corrects it.
 - A record that states no action is compared only with others that state none, by plugin type and
   function. That is a call to a built-in plugin made outside an agent's recorded run, such as the
-  application's own table reads, or one saved before this version.
+  application's own table reads, or one saved before this version that is no delegation. Such a
+  record of an API or a tool server does not say which action it called. In a run that resumes after
+  the upgrade, a call saved for one API can still correct a failed call of the same operation of another.
   It is never matched with a call that states an action, and the display label is never read instead.
 - In an action step, a tool of an MCP action called by its own function does not correct a refused
   `call_tool` for the same tool. The step ends with the change named as not done.

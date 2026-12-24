@@ -229,12 +229,25 @@ def call_action_key(*, origin=None, delegation_action_id=None, kernel_name=None)
     return hashlib.sha256(json.dumps(stated, separators=(",", ":"), default=str).encode("utf-8")).hexdigest()
 
 
+def cited_action_key(citation):
+    """Which action a saved tool citation's call went to: its own ``action_key``, or its delegation's.
+
+    A citation saved before 1.0.414 has no key. One of a delegation also holds, under ``delegation``,
+    the id of the action it was made through, and its key is made from that. For any other call saved
+    then no action is known, and this returns ``None``.
+    """
+    delegation = citation.get("delegation")
+    return citation.get("action_key") or call_action_key(
+        delegation_action_id=delegation.get("action_id") if isinstance(delegation, dict) else None,
+    )
+
+
 def _same_function(call, other):
     """Whether two calls went to the same function of the same action.
 
     ``action`` is the action's own key (``call_action_key``), or a name that is unique among the
     calls compared. A record that states none is one the application made to its own plugin, or was
-    saved before 1.0.414: it is the same as another that states none, of the same ``plugin`` and
+    saved before 1.0.414 and is no delegation (``cited_action_key``): it is the same as another that states none, of the same ``plugin`` and
     function, and never the same as one that states an action. The label a person reads is not
     part of it.
     """

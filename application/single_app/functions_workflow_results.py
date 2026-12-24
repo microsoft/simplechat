@@ -10,7 +10,7 @@ from functions_analysis_access import (
     AnalysisResultUnavailable,
     analysis_source_snapshot,
 )
-from functions_call_outcomes import CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, coverage_note
+from functions_call_outcomes import CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, cited_action_key, coverage_note
 from functions_artifact_publication_status import public_publication_status
 from functions_workflow_result_sections import (
     _json_copy, persist_result_sections, public_analysis_validation, read_result_records,
@@ -151,6 +151,9 @@ def _provenance_references(values):
         if not isinstance(item, Mapping):
             continue
         ref = {key: value for key, value in item.items() if key in fields}
+        action_key = cited_action_key(item)
+        if action_key:
+            ref["action_key"] = action_key
         if "success" in ref and not isinstance(ref["success"], bool):
             ref.pop("success", None)
         if "outcome" in ref and ref["outcome"] not in (CALL_RETURNED, CALL_NOT_FOUND, CALL_FAILED):

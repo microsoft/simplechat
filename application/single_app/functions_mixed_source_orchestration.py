@@ -25,6 +25,7 @@ from functions_analysis_source_contract import (
     SOURCE_SCOPE_PERSONAL,
     SOURCE_SCOPE_PUBLIC,
 )
+from functions_call_outcomes import cited_action_key
 from functions_document_citations import build_inline_citation_marker, resolve_citation_location
 from functions_m365_citations import M365_ANSWER_STYLE_INSTRUCTIONS
 from functions_evidence_status import build_mixed_source_evidence_status
@@ -1214,7 +1215,7 @@ def deduplicate_mixed_source_references(references, reference_type="citation"):
                 dedupe_key = (
                     "tool_citation",
                     # The same request of two actions of one type is two calls (from 1.0.414).
-                    str(reference.get("action_key") or ""),
+                    cited_action_key(reference) or "",
                     plugin_name,
                     function_name,
                     tool_name,

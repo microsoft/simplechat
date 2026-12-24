@@ -125,7 +125,7 @@ def agent_step(app, invocations, root_id):  # noqa: F811
     return sum(record["outcome"] == "failed" and not record.get("corrected") for record in records)
 
 
-def workflow_task(integration, invocations):  # noqa: F811
+def workflow_task(integration, invocations, saved=lambda citation: citation):  # noqa: F811
     """A task whose agent made these calls, through the real runner: its status and the run's."""
     workflow, runner, services, _store, _clock, _requests = integration
     logger = importlib.import_module("semantic_kernel_plugins.plugin_invocation_logger")
@@ -137,7 +137,9 @@ def workflow_task(integration, invocations):  # noqa: F811
     )
     runner["_execute_workflow_dispatch"] = lambda *args, **kwargs: {
         "reply": "The work is done.",
-        "agent_citations": runner["_build_agent_citations_from_plugin_invocations"](invocations),
+        "agent_citations": [
+            saved(citation) for citation in runner["_build_agent_citations_from_plugin_invocations"](invocations)
+        ],
     }
     workflow["tasks"] = [{**workflow["tasks"][1], "id": "act", "name": "Act"}]
     services["definitions"].upsert_item(workflow)
@@ -238,6 +240,41 @@ def test_a_record_that_states_no_action_matches_only_another_that_states_none(ap
     assert count([cited(False, "One"), cited(True, "One", action_key="a")]) == 1
     assert count([cited(False, "One", action_key="a"), cited(True, "One")]) == 1
     assert count([cited(False, "One", action_key="a"), cited(False, "One", action_key="b")]) == 2
+
+
+def before_1_0_414(citation):
+    """The citation as Development saved it: everything but the key."""
+    return {name: value for name, value in citation.items() if name != "action_key"}
+
+
+@pytest.mark.parametrize("second, ended", [(1, NOT_DONE), (0, DONE)], ids=["another_agent", "same_agent"])
+def test_a_delegation_saved_before_the_key_is_told_apart_by_its_action(app, calls, integration, second, ended):  # noqa: F811
+    """A run that resumes after the upgrade builds its task's result again from such records."""
+    delegations = importlib.import_module("agent_delegation_runtime")
+    results = importlib.import_module("functions_workflow_results")
+    invocations, _root_id = calls(
+        [delegation("review"), delegation("summary")],
+        (0, "call_agent", {"task": "Review the plan."}), (second, "call_agent", {"task": "Summarize the notes."}),
+        replies=[delegations.AgentDelegationError("The delegated agent returned no answer."), "The notes say so."],
+    )
+    assert workflow_task(integration, invocations, saved=before_1_0_414) == ended
+    build = integration[1]["_build_agent_citations_from_plugin_invocations"]
+    saved = [before_1_0_414(citation) for citation in build(invocations)]
+    assert all("action_key" not in citation and citation["delegation"]["action_id"] for citation in saved)
+    # The references kept with the result no longer hold the delegation, so they keep its key.
+    kept = results._provenance_references(saved)
+    assert len({reference["action_key"] for reference in kept}) == second + 1
+    assert app.workflow_validation.failed_workflow_tool_citation_count(kept) == second
+
+
+def test_two_apis_saved_before_the_key_are_not_told_apart(app, calls, integration):  # noqa: F811
+    """The documented limit: such a record holds no fact that says which action was called."""
+    invocations, _root_id = calls(
+        [api("tickets"), api("invoices")],
+        (0, "patchTicket", {"kwargs": {"state": "open"}}), (1, "patchTicket", {"kwargs": {"state": "closed"}}),
+        replies=[dict(REFUSED), {"id": 7}],
+    )
+    assert workflow_task(integration, invocations, saved=before_1_0_414) == DONE
 
 
 def test_the_key_stays_with_the_call_and_names_nothing(app, calls, monkeypatch):  # noqa: F811

@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from jsonschema import Draft202012Validator
 
 from functions_call_outcomes import (
-    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, answer_input, call_request_record, called_operation,
+    CALL_FAILED, CALL_NOT_FOUND, CALL_RETURNED, answer_input, call_request_record, called_operation, cited_action_key,
     is_refused_result, made_good, refused_operation_name, request_coverage, result_object, returned_count,
 )
 from functions_workflow_definitions import normalize_workflow_output_contract, workflow_output_kind_matches
@@ -119,7 +119,7 @@ def workflow_answer_inputs(result):
         arguments = citation.get("function_arguments")
         calls.append({
             "label": str(citation.get("plugin_name") or citation.get("tool_name") or "Tool call"),
-            "action": citation.get("action_key"), "plugin": str(citation.get("plugin_name") or ""),
+            "action": cited_action_key(citation), "plugin": str(citation.get("plugin_name") or ""),
             "function": str(citation.get("function_name") or ""), "outcome": outcome,
             "arguments": dict(arguments) if isinstance(arguments, Mapping) else {},
             **({"count": returned_count(citation.get("_verification_evidence", citation.get("function_result")))}
@@ -182,7 +182,7 @@ def failed_workflow_tool_citation_count(citations):
         # call, so a refused call and its correction may differ in it: it stands for the function
         # only in a citation that has none. What tells two calls apart is the action each went to.
         records.append({
-            "action": item.get("action_key"), "plugin": plugin_name, "function": function_name or tool_name,
+            "action": cited_action_key(item), "plugin": plugin_name, "function": function_name or tool_name,
             "arguments": arguments_key, "called": called,
             "outcome": outcome,
             "refused": failed_call and is_refused_result(result),
