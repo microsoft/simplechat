@@ -28,6 +28,7 @@ RETRIEVAL_CALLERS = {
         "functions_orchestration_context.py": "candidate probe, excluded with without_workspace_usage",
         "functions_prompt_variables.py": "prompt authoring, no conversation",
         "functions_search_service.py": "search service, recorded when a turn calls it",
+        "functions_workflow_runner.py": "workspace monitoring, no conversation, excluded with without_workspace_usage",
         "route_backend_chats.py": "chat turn, in the request's app context",
     },
     "get_document_chunks_payload": {
