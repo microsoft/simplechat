@@ -16,6 +16,12 @@ Nothing here runs unless legal hold is turned on in Admin Settings, and neither 
 index can be turned off while a hold is active. When it is on and the check can't be completed, the
 delete is refused: a delete can be tried again, and destroyed evidence can't be brought back.
 
+A legal workspace can keep its own copy of the conversations that use it (``functions_case_records``).
+Then the person who had a conversation may remove it from their list, once every workspace that holds
+it is a legal one whose copy is complete. ``assert_conversation_removable`` is that check, and only
+code that removes a whole conversation may call it. Deleting one message, or a document uploaded in
+the conversation, is refused as before.
+
 One person can place a hold. Releasing one takes a request and a different person's approval
 (``functions_approvals``). A released hold stays on the group in ``lifecycle.hold_history``. The hold
 of a legal workspace can't be released while the workspace is legal, whether or not new legal
@@ -31,9 +37,9 @@ whether or not legal hold is turned on, so nothing can disappear while its packa
 The application removing its own unfinished work, such as an answer that was canceled while it was
 being written, is not a deletion by a person or by retention and is not checked.
 
-``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``. So is
-``functions_group``: every module that deletes documents loads the check, and only placing a hold
-needs it.
+``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``. So are
+``functions_group`` and ``functions_case_records``: every module that deletes documents loads the
+check, and few need them.
 """
 
 import logging
@@ -42,6 +48,7 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 
 from functions_appinsights import log_event
+from functions_case_record_policy import case_records_enabled
 from functions_legal_workspace_policy import is_legal_workspace
 from functions_settings import get_settings
 from functions_workspace_conversation_usage import USAGE_INDEX_ENABLED_SETTING, usage_scope_key
@@ -73,8 +80,18 @@ class ConversationHeldError(LegalHoldRefusal):
 
     code = 'conversation_retained'
 
+    def __init__(self, message='Your organization is keeping this conversation, so it can\'t be deleted.'):
+        super().__init__(message)
+
+
+class ConversationFilesHeldError(ConversationHeldError):
+    """Only the conversation's files keep it from being removed: the workspace's copy has none."""
+
     def __init__(self):
-        super().__init__('Your organization is keeping this conversation, so it can\'t be deleted.')
+        super().__init__(
+            'Your organization is keeping this conversation. Its files and saved results aren\'t in the '
+            'workspace\'s record, so it can\'t be deleted.',
+        )
 
 
 class ItemHeldError(LegalHoldRefusal):
@@ -182,6 +199,11 @@ def _groups_named_by(conversation):
     return named - {''}
 
 
+def _linked_ids(conversation):
+    """A shared conversation and its hidden source are one conversation, listed under the shared id."""
+    return sorted({_text(conversation.get(name)) for name in _CONVERSATION_LINKS} - {''})
+
+
 def conversation_is_held(conversation, held_group_ids):
     """Whether one of ``held_group_ids`` holds the conversation. Raises when the index can't be read."""
     if not held_group_ids:
@@ -189,15 +211,13 @@ def conversation_is_held(conversation, held_group_ids):
     if _groups_named_by(conversation) & held_group_ids:
         return True
     from config import cosmos_workspace_conversation_usage_container
-    # A shared conversation and its hidden source are one conversation, listed under the shared id.
-    conversation_ids = sorted({_text(conversation.get(name)) for name in _CONVERSATION_LINKS} - {''})
     return any(True for _ in cosmos_workspace_conversation_usage_container.query_items(
         query=(
             'SELECT TOP 1 VALUE c.id FROM c WHERE ARRAY_CONTAINS(@conversation_ids, c.conversation_id) '
             'AND ARRAY_CONTAINS(@scope_keys, c.scope_key)'
         ),
         parameters=[
-            {'name': '@conversation_ids', 'value': conversation_ids},
+            {'name': '@conversation_ids', 'value': _linked_ids(conversation)},
             {'name': '@scope_keys', 'value': [usage_scope_key('group', group_id) for group_id in sorted(held_group_ids)]},
         ],
         enable_cross_partition_query=True,
@@ -229,6 +249,35 @@ def assert_conversation_deletable(conversation):
     conversation = conversation or {}
     _refuse_when_held(
         lambda: conversation_is_held(conversation, list_held_group_ids()), ConversationHeldError,
+        conversation_id=_text(conversation.get('id')),
+    )
+
+
+def assert_conversation_removable(conversation):
+    """Refuse to remove a whole conversation while a workspace that holds it has no copy of its own.
+
+    Call before changing anything. It brings each case record up to date first, so the copy is
+    complete when the original goes.
+    """
+    conversation = conversation or {}
+    if not case_records_enabled(get_settings()):
+        assert_conversation_deletable(conversation)
+        return
+    needs_files = []
+
+    def is_held():
+        held_group_ids = list_held_group_ids()
+        if not conversation_is_held(conversation, held_group_ids):
+            return False
+        from functions_case_records import HAS_FILES, why_cases_still_need
+        reason = why_cases_still_need(
+            _linked_ids(conversation), held_group_ids, _groups_named_by(conversation) & held_group_ids,
+        )
+        needs_files.append(reason == HAS_FILES)
+        return bool(reason)
+
+    _refuse_when_held(
+        is_held, lambda: ConversationFilesHeldError() if any(needs_files) else ConversationHeldError(),
         conversation_id=_text(conversation.get('id')),
     )
 

@@ -224,8 +224,8 @@ group's **Legal hold** tab. To ask for one item, open the document or prompt, ma
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
 hold first. The hold of a legal workspace can't be released, even by two people. Deleting one
 document, prompt or agent memory needs a second person. For now nobody can delete the workspace
-itself, or the conversations that used its documents. This includes administrators, and retention
-removes nothing. Turning legal workspaces off stops new ones; existing ones stay legal and on hold.
+itself, not even an administrator. The conversations that used its documents can't be deleted either, by
+people or by retention, unless the workspace keeps its own copy of them (see below). Turning legal workspaces off stops new ones; existing ones stay legal and on hold.
 
 Each legal workspace has case details that its members read and its Owner and Admins edit. **Case
 types** is the list they choose a type from, and **Extra case fields** adds your own fields: text, a
@@ -235,9 +235,12 @@ list once there is one. It can be filtered by case status, case type and the dat
 and sorted by case number or that date. The export has the same columns. Every change to a case is recorded in Activity Logs with the values before and after.
 
 **Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
-conversations that use its documents. Members see a line in chat while a workspace keeps the
-conversation. Nobody can read or delete more than before. The copies add writes to Azure Cosmos DB for
-each turn in a legal workspace. Turning this off keeps the copies that exist and stops new ones. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
+conversations that use its documents. Members and retention can then remove a conversation, and the
+copy stays. A conversation with files or saved analysis results stored outside its messages still
+can't be removed. Members see a line in chat while a workspace keeps the conversation. Nobody can
+read more than before. The copies add writes to Azure Cosmos DB for each turn in a legal workspace.
+Turning this off keeps the copies that exist and stops new ones; those conversations then can't be
+removed. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
@@ -304,9 +307,8 @@ Members can still use its documents in chat. Conversations from after the approv
 Don't change backup storage while a group is being archived: the archive can't go on until it is changed back.
 A restore or migration that could write to the group is refused until the archive is finished or stopped.
 
-For a legal workspace, the package has the case details and the current agreement. It doesn't have the
-related cases, the record of who accepted the agreement, or the workspace's own copies of its conversations.
-The conversations themselves are in it.
+For a legal workspace, the package also has the case details, the current agreement and the workspace's own
+copies of its conversations. It doesn't have the related cases or the record of who accepted the agreement.
 
 Some things can still change after a group is archived. The package keeps its own copy:
 

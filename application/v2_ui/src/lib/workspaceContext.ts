@@ -79,6 +79,8 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
         /** `legal` for an investigation or a case; `legal_since` is when it became one. */
         workspace_type?: 'standard' | 'legal';
         legal_since?: string | null;
+        /** A legal workspace that keeps its own copy of the conversations that use it. */
+        keeps_case_record?: boolean;
     };
     /** Whether the group has an agreement, and whether the viewer has to accept it before its content opens. */
     agreement?: { applies: boolean; needed: boolean };

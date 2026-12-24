@@ -2,11 +2,11 @@
 
 ## Overview
 
-A legal workspace can keep its own copy of the conversations that use its documents: the case record.
+A legal workspace can keep its own copy of the conversations that use its documents: the case record. A member can then remove such a conversation from their own list, and the workspace still has it.
 
-The copy changes neither who can read a conversation nor who can delete it. No route shows a case record to anyone.
+The copy changes who can delete, not who can read. No route shows a case record to anyone. An archive package of the workspace includes it.
 
-**Version implemented: 1.0.425**
+**Version implemented: 1.0.425** (the copy), **1.0.461** (removing a conversation, and the copy in an archive package)
 
 **Dependencies:** legal workspaces ([LEGAL_WORKSPACES.md](LEGAL_WORKSPACES.md)), legal hold ([LEGAL_HOLD.md](LEGAL_HOLD.md)), the workspace conversation usage index ([WORKSPACE_CONVERSATION_USAGE_INDEX.md](WORKSPACE_CONVERSATION_USAGE_INDEX.md)), Azure Cosmos DB.
 
@@ -53,26 +53,45 @@ Two people can agree to delete one held document, prompt or agent memory (see [L
 | When it runs | If it fails |
 | --- | --- |
 | When a chat turn, an orchestrated run or a workflow run ends | The turn is not affected. It is logged and tried again |
+| Before a person or retention removes a conversation | The delete is refused with a 503 |
+| Before an archive package copies a conversation that still exists | The item fails and a retry finishes it |
 | Every five minutes in the background, for what a turn missed. Once a day, for every conversation | Tried again, waiting longer each time |
 
 Workspaces that existed before the setting was turned on get their records from the first background pass.
+
+### Removing a conversation
+
+A conversation that a legal workspace holds can be removed when all of these are true. Otherwise the refusal is the same as for any held conversation.
+
+- every group that holds it is a legal workspace with a record of it
+- each record holds everything since the conversation first used that workspace
+- no message is too large to copy
+- the conversation has no files, images or saved analysis results stored outside its messages. The refusal says when this is the reason
+- it is not known only from saved history
+- none of those groups is being archived
+
+This applies to the whole conversation. Deleting one message or thread, or a document uploaded in the conversation, is refused as before.
 
 ### API
 
 | Route | Change |
 | --- | --- |
 | `GET /api/v2/bootstrap` | A group in `scope.groups` has `keeps_case_record: true` when it keeps records |
+| `GET /api/v2/workspaces/group/<group_id>` | `workspace.keeps_case_record` |
+| The conversation deletes | Allowed in the case above |
 
 ### Configuration
 
 `enable_legal_case_records`, off by default. Turning it on needs `enable_legal_workspaces`. While it is off, a chat turn does no extra reads.
 
-Turning it off stops copying and keeps the records.
+Turning it off stops copying and keeps the records. Conversations that used a legal workspace then can't be removed, as before.
 
 ### Files
 
-- `functions_case_record_policy.py`: which groups keep a record, and where it starts
-- `functions_case_records.py`: the copy, the end of a turn, and the background pass
+- `functions_case_record_policy.py`: which groups keep a record, where it starts, and what a message holds itself
+- `functions_case_records.py`: the copy, the end of a turn, the check before a delete, what a package reads, and the background pass
+- `functions_legal_hold.py`: `assert_conversation_removable`
+- `functions_workspace_archive.py`: the case record in an archive package
 - `functions_workspace_conversation_usage.py`, `functions_orchestration_execution.py`, `functions_workflow_runner.py`, `app.py`, `background_tasks.py`: where it runs
 - `application/v2_ui/src/lib/caseRecord.ts`, `components/chat/CaseRecordNotice.tsx`: the line in chat
 
@@ -80,10 +99,14 @@ Turning it off stops copying and keeps the records.
 
 1. Turn on legal workspaces, then **Keep case conversations with the legal workspace** in Admin Settings.
 2. While a message would use a workspace that keeps records, and in a conversation that already has, a line above the message box says so. It can't be dismissed.
+3. A member deletes a conversation as usual.
 
 ## Testing and validation
 
 - `functional_tests/test_case_records.py`: who keeps a record, where it starts, changes, simultaneous and failed copies, and every module that opens the container
+- `functional_tests/test_case_record_removal.py`: when a conversation can be removed
+- `functional_tests/test_workspace_archive_job.py`: the case record in a package, and what is a gap
+- `functional_tests/test_legal_hold.py`: which deletes may use the wider check
 - `functional_tests/test_v2_case_record_notice_logic.mjs`: which workspaces the line in chat names
 - `ui_tests/test_v2_case_record_notice.py`: the line in chat, light and dark, desktop and phone
 
@@ -93,7 +116,7 @@ With the setting on, a chat turn that belongs to no case costs one point read. A
 
 ### Limitations
 
-- A message close to the Cosmos item size limit of 2 MB can't be copied. The header lists it.
+- A message close to the Cosmos item size limit of 2 MB can't be copied. The header lists it, and its conversation can't be removed.
 - Only the latest version of a changed message is kept, with the hash of the first.
 - A case record can't be deleted.
 - The server-rendered pages don't show the line in chat.

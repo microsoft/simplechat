@@ -1,7 +1,7 @@
 # test_orchestration_run_hydration_routes.py
 """
 Functional test for the orchestration run hydration endpoints and their projections.
-Version: 1.0.381
+Version: 1.0.413
 Implemented in: 0.261.099
 Content-review projection helpers included in: 0.261.131
 Single plan contract projections: 0.261.139
@@ -38,6 +38,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.orchestration_research import _definitions  # noqa: E402
 from test_support.app_stubs import stubbed_config  # noqa: E402
 from test_support.orchestration_revisions import AtomicMemoryContainer  # noqa: E402
+from test_support.orchestration_attempt_modules import attempt_source  # noqa: E402
 from functions_person_wait import build_person_wait  # noqa: E402
 
 
@@ -94,7 +95,7 @@ def _load_projections():
     which these projection tests do not require. The file service is a fixed stub here; the
     real service and HTTP projections are covered by test_orchestration_harness_routes.py.
     """
-    source = ROUTE_FILE.read_text(encoding="utf-8")
+    source = attempt_source()
     tree = ast.parse(source)
     wanted = {
         "_text", "_coerce_int", "_run_summary_row", "_run_detail_row",

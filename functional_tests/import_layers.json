@@ -430,6 +430,8 @@
     "functions_orchestration_approval_items": "base",
     "functions_orchestration_artifact_binding": "base",
     "functions_orchestration_artifacts": "base",
+    "functions_orchestration_attempt_follow": "services",
+    "functions_orchestration_attempt_inputs": "services",
     "functions_orchestration_attempts": "base",
     "functions_orchestration_backing_deletion": "services",
     "functions_orchestration_bootstrap": "services",
