@@ -35,10 +35,10 @@ export function ConversationUsageBackfillPanel({ field }: { field: AdminField })
         try {
             setStatus(await (request ? api.post<BackfillStatus>(PATH) : api.get<BackfillStatus>(PATH)));
             setLoadedAt(Date.now());
-            if (request) setMessage({ tone: 'ok', text: 'Requested. The background task starts within a few minutes.' });
+            if (request) setMessage({ tone: 'ok', text: 'This will start within a few minutes.' });
         } catch (error) {
             setMessage(error instanceof ApiError && error.status === 404
-                ? { tone: 'info', text: 'Save the setting above first. Progress appears here afterwards.' }
+                ? { tone: 'info', text: 'Save the setting above to see progress here.' }
                 : { tone: 'danger', text: error instanceof Error ? error.message : 'The progress could not be read.' });
         } finally {
             setBusy(null);
@@ -56,7 +56,7 @@ export function ConversationUsageBackfillPanel({ field }: { field: AdminField })
                     <OpsButton icon={RotateCcw} busy={busy === 'request'}
                         disabled={busy !== null || !status || status.status === 'requested'}
                         onClick={() => void load(true)}>
-                        Read all history again
+                        Check all history again
                     </OpsButton>
                 </OpsToolbar>
                 <OpsMessage message={message} />
@@ -66,7 +66,7 @@ export function ConversationUsageBackfillPanel({ field }: { field: AdminField })
                         <Readout label="Status" value={humanizeStatus(status.status)} />
                         {status.current_source ? <Readout label="Reading" value={humanizeStatus(status.current_source)} /> : null}
                         <Readout label="Started" value={formatTimestamp(status.started_at)} />
-                        <Readout label="All history last read" value={formatTimestamp(status.full_completed_at)} />
+                        <Readout label="All history last checked" value={formatTimestamp(status.full_completed_at)} />
                         {Object.entries(status.counts ?? {}).map(([key, value]) => (
                             <Readout key={key} label={humanizeStatus(key)} value={formatCount(value)} />
                         ))}

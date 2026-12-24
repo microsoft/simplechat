@@ -59,7 +59,7 @@ function AccessPanel({ groupId, value, grant, now, onEnded }: {
                 )}
                 <p className="mt-1 text-xs text-text-2">Ends {shortDate(ends, now)}</p>
             </div>
-            <p className="text-xs text-text-3">Opening this was recorded. You can't change, export or join it.</p>
+            <p className="text-xs text-text-3">This view is read-only, and opening it was recorded in the activity log.</p>
             <GlassButton size="sm" variant="subtle" className="@3xl:hidden" aria-expanded={open} aria-controls={factsId}
                 onClick={() => setOpen((current) => !current)}>
                 {open ? 'Hide details' : 'Show details'}
@@ -71,7 +71,7 @@ function AccessPanel({ groupId, value, grant, now, onEnded }: {
                     <Fact label="Reason">{grant?.justification}</Fact>
                     <Fact label="Case">{grant?.case_number}</Fact>
                     <Fact label="Approved by">{grant ? personName(grant.approved_by) : null}</Fact>
-                    <Fact label="Not shown to you">{withheld.length ? (
+                    <Fact label="Hidden from you">{withheld.length ? (
                         <ul className="space-y-0.5 text-xs text-text-2">{withheld.map((entry) => <li key={entry}>{entry}</li>)}</ul>
                     ) : null}</Fact>
                 </dl>
@@ -88,9 +88,9 @@ function Transcript({ groupId, value }: { groupId: string; value: GrantedConvers
             {partial || value.truncated ? (
                 <div role="note" className="space-y-1 rounded-xl border border-edge bg-info-soft px-3 py-2 text-xs leading-relaxed text-text-2">
                     {partial ? (
-                        <p>Only turns that used this group's documents are shown. {count(value.hidden_turn_count, 'other turn is', 'other turns are')} left out.</p>
+                        <p>You can see the questions and answers that used this group's documents. {count(value.hidden_turn_count, 'other question is', 'other questions are')} hidden.</p>
                     ) : null}
-                    {value.truncated ? <p>This conversation is very long. Only its first part is shown.</p> : null}
+                    {value.truncated ? <p>This conversation is very long, so only the first part is shown.</p> : null}
                 </div>
             ) : null}
             {value.messages.length ? (

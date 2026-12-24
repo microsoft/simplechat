@@ -213,7 +213,7 @@ Package files are not encrypted by the application, so they can be read and chec
 3. Turn on **Archiving of group workspaces**.
 4. In the new interface, open the group's **Settings**, or the group's **Archive** tab in Control Center, and choose **Ask to archive this group**. Give a reason and, if there is one, a case number.
 5. A different person opens the request on the **Approvals** page and approves it.
-6. Follow the steps in the same panel. If the package has gaps, someone other than the requester chooses **Read and accept the gaps**, ticks each reason and chooses **Accept and archive**.
+6. Follow the steps in the same panel. If the package has gaps, someone other than the requester chooses **Review missing items**, checks off each reason and chooses **Accept and archive**.
 
 To check a package without SimpleChat, download its folder and run `sha256sum -c manifest.sha256`. Then compare the files with the hashes in `manifest.json`.
 

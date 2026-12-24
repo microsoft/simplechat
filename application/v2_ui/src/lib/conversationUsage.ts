@@ -145,12 +145,12 @@ export function conversationReadingEnabled(features: Features): boolean {
         && features?.enable_workspace_conversation_access_requests === true;
 }
 
-const WHAT_IS_LISTED = 'its title, who took part, when, and which documents it used, but not what was said';
+const WHAT_IS_LISTED = 'its title, who took part, when it happened and which documents it used, but not the messages';
 
 /** What people are told when a group's conversations can be read with approval. */
 function readingNotice(features: Features): string {
     return conversationReadingEnabled(features)
-        ? " A group's owner or admin can read the conversation itself only if a different person approves, and for a limited time."
+        ? " A group's owner or admin can read the messages for a limited time if someone else approves."
         : '';
 }
 
@@ -165,7 +165,7 @@ export function workspaceConversationNotice(
     }
     if (!conversationListVisible(features, scopeType)) return null;
     return `When a conversation uses this workspace's documents, the workspace's owner and admins can see ${WHAT_IS_LISTED}. `
-        + `Administrators can too.${scopeType === 'group' ? readingNotice(features) : ''}`;
+        + `Administrators can see this too.${scopeType === 'group' ? readingNotice(features) : ''}`;
 }
 
 /** The notice in chat, naming only the people who can list what is in scope for this message. */
@@ -185,6 +185,6 @@ export function chatConversationNotice(
     if (conversationListVisible(features, 'personal')) audience.push('anyone who shared a document with you');
     if (!audience.length) return null;
     return `If this conversation uses their documents, ${audience.join(' and ')} can see ${WHAT_IS_LISTED}. `
-        + `Administrators can too.${scope.group ? readingNotice(features) : ''}`
+        + `Administrators can see this too.${scope.group ? readingNotice(features) : ''}`
         + (scope.caseTeamReads ? ' The Owner and Admins of a legal workspace named above can also read it.' : '');
 }
