@@ -13,14 +13,14 @@ def source_catalog(user_id, settings, conversation_id=None):
     # These owners initialize application clients. Delay imports until a request/worker,
     # rather than making the bootstrap-free selection contract initialize config.
     from config import cosmos_conversations_container
-    from functions_group import get_user_groups
+    from functions_group import get_user_groups, groups_with_accepted_agreement
     from functions_public_workspaces import get_all_public_workspaces, resolve_public_chat_workspace_ids
 
     catalog = [{"kind": "personal", "id": None, "name": "My workspace"}] if settings.get("enable_user_workspace", True) else []
     if settings.get("enable_group_workspaces", False):
         catalog.extend(
             {"kind": "group", "id": group["id"], "name": group.get("name") or "Group"}
-            for group in get_user_groups(user_id)
+            for group in groups_with_accepted_agreement(get_user_groups(user_id), user_id, "chat")
         )
     if settings.get("enable_public_workspaces", False):
         allowed = set(resolve_public_chat_workspace_ids(user_id, "all", settings=settings))

@@ -363,9 +363,13 @@ def environment(monkeypatch):
         scoped.setitem(sys.modules, "functions_group", module_stub(
             "functions_group",
             assert_group_role=Mock(side_effect=AssertionError("Group scope is not exercised in public file source tests.")),
+            require_group_run_agreement=Mock(side_effect=AssertionError("Group scope is not exercised in public file source tests.")),
         ))
 
         # --- functions_file_sync leaf-dependency seams -------------------
+        scoped.setitem(sys.modules, "functions_workspace_agreement_notice", module_stub(
+            "functions_workspace_agreement_notice", notify_agreement_needed=Mock(),
+        ))
         # The real tag validator, so fixed tags are deduplicated and checked as the server does them.
         documents_namespace = {"re": __import__("re")}
         # normalize_tag lives below functions_documents (import layering part C).

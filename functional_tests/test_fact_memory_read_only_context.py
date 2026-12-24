@@ -190,6 +190,7 @@ class MemoryContextTests(unittest.TestCase):
         payload = self.payload(scope_type='group', scope_id='selected-group')
         self.membership.assert_called_with(
             'self', 'selected-group', allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+            agreement='chat',
         )
         self.assertEqual([fact['id'] for fact in payload['recall_payload']['matched_facts']], ['memory-1'])
         self.assertTrue(all(call.kwargs['scope_id'] == 'selected-group' for call in self.store.list_facts.call_args_list))

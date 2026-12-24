@@ -150,6 +150,7 @@ from admin_settings_secret_utils import (
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
+from functions_case_details_policy import CASE_TYPE_MAX_LENGTH, normalize_custom_fields
 from functions_color_schemes import ColorSchemeError, normalize_color_scheme
 from functions_ai_notice import (
     AI_NOTICE_MAX_MESSAGE_LENGTH,
@@ -4311,6 +4312,18 @@ ADMIN_SETTINGS_FIELDS = {
             "default": False,
             "depends_on": {"key": "enable_group_workspaces", "equals": True},
         },
+        {
+            "key": "enable_group_workspace_agreements",
+            "type": "switch",
+            "label": "Workspace agreements",
+            "help": (
+                "A group's Owner can write an agreement that members accept before they use the "
+                "group. Changing the text asks everyone again. Turning this off stops asking and "
+                "keeps the texts and acceptances. Legal workspaces always have an agreement."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_group_workspaces", "equals": True},
+        },
     ],
     "public-workspaces-section": [
         {
@@ -7705,17 +7718,87 @@ ADMIN_SETTINGS_FIELDS = {
             "notice_level": "info",
         },
         {
+            "key": "enable_legal_workspaces",
+            "type": "switch",
+            "role": "capability",
+            "label": "Legal workspaces",
+            "help": (
+                "People can create a group workspace for an investigation or a case. It is on legal "
+                "hold from the start. Turning this off stops new ones; existing ones stay legal and "
+                "on hold."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_hold", "equals": True},
+        },
+        {
+            "key": "require_member_of_create_legal_workspace",
+            "type": "switch",
+            "label": "Require CreateLegalWorkspaces App Role",
+            "help": (
+                "Narrows creating legal workspaces to users holding the CreateLegalWorkspaces app "
+                "role. Assign the role in the Enterprise App before switching this on, or nobody "
+                "will be able to create one. Left off, anyone who can create a group can create a "
+                "legal workspace."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            "key": "case_types",
+            "type": "string_list",
+            "label": "Case types",
+            "help": (
+                "The types a case can be given in its case details. Removing one doesn't change the "
+                "cases that already have it."
+            ),
+            "default": [],
+            "placeholder": "Civil",
+            "max_item_length": CASE_TYPE_MAX_LENGTH,
+            "max_entries": 100,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            # Writes case_custom_fields into the draft. Validated on save by
+            # _COMPONENT_VALUE_VALIDATORS, which also gives a new field its key.
+            "key": "case_custom_fields",
+            "type": "component",
+            "component": "case-custom-fields",
+            "label": "Extra case fields",
+            "help": (
+                "Fields every legal workspace gets in its case details, after the built-in ones. "
+                "Renaming a field keeps its values. Removing one hides its values and doesn't delete them."
+            ),
+            "default": [],
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
+            "key": "enable_legal_case_records",
+            "type": "switch",
+            "role": "capability",
+            "label": "Keep case conversations with the legal workspace",
+            "help": (
+                "A legal workspace keeps its own copy of the conversations that use its documents. "
+                "Nobody can read or delete more than before."
+            ),
+            "default": False,
+            "depends_on": {"key": "enable_legal_workspaces", "equals": True},
+        },
+        {
             "key": "enable_workspace_archive",
             "type": "switch",
             "role": "capability",
-            "label": "Archive packages of group workspaces",
+            "label": "Archiving of group workspaces",
             "help": (
-                "A Control Center administrator can copy a group's documents, prompts, agent memory, "
-                "follow-ups and the conversations that used its documents into one package, with a "
-                "hash of every file. Packages are kept in the backup storage account set in Data Management."
+                "A group's Owner or Admin, or a Control Center administrator, can ask to archive the "
+                "group. After a different person approves, the group becomes read-only and its "
+                "documents, prompts, agent memory, follow-ups and the conversations that used its "
+                "documents are copied into one package, with a hash of every file. Packages are kept in the backup "
+                "storage account set in Data Management."
             ),
             "default": False,
             "depends_on": {"key": "enable_workspace_conversation_usage_index", "equals": True},
+            "notice": "This and conversation recording can't be turned off while a group is being archived.",
+            "notice_level": "info",
         },
         {
             "key": "enable_workspace_conversation_access_requests",
@@ -7740,6 +7823,36 @@ ADMIN_SETTINGS_FIELDS = {
             "default": 30,
             "min": 1,
             "max": 365,
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_second_approver",
+            "type": "select",
+            "label": "Who can approve",
+            "help": (
+                "Always someone other than the person who asked, and never someone whose own "
+                "conversation is in the request. If nobody in the group can approve, a platform "
+                "administrator can."
+            ),
+            "default": "either",
+            "options": [
+                {"value": "either", "label": "Another group Owner or Admin, or a platform administrator"},
+                {"value": "group", "label": "Another group Owner or Admin"},
+                {"value": "platform", "label": "A platform administrator"},
+            ],
+            "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
+        },
+        {
+            "key": "conversation_access_notify_owner",
+            "type": "select",
+            "label": "Tell people their conversation can be read",
+            "help": "A notification to everyone in the conversation when access is approved. It does not name the reader.",
+            "default": "approver_decides",
+            "options": [
+                {"value": "approver_decides", "label": "The approver decides each time"},
+                {"value": "always", "label": "Always"},
+                {"value": "never", "label": "Never"},
+            ],
             "depends_on": {"key": "enable_workspace_conversation_access_requests", "equals": True},
         },
         {
@@ -9841,6 +9954,16 @@ V2_ONLY_FIELDS = {
         "Added with the version list in the documents list, which the server-rendered pages do not have."
     ),
     "enable_legal_hold": "Added with legal hold, which the server-rendered pages do not have.",
+    "enable_legal_workspaces": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "enable_group_workspace_agreements": (
+        "Added with workspace agreements, which the server-rendered pages do not have."
+    ),
+    "case_types": "Added with case details, which the server-rendered pages do not have.",
+    "case_custom_fields": "Added with case details, which the server-rendered pages do not have.",
+    "enable_legal_case_records": "Added with legal workspaces, which the server-rendered pages do not have.",
+    "require_member_of_create_legal_workspace": (
+        "Added with legal workspaces, which the server-rendered pages do not have."
+    ),
     "enable_workspace_conversation_access_requests": (
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
@@ -9848,6 +9971,12 @@ V2_ONLY_FIELDS = {
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "conversation_access_content_scope": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_second_approver": (
+        "Added with approved access to conversations, which the server-rendered pages do not have."
+    ),
+    "conversation_access_notify_owner": (
         "Added with approved access to conversations, which the server-rendered pages do not have."
     ),
     "enable_workspace_conversation_usage_index": (
@@ -10941,6 +11070,7 @@ def _validate_color_scheme(value):
 # lets it refuse a value with a message -- the delegated normalizers below return a
 # value only and have no way to say no.
 _COMPONENT_VALUE_VALIDATORS = {
+    "case_custom_fields": normalize_custom_fields,
     "retention_policy_execution_hour": _validate_retention_execution_hour,
     "document_classification_categories": _normalize_document_classification_categories,
     "v2_color_scheme": _validate_color_scheme,

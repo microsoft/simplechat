@@ -97,8 +97,10 @@ from functions_activity_logging import log_document_upload
 from flask import current_app, g
 from swagger_wrapper import swagger_route, get_auth_security
 from functions_document_readiness import documents_ready_required
-from functions_legal_hold import LegalHoldRefusal
+from functions_legal_hold import GroupArchivedError, LegalHoldRefusal, assert_group_editable
 from functions_route_errors import log_route_exception
+from functions_workspace_agreement_policy import WorkspaceAgreementError
+from functions_workspace_archive_state import group_archive
 from public_errors import public_error_message
 
 
@@ -252,9 +254,13 @@ def _get_generated_artifact_actor_name(user_info, fallback_user_id):
     )
 
 
-def _require_active_group_document_context(user_id, allowed_roles, permission_message='Access denied'):
+def _require_active_group_document_context(
+    user_id, allowed_roles, permission_message='Access denied', agreement='open', *, for_change=False,
+):
     try:
-        active_group_id = require_active_group(user_id, allowed_roles=allowed_roles)
+        active_group_id = require_active_group(user_id, allowed_roles=allowed_roles, agreement=agreement)
+    except WorkspaceAgreementError as error:
+        return None, None, None, (jsonify(error.payload()), error.status_code)
     except ValueError:
         return None, None, None, (jsonify({'error': 'No active group selected'}), 400)
     except LookupError:
@@ -265,6 +271,9 @@ def _require_active_group_document_context(user_id, allowed_roles, permission_me
     group_doc = find_group_by_id(active_group_id)
     if not group_doc:
         return None, None, None, (jsonify({'error': 'Active group not found'}), 404)
+    if for_change and group_archive(group_doc):
+        refusal = GroupArchivedError()
+        return None, None, None, (jsonify({'error': str(refusal), 'code': refusal.code}), refusal.status_code)
 
     return active_group_id, group_doc, get_user_role_in_group(group_doc, user_id), None
 
@@ -294,6 +303,9 @@ def _save_group_tag_definitions(group_id, user_id, change):
     def apply_change(fresh):
         if get_user_role_in_group(fresh, user_id) not in GROUP_TAG_MANAGER_ROLES:
             raise _GroupTagAnswer(({'error': GROUP_TAG_PERMISSION_MESSAGE}, 403))
+        if group_archive(fresh):
+            refusal = GroupArchivedError()
+            raise _GroupTagAnswer(({'error': str(refusal), 'code': refusal.code}, refusal.status_code))
         definitions = fresh.get('tag_definitions') or {}
         if not change(definitions):
             raise _GroupTagAnswer()
@@ -1394,7 +1406,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_DOWNLOAD_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return None, None, (jsonify(error.payload()), error.status_code)
         except ValueError:
             return None, None, (jsonify({'error': 'No active group selected'}), 400)
         except LookupError:
@@ -1514,6 +1529,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='You do not have permission to update documents in this group',
+            for_change=True,
         )
         if error_response:
             return error_response
@@ -1722,6 +1738,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='You do not have permission to extract metadata for this group document',
+            for_change=True,
         )
         if error_response:
             return error_response
@@ -1835,7 +1852,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -1927,6 +1947,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='Insufficient permissions',
+            for_change=True,
         )
         if error_response:
             return error_response
@@ -1959,7 +1980,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2024,7 +2048,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2095,6 +2122,8 @@ def register_route_backend_group_documents(bp):
             ScreeningConflictError,
         ) as exc:
             return _group_share_search_acl_error_response(exc)
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_event(
                 '[DOCUMENT_SHARING] Failed to approve a shared group document',
@@ -2118,6 +2147,7 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager"),
+                agreement='upload',
             )
             group_doc = find_group_by_id(group_id=active_group_id)
             if not group_doc:
@@ -2245,6 +2275,7 @@ def register_route_backend_group_documents(bp):
                 active_group_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager"),
             )
+            assert_group_editable(active_group_id)
             group_doc = find_group_by_id(group_id=active_group_id)
             if not group_doc:
                 return jsonify({'error': 'Active group not found'}), 404
@@ -2336,6 +2367,7 @@ def register_route_backend_group_documents(bp):
                 active_group_id,
                 allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
             )
+            assert_group_editable(active_group_id)
 
             document_item = get_document_metadata(
                 document_id=document_id,
@@ -2403,7 +2435,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2500,6 +2535,8 @@ def register_route_backend_group_documents(bp):
             ScreeningConflictError,
         ) as exc:
             return _group_share_search_acl_error_response(exc)
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_event(
                 '[DOCUMENT_SHARING] Failed to share a group document',
@@ -2527,7 +2564,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2581,6 +2621,8 @@ def register_route_backend_group_documents(bp):
             ScreeningConflictError,
         ) as exc:
             return _group_share_search_acl_error_response(exc)
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_event(
                 '[DOCUMENT_SHARING] Failed to unshare a group document',
@@ -2607,7 +2649,10 @@ def register_route_backend_group_documents(bp):
             active_group_id = require_active_group(
                 user_id,
                 allowed_roles=GROUP_DOCUMENT_SHARE_MANAGER_ROLES,
+                agreement='open',
             )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         except ValueError:
             return jsonify({'error': 'No active group selected'}), 400
         except LookupError:
@@ -2670,6 +2715,8 @@ def register_route_backend_group_documents(bp):
             ScreeningConflictError,
         ) as exc:
             return _group_share_search_acl_error_response(exc)
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'code': error.code}), error.status_code
         except Exception as e:
             log_event(
                 '[DOCUMENT_SHARING] Failed to remove a group from a shared document',
@@ -2704,7 +2751,7 @@ def register_route_backend_group_documents(bp):
             group_ids = [gid.strip() for gid in group_ids_param.split(',') if gid.strip()]
         else:
             try:
-                group_ids = [require_active_group(user_id)]
+                group_ids = [require_active_group(user_id, agreement='open')]
             except (ValueError, LookupError, PermissionError):
                 group_ids = []
 
@@ -2767,6 +2814,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='You do not have permission to manage tags',
+            for_change=True,
         )
         if error_response:
             return error_response
@@ -2845,6 +2893,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='You do not have permission to manage tags',
+            for_change=True,
         )
         if error_response:
             return error_response
@@ -2965,6 +3014,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='You do not have permission to manage tags',
+            for_change=True,
         )
         if error_response:
             return error_response
@@ -3090,6 +3140,7 @@ def register_route_backend_group_documents(bp):
             user_id,
             allowed_roles=("Owner", "Admin", "DocumentManager"),
             permission_message='You do not have permission to manage tags',
+            for_change=True,
         )
         if error_response:
             return error_response

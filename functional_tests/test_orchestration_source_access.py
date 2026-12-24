@@ -120,6 +120,8 @@ def authority_runtime(monkeypatch, *, with_search=False):
             fixture.modules["functions_group"].get_user_groups = lambda user_id: [
                 {"id": group_id} for actor, group_id in fixture.memberships if actor == user_id
             ]
+            fixture.modules["functions_group"].groups_with_accepted_agreement = lambda groups, user_id, moment: groups
+            fixture.modules["functions_group"].require_group_agreement = lambda *args: None
             public = fixture.modules["functions_public_workspaces"]
             public.get_user_visible_public_workspace_ids_from_settings = lambda user_id: list(fixture.workspace_ids)
             public.get_user_visible_public_workspace_docs = lambda user_id: [{"id": key} for key in fixture.workspace_ids]

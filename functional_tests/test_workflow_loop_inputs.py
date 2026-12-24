@@ -236,7 +236,7 @@ class LoopInputTests(unittest.TestCase):
             ),
             "functions_appinsights": module("functions_appinsights", log_event=lambda *_args, **_kwargs: None),
             "functions_group": module(
-                "functions_group", assert_group_role=self.authorize_group,
+                "functions_group", assert_group_role=self.authorize_group, require_group_agreement=lambda *_args: None,
                 find_group_by_id=lambda identity: deepcopy(self.groups.get(identity)),
                 check_group_status_allows_operation=self.workspace_available,
             ),
@@ -311,7 +311,7 @@ class LoopInputTests(unittest.TestCase):
         spec.loader.exec_module(loaded)
         return loaded
 
-    def authorize_group(self, user_id, group_id, allowed_roles):
+    def authorize_group(self, user_id, group_id, allowed_roles, agreement=None):
         self.scope_checks.append((user_id, group_id, tuple(allowed_roles)))
         self.assertIn("Owner", allowed_roles)
         self.assertIn("Admin", allowed_roles)

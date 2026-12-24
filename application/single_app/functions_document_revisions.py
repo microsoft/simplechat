@@ -28,6 +28,7 @@ from functions_document_access_index import (
 )
 from functions_document_locations import ARCHIVED_REVISION_BLOB_PATH_MODE, _get_search_client
 from functions_embedding_compatibility import prepare_embedding_search_documents
+from functions_legal_hold import LegalHoldRefusal, assert_group_editable
 from functions_group_document_projection_fence import (
     GroupDocumentProjectionConflict,
     assert_group_document_source_writable,
@@ -338,6 +339,26 @@ def set_document_chunk_visibility(document_item, active=True):
     return len(documents_to_update)
 
 
+def _family_can_be_repaired(family_documents, current_document, revision_family_id):
+    """Whether a family that needs a repair may have it. An archived group's records stay as they are."""
+    needs_repair = any(
+        document_item.get("revision_family_id") != revision_family_id
+        or document_item.get("is_current_version") != (document_item.get("id") == current_document.get("id"))
+        or document_item.get("search_visibility_state") != (
+            "active" if document_item.get("id") == current_document.get("id") else "archived"
+        )
+        for document_item in family_documents
+    )
+    if not needs_repair:
+        return False
+    try:
+        assert_group_editable(current_document.get("group_id"))
+    except LegalHoldRefusal:
+        # Search goes on with the versions as they are, also when the group could not be read.
+        return False
+    return True
+
+
 def normalize_document_revision_families(user_id, group_id=None, public_workspace_id=None, document_items=None):
     documents = document_items if document_items is not None else _query_accessible_documents(
         user_id=user_id,
@@ -358,6 +379,8 @@ def normalize_document_revision_families(user_id, group_id=None, public_workspac
 
         current_document = _choose_current_document(family_documents)
         revision_family_id = current_document.get("revision_family_id") or current_document.get("id")
+        if not _family_can_be_repaired(family_documents, current_document, revision_family_id):
+            continue
 
         for document_item in family_documents:
             expected_current = document_item.get("id") == current_document.get("id")

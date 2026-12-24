@@ -236,7 +236,7 @@ def publication(monkeypatch):
 
     group_helpers = load_functions("functions_group.py", {"assert_group_role", "check_group_status_allows_operation"}, {
         "Iterable": Iterable, "find_group_by_id": group_doc,
-        "get_user_role_in_group": lambda doc, user: state["group_role"],
+        "get_user_role_in_group": lambda doc, user: state["group_role"], "require_workspace_agreement": lambda *args: None,
     })
 
     def assert_group_role(user, group, **kwargs):

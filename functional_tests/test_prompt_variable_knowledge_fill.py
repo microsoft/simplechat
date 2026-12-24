@@ -161,6 +161,7 @@ def load_service():
         "functions_group": _module(
             "functions_group", assert_group_role=Mock(return_value="User"),
             get_user_groups=Mock(return_value=[{"id": "group-1"}, {"id": "group-2"}]),
+            groups_with_accepted_agreement=lambda groups, user_id, moment: groups,
         ),
         "functions_model_endpoint_runtime": _module(
             "functions_model_endpoint_runtime",
@@ -415,7 +416,7 @@ class PromptKnowledgeFillTests(unittest.TestCase):
         self.assertEqual(search["active_public_workspace_id"], [])
         self.service.get_user_groups.assert_not_called()
         self.service.assert_group_role.assert_called_with(
-            USER_ID, "group-1", allowed_roles=self.service.GROUP_READ_ROLES,
+            USER_ID, "group-1", allowed_roles=self.service.GROUP_READ_ROLES, agreement="chat",
         )
 
     def test_unauthorized_personal_and_pending_or_disabled_shares_are_rejected(self):
@@ -464,7 +465,9 @@ class PromptKnowledgeFillTests(unittest.TestCase):
         self.service.hybrid_search.return_value = [search_result(group_id="owner-group")]
         result = self.fill(request_payload(doc_scope="group", active_group_ids=["group-1"]))
         self.assertEqual(result["values"][0]["sources"][0]["group_id"], "owner-group")
-        self.service.assert_group_role.assert_called_with(USER_ID, "group-1", allowed_roles=self.service.GROUP_READ_ROLES)
+        self.service.assert_group_role.assert_called_with(
+            USER_ID, "group-1", allowed_roles=self.service.GROUP_READ_ROLES, agreement="chat",
+        )
 
     def test_pending_share_cannot_hide_access_through_another_selected_group(self):
         path = APP_ROOT / "functions_search_service.py"

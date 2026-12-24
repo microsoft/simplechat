@@ -30,6 +30,7 @@ import { fileNameStem } from '../../lib/svgRaster';
 import { ChartCanvas, resolveChartBackground } from './ChartCanvas';
 import { ChartEditor } from './ChartEditor';
 import { MarkdownOverlay } from './MarkdownOverlay';
+import { useReadOnlyMessage } from './readOnlyMessage';
 import { VisualStyleMenu } from './VisualStyleMenu';
 
 /** A file name for the downloaded image, derived from the chart's own title. */
@@ -46,6 +47,7 @@ function ChartToolbar({
     edited,
     tableId,
     hasTable,
+    readOnly,
     children,
 }: {
     spec: ChartSpec;
@@ -57,6 +59,8 @@ function ChartToolbar({
     edited: boolean;
     tableId: string;
     hasTable: boolean;
+    /** Leaves only the data table: no editing, colours or download. */
+    readOnly: boolean;
     children?: React.ReactNode;
 }) {
     return (
@@ -82,6 +86,7 @@ function ChartToolbar({
                     />
                 </button>
             )}
+            {readOnly ? null : <>
             <button
                 type="button"
                 onClick={onEdit}
@@ -109,6 +114,7 @@ function ChartToolbar({
                 PNG
             </button>
             {children}
+            </>}
         </div>
     );
 }
@@ -137,6 +143,7 @@ export function InlineChart({
     const [tableOpen, setTableOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const [editing, setEditing] = useState(false);
+    const readOnly = useReadOnlyMessage();
     const tableId = useMemo(
         () => `chart-data-${Math.random().toString(36).slice(2, 9)}`,
         [],
@@ -245,6 +252,7 @@ export function InlineChart({
                     edited={revisions.isEdited}
                     tableId={tableId}
                     hasTable={showTable}
+                    readOnly={readOnly}
                 >
                     <VisualStyleMenu
                         style={style}

@@ -2,14 +2,16 @@
 # test_workspace_follow_ups.py
 """
 Functional test for a group's follow-ups.
-Version: 1.0.392
-Implemented in: 1.0.392
+Version: 1.0.456
+Implemented in: 1.0.456
 
 This test ensures that follow-ups are reachable only while the setting is on and only by members,
 that each role can do what it should and nothing more, that every change is saved together with a
 history entry holding the old and new values, that two people can't overwrite each other, that a
-read-only group refuses changes, that each change is in the activity log, that no route deletes
-one, that a legal hold keeps them, and that deleting a group removes only that group's.
+read-only group refuses changes, that a group being archived refuses them with its own answer, that
+a workspace agreement is asked for wherever a prompt's is, that each change is in the activity log,
+that no route deletes one, that a legal hold keeps them, and that deleting a group removes only that
+group's.
 It runs the real service, routes, group and legal hold modules with in-memory storage.
 """
 
@@ -20,6 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import CosmosBatchOperationError, CosmosResourceNotFoundError
 from flask import Flask
 
@@ -37,6 +40,7 @@ import functions_authentication as authentication  # noqa: E402
 import functions_follow_ups as follow_ups  # noqa: E402
 import functions_group  # noqa: E402
 import functions_legal_hold as legal_hold  # noqa: E402
+import functions_workspace_agreement as agreement  # noqa: E402
 
 GROUP = {
     "id": "gx", "name": "Vendor review", "status": "active",
@@ -52,7 +56,10 @@ GROUP = {
 
 
 class Rows:
-    """In-memory storage that applies the conditions this feature's queries use."""
+    """In-memory storage that applies the conditions this feature's queries use.
+
+    Point reads are the SDK's ``CosmosDict`` and query rows are plain, as the SDK returns them.
+    """
 
     def __init__(self):
         self.items, self.version, self.error, self.before_batch = {}, 0, None, None
@@ -67,7 +74,7 @@ class Rows:
             raise self.error
         if (partition_key, item) not in self.items:
             raise CosmosResourceNotFoundError(message="missing")
-        return copy.deepcopy(self.items[(partition_key, item)])
+        return CosmosDict(copy.deepcopy(self.items[(partition_key, item)]), response_headers={})
 
     def create_item(self, body):
         assert (body["group_id"], body["id"]) not in self.items
@@ -121,7 +128,7 @@ class Rows:
 @pytest.fixture
 def world(monkeypatch):
     state = SimpleNamespace(
-        user="olga", rows=Rows(), activity=[], logs=[], held=set(),
+        user="olga", rows=Rows(), activity=[], logs=[], held=set(), accepted=set(),
         groups={"gx": copy.deepcopy(GROUP), "gy": {**copy.deepcopy(GROUP), "id": "gy"}},
         settings={"enable_group_workspaces": True, "enable_workspace_follow_ups": True, "enable_legal_hold": True},
     )
@@ -130,12 +137,19 @@ def world(monkeypatch):
         def read_item(self, item, partition_key):
             if item not in state.groups:
                 raise CosmosResourceNotFoundError(message="missing")
-            return copy.deepcopy(state.groups[item])
+            return CosmosDict(copy.deepcopy(state.groups[item]), response_headers={})
+
+    def record_activity(body):
+        state.activity.append(body)
+        return CosmosDict(copy.deepcopy(body), response_headers={})
 
     monkeypatch.setattr(config, "cosmos_group_follow_ups_container", state.rows, raising=False)
     monkeypatch.setattr(functions_group, "cosmos_groups_container", Groups())
+    monkeypatch.setattr(config, "cosmos_groups_container", Groups(), raising=False)
+    monkeypatch.setattr(agreement, "get_settings", lambda: state.settings)
+    monkeypatch.setattr(agreement, "has_accepted", lambda group_id, user_id, _agreement: user_id in state.accepted)
     monkeypatch.setattr(activity_logging, "cosmos_activity_logs_container",
-                        SimpleNamespace(create_item=lambda body: state.activity.append(body)))
+                        SimpleNamespace(create_item=record_activity))
     monkeypatch.setattr(follow_ups, "log_event", lambda *args, **kwargs: state.logs.append((args, kwargs)))
     monkeypatch.setattr(legal_hold, "get_settings", lambda: state.settings)
     monkeypatch.setattr(legal_hold, "list_held_group_ids", lambda: state.held)
@@ -345,7 +359,10 @@ def test_the_list_filters_counts_and_pages(world):
     assert listed("")[0][0] == "Insurance certificate, current"
 
 
-def test_a_long_history_says_there_is_more(world):
+def test_a_long_history_says_there_is_more(world, monkeypatch):
+    # Two notes added this quickly can get the same time from the system clock.
+    moments = (f"2026-12-23T10:00:{second:02d}+00:00" for second in range(60))
+    monkeypatch.setattr(follow_ups, "_now", lambda: next(moments))
     item = add(world)
     for number in range(4):
         call(world, "POST", f"/{item['id']}/notes", text=f"Note {number}")
@@ -403,6 +420,60 @@ def test_a_storage_error_is_logged_and_not_shown(world):
     status, payload = call(world, "GET", f"/{item['id']}")
     assert status == 500 and "secret" not in str(payload)
     assert world.logs and world.logs[-1][1]["extra"]["error_type"] == "ConnectionError"
+
+
+def every_change(world, item):
+    """The answers to adding one, editing it, writing a note, closing it and opening it again."""
+    return [
+        call(world, "POST", title="New"), change(world, item, detail="Changed"),
+        call(world, "POST", f"/{item['id']}/notes", text="Changed"),
+        change(world, item, "/close", reason="resolved"), change(world, item, "/reopen"),
+    ]
+
+
+@pytest.mark.parametrize("state", ["archiving", "gaps", "archived"])
+@pytest.mark.parametrize("status", ["locked", "active"])
+def test_an_archived_group_refuses_every_change_and_is_still_read(world, state, status):
+    item = add(world)
+    world.settings.update(enable_workspace_archive=True, enable_workspace_conversation_usage_index=True)
+    # Someone may have changed the status since. The archive alone has to be enough.
+    world.groups["gx"].update(status=status, lifecycle={"archive": {"state": state, "archive_id": "a"}})
+    before = copy.deepcopy(world.rows.items)
+    for code, answer in every_change(world, item):
+        assert (code, answer["error_code"]) == (409, "group_archived"), answer
+        assert "archived" in answer["error"]
+    assert world.rows.items == before and len(world.activity) == 1
+    assert call(world, "GET", f"/{item['id']}")[1]["follow_up"]["title"] == item["title"]
+    assert call(world, "GET")[1]["total"] == 1
+
+
+def test_a_group_on_hold_is_edited_as_its_prompts_are_and_keeps_the_earlier_values(world):
+    item = add(world)
+    world.held = {"gx"}
+    status, answer = change(world, item, title="Signed copy of amendment 4")
+    assert status == 200
+    assert answer["history"][0]["changes"] == [
+        {"field": "title", "before": item["title"], "after": "Signed copy of amendment 4"}]
+
+
+@pytest.mark.parametrize("asks", ["legal", ["open"], ["upload", "chat"]])
+def test_the_agreement_is_asked_for_where_a_prompt_asks(world, asks):
+    item = add(world)
+    if asks == "legal":
+        world.groups["gx"].update(workspace_type="legal")
+    else:
+        world.settings["enable_group_workspace_agreements"] = True
+        world.groups["gx"]["workspace_agreement"] = {"enabled": True, "ask_on": asks, "version": 1, "text": "Terms."}
+    reads = lambda: [call(world, "GET"), call(world, "GET", f"/{item['id']}"), call(world, "GET", "/options")]
+    before = copy.deepcopy(world.rows.items)
+    if asks != ["upload", "chat"]:
+        for code, answer in [*reads(), *every_change(world, item)]:
+            assert (code, answer["error_code"]) == (403, "workspace_agreement_required"), answer
+            assert item["title"] not in str(answer)
+        assert world.rows.items == before
+        world.accepted.add("olga")
+    assert {code for code, _ in reads()} == {200}
+    assert change(world, item, detail="Changed")[0] == 200
 
 
 def test_no_route_deletes_a_follow_up(world):

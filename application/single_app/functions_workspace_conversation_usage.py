@@ -86,12 +86,17 @@ class UsageCollector:
         self.source = source
         self.run_id = _text(run_id)
         self.workflow_id = _text(workflow_id)
+        # The groups whose items were written, once they are.
+        self.group_ids = []
+        # When the first document was used, which is inside the turn. The items are written after it.
+        self.first_used_at = ''
         self._documents = {}
         self._lock = threading.Lock()
 
     def add(self, entry):
         key = (entry['owner_scope_type'], entry['owner_scope_id'], entry['document_id'])
         with self._lock:
+            self.first_used_at = self.first_used_at or _utc_now_iso()
             known = self._documents.get(key)
             if known is None:
                 self._documents[key] = entry
@@ -113,11 +118,13 @@ class UsageCollector:
 
 
 @contextmanager
-def workspace_usage_scope(user_id, conversation_id='', *, source, run_id='', workflow_id=''):
+def workspace_usage_scope(user_id, conversation_id='', *, source, run_id='', workflow_id='', after=None):
     """Collect document use for one run and write it when the run ends.
 
     A run started by another run (a workflow started from an orchestrated chat) writes its own
     use and also passes it to the outer one, because both conversations used the documents.
+
+    ``after`` is called with the collector once the use is written, and must not raise.
     """
     outer = _USAGE_COLLECTOR.get()
     if outer is not None and _text(conversation_id) and outer.conversation_id == _text(conversation_id):
@@ -136,6 +143,8 @@ def workspace_usage_scope(user_id, conversation_id='', *, source, run_id='', wor
         # A run that joined its caller's conversation is part of the caller's turn.
         if outer is None or outer.conversation_id != collector.conversation_id:
             flush_workspace_usage(collector)
+            if after is not None:
+                after(collector)
 
 
 def set_workspace_usage_conversation(conversation_id):
@@ -270,6 +279,7 @@ def register_workspace_usage_recording(app):
         # Read now rather than when the search ran: a new conversation's id is settled later.
         collector.conversation_id = _text(getattr(g, 'conversation_id', None))
         flush_workspace_usage(collector)
+        g.workspace_usage_groups = collector.group_ids
 
 
 def _resolve_shared_group(document_id, candidates):
@@ -381,6 +391,8 @@ def _write_collected_usage(collector, documents):
         try:
             _upsert_usage_item(scope, rows, others, identity, collector)
             written += 1
+            if scope[0] == 'group':
+                collector.group_ids.append(scope[1])
         except Exception as error:
             _log_usage_failure(
                 'write', error, scope_type=scope[0], scope_id=scope[1],
@@ -390,7 +402,7 @@ def _write_collected_usage(collector, documents):
 
 
 def merge_usage_item(existing, scope, rows, others, identity, *, actor_user_id, source, now,
-                     run_id='', workflow_id=''):
+                     run_id='', workflow_id='', first_used_at=''):
     """Return the item after one more turn that used ``rows``."""
     scope_type, scope_id = scope
     item = dict(existing or {})
@@ -406,7 +418,7 @@ def merge_usage_item(existing, scope, rows, others, identity, *, actor_user_id, 
             'conversation_kind': identity['conversation_kind'],
             'conversation_state': USAGE_STATE_ACTIVE,
             'user_id': identity['user_id'],
-            'first_used_at': now,
+            'first_used_at': first_used_at or now,
             'turn_count': 0,
             'document_count': 0,
             'documents': [],
@@ -473,7 +485,7 @@ def _upsert_usage_item(scope, rows, others, identity, collector):
         item = merge_usage_item(
             existing, scope, rows, others, identity,
             actor_user_id=collector.user_id, source=collector.source, now=_utc_now_iso(),
-            run_id=collector.run_id, workflow_id=collector.workflow_id,
+            run_id=collector.run_id, workflow_id=collector.workflow_id, first_used_at=collector.first_used_at,
         )
         try:
             if existing is None:

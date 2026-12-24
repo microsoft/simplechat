@@ -29,6 +29,9 @@ from functions_notifications import (
     delete_notifications_by_metadata,
 )
 from functions_group import find_group_by_id, get_user_role_in_group
+from functions_conversation_access_review import (
+    access_request_assignment, can_decide_access_request, can_see_access_request, owners_will_be_told,
+)
 from functions_settings import get_settings
 from functions_debug import debug_print
 from functions_m365_approvals import (
@@ -50,14 +53,17 @@ from functions_safety_remediation import (
 # here that is missing, or when a name here has no user. Modules import what this
 # module imports (logging, os, log_event, config names) themselves.
 __all__ = [
+    "TYPE_ARCHIVE_WORKSPACE",
     "TYPE_BLOCK_USER",
     "TYPE_DELETE_DOCUMENTS",
     "TYPE_DELETE_GROUP",
+    "TYPE_DELETE_HELD_ITEM",
     "TYPE_DELETE_USER_DOCUMENTS",
     "TYPE_RELEASE_LEGAL_HOLD",
     "TYPE_SUSPEND_USER",
     "TYPE_TAKE_OWNERSHIP",
     "TYPE_TRANSFER_OWNERSHIP",
+    "TYPE_VIEW_WORKSPACE_CONVERSATIONS",
     "TYPE_WARN_USER",
     "ApprovalDecisionConflict",
     "approve_request",
@@ -88,11 +94,17 @@ TYPE_SUSPEND_USER = "suspend_user"
 TYPE_BLOCK_USER = "block_user"
 TYPE_CONTENT_SCREENING_REVIEW = "content_screening_review"
 TYPE_RELEASE_LEGAL_HOLD = "release_legal_hold"
+TYPE_ARCHIVE_WORKSPACE = "archive_workspace"
+TYPE_VIEW_WORKSPACE_CONVERSATIONS = "view_workspace_conversations"
+TYPE_DELETE_HELD_ITEM = "delete_held_item"
 
 # The group's current Owner and Admins decide these, with a platform admin as fallback. Who that is
 # is read from the group when someone looks or decides, not from the request. A decision is saved
 # only if nobody decided first, and the request is kept after it expires.
-GROUP_ADMIN_APPROVAL_TYPES = frozenset({TYPE_RELEASE_LEGAL_HOLD})
+# For a request to read conversations, functions_conversation_access_review narrows who that is.
+GROUP_ADMIN_APPROVAL_TYPES = frozenset({
+    TYPE_RELEASE_LEGAL_HOLD, TYPE_ARCHIVE_WORKSPACE, TYPE_DELETE_HELD_ITEM, TYPE_VIEW_WORKSPACE_CONVERSATIONS,
+})
 GROUP_ADMIN_APPROVER_ROLES = ('Owner', 'Admin')
 
 USER_TARGETED_APPROVAL_TYPES = {
@@ -142,8 +154,11 @@ def _save_decision(approval: Dict[str, Any]) -> Dict[str, Any]:
         raise ApprovalDecisionConflict('Someone else already decided this request. Refresh to see it.') from error
 
 
-def find_pending_group_request(group_id: str, request_type: str) -> Optional[Dict[str, Any]]:
-    """The group's newest pending request of this type that has not expired, or None."""
+def list_pending_group_requests(group_id: str, request_type: str, **metadata: Any) -> List[Dict[str, Any]]:
+    """The group's pending requests of this type that have not expired, newest first.
+
+    Named values must match the request's metadata.
+    """
     pending = [
         approval for approval in cosmos_approvals_container.query_items(
             query='SELECT * FROM c WHERE c.request_type = @request_type AND c.status = @status',
@@ -152,8 +167,37 @@ def find_pending_group_request(group_id: str, request_type: str) -> Optional[Dic
             ],
             partition_key=group_id,
         ) if not _has_expired(approval)
+        and all((approval.get('metadata') or {}).get(name) == value for name, value in metadata.items())
     ]
-    return max(pending, key=_get_approval_sort_value, default=None)
+    return sorted(pending, key=_get_approval_sort_value, reverse=True)
+
+
+def find_pending_group_request(group_id: str, request_type: str, **metadata: Any) -> Optional[Dict[str, Any]]:
+    """The group's newest pending request of this type that has not expired, or None."""
+    return next(iter(list_pending_group_requests(group_id, request_type, **metadata)), None)
+
+
+def list_group_requests(group_id: str, request_types: List[str], limit: int) -> List[Dict[str, Any]]:
+    """The group's newest requests of these types, whatever was decided about them.
+
+    A request that ran out before anyone decided is returned as auto-denied, because the job that
+    records that may not have run yet.
+    """
+    requests = cosmos_approvals_container.query_items(
+        query=(
+            'SELECT TOP @limit * FROM c WHERE ARRAY_CONTAINS(@request_types, c.request_type) '
+            'ORDER BY c.created_at DESC'
+        ),
+        parameters=[
+            {'name': '@limit', 'value': limit}, {'name': '@request_types', 'value': list(request_types)},
+        ],
+        partition_key=group_id,
+    )
+    return [
+        {**approval, 'status': STATUS_AUTO_DENIED, 'approved_at': approval.get('expires_at')}
+        if approval.get('status') == STATUS_PENDING and _has_expired(approval) else dict(approval)
+        for approval in requests
+    ]
 
 
 def _has_expired(approval: Dict[str, Any]) -> bool:
@@ -639,6 +683,8 @@ def approve_request(
         approver_email: Email of approver
         approver_name: Display name of approver
         comment: Optional comment from approver
+        decision: What else was decided: the Microsoft 365 choice, or for a request to read
+            conversations whether to tell the people in them (notify_owner)
     
     Returns:
         Updated approval request document
@@ -674,6 +720,9 @@ def approve_request(
         if approval.get('requester_id') == approver_id:
             raise PermissionError("Requesters cannot approve their own approval requests.")
         
+        if _is_group_admin_approval(approval) and approval['request_type'] == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+            approval['notify_owner'] = owners_will_be_told(get_settings(), (decision or {}).get('notify_owner'))
+
         # Update approval status
         approval['status'] = STATUS_APPROVED
         approval['approved_by_id'] = approver_id
@@ -1162,6 +1211,8 @@ def _can_user_view(
     # Check if user is the group owner
     is_group_owner = approval.get('group_owner_id') == user_id
     if _is_group_admin_approval(approval):
+        if approval['request_type'] == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+            return can_see_access_request(approval, user_id, safe_user_roles)
         is_group_owner = _is_current_group_admin(approval['group_id'], user_id)
 
     # Check if user is the personal workspace owner (for user document deletion)
@@ -1233,6 +1284,8 @@ def _can_user_approve(
     # Check if user is the group owner (for group-based approvals)
     is_group_owner = approval.get('group_owner_id') == user_id
     if _is_group_admin_approval(approval):
+        if approval['request_type'] == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+            return can_decide_access_request(approval, user_id, safe_user_roles)
         is_group_owner = _is_current_group_admin(approval['group_id'], user_id)
     
     # Check if user is the personal workspace owner (for user document deletion)
@@ -1425,6 +1478,8 @@ def _create_approval_notifications(
                     'approval_id': approval['id']
                 })
                 debug_print(f"Added personal workspace owner {user_id} to notification assignment")
+        elif approval['request_type'] == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
+            assignment = access_request_assignment(approval, group, assignment['roles'])
         elif _is_group_admin_approval(approval):
             # The people who can decide it. The requester has their own notice.
             assignment['user_ids'] = sorted(
@@ -1627,5 +1682,8 @@ def _format_request_type(request_type: str) -> str:
         TYPE_BLOCK_USER: "Block User",
         TYPE_CONTENT_SCREENING_REVIEW: "Content Screening Review",
         TYPE_RELEASE_LEGAL_HOLD: "Release Legal Hold",
+        TYPE_ARCHIVE_WORKSPACE: "Archive Group",
+        TYPE_VIEW_WORKSPACE_CONVERSATIONS: "Read Group Conversations",
+        TYPE_DELETE_HELD_ITEM: "Delete an Item on Legal Hold",
     }
     return type_labels.get(request_type, request_type)

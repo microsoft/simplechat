@@ -4,7 +4,7 @@
 
 Follow-ups is a list in each group workspace of what the team is still waiting on or looking for. Each one has a title, detail, the person it is assigned to, a due date, tags and a history. A follow-up is open or closed, and nobody can delete one.
 
-**Version implemented: 1.0.392**
+**Version implemented: 1.0.456**
 
 **Dependencies:** group workspaces, Azure Cosmos DB, the new interface (V2).
 
@@ -21,6 +21,8 @@ Follow-ups is a list in each group workspace of what the team is still waiting o
 | Delete it | Nobody. Only deleting the group removes it |
 
 Changes need an active group. In a group that is locked or has uploads turned off, members can read the list and nothing else.
+
+In a group that asks for its [workspace agreement](WORKSPACE_AGREEMENTS.md) before opening it, a member accepts the agreement before reading or changing follow-ups, as for prompts. Without that the answer is a 403 with code `workspace_agreement_required`.
 
 The server sends the operations each member may use with every follow-up, and checks them again on each change.
 
@@ -74,7 +76,8 @@ Adding, editing, closing and reopening write `follow_up_created`, `follow_up_edi
 
 ### Legal hold, archives and group deletion
 
-- **Legal hold:** nothing deletes a single follow-up, and a group on hold can't be deleted, so a held group keeps all of them. The clean-up after a group is deleted checks for a hold as well.
+- **Legal hold:** nothing deletes a single follow-up, and a group on hold can't be deleted, so a held group keeps all of them. The two-person delete of one held item doesn't cover follow-ups: they can't be deleted with or without a hold. The clean-up after a group is deleted checks for a hold as well. Editing isn't blocked, as for prompts, and the history keeps the earlier values.
+- **Archived groups:** from the approval of an archive on, every change is refused with a 409 and code `group_archived`. Members can still read the list.
 - **Archive packages:** a package holds every follow-up and its history in `follow_ups/`, even while the setting is off. See [Workspace Archive Package](WORKSPACE_ARCHIVE_PACKAGE.md).
 - **Group deletion:** the group's follow-ups are deleted after the group. If some can't be, the reason is in the application log, and Control Center reports it to the administrator.
 

@@ -116,7 +116,7 @@ def load_approval_helpers(container=None):
         'TYPE_SUSPEND_USER': 'suspend_user',
         'TYPE_BLOCK_USER': 'block_user',
         'TYPE_CONTENT_SCREENING_REVIEW': 'content_screening_review',
-        'GROUP_ADMIN_APPROVAL_TYPES': frozenset({'release_legal_hold'}),
+        'GROUP_ADMIN_APPROVAL_TYPES': frozenset({'release_legal_hold', 'delete_held_item'}),
         'SAFETY_USER_APPROVAL_TYPES': {'warn_user', 'suspend_user', 'block_user'},
         'M365_APPROVAL_TYPES': m365_approvals.M365_APPROVAL_TYPES,
         'is_m365_approval': m365_approvals.is_m365_approval,

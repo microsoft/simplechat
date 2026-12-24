@@ -1,0 +1,20 @@
+// CaseRecordNotice.tsx
+// Says that a legal workspace keeps this conversation. It stays for as long as that is true, so it
+// has no way to be dismissed.
+
+import { Scale } from 'lucide-react';
+import { caseRecordNotice } from '../../lib/caseRecord';
+import type { WorkspaceRef } from '../../lib/types';
+
+export function CaseRecordNotice({ workspaces }: { workspaces: readonly WorkspaceRef[] }) {
+    const text = caseRecordNotice(workspaces);
+    return text ? (
+        <div role="note" aria-label="Case record"
+            className="mb-2 flex items-start gap-2 rounded-xl border border-edge bg-info-soft px-3 py-2">
+            <Scale size={15} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />
+            <p className="min-w-0 flex-1 break-words text-xs leading-relaxed text-text-2">
+                <span className="font-semibold text-text-1">Case record.</span> {text}
+            </p>
+        </div>
+    ) : null;
+}

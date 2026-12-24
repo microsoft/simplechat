@@ -9,6 +9,7 @@
 import { clsx } from 'clsx';
 import { Users } from 'lucide-react';
 import { groupDocumentOrigin, type DocumentReadScope } from '../../lib/documentReadAdapter';
+import { KeptMark, useKeptItems } from '../workspace/AskToDeleteHeldItem';
 import type { WorkspaceDocument } from '../../lib/types';
 import {
     documentDate,
@@ -56,6 +57,7 @@ export function DocumentTiles({
 }) {
     const selectedIds = new Set(selection.ids);
 
+    const kept = useKeptItems();
     return (
         <ul className="grid grid-cols-1 gap-2 p-1 sm:grid-cols-2 xl:grid-cols-3">
             {documents.map((document) => {
@@ -134,6 +136,7 @@ export function DocumentTiles({
                                             {groupDocumentOrigin(document, scope.id)}
                                         </p>
                                     ) : null}
+                                    {kept(document.group_id) ? <KeptMark /> : null}
                                     {onReview && canReview?.(document) ? (
                                         <button type="button" aria-label={`Review ${primary}`}
                                             onClick={(event) => { event.stopPropagation(); onReview(document); }}

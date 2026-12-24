@@ -93,7 +93,7 @@ with offline_app_imports() as environment, \
     calls = []
     authorizations = []
 
-    def authorize_group(actor, scope_id, *, allowed_roles):
+    def authorize_group(actor, scope_id, *, allowed_roles, agreement=None):
         authorizations.append((actor, scope_id, allowed_roles))
         return True
 

@@ -13,7 +13,8 @@ missing from the history. Nobody can delete a follow-up or a note: one added by 
 with that reason. Only deleting the whole group removes them, which a legal hold refuses.
 
 Every member reads the list, adds follow-ups and writes notes. ``functions_follow_ups_policy``
-decides the rest. ``_open_group`` is the only place membership and the group's status are checked.
+decides the rest. ``_open_group`` is the only place membership, the workspace agreement, the group's
+status and an archive are checked, and every function a person reaches goes through it.
 
 ``config`` is loaded inside functions, as in ``functions_legal_hold``.
 """
@@ -30,7 +31,7 @@ from functions_follow_ups_policy import (
     MANAGER_ROLES, MEMBER_ROLES, RECORD_FOLLOW_UP, RECORD_NOTE, STATUS_CLOSED, STATUS_OPEN, follow_up_operations,
 )
 from functions_group import assert_group_role, check_group_status_allows_operation, find_group_by_id
-from functions_legal_hold import assert_group_data_deletable
+from functions_legal_hold import assert_group_data_deletable, assert_group_editable
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
 
@@ -68,16 +69,21 @@ def _container():
 # ---------------------------------------------------------------------------
 
 def _open_group(user_id, group_id, *, write=False):
-    """Return the group and this member's role, or refuse."""
-    role = assert_group_role(user_id, group_id, allowed_roles=MEMBER_ROLES)
+    """Return the group and this member's role, or refuse.
+
+    A change shows the follow-up and its history too, so it asks for the agreement as reading does.
+    """
+    role = assert_group_role(user_id, group_id, allowed_roles=MEMBER_ROLES, agreement='open')
     group = find_group_by_id(group_id)
     if not group:
         raise PublicLookupError('Group not found.')
     allowed, reason = check_group_status_allows_operation(group, 'view')
     if not allowed:
         raise PublicPermissionError(reason)
-    if write and not _group_is_writable(group):
-        raise PublicPermissionError('This group is read-only right now, so follow-ups can\'t be changed.')
+    if write:
+        assert_group_editable(group_id)
+        if not _group_is_writable(group):
+            raise PublicPermissionError('This group is read-only right now, so follow-ups can\'t be changed.')
     return group, role
 
 

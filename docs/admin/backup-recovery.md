@@ -1,6 +1,6 @@
 ---
 layout: page
-title: "Backup & Recovery settings"
+title: "Backup and recovery settings"
 description: "Backup & Recovery contains backup readiness, scheduled backups, migration, restore, backup inventory, job history, and Cosmos JSON repair tools."
 section: "Administration"
 audience: admin
@@ -9,18 +9,9 @@ redirect_from:
   - /admin/data-management/
 ---
 
-
-# Backup & Recovery settings
-
-## What this group controls
-
-Backup & Recovery contains backup readiness, scheduled backups, migration, restore, backup inventory, job history, and Cosmos JSON repair tools.
-
 ## Why it matters
 
 These settings protect the data plane during maintenance and incidents. A backup configuration is useful only when storage, encryption, restore policy, and job visibility are tested before an emergency.
-
-{% include media.html id="slide-data-lifecycle" %}
 
 [Retention and archiving]({{ '/admin/data-lifecycle/' | relative_url }}) govern
 what the application keeps; backup, restore, and migration address recovery
@@ -29,8 +20,6 @@ replace a backup. Verify a completed backup and a reviewed restore before
 treating a recovery plan as tested.
 
 {% include media.html src="admin/backup-recovery-overview.png" alt="Screenshot placeholder for the Backup & Recovery group in Admin Settings." title="Backup & Recovery settings" capture="Capture the Backup & Recovery group in Admin Settings showing its tabs." %}
-
-{% include media.html type="video" title="Backup & Recovery settings walkthrough" poster="video-posters/admin-backup-recovery.png" capture="Recording planned. Walk through each tab in the Backup & Recovery group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -171,6 +160,8 @@ Choosing **All** for users, groups, or public workspaces asks the server for tha
 ### Backup Inventory & Restore {#data-management-backup-inventory-section}
 
 Backup Inventory lists backups with their type, contents, warnings, and encryption, filtered by status, run type, and creation date. Selecting a backup shows its manifest and storage details, and the Restore and Delete actions. **Run retention cleanup** applies the retention window on demand.
+
+While a group at the destination is being archived, a restore is refused, and so is a migration that includes that group. The review names the group. Finish or stop the archive in the group's **Settings** or on its **Archive** tab in Control Center, then run the review again.
 
 Restore writes into the destination configured in Migration and is available for completed backups that recorded a manifest. **Create only** never replaces destination data: the review blocks the restore when the destination Cosmos DB containers or AI Search indexes already hold data, and source files that already exist are skipped and reported as collisions. **Overwrite existing** can replace destination data and requires typing `RESTORE WITH OVERWRITE`. A restore is queued only after a passing review that is still current and an acknowledgement; the review authorization expires after 15 minutes.
 

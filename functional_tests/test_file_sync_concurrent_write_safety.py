@@ -64,6 +64,8 @@ CONSTANTS = {
     "ui_trigger_word": "Stored_In_KeyVault",
 }
 _MISSING = object()
+# Whose workspace agreement each run asked for: (group, person or None, moment).
+AGREEMENT_CHECKS = []
 
 
 class FakeContainer:
@@ -403,7 +405,11 @@ def file_sync_harness():
             "normalize_file_sync_allowed_group_ids": lambda value: [str(entry) for entry in (value or [])],
             "normalize_file_sync_allowed_public_workspace_ids": lambda value: [str(entry) for entry in (value or [])],
         },
-        "functions_group": {"assert_group_role": lambda user_id, group_id, allowed_roles=None: "Owner"},
+        "functions_legal_hold": {"assert_group_editable": lambda group_id: None},
+        "functions_group": {
+            "assert_group_role": lambda user_id, group_id, allowed_roles=None: "Owner",
+            "require_group_run_agreement": lambda group_id, user_id, moment: AGREEMENT_CHECKS.append((group_id, user_id, moment)),
+        },
         "functions_documents": {
             "allowed_file": lambda file_name: True,
             # Same (is_valid, error_message, normalized_tags) shape as the real validator;
@@ -466,6 +472,19 @@ def _parse_time(value):
 def test_version_includes_the_fix():
     """The fix ships in 0.261.138."""
     assert_app_version_at_least("0.261.138")
+
+
+def test_a_run_asks_for_the_agreement_of_the_person_behind_it():
+    """The person who set up the source, or nobody when it signs in with the group's own identity."""
+    for identity_id, person in (("", MANAGER_ID), ("identity-1", None)):
+        with file_sync_harness() as harness:
+            source = harness.seed_source(identity_id=identity_id)
+            AGREEMENT_CHECKS.clear()
+            # Listing the share isn't modelled here, so the run fails after the check.
+            harness.module._process_file_sync_source(
+                source, harness.module._create_run(source, None, "scheduled"), None, "scheduled",
+            )
+            assert AGREEMENT_CHECKS == [(GROUP_ID, person, "upload")]
 
 
 def test_run_records_its_status_without_rewriting_the_source():

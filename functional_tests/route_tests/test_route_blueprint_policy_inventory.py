@@ -69,6 +69,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_support_exports": ("login_required", "admin_required"),
     "backend_support_export_consents": ("login_required", "user_required"),
     "backend_conversation_access": ("login_required", "user_required"),
+    "backend_conversation_access_requests": ("login_required", "user_required"),
     "backend_conversation_export": ("login_required", "user_required"),
     "backend_conversation_handoffs": ("login_required", "user_required"),
     "backend_conversations": ("login_required", "user_required"),
@@ -126,7 +127,8 @@ REGISTERED_BLUEPRINT_POLICIES = {
     "backend_v2_admin": ("login_required", "admin_required"),
     "backend_v2_admin_agents_actions": ("login_required", "admin_required"),
     "backend_workflows": ("login_required", "user_required"),
-    # Each route needs the Control Center administrator role, pinned in SENSITIVE_ROUTE_POLICIES.
+    # Mixed: a group's routes are user_required, the Control Center ones need its admin role.
+    # Each is pinned in SENSITIVE_ROUTE_POLICIES.
     "backend_workspace_archive": ("login_required",),
     # Mixed: the workspace list is user_required, the Control Center list needs its admin role.
     # Both are pinned in SENSITIVE_ROUTE_POLICIES.
@@ -433,6 +435,15 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_conversation_access.py", "api_workspace_conversation_access_read"): (
         "login_required", "user_required",
     ),
+    ("route_backend_conversation_access_requests.py", "api_workspace_conversation_access_overview"): (
+        "login_required", "user_required",
+    ),
+    ("route_backend_conversation_access_requests.py", "api_workspace_conversation_access_request"): (
+        "login_required", "user_required",
+    ),
+    ("route_backend_conversation_access_requests.py", "api_workspace_conversation_access_end"): (
+        "login_required", "user_required",
+    ),
     ("route_backend_follow_ups.py", "api_group_follow_ups"): ("login_required", "user_required"),
     ("route_backend_follow_ups.py", "api_create_group_follow_up"): ("login_required", "user_required"),
     ("route_backend_follow_ups.py", "api_group_follow_up_options"): ("login_required", "user_required"),
@@ -442,24 +453,47 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_follow_ups.py", "api_close_group_follow_up"): ("login_required", "user_required"),
     ("route_backend_follow_ups.py", "api_reopen_group_follow_up"): ("login_required", "user_required"),
     ("route_backend_legal_hold.py", "api_group_legal_hold"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_group_legal_hold_history"): ("login_required", "user_required"),
     ("route_backend_legal_hold.py", "api_group_legal_hold_release_request"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_group_legal_hold_item_delete_request"): ("login_required", "user_required"),
+    ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold_item_delete_request"): (
+        "login_required", "control_center_required",
+    ),
+    ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold_history"): (
+        "login_required", "control_center_required",
+    ),
     ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold_release_request"): (
         "login_required", "control_center_required",
     ),
     ("route_backend_legal_hold.py", "api_v2_control_center_group_legal_hold"): (
         "login_required", "control_center_required",
     ),
-    # A package holds everything a group has: Control Center administrators only.
+    # Where a package is stored: Control Center administrators only.
     ("route_backend_workspace_archive.py", "api_v2_control_center_group_archive_packages"): (
         "login_required", "control_center_required",
     ),
     ("route_backend_workspace_archive.py", "api_v2_control_center_archive_package"): (
         "login_required", "control_center_required",
     ),
-    ("route_backend_workspace_archive.py", "api_v2_control_center_archive_package_retry"): (
+    # Asking for an archive and following it: the group's Owner and Admins, checked in the route.
+    ("route_backend_workspace_archive.py", "api_group_archive"): ("login_required", "user_required"),
+    ("route_backend_workspace_archive.py", "api_group_archive_request"): ("login_required", "user_required"),
+    ("route_backend_workspace_archive.py", "api_group_archive_retry"): ("login_required", "user_required"),
+    ("route_backend_workspace_archive.py", "api_group_archive_stop"): ("login_required", "user_required"),
+    ("route_backend_workspace_archive.py", "api_group_archive_accept_gaps"): ("login_required", "user_required"),
+    ("route_backend_workspace_archive.py", "api_v2_control_center_group_archive"): (
         "login_required", "control_center_required",
     ),
-    ("route_backend_workspace_archive.py", "api_v2_control_center_archive_package_cancel"): (
+    ("route_backend_workspace_archive.py", "api_v2_control_center_group_archive_request"): (
+        "login_required", "control_center_required",
+    ),
+    ("route_backend_workspace_archive.py", "api_v2_control_center_group_archive_retry"): (
+        "login_required", "control_center_required",
+    ),
+    ("route_backend_workspace_archive.py", "api_v2_control_center_group_archive_stop"): (
+        "login_required", "control_center_required",
+    ),
+    ("route_backend_workspace_archive.py", "api_v2_control_center_group_archive_accept_gaps"): (
         "login_required", "control_center_required",
     ),
     ("route_backend_workspace_conversation_usage.py", "api_workspace_conversation_usage_export"): (

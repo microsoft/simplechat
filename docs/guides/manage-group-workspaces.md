@@ -11,16 +11,9 @@ version: "0.261.428"
 
 Group workspaces are shared spaces for team documents and reusable AI assets. This guide helps you find or create a group, select it, and use the available workspace tabs.
 
-{% include media.html id="slide-group-workspaces" %}
-
 Choose membership and management roles before adding shared knowledge.
 Being able to use a group's documents is different from managing its
 members, files, agents, or workflows; the steps below retain those distinctions.
-
-{% include media.html type="video"
-                      title="Manage group workspaces walkthrough"
-                      poster="video-posters/guide-manage-group-workspaces.png"
-                      capture="Recording planned. Show manage group workspaces end to end and explain why this task helps a user." %}
 
 ## Why you would use this
 
@@ -89,6 +82,61 @@ link or the back button returns to the same list.
 
 The directory shows each group's name, description, member count and owner's
 name, and your role or request. It never shows the owner's email.
+
+#### Create a legal workspace
+
+From version **1.0.402**, **Create group** also asks for a **Workspace type** when
+your organization uses legal workspaces and lets you create them. Choose
+**Legal** for an investigation or a case.
+
+- The workspace is on legal hold from the start, and the hold can't be released.
+- Deleting a document, prompt or agent memory needs a second person. The workspace
+  itself, and the conversations that use its documents, can't be deleted for now.
+  Check what you upload.
+- Your organization can have the workspace keep its own copy of the
+  conversations that use it. Chat then shows a **Case record** line above the
+  message box.
+- The type can't be changed after the workspace is created.
+- A bar on every section tells members that the workspace is on hold. **What this
+  means** opens the full rules, and for the Owner and Admins a link to **Legal hold**. The directory shows a badge only to members.
+- Who can read a conversation is the same as in any other group.
+
+#### Keep the case details
+
+From version **1.0.439**, a legal workspace has a **Case** page under **Manage**. Every member can read it, and
+the Owner and Admins can edit it. It holds the case number and title, type, lead
+investigator, status, opened and closed dates, records schedule, disposition date,
+classification, reference numbers, related cases and any fields your administrators added.
+
+The page starts with a summary and the case's dates. Choose **Edit** on a card to change
+that card. A case with nothing in it yet opens every card so you can fill it in at once.
+
+- **Status** is open, cold or closed. Closing a case fills in today's date if you leave
+  **Closed** empty.
+- **Related cases** offers the legal workspaces you belong to. Other members see a related
+  case only if they belong to it too.
+- **Disposition date** reminds the Owner and Admins when it arrives. It doesn't delete anything.
+
+#### Accept a workspace agreement
+
+Some groups have an agreement that every member accepts first. A legal workspace always has
+one. Open the group, read the text, tick **I have read this agreement** and choose **Accept**. Until then its documents, prompts,
+follow-ups, conversations and workflows stay closed to you, and a chat that names the group tells you to
+open it. **Members**, **Settings** and, for the Owner and Admins, **Legal hold** stay available. A group can also ask only before you
+add documents or chat. Then its overview has **Read and accept the agreement**. If the Owner changes the text, everyone
+accepts again.
+
+A workflow or File Sync source runs as a person. If that person hasn't accepted, it doesn't
+run, and they get a notification with a link to the group.
+
+As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
+Markdown. In a group that isn't legal, also choose whether to ask before opening the group,
+uploading or chatting. **Check the changes** shows what changes and who has to accept before
+you save. A new text asks everyone again, you included, and members' scheduled workflows and
+File Sync stop until each person accepts.
+
+In a legal workspace, a note tells you when the standard text has changed. Your own text stays
+as it is unless you choose **Use it**.
 
 ### Browse group documents
 
@@ -176,6 +224,8 @@ receipt.
   Admins choose who it is assigned to.
 - Closing asks for a reason. A closed follow-up keeps its history and can be
   reopened. Nobody can delete one, so close a mistake as **Added by mistake**.
+
+When a group is archived, follow-ups can still be read but not added or changed.
 
 **Mine** lists the open ones assigned to you. The history shows every change
 with who made it, when, and the earlier values. If someone else changes a
@@ -406,6 +456,31 @@ administrator has turned the list on. It's for the group's owner and admins.
   **Activity**.
 
 Everyone who opens the group sees a notice that its conversations can be listed.
+
+### Read a conversation with approval
+
+When an administrator has turned on approved access, an owner or admin can ask to
+read conversations in the list. A different person has to approve.
+
+1. In **Conversations**, choose **Ask to read** on each conversation you need. It's
+   added to **Your request**, beside the list or, on a small screen, below it. Your
+   choices stay while you search or change pages. To ask for every conversation that
+   used the group's documents up to now, choose **ask for all of them** there.
+2. In **Your request**, enter a reason and, if you have one, a case number. Choose
+   how long you need, then choose the **Ask to read** button.
+3. The conversations show **Waiting for approval**. The request expires after three
+   days if nobody decides. To cancel it, choose **Open request** and deny it.
+4. Once it's approved, choose **Read** on a conversation. It opens in place of the
+   list, with your reason, who approved it and the time left in **Your access**.
+   Choose **Back to conversations** to return.
+
+You can read the conversation, but not change, export or join it. Masked text stays
+masked, and attached files and images are shown by name only. Every conversation you
+open is recorded, and the people in it may be told that it can be read.
+
+**Who can read** lists the access that has been given. Any owner or admin who sees it
+can choose **End access**. You can also end your own while you read. If a request or
+access covers one of your own conversations, it isn't shown to you.
 
 ## Use the classic workspace
 

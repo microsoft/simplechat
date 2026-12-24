@@ -444,7 +444,9 @@ locals {
     document_access_index              = { partition_key_path = "/scope_key", default_ttl = null }
     workspace_conversation_usage       = { partition_key_path = "/scope_key", default_ttl = null }
     group_follow_ups                   = { partition_key_path = "/group_id", default_ttl = null }
+    workspace_agreements               = { partition_key_path = "/group_id", default_ttl = null }
     conversation_access_grants         = { partition_key_path = "/scope_key", default_ttl = null }
+    case_conversation_records          = { partition_key_path = "/record_key", default_ttl = null }
     content_screening                  = { partition_key_path = "/partition_key", default_ttl = null }
     key_vault_secret_reminders         = { partition_key_path = "/scope_key", default_ttl = null }
     bitbucket_connections              = { partition_key_path = "/user_id", default_ttl = -1 }
@@ -1019,6 +1021,25 @@ resource "azurerm_cosmosdb_sql_container" "simplechat" {
               order = index.value.order
             }
           }
+        }
+      }
+    }
+  }
+
+  # The stored copies are never searched by their content. Mirrors config.py.
+  dynamic "indexing_policy" {
+    for_each = each.key == "case_conversation_records" ? [["/conversation/*", "/message/*", "/thought/*", "/\"_etag\"/?"]] : []
+    content {
+      indexing_mode = "Consistent"
+
+      included_path {
+        path = "/*"
+      }
+
+      dynamic "excluded_path" {
+        for_each = indexing_policy.value
+        content {
+          path = excluded_path.value
         }
       }
     }

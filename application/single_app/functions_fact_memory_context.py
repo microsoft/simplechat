@@ -137,6 +137,7 @@ def _authorize_read_only_memory_scope(scope_id, scope_type, authorized_user_id):
         assert_group_role(
             authorized_user_id, scope_id,
             allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+            agreement='chat',
         )
         return
     raise PermissionError('Memory scope is not authorized.')

@@ -1,0 +1,76 @@
+{%- comment -%}
+_map.html: the "how the pieces connect" diagram on a scenario page.
+
+Drawn in the same hand-made HTML and CSS as the system diagram
+(_includes/arch-diagram.html): cards in the site's tile style, joined by
+arrows. It reads left to right on a wide screen and top to bottom on a
+phone, so it never needs a sideways scroll.
+
+The page describes the diagram in its front matter:
+
+    map:
+      title: How the pieces connect
+      stages:
+        - title: An admin turns on
+          nodes:
+            - { icon: bi-toggles, title: "Group workspaces", text: "On by default", who: admin }
+        - title: You ask
+          nodes:
+            - { icon: bi-chat-dots, title: "Chat", text: "...", who: user, optional: true }
+
+`who` is admin or user and labels the card; leave it out for a step
+SimpleChat performs. `optional: true` draws a dashed
+card, as the system diagram does. Include it with:
+
+    {% include_relative _map.html %}
+{%- endcomment -%}
+{%- assign map = page.map -%}
+{%- if map and map.stages -%}
+<style>
+.scenario-map { margin: 22px 0 26px; padding: 20px 20px 16px; border-radius: var(--r-panel); background: var(--surface); border: 1px solid var(--edge-strong); }
+.scenario-map-title { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: var(--ink-2); }
+.scenario-map ol.scenario-map-stages { list-style: none; margin: 0; padding: 0; display: flex; align-items: stretch; gap: 34px; }
+.scenario-map li.scenario-map-stage { list-style: none; padding: 0;
+    position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.scenario-map-stage + .scenario-map-stage::before { content: ""; position: absolute; left: -29px; top: 50%; width: 22px; height: 0; border-top: 1.75px solid var(--accent); }
+.scenario-map-stage + .scenario-map-stage::after { content: ""; position: absolute; left: -12px; top: calc(50% - 5px); border: 5px solid transparent; border-left: 7px solid var(--accent); border-right: 0; }
+.scenario-map-stage-title { font-size: 12.5px; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
+.scenario-map-node { display: flex; gap: 10px; align-items: flex-start; padding: 10px 11px; border-radius: var(--r-tile); background: var(--surface-solid); border: 1px solid var(--edge-strong); box-shadow: var(--shadow-tile); }
+.scenario-map-node.is-opt { border: 1.5px dashed var(--edge-control); box-shadow: none; }
+.scenario-map-node > i { flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 15px; }
+.scenario-map-node.is-opt > i { background: var(--surface-sunken); color: var(--ink-2); }
+.scenario-map-node b { display: block; font-size: 14px; line-height: 1.25; font-weight: 600; color: var(--ink); }
+.scenario-map-node span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.35; color: var(--ink-2); }
+.scenario-map-node .scenario-map-who { display: inline-block; margin-top: 5px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--surface-sunken); color: var(--ink-2); }
+.scenario-map-node .scenario-map-who.is-admin { background: var(--accent-soft); color: var(--accent); }
+.scenario-map-legend { margin: 14px 0 0; font-size: 12px; color: var(--ink-3); }
+@media (max-width: 760px) {
+    .scenario-map { padding: 16px 14px 12px; }
+    .scenario-map ol.scenario-map-stages { flex-direction: column; gap: 30px; }
+    .scenario-map-stage + .scenario-map-stage::before { left: 24px; top: -25px; width: 0; height: 18px; border-top: 0; border-left: 1.75px solid var(--accent); }
+    .scenario-map-stage + .scenario-map-stage::after { left: 20px; top: -9px; border: 5px solid transparent; border-top: 7px solid var(--accent); border-bottom: 0; }
+}
+</style>
+<figure class="scenario-map" aria-labelledby="scenario-map-title">
+    <p class="scenario-map-title" id="scenario-map-title">{{ map.title | default: "How the pieces connect" }}</p>
+    <ol class="scenario-map-stages">
+    {%- for stage in map.stages -%}
+        <li class="scenario-map-stage">
+            <span class="scenario-map-stage-title">{{ stage.title }}</span>
+            {%- for node in stage.nodes -%}
+            <div class="scenario-map-node{% if node.optional %} is-opt{% endif %}">
+                <i class="bi {{ node.icon | default: 'bi-circle' }}" aria-hidden="true"></i>
+                <div>
+                    <b>{{ node.title }}</b>
+                    {%- if node.text -%}<span>{{ node.text }}</span>{%- endif -%}
+                    {%- if node.who == 'admin' -%}<span class="scenario-map-who is-admin">Admin</span>
+                    {%- elsif node.who == 'user' -%}<span class="scenario-map-who">You</span>{%- endif -%}
+                </div>
+            </div>
+            {%- endfor -%}
+        </li>
+    {%- endfor -%}
+    </ol>
+    <figcaption class="scenario-map-legend">Admin marks what an admin sets up and You marks what you do; unmarked cards are steps SimpleChat performs. A dashed card is optional.</figcaption>
+</figure>
+{%- endif -%}

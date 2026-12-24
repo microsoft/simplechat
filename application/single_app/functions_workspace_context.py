@@ -71,12 +71,16 @@ except ImportError:
     # navigation seam tied to the one server text it needs without importing the full
     # settings writer boundary in that harness.
     REFUSAL_MESSAGES = {GROUP_MANAGER_REQUIRED: "Only the group owner or an admin can do this."}
+from functions_legal_workspace_policy import is_legal_workspace, legal_since, workspace_type
 from functions_settings import (
     get_group_workflow_management_roles,
     is_group_workflows_enabled_for_group,
     is_group_workspace_file_download_enabled,
     is_public_workspace_file_download_enabled,
 )
+from functions_workspace_agreement import needs_acceptance
+from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreementUnavailable, current_agreement
+from functions_workspace_archive_state import archived_at
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
 from functions_workspace_conversation_usage import workspace_conversation_list_enabled
 from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
@@ -146,6 +150,21 @@ def _links_section(section, role, settings):
         enabled and manager,
         CHAT_LINKS_MANAGER_REASON if enabled else CHAT_LINKS_DISABLED_REASON,
     )
+
+
+def _agreement_state(group, user_id, settings):
+    """Whether the group has an agreement and the viewer still has to accept it before opening its content.
+
+    It only decides what the page shows. Each content route checks for itself.
+    """
+    agreement = current_agreement(group, settings)
+    if agreement is None:
+        return {"applies": False, "needed": False}
+    try:
+        needed = needs_acceptance(group, user_id, ASK_ON_OPEN, settings=settings)
+    except WorkspaceAgreementUnavailable:
+        needed = True
+    return {"applies": True, "needed": needed}
 
 
 def build_group_workspace_context(user_id, group_id, settings, *, user_info=None):
@@ -282,6 +301,13 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         **section(manage_manager, manage_manager, manage_reason, viewable=manage_viewable),
         "group": GROUP_MANAGE_SECTION_GROUP,
     }
+    # Case is reported only for a legal workspace. Every member may read it; who may edit comes from
+    # its own read.
+    if is_legal_workspace(group):
+        sections["case"] = {
+            **section(True, manage_manager, viewable=manage_viewable),
+            "group": GROUP_MANAGE_SECTION_GROUP,
+        }
     sections["activity"] = {
         **section(manage_decisions["view_activity"] is None, reason=manage_reason, viewable=manage_viewable),
         "group": GROUP_MANAGE_SECTION_GROUP,
@@ -328,9 +354,13 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
                 f"/api/groups/{quote(group_id, safe='')}/logo?v={logo['logoVersion']}"
                 if logo["hasLogo"] else None
             ),
+            "workspace_type": workspace_type(group),
+            "legal_since": legal_since(group),
         },
+        "agreement": _agreement_state(group, user_id, settings),
         "role": role,
         "status": status,
+        "archived_at": archived_at(group),
         "can_manage_workspace": role in ("Owner", "Admin"),
         "sections": sections,
         "native_delegation": {

@@ -19,7 +19,7 @@ export const GROUP_WORKSPACE_SECTION_IDS = [
  * from GROUP_WORKSPACE_SECTION_IDS, which the public workspace context shares, so a public
  * workspace is never expected to report them. M7C adds settings, activity and statistics.
  */
-export const GROUP_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics', 'conversations'] as const;
+export const GROUP_MANAGE_SECTION_IDS = ['members', 'case', 'settings', 'activity', 'statistics', 'conversations', 'legal-hold'] as const;
 
 /**
  * Content sections the server reports only while an administrator has turned them on. A group that
@@ -76,9 +76,16 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
         owner: { display_name: string; email: string };
         hero_color: string;
         logo_url: string | null;
+        /** `legal` for an investigation or a case; `legal_since` is when it became one. */
+        workspace_type?: 'standard' | 'legal';
+        legal_since?: string | null;
     };
+    /** Whether the group has an agreement, and whether the viewer has to accept it before its content opens. */
+    agreement?: { applies: boolean; needed: boolean };
     role: GroupWorkspaceRole;
     status: GroupWorkspaceStatus;
+    /** When the group was archived. Members see this date and nothing else about the archive. */
+    archived_at?: string | null;
     can_manage_workspace: boolean;
     /**
      * The content sections, plus the group-only `manage` sections (M7B `members`). A manage
@@ -324,7 +331,7 @@ export function workspaceScopeKey(viewerId: string, scope: WorkspaceRef): string
     return JSON.stringify([requireWorkspaceId(viewerId), scope.kind, requireWorkspaceId(scope.id)]);
 }
 
-function encodeWorkspaceId(id: string): string {
+export function encodeWorkspaceId(id: string): string {
     // Match the server's urllib.parse.quote(..., safe='') for local resource URLs.
     return encodeURIComponent(id).replace(/[!'()*]/g, (character) =>
         `%${character.charCodeAt(0).toString(16).toUpperCase()}`);

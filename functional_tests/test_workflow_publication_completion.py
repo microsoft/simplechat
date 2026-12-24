@@ -19,10 +19,13 @@ from copy import deepcopy
 import hashlib
 import sys
 
+from azure.cosmos._cosmos_responses import CosmosDict
 from flask import Flask, jsonify
 import pytest
 
-from test_analysis_artifact_publication import load_functions, normalizers, publication, publish  # noqa: F401
+from test_analysis_artifact_publication import (  # noqa: F401
+    MemoryContainer, load_functions, normalizers, publication, publish,
+)
 from test_workflow_structured_flow import definition
 from functions_workflow_definitions import (
     WorkflowDefinitionError, validate_workflow_publication_completion, workflow_definition_revision,
@@ -247,6 +250,26 @@ def test_unknown_queue_ack_needs_actual_native_evidence_not_a_status_string(publ
     assert len(publication.calls["queue"]) == 1
 
 
+class SdkPointContainer(MemoryContainer):
+    """The publication container, answering point calls with the SDK's own response type."""
+
+    def read_item(self, item, partition_key):
+        return CosmosDict(super().read_item(item, partition_key), response_headers={})
+
+    def replace_item(self, item, body, etag, match_condition):
+        return CosmosDict(super().replace_item(item, body, etag, match_condition), response_headers={})
+
+
+def test_a_group_approval_works_on_sdk_responses(publication):
+    result = submit(publication, "approved", "group")
+    publication.state["group_role"] = "DocumentManager"
+    target = document(publication, result)
+    for container in (publication.messages, publication.destinations["group"]):
+        container.__class__ = SdkPointContainer
+    publication.module.decide_artifact_publication("reviewer", target, "approved")
+    assert observe(publication, result)["publication"]["approval"] == "approved"
+
+
 @pytest.mark.parametrize("scope", ["group", "public"])
 def test_receipt_approval_is_durable_and_does_not_imply_indexed(publication, scope):
     result = submit(publication, "approved", scope)
@@ -391,6 +414,9 @@ def test_existing_destination_routes_use_the_durable_receipt(publication, monkey
         "check_group_status_allows_operation": lambda *args: (True, ""),
         "check_public_workspace_status_allows_operation": lambda *args: (True, ""),
         "assert_group_role": publication.module.assert_group_role,
+        # The group may be edited here, so nothing raises the refusal the route catches.
+        "assert_group_editable": lambda _group_id: None,
+        "LegalHoldRefusal": type("LegalHoldRefusal", (Exception,), {}),
         "get_document_metadata": metadata,
         "decide_artifact_publication": publication.module.decide_artifact_publication,
         "_cleanup_group_generated_artifact_notifications": lambda *args: None,

@@ -22,7 +22,9 @@ from functions_follow_ups import (
     list_follow_ups, read_follow_up, reopen_follow_up, update_follow_up,
 )
 from functions_follow_ups_policy import follow_ups_enabled
+from functions_legal_hold import LegalHoldRefusal
 from functions_settings import get_settings
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 from swagger_wrapper import swagger_route, get_auth_security
 
@@ -44,6 +46,10 @@ def _follow_ups_boundary(function):
             response = jsonify(payload)
             response.headers['Cache-Control'] = 'no-store'
             return response, status
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
+        except LegalHoldRefusal as error:
+            return jsonify({'error': str(error), 'error_code': error.code}), error.status_code
         except PublicError as error:
             status = next((code for kind, code in _ERROR_STATUS if isinstance(error, kind)), 400)
             return jsonify({'error': error.public_message}), status

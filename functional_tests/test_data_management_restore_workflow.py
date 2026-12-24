@@ -119,6 +119,7 @@ def load_data_management_module(monkeypatch, job_container):
     config_module.cosmos_data_management_jobs_container = job_container
     config_module.cosmos_data_management_job_items_container = job_container
     config_module.cosmos_settings_container = job_container
+    config_module.cosmos_groups_container = FakeJobContainer()
     config_module.SECRET_KEY = "unit-test-secret"
     config_module.storage_account_user_documents_container_name = "user-documents"
     config_module.storage_account_group_documents_container_name = "group-documents"

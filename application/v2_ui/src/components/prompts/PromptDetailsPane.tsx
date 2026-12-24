@@ -33,6 +33,7 @@ import { forgetPromptValues, hasRememberedPromptValues } from '../../lib/promptV
 import { toast } from '../../stores/toastStore';
 import { GlassButton } from '../ui/primitives';
 import { PlainMarkdown } from '../ui/PlainMarkdown';
+import { useGroupIsKept } from '../workspace/AskToDeleteHeldItem';
 import { DetailField, FavoriteButton, VariableChip } from './promptPresentation';
 
 export function PromptDetailsPane({
@@ -66,6 +67,7 @@ export function PromptDetailsPane({
     scope?: PromptScope;
 }) {
     const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const kept = useGroupIsKept();
     // The memory lives in localStorage, which React cannot subscribe to. The tick is an
     // explicit invalidation key, bumped by the Forget button below, so the control disappears
     // once it has been used rather than after some later unrelated render.
@@ -231,12 +233,13 @@ export function PromptDetailsPane({
                         ) : (
                             <GlassButton
                                 size="sm"
-                                onClick={() => setConfirmingDelete(true)}
+                                // A kept prompt is confirmed in the dialog that asks a second person.
+                                onClick={() => (kept ? onDelete() : setConfirmingDelete(true))}
                                 disabled={busy}
                                 className="text-danger hover:bg-danger-soft"
                             >
                                 <Trash2 size={14} />
-                                Delete
+                                {kept ? 'Ask to delete' : 'Delete'}
                             </GlassButton>
                         )}
                     </div>

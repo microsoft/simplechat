@@ -168,7 +168,7 @@ EXECUTOR_TYPE = 'thread'
 EXECUTOR_MAX_WORKERS = 30
 CHAT_STREAM_EXECUTOR_MAX_WORKERS = max(8, int(os.getenv('SIMPLECHAT_CHAT_STREAM_WORKERS', '32') or '32'))
 SESSION_TYPE = 'filesystem'
-VERSION = "1.0.392"
+VERSION = "1.0.456"
 IS_DEVELOPMENT = is_development_env_enabled()
 
 # Opt-out for deployments where App Service Easy Auth is active but the platform
@@ -986,10 +986,32 @@ cosmos_group_follow_ups_container = cosmos_database.create_container_if_not_exis
     partition_key=PartitionKey(path="/group_id")
 )
 
+cosmos_workspace_agreements_container_name = "workspace_agreements"
+cosmos_workspace_agreements_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_workspace_agreements_container_name,
+    partition_key=PartitionKey(path="/group_id")
+)
+
 cosmos_conversation_access_grants_container_name = "conversation_access_grants"
 cosmos_conversation_access_grants_container = cosmos_database.create_container_if_not_exists(
     id=cosmos_conversation_access_grants_container_name,
     partition_key=PartitionKey(path="/scope_key")
+)
+
+# The stored copies are never searched by their content, so only the fields around them are indexed.
+CASE_CONVERSATION_RECORDS_INDEXING_POLICY = {
+    "indexingMode": "consistent",
+    "automatic": True,
+    "includedPaths": [{"path": "/*"}],
+    "excludedPaths": [
+        {"path": "/conversation/*"}, {"path": "/message/*"}, {"path": "/thought/*"}, {"path": "/\"_etag\"/?"},
+    ],
+}
+cosmos_case_conversation_records_container_name = "case_conversation_records"
+cosmos_case_conversation_records_container = cosmos_database.create_container_if_not_exists(
+    id=cosmos_case_conversation_records_container_name,
+    partition_key=PartitionKey(path="/record_key"),
+    indexing_policy=CASE_CONVERSATION_RECORDS_INDEXING_POLICY,
 )
 
 cosmos_content_screening_container_name = "content_screening"

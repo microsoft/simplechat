@@ -42,6 +42,7 @@ import {
     paginationItems,
     type FilterChip,
 } from '../../lib/documentExplorer';
+import { useKeptItems } from '../workspace/AskToDeleteHeldItem';
 import { GlassButton } from '../ui/primitives';
 import { Dropdown } from '../ui/Dropdown';
 import { DOCUMENT_COLUMNS } from './DocumentTable';
@@ -110,6 +111,8 @@ export function ExplorerCommandBar({
 }) {
     const [viewOptionsOpen, setViewOptionsOpen] = useState(false);
     const hasSelection = selectionCount > 0;
+    const kept = useKeptItems();
+    const deleteLabel = selectedDocuments.length === 1 && kept(selectedDocuments[0].group_id) ? 'Ask to delete' : 'Delete';
     const canReview = Boolean(onReview && selectedDocuments.length === 1 && availability.canReview?.(selectedDocuments[0]));
     const compactActions = Boolean(onShowFilters && (
         availability.upload || availability.downloads || availability.tagDocuments
@@ -121,7 +124,7 @@ export function ExplorerCommandBar({
         { value: 'download', label: 'Download', visible: availability.downloads, enabled: hasSelection && availability.allows('download', selectedDocuments), run: onDownload },
         { value: 'tag', label: 'Tag', visible: availability.tagDocuments, enabled: hasSelection && availability.allows('tag_documents', selectedDocuments), run: onTag },
         { value: 'extract', label: 'Extract', visible: availability.extractMetadata, enabled: hasSelection && availability.allows('extract_metadata', selectedDocuments), run: onExtractMetadata },
-        { value: 'delete', label: 'Delete', visible: availability.deleteDocuments, enabled: hasSelection && availability.allows('delete', selectedDocuments), run: onDelete },
+        { value: 'delete', label: deleteLabel, visible: availability.deleteDocuments, enabled: hasSelection && availability.allows('delete', selectedDocuments), run: onDelete },
         { value: 'review', label: 'Review', visible: canReview, enabled: canReview, run: () => onReview?.() },
     ].filter((action) => action.visible);
 
@@ -206,7 +209,7 @@ export function ExplorerCommandBar({
                 className="hover:bg-danger-soft hover:text-danger"
             >
                 <Trash2 size={14} />
-                Delete
+                {deleteLabel}
             </GlassButton> : null}
             {canReview ? <GlassButton variant="ghost" size="sm" onClick={onReview}>
                 <Users size={14} />Sharing and review

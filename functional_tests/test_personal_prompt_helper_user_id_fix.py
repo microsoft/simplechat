@@ -105,7 +105,8 @@ def load_functions_prompts_module():
 
     # Only a group's prompts can be on legal hold. test_legal_hold_group_data.py covers that.
     fake_legal_hold = types.ModuleType("functions_legal_hold")
-    fake_legal_hold.assert_group_data_deletable = lambda _group_id: None
+    fake_legal_hold.assert_group_data_deletable = lambda _group_id, _item_id=None: None
+    fake_legal_hold.assert_group_editable = lambda _group_id: None
 
     replacements = {
         "config": fake_config, "functions_chat_bootstrap_cache": fake_bootstrap_cache,

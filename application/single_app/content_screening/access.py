@@ -74,6 +74,7 @@ from content_screening.contracts import (
 )
 from document_chunk_counts import chunk_count_for_response
 from functions_document_status import resolve_metadata_completion_status
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 
 
 PROVENANCE_FIELD = "screening_provenance"
@@ -292,6 +293,7 @@ def _authorize_document(document, user_id, group_id=None, public_workspace_id=No
                 for entry in document.get("shared_group_ids", []) or []
                 if metadata_only or "," not in str(entry) or str(entry).endswith(",approved")
             )
+        agreement_error = None
         for candidate in dict.fromkeys(candidates):
             shared = _approved_share(document.get("shared_group_ids"), candidate)
             if metadata_only:
@@ -299,14 +301,20 @@ def _authorize_document(document, user_id, group_id=None, public_workspace_id=No
             if candidate != document["group_id"] and not shared:
                 continue
             try:
-                groups.assert_group_role(user_id, candidate, allowed_roles=READ_GROUP_ROLES)
+                groups.assert_group_role(user_id, candidate, allowed_roles=READ_GROUP_ROLES, agreement="open")
                 return
+            except WorkspaceAgreementError as error:
+                # Another group the document is shared with may still let them read it.
+                agreement_error = error
+                continue
             except (LookupError, PermissionError, ValueError) as error:
                 if strict_source_authority_enabled() and not (
                     isinstance(error, PermissionError) or type(error) is LookupError
                 ):
                     raise_source_authority_error(error)
                 continue
+        if agreement_error is not None:
+            raise agreement_error
         raise PermissionError("Document not found or access denied.")
     shared = _approved_share(document.get("shared_user_ids"), user_id)
     if metadata_only:

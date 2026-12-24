@@ -17,6 +17,7 @@
 // scope differs only in its immutable-target URL family and its per-prompt scope proof (public_id).
 
 import { ApiError, api, requestWithStatus } from './apiClient';
+import { isRetainedRefusal } from './legalHold';
 import { isRecord } from './workspaceAuthoring';
 import { requireWorkspaceId } from './workspaceContext';
 import {
@@ -183,7 +184,8 @@ async function conditionalGroupWrite(
         const response = await requestWithStatus<WorkspacePrompt>(url, { method, body });
         return response.data;
     } catch (cause) {
-        if (cause instanceof ApiError && cause.status === 409) {
+        // A kept prompt is refused with 409 too, and reloading it would change nothing.
+        if (cause instanceof ApiError && cause.status === 409 && !isRetainedRefusal(cause)) {
             throw new PromptConflictError();
         }
         throw cause;
