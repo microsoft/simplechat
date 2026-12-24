@@ -2,6 +2,27 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.463)**
+
+#### New Features
+
+*   **Workspace Monitoring Screens**
+    *   A group has a **Monitoring** section while the setting is on. It lists the findings to review beside the one that is open, with the quotes it rests on and links to the documents.
+    *   The Owner and Admins accept, dismiss or put back a finding, one at a time or several together. The next finding opens by itself.
+    *   The Owner sets it up on one page: what a run checks, when it runs, its limits and how far back it starts. A sentence at the top says what the choices mean, and looking back shows about how many documents that is.
+    *   The setup page says what monitoring doesn't do: only documents added after it is turned on are compared, and adding a follow-up doesn't search older documents.
+    *   The page always says why monitoring isn't doing its work: a run that reached its token or time limit, an Owner who can't run it, an agreement that isn't accepted, a failed run, or an archived group.
+    *   Each follow-up shows how many findings wait for a review, and the group's Overview has one line with the total.
+    *   The workflow behind monitoring is shown in **Workflows** as kept by Monitoring, without buttons to change or run it there.
+    *   The API has two new routes, for the number of findings for each follow-up and for how many documents looking back would read.
+    *   (Ref: `MonitoringSection.tsx`, `MonitoringFindings.tsx`, `MonitoringSetup.tsx`, `workspaceMonitoring.ts`, `functions_workspace_monitoring.py`, `route_backend_workspace_monitoring.py`, `WORKSPACE_MONITORING.md`)
+
+#### Bug Fixes
+
+*   **Review Lists On A Phone**
+    *   In the Review center and in Follow-ups, long titles made the list and the details wider than a narrow screen, so their right side was cut off. They now fit.
+    *   (Ref: `ReviewWorkbenchLayout.tsx`)
+
 ### **(v1.0.459)**
 
 #### New Features

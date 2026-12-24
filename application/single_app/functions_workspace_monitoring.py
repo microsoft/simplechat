@@ -18,6 +18,7 @@ import logging
 import time
 import uuid
 from datetime import datetime, timezone
+from itertools import islice
 from urllib.parse import quote
 
 from azure.core import MatchConditions
@@ -25,6 +26,9 @@ from azure.cosmos.exceptions import CosmosHttpResponseError, CosmosResourceExist
 
 from cosmos_document_utils import normalize_cosmos_document
 from functions_appinsights import log_event
+from functions_document_access_index import (
+    DocumentAccessIndexEnumerationError, iter_document_access_index_candidates,
+)
 from functions_follow_ups import open_group
 from functions_follow_ups_policy import MANAGER_ROLES
 from functions_group import check_group_status_allows_operation, find_group_by_id
@@ -43,12 +47,14 @@ from functions_workflow_document_selection import (
 from functions_workflow_runtime import cancel_durable_workflow_run, queue_durable_workflow_run
 from functions_workflow_runtime_contract import WAITING_STATES, WorkflowRuntimeConflict
 from functions_workflow_schedules import WORKFLOW_SCHEDULE_KIND_CALENDAR, normalize_workflow_schedule
+from functions_workspace_agreement import needs_acceptance
 from functions_workspace_agreement_policy import WorkspaceAgreementError
-from functions_workspace_archive_state import group_archive
+from functions_workspace_archive_state import archived_at, group_archive
 from functions_workspace_monitoring_policy import (
-    ATTENTION_AGREEMENT, ATTENTION_MESSAGES, ATTENTION_OWNER, ATTENTION_READ_ONLY, DOCUMENTS_MARK_KEY,
-    MANAGED_BY_MONITORING, MONITOR_RECORD_ID, RECORD_MONITOR, STATE_OFF, STATE_ON, STATE_PAUSED, admin_limits,
-    allowed_frequencies, effective_limits, monitor_workflow_id, monitoring_enabled,
+    ATTENTION_AGREEMENT, ATTENTION_MESSAGES, ATTENTION_OWNER, ATTENTION_READ_ONLY, BLOCKED_ARCHIVED,
+    BLOCKED_ARCHIVING, BLOCKED_WORKFLOWS, DOCUMENTS_MARK_KEY, MANAGED_BY_MONITORING, MONITOR_RECORD_ID,
+    RECORD_MONITOR, STATE_OFF, STATE_ON, STATE_PAUSED, admin_limits, allowed_frequencies, effective_limits,
+    monitor_workflow_id, monitoring_enabled,
 )
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
@@ -57,6 +63,7 @@ NOTIFICATION_TYPE = 'workspace_monitoring'
 CRITERIA_MAX_LENGTH = 2000
 MAX_LOOK_BACK_DAYS = MAX_RECENT_WINDOW_MINUTES // (24 * 60)
 RUNS_LIMIT = 50
+LOOK_BACK_COUNT_LIMIT = 10_000
 READ_ONLY_MESSAGE = 'This group is read-only right now, so its monitoring can\'t be changed.'
 SETUP_FIELDS = ('schedule', 'compare_earlier', 'what_matters', 'limits')
 WORKFLOW_NAME = 'Monitoring'
@@ -220,11 +227,33 @@ def _run_payload(run):
     return {name: run.get(name) for name in RUN_FIELDS}
 
 
+def _blocked(group, settings):
+    """Why a run could not start now, or ``None``.
+
+    ``attention`` says what happened at the last scheduled time. This is what is true now, so the
+    page never says only that monitoring is on when it would not run.
+    """
+    if group_archive(group):
+        return BLOCKED_ARCHIVED if archived_at(group) else BLOCKED_ARCHIVING
+    refusal = run_refusal(group)
+    if refusal:
+        return refusal
+    if not is_group_workflows_enabled_for_group(settings, group['id']):
+        return BLOCKED_WORKFLOWS
+    owner_id = (group.get('owner') or {}).get('id')
+    if not owner_id:
+        return ATTENTION_OWNER
+    try:
+        return ATTENTION_AGREEMENT if needs_acceptance(group, owner_id, 'chat', settings=settings) else None
+    except WorkspaceAgreementError:
+        return None  # It could not be read, and that was logged. It says nothing about the Owner.
+
+
 def _monitoring_payload(group, role, monitor, settings):
     monitor = monitor or {}
     group_id, owner = group['id'], group.get('owner') or {}
     workflow = get_group_workflow(group_id, monitor_workflow_id(group_id)) or {}
-    attention = monitor.get('attention')
+    attention, blocked = monitor.get('attention'), _blocked(group, settings)
     writable = check_group_status_allows_operation(group, 'upload')[0] and not group_archive(group)
     return {
         'state': monitor.get('state', STATE_OFF),
@@ -237,10 +266,13 @@ def _monitoring_payload(group, role, monitor, settings):
         'allowed_frequencies': list(allowed_frequencies(settings)),
         'runs_as': {'user_id': owner.get('id'), 'display_name': owner.get('displayName') or owner.get('email')},
         'attention': attention and {**attention, 'message': ATTENTION_MESSAGES.get(attention['code'], '')},
+        'blocked': blocked and {'code': blocked, 'message': ATTENTION_MESSAGES[blocked]},
         'next_run_at': workflow.get('next_run_at'),
         'last_run_at': workflow.get('last_run_at'),
         'last_run_status': workflow.get('last_run_status'),
         'active_run_id': workflow.get('active_run_id') or None,
+        # Nobody answers it, so the next run takes its place.
+        'run_is_waiting': bool(workflow.get('active_run_id')) and workflow.get('status') in WAITING_STATES,
         'updated_by': monitor.get('updated_by'), 'updated_at': monitor.get('updated_at'),
         'revision': monitor.get('revision'),
         'can_set_up': role == 'Owner' and writable,
@@ -340,12 +372,38 @@ def documents_action(group_id):
     })}
 
 
+def _look_back_days(value):
+    if type(value) is not int or not 0 <= value <= MAX_LOOK_BACK_DAYS:
+        raise PublicValueError(f'Look back from 0 to {MAX_LOOK_BACK_DAYS} days.')
+    return value
+
+
+def count_look_back(user, group_id, days):
+    """About how many documents looking back would read, before the Owner chooses it.
+
+    It counts up to ``LOOK_BACK_COUNT_LIMIT``. ``documents`` is ``None`` when they can't be counted now.
+    """
+    _open_as_owner(user, group_id)
+    days = _look_back_days(int(days) if str(days).isdecimal() else None)
+    since = datetime.fromtimestamp(time.time() - days * 24 * 60 * 60, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    try:
+        count = sum(1 for _row in islice(iter_document_access_index_candidates(
+            'group', user_id=user['user_id'], group_ids=[group_id], settings=get_settings(), page_size=1000,
+            uploaded_after=since,
+        ), LOOK_BACK_COUNT_LIMIT))
+    except DocumentAccessIndexEnumerationError as error:
+        log_event(
+            '[WORKSPACE_MONITORING] Documents could not be counted for looking back.',
+            extra={'group_id': group_id, 'error_type': type(error).__name__}, level=logging.WARNING,
+        )
+        count = None
+    return {'days': days, 'documents': count, 'more': count == LOOK_BACK_COUNT_LIMIT}
+
+
 def turn_on_monitoring(user, group_id, body):
     """Start looking from now on, or from some days back. Nothing older is read."""
     group = _open_as_owner(user, group_id)
-    look_back_days = _body(body, ('look_back_days',)).get('look_back_days', 0)
-    if type(look_back_days) is not int or not 0 <= look_back_days <= MAX_LOOK_BACK_DAYS:
-        raise PublicValueError(f'Look back from 0 to {MAX_LOOK_BACK_DAYS} days.')
+    look_back_days = _look_back_days(_body(body, ('look_back_days',)).get('look_back_days', 0))
     monitor = _existing_monitor(group_id)
     if monitor['state'] != STATE_OFF:
         raise MonitoringConflictError('Monitoring is already turned on.')
@@ -467,7 +525,7 @@ def notify_managers(group, title, message, key):
     for user_id in managers_of(group):
         create_notification(
             user_id=user_id, notification_type=NOTIFICATION_TYPE, title=f'{title}: {group.get("name") or "group"}',
-            message=message, link_url=f'/v2/groups/{quote(group["id"], safe="")}',
+            message=message, link_url=f'/v2/groups/{quote(group["id"], safe="")}/monitoring',
             link_context={'workspace_type': 'group', 'group_id': group['id']},
             metadata={'group_id': group['id']},
             idempotency_key=f'workspace_monitoring:{group["id"]}:{key}:{user_id}',

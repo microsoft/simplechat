@@ -5,8 +5,10 @@ Under ``/api/groups/<group_id>/monitoring``:
 
 - ``GET`` and ``PUT`` read the setup and save it; ``/turn-on``, ``/pause``, ``/resume``, ``/turn-off``
   and ``/run`` change what it is doing. Only the Owner may change anything here;
+- ``GET /look-back`` counts the documents looking back would read, for the Owner;
 - ``GET /runs`` and ``/runs/<run_id>`` show what each run did;
-- ``GET /findings`` and ``/findings/<finding_id>`` show findings to every member;
+- ``GET /findings`` and ``/findings/<finding_id>`` show findings to every member, and
+  ``/findings/summary`` how many there are for each follow-up;
 - ``POST /findings/<finding_id>/review``, ``/findings/review`` for several, and
   ``/findings/<finding_id>/reopen`` are for the Owner and Admins.
 
@@ -26,18 +28,18 @@ from functions_legal_hold import LegalHoldRefusal
 from functions_settings import get_settings
 from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workspace_monitoring import (
-    MonitoringConflictError, list_monitoring_runs, pause_monitoring, read_monitoring, read_monitoring_run,
+    MonitoringConflictError, count_look_back, list_monitoring_runs, pause_monitoring, read_monitoring, read_monitoring_run,
     resume_monitoring, run_monitoring_now, save_monitoring_setup, turn_off_monitoring, turn_on_monitoring,
 )
 from functions_workspace_monitoring_findings import (
-    list_findings, read_finding, reopen_finding, review_finding, review_findings,
+    count_findings, list_findings, read_finding, reopen_finding, review_finding, review_findings,
 )
 from functions_workspace_monitoring_policy import FINDING_ACCEPTED, monitoring_enabled
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 from swagger_wrapper import swagger_route, get_auth_security
 
 
-_FILTERS = ('state', 'follow_up_id', 'run_id', 'relation', 'page', 'page_size')
+_FILTERS = ('state', 'about', 'follow_up_id', 'run_id', 'relation', 'page', 'page_size')
 _ERROR_STATUS = (
     (PublicValueError, 400), (PublicPermissionError, 403), (PublicLookupError, 404), (MonitoringConflictError, 409),
 )
@@ -124,6 +126,15 @@ def register_route_backend_workspace_monitoring(bp):
         _record('turned_on', group_id, look_back_days=body.get('look_back_days', 0))
         return payload, 200
 
+    @bp.route('/api/groups/<group_id>/monitoring/look-back', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_monitoring_boundary
+    def api_group_monitoring_look_back(group_id):
+        """About how many documents the first run would read when looking back ``days`` days."""
+        return count_look_back(_signed_in_person(), group_id, request.args.get('days')), 200
+
     @bp.route('/api/groups/<group_id>/monitoring/pause', methods=['POST'])
     @swagger_route(security=get_auth_security())
     @login_required
@@ -195,6 +206,15 @@ def register_route_backend_workspace_monitoring(bp):
         """One page of findings. ``state`` is new, accepted or dismissed."""
         filters = {name: str(request.args.get(name) or '').strip() for name in _FILTERS}
         return list_findings(get_current_user_id(), group_id, filters), 200
+
+    @bp.route('/api/groups/<group_id>/monitoring/findings/summary', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_monitoring_boundary
+    def api_group_monitoring_findings_summary(group_id):
+        """How many findings are in ``state``, in all and for each follow-up. Without it, those to review."""
+        return count_findings(get_current_user_id(), group_id, request.args.get('state')), 200
 
     @bp.route('/api/groups/<group_id>/monitoring/findings/<finding_id>', methods=['GET'])
     @swagger_route(security=get_auth_security())

@@ -2,7 +2,7 @@
 # test_workspace_monitoring_findings.py
 """
 Functional test for reviewing what a group's monitor found.
-Version: 1.0.459
+Version: 1.0.463
 Implemented in: 1.0.459
 
 This test ensures that every member sees findings and only the Owner and Admins decide about them,
@@ -161,6 +161,25 @@ def test_lists_can_be_narrowed_and_paged(world):
     assert world.call('GET', '/monitoring/findings', query={'relation': 'old'})[0] == 400
 
 
+def test_every_member_sees_how_many_wait_for_a_review_on_each_follow_up(world):
+    first, second = world.add_follow_up('Signed amendment'), world.add_follow_up('Receipts')
+    for document, subject in (('d1', first), ('d2', first), ('d3', second)):
+        save(document=document, subject=about(subject), relation='answers_follow_up')
+    save(document='d4')
+    path = '/monitoring/findings/summary'
+    receipts, amendment = ({'id': row['id'], 'title': row['title']} for row in (second, first))
+    assert world.ok('GET', path, user='uma') == {
+        'state': 'new', 'total': 4, 'follow_ups': [{**receipts, 'count': 1}, {**amendment, 'count': 2}]}
+    [item] = listed(world, user='adam', follow_up_id=second['id'])['findings']
+    assert review(world, item, 'accept')[0] == 200
+    assert world.ok('GET', path, user='uma') == {'state': 'new', 'total': 3, 'follow_ups': [{**amendment, 'count': 2}]}
+    assert world.ok('GET', path, query={'state': 'accepted'})['follow_ups'] == [{**receipts, 'count': 1}]
+    assert world.call('GET', path, query={'state': 'old'})[0] == 400
+    assert listed(world, about='follow_up')['total'] == 2 and listed(world, about='document')['total'] == 1
+    assert world.call('GET', '/monitoring/findings', query={'about': 'web'})[0] == 400
+    assert world.call('GET', path, user='stranger')[0] == 403
+
+
 def test_the_monitors_own_record_is_not_a_finding(world):
     world.set_up(turn_on=False)
     assert world.call('GET', '/monitoring/findings/monitor')[0] == 404
@@ -178,7 +197,7 @@ def test_a_read_only_group_keeps_its_findings_as_they_are(world):
 
 def test_no_route_deletes_a_finding(world):
     rules = [rule for rule in world.app.url_map.iter_rules() if '/monitoring' in rule.rule]
-    assert len(rules) == 14 and not any('DELETE' in rule.methods for rule in rules)
+    assert len(rules) == 16 and not any('DELETE' in rule.methods for rule in rules)
 
 
 if __name__ == '__main__':

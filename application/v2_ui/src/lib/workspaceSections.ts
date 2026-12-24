@@ -94,7 +94,7 @@ export function resolveWorkspaceSections<T extends WorkspaceSectionDescriptor>(
     });
 }
 
-const LEFT_OUT_UNLESS_REPORTED = ['conversations', 'follow-ups', 'case', 'legal-hold'];
+const LEFT_OUT_UNLESS_REPORTED = ['conversations', 'follow-ups', 'monitoring', 'case', 'legal-hold'];
 
 /**
  * Drop the Conversations, Follow-ups, Case and Legal hold sections unless they are reported.

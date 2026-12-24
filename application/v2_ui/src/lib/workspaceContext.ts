@@ -25,7 +25,7 @@ export const GROUP_MANAGE_SECTION_IDS = ['members', 'case', 'settings', 'activit
  * Content sections the server reports only while an administrator has turned them on. A group that
  * doesn't report one is not missing anything, so the page leaves it out instead of showing it locked.
  */
-export const GROUP_OPTIONAL_SECTION_IDS = ['follow-ups'] as const;
+export const GROUP_OPTIONAL_SECTION_IDS = ['follow-ups', 'monitoring'] as const;
 
 /**
  * The sections a public workspace reports. Deliberately its own list rather than a slice of

@@ -1,0 +1,124 @@
+// test_v2_workspace_monitoring_logic.mjs
+// Version: 1.0.463
+// Implemented in: 1.0.463
+// Monitoring in the browser: that the page never says only "On" while something stops it, that a
+// run that stopped early says which limit and what happens next, that saving sends only what the
+// Owner changed, what each list asks the server for, and which finding opens after a review.
+
+import assert from 'node:assert/strict';
+import './test_support/tsResolve.mjs';
+
+const m = await import('../application/v2_ui/src/lib/workspaceMonitoring.ts');
+const { describeHistoryEntry } = await import('../application/v2_ui/src/lib/followUps.ts');
+const { groupWorkspacePath } = await import('../application/v2_ui/src/lib/groupWorkspaceNavigation.ts');
+
+const LIMITS = { max_tokens_per_run: 1_000_000, max_documents_per_run: 25, max_run_minutes: 30 };
+const WEEKDAYS = {
+    kind: 'calendar', frequency: 'weekdays', days_of_week: [], day_of_month: null, time_of_day: '06:00', timezone: 'America/New_York',
+};
+const monitoring = (values = {}) => ({
+    state: 'on', schedule: WEEKDAYS, compare_earlier: true, what_matters: '', limits: {}, effective_limits: LIMITS,
+    highest_limits: LIMITS, allowed_frequencies: ['daily', 'weekdays', 'weekly', 'monthly'],
+    runs_as: { user_id: 'olga', display_name: 'Olga Owner' }, attention: null, blocked: null, next_run_at: null,
+    active_run_id: null, run_is_waiting: false, revision: 'r1', can_set_up: true, can_review: true, ...values,
+});
+const run = (work = {}, values = {}) => ({
+    id: 'run-1', status: 'completed', started_at: '2026-12-22T11:00:00Z', completed_at: '2026-12-22T11:04:00Z',
+    trigger_source: 'scheduled', response_preview: '', error: null, ...values,
+    monitoring: { saved: 2, known: 0, refused: 0, new_documents: 3, follow_ups_checked: 12, stopped_by: null, limits: LIMITS,
+        tokens: { follow_ups: 15000, earlier: 6000, total: 21000 }, window: { more: false, remaining: 0, remaining_exact: true, passed_over: 0 }, ...work },
+});
+const when = () => 'that day';
+const notices = (state, runs = [run()]) => m.monitoringNotices(monitoring(state), runs, when);
+
+// "On" is said alone only when a run would start and nothing needs a person.
+assert.deepEqual(m.monitoringState(monitoring()), { label: 'On', tone: 'ok' });
+assert.deepEqual(notices(), []);
+for (const code of ['workspace_read_only', 'owner_unavailable', 'workspace_agreement', 'workflows_unavailable']) {
+    const blocked = { code, message: `Because of ${code}.` };
+    assert.equal(m.monitoringState(monitoring({ blocked })).label, "On, but it can't run", code);
+    const [notice, ...rest] = notices({ blocked, attention: { code, since: 'x', run_id: null, message: 'old' } });
+    assert.match(notice.text, new RegExp(`^Because of ${code}\\. Monitoring goes on by itself`));
+    assert.deepEqual(rest, [], 'the same reason is not given twice');
+}
+for (const state of ['on', 'paused', 'off']) {
+    const blocked = { code: 'workspace_archived', message: 'The group is archived.' };
+    assert.equal(m.monitoringState(monitoring({ state, blocked })).label, 'Stopped: archived');
+    assert.deepEqual(notices({ state, blocked }), [{ tone: 'info', text: 'The group is archived.' }]);
+}
+assert.equal(notices({ blocked: { code: 'workspace_archiving', message: 'Being archived.' } })[0].text, 'Being archived.');
+assert.equal(m.monitoringState(monitoring({ revision: null, state: 'off' })).label, 'Not set up');
+assert.equal(m.monitoringState(monitoring({ state: 'paused' })).label, 'Paused');
+assert.equal(m.monitoringState(monitoring({ active_run_id: 'r' })).label, 'Running now');
+assert.match(notices({ active_run_id: 'r', run_is_waiting: true })[0].text, /waiting\. The next run takes its place/);
+assert.notEqual(m.monitoringState(monitoring({ active_run_id: 'r', run_is_waiting: true })).label, 'Running now');
+
+// What happened last time is told apart from what is true now.
+const attention = (code) => ({ code, since: 'x', run_id: 'run-1', message: 'The Owner has to accept.' });
+assert.match(notices({ attention: attention('workspace_agreement') })[0].text, /did not start\. What stopped it has been put right/);
+assert.match(notices({ attention: attention('owner_unavailable') })[0].text, /did not start\. The Owner has to accept\./);
+assert.deepEqual(notices({ attention: attention('run_failed') }), [{
+    tone: 'danger', text: 'The run on that day failed. The next run looks at the same documents again.', runId: 'run-1' }]);
+assert.equal(m.monitoringState(monitoring({ attention: attention('run_failed') })).label, 'On, needs attention');
+
+// A run that stopped at a limit names it.
+assert.match(notices({}, [run({ stopped_by: 'tokens' })])[0].text, /did not finish\. It stopped at its limit of 1,000,000 tokens\. The next run goes on from there/);
+assert.match(notices({}, [run({ stopped_by: 'time' })])[0].text, /limit of 30 minutes/);
+assert.match(notices({}, [run({ stopped_by: 'workspace_read_only' })])[0].text, /became read-only/);
+assert.equal(notices({}, [run({}, { id: 'b', completed_at: null, status: 'running' }), run({ stopped_by: 'time' })]).length, 1);
+assert.deepEqual(notices({ state: 'paused' }, [run({ stopped_by: 'time' })]), []);
+
+const status = (value) => value.toUpperCase();
+assert.equal(m.runOutcome(run(), status), '2 findings from 3 new documents');
+assert.equal(m.runOutcome(run({ saved: 1, new_documents: 1 }), status), '1 finding from 1 new document');
+assert.equal(m.runOutcome(run({ new_documents: 0 }, { status: 'skipped' }), status), 'Nothing new');
+assert.equal(m.runOutcome(run({}, { status: 'failed' }), status), 'FAILED');
+assert.equal(m.runOutcome({ ...run(), monitoring: { stopped_by: 'not_on' }, response_preview: 'Monitoring is paused.' }, status), 'Monitoring is paused.');
+const details = m.runDetails(run({
+    known: 1, refused: 2, stopped_by: 'tokens', window: { more: true, remaining: 40, remaining_exact: false, passed_over: 1 } })).join(' ');
+for (const words of ['stopped at its limit', '21,000 of 1,000,000 tokens', '15,000 on follow-ups', '12 open follow-ups',
+    '1 finding was already known', '2 findings were left out', 'At least 40 more documents wait', '1 document was passed over']) {
+    assert.ok(details.includes(words), words);
+}
+assert.equal(m.typicalTokens([]), null);
+assert.equal(m.typicalTokens([run({ new_documents: 0 }), run(), run({ tokens: { total: 900000 } }), run({ tokens: { total: 100 } })]), 21000);
+
+// The setup form.
+const saved = m.monitoringSetup(monitoring({ limits: { max_documents_per_run: 10 } }), 'UTC');
+assert.deepEqual(m.changedSetup(saved, { ...saved, schedule: { timezone: 'America/New_York', ...WEEKDAYS } }), {});
+assert.deepEqual(m.changedSetup(saved, { ...saved, what_matters: 'x', limits: {} }), { what_matters: 'x', limits: {} });
+assert.equal(m.monitoringSetup(monitoring({ schedule: null }), 'Europe/Paris').schedule.timezone, 'Europe/Paris');
+assert.deepEqual(m.defaultSchedule(['weekly', 'monthly'], 'UTC').days_of_week, ['monday']);
+assert.deepEqual([m.withFrequency(WEEKDAYS, 'monthly').day_of_month, m.withFrequency(WEEKDAYS, 'weekly').days_of_week], [1, ['monday']]);
+assert.equal(m.setupSentence({ ...saved, what_matters: ' Missing\npaperwork ' }, LIMITS),
+    'Every weekday at 06:00 (America/New_York), check new documents against the open follow-ups and earlier material, '
+    + 'looking for: Missing paperwork. Stop a run at 1,000,000 tokens, 10 new documents or 30 minutes.');
+const weekly = { ...WEEKDAYS, frequency: 'weekly', days_of_week: ['friday', 'monday'] };
+assert.match(m.setupSentence({ ...saved, compare_earlier: false, schedule: weekly }, LIMITS), /^Every Monday and Friday at .* the open follow-ups\. Stop/);
+assert.equal(m.setupProblem(saved, LIMITS), '');
+assert.match(m.setupProblem({ ...saved, schedule: { ...weekly, days_of_week: [] } }, LIMITS), /at least one day/);
+assert.match(m.setupProblem({ ...saved, schedule: { ...WEEKDAYS, time_of_day: '' } }, LIMITS), /time/);
+for (const value of [0, 1.5, 26]) assert.match(m.setupProblem({ ...saved, limits: { max_documents_per_run: value } }, LIMITS), /from 1 to 25/);
+assert.match(m.setupProblem({ ...saved, what_matters: 'x'.repeat(2001) }, LIMITS), /2,000/);
+assert.ok(m.timeZones('Old/Zone').includes('Old/Zone') && m.timeZones('').includes('UTC'));
+
+assert.equal(m.lookBackSentence({ days: 30, documents: 340, more: false }, 25), 'About 340 documents, read over about 14 runs of 25.');
+assert.equal(m.lookBackSentence({ days: 7, documents: 1, more: false }, 25), 'About 1 document, which fits in one run.');
+assert.match(m.lookBackSentence({ days: 365, documents: 10000, more: true }, 25), /^More than 10,000 documents, read over more than 400 runs/);
+assert.match(m.lookBackSentence({ days: 7, documents: 0, more: false }, 25), /No documents/);
+assert.match(m.lookBackSentence({ days: 7, documents: null, more: false }, 25), /could not be counted/);
+
+// Findings.
+assert.equal(m.findingsPath('g 1', { state: 'new', about: '', followUpId: '', runId: '', page: 2 }),
+    '/api/groups/g%201/monitoring/findings?state=new&page=2&page_size=25');
+assert.equal(m.findingsPath('g', { state: 'accepted', about: 'document', followUpId: 'f&1', runId: 'r', page: 1 }),
+    '/api/groups/g/monitoring/findings?state=accepted&page=1&page_size=25&about=document&follow_up_id=f%261&run_id=r');
+const rows = ['a', 'b', 'c'].map((id) => ({ id }));
+assert.deepEqual([['b'], ['c'], ['b', 'c'], ['a', 'b', 'c']].map((done) => m.nextFinding(rows, done, done[0])), ['c', 'b', 'a', null]);
+assert.equal(m.nextFinding(rows, ['a'], 'b'), 'b');
+const by = { user_id: 'adam', display_name: 'Adam Admin' };
+assert.equal(m.reviewSentence({ action: 'dismiss', reason: 'already_known', by }), 'Dismissed by Adam Admin: we already knew this.');
+assert.equal(m.reviewSentence({ action: 'accept', reason: '', by }), 'Accepted by Adam Admin.');
+
+assert.equal(groupWorkspacePath('g1', 'monitoring'), '/groups/g1/monitoring');
+assert.equal(describeHistoryEntry({ kind: 'finding_linked', text: 'It is signed.', changes: [] }), 'Accepted a monitoring finding: It is signed.');
