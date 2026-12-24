@@ -54,6 +54,7 @@ def test_scheduler_respects_durable_admission_and_active_runs(scope, trigger, sc
         "get_due_group_workflows": lambda **kwargs: [workflow] if scope == "group" else [],
         "get_personal_workflow": lambda *args: workflow,
         "get_group_workflow": lambda *args: workflow,
+        "is_monitor_workflow": lambda workflow: False,
         "is_group_workflows_enabled_for_group": lambda *args: True,
         "acquire_distributed_task_lock": lambda *args, **kwargs: {"id": "lock"},
         "release_distributed_task_lock": lambda lock: released.append(lock),

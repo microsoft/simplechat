@@ -389,6 +389,11 @@ var cosmosContainers = [
     defaultTtl: null
   }
   {
+    name: 'group_monitoring_records'
+    partitionKeyPath: '/group_id'
+    defaultTtl: null
+  }
+  {
     name: 'workspace_agreements'
     partitionKeyPath: '/group_id'
     defaultTtl: null

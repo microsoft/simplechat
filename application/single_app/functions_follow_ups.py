@@ -13,7 +13,7 @@ missing from the history. Nobody can delete a follow-up or a note: one added by 
 with that reason. Only deleting the whole group removes them, which a legal hold refuses.
 
 Every member reads the list, adds follow-ups and writes notes. ``functions_follow_ups_policy``
-decides the rest. ``_open_group`` is the only place membership, the workspace agreement, the group's
+decides the rest. ``open_group`` is the only place membership, the workspace agreement, the group's
 status and an archive are checked, and every function a person reaches goes through it.
 
 ``config`` is loaded inside functions, as in ``functions_legal_hold``.
@@ -23,7 +23,7 @@ import logging
 import uuid
 from datetime import date, datetime, timezone
 
-from azure.cosmos.exceptions import CosmosBatchOperationError, CosmosResourceNotFoundError
+from azure.cosmos.exceptions import CosmosBatchOperationError, CosmosResourceExistsError, CosmosResourceNotFoundError
 
 from cosmos_document_utils import normalize_cosmos_document
 from functions_appinsights import log_event
@@ -46,6 +46,7 @@ SEARCH_MAX_LENGTH = 200
 DEFAULT_PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
 HISTORY_LIMIT = 100
+READ_ONLY_MESSAGE = 'This group is read-only right now, so follow-ups can\'t be changed.'
 MAX_HISTORY_LIMIT = 1000
 
 EDITABLE_FIELDS = ('title', 'detail', 'assigned_to', 'due_on', 'tags')
@@ -68,10 +69,11 @@ def _container():
 # Who may do what
 # ---------------------------------------------------------------------------
 
-def _open_group(user_id, group_id, *, write=False):
+def open_group(user_id, group_id, *, write=False, read_only_message=READ_ONLY_MESSAGE):
     """Return the group and this member's role, or refuse.
 
     A change shows the follow-up and its history too, so it asks for the agreement as reading does.
+    Monitoring's findings are about this list, so they are opened here too.
     """
     role = assert_group_role(user_id, group_id, allowed_roles=MEMBER_ROLES, agreement='open')
     group = find_group_by_id(group_id)
@@ -83,7 +85,7 @@ def _open_group(user_id, group_id, *, write=False):
     if write:
         assert_group_editable(group_id)
         if not _group_is_writable(group):
-            raise PublicPermissionError('This group is read-only right now, so follow-ups can\'t be changed.')
+            raise PublicPermissionError(read_only_message)
     return group, role
 
 
@@ -275,7 +277,7 @@ def _payload(follow_up, *, user_id, role, writable):
 
 
 def _entry_payload(entry):
-    return {name: entry.get(name) for name in ('id', 'kind', 'text', 'reason', 'changes', 'by', 'at')}
+    return {name: entry.get(name) for name in ('id', 'kind', 'text', 'reason', 'changes', 'finding_id', 'by', 'at')}
 
 
 def _whole_number(value, default, limit):
@@ -287,7 +289,7 @@ def _whole_number(value, default, limit):
 
 def list_follow_ups(user_id, group_id, filters):
     """One page of the group's follow-ups, with how many are open, closed and assigned to the reader."""
-    group, role = _open_group(user_id, group_id)
+    group, role = open_group(user_id, group_id)
     status = filters.get('status') or STATUS_OPEN
     if status not in (STATUS_OPEN, STATUS_CLOSED):
         raise PublicValueError('The status is open or closed.')
@@ -332,7 +334,7 @@ def list_follow_ups(user_id, group_id, filters):
 
 def read_follow_up(user_id, group_id, follow_up_id, history_limit=None):
     """One follow-up with its history, newest entry first."""
-    group, role = _open_group(user_id, group_id)
+    group, role = open_group(user_id, group_id)
     return _with_history(
         _stored_follow_up(group_id, follow_up_id), user_id=user_id, role=role,
         writable=_group_is_writable(group), limit=_whole_number(history_limit, HISTORY_LIMIT, MAX_HISTORY_LIMIT),
@@ -355,7 +357,7 @@ def _with_history(follow_up, *, user_id, role, writable=True, limit=HISTORY_LIMI
 
 def follow_up_form_options(user_id, group_id):
     """The tags and, for someone who can assign, the people a follow-up can use."""
-    group, role = _open_group(user_id, group_id)
+    group, role = open_group(user_id, group_id)
     people = _member_names(group) if role in MANAGER_ROLES else {}
     return {
         'tags': sorted(group.get('tag_definitions') or {}, key=str.casefold),
@@ -372,7 +374,7 @@ def follow_up_form_options(user_id, group_id):
 # ---------------------------------------------------------------------------
 
 def create_follow_up(user, group_id, body):
-    group, role = _open_group(user['user_id'], group_id, write=True)
+    group, role = open_group(user['user_id'], group_id, write=True)
     body = _body(body, EDITABLE_FIELDS)
     fields = {name: _clean_field(name, body.get(name), group) for name in EDITABLE_FIELDS}
     if fields['assigned_to'] and role not in MANAGER_ROLES:
@@ -394,7 +396,7 @@ def create_follow_up(user, group_id, body):
 
 def update_follow_up(user, group_id, follow_up_id, body):
     """Change the fields that were sent. Returns the follow-up and the names of what changed."""
-    group, role = _open_group(user['user_id'], group_id, write=True)
+    group, role = open_group(user['user_id'], group_id, write=True)
     body = _body(body, ('revision', *EDITABLE_FIELDS))
     follow_up = _opened_follow_up(group_id, follow_up_id, body.get('revision'))
     _require_operation(follow_up, 'edit', user_id=user['user_id'], role=role)
@@ -424,15 +426,38 @@ def update_follow_up(user, group_id, follow_up_id, body):
 
 def add_follow_up_note(user, group_id, follow_up_id, body):
     """Add a note. The follow-up itself is not changed, so an edit someone has open still saves."""
-    _group, role = _open_group(user['user_id'], group_id, write=True)
+    _group, role = open_group(user['user_id'], group_id, write=True)
     text = _clean_text(_body(body, ('text',)).get('text'), 'The note', NOTE_MAX_LENGTH, required=True)
     follow_up = _stored_follow_up(group_id, follow_up_id)
     _container().create_item(body=_history_entry(follow_up, 'note', user, _now(), text=text))
     return _with_history(follow_up, user_id=user['user_id'], role=role)
 
 
+def link_finding(user, group_id, follow_up_id, finding_id, statement):
+    """Note on a follow-up that ``user`` accepted a finding about it. The follow-up stays as it is.
+
+    The caller has already decided that ``user`` may accept it. Linking a finding again changes nothing.
+    """
+    follow_up = _stored_follow_up(group_id, follow_up_id)
+    entry = _history_entry(follow_up, 'finding_linked', user, _now(), text=statement)
+    entry.update(id=f'finding:{finding_id}', finding_id=finding_id)
+    try:
+        _container().create_item(body=entry)
+    except CosmosResourceExistsError:
+        pass  # The finding was accepted before, reopened and accepted again.
+
+
+def list_open_follow_ups(group_id):
+    """Every open follow-up of the group, for its monitor. Not for a request: it checks no one."""
+    rows = _query(
+        group_id, 'c.id, c.title, c.detail', ['c.record_type = @record_type', 'c.status = @status'],
+        {'@record_type': RECORD_FOLLOW_UP, '@status': STATUS_OPEN},
+    )
+    return sorted((normalize_cosmos_document(row) for row in rows), key=lambda row: row['id'])
+
+
 def close_follow_up(user, group_id, follow_up_id, body):
-    _group, role = _open_group(user['user_id'], group_id, write=True)
+    _group, role = open_group(user['user_id'], group_id, write=True)
     body = _body(body, ('revision', 'reason', 'note'))
     reason = body.get('reason')
     if reason not in CLOSED_REASONS:
@@ -453,7 +478,7 @@ def close_follow_up(user, group_id, follow_up_id, body):
 
 def reopen_follow_up(user, group_id, follow_up_id, body):
     """Open it again. Why it was closed stays in the history."""
-    _group, role = _open_group(user['user_id'], group_id, write=True)
+    _group, role = open_group(user['user_id'], group_id, write=True)
     follow_up = _opened_follow_up(group_id, follow_up_id, _body(body, ('revision',)).get('revision'))
     if follow_up['status'] != STATUS_CLOSED:
         raise FollowUpConflictError('This follow-up is already open.')

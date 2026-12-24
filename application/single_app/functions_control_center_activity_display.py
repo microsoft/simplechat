@@ -60,6 +60,16 @@ ACTIVITY_TYPES = {
     "follow_up_edited": ("Follow-up edited", "groups"),
     "follow_up_closed": ("Follow-up closed", "groups"),
     "follow_up_reopened": ("Follow-up reopened", "groups"),
+    "workspace_monitoring_turned_on": ("Monitoring turned on", "groups"),
+    "workspace_monitoring_changed": ("Monitoring settings changed", "groups"),
+    "workspace_monitoring_paused": ("Monitoring paused", "groups"),
+    "workspace_monitoring_resumed": ("Monitoring resumed", "groups"),
+    "workspace_monitoring_turned_off": ("Monitoring turned off", "groups"),
+    "workspace_monitoring_run_requested": ("Monitoring run by hand", "groups"),
+    "workspace_monitoring_run": ("Monitoring run", "groups"),
+    "workspace_monitoring_finding_accepted": ("Finding accepted", "groups"),
+    "workspace_monitoring_finding_dismissed": ("Finding dismissed", "groups"),
+    "workspace_monitoring_finding_reopened": ("Finding reopened", "groups"),
     "held_item_deleted": ("Item on legal hold deleted", "groups"),
     "legal_workspace_created": ("Legal workspace created", "groups"),
     "case_details_changed": ("Case details changed", "groups"),
@@ -546,6 +556,19 @@ def _describe_follow_up(record, facts):
     return "", title
 
 
+def _describe_monitoring(record, facts):
+    monitoring = record.get("monitoring") if isinstance(record.get("monitoring"), dict) else {}
+    facts.add("Done by", _value(record, "actor", "email"))
+    facts.add("Changed", ", ".join(humanize(name) for name in monitoring.get("changed") or []))
+    facts.add("New documents", monitoring.get("new_documents"))
+    facts.add("Findings saved", monitoring.get("findings"))
+    facts.add("Tokens", monitoring.get("tokens"))
+    facts.add("Reason", humanize(monitoring.get("reason")))
+    facts.add("Finding ID", monitoring.get("finding_id"))
+    facts.add("Run ID", monitoring.get("run_id"))
+    return "", ""
+
+
 def _case_value(value):
     if isinstance(value, list):
         return ", ".join(_text(item) for item in value) or "nothing"
@@ -686,6 +709,8 @@ def describe_activity(record):
         summary, detail = _describe_legal_hold(record, facts)
     elif activity_type.startswith("follow_up_"):
         summary, detail = _describe_follow_up(record, facts)
+    elif activity_type.startswith("workspace_monitoring_"):
+        summary, detail = _describe_monitoring(record, facts)
     elif activity_type == "case_details_changed":
         summary, detail = _describe_case_details(record, facts)
     elif activity_type == "workspace_agreement_changed":

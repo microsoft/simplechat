@@ -152,6 +152,8 @@ from functions_document_actions import (
     normalize_document_action_analysis_mode,
 )
 from functions_documents import (
+    get_document_record,
+    get_ordered_document_chunks,
     load_xsd_generation_contract,
     refresh_xsd_generation_contract,
     select_current_documents,
@@ -278,7 +280,9 @@ from functions_workflow_validation import (
     workflow_output_contract_instruction,
     workflow_run_outcome,
 )
-from functions_workflow_document_selection import collect_selection_marks, selection_marks_to_save
+from functions_workflow_document_selection import (
+    collect_selection_marks, resolve_document_selection, selection_marks_to_save,
+)
 from functions_workflow_execution import (
     WorkflowWaitEnded,
     assert_workflow_execution_owned,
@@ -338,7 +342,7 @@ from functions_search_service import (
     search_documents,
     search_relevant_tabular_candidates,
 )
-from functions_search import normalize_search_id_list, normalize_search_scope, normalize_search_top_n
+from functions_search import hybrid_search, normalize_search_id_list, normalize_search_scope, normalize_search_top_n
 from functions_simplechat_operations import (
     _copy_fork_blob_files,
     _remap_fork_references,
@@ -383,7 +387,11 @@ from functions_source_review import (
 )
 from functions_thoughts import ThoughtTracker
 from functions_case_records import keep_collected_turn
-from functions_workspace_conversation_usage import set_workspace_usage_conversation, workspace_usage_scope
+from functions_workspace_conversation_usage import (
+    set_workspace_usage_conversation, without_workspace_usage, workspace_usage_scope,
+)
+from functions_workspace_monitoring_policy import is_monitor_workflow
+from functions_workspace_monitoring_run import MonitorServices, run_workspace_monitor
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
     get_max_auto_invoke_attempts,
@@ -14028,6 +14036,9 @@ def _finalize_cancelled_workflow_run(
 def run_personal_workflow(workflow, trigger_source='manual', user_roles=None, actor_user_id=None, run_id=None):
     """Execute a workflow and persist a run record."""
     workflow = dict(workflow) if isinstance(workflow, dict) else {}
+    if actor_user_id and is_monitor_workflow(workflow):
+        # A monitor acts as the group's Owner of this run, not as the Owner who turned it on.
+        workflow['user_id'] = actor_user_id
     workflow['_workflow_actor_user_id'] = actor_user_id or workflow.get('user_id')
     if workflow.get('durable_execution') is True and current_workflow_execution() is None:
         raise ValueError('Durable workflows must be submitted to the background run queue.')
@@ -14182,6 +14193,65 @@ def _run_personal_workflow_impl(workflow, trigger_source='manual', user_roles=No
             return result
 
 
+def _workspace_monitor_services(workflow, run_id, actor_user_id, settings):
+    """What a group's monitor needs from the engine. It reads only this group, as the run's actor."""
+    # The cloud-backed reader loads only for a workflow that chooses documents.
+    from functions_workflow_loop_inputs import iter_workflow_loop_documents
+
+    group_id = _get_workflow_group_id(workflow)
+    client_binding = []
+
+    def check():
+        _raise_if_workflow_run_cancelled(workflow, run_id)
+
+    def select(action, limit, mark_key):
+        return resolve_document_selection(
+            workflow, action, settings, actor_user_id=actor_user_id, limit=limit,
+            iter_documents=iter_workflow_loop_documents, check=check, run_id=run_id, mark_key=mark_key,
+        )
+
+    def search(text, document_ids, count):
+        # A monitor has no conversation, so its reading is not a conversation's use of the group.
+        with without_workspace_usage():
+            return hybrid_search(
+                text, actor_user_id, document_ids=document_ids, top_n=count, doc_scope='group',
+                active_group_ids=[group_id],
+            )
+
+    def complete(messages, schema):
+        if not client_binding:
+            client_binding.extend(_resolve_model_workflow_client(workflow, settings))
+        client, deployment, _provider = client_binding
+        completion = create_completion_with_response_format(
+            client.chat.completions.create,
+            {'model': deployment, 'messages': messages, 'timeout': resolve_model_stream_read_timeout_seconds(settings)},
+            response_format={'type': 'json_schema', 'json_schema': {
+                'name': 'monitoring_findings', 'strict': True, 'schema': schema,
+            }},
+            capabilities=(getattr(client, '_simplechat_route_policy', None) or {}).get('capabilities'),
+        )
+        reply = _extract_message_text(completion.choices[0].message.content) if completion.choices else ''
+        usage = _extract_token_usage(completion)
+        if not usage:
+            # A provider that reports no usage still counts toward the run's limit, at about 4 characters a token.
+            prompt, answer = sum(len(message['content']) for message in messages) // 4, len(reply) // 4
+            usage = {'prompt_tokens': prompt, 'completion_tokens': answer, 'total_tokens': prompt + answer}
+        log_token_usage(
+            user_id=actor_user_id, token_type='chat', total_tokens=usage['total_tokens'], model=deployment,
+            workspace_type='group', prompt_tokens=usage['prompt_tokens'],
+            completion_tokens=usage['completion_tokens'], group_id=group_id,
+            additional_context={'workflow_id': workflow['id'], 'run_id': run_id, 'source': 'workspace_monitoring'},
+        )
+        return reply, usage['total_tokens']
+
+    return MonitorServices(
+        unit=lambda key, operation, inputs: workflow_unit(key, operation, inputs=inputs, replay_safe=True),
+        check=check, select=select, search=search, complete=complete,
+        read_document=lambda document_id: get_document_record(actor_user_id, document_id, group_id=group_id),
+        read_passages=lambda document_id: get_ordered_document_chunks(document_id, actor_user_id, group_id=group_id),
+    )
+
+
 def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=None, actor_user_id=None, run_id=None):
     """Execute a workflow and persist a run record."""
     workflow = workflow if isinstance(workflow, dict) else {}
@@ -14241,11 +14311,11 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
         started_at = run_record['started_at']
     _save_workflow_run_record(workflow, run_record)
 
-    def finish_skipped(response_preview, marks=None):
-        """End a run that had nothing to do: no conversation, no model call and no alert."""
+    def finish_quietly(response_preview, marks=None, status='skipped'):
+        """End a run without a conversation or an alert: one with nothing to do, or a monitor's."""
         completed_at = _utc_now_iso()
         run_record.update({
-            'status': 'skipped',
+            'status': status,
             'success': True,
             'completed_at': completed_at,
             'response_preview': response_preview,
@@ -14257,7 +14327,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
             scope_id=group_id or user_id,
             workflow_id=workflow_id,
             workflow_name=workflow.get('name', ''),
-            status='skipped',
+            status=status,
             trigger_source=trigger_source,
             run_id=run_id,
             conversation_id=run_record.get('conversation_id'),
@@ -14275,7 +14345,7 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
                 'last_run_started_at': started_at,
                 'last_run_at': completed_at,
                 'last_run_id': run_id,
-                'last_run_status': 'skipped',
+                'last_run_status': status,
                 'last_run_error': '',
                 'last_run_response_preview': response_preview,
                 'last_run_trigger_source': trigger_source,
@@ -14301,6 +14371,13 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
         file_sync_result = None
         try:
             _raise_if_workflow_run_cancelled(workflow, run_id)
+            if is_monitor_workflow(workflow):
+                outcome = run_workspace_monitor(
+                    _workspace_monitor_services(workflow, run_id, run_record['triggered_by'], settings),
+                    group_id=group_id, run_id=run_id, started_at=started_at, settings=settings,
+                )
+                run_record['monitoring'] = outcome['monitoring']
+                return finish_quietly(outcome['message'], outcome['marks'], outcome['status'])
             if prior_run.get('file_sync_checked'):
                 file_sync_result = prior_run.get('file_sync')
             else:
@@ -14323,14 +14400,14 @@ def _run_authorized_workflow_impl(workflow, trigger_source='manual', user_roles=
 
                 if not file_sync_result.get('should_continue', True):
                     _raise_if_workflow_run_cancelled(workflow, run_id)
-                    return finish_skipped('No new or changed files were detected by File Sync.')
+                    return finish_quietly('No new or changed files were detected by File Sync.')
 
                 execution_workflow = _apply_file_sync_context_to_workflow(workflow, file_sync_result)
 
             skip_marks = _new_document_selection_empty(execution_workflow, settings, run_id)
             if skip_marks is not None:
                 _raise_if_workflow_run_cancelled(workflow, run_id)
-                return finish_skipped('No new documents since the last run.', skip_marks)
+                return finish_quietly('No new documents since the last run.', skip_marks)
 
             execution_workflow = _apply_workflow_run_time_context(execution_workflow, started_at)
             # The answer check is given when the run started, however it was started (from 1.0.273).

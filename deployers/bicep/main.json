@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.44.1.10279",
-      "templateHash": "1886486777768689558"
+      "templateHash": "6771423374351623871"
     }
   },
   "parameters": {
@@ -1767,7 +1767,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.44.1.10279",
-              "templateHash": "10636808214815685318"
+              "templateHash": "10983395969337968699"
             }
           },
           "parameters": {
@@ -2176,6 +2176,11 @@
               },
               {
                 "name": "group_follow_ups",
+                "partitionKeyPath": "/group_id",
+                "defaultTtl": null
+              },
+              {
+                "name": "group_monitoring_records",
                 "partitionKeyPath": "/group_id",
                 "defaultTtl": null
               },

@@ -2437,6 +2437,47 @@ def log_follow_up_event(
         )
 
 
+def log_workspace_monitoring_event(
+    event: str,
+    group_id: str,
+    details: Optional[Dict[str, Any]] = None,
+    user_id: Optional[str] = None,
+    user_email: str = ''
+) -> None:
+    """
+    Record a change to a group's monitoring, one of its runs, or a decision about a finding.
+
+    Args:
+        event (str): 'turned_on', 'changed', 'paused', 'resumed', 'turned_off', 'run_requested', 'run',
+            'finding_accepted', 'finding_dismissed' or 'finding_reopened'
+        group_id (str): ID of the group
+        details (dict, optional): What changed, a run's numbers, or the finding and the reason
+        user_id (str, optional): User ID of the person who did it. A run is recorded without one
+        user_email (str): Email of that person
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id) if user_id else 'system'
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': f'workspace_monitoring_{event}',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'monitoring': dict(details or {}),
+            'description': f'Workspace monitoring: {event.replace("_", " ")}',
+        })
+    except Exception as error:
+        log_event(
+            message='Workspace monitoring changed or ran but its activity record could not be saved.',
+            extra={'group_id': group_id, 'event': event, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_workspace_archive_event(
     event: str,
     group_id: str,

@@ -60,6 +60,8 @@ from functions_group_workflows import (
     get_group_workflow,
     update_group_workflow_runtime_fields,
 )
+from functions_workspace_monitoring import queue_due_monitor_run
+from functions_workspace_monitoring_policy import is_monitor_workflow
 from functions_settings import get_settings, is_group_workflows_enabled_for_group, update_settings
 from functions_m365_workflow_binding import (
     M365_ACTIVE_STATES,
@@ -736,7 +738,8 @@ def check_due_workflows_once():
             group_id = str(workflow.get('group_id') or '').strip()
             if not workflow_id or not group_id:
                 continue
-            if not is_group_workflows_enabled_for_group(settings, group_id):
+            # A monitor decides for itself whether it may run, and always moves its next run time on.
+            if not is_monitor_workflow(workflow) and not is_group_workflows_enabled_for_group(settings, group_id):
                 continue
 
             lock_document = acquire_distributed_task_lock(f'group_workflow_run_{group_id}_{workflow_id}', lease_seconds=900)
@@ -762,6 +765,11 @@ def check_due_workflows_once():
                             continue
                     except Exception:
                         pass  # Run the workflow when its next run time cannot be parsed.
+
+                if is_monitor_workflow(refreshed_workflow):
+                    started = queue_due_monitor_run(refreshed_workflow)
+                    results.append({'scope': 'group', 'workflow_id': workflow_id, 'success': started})
+                    continue
 
                 if refreshed_workflow.get('durable_execution') is True:
                     if not refreshed_workflow.get('active_run_id'):

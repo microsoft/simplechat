@@ -2463,6 +2463,14 @@ def get_settings(use_cosmos=False, include_source=False):
         # Follow-ups: a list each group keeps of what it is still waiting on or looking for.
         'enable_workspace_follow_ups': False,
 
+        # Monitoring: a scheduled run that compares a group's new documents with its follow-ups and
+        # earlier documents. Needs follow-ups and group workflows. The limits are the most an Owner may set.
+        'enable_workspace_monitoring': False,
+        'workspace_monitoring_most_frequent': 'daily',
+        'workspace_monitoring_max_tokens_per_run': 1000000,
+        'workspace_monitoring_max_documents_per_run': 25,
+        'workspace_monitoring_max_run_minutes': 30,
+
         # Reading a conversation that used a group's documents, after a second person approved it.
         # Needs the group conversation list above, which is where conversations are found.
         'enable_workspace_conversation_access_requests': False,

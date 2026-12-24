@@ -201,12 +201,12 @@ export function gapReasonText(reason: string): GapReasonText {
 
 const GAP_KINDS: Record<string, string> = {
     agent_memory: 'Agent memory', conversations: 'Conversation', documents: 'Document', follow_ups: 'Follow-ups',
-    prompts: 'Prompts', workspace: 'Group',
+    monitoring: 'Monitoring', prompts: 'Prompts', workspace: 'Group',
 };
 
 /** How one gap is named. A conversation has no title here, because its title belongs to its people. */
 export function gapName(gap: ArchiveGap): string {
-    if (['prompts', 'agent_memory', 'follow_ups', 'workspace'].includes(gap.kind)) return GAP_KINDS[gap.kind];
+    if (['prompts', 'agent_memory', 'follow_ups', 'monitoring', 'workspace'].includes(gap.kind)) return GAP_KINDS[gap.kind];
     if (gap.file_name) return gap.version ? `${gap.file_name}, version ${gap.version}` : gap.file_name;
     return `${GAP_KINDS[gap.kind] ?? 'Item'} ${gap.id}`;
 }

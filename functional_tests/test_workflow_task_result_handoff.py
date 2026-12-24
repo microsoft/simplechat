@@ -237,6 +237,7 @@ def build_inventory_run(record_count=1, note_size=0, *, blob=True):
         "selection_marks_to_save": selection_marks_to_save,
         # The real Microsoft 365 time zone scope a run holds for its steps.
         "m365_display_time_zone": m365_display_time_zone,
+        "is_monitor_workflow": lambda workflow: False,
     })
     runner.update({
         "_result_reads": loaded_refs,

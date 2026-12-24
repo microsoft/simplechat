@@ -20,7 +20,7 @@ from functions_workflow_chat_delivery import (
 )
 from functions_workflow_definitions import WORKFLOW_DEFINITION_FIELDS, workflow_definition_revision
 from functions_workflow_document_selection import merge_selection_marks
-from functions_workflow_execution_access import _authorize_execution
+from functions_workflow_execution_access import _authorize_execution, authorize_monitor_start
 from functions_workflow_flow import compile_workflow_flow
 from functions_workflow_repeat_state import prepare_repeat_grant
 from functions_workflow_result_store import delete_workflow_run_results, load_workflow_task_result, save_workflow_task_result
@@ -32,6 +32,7 @@ from functions_workflow_runtime_store import (
     validate_repeat_admission_policy,
     WAITING_STATES,
 )
+from functions_workspace_monitoring_policy import is_monitor_workflow
 from public_source_policy import current_public_source_policy
 
 
@@ -140,6 +141,8 @@ def queue_durable_workflow_run(
         raise LookupError("Workflow not found.")
     if current.get("durable_execution") is not True:
         raise ValueError("Durable execution is not enabled for this workflow.")
+    if is_monitor_workflow(current):
+        authorize_monitor_start(current, actor_user_id, settings)
     _authorize_execution(current, actor_user_id, settings)
     if type(current.get("definition_version", 1)) is not int or current.get("definition_version", 1) not in {1, 2, 3}:
         raise ValueError("This workflow definition requires a newer execution engine.")

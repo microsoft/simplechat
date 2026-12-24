@@ -88,6 +88,7 @@ def workflow_environment():
                 "_create_token_usage_aggregate": lambda: {},
                 "debug_print": Mock(),
                 "get_plugin_logger": Mock(),
+                "is_monitor_workflow": lambda workflow: False,
                 "Kernel": lambda: SimpleNamespace(services={}),
                 "get_workflow_kernel_settings": lambda settings: settings,
                 "load_user_semantic_kernel": Mock(

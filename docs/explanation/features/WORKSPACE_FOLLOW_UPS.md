@@ -37,6 +37,7 @@ Every change writes a history entry in the same transaction as the change, so ne
 | `note` | What someone wrote |
 | `closed` | The reason and an optional note |
 | `reopened` | Who reopened it |
+| `finding_linked` | A [monitoring](WORKSPACE_MONITORING.md) finding about it that someone accepted, from 1.0.459 |
 
 Entries are never changed. The reasons for closing are `resolved`, `no_longer_needed` and `added_by_mistake`.
 
