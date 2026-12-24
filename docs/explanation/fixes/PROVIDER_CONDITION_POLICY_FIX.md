@@ -92,7 +92,7 @@
 | `functions_orchestration_model_failures.py` | Types a model error through the policy; its loops wrap the policy's; adds the async loop |
 | `foundry_agent_runtime.py` | Every invocation keeps its own thread; typed HTTP failures (`_foundry_http_error`) |
 | `route_backend_chats.py` | `perform_web_search` on the policy; turn wait budget; typed cause in the reply; non-streamed answer wait; typed limit check |
-| `functions_web_search_results.py` | `web_search_unavailable_message`, `web_search_unavailable_note`, `note_web_search_unavailable` |
+| `functions_web_search_results.py` | `web_search_unavailable_message`, `web_search_unavailable_note`, `note_web_search_unavailable` (from 1.0.414, `note_web_searches` replaces the last two) |
 | `functions_web_iq.py` | No inner retry; `WebIQError` states typed facts and Retry-After |
 | `model_tool_chat_completion.py` | An agent's model request waits by the policy |
 | `functions_orchestration_adapters.py`, `functions_orchestration_executor.py` | Search and step failures typed by the policy |
@@ -126,7 +126,7 @@ The failure shape comes from the run's telemetry: the `[WEB_SEARCH] A web search
 | A limit lasting as long as run 21's (162 s) | three tries inside it, no results | returns results after the third wait |
 | A limit that outlasts 180 s | — | gives up as `provider_rate_limited`: 4 attempts, 180 s waited |
 | What the reply model is told | The provider's text, with "inform the user that the web search encountered an error" | `[WEB_SEARCH_UNAVAILABLE] {"cause": "provider_rate_limited", "attempts": 4, "waited_seconds": 180}` and "The web search service is busy right now. Try again in a minute." |
-| What the reply carries | Whatever the model wrote | The model's reply, then: **Web search returned no results for this reply.** The web search service is busy right now. Try again in a minute. |
+| What the reply carries | Whatever the model wrote | The model's reply, then: **Web search returned no results for this reply.** (from 1.0.414, a **Not checked** line under **What was checked for this answer**) The web search service is busy right now. Try again in a minute. |
 
 The orchestrated search in the same replay reads `rate_limit_exceeded` and fails its step as `provider_rate_limited`, as it did in the run. It does not wait in place, and the step's retry waits 60 s by the same budget.
 
