@@ -38,7 +38,7 @@ Container `case_conversation_records`, partition key `/record_key`. It is part o
 | `record_key` | Items |
 | --- | --- |
 | `group:<group id>\|<conversation id>` | `record`, the header; then one item for each stored conversation, message and processing note |
-| `conversation:<conversation id>` | `cases`, which names the records the conversation is in |
+| `conversation:<conversation id>` | `cases`, which names the records the conversation is in; then one item for each answer its member gave about combining a case with other sources |
 
 Each message item has the hash and time of the first copy and of the latest one, how often it was copied, and `other_scopes`: the other groups and personal workspaces the conversation had used when the message was first copied.
 
@@ -84,17 +84,41 @@ Everything shown comes from the case's own copy, which is brought up to date fir
 | --- | --- |
 | The conversation began after everyone who wrote in it had accepted an agreement that says the case team can read | `told_at()` for each person, and the time of the first message, including those before the record |
 | The turn has a question by a known person, asked after the group became legal and after the record began | The question's author. In a shared conversation an answer belongs to the question it names |
-| Nothing private had been used in the conversation by the end of the turn | The message fields, the question's document scope, the usage index, the conversation's own record and the copy's `other_scopes` |
+| Nothing private had been used in the conversation by the end of the turn, or the member had agreed to it before the turn (see [Combining a case with other sources](#combining-a-case-with-other-sources)) | The message fields, the question's document scope, the usage index, the conversation's own record and the copy's `other_scopes` |
 
 Private is everything except this case's documents, public workspaces and the web. `functions_case_reading_policy.py` lists the message fields that are known to be harmless. A field that isn't on the list keeps the turn closed, so a new kind of source is private until someone adds it.
 
-One private source closes its own turn and every later one, because later answers can repeat it. These always count as private: an agent's answer, a workflow's message, recalled facts about the person, Microsoft 365 items, another conversation, and a search of all documents. Saved instructions don't.
+One private source closes its own turn and every later one, because later answers can repeat it. These always count as private: an agent's answer, a workflow's message, recalled facts about the person, Microsoft 365 items and another conversation. Saved instructions don't.
 
 A closed turn is counted where it is. The answer doesn't say why it is closed, because the reason could tell what else the person had used. The conversation's title is left out unless all of it is open. What stays closed can be read through a request that a different person approves, if that is turned on (see [CONVERSATION_CONTENT_ACCESS.md](CONVERSATION_CONTENT_ACCESS.md)). A grant that works is used first, because it covers more.
 
 Masked text stays masked, and a withdrawn answer is not shown. A conversation that the member removed from their list can still be read.
 
 Each read writes a `conversation_content_viewed` activity record with `basis: case_record` and the number of messages shown and turns not shown. It never holds what was said.
+
+### Combining a case with other sources
+
+A member can use a case together with their own documents, another group or another legal workspace. They can say, before sending, that the Owner and Admins may read what the conversation takes from there. The server stores that answer with who gave it, when, which cases it is for and which workspaces it names. An answer is only ever added, never changed, and giving the same answer again keeps the time of the first one.
+
+A turn that used something private opens only when an answer from the person whose conversation it is
+
+- was given before the turn began
+- is for this case
+- names every workspace that had been used by the end of the turn, including what was used before the case
+
+The message is never refused for lack of an answer. The turn is kept in the record and stays closed, so a page that didn't ask opens nothing. An answer given later opens the turns after it, not the ones before.
+
+| Used in the turn | What the answer has to name |
+| --- | --- |
+| The member's own documents | Their personal workspace |
+| Another group, or another case | That group. Agreeing to two cases covers each for the other |
+| A search of all documents | That everything was searched, and every workspace the answer drew on. A workspace the member joined later was not part of the question |
+| A personal document that someone else shared with them | Nothing covers it, because it isn't theirs to agree to |
+| Anything that can't be traced to a workspace | Nothing covers it |
+
+A shared conversation is never opened by an answer, because the other people in it were not asked.
+
+The Owner and Admins read the text of the turn. Documents from the other sources are not named and can't be opened.
 
 ### API
 
@@ -105,6 +129,8 @@ Each read writes a `conversation_content_viewed` activity record with `basis: ca
 | `GET /api/v2/workspaces/group/<group_id>` | `workspace.keeps_case_record`, `workspace.case_team_reads`, and `sections.conversations` while the record can be read |
 | `GET /api/workspaces/group/<group_id>/conversation-access/conversations/<conversation_id>` | Without a grant, the open turns of the case record. `access.basis` is `case_record`, and `{"closed_turns": n}` stands where turns are closed |
 | `GET /api/workspaces/group/<group_id>/conversation-usage` | Open to the Owner and Admins while the record can be read. With the group conversation list off, it has no titles or counts of other workspaces, and `titles_shown` is `false` |
+| `GET /api/conversations/<conversation_id>/case-sources` | The caller's own answers in their own conversation |
+| `POST /api/conversations/<conversation_id>/case-sources` | Stores `agreed`, `case_ids`, `sources` and `search_all`. Refused for a conversation that isn't the caller's alone, a workspace they can't use, or a case whose record can't be read |
 | The conversation deletes | Allowed in the case above |
 
 ### Configuration
@@ -121,6 +147,7 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functions_case_records.py`: the copy, the end of a turn, the check before a delete, what a package reads, and the background pass
 - `functions_case_reading_policy.py`: which turns open. `conversation_opens` alone decides about conversations that began earlier
 - `functions_case_reading.py`: what a reader gets, from the copy only
+- `functions_case_sources.py`, `route_backend_case_sources.py`: what a member answers before combining a case with other sources
 - `functions_conversation_access.py`: who gets in, by grant or by running the legal workspace
 - `functions_legal_hold.py`: `assert_conversation_removable`
 - `functions_workspace_archive.py`: the case record in an archive package
@@ -140,6 +167,7 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 
 - `functional_tests/test_case_records.py`: who keeps a record, where it starts, changes, simultaneous and failed copies, and every module that opens the container
 - `functional_tests/test_case_reading.py`: each condition, shared conversations, a live message that differs from the copy, unknown sources, and the record of each read
+- `functional_tests/test_case_sources.py`: which answers open a turn, what no answer covers, and who can store one
 - `ui_tests/test_v2_case_conversations.py`: the list and reader, light and dark, desktop and phone
 - `functional_tests/test_case_record_removal.py`: when a conversation can be removed
 - `functional_tests/test_workspace_archive_job.py`: the case record in a package, and what is a gap

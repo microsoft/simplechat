@@ -1,0 +1,120 @@
+# functions_case_sources.py
+"""The question a member answers before a legal workspace is combined with something else.
+
+A legal workspace keeps the conversations that use it, and its Owner and Admins may be able to read
+them. When such a conversation also uses the member's own documents, another group or another legal
+workspace, the member is asked first whether they may read what is taken from there. The question is
+asked once for a conversation and what it combines.
+
+An answer is only stored here. ``functions_case_reading_policy`` compares it with what each turn used,
+so a page that never asked, or sources that were not named, open nothing. A refusal is stored too, so
+the member isn't asked again and again. It doesn't keep the conversation out of the case's record.
+"""
+
+from azure.cosmos.exceptions import CosmosResourceNotFoundError
+
+from functions_appinsights import log_event
+from functions_case_reading_policy import EVERYTHING, case_team_may_read
+from functions_case_records import read_sources_answers, save_sources_answer
+from functions_document_source_discovery import source_catalog
+from functions_group import find_group_by_id
+from functions_settings import get_settings
+from public_errors import PublicValueError
+
+MAX_NAMED = 500
+
+
+class CaseSourcesError(PublicValueError):
+    """What was sent can't be recorded. The message is written for the member."""
+
+
+def _own_conversation(conversation_id, user_id):
+    """Refuse a conversation that isn't this person's alone. Others in a shared one were not asked."""
+    # Loaded here, as in functions_case_records, so that this module loads without the application's clients.
+    from config import cosmos_conversations_container
+    try:
+        conversation = cosmos_conversations_container.read_item(item=conversation_id, partition_key=conversation_id)
+    except CosmosResourceNotFoundError:
+        conversation = {}
+    if not user_id or conversation.get("user_id") != user_id or conversation.get("collaboration_conversation_id"):
+        raise LookupError("That conversation is no longer available.")
+
+
+def _named_scopes(sources):
+    if not isinstance(sources, list) or len(sources) > MAX_NAMED:
+        raise CaseSourcesError("Choose valid document sources.")
+    scopes = set()
+    for source in sources:
+        kind = source.get("kind") if isinstance(source, dict) else None
+        scope_id = source.get("id") if kind == "group" else None
+        if kind == "personal":
+            scopes.add(("personal", None))
+        elif kind == "group" and isinstance(scope_id, str) and scope_id.strip():
+            scopes.add(("group", scope_id.strip()))
+        else:
+            raise CaseSourcesError("Choose valid document sources.")
+    return scopes
+
+
+def _public_answer(answer):
+    return {
+        "agreed": answer.agreed,
+        "case_ids": sorted(answer.group_ids),
+        "search_all": EVERYTHING in answer.scopes,
+        "sources": [
+            {"kind": "personal"} if scope_type == "personal" else {"kind": "group", "id": scope_id}
+            for scope_type, scope_id in sorted(answer.scopes - {EVERYTHING})
+        ],
+    }
+
+
+def list_answers(conversation_id, user_id):
+    """What this person already answered in their own conversation."""
+    _own_conversation(conversation_id, user_id)
+    return [_public_answer(answer) for answer in read_sources_answers(conversation_id) if answer.user_id == user_id]
+
+
+def record_answer(conversation_id, user_id, payload):
+    """Store an answer to exactly what the member was shown, and return all of theirs.
+
+    ``case_ids`` are the legal workspaces the question named and ``sources`` what it said is combined
+    with them. ``search_all`` stands for everything the member can use now: a workspace they join later
+    was not part of the question.
+    """
+    payload = payload if isinstance(payload, dict) else {}
+    agreed, search_all = payload.get("agreed"), payload.get("search_all", False)
+    case_ids = payload.get("case_ids")
+    if type(agreed) is not bool or type(search_all) is not bool or not isinstance(case_ids, list) or not case_ids \
+            or len(case_ids) > MAX_NAMED or not all(isinstance(case_id, str) and case_id for case_id in case_ids):
+        raise CaseSourcesError("This answer couldn't be read. Reload the page and try again.")
+    named = _named_scopes(payload.get("sources") or [])
+    _own_conversation(conversation_id, user_id)
+
+    settings = get_settings()
+    usable = {
+        (scope["kind"], scope["id"]) for scope in source_catalog(user_id, settings, conversation_id)
+        if scope["kind"] in ("personal", "group")
+    }
+    if named - usable or {("group", case_id) for case_id in case_ids} - usable:
+        raise CaseSourcesError("One of these workspaces is no longer available. Review your sources.")
+    if not all(case_team_may_read(find_group_by_id(case_id), settings) for case_id in case_ids):
+        raise CaseSourcesError("What this workspace keeps has changed. Reload the page and try again.")
+    # The question named the cases too, and each of two cases is something else to the other.
+    scopes = named | {("group", case_id) for case_id in case_ids} | (usable if search_all else set())
+    if not search_all and len(scopes) < 2:
+        raise CaseSourcesError("Choose valid document sources.")
+
+    save_sources_answer(
+        conversation_id, user_id, agreed=agreed, group_ids=set(case_ids), scopes={
+            *((kind, user_id if kind == "personal" else scope_id) for kind, scope_id in scopes),
+            *((EVERYTHING,) if search_all else ()),
+        },
+    )
+    log_event(
+        "[CASE_SOURCES] A member answered whether a case team may read what is combined with the case.",
+        extra={
+            "conversation_id": conversation_id, "user_id": user_id, "agreed": agreed, "group_ids": sorted(set(case_ids)),
+            "source_count": len(scopes), "search_all": search_all,
+        },
+    )
+    return list_answers(conversation_id, user_id)
