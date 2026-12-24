@@ -12,6 +12,7 @@ import { WorkspaceLeavePrompt } from '../components/workspace/WorkspaceEditorFra
 import { SharedWorkspaceOverview } from '../components/workspace/SharedWorkspaceOverview';
 import { LegalHoldPanel } from '../components/workspace/LegalHoldPanel';
 import { WorkspaceConversationNotice } from '../components/workspace/ConversationUsageNotice';
+import { MonitoringOverviewLine } from '../components/workspace/MonitoringOverviewLine';
 import { AgreementOnOverview, WorkspaceAgreementEditor, WorkspaceAgreementPage } from '../components/workspace/WorkspaceAgreement';
 import { LegalWorkspaceBar } from '../components/workspace/LegalWorkspace';
 import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
@@ -46,7 +47,9 @@ import { GROUP_MANAGE_SECTIONS } from './workspace/groupManageSections';
 import { GROUP_SHARING_SECTIONS } from './workspace/sharingSections';
 import { GROUP_OPTIONAL_SECTIONS } from './workspace/groupOptionalSections';
 import { FollowUpsSection } from './workspace/FollowUpsSection';
+import { MonitoringSection } from './workspace/MonitoringSection';
 import { FOLLOW_UPS_SECTION_ID } from '../lib/followUps';
+import { MONITORING_SECTION_ID } from '../lib/workspaceMonitoring';
 import { LinksSection } from './workspace/LinksSection';
 import { ActionsSection } from './workspace/ActionsSection';
 import { ActionEditorPage } from './workspace/ActionEditorPage';
@@ -238,6 +241,8 @@ export function GroupWorkspacePage() {
     // is full-bleed whenever the section is available, as the agent and action editors are.
     const nativeWorkflows = Boolean(ready && section === 'workflows' && selected?.enabled);
     const followUps = Boolean(ready && section === FOLLOW_UPS_SECTION_ID && !resourceId && selected?.enabled);
+    const monitoringOn = Boolean(context?.sections[MONITORING_SECTION_ID]?.enabled);
+    const monitoring = Boolean(ready && section === MONITORING_SECTION_ID && !resourceId && selected?.enabled);
     const groupAgentAdapter = useMemo(
         () => context?.sections.agents.enabled
             ? createGroupAgentWorkbench({ kind: 'group', id: context.scope.id, name: context.workspace.name }, context.agent_management, groupActionAdapter)
@@ -437,7 +442,7 @@ export function GroupWorkspacePage() {
     );
 
     const agreementNeeded = Boolean(context?.agreement?.needed);
-    const fullBleed = nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || followUps;
+    const fullBleed = nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || followUps || monitoring;
     // The agreement is read like a page, so it scrolls even where the section itself fills the pane.
     const fillsPane = fullBleed && !agreementNeeded;
     if (!enabled) return (
@@ -490,6 +495,7 @@ export function GroupWorkspacePage() {
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
                             <WorkspaceConversationNotice scopeType="group" />
+                            {monitoringOn ? <MonitoringOverviewLine groupId={context.scope.id} /> : null}
                             {context.agreement?.applies ? <AgreementOnOverview groupId={context.scope.id} ownerName={context.workspace.owner.display_name} /> : null}
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
                                 description="Shared documents, prompts and automation for this group. A locked section shows why it's unavailable to you." />
@@ -565,7 +571,10 @@ export function GroupWorkspacePage() {
                                 ) : section === 'prompts' && !resourceId ? (
                                     <GroupPromptsSection context={context} />
                                 ) : followUps ? (
-                                    <FollowUpsSection groupId={context.scope.id} interactionDisabled={accessUnconfirmed}
+                                    <FollowUpsSection groupId={context.scope.id} monitoring={monitoringOn} interactionDisabled={accessUnconfirmed}
+                                        onDirtyChange={reportDocumentDirty} onBusyChange={reportDocumentBusy} />
+                                ) : monitoring ? (
+                                    <MonitoringSection groupId={context.scope.id} owner={context.role === 'Owner'} interactionDisabled={accessUnconfirmed}
                                         onDirtyChange={reportDocumentDirty} onBusyChange={reportDocumentBusy} />
                                 ) : section === 'identities' && !resourceId && groupIdentityAdapter ? (
                                     <GroupIdentitiesSection adapter={groupIdentityAdapter}

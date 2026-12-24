@@ -84,6 +84,7 @@ from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreement
 from functions_workspace_archive_state import archived_at
 from functions_workspace_branding import get_workspace_logo_metadata, normalize_workspace_hero_color
 from functions_workspace_conversation_usage import workspace_conversation_list_enabled
+from functions_workspace_monitoring_policy import monitoring_enabled
 from functions_workspace_sections import WORKSPACE_SECTION_GROUPS
 from functions_public_document_policy import (
     public_document_collaboration_operations,
@@ -335,6 +336,10 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
     # follow-ups and notes; what else they may do comes with each follow-up.
     if follow_ups_enabled(settings):
         sections["follow-ups"] = {**section(True, True), "group": "knowledge"}
+
+    # Monitoring too. Every member reads its findings; who sets it up and who reviews come from its own read.
+    if monitoring_enabled(settings):
+        sections["monitoring"] = {**section(True, role == "Owner"), "group": "automation"}
 
     logo = get_workspace_logo_metadata(group)
     owner = group.get("owner") or {}

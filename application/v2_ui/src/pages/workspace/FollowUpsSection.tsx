@@ -9,9 +9,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { clsx } from 'clsx';
 import {
-    CircleCheck, ListTodo, Loader2, Pencil, Plus, RotateCcw, StickyNote, type LucideIcon,
+    CircleCheck, ListTodo, Loader2, Pencil, Plus, Radar, RotateCcw, StickyNote, type LucideIcon,
 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ReviewFact } from '../../components/review/ReviewParts';
 import { ReviewDetailEmpty, ReviewWorkbenchLayout } from '../../components/review/ReviewWorkbenchLayout';
 import { EmptyState, GlassButton } from '../../components/ui/primitives';
@@ -23,6 +23,7 @@ import {
     type FollowUpPage, type FollowUpView,
 } from '../../lib/followUps';
 import { codePointLength } from '../../lib/groupDirectory';
+import { counted, monitoringApi } from '../../lib/workspaceMonitoring';
 import { CloseFollowUpDialog, FollowUpFormDialog } from './FollowUpForm';
 
 const VIEWS: readonly { id: FollowUpView; label: string }[] = [
@@ -35,6 +36,7 @@ const EMPTY: Record<FollowUpView, { title: string; description: string }> = {
 };
 const HISTORY_ICON: Record<FollowUpHistoryEntry['kind'], LucideIcon> = {
     created: Plus, edited: Pencil, note: StickyNote, closed: CircleCheck, reopened: RotateCcw,
+    finding_linked: Radar,
 };
 
 function message(cause: unknown, fallback: string): string {
@@ -50,7 +52,7 @@ function Initials({ name }: { name: string }) {
     );
 }
 
-function FollowUpRow({ item, selected, onSelect }: { item: FollowUp; selected: boolean; onSelect: () => void }) {
+function FollowUpRow({ item, toReview, selected, onSelect }: { item: FollowUp; toReview: number; selected: boolean; onSelect: () => void }) {
     const late = item.status === 'open' && isPastDue(item.due_on);
     return (
         <li className="border-b border-edge last:border-b-0">
@@ -59,6 +61,7 @@ function FollowUpRow({ item, selected, onSelect }: { item: FollowUp; selected: b
                     selected ? 'bg-accent-soft' : 'hover:bg-surface-1')}>
                 <span className={clsx('block text-sm break-words', selected ? 'font-medium text-accent' : 'text-text-1')}>{item.title}</span>
                 <span className="mt-1.5 flex min-h-6 flex-wrap items-center gap-1.5">
+                    {toReview ? <Pill tone="accent">{toReview.toLocaleString()} to review</Pill> : null}
                     {item.due_on && item.status === 'open' ? (
                         <Pill tone={late ? 'warn' : 'neutral'}>{late ? 'Was due' : 'Due'} {workspaceDateLabel(item.due_on)}</Pill>
                     ) : null}
@@ -70,7 +73,7 @@ function FollowUpRow({ item, selected, onSelect }: { item: FollowUp; selected: b
     );
 }
 
-function HistoryEntry({ entry }: { entry: FollowUpHistoryEntry }) {
+function HistoryEntry({ groupId, entry, linkFindings }: { groupId: string; entry: FollowUpHistoryEntry; linkFindings: boolean }) {
     const Icon = HISTORY_ICON[entry.kind] ?? StickyNote;
     const before = earlierDetail(entry);
     return (
@@ -78,6 +81,10 @@ function HistoryEntry({ entry }: { entry: FollowUpHistoryEntry }) {
             <Icon size={15} aria-hidden="true" className={clsx('mt-0.5 shrink-0', entry.kind === 'closed' ? 'text-ok' : 'text-text-3')} />
             <div className="min-w-0 flex-1">
                 <p className="text-sm break-words whitespace-pre-wrap text-text-1">{describeHistoryEntry(entry)}</p>
+                {linkFindings && entry.finding_id ? (
+                    <Link to={`/groups/${encodeURIComponent(groupId)}/monitoring?view=accepted&finding=${encodeURIComponent(entry.finding_id)}`}
+                        className="text-xs text-accent underline underline-offset-2">Open the finding</Link>
+                ) : null}
                 {before ? (
                     <details className="mt-0.5 text-xs text-text-2">
                         <summary className="cursor-pointer text-text-3">Show the earlier detail</summary>
@@ -117,8 +124,10 @@ function NoteBox({ busy, disabled, onDraft, onAdd }: {
     );
 }
 
-export function FollowUpsSection({ groupId, interactionDisabled, onDirtyChange, onBusyChange }: {
+export function FollowUpsSection({ groupId, monitoring, interactionDisabled, onDirtyChange, onBusyChange }: {
     groupId: string;
+    /** Whether this group has monitoring, whose findings are counted on each follow-up. */
+    monitoring: boolean;
     interactionDisabled: boolean;
     onDirtyChange: (dirty: boolean) => void;
     onBusyChange: (busy: boolean) => void;
@@ -131,6 +140,7 @@ export function FollowUpsSection({ groupId, interactionDisabled, onDirtyChange, 
     const [list, setList] = useState<{ view: FollowUpView; page: FollowUpPage } | null>(null);
     const [loading, setLoading] = useState(true);
     const [listError, setListError] = useState('');
+    const [toReview, setToReview] = useState<ReadonlyMap<string, number>>(new Map());
     const [detail, setDetail] = useState<FollowUpDetail | null>(null);
     const [detailError, setDetailError] = useState('');
     const [detailRead, setDetailRead] = useState({ whole: false, attempt: 0 });
@@ -170,6 +180,17 @@ export function FollowUpsSection({ groupId, interactionDisabled, onDirtyChange, 
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
     }, [groupId, view, query]);
+
+    useEffect(() => {
+        setToReview(new Map());
+        if (!monitoring) return undefined;
+        const controller = new AbortController();
+        // An extra on the list. The Monitoring page reports it when findings can't be read.
+        void monitoringApi.summary(groupId, 'new', controller.signal)
+            .then((summary) => { if (!controller.signal.aborted) setToReview(new Map(summary.follow_ups.map((entry) => [entry.id, entry.count]))); })
+            .catch(() => undefined);
+        return () => controller.abort();
+    }, [groupId, monitoring]);
 
     // Opening a view with nothing chosen shows its first follow-up.
     const shown = list?.view === view ? list.page : null;
@@ -267,7 +288,7 @@ export function FollowUpsSection({ groupId, interactionDisabled, onDirtyChange, 
                             : shown.follow_ups.length ? (
                                 <ul aria-busy={loading}>
                                     {shown.follow_ups.map((row) => (
-                                        <FollowUpRow key={row.id} item={row} selected={row.id === selectedId} onSelect={() => show({ id: row.id })} />
+                                        <FollowUpRow key={row.id} item={row} toReview={toReview.get(row.id) ?? 0} selected={row.id === selectedId} onSelect={() => show({ id: row.id })} />
                                     ))}
                                 </ul>
                             ) : query.search ? (
@@ -308,6 +329,11 @@ export function FollowUpsSection({ groupId, interactionDisabled, onDirtyChange, 
                                         {saving ? <Loader2 size={13} className="animate-spin" aria-hidden="true" /> : <RotateCcw size={13} aria-hidden="true" />}Reopen</GlassButton> : null}
                                 </div>
                             </div>
+                            {toReview.get(item.id) ? (
+                                <Link to={`/groups/${encodeURIComponent(groupId)}/monitoring?view=review&follow_up=${encodeURIComponent(item.id)}`}
+                                    className="flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-sm text-accent hover:underline">
+                                    <Radar size={15} aria-hidden="true" />{counted(toReview.get(item.id) ?? 0, 'finding', 'findings')} from monitoring to review</Link>
+                            ) : null}
                             {saveError && !dialog ? <SectionError message={saveError} /> : null}
                             <dl className="grid grid-cols-2 gap-x-6 border-y border-edge @xl:grid-cols-4">
                                 {item.closed_reason ? <ReviewFact label="Closed">{CLOSED_REASON_LABELS[item.closed_reason]}</ReviewFact> : null}
@@ -322,7 +348,7 @@ export function FollowUpsSection({ groupId, interactionDisabled, onDirtyChange, 
                             ) : null}
                             <section aria-label="History">
                                 <h4 className="mb-2 text-xs font-semibold text-text-3">History</h4>
-                                <ol className="space-y-3">{detail.history.map((entry) => <HistoryEntry key={entry.id} entry={entry} />)}</ol>
+                                <ol className="space-y-3">{detail.history.map((entry) => <HistoryEntry key={entry.id} groupId={groupId} entry={entry} linkFindings={monitoring} />)}</ol>
                                 {detail.history_has_more && !detailRead.whole ? (
                                     <GlassButton size="sm" className="mt-3" onClick={() => setDetailRead((current) => ({ ...current, whole: true }))}>Show earlier history</GlassButton>
                                 ) : null}

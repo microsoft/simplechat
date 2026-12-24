@@ -2,7 +2,7 @@
 # test_workspace_monitoring_setup.py
 """
 Functional test for setting up a group's monitor and starting its runs.
-Version: 1.0.472
+Version: 1.0.473
 Implemented in: 1.0.472
 
 This test ensures that only the Owner sets monitoring up while every member can see it, that the
@@ -43,7 +43,7 @@ CHANGES = (
     ('POST', '/monitoring/pause', {}), ('POST', '/monitoring/resume', {}),
     ('POST', '/monitoring/turn-off', {}), ('POST', '/monitoring/run', {}),
 )
-READS = ('/monitoring', '/monitoring/runs', '/monitoring/findings')
+READS = ('/monitoring', '/monitoring/runs', '/monitoring/findings', '/monitoring/findings/summary')
 
 
 @pytest.fixture
@@ -300,6 +300,73 @@ def test_an_owner_who_has_to_accept_the_agreement_is_named_as_the_reason(world):
     assert schedule_passes(world)[0]['success'] is True
 
 
+@pytest.mark.parametrize('archive, code', [
+    ({'state': 'archiving'}, 'workspace_archiving'), ({'state': 'gaps'}, 'workspace_archiving'),
+    ({'state': 'archived', 'finished_at': '2026-12-01T00:00:00Z'}, 'workspace_archived'),
+])
+def test_an_archived_group_says_it_is_archived_though_nothing_was_recorded(world, archive, code):
+    world.set_up()
+    world.groups['gx'].update(status='locked', lifecycle={'archive': {'archive_id': 'a', **archive}})
+    shown = world.ok('GET', user='uma')
+    assert (shown['state'], shown['attention']) == ('on', None)
+    assert shown['blocked'] == {'code': code, 'message': policy.ATTENTION_MESSAGES[code]}
+
+
+@pytest.mark.parametrize('trouble, code', [
+    (lambda world: world.groups['gx'].update(status='locked'), 'workspace_read_only'),
+    (lambda world: world.groups['gx'].update(owner={}), 'owner_unavailable'),
+])
+def test_what_stops_a_run_is_named_before_the_next_scheduled_time(world, trouble, code):
+    world.set_up()
+    assert world.ok('GET')['blocked'] is None
+    trouble(world)
+    blocked = world.ok('GET', user='uma')['blocked']
+    assert (blocked or {}).get('code') == code
+
+
+def test_the_agreement_the_owner_has_to_accept_is_named_until_they_do(world):
+    world.set_up()
+    world.settings['enable_group_workspace_agreements'] = True
+    world.groups['gx']['workspace_agreement'] = {'enabled': True, 'ask_on': ['chat'], 'version': 1, 'text': 'Terms.'}
+    assert world.ok('GET', user='uma')['blocked']['code'] == 'workspace_agreement'
+    world.accepted.add('olga')
+    assert world.ok('GET', user='uma')['blocked'] is None
+
+
+def test_a_group_that_lost_its_workflows_says_so(world, monkeypatch):
+    world.set_up()
+    monkeypatch.setattr(monitoring, 'is_group_workflows_enabled_for_group', lambda *_args: False)
+    assert world.ok('GET')['blocked']['code'] == 'workflows_unavailable'
+
+
+def test_the_owner_sees_how_much_looking_back_would_read(world, monkeypatch):
+    asked = []
+
+    def candidates(scope, **request):
+        asked.append((scope, request['group_ids'], request['uploaded_after']))
+        return iter(range(7))
+
+    monkeypatch.setattr(monitoring, 'iter_document_access_index_candidates', candidates)
+    monkeypatch.setattr(monitoring.time, 'time', lambda: NOW)
+    path = '/monitoring/look-back'
+    assert world.ok('GET', path, query={'days': '2'}) == {'days': 2, 'documents': 7, 'more': False}
+    since = datetime.fromtimestamp(NOW - 2 * DAY, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+    assert asked == [('group', ['gx'], since)]
+    monkeypatch.setattr(monitoring, 'LOOK_BACK_COUNT_LIMIT', 5)
+    assert world.ok('GET', path, query={'days': '2'}) == {'days': 2, 'documents': 5, 'more': True}
+
+    assert world.call('GET', path, user='adam', query={'days': '2'})[0] == 403
+    for days in ('', '-1', '1.5', str(monitoring.MAX_LOOK_BACK_DAYS + 1)):
+        assert world.call('GET', path, query={'days': days})[0] == 400, days
+
+    def unavailable(*_args, **_kwargs):
+        raise monitoring.DocumentAccessIndexEnumerationError()
+        yield  # The real one is a generator, so it fails while it is read.
+
+    monkeypatch.setattr(monitoring, 'iter_document_access_index_candidates', unavailable)
+    assert world.ok('GET', path, query={'days': '2'})['documents'] is None
+
+
 def test_a_run_that_waits_for_a_person_makes_way_for_the_next_one(world):
     world.set_up()
     schedule_passes(world)
@@ -308,7 +375,7 @@ def test_a_run_that_waits_for_a_person_makes_way_for_the_next_one(world):
     world.groups['gx']['owner'] = {}
     world.groups['gx']['users'] = [row for row in world.groups['gx']['users'] if row['userId'] != 'olga']
     world.work(first)
-    assert world.workflow['status'] == 'paused'
+    assert world.workflow['status'] == 'paused' and world.ok('GET', user='uma')['run_is_waiting'] is True
     world.groups['gx']['owner'] = owner
     world.groups['gx']['users'].append({'userId': 'olga'})
     assert schedule_passes(world)[0]['success'] is True

@@ -636,6 +636,8 @@ export interface WorkflowConversationReferenceInput {
 
 export interface WorkflowDefinition {
     id?: string;
+    /** The feature that keeps this workflow, such as a group's monitoring. Only it can change or run it. */
+    managed_by?: string | null;
     definition_version: number;
     definition_revision?: string;
     name: string;

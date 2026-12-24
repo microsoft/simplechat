@@ -4,7 +4,7 @@
 
 Monitoring is a scheduled run in a group workspace. It compares the documents added since the last run with the group's open [follow-ups](WORKSPACE_FOLLOW_UPS.md) and with its earlier documents, and saves what it finds for a person to review. A run only adds findings. It changes no document and no follow-up.
 
-**Version implemented: 1.0.472.** This version has the service and the API. The screens for it are not part of it.
+**Version implemented: 1.0.472** for the service and the API, **1.0.473** for the screens. The screens are in the React interface only.
 
 **Dependencies:** group workspaces, Follow-ups, group workflows with their durable runs, Azure AI Search, Azure Cosmos DB, the default model.
 
@@ -41,6 +41,26 @@ With no new documents, the run ends as `skipped` and asks no model.
 
 Every finding quotes the passages it rests on. The code checks that each quote is in the passage it names. Only spacing and typography, such as curly quotes, may differ. A finding that fails goes back to the model once. If it fails again it is left out, and the run's `refused` number counts it.
 
+### The screens
+
+A group has a **Monitoring** section under **Automation** while the setting is on. Every member can open it.
+
+- **Findings:** a list beside the finding that is open, under **To review**, **Accepted** and **Dismissed**. Filters choose the source (a new document compared with a follow-up, or with earlier material) or one follow-up. The Owner and Admins accept or dismiss one, or several together. After a decision the next finding opens.
+- **Runs:** what each run read, found and used, what it left out, and why it stopped if it did not finish.
+- **Setup:** for the Owner. One sentence at the top says what the current choices mean. Looking back shows about how many documents that is, and over how many runs.
+- **Elsewhere:** each follow-up shows how many findings wait for a review, and the group's Overview has one line with the total.
+
+The status line says **On** only when a run would start. Otherwise the page names the reason:
+
+| What happened | What the page says |
+| --- | --- |
+| A run reached its token or time limit | The limit it reached, and that the next run goes on from there |
+| The Owner left or can't run workflows, the agreement isn't accepted, workflows were taken away, or the group is read-only | **On, but it can't run**, with the reason |
+| The last run failed | When it failed, and that the next run looks at the same documents again |
+| The group is being archived or is archived | **Stopped: archived**, or that it is being archived |
+
+If two people change the setup, the second is told. Their page then shows the saved setup with what they typed still in it.
+
 ### Whose authority a run has
 
 A run acts as the group's current Owner, looked up when it starts. When the Owner changes, monitoring goes on as the new one. It can read what that person can read in this group, and nothing outside it.
@@ -68,14 +88,16 @@ If a model provider doesn't report tokens, they are estimated from the length of
 
 ### When it can't run
 
-The setup shows why under `attention`. The Owner and Admins get one notification for each reason, and it goes on by itself when the reason is gone.
+The setup answers with two fields. `blocked` is why a run could not start right now, checked on each read. `attention` is what happened at the last scheduled time, and stays until a run ends well. The Owner and Admins get one notification for each `attention` reason, and monitoring goes on by itself when the reason is gone.
 
 | Code | Reason |
 | --- | --- |
 | `workspace_read_only` | The group is locked or has uploads turned off |
 | `owner_unavailable` | The group has no Owner, or the Owner can't run group workflows here |
 | `workspace_agreement` | The Owner has to accept the workspace agreement |
-| `run_failed` | The last run failed |
+| `workflows_unavailable` | The group can't use workflows. Only in `blocked` |
+| `workspace_archiving`, `workspace_archived` | The group is being archived, or is archived. Only in `blocked` |
+| `run_failed` | The last run failed. Only in `attention` |
 
 ### Reviewing findings
 
@@ -93,13 +115,15 @@ All paths start with `/api/groups/<group_id>/monitoring`. Every route answers 40
 
 | Route | Action |
 | --- | --- |
-| `GET` | The setup, its state, the next and last run, and `attention` |
+| `GET` | The setup, its state, the next run, the run under way (`run_is_waiting` when it stopped part-way), `blocked` and `attention` |
 | `PUT` | Save settings. Takes `schedule`, `compare_earlier`, `what_matters`, `limits` and `revision`. The first save needs a schedule and leaves monitoring off |
 | `POST /turn-on` | Start. Takes `look_back_days`, from 0 to 365 |
+| `GET /look-back?days=<n>` | For the Owner: how many documents were added in the last `n` days, counted up to 10,000 |
 | `POST /pause`, `/resume`, `/turn-off` | Change the state |
 | `POST /run` | Start a run now |
 | `GET /runs`, `/runs/<run_id>` | The latest 50 runs, or one, with the numbers under `monitoring` |
-| `GET /findings` | List. Takes `state`, `follow_up_id`, `run_id`, `relation`, `page` and `page_size` |
+| `GET /findings` | List. Takes `state`, `about` (`follow_up` or `document`), `follow_up_id`, `run_id`, `relation`, `page` and `page_size`. `total` follows the filters, and `counts` has every finding in each state |
+| `GET /findings/summary?state=<state>` | How many findings are in a state, in all and for each follow-up |
 | `GET /findings/<id>` | One finding with its quotes and reviews |
 | `POST /findings/<id>/review` | Takes `decision` (`accept` or `dismiss`), `reason`, `note` and `revision` |
 | `POST /findings/review` | The same decision for up to 50 findings, in `ids`. The answer names any that were left |
@@ -137,14 +161,16 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functions_workspace_monitoring_run.py`: one run
 - `functions_workspace_monitoring_findings.py`: saving and reviewing findings
 - `route_backend_workspace_monitoring.py`: the API
+- `application/v2_ui/src/pages/workspace/MonitoringSection.tsx`, `MonitoringFindings.tsx`, `MonitoringSetup.tsx`: the section
+- `application/v2_ui/src/lib/workspaceMonitoring.ts`: its requests and wording
 - `functions_workflow_runner.py`, `functions_workflow_execution_access.py`, `background_tasks.py`: carrying out the run, who may start one, and the schedule
 
 ## Usage
 
 1. In Admin Settings, open **Workspaces**. Turn on **Follow-ups** and **Workspace Monitoring**, and set the limits.
-2. As the group's Owner, save a schedule with `PUT /api/groups/<group_id>/monitoring`.
-3. Turn it on with `POST /api/groups/<group_id>/monitoring/turn-on`.
-4. Read what it found with `GET /api/groups/<group_id>/monitoring/findings`, and accept or dismiss each one.
+2. As the group's Owner, open **Monitoring** in the group and choose **Set up monitoring**. Choose a schedule, say what matters to the team, and set lower limits if you want them.
+3. Choose where to start from, then **Save and turn on**.
+4. The Owner and Admins open **Monitoring** and accept or dismiss each finding under **To review**.
 
 ## Testing and validation
 
@@ -152,11 +178,14 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functional_tests/test_workspace_monitoring_run.py`: what a run reads, quotes, limits, going on after a stop, failures and notices
 - `functional_tests/test_workspace_monitoring_findings.py`: reviewing findings
 
-They run the real services, routes, scheduler and workflow engine. Storage, search and the model are stand-ins, so they don't measure how good the findings are.
+- `functional_tests/test_v2_workspace_monitoring_logic.mjs`: the wording of each state, and what the forms send
+- `ui_tests/test_v2_workspace_monitoring.py`: the screens in a browser, for the Owner, an Admin and a member
+
+The first three run the real services, routes, scheduler and workflow engine. Storage, search and the model are stand-ins, so they don't measure how good the findings are.
 
 ### Limitations
 
-- No screens yet. It is set up and read through the API.
+- The screens are in the React interface only.
 - Group workspaces only.
 - A follow-up is compared with documents added after monitoring last read. Adding a follow-up doesn't search older documents.
 - Step 3 compares the opening of a new document, about 12,000 characters, not all of it.

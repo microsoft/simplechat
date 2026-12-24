@@ -457,6 +457,19 @@ def test_follow_ups_is_reported_to_every_member_only_while_it_is_on(environment)
     assert entry["enabled"] is False and entry["reason"]
 
 
+def test_monitoring_is_reported_only_while_everything_it_needs_is_on(environment):
+    """Every member may open it, and only the Owner may set it up."""
+    needed = ("enable_workspace_follow_ups", "allow_group_workflows", "enable_workspace_monitoring")
+    environment.settings.update(dict.fromkeys(needed, True))
+    for user_id in ("owner", "admin", "manager", "reader"):
+        entry = read_as(environment, user_id).get_json()["sections"]["monitoring"]
+        assert (entry["group"], entry["enabled"], entry["can_manage"]) == ("automation", True, user_id == "owner")
+    for name in needed:
+        environment.settings[name] = False
+        assert "monitoring" not in read_as(environment, "reader").get_json()["sections"], name
+        environment.settings[name] = True
+
+
 def test_a_legal_workspace_is_named_to_every_member_and_adds_only_its_case(environment):
     standard = read_as(environment, "reader").get_json()
     assert (standard["workspace"]["workspace_type"], standard["workspace"]["legal_since"]) == ("standard", None)

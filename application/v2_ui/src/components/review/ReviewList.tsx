@@ -35,6 +35,7 @@ export function ReviewList({
     onToggleCheck,
     onToggleAll,
     footer,
+    selectable = true,
     testIdPrefix,
 }: {
     /** The list's accessible name, such as "Feedback". */
@@ -51,6 +52,8 @@ export function ReviewList({
     onToggleCheck: (id: string, range: boolean) => void;
     onToggleAll: () => void;
     footer?: ReactNode;
+    /** False when nothing can be done to several rows at once, so no checkboxes are drawn. */
+    selectable?: boolean;
     testIdPrefix: string;
 }) {
     const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -84,16 +87,18 @@ export function ReviewList({
     return (
         <div className="flex min-h-0 flex-col">
             <div className="sticky top-0 z-10 flex items-center gap-2.5 border-b border-edge-strong bg-surface-solid px-3 py-2 text-xs font-semibold text-text-2">
-                <input
-                    ref={selectAllRef}
-                    type="checkbox"
-                    aria-label="Select all on this page"
-                    checked={pageChecked}
-                    disabled={!rows.length}
-                    onChange={onToggleAll}
-                    data-testid={`${testIdPrefix}-select-page`}
-                    className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
-                />
+                {selectable ? (
+                    <input
+                        ref={selectAllRef}
+                        type="checkbox"
+                        aria-label="Select all on this page"
+                        checked={pageChecked}
+                        disabled={!rows.length}
+                        onChange={onToggleAll}
+                        data-testid={`${testIdPrefix}-select-page`}
+                        className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+                    />
+                ) : null}
                 <span className="min-w-0 flex-1">{columnLabel}</span>
                 <span>{statusLabel}</span>
             </div>
@@ -117,18 +122,20 @@ export function ReviewList({
                                     isSelected ? 'bg-accent-soft ring-1 ring-accent/40 ring-inset' : 'hover:bg-surface-sunken',
                                 )}
                             >
-                                <input
-                                    type="checkbox"
-                                    data-review-control="check"
-                                    aria-label={`Select ${row.title}`}
-                                    checked={isChecked}
-                                    tabIndex={tabIndex}
-                                    onFocus={() => setFocusedId(row.id)}
-                                    onChange={() => undefined}
-                                    onClick={(event: MouseEvent<HTMLInputElement>) => onToggleCheck(row.id, event.shiftKey)}
-                                    data-testid={`${testIdPrefix}-check-${row.id}`}
-                                    className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
-                                />
+                                {selectable ? (
+                                    <input
+                                        type="checkbox"
+                                        data-review-control="check"
+                                        aria-label={`Select ${row.title}`}
+                                        checked={isChecked}
+                                        tabIndex={tabIndex}
+                                        onFocus={() => setFocusedId(row.id)}
+                                        onChange={() => undefined}
+                                        onClick={(event: MouseEvent<HTMLInputElement>) => onToggleCheck(row.id, event.shiftKey)}
+                                        data-testid={`${testIdPrefix}-check-${row.id}`}
+                                        className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
+                                    />
+                                ) : null}
                                 <button
                                     type="button"
                                     data-review-control="row"

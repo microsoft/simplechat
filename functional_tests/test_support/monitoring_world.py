@@ -78,8 +78,9 @@ class Store(AtomicMemoryContainer):
             rows = rows[start:start + count]
         if 'VALUE COUNT(1)' in select:
             return iter([len(rows)])
-        if 'VALUE c.id' in select:
-            return iter([row['id'] for row in rows])
+        field = re.search(r'VALUE c\.(\w+)', select)
+        if field:
+            return iter([row[field[1]] for row in rows])
         return iter(rows)
 
     @staticmethod

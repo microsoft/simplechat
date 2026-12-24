@@ -6284,7 +6284,7 @@
     },
     "functional_tests/test_support/monitoring_world.py::Store": {
       "boundary": {
-        "sha256": "326ebb2b8a909107c0bd704a4e06bda506e78436262393503ee4bb4a8455f3f4",
+        "sha256": "1d8884f323b2bee97044c7208609016c54fae52823eb82744332c7117767aa01",
         "methods": [
           "delete_item"
         ],
@@ -6295,9 +6295,10 @@
         "imports_sha256": "1a4b287d85cb1c8100d1868f47926840c9e3c0fc9d73764b3811d04c5791dd2a"
       },
       "classification": "sdk-default",
-      "contract": "Extends the shared AtomicMemoryContainer: point reads and writes answer with CosmosDict, query rows are plain dicts, a stale ETag raises the SDK 412 and a missing item the SDK 404. It answers only the query conditions these features send. Monitoring and follow-up records may not be written back with system fields.",
+      "contract": "Extends the shared AtomicMemoryContainer: point reads and writes answer with CosmosDict, query rows are plain dicts, a stale ETag raises the SDK 412 and a missing item the SDK 404. It answers only the query conditions these features send. Monitoring and follow-up records may not be written back with system fields. Re-reviewed at 1.0.473 (body changed): a VALUE query answers with any one field of the matching rows, where it knew only the id.",
       "tests": [
-        "functional_tests/test_workspace_monitoring_setup.py::test_two_people_cannot_overwrite_each_other"
+        "functional_tests/test_workspace_monitoring_setup.py::test_two_people_cannot_overwrite_each_other",
+        "functional_tests/test_workspace_monitoring_findings.py"
       ]
     },
     "functional_tests/test_support/monitoring_world.py::build_world.Activity": {
@@ -32012,10 +32013,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "ae418fd0f45aa4d2a799ea2e20bb4614e7ed8464131363b886a6abff1bf152ab"
+        "module_sha256": "67a346575b8ca2aa235af7f200dfd9b6d3a68ab0db43ea27e986cc5c1d1a05cf"
       },
       "classification": "normalized-strict",
-      "contract": "Creates the record, or replaces it on the ETag that was read, from a plain dict without system fields. The response is normalized and is the caller's next copy. A 409 or 412 is a change by someone else; any other error is raised.",
+      "contract": "Creates the record, or replaces it on the ETag that was read, from a plain dict without system fields. The response is normalized and is the caller's next copy. A 409 or 412 is a change by someone else; any other error is raised. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained why a run can't start now and a count of the documents looking back would read, which the document access index reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_setup.py::test_two_people_cannot_overwrite_each_other"
@@ -32039,10 +32040,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "ae418fd0f45aa4d2a799ea2e20bb4614e7ed8464131363b886a6abff1bf152ab"
+        "module_sha256": "67a346575b8ca2aa235af7f200dfd9b6d3a68ab0db43ea27e986cc5c1d1a05cf"
       },
       "classification": "response-unused",
-      "contract": "Deletes by the ids of one group's partition after the legal hold check; responses are unused. Any error is logged by type and reported as not finished.",
+      "contract": "Deletes by the ids of one group's partition after the legal hold check; responses are unused. Any error is logged by type and reported as not finished. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained why a run can't start now and a count of the documents looking back would read, which the document access index reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_setup.py::test_deleting_a_group_removes_its_monitoring_and_only_its_own",
@@ -32061,10 +32062,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "ae418fd0f45aa4d2a799ea2e20bb4614e7ed8464131363b886a6abff1bf152ab"
+        "module_sha256": "67a346575b8ca2aa235af7f200dfd9b6d3a68ab0db43ea27e986cc5c1d1a05cf"
       },
       "classification": "normalized-strict",
-      "contract": "The point read is normalized to a plain dict before it is compared, projected or changed. A 404 is a group that never set monitoring up; any other error reaches the caller.",
+      "contract": "The point read is normalized to a plain dict before it is compared, projected or changed. A 404 is a group that never set monitoring up; any other error reaches the caller. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained why a run can't start now and a count of the documents looking back would read, which the document access index reads).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_setup.py::test_the_first_save_needs_a_schedule_and_leaves_monitoring_off"
@@ -32082,10 +32083,10 @@
           }
         ],
         "batches": [],
-        "module_sha256": "85d5372f80a3862ecee944c486696cfedc2aef8f7d708f0a95609f730fa547d8"
+        "module_sha256": "ae8f58aa87cdc8a55e4b52803952631f03ec35b58872c23db225875a0d0deaf9"
       },
       "classification": "sdk-compatible",
-      "contract": "Every query of the module, always in one group's partition. Rows are plain JSON or single values; whole rows are normalized by the caller before they are projected.",
+      "contract": "Every query of the module, always in one group's partition. Rows are plain JSON or single values; whole rows are normalized by the caller before they are projected. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_lists_can_be_narrowed_and_paged"
@@ -32103,10 +32104,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "85d5372f80a3862ecee944c486696cfedc2aef8f7d708f0a95609f730fa547d8"
+        "module_sha256": "ae8f58aa87cdc8a55e4b52803952631f03ec35b58872c23db225875a0d0deaf9"
       },
       "classification": "normalized-strict",
-      "contract": "Replaces the finding on the ETag that was read, from a plain dict without system fields. The response is normalized before it is projected. A 412 is a decision by someone else; any other error is raised.",
+      "contract": "Replaces the finding on the ETag that was read, from a plain dict without system fields. The response is normalized before it is projected. A 412 is a decision by someone else; any other error is raised. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_two_people_cannot_overwrite_each_others_decision"
@@ -32124,10 +32125,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "85d5372f80a3862ecee944c486696cfedc2aef8f7d708f0a95609f730fa547d8"
+        "module_sha256": "ae8f58aa87cdc8a55e4b52803952631f03ec35b58872c23db225875a0d0deaf9"
       },
       "classification": "normalized-strict",
-      "contract": "The point read is normalized to a plain dict before its type is compared and it is projected or changed. A 404, or another type of record, is an unknown finding; any other error reaches the caller.",
+      "contract": "The point read is normalized to a plain dict before its type is compared and it is projected or changed. A 404, or another type of record, is an unknown finding; any other error reaches the caller. Re-reviewed at 1.0.473: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained a count of findings for each follow-up and a filter by what a finding is about, both through _query).",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_the_monitors_own_record_is_not_a_finding"
@@ -32135,7 +32136,7 @@
     },
     "application/single_app/functions_workspace_monitoring_findings.py::save_finding": {
       "boundary": {
-        "sha256": "8a0800aa560ebb2755ed50b4563fdfbe2090d2ae34d849367c4f28327b37167b",
+        "sha256": "675f7c0bf7a30dd711cc14025785b350e9ec5a501a7664320aa6520f921b84ed",
         "points": [
           {
             "method": "create_item",
@@ -32145,10 +32146,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "85d5372f80a3862ecee944c486696cfedc2aef8f7d708f0a95609f730fa547d8"
+        "module_sha256": "ae8f58aa87cdc8a55e4b52803952631f03ec35b58872c23db225875a0d0deaf9"
       },
       "classification": "response-unused",
-      "contract": "Creates a new plain record; the response is unused. A 409 is a finding that already exists, which is then read to see whether this run saved it. Any other error fails the run, and the next one reads the same documents.",
+      "contract": "Creates a new plain record; the response is unused. A 409 is a finding that already exists, which is then read to see whether this run saved it. Any other error fails the run, and the next one reads the same documents. Re-reviewed at 1.0.473: the body names the follow-up kind through a constant with the same value. Its storage calls are unchanged.",
       "evidence_scope": "owner-runtime",
       "tests": [
         "functional_tests/test_workspace_monitoring_findings.py::test_the_same_document_and_subject_make_one_finding"

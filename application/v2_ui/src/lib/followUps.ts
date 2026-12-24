@@ -59,10 +59,12 @@ export interface FollowUpChange {
 
 export interface FollowUpHistoryEntry {
     id: string;
-    kind: 'created' | 'edited' | 'note' | 'closed' | 'reopened';
+    kind: 'created' | 'edited' | 'note' | 'closed' | 'reopened' | 'finding_linked';
     text: string;
     reason: string;
     changes: FollowUpChange[];
+    /** The monitoring finding someone accepted about this follow-up. */
+    finding_id?: string | null;
     by: FollowUpPerson;
     at: string;
 }
@@ -171,6 +173,7 @@ function describeChange({ field, before, after }: FollowUpChange): string {
 /** One history entry in words. A note is shown as it was written. */
 export function describeHistoryEntry(entry: FollowUpHistoryEntry): string {
     if (entry.kind === 'note') return entry.text;
+    if (entry.kind === 'finding_linked') return `Accepted a monitoring finding: ${entry.text}`;
     if (entry.kind === 'reopened') return 'Reopened this follow-up.';
     if (entry.kind === 'closed') {
         const reason = CLOSED_REASON_LABELS[entry.reason as FollowUpClosedReason] ?? entry.reason;

@@ -1,0 +1,481 @@
+// workspaceMonitoring.ts
+// A group's monitoring: its setup, its runs and the findings people review.
+//
+// The server decides who may do what and says why a run can't start (`blocked`) or what happened to
+// the last one (`attention`). This file only puts those facts into words, so the page never says
+// that monitoring is on without saying what stops it.
+
+import { api, ApiError } from './apiClient';
+import {
+    WORKFLOW_SCHEDULE_DAYS, workflowScheduleLabel, type WorkflowCalendarSchedule, type WorkflowScheduleFrequency,
+} from './workflowSettings';
+
+export const MONITORING_LABEL = 'Monitoring';
+export const MONITORING_SECTION_ID = 'monitoring';
+export const FINDINGS_PAGE_SIZE = 25;
+export const MAX_REVIEWED_TOGETHER = 50;
+export const WHAT_MATTERS_MAX = 2000;
+export const REVIEW_NOTE_MAX = 2000;
+
+export type FindingState = 'new' | 'accepted' | 'dismissed';
+export type FindingRelation = 'answers_follow_up' | 'adds_to_follow_up' | 'conflicts_with_earlier' | 'connects_to_earlier';
+export type FindingSubjectKind = 'follow_up' | 'document';
+export type DismissReason = 'not_relevant' | 'already_known' | 'wrong' | 'other';
+
+export const DISMISS_REASON_LABELS: Record<DismissReason, string> = {
+    not_relevant: 'Not relevant',
+    already_known: 'We already knew this',
+    wrong: 'It is wrong',
+    other: 'Another reason',
+};
+export const RELATION_LABELS: Record<FindingRelation, string> = {
+    answers_follow_up: 'May settle the follow-up',
+    adds_to_follow_up: 'Adds to the follow-up',
+    conflicts_with_earlier: 'Conflicts with an earlier document',
+    connects_to_earlier: 'Connects to an earlier document',
+};
+/** Where a finding came from, as its badge says it. */
+export const SOURCE_LABELS: Record<FindingSubjectKind, string> = {
+    follow_up: 'New document', document: 'Earlier material',
+};
+
+export interface MonitoringPerson {
+    user_id: string;
+    display_name: string;
+}
+
+export interface MonitoringLimits {
+    max_tokens_per_run: number;
+    max_documents_per_run: number;
+    max_run_minutes: number;
+}
+export type MonitoringLimitName = keyof MonitoringLimits;
+
+export interface Monitoring {
+    state: 'on' | 'paused' | 'off';
+    schedule: WorkflowCalendarSchedule | null;
+    compare_earlier: boolean;
+    what_matters: string;
+    limits: Partial<MonitoringLimits>;
+    effective_limits: MonitoringLimits;
+    highest_limits: MonitoringLimits;
+    allowed_frequencies: WorkflowScheduleFrequency[];
+    runs_as: { user_id: string | null; display_name: string | null };
+    /** What happened at the last scheduled time, until a run ends well. */
+    attention: { code: string; since: string; run_id: string | null; message: string } | null;
+    /** Why a run could not start right now. */
+    blocked: { code: string; message: string } | null;
+    next_run_at: string | null;
+    active_run_id: string | null;
+    run_is_waiting: boolean;
+    /** Null until the Owner saved a setup. */
+    revision: string | null;
+    can_set_up: boolean;
+    can_review: boolean;
+}
+
+export interface MonitoringRunWork {
+    saved?: number;
+    known?: number;
+    refused?: number;
+    new_documents?: number;
+    follow_ups_checked?: number;
+    stopped_by?: string | null;
+    tokens?: { follow_ups: number; earlier: number; total: number };
+    window?: { more?: boolean; remaining?: number; remaining_exact?: boolean; passed_over?: number };
+    limits?: MonitoringLimits;
+}
+
+export interface MonitoringRun {
+    id: string;
+    status: string;
+    started_at: string | null;
+    completed_at: string | null;
+    trigger_source: string | null;
+    response_preview: string | null;
+    error: string | null;
+    monitoring: MonitoringRunWork | null;
+}
+
+export interface FindingQuote {
+    document_id: string;
+    file_name: string;
+    page_number: number | null;
+    text: string;
+}
+
+export interface FindingReview {
+    id: string;
+    action: 'accept' | 'dismiss' | 'reopen';
+    reason: string;
+    note: string;
+    by: MonitoringPerson;
+    at: string;
+}
+
+export interface Finding {
+    id: string;
+    relation: FindingRelation;
+    statement: string;
+    quotes: FindingQuote[];
+    trigger: { document_id: string; file_name: string; added_at: string };
+    subject: { kind: FindingSubjectKind; id: string; title: string };
+    follow_up_id: string | null;
+    state: FindingState;
+    reviews: FindingReview[];
+    /** The dismissed finding an earlier version of the document made. */
+    follows: string | null;
+    found_at: string;
+    first_run_id: string;
+    revision: string;
+    operations: ('accept' | 'dismiss' | 'reopen')[];
+}
+
+export interface FindingFilters {
+    state: FindingState;
+    about: FindingSubjectKind | '';
+    followUpId: string;
+    runId: string;
+    page: number;
+}
+
+export interface FindingPage {
+    findings: Finding[];
+    page: number;
+    page_size: number;
+    total: number;
+    counts: Record<FindingState, number>;
+}
+
+export interface FindingSummary {
+    state: FindingState;
+    total: number;
+    follow_ups: { id: string; title: string; count: number }[];
+}
+
+export interface LookBack {
+    days: number;
+    /** Null when the documents can't be counted now. */
+    documents: number | null;
+    more: boolean;
+}
+
+export type MonitoringChange = 'pause' | 'resume' | 'turn-off';
+
+function monitoringPath(groupId: string, rest = ''): string {
+    return `/api/groups/${encodeURIComponent(groupId)}/monitoring${rest}`;
+}
+
+export function findingsPath(groupId: string, filters: FindingFilters): string {
+    const params = new URLSearchParams({
+        state: filters.state, page: String(filters.page), page_size: String(FINDINGS_PAGE_SIZE),
+    });
+    if (filters.about) params.set('about', filters.about);
+    if (filters.followUpId) params.set('follow_up_id', filters.followUpId);
+    if (filters.runId) params.set('run_id', filters.runId);
+    return monitoringPath(groupId, `/findings?${params}`);
+}
+
+export const monitoringApi = {
+    read: (groupId: string, signal?: AbortSignal) => api.get<Monitoring>(monitoringPath(groupId), signal),
+    save: (groupId: string, fields: Partial<MonitoringSetup>, revision: string | null) =>
+        api.put<Monitoring>(monitoringPath(groupId), { ...fields, ...(revision ? { revision } : {}) }),
+    turnOn: (groupId: string, lookBackDays: number) =>
+        api.post<Monitoring>(monitoringPath(groupId, '/turn-on'), { look_back_days: lookBackDays }),
+    change: (groupId: string, change: MonitoringChange) =>
+        api.post<Monitoring>(monitoringPath(groupId, `/${change}`), {}),
+    run: (groupId: string) => api.post<{ run: MonitoringRun }>(monitoringPath(groupId, '/run'), {}),
+    lookBack: (groupId: string, days: number, signal?: AbortSignal) =>
+        api.get<LookBack>(monitoringPath(groupId, `/look-back?days=${days}`), signal),
+    runs: (groupId: string, signal?: AbortSignal) =>
+        api.get<{ runs: MonitoringRun[] }>(monitoringPath(groupId, '/runs'), signal),
+    findings: (groupId: string, filters: FindingFilters, signal?: AbortSignal) =>
+        api.get<FindingPage>(findingsPath(groupId, filters), signal),
+    summary: (groupId: string, state: FindingState, signal?: AbortSignal) =>
+        api.get<FindingSummary>(monitoringPath(groupId, `/findings/summary?state=${state}`), signal),
+    finding: (groupId: string, id: string, signal?: AbortSignal) =>
+        api.get<{ finding: Finding }>(monitoringPath(groupId, `/findings/${encodeURIComponent(id)}`), signal),
+    review: (groupId: string, finding: Finding, decision: FindingDecision) =>
+        api.post<{ finding: Finding }>(monitoringPath(groupId, `/findings/${encodeURIComponent(finding.id)}/review`),
+            { ...decision, revision: finding.revision }),
+    reviewSeveral: (groupId: string, ids: readonly string[], decision: FindingDecision) =>
+        api.post<{ reviewed: Finding[]; failed: { id: string; error: string }[] }>(
+            monitoringPath(groupId, '/findings/review'), { ...decision, ids }),
+    reopen: (groupId: string, finding: Finding) =>
+        api.post<{ finding: Finding }>(monitoringPath(groupId, `/findings/${encodeURIComponent(finding.id)}/reopen`),
+            { revision: finding.revision }),
+};
+
+export type FindingDecision = { decision: 'accept' } | { decision: 'dismiss'; reason: DismissReason; note: string };
+
+export function isMonitoringConflict(cause: unknown): boolean {
+    return cause instanceof ApiError && cause.status === 409;
+}
+
+// ---------------------------------------------------------------------------
+// The setup form
+// ---------------------------------------------------------------------------
+
+/** What the Owner's form holds, in the shape the server saves. */
+export interface MonitoringSetup {
+    schedule: WorkflowCalendarSchedule;
+    compare_earlier: boolean;
+    what_matters: string;
+    limits: Partial<MonitoringLimits>;
+}
+
+export function defaultSchedule(allowed: readonly WorkflowScheduleFrequency[], timezone: string): WorkflowCalendarSchedule {
+    const frequency = allowed.includes('weekdays') ? 'weekdays' : 'weekly';
+    return withFrequency({
+        kind: 'calendar', frequency, days_of_week: [], day_of_month: null, time_of_day: '06:00', timezone,
+    }, frequency);
+}
+
+/** The same time on another cadence, with a day chosen when the cadence needs one. */
+export function withFrequency(schedule: WorkflowCalendarSchedule, frequency: WorkflowScheduleFrequency): WorkflowCalendarSchedule {
+    return {
+        ...schedule, frequency,
+        days_of_week: frequency === 'weekly' ? (schedule.days_of_week.length ? schedule.days_of_week : ['monday']) : [],
+        day_of_month: frequency === 'monthly' ? schedule.day_of_month ?? 1 : null,
+    };
+}
+
+export function monitoringSetup(monitoring: Monitoring, timezone: string): MonitoringSetup {
+    return {
+        schedule: monitoring.schedule ?? defaultSchedule(monitoring.allowed_frequencies, timezone),
+        compare_earlier: monitoring.compare_earlier,
+        what_matters: monitoring.what_matters,
+        limits: { ...monitoring.limits },
+    };
+}
+
+/** Compared without regard to the order of keys, which the server may change. */
+function sameValue(left: unknown, right: unknown): boolean {
+    const ordered = (value: unknown): unknown => (value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : value);
+    return JSON.stringify(ordered(left)) === JSON.stringify(ordered(right));
+}
+
+/** Only what the Owner changed, so saving after someone else's edit keeps theirs. */
+export function changedSetup(before: MonitoringSetup, after: MonitoringSetup): Partial<MonitoringSetup> {
+    const names = Object.keys(before) as (keyof MonitoringSetup)[];
+    return Object.fromEntries(names.filter((name) => !sameValue(before[name], after[name])).map((name) => [name, after[name]]));
+}
+
+/** What has to be put right before the form can be saved, or ''. */
+export function setupProblem(setup: MonitoringSetup, highest: MonitoringLimits): string {
+    const { schedule } = setup;
+    if (schedule.frequency === 'weekly' && !schedule.days_of_week.length) return 'Choose at least one day of the week.';
+    if (!schedule.time_of_day) return 'Choose the time monitoring runs.';
+    if (!schedule.timezone.trim()) return 'Choose a time zone.';
+    if ([...setup.what_matters.trim()].length > WHAT_MATTERS_MAX) {
+        return `What matters to this team can have up to ${WHAT_MATTERS_MAX.toLocaleString()} characters.`;
+    }
+    for (const name of Object.keys(highest) as MonitoringLimitName[]) {
+        const value = setup.limits[name];
+        if (value !== undefined && (!Number.isInteger(value) || value < 1 || value > highest[name])) {
+            return `${LIMIT_LABELS[name]} has to be a whole number from 1 to ${highest[name].toLocaleString()}.`;
+        }
+    }
+    return '';
+}
+
+export const LIMIT_LABELS: Record<MonitoringLimitName, string> = {
+    max_tokens_per_run: 'Most tokens per run',
+    max_documents_per_run: 'Most new documents per run',
+    max_run_minutes: 'Most minutes per run',
+};
+
+/** The time zones to offer. The one in use stays in the list, even when the browser doesn't know it. */
+export function timeZones(current: string): string[] {
+    const known = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+    return [...new Set(['UTC', ...known, ...(current ? [current] : [])])].sort();
+}
+
+/** The setup in one sentence, as the page shows it above the cards. */
+export function setupSentence(setup: MonitoringSetup, highest: MonitoringLimits): string {
+    const limit = (name: MonitoringLimitName) => (setup.limits[name] ?? highest[name]).toLocaleString();
+    const earlier = setup.compare_earlier ? ' and earlier material' : '';
+    const matters = setup.what_matters.trim().replace(/\s+/g, ' ');
+    return `${scheduleSentence(setup.schedule)}, check new documents against the open follow-ups${earlier}`
+        + `${matters ? `, looking for: ${matters}${/[.!?]$/.test(matters) ? '' : '.'}` : '.'}`
+        + ` Stop a run at ${limit('max_tokens_per_run')} tokens, ${limit('max_documents_per_run')} new documents`
+        + ` or ${limit('max_run_minutes')} minutes.`;
+}
+
+function scheduleSentence(schedule: WorkflowCalendarSchedule): string {
+    const at = `at ${schedule.time_of_day || '--:--'} (${schedule.timezone})`;
+    if (schedule.frequency === 'daily') return `Every day ${at}`;
+    if (schedule.frequency === 'weekdays') return `Every weekday ${at}`;
+    if (schedule.frequency === 'monthly') return `On day ${schedule.day_of_month ?? 1} of every month ${at}`;
+    const days = WORKFLOW_SCHEDULE_DAYS.filter((day) => schedule.days_of_week.includes(day))
+        .map((day) => `${day[0].toUpperCase()}${day.slice(1)}`);
+    return `Every ${new Intl.ListFormat('en', { type: 'conjunction' }).format(days) || 'week'} ${at}`;
+}
+
+export function scheduleLabel(schedule: WorkflowCalendarSchedule | null): string {
+    return schedule ? workflowScheduleLabel('interval', schedule) : '';
+}
+
+/** How much looking back would read, and over how many runs the documents limit spreads it. */
+export function lookBackSentence(lookBack: LookBack, documentsPerRun: number): string {
+    if (lookBack.documents === null) return 'The documents could not be counted just now.';
+    if (!lookBack.documents) return 'No documents were added in that time.';
+    const runs = Math.ceil(lookBack.documents / documentsPerRun);
+    const count = `${lookBack.more ? 'More than' : 'About'} ${counted(lookBack.documents, 'document', 'documents')}`;
+    return runs === 1 && !lookBack.more ? `${count}, which fits in one run.`
+        : `${count}, read over ${lookBack.more ? 'more than' : 'about'} ${counted(runs, 'run', 'runs')} of ${documentsPerRun.toLocaleString()}.`;
+}
+
+// ---------------------------------------------------------------------------
+// What monitoring is doing, in words
+// ---------------------------------------------------------------------------
+
+export function counted(number: number, singular: string, plural: string): string {
+    return `${number.toLocaleString()} ${number === 1 ? singular : plural}`;
+}
+
+export function monitoringTime(at: string | null): string {
+    const date = at ? new Date(at) : null;
+    return date && !Number.isNaN(date.getTime())
+        ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Not recorded';
+}
+
+export type MonitoringTone = 'ok' | 'warn' | 'danger' | 'neutral' | 'accent';
+
+/** The one or two words at the start of the status strip. "On" is said only when a run would start. */
+export function monitoringState(monitoring: Monitoring): { label: string; tone: MonitoringTone } {
+    if (monitoring.blocked?.code === 'workspace_archived') return { label: 'Stopped: archived', tone: 'neutral' };
+    if (!monitoring.revision) return { label: 'Not set up', tone: 'neutral' };
+    if (monitoring.state === 'off') return { label: 'Off', tone: 'neutral' };
+    if (monitoring.state === 'paused') return { label: 'Paused', tone: 'warn' };
+    if (monitoring.blocked) return { label: 'On, but it can\'t run', tone: 'warn' };
+    if (monitoring.active_run_id && !monitoring.run_is_waiting) return { label: 'Running now', tone: 'accent' };
+    if (monitoring.attention) return { label: 'On, needs attention', tone: 'warn' };
+    return { label: 'On', tone: 'ok' };
+}
+
+export interface MonitoringNotice {
+    tone: 'info' | 'warn' | 'danger';
+    text: string;
+    /** The run it is about, to open its details. */
+    runId?: string | null;
+}
+
+function runEnded(run: MonitoringRun): boolean {
+    return Boolean(run.completed_at);
+}
+
+export function lastRun(runs: readonly MonitoringRun[]): MonitoringRun | null {
+    return runs.find(runEnded) ?? null;
+}
+
+/** Why a run ended before its work was done, or ''. The next run goes on from there. */
+export function stoppedEarly(run: MonitoringRun): string {
+    const work = run.monitoring;
+    const limits = work?.limits;
+    if (work?.stopped_by === 'tokens') {
+        return `It stopped at its limit of ${limits?.max_tokens_per_run.toLocaleString() ?? ''} tokens. The next run goes on from there.`;
+    }
+    if (work?.stopped_by === 'time') {
+        return `It stopped at its limit of ${counted(limits?.max_run_minutes ?? 0, 'minute', 'minutes')}. The next run goes on from there.`;
+    }
+    if (work?.stopped_by === 'workspace_read_only') {
+        return 'It stopped because the group became read-only. The next run that can start goes on from there.';
+    }
+    return '';
+}
+
+/** Everything that keeps monitoring from doing its work, most important first. Empty when nothing does. */
+export function monitoringNotices(monitoring: Monitoring, runs: readonly MonitoringRun[], when: (at: string) => string): MonitoringNotice[] {
+    const notices: MonitoringNotice[] = [];
+    const { blocked, attention } = monitoring;
+    const last = lastRun(runs);
+    const archived = blocked?.code === 'workspace_archived' || blocked?.code === 'workspace_archiving';
+    if (blocked && (monitoring.state !== 'off' || archived)) {
+        notices.push({
+            tone: archived ? 'info' : 'warn',
+            text: archived ? blocked.message : `${blocked.message} Monitoring goes on by itself when that is put right.`,
+        });
+    }
+    if (monitoring.state !== 'on' || archived) return notices;
+    if (monitoring.run_is_waiting) {
+        notices.push({ tone: 'warn', text: 'A run stopped part-way and is waiting. The next run takes its place.', runId: monitoring.active_run_id });
+    }
+    if (attention?.code === 'run_failed') {
+        notices.push({ tone: 'danger', text: `The run on ${when(attention.since)} failed. The next run looks at the same documents again.`, runId: attention.run_id });
+    } else if (attention && !blocked) {
+        // The Owner is the only reason `blocked` can't see for certain. The others are over when it is null.
+        notices.push({ tone: 'warn', text: attention.code === 'owner_unavailable'
+            ? `The run on ${when(attention.since)} did not start. ${attention.message}`
+            : `The run on ${when(attention.since)} did not start. What stopped it has been put right, so the next run goes ahead.` });
+    }
+    if (last && attention?.code !== 'run_failed') {
+        const stopped = stoppedEarly(last);
+        if (stopped) notices.push({ tone: 'warn', text: `The last run did not finish. ${stopped}`, runId: last.id });
+    }
+    return notices;
+}
+
+/** What a run did, in one line. */
+export function runOutcome(run: MonitoringRun, statusLabel: (status: string) => string): string {
+    const work = run.monitoring;
+    if (!runEnded(run)) return statusLabel(run.status);
+    if (run.status === 'failed' || run.status === 'cancelled') return statusLabel(run.status);
+    if (!work || work.new_documents === undefined) return run.response_preview || statusLabel(run.status);
+    if (!work.new_documents) return 'Nothing new';
+    return `${counted(work.saved ?? 0, 'finding', 'findings')} from ${counted(work.new_documents, 'new document', 'new documents')}`;
+}
+
+/** The rest of what a run did: what it used, what it left out and what waits. */
+export function runDetails(run: MonitoringRun): string[] {
+    const work = run.monitoring;
+    const lines: string[] = [];
+    const stopped = stoppedEarly(run);
+    if (stopped) lines.push(stopped);
+    if (work?.tokens && work.limits && work.new_documents) {
+        lines.push(`Used ${work.tokens.total.toLocaleString()} of ${work.limits.max_tokens_per_run.toLocaleString()} tokens: `
+            + `${work.tokens.follow_ups.toLocaleString()} on follow-ups and ${work.tokens.earlier.toLocaleString()} on earlier material.`);
+    }
+    if (work?.follow_ups_checked) lines.push(`Checked ${counted(work.follow_ups_checked, 'open follow-up', 'open follow-ups')}.`);
+    if (work?.known) lines.push(`${counted(work.known, 'finding was', 'findings were')} already known from an earlier run.`);
+    if (work?.refused) lines.push(`${counted(work.refused, 'finding was', 'findings were')} left out because the documents did not support ${work.refused === 1 ? 'it' : 'them'}.`);
+    if (work?.window?.remaining) {
+        lines.push(`${work.window.remaining_exact === false ? 'At least ' : ''}${counted(work.window.remaining, 'more document waits', 'more documents wait')} for the next run.`);
+    } else if (work?.window?.more) {
+        lines.push('More documents wait for the next run.');
+    }
+    if (work?.window?.passed_over) {
+        lines.push(`${counted(work.window.passed_over, 'document was', 'documents were')} passed over because processing ${work.window.passed_over === 1 ? 'it' : 'them'} failed or did not finish.`);
+    }
+    if (run.error) lines.push(run.error);
+    return lines;
+}
+
+/** The middle of what the runs that read something used, or null before there is one. */
+export function typicalTokens(runs: readonly MonitoringRun[]): number | null {
+    const used = runs.filter((run) => run.monitoring?.new_documents && run.monitoring.tokens)
+        .map((run) => run.monitoring?.tokens?.total ?? 0).sort((left, right) => left - right);
+    return used.length ? used[Math.floor((used.length - 1) / 2)] : null;
+}
+
+// ---------------------------------------------------------------------------
+// Findings
+// ---------------------------------------------------------------------------
+
+/** Who decided last and why, or '' while nobody has. */
+export function reviewSentence(review: FindingReview): string {
+    const reason = DISMISS_REASON_LABELS[review.reason as DismissReason] ?? '';
+    if (review.action === 'accept') return `Accepted by ${review.by.display_name}.`;
+    if (review.action === 'reopen') return `Put back to review by ${review.by.display_name}.`;
+    return `Dismissed by ${review.by.display_name}${reason ? `: ${reason.toLowerCase()}` : ''}.`;
+}
+
+/** Which finding to show after these were reviewed: the next one in the list, else the one before. */
+export function nextFinding(rows: readonly Finding[], reviewed: readonly string[], selected: string | null): string | null {
+    if (!selected || !reviewed.includes(selected)) return selected;
+    const at = rows.findIndex((row) => row.id === selected);
+    const left = (row: Finding) => !reviewed.includes(row.id);
+    return rows.slice(at + 1).find(left)?.id ?? [...rows.slice(0, Math.max(at, 0))].reverse().find(left)?.id ?? null;
+}

@@ -33,6 +33,7 @@ MAX_PAGE_SIZE = 100
 MAX_REVIEWED_TOGETHER = 50
 REVIEW_NOTE_MAX_LENGTH = 2000
 READ_ONLY_MESSAGE = 'This group is read-only right now, so findings can\'t be reviewed.'
+SUBJECT_FOLLOW_UP, SUBJECT_DOCUMENT = 'follow_up', 'document'
 DECISIONS = {'accept': FINDING_ACCEPTED, 'dismiss': FINDING_DISMISSED}
 SHOWN_FIELDS = (
     'id', 'relation', 'statement', 'quotes', 'trigger', 'subject', 'follow_up_id', 'state', 'reviews', 'follows',
@@ -71,13 +72,13 @@ def _count(group_id, conditions, parameters):
 def save_finding(group_id, run_id, *, relation, trigger, subject, statement, quotes):
     """Add what a run found. Returns ``False`` when an earlier run had already found it.
 
-    ``trigger`` is the new document. ``subject`` is ``{'kind': 'follow_up' or 'document', 'id', ...}``.
+    ``trigger`` is the new document. ``subject`` is ``{'kind': 'follow_up' or 'document', 'id', 'title'}``.
     """
     identity = finding_id(group_id, f'document:{trigger["document_id"]}', f'{subject["kind"]}:{subject["id"]}')
     finding = {
         'id': identity, 'group_id': group_id, 'record_type': RECORD_FINDING,
         'relation': relation, 'trigger': trigger, 'subject': subject,
-        'follow_up_id': subject['id'] if subject['kind'] == 'follow_up' else None,
+        'follow_up_id': subject['id'] if subject['kind'] == SUBJECT_FOLLOW_UP else None,
         'statement': statement, 'quotes': quotes, 'audience_groups': [group_id],
         'state': FINDING_NEW, 'reviews': [], 'follows': _dismissed_before(group_id, trigger, subject),
         'found_at': utc_now(), 'first_run_id': run_id,
@@ -130,12 +131,17 @@ def _whole_number(value, default, limit):
         return default
 
 
-def list_findings(user_id, group_id, filters):
-    """One page of findings, newest first, with how many are in each state."""
-    group, role = open_group(user_id, group_id)
-    state = filters.get('state') or FINDING_NEW
+def _clean_state(value):
+    state = value or FINDING_NEW
     if state not in FINDING_STATES:
         raise PublicValueError('Findings are new, accepted or dismissed.')
+    return state
+
+
+def list_findings(user_id, group_id, filters):
+    """One page of findings, newest first. ``counts`` has how many are in each state, whatever the filters."""
+    group, role = open_group(user_id, group_id)
+    state = _clean_state(filters.get('state'))
     page = _whole_number(filters.get('page'), 1, 100000)
     page_size = _whole_number(filters.get('page_size'), DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE)
     conditions, parameters = [], {}
@@ -145,13 +151,19 @@ def list_findings(user_id, group_id, filters):
     if filters.get('run_id'):
         conditions.append('c.first_run_id = @run_id')
         parameters['@run_id'] = filters['run_id']
+    if filters.get('about'):
+        if filters['about'] not in (SUBJECT_FOLLOW_UP, SUBJECT_DOCUMENT):
+            raise PublicValueError('Findings are about a follow-up or a document.')
+        conditions.append('c.subject.kind = @about')
+        parameters['@about'] = filters['about']
     if filters.get('relation'):
         if filters['relation'] not in (*FOLLOW_UP_RELATIONS, *EARLIER_RELATIONS):
             raise PublicValueError('Choose a kind of finding from the list.')
         conditions.append('c.relation = @relation')
         parameters['@relation'] = filters['relation']
     in_state = [*conditions, 'c.state = @state']
-    counts = {name: _count(group_id, in_state, {**parameters, '@state': name}) for name in FINDING_STATES}
+    counts = {name: _count(group_id, ['c.state = @state'], {'@state': name}) for name in FINDING_STATES}
+    total = _count(group_id, in_state, {**parameters, '@state': state}) if conditions else counts[state]
     rows = _query(
         group_id, '*', in_state,
         {**parameters, '@state': state, '@offset': (page - 1) * page_size, '@limit': page_size},
@@ -160,7 +172,23 @@ def list_findings(user_id, group_id, filters):
     can_review = _can_review(group, role)
     return {
         'findings': [_payload(normalize_cosmos_document(row), can_review) for row in rows],
-        'page': page, 'page_size': page_size, 'total': counts[state], 'counts': counts,
+        'page': page, 'page_size': page_size, 'total': total, 'counts': counts,
+    }
+
+
+def count_findings(user_id, group_id, state):
+    """How many findings are in a state: all of them, and for each follow-up that has any."""
+    open_group(user_id, group_id)
+    state = _clean_state(state)
+    subjects = list(_query(group_id, 'VALUE c.subject', ['c.state = @state'], {'@state': state}))
+    follow_ups = {}
+    for subject in subjects:
+        if subject['kind'] == SUBJECT_FOLLOW_UP:
+            entry = follow_ups.setdefault(subject['id'], {'id': subject['id'], 'title': subject['title'], 'count': 0})
+            entry['count'] += 1
+    return {
+        'state': state, 'total': len(subjects),
+        'follow_ups': sorted(follow_ups.values(), key=lambda entry: (entry['title'].casefold(), entry['id'])),
     }
 
 

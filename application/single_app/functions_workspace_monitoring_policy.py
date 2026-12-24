@@ -47,11 +47,18 @@ ATTENTION_READ_ONLY = 'workspace_read_only'
 ATTENTION_OWNER = 'owner_unavailable'
 ATTENTION_AGREEMENT = 'workspace_agreement'
 ATTENTION_RUN_FAILED = 'run_failed'
+# Never recorded: they are read from the group when somebody opens the page.
+BLOCKED_ARCHIVING = 'workspace_archiving'
+BLOCKED_ARCHIVED = 'workspace_archived'
+BLOCKED_WORKFLOWS = 'workflows_unavailable'
 ATTENTION_MESSAGES = {
     ATTENTION_READ_ONLY: 'The group is read-only, so nothing can be added to it.',
     ATTENTION_OWNER: 'Monitoring runs on the authority of the group\'s Owner, who can\'t run group workflows here now.',
     ATTENTION_AGREEMENT: 'The group\'s Owner has to accept the workspace agreement first.',
     ATTENTION_RUN_FAILED: 'The last run failed. The next run looks at the same documents again.',
+    BLOCKED_ARCHIVING: 'The group is being archived, so monitoring doesn\'t run.',
+    BLOCKED_ARCHIVED: 'The group is archived, so monitoring doesn\'t run.',
+    BLOCKED_WORKFLOWS: 'Group workflows are not available to this group, and monitoring needs them.',
 }
 
 # name: (setting, default, lowest, highest)
