@@ -553,14 +553,15 @@ def test_the_admin_setting_is_kept_in_range():
     import admin_settings_fields
     source = (APP_ROOT / "functions_settings.py").read_text(encoding="utf-8")
     namespace = {}
-    start, end = source.index("MAP_COPY_LIMIT_MB = "), source.index("def get_max_file_size_mb(")
+    start, end = source.index("DEFAULT_GEOTIFF_MAP_COPY_MAX_MB = "), source.index("def get_max_file_size_mb(")
     exec(source[start:end], namespace)  # nosec B102 - the application's own source
     limit = namespace["get_map_copy_limit_bytes"]
     saved = (None, "", "junk", 0, "-5", "500", "999999")
     assert [limit({"geotiff_map_copy_max_mb": value}) // MB for value in saved] == [10240, 10240, 10240, 0, 0, 500, 102400]
     assert limit({}) == limit(None) == 10240 * MB
     field = next(item for item in admin_settings_fields.ADMIN_SETTINGS_FIELDS["map-imagery-card"] if item["key"] == "geotiff_map_copy_max_mb")
-    assert (field["default"], field["min"], field["max"]) == namespace["MAP_COPY_LIMIT_MB"]
+    assert field["default"] == namespace["DEFAULT_GEOTIFF_MAP_COPY_MAX_MB"]
+    assert (field["min"], field["max"]) == namespace["GEOTIFF_MAP_COPY_RANGE_MB"]
 
 
 # --- Values ----------------------------------------------------------------------------------------
