@@ -296,7 +296,7 @@ test('a finished call that found nothing is neither done nor failed; anything el
     ).activities;
     assert.deepEqual([nothing.outcome, old.outcome, failed.outcome, odd.outcome], ['not_found', null, 'failed', null]);
     const view = snapshots.activityStatusView(nothing.status, nothing.outcome);
-    assert.deepEqual([view.label, view.tone, view.glyph], ['Nothing found', 'neutral', 'nothing']);
+    assert.deepEqual([view.label, view.tone, view.glyph], ['Searched: nothing returned', 'neutral', 'nothing']);
     assert.match(view.description, /^The call worked\./);
     assert.equal(snapshots.activityStatusView(old.status, old.outcome).tone, 'ok');
     assert.equal(snapshots.activityStatusView(failed.status, failed.outcome).tone, 'danger');

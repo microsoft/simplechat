@@ -392,6 +392,8 @@ from functions_task_completeness import (
     ask_for_candidate, candidate_messages, check_and_correct, completeness_policy, public_completeness_report,
 )
 from functions_claim_check import TURN_PIECE
+from functions_call_outcomes import NOT_CHECKED, answer_input, answer_reads, request_coverage
+from functions_web_search_results import review_request_records
 from functions_workflow_answer_check import (
     RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, run_points_to_confirm,
     task_answer_note, task_run_record,
@@ -2369,6 +2371,7 @@ def _build_agent_citations_from_plugin_invocations(plugin_invocations):
             'error_message': make_json_serializable(sanitized_error),
             'user_id': invocation.user_id,
             'delegation': getattr(invocation, 'provenance', None),
+            'action_key': getattr(invocation, 'action_key', None),
         })
         # Microsoft 365 citation records captured when the plugin ran, before any truncation.
         captured_m365_items = getattr(invocation, 'm365_items', None)
@@ -4168,7 +4171,7 @@ def _prepare_workflow_url_access_context(workflow, settings, conversation_id, ru
     thought_content = (
         f'Reviewed {pages_reviewed} workflow URL source page(s)'
         if pages_reviewed
-        else 'URL Access did not add workflow page evidence'
+        else f'{NOT_CHECKED}: no workflow page was read'
     )
     thought_detail = f"skipped={pages_skipped} | reason={url_access_context['source_review_result'].get('skipped_reason') or 'none'}"
     _add_workflow_activity_thought(
@@ -4207,6 +4210,14 @@ def _attach_workflow_url_access_result(execution_result, url_access_context=None
     if source_review_result:
         execution_result['source_review'] = compact_source_review_result_for_metadata(source_review_result)
         execution_result['web_search_citations'] = list(source_review_result.get('citations') or [])
+        pages = request_coverage(review_request_records(
+            source_review_result, research=False, links_given=True,
+        ))
+        if pages:
+            # One record for each page the task named: read, or not checked and why.
+            execution_result['answer_inputs'] = [
+                *(execution_result.get('answer_inputs') or []), answer_input('url_access', pages),
+            ]
     return execution_result
 
 
@@ -7733,6 +7744,10 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             contract=contract, evidence=evidence, policy=policy, answer_again=answer_again,
             invoke=invoke, validate=validate, checkpoint=checkpoint, saved_state=saved, recheck=recheck,
             run_record=task_run_record(task, earlier_tasks, reads), results=tuple(reads),
+            # An earlier task counts only when this task was given its result.
+            gathered=answer_reads(envelope.get('answer_inputs'), [
+                *evidence, *(['earlier_tasks'] if envelope.get('consumed_inputs') else []),
+            ]),
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',
                 level=logging.WARNING, extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'error_type': error_type},
@@ -7741,6 +7756,9 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     report = public_completeness_report(state)
     delivered = mark_delivered(state, report)
     if (state['status'] == 'complete' or delivered) and not immutable:
+        if corrected != candidate:
+            # Its chat run's finding was about the text this one replaces, which was checked here.
+            result.pop('absence_reports', None)
         result['reply'] = corrected
         result['authoritative_result'] = {
             'kind': output_kind, 'value': corrected if output_kind == 'text' else json.loads(corrected),
@@ -13262,6 +13280,9 @@ def _execute_workflow_task_sequence(
                             consumed_inputs=consumed_inputs,
                         ),
                     )
+                    if 'absence_reports' not in checked_envelope:
+                        # The check rewrote the answer: its chat run's finding was about the text before.
+                        envelope.pop('absence_reports', None)
                     envelope.update(checked_envelope)
                 validation = validate_workflow_task_output(envelope, task.get('output_contract'))
                 completeness = envelope.get('task_completeness') or {}
