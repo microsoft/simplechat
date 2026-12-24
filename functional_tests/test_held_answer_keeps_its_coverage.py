@@ -2,7 +2,7 @@
 # test_held_answer_keeps_its_coverage.py
 """
 Functional test for what a held answer says was checked when it is delivered later.
-Version: 1.0.414
+Version: 1.0.419
 Implemented in: 1.0.414
 
 An answer that states a gap may be held while the turn gathers again. When no next attempt can run,
@@ -12,6 +12,7 @@ to, and the finding that nothing it relied on was read. The search index and the
 stand-ins; storage is in memory and the network is blocked.
 """
 
+import json
 import os
 import sys
 from types import SimpleNamespace
@@ -53,13 +54,16 @@ def test_a_held_answer_given_late_keeps_what_its_search_came_to(
     }})
     answer["arguments"]["knowledge_basis"] = "sources_and_general_knowledge"
     # A finding asks the answer to correct itself once, before it is held. The late delivery asks nothing.
-    held.replies = [plan_reply(look, answer), GAP, *([GAP] if states_finding else [])]
+    correction = [json.dumps({"candidate": GAP})] if states_finding else []
+    held.replies = [plan_reply(look, answer), GAP, *correction]
     refuse(follow, monkeypatch)
     result = run_task(held)
     line = attempts(held, FIRST)
     (prepare,) = [row for row in line[0]["execution_steps"] if row["step_id"] == "prepare"]
     assert prepare["failure"]["code"] == "answer_states_gap" and "held_result" in prepare
     assert len(line) == 3 and line[-1]["status"] == "completed" and held.replies == []
+    # The plan, the answer and its correction, each asked for once.
+    assert len(held.model_calls) == 2 + len(correction)
     assert result["reply"].startswith(GAP) and "PRIVATE_INDEX_TEXT" not in str(result)
     (entry,) = result["answer_inputs"]
     assert (entry["input"], entry["outcome"]) == ("updates", outcome)
