@@ -13,7 +13,7 @@ import { count } from './ConversationTranscript';
 export type ClosedTurnsRequest =
     | { state: 'askable'; onAsk: () => void }
     | { state: 'chosen' }
-    | { state: 'waiting'; path: string }
+    | { state: 'waiting'; groupId: string; requestId: string }
     | { state: 'off' };
 
 export const HOW_TO_READ = 'A request that a different person approves is the way to read them.';
@@ -22,7 +22,11 @@ export function AskForClosedTurns({ request }: { request: ClosedTurnsRequest }) 
     if (request.state === 'askable') return <GlassButton size="sm" variant="subtle" onClick={request.onAsk}>Ask to read</GlassButton>;
     if (request.state === 'chosen') return <span>It is in your request below.</span>;
     if (request.state === 'waiting') {
-        return <span>Your request is waiting for approval. <Link className="text-accent underline" to={request.path}>Open request</Link></span>;
+        const query = new URLSearchParams({ group_id: request.groupId });
+        return (
+            <span>Your request is waiting for approval. <Link className="text-accent underline"
+                to={`/approvals/group/${encodeURIComponent(request.requestId)}?${query}`}>Open request</Link></span>
+        );
     }
     return <span>An administrator has to turn on requests first.</span>;
 }

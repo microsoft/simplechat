@@ -247,9 +247,7 @@ export function CaseConversations({ groupId, groupName }: { groupId: string; gro
     const requestFor = (row: ConversationUsageRow): ClosedTurnsRequest => {
         if (!overview || !canAskToRead(row)) return { state: 'off' };
         const waiting = waitingRequest(overview.requests, row);
-        if (waiting) {
-            return { state: 'waiting', path: `/approvals/group/${encodeURIComponent(waiting.id)}?${new URLSearchParams({ group_id: groupId }).toString()}` };
-        }
+        if (waiting) return { state: 'waiting', groupId, requestId: waiting.id };
         if (everything || chosen.has(row.conversation_id)) return { state: 'chosen' };
         return {
             state: 'askable',

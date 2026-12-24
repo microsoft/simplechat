@@ -39,7 +39,7 @@ class CaseFixture(UsageFixture):
     def __init__(self, page, *, reads=True, titles=True):
         super().__init__(page)
         self.titles = titles
-        self.conversation_reads, self.asked = [], []
+        self.conversation_reads, self.asked, self.waiting = [], [], []
         self.status = 200
         self.answer = [message(1, "user", "Who paid?"), message(2, "assistant", "Acme paid."), {"closed_turns": 2}]
         self.groups["group-a"]["workspace"].update({
@@ -78,7 +78,7 @@ class CaseFixture(UsageFixture):
             self.asked.append(route.request.post_data_json)
             route.fulfill(status=201, json={"request": {"id": "r1"}})
         elif path.endswith("/conversation-access"):
-            route.fulfill(json={"options": {"days": [1, 7], "max_conversations": 200}, "requests": [], "grants": []})
+            route.fulfill(json={"options": {"days": [1, 7], "max_conversations": 200}, "requests": self.waiting, "grants": []})
         elif path.endswith("/conversation-usage"):
             self.usage_reads.append((path, urlsplit(route.request.url).query))
             route.fulfill(json={"conversations": self.rows, "page": 1, "page_size": 25, "total": 3, "titles_shown": self.titles})
@@ -142,6 +142,23 @@ def test_closed_turns_can_be_asked_for(page):
     request.get_by_role("button", name="Ask to read 1").click()
     expect(page.get_by_text("Request sent.")).to_be_visible()
     assert ui.asked[0]["coverage"] == {"mode": "conversations", "conversation_ids": ["conversation-1"]}
+
+
+def test_a_waiting_request_links_to_its_approval(page):
+    ui = CaseFixture(page)
+    ui.waiting = [{
+        "id": "request-1", "reason": "Case review", "requested_by": "Olga Owner", "mine": True, "conversation_count": 1,
+        "days": 7, "case_number": "", "created_at": "2026-12-20T09:00:00+00:00",
+        "expires_at": "2026-12-27T09:00:00+00:00", "can_decide": False,
+        "coverage": {"mode": "conversations", "conversation_ids": ["conversation-1"]},
+    }]
+    ui.open(PAGE)
+    page.get_by_role("button", name=re.compile("^Vendor payments")).click()
+    note = page.get_by_role("note", name="Turns not shown")
+    expect(note).to_contain_text("Your request is waiting for approval.")
+    expect(note.get_by_role("link", name="Open request")).to_have_attribute(
+        "href", re.compile(r"/approvals/group/request-1\?group_id=group-a$"))
+    expect(note.get_by_role("button", name="Ask to read")).to_have_count(0)
 
 
 def test_a_read_that_fails_is_explained_and_can_be_tried_again(page):

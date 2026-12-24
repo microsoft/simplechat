@@ -449,4 +449,3 @@ def start_is_known(messages):
     first = min(timed, key=lambda entry: entry[0])[1]
     thread = _mapping(_mapping(first.get("metadata")).get("thread_info"))
     return not thread.get("previous_thread_id")
-
