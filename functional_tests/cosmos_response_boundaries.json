@@ -11330,7 +11330,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "99eeb01fc5b59976e2fd0a3d79c0d3fb0588bfcb8934b44e8f899c55a8fa5edf"
+        "module_sha256": "d178307709cb171afe7de6f3b16b4744a85eecdff6f494eb97d07a18fcf50191"
       },
       "classification": "normalized-strict",
       "contract": "The query returns group ids as plain strings, copied into a list; each group is read again before anything is sent or written. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements).",
@@ -13987,7 +13987,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f251810e525caff054fa204bf910cd43e1f3c6a4f4f9ea77b2fed62bee679a30"
+        "module_sha256": "e669948ba02868774b2f938b7e0afce03d6521917468d2f60e0cdb3011c17258"
       },
       "classification": "sdk-compatible",
       "contract": "One partition is queried for named fields; the rows are plain JSON and read by key, and rows a grant would not open are left out. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
@@ -14008,7 +14008,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "f251810e525caff054fa204bf910cd43e1f3c6a4f4f9ea77b2fed62bee679a30"
+        "module_sha256": "e669948ba02868774b2f938b7e0afce03d6521917468d2f60e0cdb3011c17258"
       },
       "classification": "sdk-compatible",
       "contract": "A query across partitions returns one plain list of participant ids for each shared conversation; they are added to a set. Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the workspace agreement is asked before a conversation is requested or read).",
@@ -31019,7 +31019,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "0aa1216da48a8c877cda9477f201391a1306b11836d8b133cc12aad2c6cf9847"
+        "module_sha256": "ea0aa94ed87918cc07f9302cdabfa03ce2a755f6e12430736833e4c517f73798"
       },
       "classification": "sdk-compatible",
       "contract": "The point read's CosmosDict is read by field to decide what may run, and is never returned to a person. Not found is None; any other error reaches the caller, which then changes nothing.",
@@ -31041,7 +31041,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0aa1216da48a8c877cda9477f201391a1306b11836d8b133cc12aad2c6cf9847"
+        "module_sha256": "ea0aa94ed87918cc07f9302cdabfa03ce2a755f6e12430736833e4c517f73798"
       },
       "classification": "sdk-compatible",
       "contract": "Plain group rows, each settled on its own. One that fails is logged and tried again next time.",
@@ -31063,7 +31063,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "0aa1216da48a8c877cda9477f201391a1306b11836d8b133cc12aad2c6cf9847"
+        "module_sha256": "ea0aa94ed87918cc07f9302cdabfa03ce2a755f6e12430736833e4c517f73798"
       },
       "classification": "sdk-compatible",
       "contract": "Only whether the query has a plain id value is used. A failure refuses the settings change.",
