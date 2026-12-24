@@ -174,7 +174,7 @@ def test_a_package_that_stopped_can_be_retried_or_stopped(page, status, changes)
     shot(page, "building")
     panel(page).get_by_role("button", name="Stop the archive").click()
     dialog = page.get_by_role("dialog", name="Stop this archive?")
-    expect(dialog).to_contain_text("releasing it needs its own request and a second person")
+    expect(dialog).to_contain_text("the hold stays until a release is requested and approved")
     dialog.get_by_role("button", name="Stop the archive").click()
     badge(page, "Not archived")
     assert [(path.rsplit("/", 1)[-1], body) for _, path, body in server.changes()] == [
@@ -186,12 +186,12 @@ def test_every_reason_is_read_before_the_gaps_are_accepted(page, theme, width, h
     server = ArchiveServer(standing("gaps", "completed_with_warnings", **GAPS, can_accept_gaps=True))
     ui = group_page(page, server)
     ui.open("/groups/group-a/settings", theme=theme, width=width, height=height)
-    badge(page, "Gaps to accept")
+    badge(page, "Missing items to review")
     name = page.get_by_test_id("group-settings-name")
     name.fill("A name that is not saved yet")
-    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    panel(page).get_by_role("button", name="Review missing items").click()
     review = gap_review(page)
-    expect(review.get_by_role("heading", name="Read what is missing from the package")).to_be_focused()
+    expect(review.get_by_role("heading", name="Review what is missing from the package")).to_be_focused()
     expect(name).to_be_hidden()
     expect(review.get_by_text("122 of 400 items are missing")).to_be_visible()
     expect(review.get_by_text("Pier <b>survey</b>.docx, version 2")).to_be_visible()
@@ -207,7 +207,7 @@ def test_every_reason_is_read_before_the_gaps_are_accepted(page, theme, width, h
     # Going back keeps what was typed in Settings, and the reasons have to be read again.
     review.get_by_role("button", name="Settings").click()
     expect(name).to_have_value("A name that is not saved yet")
-    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    panel(page).get_by_role("button", name="Review missing items").click()
     expect(review.get_by_text("0 of 2 reasons read")).to_be_visible()
     for reason in ("121 files could not be found", "1 conversation could not be found"):
         review.get_by_role("checkbox", name=reason).check()
@@ -218,10 +218,10 @@ def test_every_reason_is_read_before_the_gaps_are_accepted(page, theme, width, h
     accept.click()
     badge(page, "Archived")
     expect(name).to_be_visible()
-    expect(panel(page).get_by_text("Gaps accepted by Adam Admin")).to_be_visible()
+    expect(panel(page).get_by_text("Missing items accepted by Adam Admin")).to_be_visible()
     expect(panel(page).get_by_text(HASH)).to_be_visible()
     # What was accepted can still be read, and nothing can be changed.
-    panel(page).get_by_role("button", name="Read what is missing").click()
+    panel(page).get_by_role("button", name="See missing items").click()
     expect(review.get_by_text("121 files could not be found")).to_be_visible()
     expect(review.get_by_role("checkbox")).to_have_count(0)
     expect(review.get_by_role("button")).to_have_count(1)
@@ -240,7 +240,7 @@ def test_follow_ups_are_named_where_a_group_can_have_them(page, enabled):
     listed = "prompts, agent memory, follow-ups and the conversations" if enabled else "prompts, agent memory and the conversations"
     expect(panel(page).get_by_text(listed)).to_be_visible()
     # Records from before the section was turned off are still in the package, so a gap is named either way.
-    panel(page).get_by_role("button", name="Read what is missing").click()
+    panel(page).get_by_role("button", name="See missing items").click()
     expect(gap_review(page).get_by_text("Follow-ups", exact=True)).to_be_visible()
 
 
@@ -249,7 +249,7 @@ def test_the_person_who_asked_reads_the_gaps_but_cannot_accept_them(page):
     ui = group_page(page, server)
     ui.open("/groups/group-a/settings")
     expect(panel(page).get_by_text("someone else has to accept")).to_be_visible()
-    panel(page).get_by_role("button", name="Read what is missing").click()
+    panel(page).get_by_role("button", name="See missing items").click()
     review = gap_review(page)
     expect(review.get_by_text("someone else has to accept")).to_be_visible()
     expect(review.get_by_role("checkbox")).to_have_count(0)
@@ -262,10 +262,10 @@ def test_the_person_who_asked_reads_the_gaps_but_cannot_accept_them(page):
 
 
 @pytest.mark.parametrize("status, downloads, text", [
-    ("locked", True, "You can read and download its documents and use them in chat. Nothing can be added, changed or "
-                     "deleted. New conversations are not part of the archive."),
+    ("locked", True, "You can read and download its documents and use them in chat. The group is read-only. New "
+                     "conversations won't be added to the archive."),
     ("locked", False, "You can read its documents and use them in chat."),
-    ("inactive", True, "Nothing can be added, changed or deleted."),
+    ("inactive", True, "The group is read-only."),
 ])
 def test_members_read_that_the_group_is_archived_and_since_when(page, status, downloads, text):
     ui = group_page(page, ArchiveServer())
@@ -343,13 +343,13 @@ def test_control_center_uses_the_administrator_route(page, enabled):
         expect(tab).to_have_count(0)
         return
     tab.click()
-    badge(page, "Gaps to accept")
-    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    badge(page, "Missing items to review")
+    panel(page).get_by_role("button", name="Review missing items").click()
     review = gap_review(page)
     expect(review.get_by_role("button", name="Accept and archive")).to_be_disabled()
     review.screenshot(path=str(SCREENSHOTS / "gaps-control-center.png"))
     review.get_by_role("button", name="Archive", exact=True).click()
-    panel(page).get_by_role("button", name="Read and accept the gaps").click()
+    panel(page).get_by_role("button", name="Review missing items").click()
     for box in review.get_by_role("checkbox").all():
         box.check()
     review.get_by_role("button", name="Accept and archive").click()
@@ -380,7 +380,7 @@ def test_an_approver_sees_the_case_number_and_the_legal_hold(page):
     ui.approvals = [request]
     ui.open("/v2/approvals/all/request-1?group_id=group-1")
     expect(page.get_by_text("OIG-2026-7")).to_be_visible()
-    expect(page.get_by_text("Legal hold is turned off, so no hold is placed.")).to_be_visible()
+    expect(page.get_by_text("Legal hold is turned off, so the group won't be put on hold.")).to_be_visible()
     expect(page.get_by_text("The group becomes read-only, and everything it holds is copied")).to_be_visible()
     expect(page.get_by_text("later conversations about its documents are still recorded")).to_be_visible()
     expect(page.get_by_text("Archive Group").first).to_be_visible()

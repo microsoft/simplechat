@@ -258,7 +258,7 @@ group workspace settings offers the same to other groups.
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
-approves. Access is read-only, ends by itself and can be revoked, and every conversation opened is
+approves. Access is read-only, ends automatically and can be revoked, and every conversation opened is
 recorded in Activity Logs. Owners and Admins ask in the group's **Conversations** list, and the
 request is decided on the **Approvals** page within three days. A person whose own conversation is in
 a request is not shown it and can't decide it, even as an Owner, Admin or administrator. While this is
@@ -299,7 +299,7 @@ After approval:
 
 1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts, agent memory or follow-ups, or delete an item on legal hold. Monitoring starts no new run. Let uploads finish first: a document still being processed is listed as a gap.
 2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had. It does not release the legal hold: that needs its own request and a second person.
-3. If something is missing, someone other than the requester chooses **Read and accept the gaps**, ticks each reason and accepts them.
+3. If something is missing, someone other than the requester chooses **Review missing items**, checks off each reason and accepts them.
 4. The group is marked archived, with the package's hash. Members see that it is archived and the date. They don't see who asked, the reason or the case number. The case status of a legal workspace becomes **Archived**.
 
 An archived group stays read-only until a Control Center administrator sets its status to active.

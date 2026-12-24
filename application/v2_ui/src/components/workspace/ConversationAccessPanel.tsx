@@ -19,7 +19,7 @@ import { EndConversationAccess } from './EndConversationAccess';
 import { Pill, SectionError } from './primitives';
 
 const FIELD = 'w-full min-w-0 rounded-lg border border-edge bg-surface-1 px-2 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent';
-const ENDED_LABELS: Record<string, string> = { expired: 'Expired', revoked: 'Ended early', ended: 'Ended: no longer runs the group' };
+const ENDED_LABELS: Record<string, string> = { expired: 'Expired', revoked: 'Ended early', ended: 'Ended because this person is no longer an Owner or Admin' };
 
 export interface ChosenConversation {
     id: string;
@@ -87,7 +87,7 @@ function RequestCard({ groupId, options, heading, chosen, everything, onEverythi
             await requestConversationAccess(groupId, {
                 conversationIds: everything ? null : chosen.map((entry) => entry.id), justification, caseNumber, days: length,
             });
-            toast.success('Request sent. A different person has to approve it.');
+            toast.success('Request sent. Someone else needs to approve it.');
             setJustification('');
             setCaseNumber('');
             onSent();
@@ -105,7 +105,7 @@ function RequestCard({ groupId, options, heading, chosen, everything, onEverythi
             </h3>
             {everything ? (
                 <p className="text-sm text-text-1">
-                    Every conversation that used this group's documents up to now, including ones the filters hide. Later conversations are not included.{' '}
+                    This covers every conversation that has used this group&apos;s documents so far, even ones your filters are hiding.{' '}
                     <button type="button" className="text-accent underline" disabled={busy} onClick={() => onEverything(false)}>Choose instead</button>
                 </p>
             ) : chosen.length ? (
@@ -229,8 +229,8 @@ export function ConversationAccessPanel({ overview, onEnded, ...request }: {
                 ) : <p className="mt-1 text-xs text-text-3">Nobody has access now.</p>}
                 {past.length ? (
                     <details className="mt-3 text-xs text-text-2">
-                        <summary className="cursor-pointer text-text-3">Access that ended ({past.length})</summary>
-                        <ul className="mt-2 space-y-3" aria-label="Access that ended">
+                        <summary className="cursor-pointer text-text-3">Past access ({past.length})</summary>
+                        <ul className="mt-2 space-y-3" aria-label="Past access">
                             {past.map((grant) => <AccessRow key={grant.id} groupId={groupId} grant={grant} onEnded={onEnded} />)}
                         </ul>
                     </details>

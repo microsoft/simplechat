@@ -106,12 +106,12 @@ export const askToArchiveGroup = (source: GroupArchiveSource, reason: string, ca
 export const changeGroupArchive = (source: GroupArchiveSource, change: ArchiveChange, archiveId: string) =>
     api.post<GroupArchiveState>(`${archivePath(source)}/${change}`, { archive_id: archiveId });
 
-export const ARCHIVE_APPROVAL_TEXT = 'The group becomes read-only, and everything it holds is copied into one package and checked. The package has what the group held when it was approved: later conversations about its documents are still recorded, but they are not in the package.';
+export const ARCHIVE_APPROVAL_TEXT = 'The group will become read-only and everything in it will be copied into one package. Conversations that use its documents after you approve won\'t be in the package.';
 
 const HOLD_PLAN_TEXT: Record<HoldPlan, string> = {
-    already_placed: 'The group is on legal hold already.',
-    will_be_placed: 'The group is placed on legal hold when it is approved. Releasing it needs its own request and a second person.',
-    turned_off: 'Legal hold is turned off, so no hold is placed.',
+    already_placed: 'The group is already on legal hold.',
+    will_be_placed: 'The group will also go on legal hold once this is approved, and releasing the hold later will need its own approval.',
+    turned_off: 'Legal hold is turned off, so the group won\'t be put on hold.',
 };
 
 export function holdPlanText(plan: unknown): string {
@@ -136,7 +136,7 @@ const GAP_REASONS: Record<string, GapReasonText> = {
     },
     changed_while_archiving: {
         title: (count) => plural(count, 'part changed after the archive started', 'parts changed after the archive started'),
-        detail: 'The package has the changed copy, which is not what was approved.',
+        detail: 'The package has the changed copy.',
     },
     conversation_missing: {
         title: (count) => plural(count, 'conversation could not be found', 'conversations could not be found'),
@@ -222,7 +222,7 @@ export function archivedGroupText({ can_view: view, can_download: download, can_
     const can = [view ? (download ? 'read and download its documents' : 'read its documents') : '', chat ? 'use them in chat' : '']
         .filter(Boolean).join(' and ');
     return [
-        can ? `You can ${can}.` : '', 'Nothing can be added, changed or deleted.',
-        chat ? 'New conversations are not part of the archive.' : '',
+        can ? `You can ${can}.` : '', 'The group is read-only.',
+        chat ? 'New conversations won\'t be added to the archive.' : '',
     ].filter(Boolean).join(' ');
 }

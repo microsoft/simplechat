@@ -132,7 +132,7 @@ run, and they get a notification with a link to the group.
 
 As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
 Markdown. In a group that isn't legal, also choose whether to ask before opening the group,
-uploading or chatting. **Check the changes** shows what changes and who has to accept before
+uploading or chatting. **Review changes** shows what changes and who has to accept before
 you save. A new text asks everyone again, you included, and members' scheduled workflows and
 File Sync stop until each person accepts.
 

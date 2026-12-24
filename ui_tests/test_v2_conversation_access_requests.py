@@ -99,7 +99,7 @@ def test_conversations_are_chosen_and_asked_for(request_ui, theme, width, height
     first = listing.get_by_role("button", name="Ask to read Vendor payments")
     second = listing.get_by_role("button", name="Ask to read Holiday rota")
     # A deleted conversation can't be read, so it can't be asked for.
-    expect(row(listing, "Old notes")).to_contain_text("Can't be read: it was deleted")
+    expect(row(listing, "Old notes")).to_contain_text("Deleted conversations can't be opened")
     expect(listing.get_by_role("button", name=re.compile("^Ask to read "))).to_have_count(2)
     first.click()
     expect(first).to_have_attribute("aria-pressed", "true")
@@ -205,8 +205,8 @@ def test_access_is_listed_and_can_be_ended(request_ui):
     dialog.get_by_role("button", name="End access").click()
     expect(card).to_contain_text("Nobody has access now.")
     assert request_ui.posts[-1][0] in ("/grants/approval:a1/end", "/grants/approval%3Aa1/end")
-    card.get_by_text("Access that ended (2)").click()
-    ended = card.get_by_role("list", name="Access that ended").get_by_role("listitem").first
+    card.get_by_text("Past access (2)").click()
+    ended = card.get_by_role("list", name="Past access").get_by_role("listitem").first
     expect(ended).to_contain_text("Ended early")
     ended.get_by_text("Details").click()
     expect(ended.get_by_text(re.compile("by Olga Owner"))).to_be_visible()
@@ -227,7 +227,7 @@ def test_a_reader_can_end_their_access_from_the_conversation(request_ui, width):
         access.get_by_role("button", name="Show details").click()
     end.click()
     dialog = page.get_by_role("dialog", name="End this access?")
-    expect(dialog).to_contain_text("You will no longer be able to read these conversations")
+    expect(dialog).to_contain_text("You won't be able to read these conversations without a new request")
     dialog.get_by_role("button", name="End access").click()
     expect(viewer).to_have_count(0)
     expect(listing.get_by_role("button", name="Ask to read Vendor payments")).to_be_visible()
@@ -300,7 +300,7 @@ def test_the_approver_sees_what_is_asked_and_has_to_choose_who_is_told(decision_
     expect(asked).to_contain_text("olga@example.test \u00b7 Case 24-1")
     # The limit was lowered since the request, so the page says what approving would give now.
     expect(asked).to_contain_text("For 7 days, until")
-    expect(asked).to_contain_text("Can't change, export or join, or see masked text or attached files.")
+    expect(asked).to_contain_text("They can't change, export or join them, and masked text and attached files stay hidden.")
     expect(asked.get_by_role("list", name="Conversations").get_by_role("listitem")).to_contain_text(
         ["Vendor <b>payments</b>", "Untitled conversation"])
 
@@ -331,9 +331,9 @@ def test_the_approver_sees_what_is_asked_and_has_to_choose_who_is_told(decision_
 
 
 @pytest.mark.parametrize("rule, count, text", [
-    ("always", 3, "Ana Analyst, Sam and 1 other person will be told that this can be read. An administrator chose this."),
-    ("never", 3, "Ana Analyst, Sam and 1 other person will not be told that this can be read. An administrator chose this."),
-    ("approver_decides", 0, "Nobody else is in these conversations, so there is nobody to tell."),
+    ("always", 3, "Ana Analyst, Sam and 1 other person will be notified, based on your administrator's settings."),
+    ("never", 3, "Ana Analyst, Sam and 1 other person will not be notified, based on your administrator's settings."),
+    ("approver_decides", 0, "There's nobody else in these conversations to notify."),
 ])
 def test_a_rule_an_administrator_set_is_one_line(decision_ui, rule, count, text):
     page = decision_ui.page

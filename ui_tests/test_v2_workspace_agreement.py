@@ -89,12 +89,12 @@ def test_members_and_settings_stay_available(agreement_ui):  # noqa: F811
 def test_the_owner_checks_the_change_before_it_is_saved(agreement_ui):  # noqa: F811
     ui = agreement_ui
     card, dialog = open_editor(ui)
-    check = dialog.get_by_role("button", name="Check the changes")
+    check = dialog.get_by_role("button", name="Review changes")
     expect(check).to_be_disabled()
     dialog.get_by_role("textbox", name="Agreement").fill("Use it **only** for this case.\nNew words.")
     check.click()
     expect(dialog.get_by_role("list", name="Changed lines").get_by_role("listitem")).to_have_text(["+ Added: New words."])
-    expect(dialog.get_by_role("note")).to_contain_text("Saving asks everyone to accept again.")
+    expect(dialog.get_by_role("note")).to_contain_text("Everyone will need to accept the agreement again.")
     expect(dialog.get_by_role("note")).to_contain_text("scheduled workflows and File Sync on this group stop until each person accepts")
     assert ui.saves == []
     dialog.get_by_role("button", name="Save and ask everyone again").click()
@@ -136,7 +136,7 @@ def test_another_change_is_loaded_and_the_text_is_kept(agreement_ui):  # noqa: F
     ))
     card, dialog = open_editor(ui)
     dialog.get_by_role("textbox", name="Agreement").fill("Mine.")
-    dialog.get_by_role("button", name="Check the changes").click()
+    dialog.get_by_role("button", name="Review changes").click()
     dialog.get_by_role("button", name="Save and ask everyone again").click()
     expect(dialog.get_by_role("alert")).to_contain_text("your changes are kept")
     expect(dialog.get_by_role("list", name="Changed lines")).to_contain_text("Theirs.")
@@ -152,7 +152,7 @@ def test_a_legal_workspace_offers_the_new_standard_text_and_fixes_the_platforms_
     ui.answer["editor"].update(added=[sentence], default={"text": "The new standard text.", "changed": True})
     ui.open("/groups/group-a/settings")
     card = ui.page.get_by_test_id("workspace-agreement-editor")
-    expect(card.get_by_role("note")).to_contain_text("Your text stays as it is.")
+    expect(card.get_by_role("note")).to_contain_text("You can keep your text or use the new one.")
     card.get_by_role("button", name="See the new standard text").click()
     expect(card.get_by_text("The new standard text.")).to_be_visible()
     card.get_by_role("button", name="Change the text").click()

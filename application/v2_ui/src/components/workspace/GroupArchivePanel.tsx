@@ -27,18 +27,18 @@ type StepState = 'done' | 'now' | 'problem' | 'later';
 const DIALOGS: Record<'ask' | 'stop', { title: string; description: string; confirm: string; done: string }> = {
     ask: {
         title: 'Ask to archive this group?',
-        description: 'Nothing changes until a different person approves. Then the group becomes read-only while everything it holds is copied into one package and checked.',
+        description: 'Someone else needs to approve this first. Once they do, the group becomes read-only and everything in it is copied into one package.',
         confirm: 'Send request',
-        done: 'Archive requested. A different person has to approve it.',
+        done: 'Archive requested. Someone else needs to approve it.',
     },
     stop: {
         title: 'Stop this archive?',
-        description: 'The group goes back to the status it had. A legal hold placed for the archive stays: releasing it needs its own request and a second person. Archiving the group later needs a new request.',
+        description: 'The group will go back to its earlier status. If the archive put it on legal hold, the hold stays until a release is requested and approved. You can ask to archive the group again later.',
         confirm: 'Stop the archive',
         done: 'The archive is being stopped.',
     },
 };
-const STOP_NOTE = 'Stopping puts the group back to the status it had. A legal hold placed for the archive stays: releasing it needs its own request and a second person.';
+const STOP_NOTE = 'If you stop the archive, the group goes back to its earlier status. Any legal hold placed for the archive stays until a release is requested and approved.';
 
 function when(value: string | undefined): string {
     const date = value ? new Date(value) : null;
@@ -52,7 +52,7 @@ function person(value: ArchivePerson | null | undefined): string {
 function summary(state: GroupArchiveState): { label: string; warn: boolean } {
     const { archive, request } = state;
     if (archive?.state === 'archived') return { label: 'Archived', warn: false };
-    if (archive?.state === 'gaps') return { label: 'Gaps to accept', warn: true };
+    if (archive?.state === 'gaps') return { label: 'Missing items to review', warn: true };
     if (archive && packageStopped(state)) return { label: 'Not finished', warn: true };
     if (archive && state.package?.cancel_requested) return { label: 'Stopping', warn: true };
     if (archive) return { label: 'Being archived', warn: true };
@@ -96,9 +96,9 @@ function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: s
                 {caseNumber ? <p className="break-words text-xs text-text-3">Case number {caseNumber}</p> : null}
             </Step>
             {archive ? <Step state="done" title={`Approved by ${person(archive.approved_by)}`}>
-                <p className="text-xs text-text-3">{when(archive.started_at)}. The group has been read-only since then.</p>
-            </Step> : <Step state="problem" title="Waiting for a different person to approve">
-                <p className="text-xs text-text-3">The request ends {when(request?.expires_at)}. The group stays as it is until then.</p>
+                <p className="text-xs text-text-3">The group has been read-only since {when(archive.started_at)}.</p>
+            </Step> : <Step state="problem" title="Waiting for approval from someone else">
+                <p className="text-xs text-text-3">This request expires {when(request?.expires_at)}. Members can keep using the group until it&apos;s approved.</p>
                 {request ? <Link className="inline-block text-sm text-accent underline"
                     to={`/approvals/all/${encodeURIComponent(request.id)}?${new URLSearchParams({ group_id: groupId })}`}>
                     Open the request
@@ -114,15 +114,15 @@ function ArchiveSteps({ state, groupId }: { state: GroupArchiveState; groupId: s
                     <p className="text-xs text-text-3">{work?.cancel_requested ? 'Stopping at the next safe point.' : `${percent}% done`}</p>
                 </> : null}
                 {failed ? <p className="text-sm text-text-2">
-                    The group stays read-only so a retry can carry on from what was copied. Stop the archive to open the group again.
+                    The group is still read-only. You can retry to pick up where the copy left off, or stop the archive to open the group again.
                 </p> : null}
-                {built && work?.file_count ? <p className="text-xs text-text-3">{work.file_count.toLocaleString()} files, each read back and matched.</p> : null}
+                {built && work?.file_count ? <p className="text-xs text-text-3">{work.file_count.toLocaleString()} files copied and checked.</p> : null}
             </Step>
             {archive?.state === 'gaps' || archive?.gaps_accepted_by ? (
                 <Step state={archive.state === 'gaps' ? 'problem' : 'done'}
-                    title={archive.gaps_accepted_by ? `Gaps accepted by ${person(archive.gaps_accepted_by)}` : 'Someone has to accept the gaps'}>
+                    title={archive.gaps_accepted_by ? `Missing items accepted by ${person(archive.gaps_accepted_by)}` : 'The missing items need to be reviewed'}>
                     {archive.state === 'gaps' && !archive.can_accept_gaps ? <p className="text-sm text-text-2">
-                        You asked for this archive, so someone else has to accept what is missing from it.
+                        Because you asked for this archive, someone else needs to review the missing items.
                     </p> : null}
                     {work?.gap_count ? <p className="text-sm text-text-2">
                         {work.gap_count.toLocaleString()} {work.gap_count === 1 ? 'item is' : 'items are'} missing or can&apos;t be confirmed.
@@ -248,7 +248,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
             meta={badge ? <span className={badge.warn ? 'font-medium text-warn' : undefined}>{badge.label}</span> : undefined}>
             <p className="text-xs leading-relaxed text-text-3">
                 An archive copies the group&apos;s documents, prompts, agent memory{followUps ? `, ${FOLLOW_UPS_LABEL.toLowerCase()}` : ''}{monitoring ? ', monitoring findings' : ''} and
-                the conversations that used its documents into one package. It takes two people, and the group is read-only from then on.
+                the conversations that used its documents into one package. After someone else approves it, the group becomes read-only.
             </p>
             {loading && !state ? <p role="status" className="flex items-center gap-2 text-sm text-text-3">
                 <Loader2 size={14} className="animate-spin" aria-hidden="true" />Reading the archive...
@@ -263,7 +263,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
                 {archive?.state === 'archiving' && packageStopped(state)
                     ? <GlassButton size="sm" variant="primary" disabled={locked} onClick={() => change('retry', 'The package is being built again.')}>Retry</GlassButton> : null}
                 {hasGaps && archive?.state !== 'archiving' ? <GlassButton size="sm" variant={archive?.can_accept_gaps ? 'primary' : 'subtle'} disabled={busy}
-                    onClick={() => showGaps(true)}>{archive?.can_accept_gaps ? 'Read and accept the gaps' : 'Read what is missing'}</GlassButton> : null}
+                    onClick={() => showGaps(true)}>{archive?.can_accept_gaps ? 'Review missing items' : 'See missing items'}</GlassButton> : null}
                 {unfinished && (packageStopped(state) || !state.package?.cancel_requested) ? <GlassButton size="sm" disabled={locked} onClick={() => open('stop')}>Stop the archive</GlassButton> : null}
             </div> : null}
             {unfinished ? <p className="text-xs text-text-3">{STOP_NOTE}</p> : null}
@@ -292,8 +292,7 @@ export function GroupArchivePanel({ groupId, controlCenter = false, disabled = f
                                     disabled={busy} onChange={(event) => setCaseNumber(event.target.value)} />
                             </label>
                             <p role="note" className="rounded-lg bg-surface-2 p-3 text-xs leading-relaxed text-text-2">
-                                {holdPlanText(state.legal_hold)} Members can still use the documents in chat. Those later conversations are
-                                recorded, but they are not in the package.
+                                {holdPlanText(state.legal_hold)} Members can still use the documents in chat, but conversations started after the archive won&apos;t be in the package.
                             </p>
                         </> : null}
                         {dialogError ? <p role="alert" className="text-sm text-danger">{dialogError}</p> : null}

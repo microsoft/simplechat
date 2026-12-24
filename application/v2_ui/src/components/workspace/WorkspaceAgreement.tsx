@@ -56,11 +56,11 @@ function acceptingDoes({ ask_on: asked }: CurrentAgreement) {
     const open = asked.includes('open');
     const chat = open || asked.includes('chat');
     return [
-        ...(open ? ['Documents, prompts, agents and chats open'] : []),
+        ...(open ? ['You can use its documents, prompts, agents and chats'] : []),
         ...(!open && asked.includes('upload') ? ['You can add documents'] : []),
         ...(!open && chat ? ['You can chat with its documents'] : []),
-        ...(chat ? ['Your scheduled workflows here can run'] : []),
-        'What you accepted, and when, is recorded',
+        ...(chat ? ['Your scheduled workflows can run'] : []),
+        'The date and the version you accepted are saved',
     ];
 }
 
@@ -125,7 +125,7 @@ export function WorkspaceAgreementPage({ groupId, ownerName, onAccepted, onBack 
                 </GlassButton>
                 {onBack ? <GlassButton variant="ghost" size="sm" className="w-full justify-center" disabled={busy} onClick={onBack}>Not now</GlassButton> : null}
                 <p className="text-xs text-text-3">
-                    {current.ask_on.includes('open') ? 'You can open Members without accepting. ' : ''}
+                    {current.ask_on.includes('open') ? 'You can still see the Members page without accepting. ' : ''}
                     Questions? Ask the Owner{ownerName ? `, ${ownerName}` : ''}.
                 </p>
             </GlassPanel>
@@ -166,7 +166,7 @@ export function AgreementOnOverview({ groupId, ownerName }: { groupId: string; o
     );
 }
 
-const STEPS = ['Write', 'Check and save'];
+const STEPS = ['Write', 'Review and save'];
 
 /** What saving does to everyone, which the Owner sees before saving. */
 function EffectNote({ effect }: { effect: AgreementEffect }) {
@@ -177,10 +177,9 @@ function EffectNote({ effect }: { effect: AgreementEffect }) {
             <TriangleAlert size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden="true" />
             <p>
                 <strong className="font-semibold">
-                    {effect.asks === 'everyone' ? 'Saving asks everyone to accept again.' : 'Saving asks everyone who hasn\u2019t accepted this text.'}
+                    {effect.asks === 'everyone' ? 'Everyone will need to accept the agreement again.' : 'Anyone who hasn\u2019t accepted this text will need to.'}
                 </strong>{' '}
-                Members&rsquo; {stopped} on this group {effect.stopsWorkflows ? 'stop' : 'stops'} until each person accepts, and they get a notification.
-                You have to accept it too.
+                Members&rsquo; {stopped} on this group {effect.stopsWorkflows ? 'pause' : 'pauses'} until each person accepts. We&apos;ll notify everyone, and you&apos;ll need to accept it too.
             </p>
         </div>
     );
@@ -194,9 +193,9 @@ function ChangeList({ next, base }: { next: AgreementEditorValues; base: Agreeme
     return (
         <div className="space-y-3">
             {changes.enabled === undefined ? null : (
-                <p className="text-sm text-text-1">{changes.enabled ? 'Members will be asked to accept the agreement.' : 'Members will no longer be asked to accept the agreement. The text and past acceptances are kept.'}</p>
+                <p className="text-sm text-text-1">{changes.enabled ? 'Members will be asked to accept the agreement.' : 'Members will no longer be asked to accept the agreement. We\'ll keep the text and the record of who accepted it.'}</p>
             )}
-            {changes.ask_on === undefined ? null : <p className="text-sm text-text-1">Asked before: {moments}.</p>}
+            {changes.ask_on === undefined ? null : <p className="text-sm text-text-1">Members will be asked before {moments}.</p>}
             {changes.text === undefined ? null : (
                 <>
                     {lines.length ? (
@@ -274,7 +273,7 @@ export function WorkspaceAgreementEditor({ groupId, interactionDisabled, onDirty
             if (cause instanceof AgreementChangedError) {
                 try {
                     setValue(await fetchWorkspaceAgreement(groupId));
-                    setProblem('Someone changed the agreement since you opened it. The current one is loaded and your changes are kept. Check them, then save again.');
+                    setProblem('Someone else changed the agreement while you were editing. We loaded their version and kept your changes, so review them and save again.');
                 } catch (reloadError) {
                     setProblem(messageOf(reloadError, 'The current agreement could not be loaded. Try again.'));
                 }
@@ -286,14 +285,14 @@ export function WorkspaceAgreementEditor({ groupId, interactionDisabled, onDirty
         }
     };
     const refusal = value.edit_refusal === 'workspace_agreements_disabled'
-        ? 'An administrator has turned off workspace agreements, so this one is not asked.'
+        ? 'An administrator turned off workspace agreements, so members aren\u2019t being asked to accept this one.'
         : value.edit_refusal === 'group_status_unavailable' ? 'This group is locked or inactive, so its agreement can\u2019t be changed.' : '';
     const effect = agreementEffect(edited, base);
     const standard = base.default;
     const complete = Boolean(edited.text.trim()) && edited.ask_on.length > 0;
     return (
         <SectionCard id="workspace-agreement" title="Workspace agreement" icon={FileCheck} headingLevel={3} data-testid="workspace-agreement-editor"
-            meta={!base.version ? 'Not set up' : `${versionLine(value, base.version)}${base.enabled ? '' : ' \u00b7 not asked'}`}
+            meta={!base.version ? 'Not set up' : `${versionLine(value, base.version)}${base.enabled ? '' : ' \u00b7 off'}`}
             actions={locked ? undefined : (
                 <GlassButton size="sm" variant="subtle" onClick={() => {
                     setProblem('');
@@ -309,7 +308,7 @@ export function WorkspaceAgreementEditor({ groupId, interactionDisabled, onDirty
                 {standard?.changed ? (
                     <div role="note" className="space-y-2 rounded-xl border border-edge bg-info-soft px-3 py-2 text-sm text-text-1">
                         <p className="flex items-start gap-2"><RefreshCw size={15} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />
-                            The standard text has changed since you wrote yours. Your text stays as it is.</p>
+                            The standard text has changed since you wrote yours. You can keep your text or use the new one.</p>
                         <div className="flex flex-wrap gap-2">
                             <GlassButton size="sm" variant="subtle" aria-expanded={showDefault} onClick={() => setShowDefault((shown) => !shown)}>
                                 {showDefault ? 'Hide the new standard text' : 'See the new standard text'}
@@ -325,16 +324,16 @@ export function WorkspaceAgreementEditor({ groupId, interactionDisabled, onDirty
                 ) : null}
                 {base.text ? <AgreementText text={[base.text, ...base.added].join('\n\n')} /> : null}
                 <p className="text-xs text-text-3">
-                    {value.required ? 'A legal workspace always has one. Members accept it before anything opens.' : 'Members accept it before they use the group.'}
+                    {value.required ? 'Legal workspaces always have an agreement, and members accept it before they can use the workspace.' : 'Members accept this before they use the group.'}
                 </p>
             </div>
             {step === null ? null : (
                 <Modal title={base.version ? 'Change the agreement' : 'Set up an agreement'} size="lg" onClose={close}
-                    description={`Step ${step + 1} of 2: ${step ? 'check what changes' : 'write what members accept'}`}
+                    description={`Step ${step + 1} of 2: ${step ? 'review your changes' : 'write the agreement'}`}
                     footer={step === 0 ? (
                         <>
                             <GlassButton size="sm" variant="ghost" onClick={dirty ? discard : close}>{dirty ? 'Discard' : 'Cancel'}</GlassButton>
-                            <GlassButton size="sm" variant="primary" disabled={!dirty || !complete} onClick={() => setStep(1)}>Check the changes</GlassButton>
+                            <GlassButton size="sm" variant="primary" disabled={!dirty || !complete} onClick={() => setStep(1)}>Review changes</GlassButton>
                         </>
                     ) : (
                         <>
