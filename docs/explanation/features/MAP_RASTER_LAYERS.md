@@ -1,7 +1,7 @@
 # Map raster layers
 
-Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles) and
-**1.0.385** (agent functions).
+Implemented in version: **1.0.368** (the layer contract and the shared map server's part), **1.0.417** (tiles) and
+**1.0.460** (agent functions).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -17,8 +17,8 @@ basemap and its features. The feature is built in steps:
 | Part | State |
 |---|---|
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
-| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
-| Agent functions that add, change and remove layers | Built in 1.0.385 |
+| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.417 |
+| Agent functions that add, change and remove layers | Built in 1.0.460 |
 | The layers drawer, and layers on maps, in the V2 interface | Not built yet |
 
 **Maps don't draw layers yet.** With the setting on, agents can put imagery on a map and it is saved there, but nothing

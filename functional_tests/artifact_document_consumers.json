@@ -134,6 +134,13 @@
       "treatment": "checked_here",
       "reason": "Says the item isn't a file, so there is no extraction to change."
     },
+    "functions_geospatial_features.py::open_feature_store": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_here",
+      "reason": "Refuses an artifact before any path is worked out, and says it is not an uploaded map file."
+    },
     "functions_group_document_access.py::get_group_document_actions": {
       "kinds": [
         "reads_file"

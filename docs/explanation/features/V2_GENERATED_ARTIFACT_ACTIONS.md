@@ -1,5 +1,7 @@
 # V2 Generated Artifact Actions
 
+> From version **1.0.372**, **Add to workspace** and its dialog are replaced by **Save to workspace**, described in [Save Generated Files to a Workspace](SAVE_GENERATED_FILES_TO_WORKSPACE.md). This page describes the first version of that action, and **Create PowerPoint**, which is unchanged.
+
 ## Overview
 
 When a reply produces a file, V2 draws a generated-file card with **Download** and **View**.

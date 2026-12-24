@@ -1,5 +1,5 @@
 // generatedArtifactActions.ts
-// What can be done with a generated file besides downloading it: add it to a workspace and, when
+// What can be done with a generated file besides downloading it: save it to a workspace and, when
 // it is Markdown, build a PowerPoint deck from it.
 //
 // Both are the classic artifact card's buttons -- "Add to Workspace" and "Create PowerPoint" --
@@ -11,9 +11,9 @@
 //   - Both apply only to a finished file that lives on its own message in the conversation and
 //     is not withheld for approval. A background run has nothing to act on yet, and a file waiting
 //     for the conversation owner's release is refused by the server whoever asks.
-//   - "Add to Workspace" posts to `/api/chat_artifacts/promote` with an explicit destination. The
-//     destination is the workspace the conversation belongs to: a group conversation offers its
-//     group, a public one its workspace, anything else the reader's personal workspace.
+//   - "Save to workspace" posts to `/api/chat_artifacts/promote` with an explicit destination. The
+//     server names the conversation's own (`lib/workspaceSaves.ts`): its group, or else the reader's
+//     personal workspace. The others are offered from the control's menu.
 //   - "Create PowerPoint" posts the file's own message id as `artifact_message_id` beside the
 //     reply that carries it, and the server builds the deck from the stored file rather than from
 //     the reply text. It is offered for Markdown files only.
@@ -22,14 +22,13 @@
 // workspace and its approval policy; these rules only avoid offering a button whose destination
 // the deployment does not have.
 
-import { primaryContext, resolveChatType } from './conversationBadges';
 import {
     approvalBlocksDownload,
     isCompletedTabularArtifact,
     isMarkdownArtifact,
     type GeneratedArtifact,
 } from './generatedArtifacts';
-import type { ConversationMetadata, WorkspaceRef } from './types';
+import type { WorkspaceRef } from './types';
 
 type Bag = Record<string, unknown>;
 
@@ -68,7 +67,7 @@ export function isActionableArtifact(artifact: GeneratedArtifact, conversationId
 }
 
 /* -------------------------------------------------------------------------- */
-/* Add to workspace                                                            */
+/* Save to workspace                                                           */
 /* -------------------------------------------------------------------------- */
 
 export type PromotionScope = 'personal' | 'group' | 'public';
@@ -81,10 +80,18 @@ export interface PromotionTarget {
     groupId?: string;
     publicWorkspaceId?: string;
     name: string;
-    /** What happens to the file there, in the words classic uses. */
+    /** What happens to the file there. */
     detail: string;
     /** The confirm button when this is the only destination. */
     confirmLabel: string;
+}
+
+/** A destination as the server names it. */
+export interface SaveDestinationRef {
+    workspace_scope: PromotionScope;
+    group_id?: string;
+    public_workspace_id?: string;
+    name: string;
 }
 
 /** Which workspace kinds the deployment has switched on. */
@@ -94,9 +101,9 @@ export interface WorkspaceAvailability {
     public: boolean;
 }
 
-export interface PromotionContext {
-    /** The open conversation, which decides the destination. Null until it has loaded. */
-    metadata: ConversationMetadata | null | undefined;
+export interface OtherTargetsContext {
+    /** Where the control itself saves, which the menu leaves out. */
+    destination: SaveDestinationRef | null;
     groups: readonly WorkspaceRef[];
     publicWorkspaces: readonly WorkspaceRef[];
     available: WorkspaceAvailability;
@@ -107,7 +114,7 @@ export const PERSONAL_TARGET: PromotionTarget = {
     scope: 'personal',
     name: 'Personal workspace',
     detail: 'Private to you',
-    confirmLabel: 'Add to Personal',
+    confirmLabel: 'Save to Personal',
 };
 
 function groupTarget(id: string, name: string): PromotionTarget {
@@ -116,8 +123,8 @@ function groupTarget(id: string, name: string): PromotionTarget {
         scope: 'group',
         groupId: id,
         name: name || 'Group workspace',
-        detail: 'Group workspace approval request',
-        confirmLabel: 'Submit to Group',
+        detail: 'Group workspace. Waits for approval unless you manage its documents',
+        confirmLabel: 'Save to Group',
     };
 }
 
@@ -132,64 +139,30 @@ function publicTarget(id: string, name: string): PromotionTarget {
     };
 }
 
-function listedName(list: readonly WorkspaceRef[], id: string): string {
-    return text(list.find((item) => item.id === id)?.name);
+/** The server's destination as something the save request can be sent to. */
+export function saveTarget(destination: SaveDestinationRef): PromotionTarget {
+    if (destination.workspace_scope === 'group' && destination.group_id) {
+        return groupTarget(destination.group_id, destination.name);
+    }
+    if (destination.workspace_scope === 'public' && destination.public_workspace_id) {
+        return publicTarget(destination.public_workspace_id, destination.name);
+    }
+    return PERSONAL_TARGET;
 }
 
 /**
- * Where the open conversation's files can go.
+ * The reader's other workspaces, for "Save to another workspace".
  *
- * Classic reads the destination off the active conversation: a group conversation offers its
- * group, a public one its public workspace, and any other kind the personal workspace. When a
- * group or public conversation does not name its workspace -- a conversation that predates the
- * field -- classic falls back to whatever the scope selector holds, which V2 has no equivalent
- * of; the reader's own workspaces are offered instead so they can say where it belongs. The
- * server still decides who may publish where.
- *
- * Empty when the conversation has not loaded: guessing "personal" for a conversation that is
- * really a group's would offer to put its files in the wrong place.
+ * The server still decides who may save where; this only leaves out workspace kinds the deployment
+ * has switched off and the destination the control already saves to.
  */
-export function resolvePromotionTargets(context: PromotionContext): PromotionTarget[] {
-    const { metadata, groups, publicWorkspaces, available } = context;
-    if (!metadata) {
-        return [];
-    }
-
-    const chatType = resolveChatType(metadata);
-    let targets: PromotionTarget[];
-
-    if (chatType.startsWith('group')) {
-        const primary = primaryContext(metadata, 'group');
-        const id = text(primary?.id) || text(metadata.group_id);
-        targets = id
-            ? [groupTarget(id, text(primary?.name) || text(metadata.group_name) || listedName(groups, id))]
-            : [];
-    } else if (chatType.startsWith('public')) {
-        const primary = primaryContext(metadata, 'public');
-        const id = text(primary?.id);
-        targets = id ? [publicTarget(id, text(primary?.name) || listedName(publicWorkspaces, id))] : [];
-    } else {
-        targets = [PERSONAL_TARGET];
-    }
-
-    if (targets.length === 0) {
-        targets = [
-            PERSONAL_TARGET,
-            ...groups.map((group) => groupTarget(group.id, group.name)),
-            ...publicWorkspaces.map((workspace) => publicTarget(workspace.id, workspace.name)),
-        ];
-    }
-
-    return targets.filter((target) => available[target.scope]);
-}
-
-/** Whether "Add to workspace" is worth showing: an actionable file and somewhere to put it. */
-export function canAddToWorkspace(
-    artifact: GeneratedArtifact,
-    conversationId: string,
-    targets: readonly PromotionTarget[],
-): boolean {
-    return targets.length > 0 && isActionableArtifact(artifact, conversationId);
+export function otherSaveTargets({ destination, groups, publicWorkspaces, available }: OtherTargetsContext): PromotionTarget[] {
+    const own = destination ? saveTarget(destination).id : '';
+    return [
+        PERSONAL_TARGET,
+        ...groups.map((group) => groupTarget(group.id, group.name)),
+        ...publicWorkspaces.map((workspace) => publicTarget(workspace.id, workspace.name)),
+    ].filter((target) => available[target.scope] && target.id !== own);
 }
 
 /** What POST /api/chat_artifacts/promote takes. `workspace_scope` is required by the route. */
@@ -215,42 +188,14 @@ export function promotionRequestBody(
     };
 }
 
-/**
- * How far the file got.
- *
- * `added` is in the workspace already (a personal destination, or an approval that was granted).
- * `pending_approval` waits on the workspace's approvers. `unconfirmed` is the server saying it
- * could not tell whether the publication finished: it created no second copy and the same request
- * can be sent again to reconcile.
- */
-export type PromotionStatus = 'added' | 'pending_approval' | 'unconfirmed';
+const UNCONFIRMED_MESSAGE =
+    'The save could not be fully confirmed. Check the existing destination; no second copy was created.';
 
-export interface PromotionOutcome {
-    status: PromotionStatus;
+/** The server saying it could not tell whether the save finished. It made no second copy. */
+export interface UnconfirmedSave {
     message: string;
 }
 
-const UNCONFIRMED_MESSAGE =
-    'Publication could not be fully confirmed. Check the existing destination; no second copy was created.';
-
-/** A successful reply (200 for a personal destination, 202 when approval is needed). */
-export function promotionOutcome(data: unknown, target: PromotionTarget): PromotionOutcome {
-    const body = isRecord(data) ? data : {};
-    const publication = isRecord(body.publication) ? body.publication : {};
-    const state = text(publication.state);
-    const serverMessage = text(body.message);
-
-    if (state === 'uncertain' || state === 'approval_failed') {
-        return { status: 'unconfirmed', message: serverMessage || UNCONFIRMED_MESSAGE };
-    }
-    if (state === 'approved') {
-        return { status: 'added', message: serverMessage || `Already added to ${target.name}.` };
-    }
-    if (body.approval_required === true || target.scope !== 'personal') {
-        return { status: 'pending_approval', message: `Submitted to ${target.name} for approval.` };
-    }
-    return { status: 'added', message: 'Added to your personal workspace.' };
-}
 /**
  * A 409 from the route, which is not an error body.
  *
@@ -258,7 +203,7 @@ export function promotionOutcome(data: unknown, target: PromotionTarget): Promot
  * the usual result, with its sentence under `message`. Reading that as a failure would tell the
  * reader nothing happened, when a copy may well exist.
  */
-export function promotionConflict(error: unknown): PromotionOutcome | null {
+export function promotionConflict(error: unknown): UnconfirmedSave | null {
     if (!isRecord(error) || error.status !== 409 || !isRecord(error.payload)) {
         return null;
     }
@@ -266,13 +211,13 @@ export function promotionConflict(error: unknown): PromotionOutcome | null {
     if (!isRecord(payload.publication)) {
         return null;
     }
-    return { status: 'unconfirmed', message: text(payload.message) || UNCONFIRMED_MESSAGE };
+    return { message: text(payload.message) || UNCONFIRMED_MESSAGE };
 }
 
 export function promotionErrorMessage(error: unknown): string {
     return error instanceof Error && error.message.trim()
         ? error.message
-        : 'Failed to add the generated artifact to a workspace.';
+        : 'The file could not be saved. Try again.';
 }
 
 /* -------------------------------------------------------------------------- */

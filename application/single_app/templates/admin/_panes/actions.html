@@ -294,6 +294,32 @@
                     {% endif %}
                 </div>
 
+                <!-- Geospatial: the switch for the action type -->
+                <div class="card p-3 mb-4" id="geospatial-card">
+                    <h5 class="card-title">
+                        <i class="bi bi-rulers me-2"></i>Geospatial
+                    </h5>
+                    <p class="text-muted small">
+                        Lets agents compute distances, areas, buffers and overlaps, and convert coordinates between systems. The work is done inside SimpleChat and nothing is sent to another service. While this is off, the action type cannot be created and saved actions of the type do not run.
+                    </p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_geospatial_action" name="enable_geospatial_action" {% if settings.enable_geospatial_action %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_geospatial_action">Enable Geospatial Actions</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_vertices">Most vertices per geometry</label>
+                            <input class="form-control" type="number" id="geospatial_max_vertices" name="geospatial_max_vertices" min="100" max="100000" step="1" value="{{ settings.geospatial_max_vertices or 20000 }}">
+                            <div class="form-text">The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.</div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_features_returned">Most features per answer</label>
+                            <input class="form-control" type="number" id="geospatial_max_features_returned" name="geospatial_max_features_returned" min="1" max="500" step="1" value="{{ settings.geospatial_max_features_returned or 500 }}">
+                            <div class="form-text">The most features of an uploaded map file one call can return. Reading a file's features needs Enhanced Citations.</div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Planetary Computer: the switch for the action type -->
                 <div class="card p-3 mb-4" id="planetary-computer-card">
                     <h5 class="card-title">
@@ -364,6 +390,16 @@
                             <input class="form-control" type="text" id="shared_map_server_audience" name="shared_map_server_audience" value="{{ settings.shared_map_server_audience or '' }}" placeholder="api://00000000-0000-0000-0000-000000000000" autocomplete="off">
                             <div class="form-text">The map server's application ID URI. SimpleChat's identity needs its MapServer.ActOnBehalf role.</div>
                         </div>
+                    </div>
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_ask_ai" name="enable_map_ask_ai" aria-describedby="enable_map_ask_ai_help" {% if settings.enable_map_ask_ai %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_ask_ai">Allow Ask AI on Maps</label>
+                        <div class="form-text" id="enable_map_ask_ai_help">Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map in an answer in its editor. What is on the map goes to the person's chat model. Finding places by name also needs the shared map server and <strong>Allow Location Lookups</strong>.</div>
+                    </div>
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_restore" name="enable_map_restore" aria-describedby="enable_map_restore_help" {% if settings.enable_map_restore is not defined or settings.enable_map_restore %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_map_restore">Allow Restoring Map Versions</label>
+                        <div class="form-text" id="enable_map_restore_help">Lets a map's owner, or an Owner or Admin of its group, put a shared map back to an earlier version or undo one change. Everyone who can open the map sees its history either way.</div>
                     </div>
                 </div>
 

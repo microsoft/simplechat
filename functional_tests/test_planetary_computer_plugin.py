@@ -2,7 +2,7 @@
 # test_planetary_computer_plugin.py
 """
 Functional test for the Planetary Computer action's catalog reads and render presets.
-Version: 1.0.385
+Version: 1.0.460
 Implemented in: 1.0.364
 
 This test ensures that the action builds the right request for each function, reads only its own

@@ -18,6 +18,7 @@ import { readPublicWorkspaceSelection, type PublicWorkspaceSelection } from './p
 import type { ExportVisualAsset } from './exportVisuals';
 import type { GeneratedArtifact, GeneratedRunStatus } from './generatedArtifacts';
 import type { PromotionRequestBody } from './generatedArtifactActions';
+import type { WorkspaceSave, WorkspaceSavesResponse } from './workspaceSaves';
 import type { MaskAction, MaskedRange, MaskSelection } from './masking';
 import { randomUuid } from './randomUuid';
 import type {
@@ -535,6 +536,28 @@ export interface BlockRevision {
     /** A short label for the change, which for an AI edit is the instruction that caused it. */
     note?: string;
     timestamp?: string;
+    /** Where the version was made. Only a saved chart or diagram has it. */
+    made_in?: RevisionPlace;
+}
+
+/** Where a version was made, named only when the reader can open that conversation. */
+export interface RevisionPlace {
+    place: 'conversation' | 'documents' | 'elsewhere';
+    conversation_id?: string;
+    title?: string;
+}
+
+/** On a block that is a saved item: which one, and what this reader may do with it. */
+export interface SavedBlockMarker {
+    document_id: string;
+    artifact_type?: string;
+    title?: string;
+    version?: number;
+    live?: boolean;
+    can_edit?: boolean;
+    can_open?: boolean;
+    complete?: boolean;
+    frozen_reason?: string;
 }
 
 /** One turn of the sub-conversation attached to a diagram. */
@@ -557,6 +580,7 @@ export interface BlockRevisionEntry {
     current?: number;
     revisions?: BlockRevision[];
     chat?: BlockRevisionChatTurn[];
+    artifact?: SavedBlockMarker;
 }
 
 /** Every edited block in a message, keyed by fence language then by block index. */
@@ -582,6 +606,8 @@ interface BlockRevisionTarget {
     block_index: number;
     /** Fingerprint of the block's *original* source, which is what the entry is filed under. */
     source_hash: string;
+    /** For a saved item: the version the change was made on. */
+    expected_version?: number;
 }
 
 /**
@@ -1441,13 +1467,27 @@ export interface ArtifactPromotionResponse {
 /**
  * Add a generated chat artifact to a workspace.
  *
- * No `request_id` is sent, deliberately: the route then uses its own `manual` id, which makes a
- * repeated request for the same file, destination and person return the publication that already
+ * No `request_id` is sent, deliberately: the server then picks the id of this person's save, which
+ * makes a repeated request for the same file, destination and person return the publication that already
  * exists instead of creating a second copy. A random id per click would turn every retry into a
  * duplicate.
  */
 export const promoteGeneratedArtifact = (body: PromotionRequestBody) =>
     api.post<ArtifactPromotionResponse>('/api/chat_artifacts/promote', body);
+
+/** Where a conversation's files are saved, and how far each named file got. */
+export const fetchWorkspaceSaves = (conversationId: string, messageIds: string[]) =>
+    api.post<WorkspaceSavesResponse>('/api/chat_artifacts/saves', {
+        conversation_id: conversationId,
+        message_ids: messageIds,
+    });
+
+/** Withdraw the reader's own request that is still waiting for approval. */
+export const cancelWorkspaceSave = (conversationId: string, messageId: string) =>
+    api.post<WorkspaceSave>('/api/chat_artifacts/saves/cancel', {
+        conversation_id: conversationId,
+        message_id: messageId,
+    });
 
 export function fetchGeneratedOutputRun(runId: string, signal?: AbortSignal) {
     return api.get<GeneratedOutputRunResponse>(

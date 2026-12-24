@@ -11,7 +11,7 @@ is the first imagery source for raster layers on maps (microsoft/simplechat#2268
 - **Off by default:** `enable_planetary_computer_action`
 
 This version holds the action type, both catalog sources, `list_collections`, `describe_collection`, `search_scenes`,
-`describe_scene`, the render preset definitions and the scene list. Since **1.0.385**, `prepare_map_layer` prepares a scene
+`describe_scene`, the render preset definitions and the scene list. Since **1.0.460**, `prepare_map_layer` prepares a scene
 or a mosaic for a map ([Map raster layers](MAP_RASTER_LAYERS.md)). Pixel values and area statistics come later.
 
 ## How a call flows

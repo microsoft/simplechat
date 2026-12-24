@@ -135,7 +135,7 @@ check('every native descriptor family produces a valid configured draft using th
     }
 });
 check('internal utilities have usable manifest markers without requiring a pretend remote endpoint', () => {
-    for (const type of ['smart_http', 'http', 'text', 'math', 'time', 'wait', 'fact_memory', 'tabular_processing']) {
+    for (const type of ['smart_http', 'http', 'text', 'math', 'time', 'wait', 'fact_memory', 'tabular_processing', 'geospatial']) {
         const draft = changeActionDisplayName(changeActionType(createActionDraft(), definition(type)), `Fixture ${type}`, true);
         assert.equal(draft.endpoint, `internal://${type}`);
         assert.equal(draft.auth.type, 'NoAuth');

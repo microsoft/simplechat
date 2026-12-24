@@ -27,26 +27,24 @@ import assert from 'node:assert/strict';
 import {
     PERSONAL_TARGET,
     artifactConversationId,
-    canAddToWorkspace,
     canCreatePowerPoint,
     isActionableArtifact,
+    otherSaveTargets,
     powerPointArtifactBody,
     promotionConflict,
     promotionErrorMessage,
-    promotionOutcome,
     promotionRequestBody,
-    resolvePromotionTargets,
-    type PromotionContext,
-    type PromotionTarget,
+    saveTarget,
 } from '../application/v2_ui/src/lib/generatedArtifactActions';
 import {
     normalizeGeneratedArtifact,
     type GeneratedArtifact,
 } from '../application/v2_ui/src/lib/generatedArtifacts';
-import type { ConversationMetadata } from '../application/v2_ui/src/lib/types';
+import { saveControl, saveFromAnswer, savedDocumentPath, type WorkspaceSave } from '../application/v2_ui/src/lib/workspaceSaves';
+import { decideSaveRequests, decisionMessage } from '../application/v2_ui/src/lib/groupSaveRequests';
 
-const checks: [string, () => void][] = [];
-function check(name: string, fn: () => void) {
+const checks: [string, () => void | Promise<void>][] = [];
+function check(name: string, fn: () => void | Promise<void>) {
     checks.push([name, fn]);
 }
 
@@ -66,15 +64,6 @@ function artifact(raw: Record<string, unknown> = {}): GeneratedArtifact {
 const GROUPS = [{ id: 'group-1', name: 'Marketing' }, { id: 'group-2', name: 'Finance' }];
 const PUBLICS = [{ id: 'public-1', name: 'Public library' }];
 const ALL_ON = { personal: true, group: true, public: true };
-
-function metadata(extra: Record<string, unknown> = {}): ConversationMetadata {
-    return { conversation_id: 'conv-1', title: 'Plan', ...extra } as ConversationMetadata;
-}
-
-function targets(meta: ConversationMetadata | null, available = ALL_ON): PromotionTarget[] {
-    const context: PromotionContext = { metadata: meta, groups: GROUPS, publicWorkspaces: PUBLICS, available };
-    return resolvePromotionTargets(context);
-}
 
 // --- which file, which conversation --------------------------------------------------------------
 
@@ -100,70 +89,74 @@ check('a file is actionable only when it is finished, on its own message and not
 
 // --- where a file can go -------------------------------------------------------------------------
 
-check('a personal conversation offers the personal workspace and nothing else', () => {
-    for (const chat_type of ['personal', 'personal_single_user', undefined, 'workflow', 'something-new']) {
-        const found = targets(metadata(chat_type ? { chat_type } : {}));
-        assert.deepEqual(found.map((item) => item.id), ['personal'], `chat_type ${String(chat_type)}`);
+const DESTINATION = { workspace_scope: 'personal' as const, name: 'My workspace', approval_required: false, open: true };
+const GROUP_DESTINATION = { workspace_scope: 'group' as const, group_id: 'group-1', name: 'Marketing', approval_required: true, open: true };
+
+check('the menu offers the reader\'s other workspaces and never the one the control saves to', () => {
+    const ids = (destination: typeof DESTINATION | typeof GROUP_DESTINATION | null, available = ALL_ON) =>
+        otherSaveTargets({ destination, groups: GROUPS, publicWorkspaces: PUBLICS, available }).map((item) => item.id);
+    assert.deepEqual(ids(DESTINATION), ['group:group-1', 'group:group-2', 'public:public-1']);
+    assert.deepEqual(ids(GROUP_DESTINATION), ['personal', 'group:group-2', 'public:public-1']);
+    assert.deepEqual(ids(DESTINATION, { personal: true, group: false, public: false }), []);
+    assert.deepEqual(ids(null, { personal: false, group: true, public: false }), ['group:group-1', 'group:group-2']);
+});
+
+const show = (save: WorkspaceSave, extra = {}) => saveControl({
+    mode: 'ask', save, destination: DESTINATION, personalAvailable: true, busy: false, ...extra,
+});
+
+check('an unsaved file offers one button, or a menu entry for someone who never saves', () => {
+    for (const mode of ['ask', 'always'] as const) {
+        assert.deepEqual(show({ state: 'not_saved' }, { mode }).button, { label: 'Save to workspace', action: 'save' });
     }
-    const personal = targets(metadata())[0];
-    assert.equal(personal.name, 'Personal workspace');
-    assert.equal(personal.detail, 'Private to you');
-    assert.equal(personal.confirmLabel, 'Add to Personal');
-    assert.equal(personal, PERSONAL_TARGET);
+    const never = show({ state: 'not_saved' }, { mode: 'never' });
+    assert.equal(never.button, null);
+    assert.equal(never.inMenu, true);
+    assert.equal(show({ state: 'not_saved' }, { destination: null }).button, null, 'nowhere to save, nothing offered');
 });
 
-check('a group conversation offers its own group, named from the conversation, then the reader\'s list', () => {
-    const named = targets(metadata({
-        chat_type: 'group-single-user',
-        context: [{ type: 'primary', scope: 'group', id: 'group-1', name: 'Conversation name' }],
-    }));
-    assert.deepEqual(named.map((item) => [item.id, item.name, item.groupId]), [['group:group-1', 'Conversation name', 'group-1']]);
-    assert.equal(named[0].detail, 'Group workspace approval request');
-    assert.equal(named[0].confirmLabel, 'Submit to Group');
-
-    const listed = targets(metadata({
-        chat_type: 'group-single-user',
-        context: [{ type: 'primary', scope: 'group', id: 'group-2' }],
-    }));
-    assert.equal(listed[0].name, 'Finance', 'an unnamed context takes the name from the reader\'s groups');
-
-    const shared = targets(metadata({ chat_type: 'group_multi_user', group_id: 'group-1', group_name: 'Marketing', context: [] }));
-    assert.deepEqual(shared.map((item) => [item.id, item.name]), [['group:group-1', 'Marketing']],
-        'a shared group conversation names its group on the conversation itself');
+check('a saved file says so in every mode and opens its document', () => {
+    for (const mode of ['ask', 'always', 'never'] as const) {
+        const saved = show({ state: 'saved', workspace_scope: 'group', group_id: 'group-1', document_id: 'doc-1' }, { mode });
+        assert.equal(saved.status?.text, 'Saved to workspace');
+        assert.match(saved.href ?? '', /group-1\/documents\?document_id=doc-1$/);
+        assert.equal(saved.button, null);
+    }
+    assert.equal(savedDocumentPath({ state: 'saved', workspace_scope: 'personal', document_id: 'a b' }), '/workspace/documents?document_id=a%20b');
+    assert.equal(savedDocumentPath({ state: 'saved', workspace_scope: 'group', group_id: 'group-1' }), null);
 });
 
-check('a public conversation offers its public workspace', () => {
-    const found = targets(metadata({
-        chat_type: 'public',
-        context: [{ type: 'primary', scope: 'public', id: 'public-1', name: 'Library' }],
-    }));
-    assert.deepEqual(found.map((item) => [item.id, item.name, item.publicWorkspaceId]), [['public:public-1', 'Library', 'public-1']]);
-    assert.equal(found[0].confirmLabel, 'Submit to Public');
-    assert.equal(found[0].detail, 'Public workspace approval request');
+check('a waiting request can be cancelled only by the person who made it', () => {
+    assert.equal(show({ state: 'waiting_approval', own: true }).button?.action, 'cancel');
+    assert.equal(show({ state: 'waiting_approval', own: false }).button, null);
 });
 
-check('a conversation that does not name its workspace lets the reader choose among their own', () => {
-    const found = targets(metadata({ chat_type: 'group-single-user', context: [] }));
-    assert.deepEqual(found.map((item) => item.id), ['personal', 'group:group-1', 'group:group-2', 'public:public-1']);
-    const noGroups = targets(metadata({ chat_type: 'group-single-user', context: [] }), { personal: true, group: false, public: true });
-    assert.deepEqual(noGroups.map((item) => item.id), ['personal', 'public:public-1']);
+check('a file the group did not approve can still go to the reader\'s own workspace', () => {
+    assert.deepEqual(show({ state: 'rejected' }).button, { label: 'Save to my workspace', action: 'save_personal' });
+    assert.equal(show({ state: 'rejected' }, { personalAvailable: false }).button, null);
 });
 
-check('nothing is offered before the conversation has loaded', () => {
-    assert.deepEqual(targets(null), []);
-    assert.deepEqual(resolvePromotionTargets({ metadata: undefined, groups: GROUPS, publicWorkspaces: PUBLICS, available: ALL_ON }), []);
+check('a file that cannot be saved says why, and a removed one can be saved again', () => {
+    assert.match(show({ state: 'blocked', reason_code: 'workspace_uploads_closed' }).note ?? '', /not accepting files/);
+    assert.equal(show({ state: 'blocked', reason_code: 'workspace_uploads_closed' }, { mode: 'never' }).note, null);
+    const removed = show({ state: 'removed' });
+    assert.equal(removed.status?.text, 'No longer in the workspace');
+    assert.equal(removed.button?.action, 'save');
+    assert.equal(show({ state: 'removed' }, { destination: { ...DESTINATION, open: false } }).button, null);
+    assert.equal(show({ state: 'saved' }, { busy: true }).status?.text, 'Saving…');
 });
 
-check('a workspace kind the deployment has switched off is not offered', () => {
-    assert.deepEqual(targets(metadata(), { personal: false, group: true, public: true }), [],
-        'a personal conversation with the personal workspace off has nowhere to go');
-    assert.deepEqual(targets(metadata({
-        chat_type: 'group-single-user',
-        context: [{ type: 'primary', scope: 'group', id: 'group-1', name: 'Marketing' }],
-    }), { personal: true, group: false, public: false }), []);
-    assert.equal(canAddToWorkspace(artifact(), 'conv-1', []), false, 'no destination, no button');
-    assert.equal(canAddToWorkspace(artifact(), 'conv-1', [PERSONAL_TARGET]), true);
-    assert.equal(canAddToWorkspace(artifact({ approval: { state: 'pending_approval' } }), 'conv-1', [PERSONAL_TARGET]), false);
+check('several requests are decided one by one, and a refusal does not stop the rest', async () => {
+    const files = ['a', 'b', 'c'].map((id) => ({ document_id: id, etag: `e-${id}`, file_name: `${id}.docx`, summary: '' }));
+    const sent: string[] = [];
+    const outcome = await decideSaveRequests('group-1', files, 'approve', async (_group, file) => {
+        sent.push(file.document_id);
+        if (file.document_id === 'b') throw new Error('changed');
+    });
+    assert.deepEqual(sent, ['a', 'b', 'c']);
+    assert.equal(outcome.decided, 2);
+    assert.equal(decisionMessage(outcome, 'approve'), '2 files approved. Not confirmed: b.docx. Review them again.');
+    assert.equal(decisionMessage({ decided: 1, failed: [] }, 'reject'), '1 file not approved.');
 });
 
 // --- the promote request and its answers ---------------------------------------------------------
@@ -172,38 +165,29 @@ check('the request names its destination explicitly, with only the id that desti
     assert.deepEqual(promotionRequestBody('conv-1', 'artifact-1', PERSONAL_TARGET), {
         conversation_id: 'conv-1', message_id: 'artifact-1', workspace_scope: 'personal',
     });
-    const group = targets(metadata({ chat_type: 'group-single-user', group_id: 'group-1' }))[0];
+    const group = saveTarget(GROUP_DESTINATION);
     assert.deepEqual(promotionRequestBody('conv-1', 'artifact-1', group), {
         conversation_id: 'conv-1', message_id: 'artifact-1', workspace_scope: 'group', group_id: 'group-1',
     });
-    const publicTarget = targets(metadata({ chat_type: 'public', context: [{ type: 'primary', scope: 'public', id: 'public-1' }] }))[0];
+    const publicTarget = saveTarget({ workspace_scope: 'public', public_workspace_id: 'public-1', name: 'Library' });
     assert.deepEqual(promotionRequestBody('conv-1', 'artifact-1', publicTarget), {
         conversation_id: 'conv-1', message_id: 'artifact-1', workspace_scope: 'public', public_workspace_id: 'public-1',
     });
     for (const body of [promotionRequestBody('c', 'm', PERSONAL_TARGET), promotionRequestBody('c', 'm', group)]) {
-        assert.equal('request_id' in body, false, 'no request_id: the route then uses one fixed id, so a retry is not a second copy');
+        assert.equal('request_id' in body, false, 'no request_id: the server then picks the id of this save, so a retry is not a second copy');
     }
 });
 
-check('an answer is read as added, waiting for approval, or unconfirmed', () => {
-    const group = targets(metadata({ chat_type: 'group-single-user', group_id: 'group-1', group_name: 'Marketing' }))[0];
-
-    assert.deepEqual(
-        promotionOutcome({ approval_required: false, publication: { state: 'queued' }, message: 'Generated artifact added to your personal workspace.' }, PERSONAL_TARGET),
-        { status: 'added', message: 'Added to your personal workspace.' },
-    );
-    assert.deepEqual(
-        promotionOutcome({ approval_required: true, publication: { state: 'pending_approval' } }, group),
-        { status: 'pending_approval', message: 'Submitted to Marketing for approval.' },
-    );
-    assert.equal(promotionOutcome({}, group).status, 'pending_approval',
-        'a group or public destination is never reported as added on an answer that does not say so');
-    const approved = promotionOutcome({ approval_required: true, publication: { state: 'approved' }, message: 'This artifact publication has already been approved.' }, group);
-    assert.deepEqual(approved, { status: 'added', message: 'This artifact publication has already been approved.' });
-    for (const state of ['uncertain', 'approval_failed']) {
-        assert.equal(promotionOutcome({ publication: { state } }, group).status, 'unconfirmed', state);
+check('an answer is read as saved, waiting for approval, or unconfirmed', () => {
+    const group = saveTarget(GROUP_DESTINATION);
+    const read = (state?: string) => saveFromAnswer({ publication: { state, document_id: 'doc-1' } }, group);
+    assert.deepEqual(read('approved'), { state: 'saved', own: true, workspace_scope: 'group', group_id: 'group-1', document_id: 'doc-1' });
+    assert.equal(saveFromAnswer({ publication: { state: 'queued' } }, PERSONAL_TARGET).state, 'saved');
+    assert.equal(read('pending_approval').state, 'waiting_approval');
+    assert.equal(read('rejected').state, 'rejected');
+    for (const state of ['uncertain', 'approval_failed', undefined]) {
+        assert.equal(read(state).state, 'unconfirmed', 'never reported as saved on an answer that does not say so');
     }
-    assert.equal(promotionOutcome(null, PERSONAL_TARGET).status, 'added', 'an empty 200 for a personal destination is an add');
 });
 
 check('409 is a publication that could not be confirmed, not a failure', () => {
@@ -215,7 +199,6 @@ check('409 is a publication that could not be confirmed, not a failure', () => {
         },
     };
     assert.deepEqual(promotionConflict(conflict), {
-        status: 'unconfirmed',
         message: 'Publication could not be fully confirmed. Check the existing destination; no second copy was created.',
     });
     assert.match(promotionConflict({ status: 409, payload: { publication: { state: 'uncertain' } } })?.message ?? '', /no second copy/);
@@ -228,8 +211,8 @@ check('409 is a publication that could not be confirmed, not a failure', () => {
 
 check('a refusal reads as the server worded it', () => {
     assert.equal(promotionErrorMessage(new Error('Artifact publication is not permitted.')), 'Artifact publication is not permitted.');
-    assert.match(promotionErrorMessage(new Error('')), /Failed to add the generated artifact/);
-    assert.match(promotionErrorMessage('nope'), /Failed to add the generated artifact/);
+    assert.match(promotionErrorMessage(new Error('')), /could not be saved/);
+    assert.match(promotionErrorMessage('nope'), /could not be saved/);
 });
 
 // --- create PowerPoint ---------------------------------------------------------------------------
@@ -262,7 +245,7 @@ check('the PowerPoint request names the file and the reply, and never the reply\
 let failed = 0;
 for (const [name, fn] of checks) {
     try {
-        fn();
+        await fn();
         console.log(`  ok  ${name}`);
     } catch (error) {
         failed += 1;

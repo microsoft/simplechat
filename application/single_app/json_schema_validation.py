@@ -27,6 +27,7 @@ from functions_blob_storage_operations import BLOB_STORAGE_PLUGIN_TYPE, derive_b
 from functions_chart_operations import CHART_DEFAULT_ENDPOINT
 from functions_control_center_dashboard import CONTROL_CENTER_ACTION_DEFAULT_ENDPOINT, CONTROL_CENTER_ACTION_TYPE
 from functions_databricks_operations import DATABRICKS_LEGACY_TABLE_PLUGIN_TYPE, DATABRICKS_PLUGIN_TYPE
+from geospatial_settings import GEOSPATIAL_DEFAULT_ENDPOINT, GEOSPATIAL_PLUGIN_TYPE
 from functions_snowflake_operations import SNOWFLAKE_DEFAULT_ENDPOINT, SNOWFLAKE_PLUGIN_TYPE
 from functions_m365_operations import (
     M365_PLUGIN_TYPES,
@@ -45,6 +46,7 @@ PLUGIN_ENDPOINT_DEFAULTS = {
     'search': 'internal://document-search',
     'document_search': 'internal://document-search',
     SNOWFLAKE_PLUGIN_TYPE: SNOWFLAKE_DEFAULT_ENDPOINT,
+    GEOSPATIAL_PLUGIN_TYPE: GEOSPATIAL_DEFAULT_ENDPOINT,
 }
 
 PLUGIN_STORAGE_MANAGED_FIELDS = {

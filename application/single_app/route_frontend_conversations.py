@@ -37,6 +37,7 @@ from functions_collaboration import (
 )
 from functions_image_messages import hydrate_image_messages
 from functions_message_image_revisions import publicize_message_image_revisions
+from functions_saved_blocks import hydrate_saved_blocks
 from functions_message_artifacts import (
     build_message_artifact_payload_map,
     filter_assistant_artifact_items,
@@ -205,7 +206,7 @@ def register_route_frontend_conversations(bp):
             debug_print(f"  {item.get('id')}: thread_id={thread_id}, prev={prev_thread_id}, attempt={attempt}, timestamp={timestamp}")
 
         # Sort messages using threading logic
-        all_items = sort_messages_by_thread(all_items)
+        all_items = sort_messages_by_thread(hydrate_saved_blocks(all_items, user_id))
         
         # Log thread info AFTER sorting
         debug_print(f"Frontend endpoint - AFTER SORT:")
@@ -445,6 +446,7 @@ def register_route_frontend_conversations(bp):
                 # this route returns the document verbatim, so it is reduced to its public
                 # shape here as it is everywhere else a message reaches a browser.
                 message = publicize_message_image_revisions(message)
+                message = hydrate_saved_blocks([message], user_id)[0]
                 return jsonify(strip_private_chat_checks(message))
 
         except CosmosResourceNotFoundError:

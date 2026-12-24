@@ -89,9 +89,9 @@ export interface InlineMap {
     view: MapView;
 }
 
-/** A map ready to draw, or a stored map whose full result has to be fetched first. */
+/** A map ready to draw, or a stored map whose full result has to be fetched first. A stored one can be edited. */
 export type MapCitation =
-    | { key: string; map: InlineMap; artifactId?: undefined }
+    | { key: string; map: InlineMap; artifactId?: string }
     | { key: string; map?: undefined; artifactId: string };
 
 // The classic card's colours, so a map looks the same in both clients.
@@ -414,7 +414,8 @@ export function collectMapCitations(citations: unknown): MapCitation[] {
             const fingerprint = JSON.stringify({ ...map, tileUrlTemplate: '' });
             if (!seen.has(fingerprint)) {
                 seen.add(fingerprint);
-                found.push({ key, map });
+                const stored = isRecord(citation) ? text(citation.artifact_id) : '';
+                found.push(stored ? { key, map, artifactId: stored } : { key, map });
             }
             return;
         }

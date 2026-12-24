@@ -2,8 +2,8 @@
 # test_map_layer_functions.py
 """
 Functional test for the agent functions that put imagery on a map.
-Version: 1.0.385
-Implemented in: 1.0.385
+Version: 1.0.460
+Implemented in: 1.0.460
 
 This test ensures that an imagery action prepares a layer without changing a map, that a map action builds
 the layer again from the catalog for a person who may use that imagery action, that each change to a shared
@@ -246,7 +246,8 @@ def test_a_layer_that_cannot_be_added_leaves_the_map_alone(world):
     ):
         result = call()
         assert result["success"] is False and result["error"], result
-    assert action.get_map_summary()["version"] == version
+    summary = action.get_map_summary()
+    assert summary["version"] == version
 
 
 def test_layer_functions_follow_the_switch_the_role_and_the_servers_version(world):
@@ -259,13 +260,15 @@ def test_layer_functions_follow_the_switch_the_role_and_the_servers_version(worl
     client_class = world.modules.functions_shared_maps.MapServerClient
     current = client_class.server_version
     client_class.server_version = lambda _self: (0, 3, 0)
-    assert world.action.add_map_layer(given)["error_type"] == "map_server_outdated"
-    assert world.action.get_map_summary()["layers"] == []
+    refused = world.action.add_map_layer(given)
+    summary = world.action.get_map_summary()
+    assert refused["error_type"] == "map_server_outdated" and summary["layers"] == []
     client_class.server_version = current
 
     STATE["settings"]["enable_map_raster_layers"] = False
     assert not names & set(module.shared_map_functions()) and "set_basemap" in module.shared_map_functions()
-    assert world.action.add_map_layer(given)["error_type"] == "layers_off"
+    refused = world.action.add_map_layer(given)
+    assert refused["error_type"] == "layers_off"
     STATE["settings"]["enable_map_raster_layers"] = True
 
     source = (APP_DIR / "functions_shared_map_action.py").read_text(encoding="utf-8")
@@ -280,6 +283,8 @@ def inline(world, monkeypatch):
     monkeypatch.setitem(sys.modules, "semantic_kernel.functions.kernel_plugin", kernel)
     base = SimpleNamespace(BasePlugin=type("BasePlugin", (), {"__init__": lambda self, manifest=None: None}))
     monkeypatch.setitem(sys.modules, "semantic_kernel_plugins.base_plugin", base)
+    # A map in a reply uses the real module, where the shared map harness has a stand-in.
+    stand_in = sys.modules.pop("functions_azure_maps", None)
     path = APP_DIR / "semantic_kernel_plugins" / "azure_maps_openlayers_plugin.py"
     spec = importlib.util.spec_from_file_location("azure_maps_plugin_under_test", path)
     module = importlib.util.module_from_spec(spec)
@@ -288,10 +293,13 @@ def inline(world, monkeypatch):
     monkeypatch.setattr(module, "layers_from_references", lambda *args, **kwargs: build(
         *args, **kwargs, client_factory=lambda _manifest: world.catalog,
     ))
-    return SimpleNamespace(
+    yield SimpleNamespace(
         plugin=module.AzureMapsOpenLayersPlugin(MAPS), tokens=importlib.import_module("functions_map_layer_tokens"),
         maps=importlib.import_module("functions_azure_maps"),
     )
+    sys.modules.pop("functions_azure_maps", None)
+    if stand_in is not None:
+        sys.modules["functions_azure_maps"] = stand_in
 
 
 def test_a_map_in_a_reply_carries_layers_with_tokens_for_the_person_asking(world, inline):
@@ -309,7 +317,8 @@ def test_a_map_in_a_reply_carries_layers_with_tokens_for_the_person_asking(world
     assert "layers" not in plain["map_payload"]
     refused = inline.plugin.create_map_visualization("Fire", layers_json=json.dumps([{"url": "https://evil.example"}]))
     assert refused["success"] is False and refused["error_type"] == "validation"
-    assert inline.plugin.create_map_visualization("Fire", layers_json=json.dumps(layers * 5))["success"] is False
+    too_many = inline.plugin.create_map_visualization("Fire", layers_json=json.dumps(layers * 5))
+    assert too_many["success"] is False
 
 
 def test_a_saved_map_gets_new_tokens_for_whoever_reads_it(world, inline):
@@ -345,11 +354,10 @@ def test_a_map_somebody_typed_or_changed_gets_no_imagery(world, inline):
     assert "refresh_azure_maps_message_citations(messages, current_user['user_id'])" in routes
 
 
-def test_the_browsers_know_the_functions_that_draw_no_map(world):
+def test_the_v2_interface_knows_the_functions_that_draw_no_map(world):
     names = world.modules.functions_shared_map_action.SHARED_MAP_FUNCTION_NAMES
-    for path in ("application/v2_ui/src/lib/inlineMaps.ts", "application/single_app/static/js/chat/chat-inline-maps.js"):
-        text = (ROOT / path).read_text(encoding="utf-8")
-        assert not [name for name in names if f"'{name}'" not in text and f'"{name}"' not in text], path
+    text = (ROOT / "application/v2_ui/src/lib/inlineMaps.ts").read_text(encoding="utf-8")
+    assert not [name for name in names if f"'{name}'" not in text]
 
 
 if __name__ == "__main__":

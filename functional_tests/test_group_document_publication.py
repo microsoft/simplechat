@@ -259,6 +259,7 @@ def publication(publication_modules):
         ("create_notification", notify), ("create_group_notification", workspace_notice),
         ("create_public_workspace_notification", Mock(side_effect=AssertionError("No public destination."))),
         ("delete_notifications_by_metadata", cleanup_notices),
+        ("get_notifications_by_metadata", Mock(return_value=[])),
     ):
         patch.setattr(notifications, name, value, raising=False)
     patch.setattr(sys.modules["functions_activity_logging"], "log_document_deletion_transaction", Mock(), raising=False)

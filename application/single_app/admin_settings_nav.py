@@ -179,6 +179,7 @@ ADMIN_NAV = [
                     {"id": "plugin-feature-toggles", "label": "Workspace Action Permissions", "icon": "bi-person-gear", "condition": "per_user_semantic_kernel"},
                     {"id": "core-plugin-toggles", "label": "Built-in Actions", "icon": "bi-tools"},
                     {"id": "actions-config", "label": "Global Actions", "icon": "bi-plugin"},
+                    {"id": "geospatial-card", "label": "Geospatial", "icon": "bi-rulers"},
                     {"id": "planetary-computer-card", "label": "Planetary Computer", "icon": "bi-globe-americas"},
                     {"id": "map-imagery-card", "label": "Imagery Layers on Maps", "icon": "bi-layers"},
                     {"id": "shared-map-server-card", "label": "Shared Map Server", "icon": "bi-map"},

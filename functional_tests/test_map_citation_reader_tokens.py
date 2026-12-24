@@ -2,8 +2,8 @@
 # test_map_citation_reader_tokens.py
 """
 Functional test for the imagery on a saved map, read back through the conversation page's routes.
-Version: 1.0.418
-Implemented in: 1.0.418
+Version: 1.0.460
+Implemented in: 1.0.460
 
 This test runs the real page, message and citation routes over SDK-shaped storage. It ensures that a map saved
 with a token issued to someone else comes back with one that works for the person reading it and for nobody
