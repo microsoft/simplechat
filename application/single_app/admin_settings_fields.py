@@ -1373,6 +1373,34 @@ ADMIN_SETTINGS_FIELDS = {
             "max": ARTIFACT_REVISION_LIMIT_MAX,
             "step": 1,
         },
+        {
+            "key": "artifact_search_types",
+            "type": "checkbox_set",
+            "label": "Saved Items Found by Search",
+            "help": (
+                "Which kinds of saved item workspace search and chat answers can find. A kind you "
+                "clear stays in Documents and in conversations, and people can still select one of "
+                "its items for a question. Existing items follow a change in the background. "
+                "All kinds by default."
+            ),
+            "default": ["map", "chart", "diagram", "image"],
+            "options": [
+                {"value": "map", "label": "Maps"},
+                {"value": "chart", "label": "Charts"},
+                {"value": "diagram", "label": "Diagrams"},
+                {"value": "image", "label": "Generated images"},
+            ],
+        },
+        {
+            "type": "component",
+            "component": "document-usage-backfill",
+            "label": "Older Conversations in Used In",
+            "help": (
+                "A document's Used in list starts with the release that added it. Add the documents "
+                "that older answers cited. This acts immediately, runs in the background and is not "
+                "part of Save."
+            ),
+        },
     ],
     "model-catalog-section": [
         {
@@ -10081,6 +10109,9 @@ LEGACY_FIELDS_WITHOUT_V2_EQUIVALENT = {
 # with the reason it is reasonable for V2 to be ahead. The parity test reads this
 # so a V2-only field is a recorded decision rather than an accident.
 V2_ONLY_FIELDS = {
+    "artifact_search_types": (
+        "Classic isn't extended for saved items. Its save leaves the key alone, so the choice made in V2 stays."
+    ),
     "embedding_model_selection": (
         "Both interfaces save the global embedding reference through the capability-models API. "
         "Classic has no named form field that could overwrite the shared binding or bypass compatibility checks."

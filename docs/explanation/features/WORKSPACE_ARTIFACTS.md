@@ -1,11 +1,11 @@
 # Workspace Artifacts: Maps, Charts, Diagrams and Images in Documents
 
 Implemented in version: **1.0.367** for maps, which need shared map server **0.3.0**, **1.0.408** for
-charts and diagrams, and **1.0.474** for generated images.
+charts and diagrams, and **1.0.474** for generated images. **1.0.475** added the search setting.
 
 Application version tracking: `application\single_app\config.py`.
 
-Tracking: [#2277](https://github.com/microsoft/simplechat/issues/2277), second and third of four changes.
+Tracking: [#2277](https://github.com/microsoft/simplechat/issues/2277), second, third and fourth of four changes.
 
 ## Overview
 
@@ -53,8 +53,9 @@ See [Save generated files to a workspace](SAVE_GENERATED_FILES_TO_WORKSPACE.md).
   and the control says so.
 - For charts, diagrams and images, a Cosmos DB container, `workspace_artifact_content`, partitioned by
   `/artifact_id`. SimpleChat creates it at start-up, and the deployment templates declare it.
-- One admin setting, **Versions Kept Per Saved Item** (`artifact_revision_limit`), from 20 to 50. The
-  default is 30. It doesn't apply to maps.
+- Two admin settings: **Versions Kept Per Saved Item** (`artifact_revision_limit`), from 20 to 50, 30 by
+  default, which doesn't apply to maps, and **Saved Items Found by Search** (`artifact_search_types`), all
+  four kinds by default.
 - No new search index field.
 
 ## Technical specifications: maps
@@ -268,6 +269,25 @@ the person's own workspace.
 Each is limited to 12,000 characters, and rebuilt once a changed item has been quiet for 30 seconds.
 An image is described once per version, so going back to an earlier one costs nothing.
 
+### Leaving a kind out of search
+
+An admin can clear a kind in **Saved Items Found by Search**. That kind then has no search text at all,
+so no search needs a filter for it.
+
+```mermaid
+flowchart LR
+    S["Setting changes"] --> L["Background loop,<br/>every 30 seconds"]
+    L -->|kind cleared| D["Search text deleted<br/>artifact_search_excluded = true"]
+    L -->|kind chosen again| W["Search text written<br/>from the current version"]
+    D -.->|kind chosen again| W
+```
+
+- Items are handled up to 20 at a time for personal and 20 for group workspaces, so a large number takes
+  a while to follow.
+- The items stay in Documents and in conversations, and can still be opened and selected as a source.
+- A map that is left out still follows its title and description. It can be taken out of search while the
+  map server is off.
+
 ### Versions kept
 
 Past the limit, the oldest version goes, but never the original or the current one. Lowering the limit
@@ -301,7 +321,7 @@ sends `expected_version`. A conflict answers 409 with `code: "saved_item_changed
 | `functions_saved_blocks.py` | Saving, access, what a conversation shows, approval and delete. |
 | `functions_saved_images.py`, `functions_saved_image_files.py` | An image's versions, edits and files. |
 | `functions_saved_block_text.py`, `functions_saved_block_jobs.py` | Titles, search text and duplicates. |
-| `functions_artifact_revision_limit.py` | The admin limit. |
+| `functions_artifact_revision_limit.py`, `functions_artifact_search.py` | The two admin settings. |
 | `route_backend_saved_blocks.py` | The routes above. |
 | `savedBlocks.ts`, `useSavedBlockItem.ts`, `useSavedImageItem.ts`, `blockSaveStore.ts`, `attachedBlockStore.ts` | V2 state. |
 | `SaveBlockControl.tsx`, `SavedBlockNotice.tsx`, `SavedBlockView.tsx` | V2 control, conflict banner, dialog and card. |
@@ -316,7 +336,8 @@ sends `expected_version`. A conflict answers 409 with `code: "saved_item_changed
    `diagram` or `image` tag.
 3. Choose **View** to look at it or edit it, or **Chat** to use it in another conversation.
 
-An admin sets **Versions Kept Per Saved Item** in the workspace settings.
+An admin sets **Versions Kept Per Saved Item** and **Saved Items Found by Search** in the workspace
+settings of the V2 interface, under **Personal Workspaces**. Both apply to group workspaces too.
 
 ### Maps
 
@@ -347,6 +368,8 @@ conversations, and opening one from Documents says that an admin needs to update
 | `ui_tests/test_v2_saved_blocks.py` | The control, conflicts, the dialog and cards in V2. |
 | `ui_tests/test_v2_saved_images.py` | The same for images. |
 | `ui_tests/test_classic_saved_blocks.py` | The control in the classic chat. |
+| `functional_tests/test_artifact_search_setting.py` | Leaving a kind out of search, and including it again. |
+| `ui_tests/test_admin_saved_item_settings.py` | The settings on the V2 admin page. |
 
 ## Known limitations
 
@@ -360,6 +383,7 @@ conversations, and opening one from Documents says that an admin needs to update
   because the classic one has no editor for it. A saved image is listed there without View.
 - In the classic chat, an image has no **Save to workspace**. Someone who chose **Always save** still gets
   their images saved. Someone who chose **Never save** sees no control on a chart or diagram either.
+- **Saved Items Found by Search** is only in the V2 admin settings. Saving the classic page keeps it.
 - Another open conversation shows an edit when it is next loaded, not at once.
 - Deleting a conversation leaves the files of images edited in it, as it did before.
 - A chart opened from Documents uses the default colors, not colors a conversation set for it.

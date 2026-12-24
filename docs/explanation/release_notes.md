@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.475)**
+
+#### New Features
+
+*   **Choose Which Saved Items Search Can Find**
+    *   New admin setting **Saved Items Found by Search**, in the V2 interface: maps, charts, diagrams and generated images, all on by default. A kind that is cleared is removed from workspace search and stays in Documents and in conversations. Choosing it again brings it back. Existing items follow in the background.
+    *   (Ref: `functions_artifact_search.py`, `functions_saved_block_jobs.py`, `functions_map_artifact_jobs.py`, `test_artifact_search_setting.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+*   **Add Older Conversations to "Used In"**
+    *   In the V2 admin settings, admins can add the documents that older answers cited to each document's **Used in** list. It shows the expected cost first, runs in the background, and can be stopped and carried on. Nothing runs until an admin starts it.
+    *   Documents that were only selected or attached in older conversations can't be added.
+    *   (Ref: `functions_document_usage_backfill.py`, `route_backend_document_usage_admin.py`, `UsageBackfill.tsx`, `test_document_usage_backfill.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
 ### **(v1.0.474)**
 
 #### New Features
