@@ -4372,6 +4372,35 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_workspace_monitoring", "equals": True},
         },
         {
+            "key": "enable_workspace_monitoring_outside_sources",
+            "type": "switch",
+            "label": "Monitoring May Search the Web",
+            "help": (
+                "Lets a group's Owner have monitoring look up follow-ups on the web. It stays off in each "
+                "group until its Owner turns it on. A search sends only the follow-up's search text, or its "
+                "title when it has none, to the web search set up under Search. Every search is recorded. "
+                "Needs web search."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_workspace_monitoring", "equals": True},
+                {"key": "enable_web_search", "equals": True},
+            ],
+        },
+        {
+            "key": "workspace_monitoring_max_outside_checks_per_run",
+            "type": "number",
+            "label": "Monitoring Web Checks per Run",
+            "help": (
+                "The most follow-ups one run looks up on the web, those waiting longest first. Each one makes "
+                "up to three searches. Owners can set less."
+            ),
+            "default": 25,
+            "min": 1,
+            "max": 200,
+            "depends_on": {"key": "enable_workspace_monitoring_outside_sources", "equals": True},
+        },
+        {
             "key": "enable_group_workspace_agreements",
             "type": "switch",
             "label": "Workspace agreements",
@@ -10013,6 +10042,8 @@ V2_ONLY_FIELDS = {
     "workspace_monitoring_max_tokens_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_documents_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "workspace_monitoring_max_run_minutes": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "enable_workspace_monitoring_outside_sources": "Added with workspace monitoring, which the server-rendered pages do not have.",
+    "workspace_monitoring_max_outside_checks_per_run": "Added with workspace monitoring, which the server-rendered pages do not have.",
     "enable_workspace_follow_ups": "Added with Follow-ups, which the server-rendered pages do not have.",
     "enable_workspace_archive": "Added with workspace archive, which the server-rendered pages do not have.",
     "enable_document_version_hashes": (

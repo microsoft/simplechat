@@ -4,7 +4,7 @@
 A run only ever adds findings. A finding's id is made from what set it off and what it is about, so
 reading the same document again never makes a second one, and a dismissed finding stays dismissed.
 A new version of a document is a new document. A finding it makes about something that was dismissed
-before is new too, and says which one it follows.
+before is new too, and says which one it follows. ``trigger_key`` says when a web page is new.
 
 Every member sees findings. The Owner and Admins accept or dismiss them. Accepting one about a
 follow-up adds a note to that follow-up, which stays open. Nobody can delete a finding.
@@ -23,7 +23,7 @@ from functions_workspace_archive_state import group_archive
 from functions_workspace_monitoring import MonitoringConflictError, monitoring_container, utc_now
 from functions_workspace_monitoring_policy import (
     DISMISS_REASONS, EARLIER_RELATIONS, FINDING_ACCEPTED, FINDING_DISMISSED, FINDING_NEW, FINDING_STATES,
-    FOLLOW_UP_RELATIONS, RECORD_FINDING, finding_id,
+    FOLLOW_UP_RELATIONS, RECORD_FINDING, finding_id, trigger_key,
 )
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
@@ -34,6 +34,7 @@ MAX_REVIEWED_TOGETHER = 50
 REVIEW_NOTE_MAX_LENGTH = 2000
 READ_ONLY_MESSAGE = 'This group is read-only right now, so findings can\'t be reviewed.'
 SUBJECT_FOLLOW_UP, SUBJECT_DOCUMENT = 'follow_up', 'document'
+TRIGGERS = ('document', 'web')
 DECISIONS = {'accept': FINDING_ACCEPTED, 'dismiss': FINDING_DISMISSED}
 SHOWN_FIELDS = (
     'id', 'relation', 'statement', 'quotes', 'trigger', 'subject', 'follow_up_id', 'state', 'reviews', 'follows',
@@ -72,15 +73,15 @@ def _count(group_id, conditions, parameters):
 def save_finding(group_id, run_id, *, relation, trigger, subject, statement, quotes):
     """Add what a run found. Returns ``False`` when an earlier run had already found it.
 
-    ``trigger`` is the new document. ``subject`` is ``{'kind': 'follow_up' or 'document', 'id', 'title'}``.
+    ``trigger`` is the new document or the web page. ``subject`` is ``{'kind': 'follow_up' or 'document', 'id', 'title'}``.
     """
-    identity = finding_id(group_id, f'document:{trigger["document_id"]}', f'{subject["kind"]}:{subject["id"]}')
+    identity = finding_id(group_id, trigger_key(trigger), f'{subject["kind"]}:{subject["id"]}')
     finding = {
         'id': identity, 'group_id': group_id, 'record_type': RECORD_FINDING,
         'relation': relation, 'trigger': trigger, 'subject': subject,
         'follow_up_id': subject['id'] if subject['kind'] == SUBJECT_FOLLOW_UP else None,
         'statement': statement, 'quotes': quotes, 'audience_groups': [group_id],
-        'state': FINDING_NEW, 'reviews': [], 'follows': _dismissed_before(group_id, trigger, subject),
+        'state': FINDING_NEW, 'reviews': [], 'follows': _dismissed_before(group_id, identity, trigger, subject),
         'found_at': utc_now(), 'first_run_id': run_id,
     }
     try:
@@ -91,14 +92,14 @@ def save_finding(group_id, run_id, *, relation, trigger, subject, statement, quo
         return _stored_finding(group_id, identity).get('first_run_id') == run_id
 
 
-def _dismissed_before(group_id, trigger, subject):
-    """The dismissed finding an earlier version of this document made about the same subject."""
+def _dismissed_before(group_id, identity, trigger, subject):
+    """The dismissed finding an earlier version of this document or page made about the same subject."""
     rows = _query(
         group_id, 'VALUE c.id',
         ['c.state = @state', 'c.trigger.family_id = @family_id', 'c.subject.id = @subject_id',
-         'c.trigger.document_id != @document_id'],
+         'c.id != @identity'],
         {'@state': FINDING_DISMISSED, '@family_id': trigger['family_id'], '@subject_id': subject['id'],
-         '@document_id': trigger['document_id']},
+         '@identity': identity},
         ' ORDER BY c.found_at DESC OFFSET 0 LIMIT 1',
     )
     return next(iter(rows), None)
@@ -156,6 +157,11 @@ def list_findings(user_id, group_id, filters):
             raise PublicValueError('Findings are about a follow-up or a document.')
         conditions.append('c.subject.kind = @about')
         parameters['@about'] = filters['about']
+    if filters.get('source'):
+        if filters['source'] not in TRIGGERS:
+            raise PublicValueError('Findings come from a document or the web.')
+        conditions.append('c.trigger.kind = @source')
+        parameters['@source'] = filters['source']
     if filters.get('relation'):
         if filters['relation'] not in (*FOLLOW_UP_RELATIONS, *EARLIER_RELATIONS):
             raise PublicValueError('Choose a kind of finding from the list.')

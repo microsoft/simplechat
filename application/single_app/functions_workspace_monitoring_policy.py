@@ -15,12 +15,17 @@ from functions_follow_ups_policy import FOLLOW_UPS_ENABLED_SETTING, follow_ups_e
 
 
 MONITORING_ENABLED_SETTING = 'enable_workspace_monitoring'
+OUTSIDE_SOURCES_SETTING = 'enable_workspace_monitoring_outside_sources'
 MOST_FREQUENT_SETTING = 'workspace_monitoring_most_frequent'
 MANAGED_BY_MONITORING = 'workspace_monitoring'
 MANAGED_WORKFLOW_MESSAGE = 'Monitoring manages this workflow. Change it in the group\'s Monitoring settings.'
 
 RECORD_MONITOR = 'monitor'
 RECORD_FINDING = 'finding'
+# One search that was sent outside, one result that was judged, and when a follow-up was last checked.
+RECORD_OUTSIDE_SEARCH = 'outside_search'
+RECORD_SEEN_RESULT = 'seen_result'
+RECORD_OUTSIDE_CHECK = 'outside_check'
 MONITOR_RECORD_ID = 'monitor'
 DOCUMENTS_MARK_KEY = 'monitor:documents'
 
@@ -47,6 +52,7 @@ ATTENTION_READ_ONLY = 'workspace_read_only'
 ATTENTION_OWNER = 'owner_unavailable'
 ATTENTION_AGREEMENT = 'workspace_agreement'
 ATTENTION_RUN_FAILED = 'run_failed'
+ATTENTION_WEB_SEARCH = 'web_search_failed'
 # Never recorded: they are read from the group when somebody opens the page.
 BLOCKED_ARCHIVING = 'workspace_archiving'
 BLOCKED_ARCHIVED = 'workspace_archived'
@@ -56,6 +62,7 @@ ATTENTION_MESSAGES = {
     ATTENTION_OWNER: 'Monitoring runs on the authority of the group\'s Owner, who can\'t run group workflows here now.',
     ATTENTION_AGREEMENT: 'The group\'s Owner has to accept the workspace agreement first.',
     ATTENTION_RUN_FAILED: 'The last run failed. The next run looks at the same documents again.',
+    ATTENTION_WEB_SEARCH: 'The web could not be searched. The next run tries again.',
     BLOCKED_ARCHIVING: 'The group is being archived, so monitoring doesn\'t run.',
     BLOCKED_ARCHIVED: 'The group is archived, so monitoring doesn\'t run.',
     BLOCKED_WORKFLOWS: 'Group workflows are not available to this group, and monitoring needs them.',
@@ -66,8 +73,16 @@ LIMITS = {
     'max_tokens_per_run': ('workspace_monitoring_max_tokens_per_run', 1_000_000, 50_000, 10_000_000),
     'max_documents_per_run': ('workspace_monitoring_max_documents_per_run', 25, 1, 500),
     'max_run_minutes': ('workspace_monitoring_max_run_minutes', 30, 5, 240),
+    'max_outside_checks_per_run': ('workspace_monitoring_max_outside_checks_per_run', 25, 1, 200),
 }
 FREQUENCIES = {'daily': ('daily', 'weekdays', 'weekly', 'monthly'), 'weekly': ('weekly', 'monthly')}
+
+# How often each follow-up is looked up on the web, in days. The time between two scheduled runs
+# varies a little, so a check is due half a day early rather than one run late.
+WEB_SEARCH_INTERVALS = {'every_run': 0, 'weekly': 6.5, 'monthly': 27.5}
+# Which open follow-ups: those a person chose, or all but those a person left out.
+FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL = 'chosen', 'all'
+WEB_SEARCH_OFF = {'on': False, 'how_often': 'weekly', 'follow_ups': FOLLOW_UPS_CHOSEN}
 
 
 def monitoring_enabled(settings):
@@ -77,6 +92,22 @@ def monitoring_enabled(settings):
         and settings.get('allow_group_workflows') is True
         and settings.get(MONITORING_ENABLED_SETTING) is True
     )
+
+
+def web_search_allowed(settings):
+    """Whether the administrator lets monitoring search the web. The Owner still has to turn it on."""
+    settings = settings or {}
+    return (
+        monitoring_enabled(settings)
+        and settings.get(OUTSIDE_SOURCES_SETTING) is True
+        and settings.get('enable_web_search') is True
+    )
+
+
+def looks_outside(follow_up, web_search):
+    """Whether monitoring may send this follow-up's search text to the web."""
+    chosen = follow_up.get('look_outside')
+    return web_search['follow_ups'] == FOLLOW_UPS_ALL if chosen is None else chosen is True
 
 
 def monitor_workflow_id(group_id):
@@ -114,6 +145,17 @@ def finding_id(group_id, trigger, subject):
     """A finding is what set it off and what it is about, never its wording."""
     encoded = '|'.join((group_id, trigger, subject)).encode('utf-8')
     return f'f_{hashlib.sha256(encoded).hexdigest()}'
+
+
+def trigger_key(trigger):
+    """What set a finding off, as its id uses it.
+
+    A document's new version is another document. A web page has one address, so it counts as
+    something new only with a newer date, or after a person asked for it to be checked again.
+    """
+    if trigger['kind'] == 'web':
+        return f'web:{trigger["address"]}|{trigger["source_date"]}|{trigger["round"]}'
+    return f'document:{trigger["document_id"]}'
 
 
 def workspace_monitoring_setting_errors(updates, current_settings):

@@ -90,6 +90,8 @@ about a setting still resolves to the same words.
 | Monitoring Tokens per Run | A run stops before this many model tokens, and the next run goes on from there. | 1,000,000 | `workspace_monitoring_max_tokens_per_run` |
 | Monitoring Documents per Run | The most new documents one run reads, oldest first. | 25 | `workspace_monitoring_max_documents_per_run` |
 | Monitoring Minutes per Run | A run starts no new work after this long, and the next run goes on from there. | 30 | `workspace_monitoring_max_run_minutes` |
+| Monitoring May Search the Web | Lets an Owner have monitoring look up follow-ups on the web. It stays off in each group until its Owner turns it on. A search sends only the follow-up's search text, or its title when it has none, to the web search set up under Search. Every search is recorded. Needs web search. | Off | `enable_workspace_monitoring_outside_sources` |
+| Monitoring Web Checks per Run | The most follow-ups one run looks up on the web, those waiting longest first. Each one makes up to three searches. | 25 | `workspace_monitoring_max_outside_checks_per_run` |
 | Enable Public Workspaces | Adds a workspace type signed-in app users can read without being a member. | Off | `enable_public_workspaces`; capability toggle |
 | End-user display name | Renames the type for end users only, up to 32 characters. Admin settings keep saying Public Workspace. | Empty | `public_workspace_display_name` |
 | Require CreatePublicWorkspaces App Role | Narrows public workspace creation to holders of the `CreatePublicWorkspaces` role. | Off | `require_member_of_create_public_workspace` |

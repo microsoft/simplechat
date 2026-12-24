@@ -52,10 +52,10 @@ One container, `group_follow_ups`, partitioned by `/group_id`. It holds records 
 | Route | Action |
 | --- | --- |
 | `GET /api/groups/<group_id>/follow-ups` | List. Takes `status`, `assigned_to` (`me` or a user ID), `tag`, `search`, `page` and `page_size` |
-| `POST /api/groups/<group_id>/follow-ups` | Add one. Takes `title` (required), `detail`, `due_on`, `tags` and `assigned_to` |
+| `POST /api/groups/<group_id>/follow-ups` | Add one. Takes `title` (required), `detail`, `due_on`, `tags`, `assigned_to`, `look_outside` and `search_text` |
 | `GET /api/groups/<group_id>/follow-ups/options` | The group's tags and, for the Owner and Admins, its members |
 | `GET /api/groups/<group_id>/follow-ups/<id>` | One follow-up with its history. Takes `history_limit`, up to 1,000 |
-| `PATCH /api/groups/<group_id>/follow-ups/<id>` | Edit. Takes `revision` and the fields that changed |
+| `PATCH /api/groups/<group_id>/follow-ups/<id>` | Edit. Takes `revision` and the fields that changed. `check_outside_again` goes with a change to the title, the detail or the search texts |
 | `POST /api/groups/<group_id>/follow-ups/<id>/notes` | Add a note. Takes `text` |
 | `POST /api/groups/<group_id>/follow-ups/<id>/close` | Close. Takes `revision`, `reason` and `note` |
 | `POST /api/groups/<group_id>/follow-ups/<id>/reopen` | Reopen. Takes `revision` |
@@ -70,6 +70,14 @@ Every route answers 404 while the setting is off.
 | Detail, and each note | 4,000 characters |
 | Closing note | 2,000 characters |
 | Tags | 20, from the group's own tags |
+| Search texts | 3, of 200 characters each |
+
+### Looking outside the workspace
+
+Two fields matter only when [monitoring](WORKSPACE_MONITORING.md#searching-the-web) searches the web. Whoever can edit the follow-up can set them, and the history keeps each change.
+
+- `look_outside`: `true`, `false`, or `null` to follow the choice in the monitoring setup. A follow-up set to `false` is never sent.
+- `search_text`: the exact texts to search for. Without any, the title is sent. The detail never is.
 
 ### Activity log
 
