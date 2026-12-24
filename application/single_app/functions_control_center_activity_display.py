@@ -101,6 +101,7 @@ ACTIVITY_TYPES = {
     "knowledge_graph_version_build": ("Knowledge graph version built", "data"),
     "knowledge_graph_version_publish": ("Knowledge graph version published", "data"),
     "knowledge_graph_rebuild_requested": ("Knowledge graph build started again", "data"),
+    "knowledge_graph_theme_summary": ("Knowledge graph theme summaries written", "data"),
     "data_management": ("Data management", "data"),
     "index_auto_fix": ("Search index fields added", "data"),
 }

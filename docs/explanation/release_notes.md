@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.455)**
+
+#### New Features
+
+*   **Broad Questions Answered From a Knowledge Graph's Themes**
+    *   A question about a workspace as a whole, such as "What are the main concerns across these documents?", can now be answered from the graph's themes, with passages to cite. Agents have the same question as a function.
+    *   The extraction model writes a short summary of a theme the first time a question needs it, at most six for one question. It is reused until its theme changes, also in later versions of the graph. Building a graph writes none.
+    *   Summaries are written from documents only. A summary is given only to someone who can read every document it was written from.
+    *   Administrators can turn the summaries off with **Write theme summaries**. Tokens and storage are counted.
+    *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_theme_summaries.py`, `functions_knowledge_graph_query.py`, `functions_orchestration_registry.py`, `knowledge_graph_plugin.py`, `admin_settings_fields.py`, `test_knowledge_graph_theme_summaries.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.454)**
 
 #### New Features

@@ -57,6 +57,7 @@ CONTRACT_DEFAULTS = {
     "knowledge_graph_extraction_model": "",
     "knowledge_graph_retained_versions": 2,
     **dict.fromkeys(knowledge_graph.KNOWLEDGE_GRAPH_SOURCE_SETTINGS, True),
+    "knowledge_graph_theme_summaries": True,
     "knowledge_graph_tabular_max_values_per_column": 2000,
     "knowledge_graph_tabular_max_entities_per_file": 10000,
     "knowledge_graph_tabular_max_pairs_per_relationship": 20000,
@@ -174,6 +175,7 @@ def test_the_classic_form_saves_normalized_values():
         "knowledge_graph_extraction_model_selection":
             {"endpoint_id": "endpoint-1", "model_id": "model-1", "provider": "aoai"},
         "knowledge_graph_retained_versions": 4,
+        "knowledge_graph_theme_summaries": False,
         **dict.fromkeys(knowledge_graph.KNOWLEDGE_GRAPH_SOURCE_SETTINGS, False),
         "knowledge_graph_tabular_max_values_per_column": 500,
         "knowledge_graph_tabular_max_entities_per_file": 1,

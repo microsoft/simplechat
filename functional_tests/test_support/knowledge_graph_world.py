@@ -275,6 +275,7 @@ class Model:
         reply = {
             "knowledge_graph_ontology": self._ontology, "knowledge_graph_extraction": self._extract,
             "knowledge_graph_merges": self._merge, "knowledge_graph_table_columns": self.classify,
+            "knowledge_graph_theme": self._theme,
         }[name](content)
         return SimpleNamespace(
             usage=SimpleNamespace(prompt_tokens=100, completion_tokens=10),
@@ -304,6 +305,10 @@ class Model:
                                           "type": relationship, "description": "", "weight": 5,
                                           "source_units": [unit]})
         return {"entities": entities, "relationships": relationships}
+
+    def _theme(self, content):
+        """A summary that repeats all it was given, so a test can see what it was written from."""
+        return {"title": f"About {self.count('knowledge_graph_theme')}", "summary": content}
 
     def _merge(self, content):
         decisions = []

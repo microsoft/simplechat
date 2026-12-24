@@ -27,7 +27,13 @@ change therefore keep their themes and their theme ids.
 import hashlib
 from collections import Counter, defaultdict
 
-from functions_knowledge_graph_store import is_document_source
+from functions_knowledge_graph_store import (
+    count_cluster_members,
+    get_cluster,
+    is_document_source,
+    list_clusters,
+    query_clusters,
+)
 
 LEVEL_THEME = 0
 LEVEL_SUB_THEME = 1
@@ -326,4 +332,64 @@ def detect_themes(nodes, edges, previous_node_clusters=None):
     return clusters
 
 
-__all__ = ['LEVEL_SUB_THEME', 'LEVEL_THEME', 'detect_themes', 'member_rank']
+# --- Themes as one reader has them ------------------------------------------------------
+
+
+class ReaderThemes:
+    """A version's themes with the counts of one reader.
+
+    ``denied_source_ids`` are the sources of the version the reader cannot read. Each theme is
+    returned as ``(cluster, entity count, sub-theme count)``, and one without a member the reader
+    may see is not returned at all.
+    """
+
+    def __init__(self, graph_key, denied_source_ids):
+        self.graph_key = graph_key
+        # A theme's members all come from documents, so only a document the reader cannot read
+        # changes a count. A conversation they cannot open never does.
+        self.counts = count_cluster_members(graph_key, denied_source_ids) if any(
+            map(is_document_source, denied_source_ids or ())
+        ) else None
+        self._visible = None
+
+    def _clusters(self):
+        if self._visible is None:
+            self._visible = sorted(
+                (cluster for cluster in list_clusters(self.graph_key) if self.counts.get(cluster['id'])),
+                key=lambda cluster: (-self.counts[cluster['id']], cluster['id']),
+            )
+        return self._visible
+
+    def _counted(self, cluster):
+        if self.counts is None:
+            return cluster, cluster['node_count'], cluster.get('sub_theme_count') or 0
+        return cluster, self.counts[cluster['id']], sum(
+            other.get('parent_cluster_id') == cluster['id'] for other in self._clusters()
+        ) if cluster.get('sub_theme_count') else 0
+
+    def page(self, *, level=LEVEL_THEME, parent=None, page=1, page_size=50):
+        """Return ``{items, page, page_size, total}``, the largest first."""
+        if self.counts is None:
+            found = query_clusters(
+                self.graph_key, level=level, parent_cluster_id=parent, page=page, page_size=page_size,
+            )
+            return {**found, 'items': [self._counted(cluster) for cluster in found['items']]}
+        wanted = [
+            cluster for cluster in self._clusters()
+            if cluster.get('level') == level and (not parent or cluster.get('parent_cluster_id') == parent)
+        ]
+        start = (page - 1) * page_size
+        return {
+            'items': [self._counted(cluster) for cluster in wanted[start:start + page_size]],
+            'page': page, 'page_size': page_size, 'total': len(wanted),
+        }
+
+    def get(self, cluster_id):
+        """Return one theme, or None when it is not there for this reader."""
+        cluster = get_cluster(self.graph_key, cluster_id)
+        if cluster is None or (self.counts is not None and not self.counts.get(cluster['id'])):
+            return None
+        return self._counted(cluster)
+
+
+__all__ = ['LEVEL_SUB_THEME', 'LEVEL_THEME', 'ReaderThemes', 'detect_themes', 'member_rank']

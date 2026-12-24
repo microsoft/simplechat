@@ -2,7 +2,7 @@
 # test_knowledge_graph_themes.py
 """
 Functional test for the themes of a knowledge graph.
-Version: 1.0.454
+Version: 1.0.455
 Implemented in: 1.0.454
 
 This test ensures that a version build groups related entities into themes from what documents

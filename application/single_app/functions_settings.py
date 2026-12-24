@@ -2386,6 +2386,7 @@ def get_settings(use_cosmos=False, include_source=False):
             'provider': ''
         },
         'knowledge_graph_retained_versions': 2,
+        'knowledge_graph_theme_summaries': True,
         'knowledge_graph_tabular_max_values_per_column': 2000,
         'knowledge_graph_tabular_max_entities_per_file': 10000,
         'knowledge_graph_tabular_max_pairs_per_relationship': 20000,

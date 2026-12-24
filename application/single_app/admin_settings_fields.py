@@ -4248,6 +4248,19 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_knowledge_graph", "equals": True},
         },
         {
+            "key": "knowledge_graph_theme_summaries",
+            "type": "switch",
+            "label": "Write theme summaries",
+            "help": (
+                "When someone asks a broad question, the extraction model writes a short summary of each "
+                "theme the answer needs, up to six at a time. A summary is kept until its theme changes. "
+                "With this off, themes are still found, and no new summary is written."
+            ),
+            "default": True,
+            "group": {"id": "building", "label": "Building the graph", "variant": "connection"},
+            "depends_on": {"key": "enable_knowledge_graph", "equals": True},
+        },
+        {
             "key": "knowledge_graph_retained_versions",
             "type": "number",
             "label": "Published versions to keep",

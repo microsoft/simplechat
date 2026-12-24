@@ -20,6 +20,7 @@ from functions_knowledge_graph_query import (
     OPERATION_LIST_RELATIONSHIPS,
     OPERATION_NEIGHBORHOOD,
     OPERATION_PATH,
+    OPERATION_THEMES,
     GraphQueryArgumentError,
     run_graph_query,
 )
@@ -73,6 +74,7 @@ class KnowledgeGraphPlugin(BasePlugin):
                     ('find_entity_connection', 'Find how two entities are connected.', ('from_entity', 'to_entity')),
                     ('list_graph_entities', 'List the entities of the workspaces.', ()),
                     ('list_graph_relationships', 'List the relationships of the workspaces.', ()),
+                    ('get_graph_themes', 'Read the main themes of the workspaces.', ()),
                 )
             ],
         }
@@ -188,4 +190,24 @@ class KnowledgeGraphPlugin(BasePlugin):
         return self._run(
             'list_graph_relationships', OPERATION_LIST_RELATIONSHIPS, doc_scope,
             relationship_type=relationship_type, limit=limit, page=page,
+        )
+
+    @plugin_function_logger('KnowledgeGraphPlugin')
+    @kernel_function(
+        name='get_graph_themes',
+        description=(
+            'Read what the workspaces are about as a whole: the main subjects, concerns or patterns across many '
+            f'documents, as themes with a written summary where there is one. {RESULT_HELP}'
+        ),
+    )
+    def get_graph_themes(
+        self,
+        query: Annotated[str, 'Optional subject. Leave empty for the main themes of the whole workspace.'] = '',
+        theme: Annotated[str, 'Optional id of one theme, to read it with its sub-themes.'] = '',
+        doc_scope: Annotated[str, SCOPE_HELP] = '',
+        limit: Annotated[int, 'Maximum number of themes, up to 20.'] = 0,
+        page: Annotated[int, 'Page to read, from 1. Raise it while has_more is true.'] = 1,
+    ) -> Annotated[dict, 'Themes with evidence.']:
+        return self._run(
+            'get_graph_themes', OPERATION_THEMES, doc_scope, query=query, theme=theme, limit=limit, page=page,
         )

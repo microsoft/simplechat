@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.454 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.455 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -42,6 +42,7 @@ Global, in `functions_settings.py` defaults:
 | `knowledge_graph_extraction_model` | str | `''` | Deployment name of the chosen model, stored with the selection. While AI Connections are off, the selection is empty and this alone names the model |
 | `knowledge_graph_extraction_model_selection` | object | `{'endpoint_id': '', 'model_id': '', 'provider': ''}` | Same shape and resolver as `metadata_extraction_model_selection` |
 | `knowledge_graph_retained_versions` | int | `2` | Published versions kept per workspace, 1 to 10 |
+| `knowledge_graph_theme_summaries` | bool | `True` | Questions may have theme summaries written. Off leaves the themes and the summaries already written |
 
 Workspace level:
 
@@ -103,7 +104,9 @@ cluster: id, graph_key, scope_key, version, item_type,
          node_count, sub_theme_count,
          top_node_ids: [],                     # up to 10 members, the most connected first
          title, summary, summary_generated_at, # null until a theme summary is written
-         summary_source_ids: []                # every document the summary was written from
+         summary_source_ids: [],               # every document the summary was written from
+         summary_node_ids: [], summary_edge_ids: [],   # what a summary of it is written from
+         summary_input_hash                    # of the text, instructions and model it was written with
 ```
 
 Every node and edge carries `source_document_ids`, with at least one document. Readers filter on it against current document access. The version build must:
@@ -134,7 +137,8 @@ version:         id = graph_key, version,
                  document_ids: [],             # every document its nodes and edges come from
                  started_at, published_at,
                  document_count, source_counts: {<source type>: n}, entity_index_ready, merge_pending_count,
-                 theme_count, snapshot_path
+                 theme_count, snapshot_path,
+                 summary_bytes                 # added by summaries written after it was measured
 job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version" | "scan_sources"
                            | "release_scope",
                  status: "queued" | "running" | "succeeded" | "failed",
@@ -191,6 +195,8 @@ get_node(graph_key, node_id, *, denied_document_ids=None)
 get_nodes(graph_key, node_ids, *, denied_document_ids=None)   # {node_id: node}
 query_clusters(graph_key, *, level=0, parent_cluster_id=None, page=1, page_size=50)   # not filtered for a reader
 list_clusters(graph_key) / get_cluster(graph_key, cluster_id)                         # not filtered for a reader
+get_edges(graph_key, edge_ids, *, denied_document_ids=None)   # {edge_id: edge}
+save_cluster_summary(graph_key, cluster_id, **fields)         # keeps a summary that is already there
 count_cluster_members(graph_key, denied_document_ids)         # {cluster_id: members the reader may see}
 get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None, edge_kind=None,
                  relationship_type=None)
@@ -305,13 +311,13 @@ What a graph did for a search is a finding, collected with `graph_search_report(
  stage: "graph_lookup" | "graph_search" | "evidence_read", error_type}      # the last two only when unavailable
 ```
 
-`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None, private_conversation_id=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) or `list_relationships` (`relationship_type`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`. `no_path_found` and `connected_only_through_documents` carry `search_complete`; it is `false` when the walk limit was reached, so a path or relationship may have been missed. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`.
+`run_graph_query(user_id, operation, arguments, search_scopes, *, accepts_row=None, private_conversation_id=None)` in `functions_knowledge_graph_query.py` answers questions of the graph itself. `operation` is `find_entities` (`query`), `neighborhood` (`entity`, `depth`, `relationship_type`), `path` (`from_entity`, `to_entity`), `list_entities` (`query`, `entity_type`) `list_relationships` (`relationship_type`) or `themes` (`query`, `theme`), each with `limit` and `page`. It returns `{operation, scopes, entities, relationships, paths, page, has_more, findings, evidence}`, and for `themes` also `themes`: a read API theme with `scope_type`, `scope_id`, `documents` and `summary_status`, which is `ready`, `written_now`, `not_written`, `withheld` or `unavailable`. `no_path_found` and `connected_only_through_documents` carry `search_complete`; it is `false` when the walk limit was reached, so a path or relationship may have been missed. Finding types: `no_published_graph`, `graph_unavailable`, `entity_not_found`, `similar_entity_used`, `ambiguous_entity`, `no_path_found`, `connected_only_through_documents`, `similar_names_unavailable`, `access_check_incomplete`, `evidence_limited`, `no_themes`, `no_matching_theme`, `theme_not_found`, `theme_summaries_limited`, `theme_summary_unavailable`, `theme_summary_needs_whole_workspace`.
 
 ### Activity types
 
-`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_rebuild_requested`, `knowledge_graph_settings_change`. An administrator's change to who may use the graph is an `admin_action` record with the action `knowledge_graph_access_updated`; see Settings and enablement. The first three carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
+`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_rebuild_requested`, `knowledge_graph_theme_summary`, `knowledge_graph_settings_change`. An administrator's change to who may use the graph is an `admin_action` record with the action `knowledge_graph_access_updated`; see Settings and enablement. The first three and `knowledge_graph_theme_summary` carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
 
-Token usage is also recorded as `token_usage` activity with `additional_context.source` set to `knowledge_graph` and `step` to `propose_ontology`, `extract`, `merge_entities` or `embed_entities`, for the person whose change queued the work.
+Token usage is also recorded as `token_usage` activity with `additional_context.source` set to `knowledge_graph` and `step` to `propose_ontology`, `extract`, `merge_entities` or `embed_entities`, for the person whose change queued the work, or `summarize_theme`, for the person who asked.
 
 ### Tabular sources (#2244)
 
@@ -534,7 +540,8 @@ Pieces not listed here are completed by the pull requests that build them.
 | `functions_knowledge_graph_failures.py` | Why a job failed, whether it is tried again and when, and what people are told |
 | `functions_knowledge_graph_rebuild.py` | Starting a failed graph again, for owners and administrators |
 | `functions_knowledge_graph_build.py` | Merging extractions into nodes and edges |
-| `functions_knowledge_graph_themes.py` | Grouping entities into themes |
+| `functions_knowledge_graph_themes.py` | Grouping entities into themes, and a reader's own counts of them |
+| `functions_knowledge_graph_theme_summaries.py` | Writing summaries, and carrying them over to a new version |
 | `functions_knowledge_graph_files.py` | Blob snapshots and stored embeddings |
 | `route_backend_knowledge_graph_index.py` | How many published graphs are in the search index, and queueing the others |
 | `run_knowledge_graph_job_loop` in `background_tasks.py` | The loop, in the main app and in the standalone scheduler |
@@ -660,7 +667,7 @@ An entity is asked about once, at its first build. When the model cannot be aske
 
 ### Themes
 
-A theme is a group of entities that are more connected to each other than to the rest of the graph. Every version build finds the themes of its graph and stores them as `cluster` elements. It takes no model call. Written summaries are not built yet, so `summary` is always `null`; nothing in chat uses themes yet.
+A theme is a group of entities that are more connected to each other than to the rest of the graph. Every version build finds the themes of its graph and stores them as `cluster` elements. It takes no model call.
 
 ```mermaid
 flowchart LR
@@ -693,9 +700,34 @@ flowchart LR
 
 **Cost.** Grouping 30,000 entities with 120,000 relationships took 3 seconds on one Windows machine, over made-up data. Listing themes reads one page of them, except while the caller cannot read one of the version's documents: then it reads the theme list of every node they can see, to count for them. A new version ends that.
 
+**Written summaries.** A build writes none. When a graph question (`themes`) first needs a theme, the extraction model writes its title and a summary of three to six sentences, and it is kept on the published version.
+
+```mermaid
+flowchart LR
+    question[Broad question] --> pick[Pick the themes]
+    pick --> stored{Summary stored?}
+    stored -->|yes, and all its documents readable| answer[Answer]
+    stored -->|no, and fewer than 6 written| write[Extraction model writes it] --> keep[(cluster)] --> answer
+    build[Next version] -->|same text| carry[Carried over] --> keep
+```
+
+- **Written from** the theme's 40 most connected entities and 60 heaviest relationships, up to 24,000 characters. An email's addresses, thread and attachments are chosen after the entities its text names. Only text that comes from documents alone is used. An entity that a conversation or memory also describes in a personal graph is given by name and type, and what a group's conversation says is never read.
+- **Not written twice.** A new version keeps a summary when the text, the instructions and the model are the same. When a chosen entity or relationship changes, it is written again at the next question that needs it.
+- **Limits.** At most 6 for one question, 3 at a time; `theme_summaries_limited` says how many were left. A failure is a finding, and the next question tries again.
+- **Who gets it.** Only someone who can read every document it was written from. After a document is deleted, summaries that used it are withheld until the next version. A question limited to chosen documents or tags gets no summary. An agent that was given certain documents gets a summary only when it was written from those alone.
+- **Counted and recorded.** Its bytes are in the graph's storage in Control Center and in `size_bytes` of `/status`. The activity record holds the number written and the tokens, no title or name.
+
+A document search does not use themes: it writes no summary, shows none, and returns what it returned before. The graph's read API writes none either.
+
+**Known limits.**
+
+- In a personal graph a merged entity can keep a name that comes from a conversation, and that name can be in a summary, as it can in other answers.
+- The Blob snapshot has only the summaries that were carried over at the build.
+- The graph view does not show themes yet.
+
 ### Conversations and other content
 
-microsoft/simplechat#2245, without its theme summaries, which are not built.
+microsoft/simplechat#2245.
 
 | Module | Holds |
 |---|---|
@@ -1110,7 +1142,9 @@ Themes:
 
 - `functional_tests/test_knowledge_graph_themes.py`: grouping and its limits, themes that stay the same between versions, emails and records in themes, a failure while grouping, and the routes. A conversation that ties two themes together changes neither for anyone; a deleted document takes its members, counts and names out at once; a summary is withheld from anyone who cannot read all of its documents.
 
-Whether the themes of a real workspace make sense has not been looked at. The new queries have not been run against live Azure services.
+- `functional_tests/test_knowledge_graph_theme_summaries.py`: when a summary is written, reused, carried over and tried again; that nothing from a conversation, or from a document that is gone, is sent to the model for one; who gets it; the search; storage, tokens and activity.
+
+Whether the themes and summaries of a real workspace are good, what they cost, and whether broad questions are answered better has not been measured. The new queries have not been run against live Azure services.
 
 Conversations and other content:
 
