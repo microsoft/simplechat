@@ -40,13 +40,19 @@ assert.deepEqual(ids({ metadata: { locked_contexts: locked('case') } }), ['case'
 assert.deepEqual(ids({ searchAll: true, metadata: { scope_locked: true, locked_contexts: locked('case') } }), ['case']);
 assert.deepEqual(ids({ searchAll: true, metadata: { scope_locked: false, locked_contexts: locked('case') } }), ['case', 'other']);
 
-// It says the conversation is kept. It must not say who can read it, because that has not changed.
+// It says the conversation is kept. It must not say who can read it while nobody more can.
 assert.equal(caseRecordNotice([]), null);
 const one = caseRecordNotice([groups[0]]);
 assert.match(one, /^This conversation is kept as part of Case 12\u2019s record\./);
 assert.match(one, /if you remove it from your list/);
 assert.match(caseRecordNotice(groups.slice(0, 2)), /the records of Case 12 and Case 9\./);
 assert.doesNotMatch(`${one} ${caseRecordNotice(groups.slice(0, 2))}`, /\bread\b|\bsee\b/i);
+
+// Once the workspace's Owner and Admins can read its copy, the line says so, and only of those workspaces.
+const read = groups.slice(0, 2).map((group) => ({ ...group, case_team_reads: true }));
+assert.match(caseRecordNotice([read[0]]), /The workspace\u2019s Owner and Admins can read it\. It stays there/);
+assert.match(caseRecordNotice(read), /Their Owners and Admins can read it\./);
+assert.match(caseRecordNotice([read[0], groups[1]]), /The Owner and Admins of Case 12 can read it\./);
 
 assert.match(caseRecordDeleteNote(groups), /its copy stays\.$/);
 assert.equal(caseRecordDeleteNote([groups[2]]), '');

@@ -1,7 +1,7 @@
 // LegalWorkspace.tsx
 // How a legal workspace is named and explained to people. The words say only what is true of one
 // today: it is on legal hold, so deleting something in it needs a second person. They say who can
-// read a conversation too, because people ask, and that has not changed.
+// read a conversation too, because people ask.
 
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -41,11 +41,16 @@ export function LegalWorkspaceRules({ id }: { id: string }) {
 }
 
 /** Once the workspace keeps its own copy, a member can clear their list without the case losing anything. */
-export const LEGAL_WORKSPACE_RECORD_NOTICE = 'This is a legal workspace, and it is on legal hold. The hold can\u2019t be '
+const RECORD_RULES = 'This is a legal workspace, and it is on legal hold. The hold can\u2019t be '
     + 'released. Deleting a document, prompt or agent memory needs a second person. The workspace itself can\u2019t be '
     + 'deleted for now. Conversations that use its documents are kept as part of its record. You can remove one without '
-    + 'files or saved results from your own list, and the record keeps its copy. Who can read your conversations has not '
-    + 'changed.';
+    + 'files or saved results from your own list, and the record keeps its copy.';
+
+export const LEGAL_WORKSPACE_RECORD_NOTICE = `${RECORD_RULES} Who can read your conversations has not changed.`;
+
+export const LEGAL_WORKSPACE_READING_NOTICE = `${RECORD_RULES} The workspace\u2019s Owner and Admins can read that copy if the `
+    + 'conversation began after everyone in it accepted the workspace agreement, and for as long as it uses no other private '
+    + 'source. Anything else in it needs a request that a different person approves.';
 
 export function LegalWorkspaceBadge() {
     return (
@@ -57,10 +62,13 @@ export function LegalWorkspaceBadge() {
 
 /**
  * On every section of the workspace, because that is where people delete. It can't be dismissed.
- * `keepsRecord` says whether the workspace keeps its own copy of the conversations that use it.
+ * `keepsRecord` says whether the workspace keeps its own copy of the conversations that use it, and
+ * `teamReads` whether its Owner and Admins can read that copy.
  * `holdGroupId` is the group, given only to someone who has its Legal hold section.
  */
-export function LegalWorkspaceBar({ keepsRecord, holdGroupId }: { keepsRecord: boolean; holdGroupId?: string }) {
+export function LegalWorkspaceBar({ keepsRecord, teamReads, holdGroupId }: {
+    keepsRecord: boolean; teamReads: boolean; holdGroupId?: string;
+}) {
     const [open, setOpen] = useState(false);
     const anchor = useRef<HTMLButtonElement>(null);
     const close = useCallback((returnFocus: boolean) => {
@@ -79,7 +87,8 @@ export function LegalWorkspaceBar({ keepsRecord, holdGroupId }: { keepsRecord: b
             </button>
             {open ? (
                 <ActionPopover id="legal-workspace-meaning" label="What a legal workspace means" anchorRef={anchor} onClose={close}>
-                    <p className="p-2 text-xs leading-relaxed text-text-2">{keepsRecord ? LEGAL_WORKSPACE_RECORD_NOTICE : LEGAL_WORKSPACE_NOTICE}</p>
+                    <p className="p-2 text-xs leading-relaxed text-text-2">{teamReads ? LEGAL_WORKSPACE_READING_NOTICE
+                        : keepsRecord ? LEGAL_WORKSPACE_RECORD_NOTICE : LEGAL_WORKSPACE_NOTICE}</p>
                     {holdGroupId ? (
                         <Link to={groupWorkspacePath(holdGroupId, 'legal-hold')} onClick={() => close(false)}
                             className="block rounded-lg px-2 py-1.5 text-xs text-accent underline focus-visible:outline-2 focus-visible:outline-accent">

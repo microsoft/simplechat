@@ -1,5 +1,6 @@
 // conversationAccess.ts
-// Asking to read a group's conversations, and reading one through an approved grant.
+// Asking to read a group's conversations, and reading one through an approved grant or from the record
+// that a legal workspace keeps of it.
 //
 // The server decides every read and records each one, so the grants fetched here only choose
 // where the list offers a Read button. Nothing here can change a conversation, and a request gives
@@ -61,6 +62,28 @@ export interface GrantedConversation {
     messages: GrantedMessage[];
     hidden_turn_count: number;
     truncated: boolean;
+}
+
+/** Turns that stay closed, counted where they are. The server never says why. */
+export interface ClosedTurns { closed_turns: number }
+
+/** What a legal workspace's Owner or Admin sees of its own copy, without an approval. */
+export interface CaseConversation {
+    conversation: GrantedConversation['conversation'];
+    access: {
+        basis: 'case_record'; grant_id: null; expires_at: null;
+        /** Whether what stays closed can be asked for. */
+        can_ask: boolean;
+    };
+    content_scope: 'workspace_turns';
+    messages: (GrantedMessage | ClosedTurns)[];
+    message_count: number;
+    closed_turn_count: number;
+    truncated: boolean;
+}
+
+export function isCaseRecord(value: GrantedConversation | CaseConversation): value is CaseConversation {
+    return (value as CaseConversation).access.basis === 'case_record';
 }
 
 /** Only the group's own list offers reading: Control Center and the other workspaces never do. */
@@ -133,8 +156,8 @@ export function canAskToRead(row: ConversationUsageRow): boolean {
 
 export function fetchGrantedConversation(
     groupId: string, conversationId: string, signal?: AbortSignal,
-): Promise<GrantedConversation> {
-    return api.get<GrantedConversation>(
+): Promise<GrantedConversation | CaseConversation> {
+    return api.get<GrantedConversation | CaseConversation>(
         `${accessPath(groupId)}/conversations/${encodeURIComponent(conversationId)}`, signal,
     );
 }

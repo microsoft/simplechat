@@ -121,6 +121,11 @@ assert.match(workspaceConversationNotice(on, 'group'), reading);
 assert.doesNotMatch(workspaceConversationNotice(listed, 'group'), reading);
 assert.doesNotMatch(workspaceConversationNotice(on, 'public'), reading);
 assert.match(chatConversationNotice(on, { documents: true, group: true, public: false }), reading);
+// A case record is read without an approval, so its notices never say that reading needs one.
+assert.doesNotMatch(workspaceConversationNotice(on, 'group', true), reading);
+assert.match(workspaceConversationNotice({}, 'group', true), /can read it if it began after everyone in it accepted/);
+assert.match(chatConversationNotice(on, { documents: true, group: true, public: false, caseTeamReads: true }),
+    /The case record above is different: its Owner and Admins can read the conversation\.$/);
 assert.doesNotMatch(chatConversationNotice(on, { documents: true, group: false, public: true }), reading);
 
 console.log('Conversation access logic checks passed.');

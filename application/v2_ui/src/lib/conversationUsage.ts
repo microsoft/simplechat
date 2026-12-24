@@ -2,7 +2,7 @@
 // The conversations that used a workspace's documents: who, when and which documents.
 //
 // This list never has what was said, so nothing here can show it. Reading a conversation needs an
-// approved grant and is in conversationAccess.ts. The people who run a
+// approved grant, or a legal workspace's record of it, and is in conversationAccess.ts. The people who run a
 // workspace and Control Center administrators read the same rows through different routes,
 // because each route checks a different permission.
 
@@ -42,7 +42,8 @@ export interface ConversationUsageRow {
     backfilled: boolean;
     document_count: number;
     documents: ConversationUsageDocument[];
-    other_workspace_count: number;
+    /** Null where the reader isn't told, because it would say something about what stays closed. */
+    other_workspace_count: number | null;
 }
 
 export interface ConversationUsagePage {
@@ -50,6 +51,8 @@ export interface ConversationUsagePage {
     page: number;
     page_size: number;
     total: number;
+    /** False for a case's list that shows no titles, since a title is made from what was said. */
+    titles_shown?: boolean;
 }
 
 export interface ConversationUsageFilters {
@@ -57,6 +60,7 @@ export interface ConversationUsageFilters {
     state: '' | ConversationUsageState;
     date_from: string;
     date_to: string;
+    user_id?: string;
 }
 
 export const EMPTY_CONVERSATION_USAGE_FILTERS: ConversationUsageFilters = {
@@ -76,7 +80,7 @@ export function conversationUsagePath(
     const base = source.controlCenter ? '/api/v2/control-center/workspaces' : '/api/workspaces';
     const params = new URLSearchParams();
     Object.entries(filters).forEach(([key, value]) => {
-        if (value.trim()) params.set(key, value.trim());
+        if (value?.trim()) params.set(key, value.trim());
     });
     if (page !== undefined) {
         params.set('page', String(page));
@@ -151,7 +155,14 @@ function readingNotice(features: Features): string {
 }
 
 /** The notice on a shared workspace's page, or null when its conversations are not listed. */
-export function workspaceConversationNotice(features: Features, scopeType: 'group' | 'public'): string | null {
+export function workspaceConversationNotice(
+    features: Features, scopeType: 'group' | 'public', caseTeamReads = false,
+): string | null {
+    if (caseTeamReads) {
+        return "When a conversation uses this workspace's documents, it becomes part of the case record. The workspace's owner "
+            + 'and admins can see who had it, when, and which documents it used, and can read it if it began after everyone in it '
+            + 'accepted the workspace agreement and for as long as it uses no other private source.';
+    }
     if (!conversationListVisible(features, scopeType)) return null;
     return `When a conversation uses this workspace's documents, the workspace's owner and admins can see ${WHAT_IS_LISTED}. `
         + `Administrators can too.${scopeType === 'group' ? readingNotice(features) : ''}`;
@@ -159,7 +170,11 @@ export function workspaceConversationNotice(features: Features, scopeType: 'grou
 
 /** The notice in chat, naming only the people who can list what is in scope for this message. */
 export function chatConversationNotice(
-    features: Features, scope: { documents: boolean; group: boolean; public: boolean },
+    features: Features, scope: {
+        documents: boolean; group: boolean; public: boolean;
+        /** A legal workspace whose Owner and Admins can read its record is a source. The line above says so. */
+        caseTeamReads?: boolean;
+    },
 ): string | null {
     if (!scope.documents) return null;
     const audience: string[] = [];
@@ -170,5 +185,6 @@ export function chatConversationNotice(
     if (conversationListVisible(features, 'personal')) audience.push('anyone who shared a document with you');
     if (!audience.length) return null;
     return `If this conversation uses their documents, ${audience.join(' and ')} can see ${WHAT_IS_LISTED}. `
-        + `Administrators can too.${scope.group ? readingNotice(features) : ''}`;
+        + `Administrators can too.${scope.group ? readingNotice(features) : ''}`
+        + (scope.caseTeamReads ? ' The case record above is different: its Owner and Admins can read the conversation.' : '');
 }

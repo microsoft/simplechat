@@ -22,7 +22,7 @@ The type is stored on the group document. A group without it, or with any other 
 
 All three are saved in the write that creates the group, so it never exists without its hold. Creating one writes a `legal_workspace_created` activity record.
 
-`lifecycle.legal.since` is when the group became legal. Anything that later lets a case team read conversations has to start from it. `legal_since()` returns `None` when the time can't be read, which means "nothing yet".
+`lifecycle.legal.since` is when the group became legal. The case team can read nothing from before it. `legal_since()` returns `None` when the time can't be read, which means "nothing yet".
 
 ### What it changes
 
@@ -30,7 +30,7 @@ All three are saved in the write that creates the group, so it never exists with
 - The hold can't be released while the workspace is legal. Asking is refused with a 409 and no request is stored. `release_legal_hold` checks again when it saves, so a request approved after the group became legal changes nothing and is marked failed. This still applies when `enable_legal_workspaces` is off.
 - Members see a bar on every section of the workspace, which opens the full rules, and a badge in the directory. For the Owner and Admins the rules link to the **Legal hold** section. The directory doesn't tell anyone else that a group is a legal workspace.
 
-It does not change who can read a conversation or list conversations. `test_legal_workspace.py` lists every module that reads the type, and fails when a new one is not recorded with what it does.
+The type alone does not change who can read or list conversations. Two settings together let the Owner and Admins read the workspace's own copy of some of them ([LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md#reading)). `test_legal_workspace.py` lists every module that reads the type, and fails when a new one is not recorded with what it does.
 
 ### Case details
 

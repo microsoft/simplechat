@@ -237,16 +237,25 @@ and sorted by case number or that date. The export has the same columns. Every c
 **Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
 conversations that use its documents. Members and retention can then remove a conversation, and the
 copy stays. A conversation with files or saved analysis results stored outside its messages still
-can't be removed. Members see a line in chat while a workspace keeps the conversation. Nobody can
-read more than before. The copies add writes to Azure Cosmos DB for each turn in a legal workspace.
+can't be removed. Members see a line in chat while a workspace keeps the conversation. The copy alone
+lets nobody read more than before. The copies add writes to Azure Cosmos DB for each turn in a legal workspace.
 Turning this off keeps the copies that exist and stops new ones; those conversations then can't be
 removed. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
+
+**Owner and Admins can read case conversations** lets the Owner and Admins of a legal workspace read that
+copy without asking for approval. A conversation opens only if it began after everyone in it accepted the
+workspace agreement, and only up to the point where it uses another private source. That includes a
+member's own documents, other groups, Microsoft 365, agents and workflows. Turns that stay closed are counted, with no
+reason given. The approved requests above are still the way to read those. Each conversation opened is
+recorded in Activity Logs, and nothing is shown if that fails. Members accept the agreement again
+before anything opens, and the line in chat tells them who can read.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
 | Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
+| Owner and Admins can read case conversations | Lets a legal workspace's Owner and Admins read its copy of a conversation, within the limits above. | Off | `enable_legal_case_conversation_reading`; needs the setting above; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
 | Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
 | Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |
