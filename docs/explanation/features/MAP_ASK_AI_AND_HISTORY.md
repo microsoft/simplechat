@@ -1,7 +1,7 @@
 # Map Ask AI and history
 
-Implemented in version: **1.0.383** (the typed operations and the shared map server's part), **1.0.384** (history, undo and
-restore), **1.0.389** (Ask AI on shared maps) and **1.0.390** (maps inside an answer).
+Implemented in version: **1.0.431** (the typed operations and the shared map server's part), **1.0.434** (history, undo and
+restore), **1.0.438** (Ask AI on shared maps) and **1.0.439** (maps inside an answer).
 
 GitHub issues: [#2276](https://github.com/microsoft/simplechat/issues/2276), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -18,10 +18,10 @@ feature is built in steps:
 
 | Part | State |
 |---|---|
-| The typed operations, and applying a list of them as one change | Built in 1.0.383 |
-| Undoing a change and restoring a version, with the History tab | Built in 1.0.384 |
-| Ask AI on shared maps | Built in 1.0.389 |
-| Ask AI and history on maps inside an answer | Built in 1.0.390 |
+| The typed operations, and applying a list of them as one change | Built in 1.0.431 |
+| Undoing a change and restoring a version, with the History tab | Built in 1.0.434 |
+| Ask AI on shared maps | Built in 1.0.438 |
+| Ask AI and history on maps inside an answer | Built in 1.0.439 |
 
 ## Ask AI
 
@@ -96,7 +96,7 @@ off by default, because what is on the map goes to a model. Finding places by na
 
 ## History
 
-A shared map's side panel has two tabs, **Map** and **History**. History lists every change, newest first: what it did in
+A shared map's side panel has a **History** tab. It lists every change, newest first: what it did in
 words, who made it, when, in which phase, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as
 it was after that change on screen. Everyone who can open the map sees this, in the chat's map panel, in the View dialog in
 Documents, and in the classic viewer.
@@ -201,8 +201,8 @@ the same **Ask AI** tab and its own **History**.
 - The owner of a personal conversation can edit its maps. In a shared conversation everyone who takes part can, as with
   diagrams and charts, and the others see the map change.
 
-The rule for positions is the same. These maps have no phases and no imagery layers, and their basemap is the road map or
-satellite imagery. Finding a place by name goes through the shared map server, so it needs that as well as
+The rule for positions is the same. These maps have no phases, and their basemap is the road map or satellite
+imagery. An edit keeps the [imagery layers](MAP_RASTER_LAYERS.md) an answer's map has, but can't read or change them. Finding a place by name goes through the shared map server, so it needs that as well as
 **Allow Location Lookups**: a map in an answer keeps no sign-in it could look places up with.
 
 ### How the versions are stored

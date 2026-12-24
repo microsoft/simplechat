@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 
 from azure.cosmos.exceptions import CosmosResourceNotFoundError
-from flask import current_app
+from flask import current_app, has_app_context
 
 from config import (
     cosmos_conversations_container,
@@ -84,7 +84,7 @@ AUTOMATIC_SAVE_WAITS = (5, 15, 45, 120, 300, 600)
 _executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="workspace-save")
 
 
-class _NotSettledYet(Exception):
+class NotSettledYet(Exception):
     """The conversation or the file's own run isn't saved yet, so where or whether to save is unknown."""
 
 
@@ -122,7 +122,20 @@ def _conversation_group_id(conversation):
         return ""
     if not _is_group_conversation(conversation):
         return ""
+    if is_group_collaboration_conversation(conversation):
+        return _text(_mapping(conversation.get("scope")).get("group_id"))
     return _text(_primary_context(conversation, "group").get("id")) or _text(conversation.get("group_id"))
+
+
+def conversation_scope(conversation):
+    """The workspace a conversation belongs to: ``group:<id>``, or ``user:<id>`` of whoever owns it.
+
+    Takes a personal conversation or a shared one's own record.
+    """
+    group_id = _conversation_group_id(conversation)
+    return f"group:{group_id}" if group_id else (
+        f"user:{_text(conversation.get('user_id')) or _text(conversation.get('created_by_user_id'))}"
+    )
 
 
 def _is_group_conversation(conversation):
@@ -339,7 +352,7 @@ def _automatic_save(user_id, conversation_id, message_id):
         # A workflow's own publication step decides what it publishes.
         return
     if chat_type == "new" and not _text(conversation.get("collaboration_conversation_id")):
-        raise _NotSettledYet()
+        raise NotSettledYet()
     message = _read_generated_file(conversation_id, message_id)
     destination = resolve_save_destination(user_id, conversation)
     if message is None or destination is None:
@@ -355,7 +368,7 @@ def _automatic_save(user_id, conversation_id, message_id):
         )
     except (PermissionError, LookupError) as error:
         # The file's own run has not finished recording it.
-        raise _NotSettledYet() from error
+        raise NotSettledYet() from error
     log_event(
         "[WORKSPACE_SAVES] A generated file was saved automatically.",
         extra={
@@ -365,13 +378,13 @@ def _automatic_save(user_id, conversation_id, message_id):
     )
 
 
-def _run_automatic_save(app, attempt, identity):
+def _run_automatic_save(app, attempt, identity, save=None):
     try:
         with app.app_context():
-            _automatic_save(*identity)
-    except _NotSettledYet as error:
+            (save or _automatic_save)(*identity)
+    except NotSettledYet as error:
         if attempt < len(AUTOMATIC_SAVE_WAITS):
-            timer = threading.Timer(AUTOMATIC_SAVE_WAITS[attempt], _submit, (app, attempt + 1, identity))
+            timer = threading.Timer(AUTOMATIC_SAVE_WAITS[attempt], _submit, (app, attempt + 1, identity, save))
             timer.daemon = True
             timer.start()
             return
@@ -382,15 +395,15 @@ def _run_automatic_save(app, attempt, identity):
 
 def _log_not_saved(identity, error):
     log_event(
-        "[WORKSPACE_SAVES] A generated file was not saved automatically. Its control still offers the save.",
+        "[WORKSPACE_SAVES] An item was not saved automatically. Its control still offers the save.",
         extra={"conversation_id": identity[1], "message_id": identity[2], "error_type": type(error).__name__},
         level=logging.WARNING,
     )
 
 
-def _submit(app, attempt, identity):
+def _submit(app, attempt, identity, save=None):
     try:
-        _executor.submit(_run_automatic_save, app, attempt, identity)
+        _executor.submit(_run_automatic_save, app, attempt, identity, save)
     except RuntimeError as error:
         # The interpreter is shutting down. The file itself is stored.
         _log_not_saved(identity, error)
@@ -404,3 +417,9 @@ def generated_file_ready(user_id, conversation_id, message_id):
     """
     identity = tuple(_text(value) for value in (user_id, conversation_id, message_id))
     _submit(current_app._get_current_object(), 0, identity)
+
+
+def run_when_settled(save, user_id, conversation_id, message_id):
+    """Run an automatic save in the background, looking again later while it raises ``NotSettledYet``."""
+    if has_app_context():
+        _submit(current_app._get_current_object(), 0, (user_id, conversation_id, message_id), save)

@@ -2,8 +2,8 @@
 # test_map_vector_layers.py
 """
 Functional test for data layers: uploaded map files drawn on maps.
-Version: 1.0.428
-Implemented in: 1.0.428
+Version: 1.0.465
+Implemented in: 1.0.465
 
 This test ensures that a layer's colors come from what the file holds, that a map keeps a record of the file and
 never its features, that only someone who can read a file can add it, that a new color is a new version with the

@@ -124,6 +124,10 @@ from functions_rate_limit import (
     build_rate_limit_message,
 )
 from functions_service_health_defaults import get_default_service_health
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    validate_artifact_revision_limit,
+)
 from platform_hooks import platform_hook
 from functions_terms_of_use_config import TERMS_OF_USE_REVISION_KEY, normalize_terms_of_use_revision
 from legacy_action_validation import validate_legacy_plugin_settings_update
@@ -1892,6 +1896,32 @@ def is_geotiff_processing_enabled(settings):
     return bool((settings or {}).get('enable_geotiff_processing', True))
 
 
+# Large GeoTIFF uploads, sent in blocks (functions_upload_sessions.py): key -> (default, least, most).
+LARGE_UPLOAD_LIMITS = {
+    'max_geospatial_file_size_mb': (51200, 1, 204800),
+    'large_upload_block_size_mb': (8, 4, 32),
+    'large_upload_session_idle_hours': (24, 1, 168),
+    'large_upload_max_sessions_per_user': (2, 1, 20),
+    'large_upload_max_pending_gb_per_user': (100, 1, 1000),
+}
+
+
+def get_large_upload_settings(settings):
+    """The large upload switch and its limits, in the units the code uses."""
+    limits = {
+        key: max(least, normalize_upload_limit_mb((settings or {}).get(key), default, most))
+        for key, (default, least, most) in LARGE_UPLOAD_LIMITS.items()
+    }
+    return {
+        'enabled': bool((settings or {}).get('enable_large_geospatial_uploads', False)),
+        'max_file_bytes': limits['max_geospatial_file_size_mb'] * 1024 * 1024,
+        'block_bytes': limits['large_upload_block_size_mb'] * 1024 * 1024,
+        'idle_hours': limits['large_upload_session_idle_hours'],
+        'max_sessions': limits['large_upload_max_sessions_per_user'],
+        'max_pending_bytes': limits['large_upload_max_pending_gb_per_user'] * 1024 ** 3,
+    }
+
+
 def get_max_file_size_mb(settings):
     """The general upload limit in megabytes."""
     return normalize_upload_limit_mb(
@@ -1964,7 +1994,6 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_map_data_layers': True,
         'map_layer_tile_limit_per_user': 600,
         'map_layer_tile_limit_window_seconds': 300,
-
         # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
         'enable_geospatial_action': True,
         'geospatial_max_vertices': 20000,
@@ -2107,6 +2136,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_workflow_plan_replay': False,
         # How many workflows created from chat one user may hold.
         'chat_orchestration_max_workflows_per_user': CHAT_ORCHESTRATION_MAX_WORKFLOWS_DEFAULT,
+        # Versions a saved chart or diagram keeps, its original and current one always among them.
+        'artifact_revision_limit': ARTIFACT_REVISION_LIMIT_DEFAULT,
         # How many hand-offs one user may start from chat in a rolling 24 hours.
         'chat_orchestration_max_workflow_handoffs_per_day': CHAT_ORCHESTRATION_MAX_HANDOFFS_PER_DAY_DEFAULT,
         # Planner model binding. Unset falls back to the deployment's default chat model,
@@ -2664,6 +2695,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
         **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
         'enable_geotiff_processing': True,
+        'enable_large_geospatial_uploads': False,
+        **{key: default for key, (default, _least, _most) in LARGE_UPLOAD_LIMITS.items()},
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,
@@ -3084,6 +3117,11 @@ def update_settings(new_settings, *, expected_etag=None):
                     new_settings['chat_orchestration_max_workflow_handoffs_per_day']
                 )
             ),
+        }
+    if isinstance(new_settings, dict) and 'artifact_revision_limit' in new_settings:
+        new_settings = {
+            **new_settings,
+            'artifact_revision_limit': validate_artifact_revision_limit(new_settings['artifact_revision_limit']),
         }
     if isinstance(new_settings, dict) and 'chat_orchestration_max_workflows_per_user' in new_settings:
         new_settings = {

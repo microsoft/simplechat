@@ -694,6 +694,7 @@ def test_history_and_message_export_keep_only_authorized_public_file_metadata(sa
         ),
         "authorize_analysis_artifact": lambda *args: pytest.fail("The generic source must use its typed reader."),
         "public_history_messages": lambda messages, user: history_messages(services, messages),
+        "hydrate_saved_blocks": lambda messages, *args: messages,
         "DocumentHeldError": DocumentHeldError,
     })["_load_export_message_for_user"]
     exported = export("owner", "conversation-1", artifact["artifact_message_id"])

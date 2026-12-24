@@ -2,8 +2,8 @@
 # test_map_layer_tiles.py
 """
 Functional test for the imagery tile route's tokens, checks, limits and pictures.
-Version: 1.0.378
-Implemented in: 1.0.378
+Version: 1.0.417
+Implemented in: 1.0.417
 
 This test ensures that a tile token works only for the person and layer it was made for and only for 30
 minutes, that a tile is refused once the action behind it is gone, off or no longer reads the collection,

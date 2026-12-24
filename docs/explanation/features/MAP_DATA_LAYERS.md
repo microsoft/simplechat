@@ -1,6 +1,6 @@
 # Map data layers
 
-Implemented in version: **1.0.428**, with map server `0.9.0`.
+Implemented in version: **1.0.465**, with map server `0.11.0`.
 
 GitHub issues: [#2273](https://github.com/microsoft/simplechat/issues/2273), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -8,7 +8,7 @@ GitHub issues: [#2273](https://github.com/microsoft/simplechat/issues/2273), par
 Dependencies: **Enhanced Citations**, which keeps the features of an uploaded map file
 ([Geospatial calculations](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md)), an
 [Azure Maps action](https://github.com/microsoft/simplechat/blob/main/docs/reference/actions/azure-maps-openlayers.md), and, for shared maps, the
-[shared map server](SHARED_MAP_SERVER_DESIGN.md) `0.9.0` or later.
+[shared map server](SHARED_MAP_SERVER_DESIGN.md) `0.11.0` or later.
 
 ## Overview
 
@@ -16,7 +16,7 @@ A data layer draws every feature of an uploaded map file on a map, as it is in t
 legend. The agent names the file and how to color it. The coordinates go from the file to the browser and never through a
 model, so a file of thousands of parcels is drawn whole and nothing is copied wrongly.
 
-![A shared map with a layer of parcels colored by priority, trails, imagery and a legend](../../images/map-layers/data-layers-drawer.png)
+![A shared map with a layer of parcels colored by priority, trails, imagery and a legend](../../images/map-layers/data-layers-tab.png)
 
 ### Data layers and map features
 
@@ -40,7 +40,7 @@ flowchart LR
 | Changed one by one | Yes | No, only the layer's title, colors, labels, opacity and place in the order |
 | When the file is deleted | Stays | The layer stays in the list and says the file is no longer available |
 
-**The classic interface doesn't draw layers yet.** People who use it see the map without them.
+**Only the V2 interface draws layers.**
 
 ## What agents can do
 
@@ -81,16 +81,16 @@ A style can be as little as `{"color_by": "priority"}`. SimpleChat looks at what
 
 ![A layer colored by a number, with its ramp in the legend](../../images/map-layers/data-layers-by-number.png)
 
-## In the Layers drawer
+## In the Layers tab
 
-**Data layers** is a section of its own above **Imagery** in the [layers drawer](MAP_RASTER_LAYERS.md#the-layers-drawer). Each
-layer has its feature count, a switch, opacity and zoom. Selecting a feature shows its label, the layer, and up to 12 of its
+**Data layers** is a section of its own above **Imagery** in the
+[**Layers** tab](MAP_RASTER_LAYERS.md#the-layers-tab) of a shared map, and under a map in an answer. Each layer has its feature count, a switch, opacity and zoom. Selecting a feature shows its label, the layer, and up to 12 of its
 properties as plain text.
 
 ![A feature's properties in a popup, shown as text](../../images/map-layers/data-layer-popup.png)
 
 A layer with more than one answer can hold is loaded for the part of the map on screen. When that still holds too much,
-nothing is drawn and the drawer says **Zoom in to see this layer.** Shapes are never thinned or simplified.
+nothing is drawn and the list says **Zoom in to see this layer.** Shapes are never thinned or simplified.
 
 ![Two data layers that say to zoom in](../../images/map-layers/data-layers-zoom-in.png)
 
@@ -175,7 +175,7 @@ same file again returns the one that's there. The legend isn't stored: it's read
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `enable_map_data_layers` | On | Offers the functions, gives out tokens and serves features. In **Admin Settings**, **Actions**, **Geospatial**. |
+| `enable_map_data_layers` | On | Offers the functions, gives out tokens and serves features. In the V2 **Admin Settings**, **Actions**, **Geospatial**. |
 | `enable_enhanced_citations` | Off | Needed to add a layer. Files uploaded before it was on have to be uploaded again. |
 | `MAP_SERVER_MAX_VECTOR_LAYERS` | 8 | On the map server: data layers per map, 1 to 32. Imagery has its own limit. |
 
@@ -200,7 +200,7 @@ An older map server isn't sent a data layer. The agent is told that the map serv
 - `functional_tests/test_map_layer_contract.py` and `test_v2_map_layers_logic.mjs`: the same list of layers accepted and refused
   by both servers and the browser, and that a feature's color is the one in its legend.
 - `functional_tests/test_map_layer_functions.py`: a file drawn on a map in a reply.
-- `ui_tests/test_v2_map_data_layers.py` and `test_v2_inline_map_layers.py`: the drawer, legends, popups, the zoom-in note and
+- `ui_tests/test_v2_map_data_layers.py` and `test_v2_inline_map_layers.py`: the tab, legends, popups, the zoom-in note and
   ended tokens in Chromium, with synthetic features.
 
 ## Known limitations

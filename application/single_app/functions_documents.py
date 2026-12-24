@@ -14,9 +14,9 @@ import ffmpeg as ffmpeg_py
 from functools import partial
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
-from flask import make_response
+from flask import Response, make_response
 from azure.core import MatchConditions
-from azure.core.exceptions import ResourceExistsError
+from azure.core.exceptions import AzureError, ResourceExistsError
 from azure.storage.blob import ContentSettings
 from blob_container_readiness import create_missing_blob_container
 from content_screening.contracts import (
@@ -38,6 +38,7 @@ from content_screening.access import (
     assert_document_chunks_available,
     public_document_payload,
     read_available_document_bytes,
+    stream_available_document,
 )
 from content_screening.extraction import (
     current_extraction,
@@ -143,7 +144,16 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
-from functions_geotiff import build_geotiff_summary, geotiff_document_metadata, read_geotiff
+from functions_blob_ranges import BlobRangeOpener
+from functions_geotiff import (
+    PREVIEW_FILE_NAME,
+    build_geotiff_summary,
+    geotiff_document_metadata,
+    preview_document_metadata,
+    read_geotiff,
+    render_preview,
+)
+from functions_image_formats import is_raster_too_large_to_load
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
     assert_group_document_source_writable,
@@ -1343,14 +1353,23 @@ def build_document_download_response(
     document_item, user_id=None, group_id=None, public_workspace_id=None, *, metadata_reader=None,
 ):
     """Build an attachment response for a single authorized document source file."""
-    entry = _get_document_download_entry(
-        document_item,
-        user_id=user_id,
-        group_id=group_id,
-        public_workspace_id=public_workspace_id,
-        metadata_reader=metadata_reader,
-    )
-    response = make_response(entry['content'])
+    if document_item and is_raster_too_large_to_load(document_item):
+        document_item, size, chunks = stream_available_document(
+            document_item, user_id, group_id, public_workspace_id, metadata_reader=metadata_reader,
+        )
+        file_name = _sanitize_download_file_name(document_item.get('file_name'), fallback='raster.tif')
+        entry = {'file_name': file_name, 'content_type': _get_download_content_type(file_name)}
+        response = Response(chunks, direct_passthrough=True)
+        response.headers['Content-Length'] = str(size)
+    else:
+        entry = _get_document_download_entry(
+            document_item,
+            user_id=user_id,
+            group_id=group_id,
+            public_workspace_id=public_workspace_id,
+            metadata_reader=metadata_reader,
+        )
+        response = make_response(entry['content'])
     response.headers['Content-Type'] = entry['content_type']
     response.headers['Content-Disposition'] = f'attachment; filename="{entry["file_name"]}"'
     response.headers["Cache-Control"] = "private, no-store"
@@ -1364,12 +1383,16 @@ def build_documents_zip_download_response(
     """Build a ZIP attachment for multiple authorized document source files."""
     buffer = BytesIO()
     used_names = set()
+    left_out = []
     document_count = 0
 
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
         for document_item in documents or []:
             if is_artifact_document(document_item):
                 # A map has no file to add; the rest of the selection still downloads.
+                continue
+            if is_raster_too_large_to_load(document_item):
+                left_out.append(_sanitize_download_file_name(document_item.get('file_name'), fallback='raster.tif'))
                 continue
             entry = _get_document_download_entry(
                 document_item,
@@ -1386,6 +1409,11 @@ def build_documents_zip_download_response(
                 suffix += 1
             used_names.add(candidate_name.lower())
             archive.writestr(candidate_name, entry['content'])
+            document_count += 1
+        if left_out:
+            archive.writestr('Files not included.txt', (
+                'These files are too large for a .zip. Download each one by itself:\n\n' + '\n'.join(left_out) + '\n'
+            ))
             document_count += 1
 
     if document_count == 0:
@@ -1415,6 +1443,7 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
     for blob_path in [
         primary_blob_path, document_item.get("archived_blob_path"),
         document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+        document_item.get("raster_preview_blob_path"),
     ]:
         if not container_name or not blob_path:
             continue
@@ -1817,6 +1846,8 @@ def _archive_previous_document_blob(previous_document, user_id=None, group_id=No
 def _promote_document_blob_to_current_alias(promoted_document, user_id=None, group_id=None, public_workspace_id=None):
     if not promoted_document:
         return None
+    if promoted_document.get("source_path_is_own"):
+        return promoted_document.get("blob_path")
     if (
         promoted_document.get("source_kind") == "xml_schema"
         or promoted_document.get("blob_path_mode") == "xsd_immutable_source_v1"
@@ -6018,6 +6049,7 @@ def delete_from_blob_storage(
                 path for path in (
                     document_item.get("blob_path"), document_item.get("archived_blob_path"),
                     document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+                    document_item.get("raster_preview_blob_path"),
                 )
                 if isinstance(path, str) and path
             }
@@ -7819,6 +7851,52 @@ Format your response as JSON with these keys:
         )
         return None
 
+def _archive_previous_version_source(cosmos_container, current_document, user_id=None, group_id=None, public_workspace_id=None):
+    """Move the source of the version before this one to its own path, before the new one is recorded."""
+    previous_family_documents = [
+        family_document
+        for family_document in _get_document_family_items_from_document(
+            current_document,
+            user_id=user_id,
+            group_id=group_id,
+            public_workspace_id=public_workspace_id,
+        )
+        if family_document.get("id") != current_document["id"]
+    ]
+    if not previous_family_documents:
+        return
+    previous_document = max(previous_family_documents, key=_document_revision_sort_key)
+    archived_blob_path = _archive_previous_document_blob(
+        previous_document,
+        user_id=user_id,
+        group_id=group_id,
+        public_workspace_id=public_workspace_id,
+    )
+    if archived_blob_path:
+        _upsert_document_and_sync_access_index(
+            cosmos_container,
+            previous_document,
+            operation='document_blob_archived',
+        )
+
+
+def attach_uploaded_source(document_id, user_id, blob_container, blob_path, group_id=None, public_workspace_id=None):
+    """Record a source that is already stored, at a path no other version uses.
+
+    Because the path is the version's own, archiving or restoring the version never copies the file.
+    """
+    cosmos_container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+    document = dict(cosmos_container.read_item(item=document_id, partition_key=document_id))
+    _archive_previous_version_source(
+        cosmos_container, document, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+    )
+    document.update(
+        blob_container=blob_container, blob_path=blob_path, archived_blob_path=blob_path, blob_path_mode="own_path",
+        source_path_is_own=True, source_file_available=True, enhanced_citations=True, percentage_complete=0,
+    )
+    _upsert_document_and_sync_access_index(cosmos_container, document, operation='document_blob_uploaded')
+
+
 def upload_to_blob(temp_file_path, user_id, document_id, blob_filename, update_callback, group_id=None, public_workspace_id=None, mark_enhanced_citations=True):
     """Uploads the file to Azure Blob Storage."""
 
@@ -7844,30 +7922,9 @@ def upload_to_blob(temp_file_path, user_id, document_id, blob_filename, update_c
             xsd_logical_path=current_document.get("xsd_logical_path"),
         )
 
-        previous_family_documents = [
-            family_document
-            for family_document in _get_document_family_items_from_document(
-                current_document,
-                user_id=user_id,
-                group_id=group_id,
-                public_workspace_id=public_workspace_id,
-            )
-            if family_document.get("id") != document_id
-        ]
-        previous_document = max(previous_family_documents, key=_document_revision_sort_key) if previous_family_documents else None
-        if previous_document:
-            archived_blob_path = _archive_previous_document_blob(
-                previous_document,
-                user_id=user_id,
-                group_id=group_id,
-                public_workspace_id=public_workspace_id,
-            )
-            if archived_blob_path:
-                _upsert_document_and_sync_access_index(
-                    cosmos_container,
-                    previous_document,
-                    operation='document_blob_archived',
-                )
+        _archive_previous_version_source(
+            cosmos_container, current_document, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+        )
 
         blob_service_client = _get_blob_service_client()
 
@@ -10393,12 +10450,89 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 
-def process_geotiff(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, details, group_id=None, public_workspace_id=None):
+def _add_raster_preview(preview, document_id, user_id, update_callback, group_id=None, public_workspace_id=None):
+    """Keep a raster's preview beside its original, and describe it when image analysis is on.
+
+    Neither is needed to index the file, so a failure is logged and the upload goes on.
+    """
+    if current_extraction(document_id) is not None:
+        return
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        blob_container = document.get("blob_container") or _get_blob_container_name(
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
+        path = f"{public_workspace_id or group_id or user_id}/geo-rasters/{document_id}/{PREVIEW_FILE_NAME}"
+        client = _ensure_blob_container_ready(_get_blob_service_client(), blob_container)
+        client.get_blob_client(path).upload_blob(preview.png, overwrite=True, metadata={"document_id": str(document_id)})
+        update_callback(raster_preview_blob_path=path, raster_has_preview=True)
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Raster preview could not be stored.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+
+    settings = get_settings()
+    if not settings.get('enable_multimodal_vision', False):
+        return
+    update_callback(status="Performing AI vision analysis...")
+    analysis = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="sc_raster_preview_") as directory:
+            picture = os.path.join(directory, PREVIEW_FILE_NAME)
+            with open(picture, "wb") as handle:
+                handle.write(preview.png)
+            analysis = analyze_image_with_vision_model(picture, user_id, document_id, settings)
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Raster preview could not be described.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+    if _is_usable_vision_analysis(analysis):
+        # Written before the index record is saved, which adds it to the record's text.
+        update_callback(
+            vision_analysis=analysis,
+            vision_description=analysis.get('description', ''),
+            vision_objects=analysis.get('objects', []),
+            vision_extracted_text=analysis.get('text', ''),
+        )
+
+
+# Enough to sample any raster stored in rows. One in blocks without overviews has to be read whole.
+STORED_PREVIEW_TRANSFER_BYTES = 2 * 1024 ** 3
+
+
+def _render_stored_preview(document_id, original_filename, group_id=None, public_workspace_id=None):
+    """The preview of a raster that is only in storage, or None when drawing it would read too much of it."""
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        source = _get_blob_service_client().get_blob_client(
+            container=document["blob_container"], blob=document["blob_path"],
+        )
+        with BlobRangeOpener(source, max_transfer_bytes=STORED_PREVIEW_TRANSFER_BYTES).reading() as opener:
+            return render_preview(original_filename, opener=opener)
+    except (AzureError, OSError) as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Stored raster could not be read for its preview.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return None
+
+
+def process_geotiff(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, details, group_id=None, public_workspace_id=None, stored_size_bytes=None):
     """
     Indexes a georeferenced TIFF by what it is and where, from its header.
 
-    ``details`` is what read_geotiff returned. The pixels are not decoded, and text extraction is
-    skipped: it returns little from imagery and is charged by the page.
+    ``details`` is what read_geotiff returned. Text extraction is skipped: it returns little from
+    imagery and is charged by the page. Image analysis reads the preview, never the original.
+
+    ``stored_size_bytes`` is given instead of a temporary file when the original is already in storage.
     """
     scope = {}
     if public_workspace_id is not None:
@@ -10414,12 +10548,13 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
         "update_callback": update_callback,
         **scope,
     }
-    if enable_enhanced_citations:
-        upload_to_blob(blob_filename=source_args.pop("original_filename"), **source_args)
-    else:
-        retain_pdf_image_source_without_enhanced_citations(**source_args)
+    if stored_size_bytes is None:
+        if enable_enhanced_citations:
+            upload_to_blob(blob_filename=source_args.pop("original_filename"), **source_args)
+        else:
+            retain_pdf_image_source_without_enhanced_citations(**source_args)
 
-    size_bytes = os.path.getsize(temp_file_path)
+    size_bytes = os.path.getsize(temp_file_path) if stored_size_bytes is None else stored_size_bytes
     update_callback(status="Reading map raster...", number_of_pages=1, **geotiff_document_metadata(details, size_bytes))
     log_event(
         "[GEOSPATIAL_INGESTION] Read GeoTIFF header",
@@ -10436,9 +10571,19 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
         level=logging.INFO,
     )
 
+    update_callback(status="Drawing a preview...")
+    if stored_size_bytes is None:
+        preview = render_preview(temp_file_path)
+    else:
+        preview = _render_stored_preview(document_id, original_filename, group_id, public_workspace_id)
+    if preview is not None:
+        update_callback(**preview_document_metadata(preview))
+        if enable_enhanced_citations:
+            _add_raster_preview(preview, document_id, user_id, update_callback, group_id, public_workspace_id)
+
     update_callback(current_file_chunk=1, status="Saving chunk 1/1...")
     token_usage = save_chunks(
-        page_text_content=build_geotiff_summary(details, original_filename, size_bytes),
+        page_text_content=build_geotiff_summary(details, original_filename, size_bytes, preview),
         page_number=1,
         file_name=original_filename,
         user_id=user_id,
@@ -13064,12 +13209,23 @@ def _get_screening_existing_chunks(document):
     return existing_chunks(document, document_helpers=sys.modules[__name__])
 
 
+def process_stored_geotiff_background(
+    document_id, user_id, original_filename, details, size_bytes, group_id=None, public_workspace_id=None,
+):
+    """Index a GeoTIFF that a large upload already put in storage. The file is not downloaded."""
+    return _process_document_upload_background_impl(
+        document_id, user_id, None, original_filename,
+        group_id=group_id, public_workspace_id=public_workspace_id, stored_geotiff=(details, size_bytes),
+    )
+
+
 def _process_document_upload_background_impl(
     document_id, user_id, temp_file_path, original_filename, group_id=None, public_workspace_id=None,
-    extraction_mode_override=None, *, operation_guard=None, safe_errors=False,
+    extraction_mode_override=None, *, operation_guard=None, safe_errors=False, stored_geotiff=None,
 ):
     """
     Main background task dispatcher for document processing.
+    ``stored_geotiff`` is (details, size) for a GeoTIFF already in storage, which has no temporary file.
     Handles various file types with specific chunking and processing logic.
     Integrates enhanced citations (blob upload) for all supported types.
     """
@@ -13117,7 +13273,7 @@ def _process_document_upload_background_impl(
     chunk_tracking_token = begin_chunk_tracking()
     try:
         # --- 0. Initial Setup & Validation ---
-        if not temp_file_path or not os.path.exists(temp_file_path):
+        if stored_geotiff is None and (not temp_file_path or not os.path.exists(temp_file_path)):
              raise FileNotFoundError(f"Temporary file path not found or invalid: {temp_file_path}")
 
         file_ext = os.path.splitext(original_filename)[-1].lower()
@@ -13127,15 +13283,16 @@ def _process_document_upload_background_impl(
         if not allowed_file(original_filename): # Assuming allowed_file checks the extension
              raise ValueError(f"File type {file_ext} is not allowed.")
 
-        geotiff_details = None
-        if file_ext in ('.tif', '.tiff') and is_geotiff_processing_enabled(settings):
+        geotiff_details, stored_size = stored_geotiff or (None, None)
+        if stored_geotiff is None and file_ext in ('.tif', '.tiff') and is_geotiff_processing_enabled(settings):
             try:
                 geotiff_details = read_geotiff(temp_file_path)
             except PublicValueError as e:
                 raise ValueError(f"{original_filename} can't be used: {e}") from e
 
-        file_size = os.path.getsize(temp_file_path)
-        size_refusal = upload_size_refusal(
+        file_size = stored_size if stored_geotiff else os.path.getsize(temp_file_path)
+        # The upload session checked a stored file against the larger limit for files sent in blocks.
+        size_refusal = None if stored_geotiff else upload_size_refusal(
             original_filename, file_size, settings, georeferenced=geotiff_details is not None,
         )
         if size_refusal:
@@ -13288,7 +13445,7 @@ def _process_document_upload_background_impl(
             )
         elif geotiff_details is not None:
             total_chunks_saved, total_embedding_tokens, embedding_model_name = process_geotiff(
-                **{k: v for k, v in args.items() if k != "file_ext"}, details=geotiff_details,
+                **{k: v for k, v in args.items() if k != "file_ext"}, details=geotiff_details, stored_size_bytes=stored_size,
             )
         elif file_ext in di_supported_extensions or file_ext == '.doc':
             result = process_di_document(

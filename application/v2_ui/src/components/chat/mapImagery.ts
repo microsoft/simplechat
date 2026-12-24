@@ -3,7 +3,7 @@
 //
 // Tiles are fetched rather than set as an image address, because an image that fails doesn't say why, and
 // why matters: an expired token means the map should be read again, and anything else is shown beside the
-// layer in the drawer. A layer that fails never stops the rest of the map from drawing.
+// layer in the Layers tab. A layer that fails never stops the rest of the map from drawing.
 //
 // Data layers lie in the same order as the imagery and are drawn by mapDataLayers.ts.
 //

@@ -1,6 +1,6 @@
 // test_v2_map_layers_logic.mjs
-// Version: 1.0.407
-// Implemented in: 1.0.407
+// Version: 1.0.464
+// Implemented in: 1.0.464
 // Executes the real V2 layer helpers: the browser's reader accepts and refuses exactly what the server's does
 // (the shared case file), a map can't name an address for its tiles, dates and legends read as they should, a
 // reader's choices are kept per person and map and follow the map where they match it, and the imagery drawing
@@ -44,7 +44,8 @@ const tests = {
         const [layer] = layers.readMapLayers([stored({ url_template: 'https://example.com/{z}' })]);
         const template = layers.mapLayerTileTemplate(layer.tileToken);
         assert.ok(template.startsWith('/api/map-layers/tile?token='));
-        assert.ok(!JSON.stringify(layer).includes('example.com'));
+        // An address in the map leaves no trace on the layer that is drawn.
+        assert.deepEqual(layer, layers.readMapLayers([stored({})])[0]);
         assert.equal(layers.mapLayerTileToken(`https://api.test${template}`), TOKEN);
     },
     'dates are one day, a range, or none'() {

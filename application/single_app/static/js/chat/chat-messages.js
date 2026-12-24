@@ -54,7 +54,7 @@ import { renderSceneResults } from './chat-scene-results.js';
 import { enableTaskListCheckboxes } from './chat-task-lists.js';
 import { getCitedHybridCitations, getCitedWebCitations } from './chat-citation-tracking.js';
 import { parseMath, restoreMathSource } from './chat-math-segments.js';
-import { createWorkspaceSaveControl } from './chat-workspace-save.js';
+import { attachBlockSaveControls, createWorkspaceSaveControl } from './chat-workspace-save.js';
 import { getMathAwareSelection, hydrateMath, injectMathPlaceholders } from './chat-math.js';
 
 // Conditionally import TTS if enabled
@@ -6068,6 +6068,7 @@ export function appendMessage(
     } else {
       hydrateInlineCharts(messageDiv);
       hydrateInlineDiagrams(messageDiv);
+      attachBlockSaveControls(messageDiv);
       hydrateInlineImageProposals(messageDiv);
       void hydrateMath(messageDiv);
     }
@@ -9416,6 +9417,7 @@ function applyMaskedState(messageDiv, metadata = {}) {
 
   hydrateInlineCharts(messageDiv);
   hydrateInlineDiagrams(messageDiv);
+  attachBlockSaveControls(messageDiv);
   hydrateInlineImageProposals(messageDiv);
   void hydrateMath(messageDiv);
   // Restoring the content brings back the rendered checkboxes, read-only; make them clickable.

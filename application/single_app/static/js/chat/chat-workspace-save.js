@@ -1,5 +1,5 @@
 // chat-workspace-save.js
-// The Save to workspace control on a file a conversation made.
+// The Save to workspace control on a file, chart or diagram a conversation made.
 //
 // The control saves to the workspace the conversation belongs to, without a dialog; another workspace
 // is chosen from the menu beside it. How far a file got comes from the server, which records each save
@@ -10,6 +10,8 @@ const SAVE_URL = '/api/chat_artifacts/promote';
 // An automatic save runs after the file is ready, so it can land a little later than the card.
 const AUTOMATIC_SAVE_CHECKS_MS = [3000, 8000, 20000, 60000];
 const FILES_PER_REQUEST = 100;
+const BLOCKS_URL = '/api/saved-blocks';
+const BLOCKS_PER_REQUEST = 50;
 
 const REASONS = {
     download_approval_pending: 'This file can be saved once it is approved for download.',
@@ -69,6 +71,22 @@ async function readSaves(conversationId, controls) {
     }
 }
 
+async function readBlockSaves(conversationId, controls) {
+    for (let start = 0; start < controls.length; start += BLOCKS_PER_REQUEST) {
+        const batch = controls.slice(start, start + BLOCKS_PER_REQUEST);
+        try {
+            const answer = await postJson(`${BLOCKS_URL}/state`, {
+                conversation_id: conversationId,
+                shared: batch[0].isShared,
+                blocks: batch.map(control => control.block),
+            });
+            batch.forEach(control => control.receive(answer));
+        } catch (error) {
+            console.warn('The saved state of charts and diagrams could not be read.', error);
+        }
+    }
+}
+
 function requestState(control) {
     const conversationControls = waitingControls.get(control.conversationId) || [];
     conversationControls.push(control);
@@ -81,7 +99,16 @@ function requestState(control) {
         const batch = waitingControls;
         waitingControls = new Map();
         isScheduled = false;
-        batch.forEach((controls, conversationId) => readSaves(conversationId, controls));
+        batch.forEach((controls, conversationId) => {
+            const files = controls.filter(item => !item.block);
+            const blocks = controls.filter(item => item.block);
+            if (files.length) {
+                readSaves(conversationId, files);
+            }
+            if (blocks.length) {
+                readBlockSaves(conversationId, blocks);
+            }
+        });
     }, 0);
 }
 
@@ -136,8 +163,12 @@ class WorkspaceSaveControl {
         this.element.className = 'generated-artifact-save-control d-none';
     }
 
+    findSave(answer) {
+        return answer?.files?.[this.messageId];
+    }
+
     receive(answer) {
-        const save = answer?.files?.[this.messageId];
+        const save = this.findSave(answer);
         if (!save) {
             return;
         }
@@ -244,6 +275,10 @@ class WorkspaceSaveControl {
         return wrapper;
     }
 
+    savedUrl() {
+        return WORKSPACE_PAGES[this.save.workspace_scope] || WORKSPACE_PAGES.personal;
+    }
+
     offer() {
         const isHidden = this.answer.mode === 'never';
         return [
@@ -258,7 +293,7 @@ class WorkspaceSaveControl {
         if (state === 'saved') {
             const saved = this.status('', 'text-success');
             const link = document.createElement('a');
-            link.href = WORKSPACE_PAGES[this.save.workspace_scope] || WORKSPACE_PAGES.personal;
+            link.href = this.savedUrl();
             link.className = 'link-success';
             link.textContent = 'Saved to workspace';
             saved.appendChild(link);
@@ -310,6 +345,93 @@ class WorkspaceSaveControl {
         this.element.classList.toggle('d-inline-flex', parts.length > 0);
         this.element.classList.add('flex-wrap', 'align-items-center', 'gap-2');
     }
+}
+
+/**
+ * The same control for a chart or diagram inside a reply.
+ *
+ * It saves only to the conversation's own workspace. A saved one is changed in the modern interface,
+ * so its link opens it there.
+ */
+class BlockSaveControl extends WorkspaceSaveControl {
+    constructor(messageId, block, name) {
+        super({ artifact_message_id: messageId }, name);
+        this.isShared = window.chatCollaboration?.isCollaborationConversation?.(this.conversationId) === true;
+        this.block = { message_id: this.messageId, ...block };
+        this.element.className = 'sc-block-save-control d-none';
+    }
+
+    findSave(answer) {
+        return (answer?.blocks || []).find(save => save.message_id === this.messageId
+            && save.block_kind === this.block.block_kind && save.block_index === this.block.block_index);
+    }
+
+    send(url, extra = {}) {
+        return this.run(async () => {
+            this.save = await postJson(url, {
+                conversation_id: this.conversationId,
+                shared: this.isShared,
+                ...this.block,
+                ...extra,
+            });
+        });
+    }
+
+    saveTo(destination) {
+        // Without a place named, the server uses the conversation's workspace. Naming the person's
+        // own is only needed after a group didn't approve it.
+        return this.send(BLOCKS_URL, this.save.state === 'rejected' ? { workspace_scope: destination.workspace_scope } : {});
+    }
+
+    cancel() {
+        return this.send(`${BLOCKS_URL}/cancel`);
+    }
+
+    menu(includesOwn) {
+        return includesOwn ? this.button('Save to workspace', () => this.saveTo(this.answer.destination)) : null;
+    }
+
+    offer() {
+        // "Never" keeps the control out of the way in the modern interface's menu. Classic has no menu
+        // on a chart, so there it offers nothing.
+        return this.answer.mode === 'never' ? [] : super.offer();
+    }
+
+    savedUrl() {
+        if (!this.save.document_id) {
+            return super.savedUrl();
+        }
+        const query = new URLSearchParams({ document_id: this.save.document_id });
+        return this.save.workspace_scope === 'group'
+            ? `/v2/groups/${encodeURIComponent(this.save.group_id)}/documents?${query}`
+            : `/v2/workspace/documents?${query}`;
+    }
+}
+
+/** Put the control under every chart and diagram of one stored reply. */
+export function attachBlockSaveControls(messageElement) {
+    const messageId = text(messageElement?.dataset?.messageId);
+    if (!messageId) {
+        return;
+    }
+    messageElement.querySelectorAll('[data-block-kind][data-source-hash]').forEach(figure => {
+        const kind = figure.dataset.blockKind;
+        const name = kind === 'mermaid' ? 'diagram' : 'chart';
+        const control = new BlockSaveControl(messageId, {
+            block_kind: kind,
+            block_index: Number(figure.dataset.blockIndex),
+            source_hash: figure.dataset.sourceHash,
+        }, `${name} ${Number(figure.dataset.blockIndex) + 1}`);
+        if (!control.conversationId) {
+            return;
+        }
+        const previous = figure.nextElementSibling;
+        if (previous?.classList.contains('sc-block-save-control')) {
+            previous.remove();
+        }
+        figure.after(control.element);
+        requestState(control);
+    });
 }
 
 /** The control for one generated file, or null for a file that has no message of its own yet. */

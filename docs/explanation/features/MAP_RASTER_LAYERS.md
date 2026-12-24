@@ -1,7 +1,7 @@
 # Map raster layers
 
-Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles),
-**1.0.385** (agent functions) and **1.0.407** (the layers drawer in V2).
+Implemented in version: **1.0.368** (the layer contract and the shared map server's part), **1.0.417** (tiles),
+**1.0.460** (agent functions) and **1.0.464** (layers on maps and the Layers tab in V2).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -19,12 +19,12 @@ basemap and its features. The feature is built in steps:
 | Part | State |
 |---|---|
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
-| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
-| Agent functions that add, change and remove layers | Built in 1.0.385 |
-| The layers drawer, and layers on maps, in V2 | Built in 1.0.407 |
-| Layers in the classic interface | Not built yet |
+| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.417 |
+| Agent functions that add, change and remove layers | Built in 1.0.460 |
+| Layers on maps, and the Layers tab, in V2 | Built in 1.0.464 |
 
-**The classic interface doesn't draw layers yet.** With the setting on, people who use it see the map without its imagery.
+**Layers are drawn in the V2 interface only.** The classic interface isn't supported: people who use it see the map
+without its imagery.
 
 ## How a layer is described
 
@@ -130,37 +130,39 @@ A map in a reply is stored with its layers and their tokens. When someone reads 
 layer a new token for that person from the stored one, even if it has expired. The stored token proves that SimpleChat put
 the layer there. Map data typed into the text of a message never gets a new token.
 
-## The layers drawer
+## The Layers tab
 
-In V2, a shared map and a map in an answer both have a **Layers** button in the header. Its badge counts the map's
-layers. The drawer it opens is the same in both places.
+In V2, a shared map's side column has a **Layers** tab. A map in an answer has no side column, so a **Layers** button in
+its header opens the same controls under the map. Both show how many layers the map has, and neither covers the
+map.
 
-![The layers drawer beside a shared map, with three imagery layers, a phase and two legends](../../images/map-layers/layers-drawer.png)
+![The Layers tab beside a shared map, with three imagery layers, a phase and two legends](../../images/map-layers/layers-tab.png)
 
 | Section | What it does |
 |---|---|
 | Background | Road, Satellite or None: the basemaps the map server offers, and the map's own. |
-| Data layers | From 1.0.428, uploaded map files drawn on the map. See [Map data layers](MAP_DATA_LAYERS.md). |
+| Data layers | From 1.0.465, uploaded map files drawn on the map. See [Map data layers](MAP_DATA_LAYERS.md). |
 | Imagery | The layers, top one first, each with its date or range. Show or hide one, set its opacity, or zoom to it. |
-| Phases | A shared map's phases, to show or hide. Before 1.0.407 these were in the **Map** tab. |
+| Phases | A shared map's phases, to show or hide. Before 1.0.464 these were in the **Map** tab. |
 | Legend | The color ramp or classes of each layer that's shown, then the feature categories. Layers with the same legend share one entry. |
 
-![A map in an answer with its layers drawer open](../../images/map-layers/inline-map-layers.png)
+![A map in an answer with its layers open under it](../../images/map-layers/inline-map-layers.png)
 
-- **Only the reader sees a change.** Nothing in the drawer writes to the map or makes a version. To change the map for
+- **Only the reader sees a change.** Nothing here writes to the map or makes a version. To change the map for
   everyone, ask an agent.
 - **What is remembered.** On a shared map, the background, hidden layers and opacity stay in that browser, for that person
   and map, for the last 50 maps. Only what differs from the map is kept, so the rest follows the map when it changes.
   Hidden phases last until the map is closed, and choices on a map in an answer until the page is left. **Reset to map
   defaults** clears them all.
-- **When a layer can't be drawn**, the drawer says why beside it, with **Try again**. The rest of the map keeps drawing.
+- **When a layer can't be drawn**, the reason is shown under it in the list, with **Try again**. The rest of the map keeps drawing.
 - **When a token ends**, the map is read again once and the layer carries on with its new token. If a new token doesn't
-  work either, the drawer says to reload the page.
-- **Where it sits.** Beside the map in full screen, over its right side everywhere else. Escape closes it and returns to
-  the button.
+  work either, the layer says to reload the page.
+- **Where it sits.** On a shared map, in the side column: beside the map in full screen and in a wide window, and under it
+  in the docked panel and on a phone. The timeline is in the **Map** tab, so the two aren't on screen together. Under a
+  map in an answer, Escape closes the layers and returns to the button.
 - The imagery's attribution is shown on the map while the layer is.
 
-![A layer whose tiles failed, with the reason and Try again](../../images/map-layers/layers-drawer-problem.png)
+![A layer whose tiles failed, with the reason and Try again](../../images/map-layers/layers-problem.png)
 
 ## Layers and map versions
 
@@ -270,7 +272,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 | `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py`, `planetary_computer_plugin.py` | The agent functions. |
 | `application/single_app/functions_planetary_computer.py` | Reads one scene's tile from either catalog. |
 | `application/v2_ui/src/lib/mapLayers.ts`, `mapLayerPreferences.ts` | The browser's reader of a layer, its dates and legends, and a reader's saved choices. |
-| `application/v2_ui/src/components/chat/mapImagery.ts`, `useMapLayers.ts`, `MapLayersDrawer.tsx` | Drawing the tiles, the choices in use, and the drawer. Used by `SharedMapPanel.tsx` and `InlineMapCard.tsx`. |
+| `application/v2_ui/src/components/chat/mapImagery.ts`, `useMapLayers.ts`, `MapLayersPanel.tsx` | Drawing the tiles, the choices in use, and the controls. Used by `SharedMapPanel.tsx` and `InlineMapCard.tsx`. |
 | `application/single_app/functions_shared_maps.py` | The client's layer calls. It checks a layer before it sends it. |
 
 ## Testing and validation
@@ -287,12 +289,12 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 
 - `functional_tests/test_v2_map_layers_logic.mjs`: the browser's reader on every case in the shared list, dates, legends,
   saved choices, and what happens when a token ends.
-- `ui_tests/test_v2_shared_map_layers_drawer.py` and `ui_tests/test_v2_inline_map_layers.py`: the drawer in Chromium on both
-  kinds of map, with synthetic tiles.
+- `ui_tests/test_v2_shared_map_layers.py` and `ui_tests/test_v2_inline_map_layers.py`: the controls in Chromium on both
+  kinds of map, with synthetic tiles, and that they never cover the map.
 
 ## Known limitations
 
-- The drawer was tested with synthetic tiles. It hasn't been run against a live catalog or a deployed SimpleChat yet.
+- The layers were tested with synthetic tiles. It hasn't been run against a live catalog or a deployed SimpleChat yet.
 - A map in an answer whose result isn't stored separately can't get a new token by itself. After 30 minutes its imagery
   needs the page reloaded.
 

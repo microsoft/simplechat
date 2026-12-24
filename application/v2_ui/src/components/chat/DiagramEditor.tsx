@@ -13,6 +13,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { History, PenLine, RotateCcw, Sparkles, Wand2, X } from 'lucide-react';
 import { GlassPanel } from '../ui/primitives';
+import { SavedBlockNotice, type SavedBlockEditing } from './SavedBlockNotice';
+import { describePlace, savedBlockReadOnlyReason } from '../../lib/savedBlocks';
 import { AssistThread, type AssistThreadTurn } from './AssistThread';
 import { useAssistThread, type AssistSend } from '../../lib/assistThread';
 import { describeSourceProblem, MAX_INSTRUCTION_LENGTH } from '../../lib/blockRevisions';
@@ -102,6 +104,8 @@ export interface DiagramEditorProps {
     /** The Ask tab's thread, or null while the diagram cannot be edited. */
     threadKey: string | null;
     conversationId: string | null;
+    /** Set apart from the rest because only a block saved to a workspace uses it. */
+    savedItem: SavedBlockEditing;
     /** Renders a diagram. Passed in so the only markup sink stays in MermaidDiagram.tsx. */
     renderPreview: (source: string) => React.ReactNode;
     onClose: () => void;
@@ -113,7 +117,7 @@ export function DiagramEditor({
     revisions,
     currentIndex,
     chat,
-    canPersist,
+    canPersist: replyFinished,
     busy,
     error,
     onClearError,
@@ -122,14 +126,22 @@ export function DiagramEditor({
     onAsk,
     threadKey,
     conversationId,
+    savedItem,
     renderPreview,
     onClose,
 }: DiagramEditorProps) {
     const [tab, setTab] = useState<EditorTab>('source');
     const [draft, setDraft] = useState(currentSource);
+    const [reviewing, setReviewing] = useState(false);
+    const canPersist = replyFinished && !savedBlockReadOnlyReason(savedItem.saved, savedItem.noun);
+    const historyLoading = savedItem.saved?.live === true && !savedItem.saved.complete;
     const closeRef = useRef<HTMLButtonElement>(null);
+
+    // A list of messages carries only the current version of a saved item.
+    const { loadHistory } = savedItem;
+    useEffect(() => loadHistory(), [loadHistory]);
     const thread = useAssistThread({
-        key: threadKey,
+        key: canPersist ? threadKey : null,
         conversationId,
         mode: 'stored',
         maxLength: MAX_INSTRUCTION_LENGTH,
@@ -179,7 +191,7 @@ export function DiagramEditor({
 
     // The preview follows the draft, so a change is visible before it is saved. An invalid draft
     // keeps showing the last good source rather than flashing an error on every keystroke.
-    const previewSource = problem ? currentSource : draft;
+    const previewSource = (reviewing && savedItem.conflict?.source) || (problem ? currentSource : draft);
 
     const applyLayout = async (next: string, note: string) => {
         setDraft(next);
@@ -217,7 +229,10 @@ export function DiagramEditor({
                     </button>
                 </div>
 
-                {!canPersist && (
+                <SavedBlockNotice editing={savedItem} draft={draft} hasDraft={dirty && !problem} busy={busy}
+                    reviewing={reviewing} onReview={setReviewing} />
+
+                {!replyFinished && (
                     <p className="shrink-0 border-b border-edge bg-surface-sunken px-5 py-2 text-xs text-text-3">
                         This diagram cannot be edited until the reply has finished.
                     </p>
@@ -390,7 +405,9 @@ export function DiagramEditor({
                                             This diagram has not been edited yet.
                                         </li>
                                     )}
-                                    {revisions
+                                    {historyLoading ? (
+                                        <li role="status" className="text-xs text-text-3">Loading earlier versions…</li>
+                                    ) : revisions
                                         .map((revision, index) => ({ revision, index }))
                                         .reverse()
                                         .map(({ revision, index }) => (
@@ -429,7 +446,7 @@ export function DiagramEditor({
                                                     </p>
                                                 )}
                                                 <p className="mt-1 text-[11px] text-text-3">
-                                                    {[revision.author_name, formatTimestamp(revision.timestamp)]
+                                                    {[revision.author_name, describePlace(revision.made_in), formatTimestamp(revision.timestamp)]
                                                         .filter(Boolean)
                                                         .join(' · ')}
                                                 </p>

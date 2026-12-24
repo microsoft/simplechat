@@ -35,6 +35,7 @@ from functions_speech_connections import reresolve_speech_selections
 from functions_settings import *
 from model_endpoint_ca_bundles import CABundleError
 from functions_appinsights import log_event
+from functions_artifact_revision_limit import clamp_artifact_revision_limit
 from functions_model_endpoint_providers import get_model_endpoint_provider_ui_options
 from functions_ai_connections import (
     AIConnectionError,
@@ -2690,7 +2691,6 @@ def register_route_frontend_admin_settings(bp):
                 'enable_planetary_computer_action': form_data.get('enable_planetary_computer_action') == 'on',
                 'planetary_computer_max_scenes_per_search': planetary_computer_max_scenes,
                 'enable_map_raster_layers': form_data.get('enable_map_raster_layers') == 'on',
-                'enable_map_data_layers': form_data.get('enable_map_data_layers') == 'on',
                 **{
                     key: normalize_tile_limit(key, form_data.get(key))
                     for key in TILE_LIMIT_DEFAULTS
@@ -2804,6 +2804,9 @@ def register_route_frontend_admin_settings(bp):
 
                 # Workspaces
                 'enable_user_workspace': form_data.get('enable_user_workspace') == 'on',
+                'artifact_revision_limit': clamp_artifact_revision_limit(
+                    form_data.get('artifact_revision_limit'), settings,
+                ),
                 'enable_group_workspaces': form_data.get('enable_group_workspaces') == 'on',
                 # disable_group_creation is inverted: when checked (on), enable_group_creation = False
                 'enable_group_creation': form_data.get('disable_group_creation') != 'on',

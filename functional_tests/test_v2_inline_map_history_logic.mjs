@@ -1,6 +1,6 @@
 // test_v2_inline_map_history_logic.mjs
-// Version: 1.0.390
-// Implemented in: 1.0.390
+// Version: 1.0.439
+// Implemented in: 1.0.439
 // Executes the real V2 helpers behind the editor of a map in an answer: how its versions are read and listed, where
 // its requests go, and that a map which is stored can be edited while one that isn't yet can't.
 

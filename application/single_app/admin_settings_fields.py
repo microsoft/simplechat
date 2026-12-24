@@ -150,6 +150,12 @@ from admin_settings_secret_utils import (
     resolve_admin_settings_secret_value,
 )
 from functions_ai_connections import supports_model_capability
+from functions_artifact_revision_limit import (
+    ARTIFACT_REVISION_LIMIT_DEFAULT,
+    ARTIFACT_REVISION_LIMIT_MAX,
+    ARTIFACT_REVISION_LIMIT_MIN,
+    validate_artifact_revision_limit,
+)
 from functions_color_schemes import ColorSchemeError, normalize_color_scheme
 from functions_ai_notice import (
     AI_NOTICE_MAX_MESSAGE_LENGTH,
@@ -237,6 +243,7 @@ from functions_workflow_limits import (
     validate_workflow_max_repeat_iterations,
     validate_workflow_min_schedule_interval_seconds,
 )
+from public_errors import PublicValueError
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 from support_menu_config import (
     get_support_latest_feature_catalog,
@@ -1351,6 +1358,20 @@ ADMIN_SETTINGS_FIELDS = {
                 "storage, knowledge bases and personal AI interactions."
             ),
             "default": True,
+        },
+        {
+            "key": "artifact_revision_limit",
+            "type": "number",
+            "label": "Versions Kept Per Saved Item",
+            "help": (
+                "How many versions a chart or diagram saved to a workspace keeps, from 20 to 50. "
+                "The first and the current version are always kept. A lower number applies to each "
+                "item the next time it is changed. Shared maps are not affected. 30 by default."
+            ),
+            "default": ARTIFACT_REVISION_LIMIT_DEFAULT,
+            "min": ARTIFACT_REVISION_LIMIT_MIN,
+            "max": ARTIFACT_REVISION_LIMIT_MAX,
+            "step": 1,
         },
     ],
     "model-catalog-section": [
@@ -4543,6 +4564,86 @@ ADMIN_SETTINGS_FIELDS = {
             "max": 5000,
             "suffix": " MB",
             "depends_on": {"key": "enable_geotiff_processing", "equals": True},
+        },
+        {
+            "key": "enable_large_geospatial_uploads",
+            "type": "switch",
+            "label": "Allow GeoTIFF Uploads Over 5 GB",
+            "help": (
+                "Lets people send a GeoTIFF to a workspace in small blocks that can be resumed. The "
+                "file goes through SimpleChat into blob storage and is not written to temporary "
+                "disk. Needs Enhanced Citations, which provides the storage."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_geotiff_processing", "equals": True},
+                {"key": "enable_enhanced_citations", "equals": True},
+            ],
+        },
+        {
+            "key": "max_geospatial_file_size_mb",
+            "type": "number",
+            "label": "Largest GeoTIFF Sent in Blocks (MB)",
+            "help": (
+                "Applies only to GeoTIFF files sent in blocks. 51200 is 50 GB."
+            ),
+            "default": 51200,
+            "min": 1,
+            "max": 204800,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_block_size_mb",
+            "type": "number",
+            "label": "Block Size (MB)",
+            "help": (
+                "Each block is one request, held in memory while it is checked. Smaller blocks suit slow connections."
+            ),
+            "default": 8,
+            "min": 4,
+            "max": 32,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_session_idle_hours",
+            "type": "number",
+            "label": "Remove Unfinished Uploads After (Hours)",
+            "help": (
+                "An upload with no activity for this long is removed with its blocks. None is kept past 7 days."
+            ),
+            "default": 24,
+            "min": 1,
+            "max": 168,
+            "suffix": " hours",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_sessions_per_user",
+            "type": "number",
+            "label": "Unfinished Uploads per Person",
+            "help": (
+                "How many large files one person can be sending at a time."
+            ),
+            "default": 2,
+            "min": 1,
+            "max": 20,
+            "suffix": "",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_pending_gb_per_user",
+            "type": "number",
+            "label": "Unfinished Data per Person (GB)",
+            "help": (
+                "The total size of the files one person can be sending at a time."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 1000,
+            "suffix": " GB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
         },
         {
             "key": "upload_limit_audio_mb",
@@ -11162,6 +11263,12 @@ def _normalize_field_value(key, value, field):
             return validate_workflow_min_schedule_interval_seconds(value), None, None
         except WorkflowLoopLimitError as error:
             return None, error.public_message, None
+
+    if key == "artifact_revision_limit":
+        try:
+            return validate_artifact_revision_limit(value), None, None
+        except PublicValueError as error:
+            return None, str(error), None
 
     if key == "chat_orchestration_max_workflows_per_user":
         try:
