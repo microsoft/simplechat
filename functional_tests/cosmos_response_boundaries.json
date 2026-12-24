@@ -14386,7 +14386,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_acquire_backup_source_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14410,7 +14410,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_acquire_migration_destination_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14429,7 +14429,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_can_skip_unused_screening_container: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed for 1.0.164: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14450,7 +14450,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_count_documents_for_scope: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14471,7 +14471,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_count_migration_scope_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14498,7 +14498,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_delete_backup_latest_item_states: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14523,7 +14523,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_delete_data_management_job_items: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14542,7 +14542,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_delete_data_management_job_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14561,7 +14561,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_delete_target_cosmos_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14570,7 +14570,7 @@
     },
     "application/single_app/functions_data_management.py::_execute_restore_cosmos_resources": {
       "boundary": {
-        "sha256": "b1407097e1f05f3c2575436e22fa95c5cedcde6062d6b56620b2ed0ff2d9aa81",
+        "sha256": "a9a7eca2dbe982a507ba881d0105c72b77d2b7c7e99537b90791f3376fd58960",
         "points": [
           {
             "method": "create_item",
@@ -14595,7 +14595,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_execute_restore_cosmos_resources: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: a check that no group is being archived runs before each write; the writes and their unused responses are the same.",
@@ -14616,7 +14616,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_get_backup_retention_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14637,7 +14637,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_get_completed_migration_baseline_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14658,7 +14658,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_get_latest_successful_full_backup_id: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14679,7 +14679,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_get_target_cosmos_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14690,7 +14690,7 @@
     },
     "application/single_app/functions_data_management.py::_groups_being_archived_guard.check": {
       "boundary": {
-        "sha256": "b0d88d3e9697ca5785d1c45f4c70221644044ccb906df86624db6c040615c02a",
+        "sha256": "0639afe2bb27b56897eafc26390ea773f8bfa872df545e336938713c44b2423b",
         "points": [],
         "queries": [
           {
@@ -14700,7 +14700,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "Plain projected rows of the destination's groups, read by id and name. A destination without groups has none to protect; any other SDK error stops the transfer.",
@@ -14722,7 +14722,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_backup_cosmos_source_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14743,7 +14743,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_backup_manifest_entries: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14764,7 +14764,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_cosmos_container_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14785,7 +14785,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_mirror_deletion_candidates: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14817,7 +14817,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_selected_cosmos_records: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14838,7 +14838,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_selected_screening_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14870,7 +14870,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_iter_target_cosmos_records: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14891,7 +14891,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_log_data_management_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14910,7 +14910,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_preflight_target_cosmos_migration_access: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14931,7 +14931,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_query_data_management_history_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed 1.0.106: only code-quality cleanups changed in this owner (unused names removed, empty handlers commented, explicit returns, files closed through context managers). Its Cosmos calls, queries and the way their responses are consumed are unchanged. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14952,7 +14952,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_query_migration_catalog_count: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14973,7 +14973,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_query_migration_catalog_page: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -14994,7 +14994,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_read_backup_latest_item_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15015,7 +15015,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_read_data_management_migration_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15036,7 +15036,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_read_data_management_restore_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15057,7 +15057,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_read_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15078,7 +15078,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_record_backup_latest_item_state: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15099,7 +15099,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_record_backup_retention_cleanup_run: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15120,7 +15120,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_release_backup_source_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15139,7 +15139,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_release_migration_destination_lock: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15158,7 +15158,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_renew_backup_source_lock: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15179,7 +15179,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_renew_migration_destination_lock: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15200,7 +15200,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_replace_job: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15226,7 +15226,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "The replaced or upserted CosmosDict is returned as the job and read by field; its ETag conditions the next write. A failed ETag condition on an archive job now raises the archive's own lease-lost error. Runtime evidence uses CosmosDict responses and enforced ETags. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15248,7 +15248,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_source_blob_reference_exists_in_plan: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-reviewed for 1.0.164: the change adds only a call-time check of the Content Screening gate (screening_active) around screening-only branches; while screening is withheld those branches are skipped. The Cosmos calls, their arguments and the way responses are consumed are unchanged. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15269,7 +15269,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_source_cosmos_document_exists: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15288,7 +15288,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_source_cosmos_identity_exists: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15307,7 +15307,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_sync_backup_latest_item_state_from_manifest: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15328,7 +15328,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_target_cosmos_container_has_records: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15349,7 +15349,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_validate_mirror_deletion_candidate: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15380,7 +15380,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_verify_target_cosmos_container_access: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15399,7 +15399,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_write_backup_manifest_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15425,7 +15425,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "_write_cosmos_migration_record: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15444,7 +15444,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_write_migration_manifest_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15465,7 +15465,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "_write_mirror_deletion_candidate_batch: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15486,7 +15486,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "check_due_data_management_jobs_once: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: it also settles archives whose job has ended, through functions reviewed on their own; its own Cosmos calls are the same.",
@@ -15507,7 +15507,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "consume_data_management_migration_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15526,7 +15526,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "consume_data_management_restore_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15545,7 +15545,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_job_item: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15566,7 +15566,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_migration_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15587,7 +15587,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "create_data_management_restore_review_authorization: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15608,7 +15608,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "execute_backup_job: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15627,7 +15627,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "generate_data_management_encryption_key: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15648,7 +15648,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_cosmos_editor_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15669,7 +15669,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_job_items: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15695,7 +15695,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "get_data_management_settings: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15716,7 +15716,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "Query rows are plain dicts, filtered by status, operation and heartbeat. Workspace archive jobs are now recoverable too. A stale running archive is found and resubmitted at runtime. Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15737,7 +15737,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "iter_data_management_migration_manifest_entries: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15758,7 +15758,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "log_data_management_cosmos_editor_activity: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15777,7 +15777,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "query_data_management_cosmos_editor_documents: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15798,7 +15798,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "The created CosmosDict is returned as the job and read by field. An archive job also carries its plan, a plain dict from the caller with the address of the storage account it started in.",
@@ -15826,7 +15826,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "release_data_management_migration_review_reservation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15852,7 +15852,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "release_data_management_restore_review_reservation: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15873,7 +15873,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "reserve_data_management_migration_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15892,7 +15892,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "response-unused",
       "contract": "reserve_data_management_restore_review_authorization: point response values are discarded; query rows, if present, are separate plain SDK JSON. Existing write errors remain visible. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15911,7 +15911,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "resolve_data_management_migration_manifest_item: query rows/pages are plain JSON, not Cosmos point wrappers. Nested domain shape checks therefore need no point-response repair. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15937,7 +15937,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "save_data_management_cosmos_editor_document: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -15958,7 +15958,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "5be7ba12dee6a1e5150e9b1dfae7e6bb9db7d5fd9307fd75eb71701d41c7ba83"
+        "module_sha256": "5f33e4e281d37adad81bada981db08e90ec5c4d0257710f4fa72f14c1b766230"
       },
       "classification": "sdk-compatible",
       "contract": "update_data_management_settings: point documents use Mapping field reads/JSON encoding/metadata projections; batch status/body lists are separate, never top-level-normalized as documents. Strict domain sinks remain with their storage owners. Re-review at 1.0.375: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained conversation_access_grants). Re-review at 1.0.392: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (it gained the workspace archive job). Re-review at 1.0.425: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (the editable container list gained case_conversation_records). Re-review at 1.0.440: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (workspace agreements). Re-review at 1.0.441: this owner's body and its Cosmos calls are unchanged; only other code in the module changed (transfers refuse a group that is being archived, and an archive keeps its storage account).",
@@ -30601,7 +30601,7 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "96c82c28947e2c6261fae055a4ead03c4c4b2b605a9b4d43166f8a469b43bc37"
+        "module_sha256": "0aa1216da48a8c877cda9477f201391a1306b11836d8b133cc12aad2c6cf9847"
       },
       "classification": "sdk-compatible",
       "contract": "The point read's CosmosDict is read by field to decide what may run, and is never returned to a person. Not found is None; any other error reaches the caller, which then changes nothing.",
@@ -30613,7 +30613,7 @@
     },
     "application/single_app/functions_workspace_archive_approval.py::settle_open_archives": {
       "boundary": {
-        "sha256": "fa2eb6755d31995bbcc7fe9e717cbf1189289b8e381e493001b9c89ed30a9dba",
+        "sha256": "a101cee63031a0bc2b9e729ac8df50bba74014c9ee421d04237ad2ae9c037204",
         "points": [],
         "queries": [
           {
@@ -30623,7 +30623,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "96c82c28947e2c6261fae055a4ead03c4c4b2b605a9b4d43166f8a469b43bc37"
+        "module_sha256": "0aa1216da48a8c877cda9477f201391a1306b11836d8b133cc12aad2c6cf9847"
       },
       "classification": "sdk-compatible",
       "contract": "Plain group rows, each settled on its own. One that fails is logged and tried again next time.",
@@ -30635,7 +30635,7 @@
     },
     "application/single_app/functions_workspace_archive_approval.py::workspace_archive_setting_errors": {
       "boundary": {
-        "sha256": "e9408d287c2779d63d6c17e61a7ef222e8ead3f8451577c13ac7f1f38c72698d",
+        "sha256": "9b9b3f9f03ed2537029dbd2912dfff59f882af4e0b40f288640ef1e358814d1c",
         "points": [],
         "queries": [
           {
@@ -30645,7 +30645,7 @@
           }
         ],
         "batches": [],
-        "module_sha256": "96c82c28947e2c6261fae055a4ead03c4c4b2b605a9b4d43166f8a469b43bc37"
+        "module_sha256": "0aa1216da48a8c877cda9477f201391a1306b11836d8b133cc12aad2c6cf9847"
       },
       "classification": "sdk-compatible",
       "contract": "Only whether the query has a plain id value is used. A failure refuses the settings change.",
@@ -37968,54 +37968,54 @@
     "application/single_app/functions_conversation_metadata.py::get_user_info_by_id": "64e9490cf9c8aa64fb9e7ab0e7b6ccd5ef75f438edcc383bb85bfbff964f3d2f",
     "application/single_app/functions_conversation_unread.py::mark_conversation_unread_guarded": "54460724dbc0d56d2b77baf55db436d2443cdec8b7e4a19268ed7000f244ce06",
     "application/single_app/functions_cosmos_stale_cleanup.py::_query_stale_cache_cleanup_candidates": "527c1da102010649ea00d3cb93fd2e337144e3e3c4a7b091707180ff27087b87",
-    "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": "ef7d042d08638d406f529ac9da96a0db5c3be2f2ba1be5618fae1bda22bad0f8",
-    "application/single_app/functions_data_management.py::_count_documents_for_scope": "e76eddb851826d79295fd52fd1e2b547706930b6415b8f70cc0f3cd9f4fb8767",
-    "application/single_app/functions_data_management.py::_count_migration_scope_documents": "d8a355762dc1d747bafbf94ed96bc22f70ecc772200ca50dd21dca67825f6f6c",
-    "application/single_app/functions_data_management.py::_get_backup_retention_candidates": "cbe15e848704d42ed02342071274eee411d254120a97b453fa472ba9cf509e3d",
-    "application/single_app/functions_data_management.py::_get_completed_migration_baseline_candidates": "53061cf8c19d15a5381a0504a15a0e83154daec1b962e55cde5e20d9e9cbee7d",
-    "application/single_app/functions_data_management.py::_get_latest_successful_full_backup_id": "aeab4a0dd8ff73cec138741db1663880b3075b162f5c5e98ed0b9644aedc7481",
-    "application/single_app/functions_data_management.py::_get_target_cosmos_document": "637267110946c5bb106a42f5dc6ae0142e38fd3c08f3140b31240804d1d89281",
-    "application/single_app/functions_data_management.py::_iter_backup_cosmos_source_items": "06fc880ab35f4fbd6d9235ccd81d6fe9f5da5fc773b3abdd457d525de3c95bb2",
-    "application/single_app/functions_data_management.py::_iter_backup_manifest_entries": "ed6c70ee940aba5722da4340c90bf6b03b9aa9cbcc5b0d8b5d5bd15e98dcb325",
-    "application/single_app/functions_data_management.py::_iter_cosmos_container_items": "754d8f74c2c2f70594ae59916f52d39ebc3d5b029695ea92cf07c507084fe690",
-    "application/single_app/functions_data_management.py::_iter_mirror_deletion_candidates": "ccb143efcc7a0a22982b9d872cb3369b87f93d0ec4d885514b32426f172ba82d",
-    "application/single_app/functions_data_management.py::_iter_selected_cosmos_records": "cc04df74bba17b5464094f134ad88f7fd4b899199b511fcbf333da96b304d49b",
-    "application/single_app/functions_data_management.py::_iter_selected_screening_records": "817d82ea6f01b367620864e98e62af0d780243a7435d41d7f767be43b5231453",
-    "application/single_app/functions_data_management.py::_iter_target_cosmos_records": "d70abbea681f2f7acf6a037286b9e0346235c3661b55a31f5a9301940e743d19",
-    "application/single_app/functions_data_management.py::_preflight_target_cosmos_migration_access": "1cc2822c4d00915b837c3fe4cefbcfa34a3712a476e74cdb76e8e86da91c0681",
-    "application/single_app/functions_data_management.py::_query_data_management_history_items": "a20b7bbc172b019a8ebb38c9a23250929a20d65a3bd798fb0b565f07bcc2a8dc",
-    "application/single_app/functions_data_management.py::_query_migration_catalog_count": "e2603c3b5e28f99d566769fd15d2fb285b8ac40f94607ec706b790771210b814",
-    "application/single_app/functions_data_management.py::_query_migration_catalog_page": "b8346e716cbd166943a13492a7c9aa6cd3e46b61112e38fb4b756060168bfa1b",
-    "application/single_app/functions_data_management.py::_read_backup_latest_item_state": "e0414fedf98546d5267764cbf77bc4bc3f480ace7ea400c89afdbc789b360822",
-    "application/single_app/functions_data_management.py::_read_data_management_migration_review_authorization": "c65380b40157d80d063d694e5869db52e804085668f85aec60fa25e7db7944f1",
-    "application/single_app/functions_data_management.py::_read_data_management_restore_review_authorization": "d55618eb56a8278a1531128a87e3dc25116a1e5eb76910cd2cf84ca10c8b5a0e",
-    "application/single_app/functions_data_management.py::_read_job": "97ff2810af7bf3b93750c277db075e43df83ec1a2cb0c24242a9a67323d6e874",
-    "application/single_app/functions_data_management.py::_record_backup_latest_item_state": "f943a62411bf1e5730b00fa03deeedde854797b64a1fc497ce88ca84adb80889",
-    "application/single_app/functions_data_management.py::_record_backup_retention_cleanup_run": "1d7cb2a7c9e39c86873af0b44f371268ec3195110a8f89402977ff8e6aae02c8",
-    "application/single_app/functions_data_management.py::_renew_backup_source_lock": "8d6699aab3482c1f642fabf3732e50d234c8624556c07f9964a8e6831735af28",
-    "application/single_app/functions_data_management.py::_renew_migration_destination_lock": "6ea21876f6463817ba70d5d24233df0323f20be1480b91918ea28af0f3e9170b",
-    "application/single_app/functions_data_management.py::_replace_job": "07124e52d84d4294f7d603f84f18b19e37b4809477203803270e3f017e5599c0",
-    "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": "b5a3b82ff4ad8e96b68b1d3b3e98c6f87c5d0ba949a49f415bc9f5242e6cb5ec",
-    "application/single_app/functions_data_management.py::_sync_backup_latest_item_state_from_manifest": "c76389afae04e11e17c69ecad17da8862018f8beddd4e48ea0d23a62db08874b",
-    "application/single_app/functions_data_management.py::_target_cosmos_container_has_records": "9d7f7944258f53660565586f598859a0e388a7a6a8228c6f1556b9df0ac7e718",
-    "application/single_app/functions_data_management.py::_validate_mirror_deletion_candidate": "95f8a4fcaed615b9a52fe485e03c11540a908470e9114b13dc7eac75c5a002f1",
-    "application/single_app/functions_data_management.py::_write_backup_manifest_batch": "188e8a9183241d860b69e3d9bb084f3a8843cfff56b652e456a2dd41c85f2a11",
-    "application/single_app/functions_data_management.py::_write_migration_manifest_batch": "fc633ecec2854a023db02da372744f449f748452c87cafe06dc73110fef0fd85",
-    "application/single_app/functions_data_management.py::_write_mirror_deletion_candidate_batch": "bfe7388be3825c444d5ac24c02ad2182e31a1dce527f6b87ca5429a5b0666792",
-    "application/single_app/functions_data_management.py::create_data_management_job_item": "12451724bd6beedccaf112eeec9bd5ee78c242a19fbfa52c32589e6f55e50f97",
-    "application/single_app/functions_data_management.py::create_data_management_migration_review_authorization": "bdb6e1b426404f941717ac52e55958e9d52ebd93a31d3fd14512c428d7e89bd1",
-    "application/single_app/functions_data_management.py::create_data_management_restore_review_authorization": "6fd2f66a37d9fc8169d2135fa895360003ff3559d2a3cfc82176620a11720122",
-    "application/single_app/functions_data_management.py::generate_data_management_encryption_key": "44b6217c479ebb60956869b858bd3afc59713f9f352c914afdceb745ba72acef",
-    "application/single_app/functions_data_management.py::get_data_management_cosmos_editor_document": "5efb4f729aa0aeedb88270825a342536eedc9a967c06dbb2e7f9ac8feb8fabf8",
-    "application/single_app/functions_data_management.py::get_data_management_job_items": "4256c4dbcd14f38d803ca32d00bea69b957f3357bcdb5232580dfe5f76df2333",
-    "application/single_app/functions_data_management.py::get_data_management_settings": "0eaa1f769dcf8f4ad490769cc036d8ba6e24497f4f4777227115e3d20487014b",
-    "application/single_app/functions_data_management.py::iter_data_management_migration_manifest_entries": "43998304e5a0e722cafa8283520658202f618ed4478d347fcc02a416d7b1f403",
-    "application/single_app/functions_data_management.py::query_data_management_cosmos_editor_documents": "4d6b03dc293bbd6d1b3a28f5c76321d95eeb3468466bbee5e3a99f164d3b8297",
-    "application/single_app/functions_data_management.py::release_data_management_migration_review_reservation": "9426f770de14642191fd733b1dfac6fbf53e500d0c0dd0e39cea6fa182a13116",
-    "application/single_app/functions_data_management.py::release_data_management_restore_review_reservation": "ab63b89b03737a212dcb3b26451498f37f18efb25ff1f5e7be9a70918f9f206c",
-    "application/single_app/functions_data_management.py::resolve_data_management_migration_manifest_item": "1e7bfe25b0d582c8d95c85676f486277d9a3d3df381cfeb107630f9a551b4c8a",
-    "application/single_app/functions_data_management.py::save_data_management_cosmos_editor_document": "2646ad09dc6519b06e381f552f084ef6c6b893d16174d220fd03902a9d7747dd",
-    "application/single_app/functions_data_management.py::update_data_management_settings": "63a1b9b0fc97429faf25979f07cfe307ac8814b087b8c396dc915d8e7da4d2e0",
+    "application/single_app/functions_data_management.py::_can_skip_unused_screening_container": "b4146818ec852c8378ca3daa32ecba77099923db757be7745a62766457bf28f0",
+    "application/single_app/functions_data_management.py::_count_documents_for_scope": "f53fe9693a0f59e5e353357a8f42270af8b1e35907c5e911e3118e0c3e84524b",
+    "application/single_app/functions_data_management.py::_count_migration_scope_documents": "41ceed21e1b2ffa8056cc155103e4d145698d25aa4ffec9f68af1e51ed722c3e",
+    "application/single_app/functions_data_management.py::_get_backup_retention_candidates": "4fe1b40343ba8a21a8b957259055680ff08481df8d6ac185073f252fead0b290",
+    "application/single_app/functions_data_management.py::_get_completed_migration_baseline_candidates": "c5684d47075c2fc3b3a8f7b21de8297748c55c8b1ea4737006b2ca7d9ebe6935",
+    "application/single_app/functions_data_management.py::_get_latest_successful_full_backup_id": "8814ce3565f44596fe30ea1366971cd17129bec4f1a8a99e60fa8fd90e0d10ea",
+    "application/single_app/functions_data_management.py::_get_target_cosmos_document": "349cf0c5bbeed361d1dfb47f873e331462d076c976184c198a853ed9603fed98",
+    "application/single_app/functions_data_management.py::_iter_backup_cosmos_source_items": "206f13062ec6cb30945c91cc1a8dc80b441c599858369607696ab813819c2f12",
+    "application/single_app/functions_data_management.py::_iter_backup_manifest_entries": "b586c84f39ef2c3506b3e49783e0b5e6926ea66d48985a030e6f33653e679110",
+    "application/single_app/functions_data_management.py::_iter_cosmos_container_items": "511f6f295a0751afb4224446a2b40809ba70f4c4449be82ca75770e1dafe564f",
+    "application/single_app/functions_data_management.py::_iter_mirror_deletion_candidates": "2e92d8425bf7f4443cf07813fc8ac9ed2986f14c91c035897537aefce6ead75f",
+    "application/single_app/functions_data_management.py::_iter_selected_cosmos_records": "75202f069c8906a709ada80b34f5f8cb2f83493f057ca819676032c8757fc898",
+    "application/single_app/functions_data_management.py::_iter_selected_screening_records": "7fdea5dafd2682aba15c17acf8f3f564e278a9873cea44b4c3804402c6bffd5e",
+    "application/single_app/functions_data_management.py::_iter_target_cosmos_records": "89a8b456b913d607be9916af0f18467234a0bb122d4acdd0509d286540d0b6a1",
+    "application/single_app/functions_data_management.py::_preflight_target_cosmos_migration_access": "20eb5e83e5e61027b138a0862e96977bd77ee28552b4c69669408626297bfe85",
+    "application/single_app/functions_data_management.py::_query_data_management_history_items": "742ec77f5c3fe1ec93b53d99a38cb62f460b024ba4da8d3d27b58101546333ec",
+    "application/single_app/functions_data_management.py::_query_migration_catalog_count": "fa2aaa50794c4cadbb7b702b2c7d7ec38de126afe6b4e29a97f2307b525d4ac3",
+    "application/single_app/functions_data_management.py::_query_migration_catalog_page": "121979c16eda224d1a4177ff5825cf26d22fbb1117dbc6b322faae0412017f40",
+    "application/single_app/functions_data_management.py::_read_backup_latest_item_state": "b0e52390f29e66a76b1210dbbf4ed1922c91e7d89dd4cbc838a27dd096505108",
+    "application/single_app/functions_data_management.py::_read_data_management_migration_review_authorization": "8cbdcf33e297193edefe41e8f45917e09a006cbf0ce52592c55722b7892fe6fb",
+    "application/single_app/functions_data_management.py::_read_data_management_restore_review_authorization": "85fd2312f85ff75a7750343aff2360c2d3a793f415c134c5e3f89b5308e3c261",
+    "application/single_app/functions_data_management.py::_read_job": "9d9449e8c1f662906a837b287ee36ad7296cb113f2e0b65268e2331d00ee4358",
+    "application/single_app/functions_data_management.py::_record_backup_latest_item_state": "5799deb20d2860815e4fafdf6b779af9faab9c56df8ce7b18dc362bb472b2afc",
+    "application/single_app/functions_data_management.py::_record_backup_retention_cleanup_run": "c0e29c959b08917369dae58f9464312b00dfa0219da616c684d1d42976684a1a",
+    "application/single_app/functions_data_management.py::_renew_backup_source_lock": "df2e25dc26867137d872685f4470173822d6981cc947df029336b2bd5a7139a9",
+    "application/single_app/functions_data_management.py::_renew_migration_destination_lock": "3a3425f2aa166f0c6101afb4d1062ea0617bf6fe8bae3635a046c2dc6b59f0d0",
+    "application/single_app/functions_data_management.py::_replace_job": "b8435ad8a6857d582abc8f87bdf464808e05cd117b0524ecf56008754ac5461b",
+    "application/single_app/functions_data_management.py::_source_blob_reference_exists_in_plan": "da6a8b2c68bb1d8ee0ea224a7df0915e5ca47ce765e4a0cdab36439033304d2e",
+    "application/single_app/functions_data_management.py::_sync_backup_latest_item_state_from_manifest": "c908a0b44cb0fe5afc82ad6c137e29314c5ec4dbc010efca607a1359de6935e1",
+    "application/single_app/functions_data_management.py::_target_cosmos_container_has_records": "eb34354d047aa13b5795faa8448e56837e683c5629f5b840fc34be7bd7e9430e",
+    "application/single_app/functions_data_management.py::_validate_mirror_deletion_candidate": "64dd9d66c752e85dea0032722ccff3691df09ab5501f31d011506e359f37b76c",
+    "application/single_app/functions_data_management.py::_write_backup_manifest_batch": "a7478e5adfb39fc04ced476c7df64361cd0d5f6bfb4fc5477098649c200c2dfd",
+    "application/single_app/functions_data_management.py::_write_migration_manifest_batch": "3661599054710f9206066994c4ffadf7f89a8fb40b0f53f47e62bf06802ff174",
+    "application/single_app/functions_data_management.py::_write_mirror_deletion_candidate_batch": "cb86ec6e121db2c273177d7742139ee972905a05045d0fcd401dc0427802fc24",
+    "application/single_app/functions_data_management.py::create_data_management_job_item": "cebac1da46cdc4946fe427b3f61b291443e9691575a60008e8a7caa49ae82107",
+    "application/single_app/functions_data_management.py::create_data_management_migration_review_authorization": "3f2a3f1c25b7c38ba1eac9e4c803ad0adf59b60dbdf7a24d0557cdb74bdfa85b",
+    "application/single_app/functions_data_management.py::create_data_management_restore_review_authorization": "5dcdd330f4521c5ddb8661a0cd974159fc869a959c83cd6b306d570ae7597922",
+    "application/single_app/functions_data_management.py::generate_data_management_encryption_key": "1b0bae930fc27ff0b5d8451fff64f4f883f4f6004fb7e4b36316f4ecb5e8f63a",
+    "application/single_app/functions_data_management.py::get_data_management_cosmos_editor_document": "83ac30d2e5975b6182ebd692a887899327af7b6b8486d754a46285a964126117",
+    "application/single_app/functions_data_management.py::get_data_management_job_items": "f63cfd178b7942ee9f52a51d285ea0c20577a9d91bdcc2d532422542ef8caf56",
+    "application/single_app/functions_data_management.py::get_data_management_settings": "11c32cf9dda63c3a7c6b8be3027f0a7e4688af95d3fbb45daa9e3bd7918ee446",
+    "application/single_app/functions_data_management.py::iter_data_management_migration_manifest_entries": "0b3f8aab202da2efc6f9d04833c9c3bf38f861c4d95f0659ce6bd89536fc1763",
+    "application/single_app/functions_data_management.py::query_data_management_cosmos_editor_documents": "5a9311821a19f9406e549e06c041ec42569e9b4f04ccf01d189fc3185f142fc4",
+    "application/single_app/functions_data_management.py::release_data_management_migration_review_reservation": "6cb5eb89cd713e58765b0780a6e1d4d8f32031bb8a41933647f80981a11430b2",
+    "application/single_app/functions_data_management.py::release_data_management_restore_review_reservation": "4f9c3bec237a2268cea6a725bef312766f685ae55b564d38f74fb29eb0f38f94",
+    "application/single_app/functions_data_management.py::resolve_data_management_migration_manifest_item": "1f07acf90f1cdd7fd74b7626161d0641ee2f7ba42ef129af5f1bff3a56049973",
+    "application/single_app/functions_data_management.py::save_data_management_cosmos_editor_document": "b7090f42152285a6c87aa38424533d2891670b1f0c49246d08e178b84fee7634",
+    "application/single_app/functions_data_management.py::update_data_management_settings": "2e9cd2fa6e4a4ebf781e0389e65210a84d92381f7c26cf9a85890b5e97329f22",
     "application/single_app/functions_data_management_search_write_fence.py::_create_or_read_gate": "ffb90b09341ccbf0e8d77e41f95af5cfcde74453d0ce59dd2a0f0404631a152b",
     "application/single_app/functions_data_management_search_write_fence.py::_read_gate": "fc002ccbcc7d8d55ebf8239165585470136c964b2f80bc8aca9281ec7b2e0c7d",
     "application/single_app/functions_data_management_search_write_fence.py::_read_target_migration_coordinator": "e2065d4aa4740f90bd3ea0650b11272d691d29245e2356171eb51b12d4973a50",
