@@ -143,6 +143,8 @@ class PromptHarness:
             "_execute_cancelable_workflow_step": lambda workflow, run_id, operation: operation(),
             "workflow_unit": lambda name, operation, inputs=None, replay_safe=False: operation(),
             "_execute_workflow_file_sync": lambda workflow, run_id, trigger_source: copy.deepcopy(self.file_sync_result),
+            # No task here selects documents; test_workflow_selection_since_last_run.py covers that look.
+            "_new_document_selection_empty": lambda workflow, settings, run_id: None,
             "_ensure_workflow_conversation": lambda workflow, run_record=None, run_id=None: {"id": "conversation-1"},
             "cosmos_messages_container": None,
             "_create_user_message": self._create_user_message,

@@ -6,12 +6,14 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 import time
 
 import regex
 
 from functions_document_action_defaults import MERGE_KIND_EXTENSIONS
+from functions_document_status import is_document_processing_failure
 
 
 MAX_RECENT_WINDOW_MINUTES = 365 * 24 * 60
@@ -20,6 +22,16 @@ MAX_FILTER_CONDITIONS = 32
 MAX_SELECTION_CANDIDATES = 10000
 SELECTION_DEADLINE_SECONDS = 30
 REGEX_TIMEOUT_SECONDS = 0.02
+WINDOW_ROLLING = 'rolling'
+WINDOW_SINCE_LAST_RUN = 'since_last_run'
+ON_EMPTY_SKIP_RUN = 'skip_run'
+DEFAULT_FIRST_RUN_MINUTES = 24 * 60
+# A document is stamped just before it is written, so the newest seconds are left to the next run.
+SINCE_LAST_RUN_SETTLE_SECONDS = 10
+# An unfinished document holds the window back for this long, then it is passed over and reported.
+UNFINISHED_HOLD_SECONDS = 24 * 60 * 60
+# Reading candidates stops here so that opening the chosen documents still fits the deadline.
+SINCE_LAST_RUN_SCAN_SECONDS = SELECTION_DEADLINE_SECONDS / 2
 FILE_TYPES = (
     'pdf', 'csv', 'xlsx', 'xls', 'xlsm', 'docx', 'doc', 'pptx', 'ppt',
     'txt', 'md', 'json', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
@@ -112,9 +124,44 @@ def validate_recent_window(value):
     return value
 
 
+def normalize_selection_window(value):
+    """A closed window object. A kind this version doesn't know is refused, never read as rolling."""
+    invalid = DocumentSelectionError('document_selection_window_invalid', 'Review the document time window.')
+    if not isinstance(value, dict) or not isinstance(value.get('kind'), str):
+        raise invalid
+    kind = value['kind']
+    if kind == WINDOW_ROLLING:
+        if value.keys() != {'kind', 'minutes'}:
+            raise invalid
+        return {'kind': kind, 'minutes': validate_recent_window(value['minutes'])}
+    if kind == WINDOW_SINCE_LAST_RUN:
+        if value.keys() - {'kind', 'first_run_minutes'}:
+            raise invalid
+        minutes = validate_recent_window(value.get('first_run_minutes', DEFAULT_FIRST_RUN_MINUTES))
+        return {'kind': kind, 'first_run_minutes': minutes}
+    raise DocumentSelectionError(
+        'document_selection_window_unsupported', 'This document time window is not supported by this version.',
+    )
+
+
+def is_since_last_run(selection):
+    window = selection.get('window') if isinstance(selection, dict) else None
+    return isinstance(window, dict) and window.get('kind') == WINDOW_SINCE_LAST_RUN
+
+
+def selection_window_minutes(selection, recent_window_minutes):
+    """The window length an action stores beside its selection, from whichever form it was given in."""
+    window = selection.get('window')
+    if window is None:
+        return validate_recent_window(recent_window_minutes)
+    return window['minutes'] if window['kind'] == WINDOW_ROLLING else window['first_run_minutes']
+
+
 def normalize_document_selection(value):
-    if not isinstance(value, dict) or value.keys() - {'scopes', 'filters', 'on_empty', 'time_basis'}:
+    if not isinstance(value, dict) or value.keys() - {'scopes', 'filters', 'on_empty', 'time_basis', 'window'}:
         raise DocumentSelectionError('document_selection_invalid', 'Review the document selection settings.')
+    window = normalize_selection_window(value['window']) if 'window' in value else None
+    since_last_run = window is not None and window['kind'] == WINDOW_SINCE_LAST_RUN
     if value.get('time_basis', 'added_or_updated') not in ('added', 'added_or_updated'):
         raise DocumentSelectionError('document_selection_invalid', 'Choose Added or Added or updated.')
     scopes = value.get('scopes')
@@ -136,7 +183,9 @@ def normalize_document_selection(value):
         if key in seen:
             raise DocumentSelectionError('document_selection_scope_invalid', 'Remove duplicate workspaces.')
         seen.add(key)
-    if value.get('on_empty') not in ('report', 'error'):
+    if value.get('on_empty') not in (
+        ('report', 'error', ON_EMPTY_SKIP_RUN) if since_last_run else ('report', 'error')
+    ):
         raise DocumentSelectionError('document_selection_invalid', 'Choose how to handle no matching documents.')
     filters = value.get('filters', {'operator': 'and', 'conditions': []})
     count = 0
@@ -184,7 +233,13 @@ def normalize_document_selection(value):
                 ) from exc
 
     visit(filters, 1)
-    return {**copy.deepcopy(value), 'filters': copy.deepcopy(filters)}
+    normalized = {**copy.deepcopy(value), 'filters': copy.deepcopy(filters)}
+    if window is not None:
+        normalized['window'] = window
+    if since_last_run:
+        # Editing a document changes its update time, so a new window starts from when it was added.
+        normalized.setdefault('time_basis', 'added')
+    return normalized
 
 
 class DocumentSelectionMatcher:
@@ -193,7 +248,7 @@ class DocumentSelectionMatcher:
     def __init__(self, selection, window_minutes, *, now=None):
         self.selection = normalize_document_selection(selection)
         self.captured_at = int(time.time() if now is None else now)
-        self.cutoff = self.captured_at - validate_recent_window(window_minutes) * 60
+        self.cutoff = self.captured_at - selection_window_minutes(self.selection, window_minutes) * 60
         self.patterns = {}
 
         def compile_patterns(node):
@@ -224,7 +279,9 @@ class DocumentSelectionMatcher:
         timestamp = self.timestamp(document)
         if type(timestamp) not in (int, float) or not self.cutoff <= timestamp <= self.captured_at:
             return False
+        return self.matches_filters(document)
 
+    def matches_filters(self, document):
         def evaluate(node):
             if 'conditions' in node:
                 children = node['conditions']
@@ -287,11 +344,219 @@ def filter_schema(depth=MAX_FILTER_DEPTH):
     }]}
 
 
-def resolve_document_selection(workflow, action, settings, *, actor_user_id, limit, iter_documents, check=None, readers=None, run_id=None):
+def selection_digest(selection, action=None):
+    """What a mark was made for. A change to the workspaces, filters or time basis starts again."""
+    subject = {
+        'scopes': sorted([scope['scope_type'], scope.get('scope_id') or ''] for scope in selection['scopes']),
+        'filters': selection['filters'],
+        'time_basis': selection.get('time_basis', 'added_or_updated'),
+    }
+    if (action or {}).get('type') == 'merge':
+        subject['merge_kind'] = action.get('merge_kind')
+    encoded = json.dumps(subject, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False)
+    return hashlib.sha256(encoded.encode('ascii')).hexdigest()
+
+
+def selection_mark_key(task_id=None):
+    """The key a task's mark is kept under. A workflow with no task list has one key either way it runs."""
+    return str(task_id) if task_id and task_id != 'legacy-task' else 'workflow'
+
+
+def merge_selection_marks(current, updates):
+    """Marks from one run laid over the stored ones, so a run never clears another task's mark."""
+    return {**(current if isinstance(current, dict) else {}), **updates}
+
+
+def collect_selection_marks(execution_result):
+    """The marks a finished run may move, read from its saved task results.
+
+    They come from the results and not from memory because a durable run can finish in a
+    different process from the one that chose its documents.
+    """
+    execution_result = execution_result if isinstance(execution_result, dict) else {}
+    summaries = [execution_result.get('selection_summary')]
+    for task in execution_result.get('task_results') or []:
+        if isinstance(task, dict) and task.get('status') == 'succeeded':
+            summaries.append((task.get('workflow_result') or {}).get('document_selection'))
+    marks = {}
+    for summary in summaries:
+        mark = summary.get('mark') if isinstance(summary, dict) else None
+        if isinstance(mark, dict) and mark.get('key'):
+            marks[mark['key']] = {name: value for name, value in mark.items() if name != 'key'}
+    return marks
+
+
+def selection_marks_to_save(run, marks):
+    """A run's marks move only when it ended well and delivered everything that was asked of it."""
+    run = run if isinstance(run, dict) else {}
+    delivered = not (run.get('file_counts') or {}).get('not_delivered')
+    ended_well = run.get('success') is True and run.get('status') in ('completed', 'completed_partial', 'skipped')
+    return {'selection_watermarks': marks} if marks and ended_well and delivered else {}
+
+
+def _stored_position(mark, digest, time_basis):
+    if not isinstance(mark, dict) or mark.get('selection_digest') != digest or mark.get('time_basis') != time_basis:
+        return None
+    timestamp, document_id = mark.get('timestamp'), mark.get('document_id')
+    if type(timestamp) not in (int, float) or not isinstance(document_id, str):
+        return None
+    return timestamp, document_id
+
+
+def _is_unfinished(document):
+    progress = document.get('percentage_complete')
+    return type(progress) in (int, float) and progress < 100
+
+
+class _WindowCut(DocumentSelectionError):
+    """Reading stopped at this whole second; every candidate before it was examined."""
+
+    def __init__(self, second, *, more):
+        super().__init__('document_selection_window_cut', 'The document window was cut.')
+        self.second = second
+        self.more = more
+
+
+def _select_since_last_run(
+    workflow, matcher, action, settings, *, actor_user_id, limit, iter_documents, check, readers, merge_extensions,
+    mark, mark_key, run_id, stats,
+):
+    """Choose the oldest documents that are new since the mark, then open only those.
+
+    A position is ``(time, document id)``, and the window holds every document after the mark's
+    position and before the window's end. The end is never later than a document that is still
+    being processed, so that document is not passed by while it can't be read yet. The first pass
+    reads candidates only; the second opens the chosen ones with full access checks.
+    """
+    selection = matcher.selection
+    time_basis = selection['time_basis']
+    digest = selection_digest(selection, action)
+    start = _stored_position(mark, digest, time_basis) or (matcher.cutoff, '')
+    end = (matcher.captured_at - SINCE_LAST_RUN_SETTLE_SECONDS, '')
+    # Only the added time is in the catalog, so only it can bound and order the read.
+    ordered = time_basis == 'added'
+    scopes = [
+        {'scope_type': kind, **({'scope_id': identifier} if identifier else {})}
+        for kind, identifier in sorted((scope['scope_type'], scope.get('scope_id') or '') for scope in selection['scopes'])
+    ]
+    found, passed_over = {}, {}
+    cut = False
+    started = time.monotonic()
+
+    for index, scope in enumerate(scopes, 1):
+        scan_until = started + SINCE_LAST_RUN_SCAN_SECONDS * index / len(scopes)
+        candidate_limit = MAX_SELECTION_CANDIDATES * index // len(scopes)
+        progress = {'second': None, 'matches': 0}
+
+        def examine(document, _filters):
+            nonlocal end
+            stats['candidates'] += 1
+            timestamp = matcher.timestamp(document)
+            if type(timestamp) not in (int, float):
+                return False
+            second = int(timestamp)
+            if ordered and progress['second'] is not None and second > progress['second']:
+                # Cut only between two seconds, so no document that shares one is left behind.
+                if second >= end[0]:
+                    raise _WindowCut(second, more=False)
+                if progress['matches'] > limit or stats['candidates'] > candidate_limit or time.monotonic() > scan_until:
+                    raise _WindowCut(second, more=True)
+            if stats['candidates'] > MAX_SELECTION_CANDIDATES * 2 or (
+                not ordered and stats['candidates'] > MAX_SELECTION_CANDIDATES
+            ):
+                raise DocumentSelectionError(
+                    'document_selection_incomplete', 'Too many candidate documents. Narrow the window or filters.',
+                )
+            progress['second'] = second
+            position = (timestamp, str(document.get('id') or ''))
+            if not start < position < end:
+                return False
+            failed = is_document_processing_failure(document.get('status'))
+            if failed or _is_unfinished(document):
+                if not failed and matcher.captured_at - timestamp <= UNFINISHED_HOLD_SECONDS:
+                    # Its tags and other details may still change, so the filters can't rule it out.
+                    end = min(end, (timestamp, ''))
+                elif matcher.matches_filters(document):
+                    passed_over[position[1]] = position
+                return False
+            if (
+                merge_extensions is not None
+                and os.path.splitext(str(document.get('file_name') or ''))[1].lower() not in merge_extensions
+            ) or not matcher.matches_filters(document):
+                return False
+            if position[1] not in found:
+                found[position[1]] = (position, scope)
+                progress['matches'] += 1
+            return False
+
+        capture = {}
+        bounds = {'uploaded_after': (
+            datetime.fromtimestamp(int(start[0]), timezone.utc)
+        ).strftime('%Y-%m-%dT%H:%M:%S')} if ordered else {}
+        try:
+            for _entry in iter_documents(
+                workflow, {
+                    'kind': 'workspace_query', 'scopes': [scope], 'filters': {}, 'selection': {'mode': 'all_matches'},
+                },
+                actor_user_id=actor_user_id, max_items=limit, settings=settings, match_filters=examine,
+                check=check, capture_metadata=capture, **bounds, **readers,
+            ):
+                pass  # The first pass keeps no documents: ``examine`` records what it needs.
+            if not capture.get('complete'):
+                raise DocumentSelectionError(
+                    'document_selection_incomplete', 'The complete document selection could not be confirmed.',
+                )
+        except _WindowCut as window_cut:
+            cut = cut or window_cut.more
+            end = min(end, (window_cut.second, ''))
+
+    ready = sorted((value for value in found.values() if value[0] < end), key=lambda value: value[0])
+    batch = ready[:limit]
+    remaining = len(ready) - len(batch)
+    position = batch[-1][0] if remaining else max(start, end)
+    entries = []
+    if batch:
+        capture = {}
+        entries = list(iter_documents(
+            workflow, {'kind': 'documents', 'documents': [
+                {**scope, 'document_id': chosen[1]} for chosen, scope in batch
+            ]},
+            actor_user_id=actor_user_id, max_items=limit, settings=settings, check=check, capture_metadata=capture,
+            **readers,
+        ))
+        if not capture.get('complete') or len(entries) != len(batch):
+            raise DocumentSelectionError(
+                'document_selection_incomplete', 'The complete document selection could not be confirmed.',
+            )
+    entries.reverse()  # Newest first, as every selection is returned.
+    return {
+        'entries': entries, 'count': len(entries), 'count_exact': True, 'cutoff_ts': int(start[0]), 'limit': limit,
+        'window': {
+            'kind': WINDOW_SINCE_LAST_RUN, 'from_ts': start[0], 'to_ts': position[0],
+            # Reading that stopped early counts only what it reached.
+            'remaining': remaining, 'remaining_exact': not cut, 'more': bool(remaining or cut),
+            'passed_over': sum(1 for passed in passed_over.values() if passed <= position),
+        },
+        'mark': {
+            'key': mark_key, 'timestamp': position[0], 'document_id': position[1], 'time_basis': time_basis,
+            'selection_digest': digest, 'captured_at': matcher.captured_at,
+            **({'run_id': str(run_id)} if run_id else {}),
+        },
+    }
+
+
+def resolve_document_selection(
+    workflow, action, settings, *, actor_user_id, limit, iter_documents, check=None, readers=None, run_id=None,
+    mark_key=None,
+):
     """Reuse the authorized, current-version catalog boundary for preview and runtime.
 
     ``iter_documents`` is the cloud-backed document reader. It sits above this pure contract, so
     the caller passes it in (``functions_workflow_loop_inputs.iter_workflow_loop_documents``).
+
+    A since-last-run window reads its mark from the workflow's ``selection_watermarks`` under
+    ``mark_key``, or the running task's key. It returns the position a run may move the mark to
+    and moves nothing itself.
     """
     from functions_appinsights import log_event
     from functions_workflow_limits import WorkflowLoopLimitError
@@ -313,6 +578,7 @@ def resolve_document_selection(workflow, action, settings, *, actor_user_id, lim
     started = time.monotonic()
     candidates = 0
     timestamps = {}
+    since_last_run = is_since_last_run(matcher.selection)
 
     def check_budget():
         if check is not None:
@@ -337,12 +603,22 @@ def resolve_document_selection(workflow, action, settings, *, actor_user_id, lim
         'kind': 'workspace_query', 'scopes': matcher.selection['scopes'],
         'filters': {}, 'selection': {'mode': 'all_matches'},
     }
+    stats = {'candidates': 0}
+    selected = None
     try:
-        entries = list(iter_documents(
+        if since_last_run:
+            key = mark_key or selection_mark_key(task_id)
+            selected = _select_since_last_run(
+                workflow, matcher, action, settings, actor_user_id=actor_user_id, limit=limit,
+                iter_documents=iter_documents, check=check_budget, readers=readers or {},
+                merge_extensions=merge_extensions, mark=(workflow.get('selection_watermarks') or {}).get(key),
+                mark_key=key, run_id=run_id, stats=stats,
+            )
+        entries = selected['entries'] if selected is not None else list(iter_documents(
             workflow, iterable, actor_user_id=actor_user_id, max_items=limit, settings=settings,
             match_filters=matches, check=check_budget, capture_metadata=capture, **(readers or {}),
         ))
-        if not capture.get('complete') or not capture.get('count_exact'):
+        if selected is None and (not capture.get('complete') or not capture.get('count_exact')):
             raise DocumentSelectionError('document_selection_incomplete', 'The complete document selection could not be confirmed.')
     except WorkflowLoopLimitError as exc:
         error = DocumentSelectionLimitError(exc.count, exc.limit)
@@ -353,16 +629,26 @@ def resolve_document_selection(workflow, action, settings, *, actor_user_id, lim
     except (DocumentSelectionError, ValueError, PermissionError) as exc:
         log_event('[WORKFLOW_DOCUMENT_SELECTION] Selection refused', extra={
             **correlation, 'failure_code': getattr(exc, 'code', 'document_selection_failed'),
-            'candidate_count': candidates, 'duration_ms': int((time.monotonic() - started) * 1000),
+            'candidate_count': candidates + stats['candidates'],
+            'duration_ms': int((time.monotonic() - started) * 1000),
         })
         raise
+    if selected is not None:
+        log_event('[WORKFLOW_DOCUMENT_SELECTION] Selection completed', extra={
+            **correlation, 'output_code': 'matched' if entries else 'no_matches',
+            'candidate_count': stats['candidates'], 'matched_count': len(entries),
+            'window_kind': WINDOW_SINCE_LAST_RUN, 'remaining_count': selected['window']['remaining'],
+            'more_to_read': selected['window']['more'], 'passed_over_count': selected['window']['passed_over'],
+            'duration_ms': int((time.monotonic() - started) * 1000),
+        })
+        return selected
     entries.sort(key=lambda entry: (
         -timestamps.get(entry['document']['document_id'], 0),
         entry['document']['scope_type'], entry['document']['scope_id'], entry['document']['document_id'],
     ))
     log_event('[WORKFLOW_DOCUMENT_SELECTION] Selection completed', extra={
         **correlation, 'output_code': 'matched' if entries else 'no_matches', 'candidate_count': candidates,
-        'matched_count': len(entries), 'window_minutes': action['recent_window_minutes'],
+        'matched_count': len(entries), 'window_minutes': (matcher.captured_at - matcher.cutoff) // 60,
         'duration_ms': int((time.monotonic() - started) * 1000),
     })
     return {'entries': entries, 'count': len(entries), 'count_exact': True, 'cutoff_ts': matcher.cutoff, 'limit': limit}

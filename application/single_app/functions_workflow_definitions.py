@@ -453,7 +453,7 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             "last_run_error", "last_run_response_preview", "last_run_trigger_source", "run_count",
             "active_run_id", "active_runtime_version", "runtime_not_before", "last_run_id", "next_run_at",
             "cancellation_requested_at", "cancellation_requested_by", "result_access", "origin",
-            "one_time_status",
+            "one_time_status", "selection_watermarks",
         }
         extras = payload.keys() - set(WORKFLOW_DEFINITION_FIELDS) - managed_fields
         if any(key not in existing or payload[key] != existing[key] for key in extras):

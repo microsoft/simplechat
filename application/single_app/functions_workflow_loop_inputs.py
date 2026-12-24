@@ -273,7 +273,7 @@ def _matches(document, filters, match_filters):
     return match_filters(document, filters)
 
 
-def _read_catalog(scope, actor, *, settings, read_catalog, check):
+def _read_catalog(scope, actor, *, settings, read_catalog, check, uploaded_after=None):
     if read_catalog is None:
         # The catalog adapter is page-aware, read-only, and fails closed on backlog.
         from functions_document_access_index import iter_document_access_index_candidates
@@ -284,6 +284,7 @@ def _read_catalog(scope, actor, *, settings, read_catalog, check):
         group_ids=[scope["scope_id"]] if scope["scope_type"] == "group" else [],
         public_workspace_ids=[scope["scope_id"]] if scope["scope_type"] == "public" else [],
         settings=settings, check=check,
+        **({"uploaded_after": uploaded_after} if uploaded_after is not None else {}),
     )
 
 
@@ -363,7 +364,7 @@ def _trim_ranked(selected, count):
 
 def _query_documents(
     workflow, iterable, *, actor, limit, settings, check, read_document, authorize_scope,
-    read_catalog, search_pages, match_filters, validate_chunks, capture,
+    read_catalog, search_pages, match_filters, validate_chunks, capture, uploaded_after=None,
 ):
     selection = iterable["selection"]
     ranked = selection["mode"] == "best_n"
@@ -410,6 +411,7 @@ def _query_documents(
         if content is None:
             for candidate in _read_catalog(
                 scope, actor, settings=settings, read_catalog=read_catalog, check=scope_check,
+                uploaded_after=uploaded_after,
             ):
                 scope_check()
                 if not isinstance(candidate, Mapping):
@@ -492,7 +494,7 @@ def _query_documents(
 def iter_workflow_loop_documents(
     workflow, iterable, *, actor_user_id, max_items, settings=None, check=None,
     read_document=None, authorize_scope=None, read_catalog=None, search_pages=None,
-    match_filters=None, validate_chunks=None, capture_metadata=None,
+    match_filters=None, validate_chunks=None, capture_metadata=None, uploaded_after=None,
 ):
     """Yield safe document/source/availability entries for a complete loop capture.
 
@@ -500,6 +502,7 @@ def iter_workflow_loop_documents(
     helper does not reread live policy and thereby change an active run. Optional
     readers are dependency seams, not request parameters. ``capture_metadata``
     receives count precision and retrieval limitations for preview/manifest use.
+    ``uploaded_after`` limits a metadata query to documents added from that second on, oldest first.
     """
     actor = _actor(workflow, actor_user_id)
     limit = validate_workflow_max_loop_items(max_items)
@@ -567,6 +570,7 @@ def iter_workflow_loop_documents(
                 check=check, read_document=read_document, authorize_scope=authorize_scope,
                 read_catalog=read_catalog, search_pages=search_pages,
                 match_filters=match_filters, validate_chunks=validate_chunks, capture=capture,
+                uploaded_after=uploaded_after,
             )
         for entry in entries:
             yield reauthorize_workflow_loop_document(

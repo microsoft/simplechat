@@ -800,6 +800,8 @@ def _workflow_document_selection_preview_response(*, group=False):
         return jsonify({
             'count': result['count'], 'count_exact': True, 'limit': limit, 'within_limit': True,
             'cutoff_ts': result['cutoff_ts'], 'items': [entry['document'] for entry in result['entries'][:50]],
+            # A since-last-run preview has no run behind it, so it shows what a first run would read.
+            **({'window': result['window']} if 'window' in result else {}),
             'advisory': True,
         })
     except DocumentSelectionError as exc:

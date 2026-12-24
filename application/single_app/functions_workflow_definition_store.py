@@ -11,13 +11,14 @@ from functions_workflow_definitions import (
     workflow_definition_for_editor,
     workflow_definition_revision,
 )
+from functions_workflow_document_selection import merge_selection_marks
 
 
 WORKFLOW_RUNTIME_FIELDS = frozenset({
     "status", "last_run_started_at", "last_run_at", "last_run_status", "last_run_error",
     "last_run_response_preview", "last_run_trigger_source", "run_count", "active_run_id",
     "cancellation_requested_at", "cancellation_requested_by", "next_run_at", "conversation_id", "last_run_id",
-    "active_runtime_version", "runtime_not_before", "deleting", "one_time_status",
+    "active_runtime_version", "runtime_not_before", "deleting", "one_time_status", "selection_watermarks",
 })
 
 
@@ -111,6 +112,10 @@ def update_workflow_runtime_record(container, partition_key, workflow_id, update
         except CosmosResourceNotFoundError as exc:
             raise LookupError("Workflow not found.") from exc
         body = {**current, **updates, "updated_at": updated_at}
+        if "selection_watermarks" in updates:
+            body["selection_watermarks"] = merge_selection_marks(
+                current.get("selection_watermarks"), updates["selection_watermarks"],
+            )
         try:
             saved = container.replace_item(
                 item=workflow_id, body=body, etag=current["_etag"],
