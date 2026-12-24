@@ -22,7 +22,7 @@ Each change by the Owner writes a `workspace_agreement_changed` activity record 
 
 | `ask_on` | The person must have accepted before |
 | --- | --- |
-| `open` | Reading the group's documents, prompts, shared conversations, saved analyses, workflow runs and case details. It covers the two below |
+| `open` | Reading the group's documents, prompts, follow-ups, shared conversations, saved analyses, workflow runs and case details, and changing its follow-ups. It covers the two below |
 | `upload` | Adding a document: by hand, from a chat, from an agent or workflow, or by File Sync |
 | `chat` | Using the group in a chat, an agent, an orchestrated request or a workflow |
 

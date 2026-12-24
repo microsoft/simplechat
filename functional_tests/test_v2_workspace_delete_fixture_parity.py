@@ -151,6 +151,7 @@ class RealRoutes:
             "find_group_by_id": lambda group_id: self.groups.get(group_id),
             "delete_group": delete_group, "exceptions": exceptions, "LegalHoldRefusal": Refusal,
             "assert_group_deletable": lambda group_id: self.group_check(group_id),
+            "delete_group_follow_ups": lambda group_id: True,
         })
         public_route, self.public_source = real_route(
             "route_backend_public_workspaces.py", "api_delete_public_workspace", {

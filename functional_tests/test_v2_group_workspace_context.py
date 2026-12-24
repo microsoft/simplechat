@@ -445,6 +445,18 @@ def test_conversations_is_reported_only_while_the_list_is_on(environment, user_i
         assert (entry["reason"] is None) is manager
 
 
+def test_follow_ups_is_reported_to_every_member_only_while_it_is_on(environment):
+    """The section is left out until an administrator turns it on, and follows the group's status."""
+    assert "follow-ups" not in read_as(environment, "reader").get_json()["sections"]
+    environment.settings["enable_workspace_follow_ups"] = True
+    for user_id in ("owner", "admin", "manager", "reader"):
+        entry = read_as(environment, user_id).get_json()["sections"]["follow-ups"]
+        assert (entry["group"], entry["enabled"], entry["reason"]) == ("knowledge", True, None)
+    environment.records["group-a"]["status"] = "inactive"
+    entry = read_as(environment, "reader").get_json()["sections"]["follow-ups"]
+    assert entry["enabled"] is False and entry["reason"]
+
+
 def test_a_legal_workspace_is_named_to_every_member_and_adds_only_its_case(environment):
     standard = read_as(environment, "reader").get_json()
     assert (standard["workspace"]["workspace_type"], standard["workspace"]["legal_since"]) == ("standard", None)

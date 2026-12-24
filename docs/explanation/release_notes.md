@@ -2,6 +2,20 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.467)**
+
+#### New Features
+
+*   **Follow-ups In Group Workspaces**
+    *   A group has a **Follow-ups** section: a list of what the team is still waiting on or looking for, each with a title, detail, the person it is assigned to, a due date, tags and a history.
+    *   Every member can add one and write notes. The Owner, Admins and the assigned person edit and close. Nobody can delete one.
+    *   Each change is saved together with a history entry that has the values before and after. If two people edit the same follow-up, the second is told and nothing is overwritten.
+    *   Legal hold covers follow-ups, and an archive package has all of them with their history. From the approval of an archive on, they can be read but not changed.
+    *   A group that asks for its workspace agreement before opening it asks before follow-ups too.
+    *   They are stored in a new Azure Cosmos DB container, `group_follow_ups`, which the Bicep and Terraform deployments create and backups include.
+    *   Administrators turn it on with **Follow-ups** in the workspace settings. It is off by default and is in the React interface only.
+    *   (Ref: `functions_follow_ups.py`, `functions_follow_ups_policy.py`, `route_backend_follow_ups.py`, `functions_workspace_archive.py`, `FollowUpsSection.tsx`, `FollowUpForm.tsx`, `WORKSPACE_FOLLOW_UPS.md`)
+
 ### **(v1.0.461)**
 
 #### New Features

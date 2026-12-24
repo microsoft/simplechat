@@ -1,7 +1,7 @@
 # test_v2_legal_hold.py
 """
 Browser test for the legal hold screens.
-Version: 1.0.422
+Version: 1.0.467
 Implemented in: 1.0.422
 
 This test ensures that a group's Owner can place a hold and ask for its release in the Legal hold
@@ -155,6 +155,15 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
     SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     panel(page).screenshot(path=str(SCREENSHOTS / f"group-{theme}-{width}.png"))
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_what_a_hold_keeps_names_follow_ups_only_while_groups_have_them(page, enabled):
+    ui = with_hold(GroupSettingsFixture, {**FEATURES, "enable_workspace_follow_ups": enabled})(page, HoldServer())
+    ui.open("/groups/group-a/legal-hold")
+    kept = panel(page).get_by_role("list").filter(has_text="Agent memory")
+    expect(kept.get_by_role("listitem")).to_have_count(5 if enabled else 4)
+    expect(kept.get_by_text("Follow-ups", exact=True)).to_have_count(1 if enabled else 0)
 
 
 def test_a_hold_someone_else_placed_first_is_read_again(page):

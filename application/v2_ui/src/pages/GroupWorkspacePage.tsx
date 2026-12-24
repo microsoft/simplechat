@@ -18,7 +18,8 @@ import { WorkspaceShell } from '../components/workspace/WorkspaceShell';
 import { Pill, SectionIntro } from '../components/workspace/primitives';
 import {
     GROUP_SECTION_BLURBS, GROUP_STATUS_LABELS, groupRoleLabel, groupWorkspaceNavigationAvailability,
-    groupWorkspacePath, isGroupManageSection, isGroupWorkspaceSection, isWorkspaceSharingSection, readGroupDocumentTarget,
+    groupWorkspacePath, isGroupManageSection, isGroupOptionalSection, isGroupWorkspaceSection, isWorkspaceSharingSection,
+    readGroupDocumentTarget,
 } from '../lib/groupWorkspaceNavigation';
 import { GROUP_WORKSPACE_SECTION_IDS } from '../lib/workspaceContext';
 import { resolveWorkspaceSections, withoutUnreportedSections } from '../lib/workspaceSections';
@@ -43,6 +44,9 @@ import { GroupStatisticsSection } from './workspace/GroupStatisticsSection';
 import { ConversationsSection } from './workspace/ConversationsSection';
 import { GROUP_MANAGE_SECTIONS } from './workspace/groupManageSections';
 import { GROUP_SHARING_SECTIONS } from './workspace/sharingSections';
+import { GROUP_OPTIONAL_SECTIONS } from './workspace/groupOptionalSections';
+import { FollowUpsSection } from './workspace/FollowUpsSection';
+import { FOLLOW_UPS_SECTION_ID } from '../lib/followUps';
 import { LinksSection } from './workspace/LinksSection';
 import { ActionsSection } from './workspace/ActionsSection';
 import { ActionEditorPage } from './workspace/ActionEditorPage';
@@ -199,7 +203,7 @@ export function GroupWorkspacePage() {
         const availability = context
             ? groupWorkspaceNavigationAvailability(context, holdAvailable && HOLD_ROLES.includes(context.role)) : null;
         return resolveWorkspaceSections(
-            withoutUnreportedSections([...sections, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], availability), availability,
+            withoutUnreportedSections([...sections, ...GROUP_OPTIONAL_SECTIONS, ...GROUP_SHARING_SECTIONS, ...GROUP_MANAGE_SECTIONS], availability), availability,
         );
     }, [sections, context, holdAvailable]);
     const selected = resolved.find((entry) => entry.section.id === section);
@@ -233,6 +237,7 @@ export function GroupWorkspacePage() {
     // Workflows lays out its own workbench and its editor page, and manages their scrolling, so it
     // is full-bleed whenever the section is available, as the agent and action editors are.
     const nativeWorkflows = Boolean(ready && section === 'workflows' && selected?.enabled);
+    const followUps = Boolean(ready && section === FOLLOW_UPS_SECTION_ID && !resourceId && selected?.enabled);
     const groupAgentAdapter = useMemo(
         () => context?.sections.agents.enabled
             ? createGroupAgentWorkbench({ kind: 'group', id: context.scope.id, name: context.workspace.name }, context.agent_management, groupActionAdapter)
@@ -310,7 +315,8 @@ export function GroupWorkspacePage() {
     // section (or its lock) shows instead.
     useEffect(() => {
         if (!context || !groupId || !section || !resourceId
-            || !(isGroupWorkspaceSection(section) || isGroupManageSection(section) || isWorkspaceSharingSection(section))) return;
+            || !(isGroupWorkspaceSection(section) || isGroupOptionalSection(section) || isGroupManageSection(section)
+                || isWorkspaceSharingSection(section))) return;
         if (section === 'actions' && context.sections.actions.enabled) return;
         if (section === 'agents' && context.sections.agents.enabled) return;
         if (section === 'workflows' && context.sections.workflows.enabled) return;
@@ -431,7 +437,7 @@ export function GroupWorkspacePage() {
     );
 
     const agreementNeeded = Boolean(context?.agreement?.needed);
-    const fullBleed = nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows;
+    const fullBleed = nativeDocuments || nativePrompts || nativeActions || nativeAgents || nativeWorkflows || followUps;
     // The agreement is read like a page, so it scrolls even where the section itself fills the pane.
     const fillsPane = fullBleed && !agreementNeeded;
     if (!enabled) return (
@@ -558,6 +564,9 @@ export function GroupWorkspacePage() {
                                         linksPath={groupLinksPath} /></div>
                                 ) : section === 'prompts' && !resourceId ? (
                                     <GroupPromptsSection context={context} />
+                                ) : followUps ? (
+                                    <FollowUpsSection groupId={context.scope.id} interactionDisabled={accessUnconfirmed}
+                                        onDirtyChange={reportDocumentDirty} onBusyChange={reportDocumentBusy} />
                                 ) : section === 'identities' && !resourceId && groupIdentityAdapter ? (
                                     <GroupIdentitiesSection adapter={groupIdentityAdapter}
                                         syncEnabled={context.sections.sync.enabled}

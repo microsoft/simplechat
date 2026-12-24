@@ -2460,6 +2460,9 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_legal_hold': False,
         'enable_workspace_archive': False,
 
+        # Follow-ups: a list each group keeps of what it is still waiting on or looking for.
+        'enable_workspace_follow_ups': False,
+
         # Reading a conversation that used a group's documents, after a second person approved it.
         # Needs the group conversation list above, which is where conversations are found.
         'enable_workspace_conversation_access_requests': False,

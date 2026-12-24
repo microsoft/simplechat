@@ -1,0 +1,283 @@
+# test_v2_follow_ups.py
+"""
+Browser test for the Follow-ups section of a group workspace.
+Version: 1.0.467
+Implemented in: 1.0.467
+
+This test ensures that the section appears only while the server reports it, that a follow-up can
+be added, edited, given a note, closed and reopened with its history shown, that a reader sees no
+control they may not use, that someone else's change is explained and what was typed is kept, that
+a half-written note is not lost without asking, and that titles are shown as text. It uses the
+built local bundle with intercepted APIs.
+"""
+
+import copy
+import re
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from playwright.sync_api import expect
+
+from ui_tests.fixtures.group_settings import GroupSettingsFixture
+from ui_tests.fixtures.v2_documents_ready import documents_ready_bootstrap  # noqa: F401
+
+
+pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap")]
+
+SCREENSHOTS = Path(__file__).resolve().parents[1] / "artifacts" / "follow_ups"
+PAGE = "/groups/group-a/follow-ups"
+API = "/api/groups/group-a/follow-ups"
+OLGA = {"user_id": "olga", "display_name": "Olga Owner"}
+UMA = {"user_id": "uma", "display_name": "Uma User"}
+RECEIPTS = "Delivery receipts <img src=x onerror=alert(1)>"
+EVERYTHING = ["add_note", "edit", "assign", "close"]
+
+
+class FollowUpsFixture(GroupSettingsFixture):
+    """The group shell with Follow-ups turned on and its routes served from memory."""
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.rows, self.notes, self.sent = {}, {}, []
+        self.operations, self.next_error = EVERYTHING, None
+        self.set_on(True)
+        self.add("f1", "Signed copy of amendment 3", detail="The draft is in the group.", due_on="2020-01-09",
+                 assigned_to=UMA, tags=["contracts"])
+        self.add("f2", RECEIPTS)
+        self.add("f3", "Old question", status="closed", closed_reason="resolved")
+
+    def set_on(self, on):
+        sections = self.groups["group-a"]["sections"]
+        sections.pop("follow-ups", None)
+        if on:
+            sections["follow-ups"] = {"group": "knowledge", "enabled": True, "can_manage": True, "reason": None}
+
+    def add(self, identifier, title, **fields):
+        self.rows[identifier] = {
+            "id": identifier, "title": title, "detail": "", "status": "open", "closed_reason": None,
+            "resolution_note": "", "assigned_to": None, "due_on": None, "tags": [], "created_by": OLGA,
+            "created_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:00:00Z", "revision": "r1", **fields,
+        }
+        self.notes[identifier] = []
+        self.note(identifier, "created")
+
+    def note(self, identifier, kind, **fields):
+        self.notes[identifier].insert(0, {
+            "id": f"{identifier}-{len(self.notes[identifier])}", "kind": kind, "text": "", "reason": "",
+            "changes": [], "by": OLGA, "at": "2026-12-01T10:00:00Z", **fields,
+        })
+
+    def shown(self, identifier):
+        row = self.rows[identifier]
+        operations = [name for name in self.operations if row["status"] == "open" or name != "close"]
+        if row["status"] == "closed" and "close" in self.operations:
+            operations.append("reopen")
+        return {**row, "operations": operations}
+
+    def detail(self, identifier):
+        return {"follow_up": self.shown(identifier), "history": copy.deepcopy(self.notes[identifier]), "history_has_more": False}
+
+    def change(self, identifier, fields):
+        """Apply an edit as the server does, with the old and new values in the history."""
+        row = self.rows[identifier]
+        values = {name: (UMA if value == "uma" else None) if name == "assigned_to" else value or None
+                  if name == "due_on" else value for name, value in fields.items()}
+        self.note(identifier, "edited", changes=[
+            {"field": name, "before": row[name], "after": value} for name, value in values.items()])
+        row.update(values, revision=f"r{int(row['revision'][1:]) + 1}")
+
+    def _route(self, route):
+        parsed = urlsplit(route.request.url)
+        if not parsed.path.startswith(API):
+            super()._route(route)
+            return
+        method, rest = route.request.method, parsed.path[len(API):].strip("/").split("/")
+        if method != "GET":
+            body = route.request.post_data_json
+            self.sent.append((method, "/".join(rest), body))
+            if self.next_error:
+                status, message = self.next_error
+                self.next_error = None
+                route.fulfill(status=status, json={"error": message})
+                return
+        if rest == ["options"]:
+            route.fulfill(json={"tags": ["contracts", "insurance"], "people": [OLGA, UMA],
+                                "can_assign": "assign" in self.operations})
+        elif rest == [""] and method == "GET":
+            self.serve_list(route, {name: values[0] for name, values in parse_qs(parsed.query).items()})
+        elif rest == [""]:
+            identifier = f"f{len(self.rows) + 1}"
+            self.add(identifier, body["title"], **{
+                name: UMA if name == "assigned_to" else value for name, value in body.items() if name != "title"})
+            route.fulfill(status=201, json=self.detail(identifier))
+        else:
+            self.serve_one(route, method, rest, {} if method == "GET" else body)
+
+    def serve_list(self, route, query):
+        rows = [self.shown(identifier) for identifier in self.rows]
+        counts = {
+            "open": sum(row["status"] == "open" for row in rows),
+            "closed": sum(row["status"] == "closed" for row in rows), "mine": 0,
+        }
+        rows = [row for row in rows if row["status"] == query["status"] and "assigned_to" not in query
+                and query.get("search", "").lower() in row["title"].lower()]
+        route.fulfill(json={"follow_ups": rows, "page": 1, "page_size": 25, "total": len(rows),
+                            "counts": counts, "can_add": "add_note" in self.operations})
+
+    def serve_one(self, route, method, rest, body):
+        identifier, action = rest[0], rest[1] if len(rest) > 1 else ""
+        row = self.rows[identifier]
+        if method != "GET" and action != "notes" and body["revision"] != row["revision"]:
+            route.fulfill(status=409, json={"error": "Someone else changed this follow-up."})
+            return
+        if method == "PATCH":
+            self.change(identifier, {name: value for name, value in body.items() if name != "revision"})
+        elif action == "notes":
+            self.note(identifier, "note", text=body["text"])
+        elif action == "close":
+            row.update(status="closed", closed_reason=body["reason"])
+            self.note(identifier, "closed", reason=body["reason"], text=body["note"])
+        elif action == "reopen":
+            row.update(status="open", closed_reason=None)
+            self.note(identifier, "reopened")
+        route.fulfill(json=self.detail(identifier))
+
+
+@pytest.fixture
+def ui(page):
+    return FollowUpsFixture(page)
+
+
+def section(ui):
+    return ui.page.get_by_test_id("follow-ups-section")
+
+
+def row(ui, name):
+    return section(ui).get_by_role("listitem").get_by_role("button", name=name)
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_a_member_reads_the_list_and_a_follow_up(ui, theme, width, height):
+    page = ui.page
+    ui.open(PAGE, theme=theme, width=width, height=height)
+    opened = section(ui).get_by_role("article")
+    expect(opened.get_by_role("heading", name="Signed copy of amendment 3")).to_be_visible()
+    expect(opened.get_by_text("The draft is in the group.")).to_be_visible()
+    expect(row(ui, "Signed copy of amendment 3").get_by_text(re.compile("^Was due"))).to_be_visible()
+    expect(page).to_have_url(re.compile(r"follow_up=f1"))
+    expect(section(ui).get_by_role("button", name=re.compile(r"^Closed\s*1$"))).to_be_visible()
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    page.screenshot(path=str(SCREENSHOTS / f"follow-ups-{theme}-{width}.png"))
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+    row(ui, RECEIPTS).click()
+    expect(section(ui).get_by_role("article").get_by_role("heading", name=RECEIPTS)).to_be_visible()
+    section(ui).get_by_placeholder("Search follow-ups").fill("amendment")
+    expect(row(ui, RECEIPTS)).to_have_count(0)
+    expect(section(ui).get_by_role("article").get_by_role("heading", name=RECEIPTS)).to_be_visible()
+    section(ui).get_by_role("button", name=re.compile("^Closed")).click()
+    expect(section(ui).get_by_text("No matching follow-ups")).to_be_visible()
+
+
+def test_adding_editing_noting_closing_and_reopening(ui):
+    page = ui.page
+    ui.open(PAGE)
+    section(ui).get_by_role("button", name="Add a follow-up").click()
+    form = page.get_by_role("dialog", name="Add a follow-up")
+    form.get_by_role("button", name="Add follow-up").click()
+    expect(form.get_by_role("alert")).to_contain_text("Say what you are waiting on")
+    assert ui.sent == []
+    form.get_by_label("What are you waiting on or looking for?").fill("Insurance certificate")
+    form.get_by_label("Due").fill("2027-01-09")
+    form.get_by_label("Assigned to").select_option("uma")
+    form.get_by_role("button", name="insurance").click()
+    form.get_by_role("button", name="Add follow-up").click()
+    article = section(ui).get_by_role("article", name="Insurance certificate")
+    expect(article).to_be_visible()
+    expect(form).to_have_count(0)
+    assert ui.sent == [("POST", "", {
+        "title": "Insurance certificate", "due_on": "2027-01-09", "assigned_to": "uma", "tags": ["insurance"]})]
+
+    article.get_by_role("button", name="Edit").click()
+    form = page.get_by_role("dialog", name="Edit follow-up")
+    form.get_by_label(re.compile("^Detail")).fill("The old one ended in December.")
+    form.get_by_role("button", name="Save").click()
+    expect(article.get_by_text("Changed the detail.")).to_be_visible()
+    assert ui.sent[-1] == ("PATCH", "f4", {"detail": "The old one ended in December.", "revision": "r1"})
+
+    article.get_by_label("Add a note").fill("They will send it on Friday")
+    article.get_by_role("button", name="Add", exact=True).click()
+    expect(article.get_by_role("listitem").first).to_contain_text("They will send it on Friday")
+    expect(article.get_by_label("Add a note")).to_have_value("")
+
+    article.get_by_role("button", name="Close").click()
+    dialog = page.get_by_role("dialog", name="Close this follow-up")
+    dialog.get_by_label("No longer needed").check()
+    dialog.get_by_label(re.compile("^Note")).fill("New supplier")
+    dialog.get_by_role("button", name="Close follow-up").click()
+    expect(article.get_by_text("Closed this follow-up: No longer needed. New supplier")).to_be_visible()
+    article.get_by_role("button", name="Reopen").click()
+    expect(article.get_by_text("Reopened this follow-up.")).to_be_visible()
+    expect(article.get_by_role("button", name="Close")).to_be_visible()
+
+
+def test_someone_elses_change_is_explained_and_nothing_typed_is_lost(ui):
+    page = ui.page
+    ui.open(PAGE)
+    article = section(ui).get_by_role("article")
+    article.get_by_role("button", name="Edit").click()
+    form = page.get_by_role("dialog", name="Edit follow-up")
+    form.get_by_label(re.compile("^Detail")).fill("My words")
+    ui.change("f1", {"title": "Signed amendment 3"})
+    form.get_by_role("button", name="Save").click()
+    expect(form.get_by_role("alert")).to_contain_text("Someone else changed this follow-up while you were editing")
+    expect(form.get_by_label(re.compile("^Detail"))).to_have_value("My words")
+    expect(row(ui, "Signed amendment 3")).to_have_count(1)
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    # Their title stays and only the field edited here is sent.
+    assert ui.sent[-1] == ("PATCH", "f1", {"detail": "My words", "revision": "r2"})
+    assert (ui.rows["f1"]["title"], ui.rows["f1"]["detail"]) == ("Signed amendment 3", "My words")
+
+    ui.next_error = (403, "This group is read-only.")
+    article.get_by_label("Add a note").fill("Keep this")
+    article.get_by_role("button", name="Add", exact=True).click()
+    expect(article.get_by_role("alert")).to_contain_text("This group is read-only.")
+    expect(article.get_by_label("Add a note")).to_have_value("Keep this")
+
+
+def test_a_half_written_note_is_not_lost_without_asking(ui):
+    page = ui.page
+    ui.open(PAGE)
+    article = section(ui).get_by_role("article")
+    article.get_by_label("Add a note").fill("Half a note")
+    row(ui, RECEIPTS).click()
+    prompt = page.get_by_role("alertdialog").or_(page.get_by_role("dialog"))
+    expect(prompt).to_be_visible()
+    prompt.get_by_role("button", name=re.compile("stay|keep", re.I)).click()
+    expect(article.get_by_label("Add a note")).to_have_value("Half a note")
+    row(ui, RECEIPTS).click()
+    prompt.get_by_role("button", name=re.compile("discard|leave", re.I)).click()
+    expect(section(ui).get_by_role("article", name=RECEIPTS).get_by_label("Add a note")).to_have_value("")
+    row(ui, "Signed copy of amendment 3").click()
+    expect(section(ui).get_by_role("article", name="Signed copy of amendment 3")).to_be_visible()
+
+
+def test_a_reader_sees_no_control_they_may_not_use(ui):
+    ui.operations = []
+    ui.open(PAGE)
+    expect(section(ui).get_by_role("article")).to_be_visible()
+    for name in ("Add a follow-up", "Edit", "Close", "Reopen", "Add"):
+        expect(section(ui).get_by_role("button", name=name, exact=True)).to_have_count(0)
+    expect(section(ui).get_by_label("Add a note")).to_have_count(0)
+
+
+def test_the_section_follows_the_server(ui):
+    page = ui.page
+    ui.open("/groups/group-a")
+    expect(page.get_by_role("link", name=re.compile("^Follow-ups")).first).to_be_visible()
+    ui.set_on(False)
+    ui.open("/groups/group-a")
+    expect(page.get_by_role("link", name=re.compile("^Prompts")).first).to_be_visible()
+    expect(page.get_by_text("Follow-ups", exact=True)).to_have_count(0)

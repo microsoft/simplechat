@@ -133,6 +133,7 @@ REGISTERED_BLUEPRINT_POLICIES = {
     # Mixed: the workspace list is user_required, the Control Center list needs its admin role.
     # Both are pinned in SENSITIVE_ROUTE_POLICIES.
     "backend_legal_hold": ("login_required",),
+    "backend_follow_ups": ("login_required",),
     "backend_workspace_conversation_usage": ("login_required",),
     "backend_workspace_identities": ("login_required",),
     "chat_links": ("login_required", "user_required"),
@@ -443,6 +444,14 @@ SENSITIVE_ROUTE_POLICIES = {
     ("route_backend_conversation_access_requests.py", "api_workspace_conversation_access_end"): (
         "login_required", "user_required",
     ),
+    ("route_backend_follow_ups.py", "api_group_follow_ups"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_create_group_follow_up"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_group_follow_up_options"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_group_follow_up"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_update_group_follow_up"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_add_group_follow_up_note"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_close_group_follow_up"): ("login_required", "user_required"),
+    ("route_backend_follow_ups.py", "api_reopen_group_follow_up"): ("login_required", "user_required"),
     ("route_backend_legal_hold.py", "api_group_legal_hold"): ("login_required", "user_required"),
     ("route_backend_legal_hold.py", "api_group_legal_hold_history"): ("login_required", "user_required"),
     ("route_backend_legal_hold.py", "api_group_legal_hold_release_request"): ("login_required", "user_required"),

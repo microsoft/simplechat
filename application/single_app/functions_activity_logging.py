@@ -2392,6 +2392,51 @@ def log_conversation_access_event(
         return False
 
 
+def log_follow_up_event(
+    event: str,
+    group_id: str,
+    follow_up_id: str,
+    title: str,
+    user_id: str,
+    user_email: str,
+    details: Optional[Dict[str, Any]] = None
+) -> None:
+    """
+    Record that someone added, edited, closed or reopened a follow-up. Its own history has the
+    values before and after.
+
+    Args:
+        event (str): 'created', 'edited', 'closed' or 'reopened'
+        group_id (str): ID of the group
+        follow_up_id (str): ID of the follow-up
+        title (str): Its title after the change
+        user_id (str): User ID of the person who made the change
+        user_email (str): Email of that person
+        details (dict, optional): 'changed' field names for an edit, or the 'reason' for a close
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': f'follow_up_{event}',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'follow_up': {'follow_up_id': follow_up_id, 'title': title, **(details or {})},
+            'description': f'Follow-up {event}',
+        })
+    except Exception as error:
+        log_event(
+            message='A follow-up was changed but its activity record could not be saved.',
+            extra={'group_id': group_id, 'event': event, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_workspace_archive_event(
     event: str,
     group_id: str,

@@ -56,6 +56,10 @@ ACTIVITY_TYPES = {
     "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
     "legal_hold_released": ("Legal hold released", "groups"),
+    "follow_up_created": ("Follow-up added", "groups"),
+    "follow_up_edited": ("Follow-up edited", "groups"),
+    "follow_up_closed": ("Follow-up closed", "groups"),
+    "follow_up_reopened": ("Follow-up reopened", "groups"),
     "held_item_deleted": ("Item on legal hold deleted", "groups"),
     "legal_workspace_created": ("Legal workspace created", "groups"),
     "case_details_changed": ("Case details changed", "groups"),
@@ -531,6 +535,17 @@ def _describe_legal_hold(record, facts):
     return "", case_number
 
 
+def _describe_follow_up(record, facts):
+    follow_up = record.get("follow_up") if isinstance(record.get("follow_up"), dict) else {}
+    title = _text(follow_up.get("title"))
+    facts.add("Done by", _value(record, "actor", "email"))
+    facts.add("Follow-up", title)
+    facts.add("Changed", ", ".join(humanize(name) for name in follow_up.get("changed") or []))
+    facts.add("Reason", humanize(follow_up.get("reason")))
+    facts.add("Follow-up ID", follow_up.get("follow_up_id"))
+    return "", title
+
+
 def _case_value(value):
     if isinstance(value, list):
         return ", ".join(_text(item) for item in value) or "nothing"
@@ -669,6 +684,8 @@ def describe_activity(record):
         summary, detail = _describe_conversation_access(record, facts)
     elif activity_type in ("legal_hold_placed", "legal_hold_released", "held_item_deleted"):
         summary, detail = _describe_legal_hold(record, facts)
+    elif activity_type.startswith("follow_up_"):
+        summary, detail = _describe_follow_up(record, facts)
     elif activity_type == "case_details_changed":
         summary, detail = _describe_case_details(record, facts)
     elif activity_type == "workspace_agreement_changed":

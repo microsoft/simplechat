@@ -1,7 +1,7 @@
 # test_v2_workspace_archive.py
 """
 Browser test for the group archive screens.
-Version: 1.0.441
+Version: 1.0.467
 Implemented in: 1.0.441
 
 This test ensures that a group's Owner can ask for an archive and see it through each step, that a
@@ -226,6 +226,22 @@ def test_every_reason_is_read_before_the_gaps_are_accepted(page, theme, width, h
     expect(review.get_by_role("checkbox")).to_have_count(0)
     expect(review.get_by_role("button")).to_have_count(1)
     assert server.changes()[1:] == [("POST", "/api/groups/group-a/archive/accept-gaps", {"archive_id": "archive-1"})]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_follow_ups_are_named_where_a_group_can_have_them(page, enabled):
+    gaps = {
+        "gap_count": 1, "gap_reasons": [{"kind": "follow_ups", "reason": "changed_while_archiving", "count": 1}],
+        "gaps": [{"kind": "follow_ups", "id": "group-a", "reason": "changed_while_archiving"}],
+    }
+    ui = group_page(page, ArchiveServer(standing("gaps", "completed_with_warnings", **gaps)),
+                    {**FEATURES, "enable_workspace_follow_ups": enabled})
+    ui.open("/groups/group-a/settings")
+    listed = "prompts, agent memory, follow-ups and the conversations" if enabled else "prompts, agent memory and the conversations"
+    expect(panel(page).get_by_text(listed)).to_be_visible()
+    # Records from before the section was turned off are still in the package, so a gap is named either way.
+    panel(page).get_by_role("button", name="Read what is missing").click()
+    expect(gap_review(page).get_by_text("Follow-ups", exact=True)).to_be_visible()
 
 
 def test_the_person_who_asked_reads_the_gaps_but_cannot_accept_them(page):

@@ -21,6 +21,7 @@ from functions_file_sync import (
     is_file_sync_enabled_for_group,
     is_file_sync_enabled_for_public_workspace,
 )
+from functions_follow_ups_policy import follow_ups_enabled
 from functions_governance import is_governance_access_allowed
 from functions_group import (
     assert_group_role,
@@ -329,6 +330,11 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         **_links_section(section, role, settings),
         "group": CHAT_LINKS_SECTION_GROUP,
     }
+
+    # Follow-ups is reported only while an administrator has turned it on. Every member adds
+    # follow-ups and notes; what else they may do comes with each follow-up.
+    if follow_ups_enabled(settings):
+        sections["follow-ups"] = {**section(True, True), "group": "knowledge"}
 
     logo = get_workspace_logo_metadata(group)
     owner = group.get("owner") or {}
