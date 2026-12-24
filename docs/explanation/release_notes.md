@@ -10,6 +10,14 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   When a workflow started before 1.0.414 continued after the upgrade, a chat task that had failed because one agent call failed could end as succeeded if the agent had also called another agent that answered. The task now stays failed.
     *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
 
+### **(v1.0.415)**
+
+#### Bug Fixes
+
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
 ### **(v1.0.414)**
 
 #### Bug Fixes
