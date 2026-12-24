@@ -49,6 +49,6 @@ export const PUBLIC_MANAGE_SECTIONS: PublicManageSection[] = [
         label: 'Conversations',
         group: 'manage',
         icon: MessagesSquare,
-        blurb: "Which conversations used this workspace's documents, and who had them.",
+        blurb: "Conversations that used this workspace's documents, and who was in them.",
     },
 ];

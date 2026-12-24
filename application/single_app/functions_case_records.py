@@ -2,8 +2,8 @@
 """The case record: a legal workspace's own copy of the conversations that use it.
 
 A conversation that uses a legal workspace belongs to the case as well as to the person who had it.
-The copy stays when that person removes the conversation from their own list. Having a copy shows
-nobody anything: nothing here answers a reader.
+The The copy stays when that person removes the conversation from their own list. Having a copy shows
+nobody anything: ``functions_case_reading`` decides what of it a reader gets.
 
 ``sync_case_record`` is the only writer. It does not hook the places that save or change messages,
 because there are dozens and the next one would be missed. It reads back what was stored since the
@@ -37,6 +37,9 @@ from azure.cosmos.exceptions import (
 )
 
 from functions_appinsights import log_event
+from functions_case_reading_policy import (
+    SHARED_STORE, CaseConversation, private_message_times, start_is_known, writers_of,
+)
 from functions_case_record_policy import (
     belongs_to_record, case_records_enabled, holds_its_content, keeps_case_record, parse_time, turn_start,
 )
@@ -457,6 +460,45 @@ def _used_scopes(rows, conversations, group_id):
     ]
 
 
+def _shown_store(store_keys, conversation_id):
+    """The store people see: a shared conversation itself, not the hidden one behind it."""
+    shared = f'{SHARED_STORE}:{conversation_id}'
+    if shared in store_keys:
+        return shared
+    return next((store_key for store_key in store_keys if store_key.split(':', 1)[1] == conversation_id), '')
+
+
+def _earlier_facts(group, conversation_id, conversations, since, charge):
+    """What the conversation was before its record began, worked out once from the original.
+
+    None of that is copied, but whether a kept turn may be read depends on it: when the conversation
+    began, who wrote in it, and whether something private had been used.
+    """
+    earlier, first, times = {}, {}, []
+    for store_key in conversations:
+        rows = _message_times(store_key, charge)
+        timed = [(sent, row['id']) for row in rows if (sent := parse_time(row.get('timestamp')))]
+        times.extend(sent for sent, _message_id in timed)
+        wanted = {row['id'] for row in rows if not belongs_to_record(row, since)}
+        first_id = min(timed)[1] if timed else None
+        found = {message['id']: message for message in _read_messages(
+            store_key, wanted | ({first_id} if first_id else set()), charge,
+        )}
+        earlier[store_key] = [found[message_id] for message_id in sorted(wanted & set(found))]
+        first[store_key] = [found[first_id]] if first_id in found else []
+    shown_store = _shown_store(list(conversations), conversation_id)
+    shown = conversations.get(shown_store) or {}
+    return {
+        'started_at': min(times).isoformat() if times else None,
+        'start_known': all(start_is_known(messages) for messages in first.values() if messages) and any(first.values()),
+        'writers': writers_of(
+            earlier.get(shown_store) or [], shared=shown_store.startswith(f'{SHARED_STORE}:'),
+            owner_user_id=_text(shown.get('user_id')),
+        ),
+        'used_other_sources': bool(private_message_times(earlier, shown_store, group['id'])),
+    }
+
+
 def _new_header(group, conversation_id, usage, conversations, charge):
     if usage is None or usage.get('conversation_kind') not in _KEPT_KINDS or not conversations:
         return None
@@ -485,8 +527,13 @@ def _sync(group, conversation_id, usage, rows, charge):
         # The conversation is gone, so there is nothing to compare with. What the header says about a
         # copy that failed stays true.
         return header, 0
-    before = json.dumps([header['stores'], header['pointers'], header['too_large']], sort_keys=True)
+    before = json.dumps(
+        [header['stores'], header['pointers'], header['too_large'], header.get('earlier')], sort_keys=True,
+    )
     record, since = _Record(header, charge), parse_time(header['since'])
+
+    if 'earlier' not in header:
+        header['earlier'] = _earlier_facts(group, conversation_id, conversations, since, charge)
 
     # Written first, so a turn can always find a record that exists.
     stored_ids = {conversation_id, *(name.split(':', 1)[1] for name in conversations)}
@@ -512,8 +559,7 @@ def _sync(group, conversation_id, usage, rows, charge):
         record.save(f'{KIND_CONVERSATION}|{store_key}', {'kind': KIND_CONVERSATION, 'store': store_key}, conversation)
         header['stores'] = {**header['stores'], store_key: {'through_ts': newest}}
 
-    # What people see: a shared conversation itself, not the hidden one behind it.
-    shown = conversations.get(f'collaboration:{conversation_id}') or next(iter(conversations.values()), {})
+    shown = conversations.get(_shown_store(list(conversations), conversation_id)) or next(iter(conversations.values()), {})
     header.update({
         'owner_user_id': _text(shown.get('created_by_user_id') or shown.get('user_id')) or header.get('owner_user_id', ''),
         'title': _text(shown.get('title')) or header.get('title', ''),
@@ -521,7 +567,7 @@ def _sync(group, conversation_id, usage, rows, charge):
     })
     sync = header.get('sync') or {}
     unchanged = not record.copied and before == json.dumps(
-        [header['stores'], header['pointers'], header['too_large']], sort_keys=True,
+        [header['stores'], header['pointers'], header['too_large'], header.get('earlier')], sort_keys=True,
     )
     recent = _text(sync.get('synced_at')) > (_now() - HEADER_REFRESH).isoformat()
     if not (unchanged and recent and sync.get('pending') is False):
@@ -746,6 +792,30 @@ def iter_case_record(header, kind):
             **item[kind], '_ts': item.get('source_ts'),
             'case_record': {name: item[name] for name in _COPY_FIELDS if name in item},
         }
+
+
+def load_case_conversation(group, conversation_id, usage):
+    """Everything a decision about reading needs, from the case's own copy, or ``None`` without one.
+
+    The copy is brought up to date first, so a mask or a withdrawn answer counts. Raises when it can't
+    be. The originals are never returned.
+    """
+    header = sync_case_record(group, conversation_id, usage=usage)
+    if header is None:
+        return None
+    conversations = list(iter_case_record(header, KIND_CONVERSATION))
+    stores = {conversation['case_record']['store']: [] for conversation in conversations}
+    for message in iter_case_record(header, KIND_MESSAGE):
+        stores.setdefault(message['case_record']['store'], []).append(message)
+    shown_store = _shown_store(list(stores), conversation_id)
+    shown = next((entry for entry in conversations if entry['case_record']['store'] == shown_store), {})
+    return CaseConversation(
+        group_id=group['id'], legal_since=parse_time(legal_since(group)), since=parse_time(header['since']),
+        earlier=header.get('earlier'), shown_store=shown_store,
+        owner_user_id=_text(shown.get('created_by_user_id') or shown.get('user_id')), stores=stores,
+        conversations=conversations, usage_rows=_usage_rows(header['pointers'], None),
+        complete=not header['too_large'] and (header.get('sync') or {}).get('pending') is False,
+    )
 
 
 # ---------------------------------------------------------------------------

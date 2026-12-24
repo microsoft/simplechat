@@ -71,6 +71,7 @@ except ImportError:
     # navigation seam tied to the one server text it needs without importing the full
     # settings writer boundary in that harness.
     REFUSAL_MESSAGES = {GROUP_MANAGER_REQUIRED: "Only the group owner or an admin can do this."}
+from functions_case_reading_policy import case_team_may_read
 from functions_case_record_policy import keeps_case_record
 from functions_legal_workspace_policy import is_legal_workspace, legal_since, workspace_type
 from functions_settings import (
@@ -315,8 +316,9 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
         "group": GROUP_MANAGE_SECTION_GROUP,
     }
     # Conversations is reported only while an administrator has turned the list on. Like
-    # Activity, its route admits the Owner and Admins in every status.
-    if workspace_conversation_list_enabled(settings, "group"):
+    # Activity, its route admits the Owner and Admins in every status. A legal workspace also has it
+    # while its Owner and Admins can read its case record.
+    if workspace_conversation_list_enabled(settings, "group") or case_team_may_read(group, settings):
         sections["conversations"] = {
             **section(manage_manager, reason=manage_reason, viewable=manage_viewable),
             "group": GROUP_MANAGE_SECTION_GROUP,
@@ -363,6 +365,7 @@ def build_group_workspace_context(user_id, group_id, settings, *, user_info=None
             "workspace_type": workspace_type(group),
             "legal_since": legal_since(group),
             "keeps_case_record": keeps_case_record(group, settings),
+            "case_team_reads": case_team_may_read(group, settings),
         },
         "agreement": _agreement_state(group, user_id, settings),
         "role": role,

@@ -59,7 +59,7 @@ A legal workspace whose Owner never edited the text uses the new standard text, 
 
 `agreement_disclosures()` in `functions_workspace_agreement_policy.py` returns what every legal workspace's agreement has to say, whatever its Owner wrote. Each sentence is added at the end. The Owner sees it but can't edit or remove it. Adding one makes everyone accept again. Each version and each acceptance records the codes in `disclosures`.
 
-There is one, "The Owner and Admins of this workspace can read conversations that use it", and it is off, because they can't. `CASE_READING_AVAILABLE` is a constant, not a setting. The change that makes reading possible turns it on. `told_at()` returns when a person first accepted a text with the sentence, and `None` until then.
+There is one, "The Owner and Admins of this workspace can read conversations that use it", and every legal workspace's agreement has it, because an administrator can turn reading on at any time (see [LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md#reading)). `CASE_READING_AVAILABLE` is a constant, not a setting. `told_at()` returns when a person first accepted a text with the sentence, and `None` until then.
 
 ### API
 

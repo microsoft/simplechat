@@ -97,21 +97,21 @@ export function AskToDeleteDialog({ itemType, itemId, name, onClose }: {
             </>}>
             {requestId && groupId ? (
                 <p role="status" className="text-sm text-text-2">
-                    The {itemType} stays until a different person approves.{' '}
+                    The {itemType} will be deleted after someone else approves your request.{' '}
                     <OpenRequestLink requestId={requestId} groupId={groupId} />
                 </p>
             ) : (
                 <div className="space-y-3 text-sm text-text-2">
-                    <p>This group is on legal hold, so a second person has to approve.</p>
+                    <p>This group is on legal hold, so someone else needs to approve this.</p>
                     <label className="block">Reason (required)
                         <textarea rows={3} value={reason} required maxLength={HOLD_REASON_MAX_LENGTH} disabled={busy}
                             onChange={(event) => setReason(event.target.value)}
                             className="mt-1 w-full rounded-lg border border-edge bg-surface-1 px-2 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60" />
                     </label>
                     <ol className="list-decimal space-y-2 rounded-lg bg-surface-2 py-3 pr-3 pl-7 text-xs">
-                        <li>You send this request. The {itemType} stays.</li>
-                        <li>A different Owner, Admin or administrator approves within 3 days.</li>
-                        <li>{itemType === 'document' ? 'Every version' : 'The prompt'} is deleted permanently. A record of who asked and approved is kept.</li>
+                        <li>You send this request.</li>
+                        <li>Another Owner, Admin or administrator has 3 days to approve it.</li>
+                        <li>{itemType === 'document' ? 'Every version' : 'The prompt'} is permanently deleted, and the group&apos;s history shows who asked and who approved.</li>
                     </ol>
                     {error ? <p role="alert" className="text-danger">{error}</p> : null}
                 </div>

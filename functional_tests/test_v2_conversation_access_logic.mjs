@@ -1,5 +1,5 @@
 // test_v2_conversation_access_logic.mjs
-// Version: 1.0.420
+// Version: 1.0.479
 // Implemented in: 1.0.419
 // Reading a group's conversation with approval: where it is offered, which conversations a grant
 // opens and until when, how long is left, how sources that can't be named and content that isn't
@@ -87,7 +87,7 @@ assert.deepEqual(listWithheld({
     messages: [{ role: 'user', masked: 'all' }, { role: 'assistant', masked: 'part' }, { role: 'file' }, { role: 'image' }],
 }), [
     'Masked text in 2 messages', 'Content of 1 attached file', '1 image',
-    "1 turn that did not use this group's documents", 'The rest of this very long conversation',
+    "1 question that didn\u2019t use this group's documents", 'The rest of this very long conversation',
 ]);
 
 // The time left is never overstated, and the last day stands out.
@@ -116,11 +116,16 @@ assert.deepEqual(maskedPlaces({ role: 'user', content: marked }), []);
 assert.deepEqual(maskedPlaces({ role: 'user', masked: 'part' }), []);
 
 // People are told their conversations can be read, only where that is possible.
-const reading = /only if a different person approves/;
+const reading = /for a limited time if someone else approves/;
 assert.match(workspaceConversationNotice(on, 'group'), reading);
 assert.doesNotMatch(workspaceConversationNotice(listed, 'group'), reading);
 assert.doesNotMatch(workspaceConversationNotice(on, 'public'), reading);
 assert.match(chatConversationNotice(on, { documents: true, group: true, public: false }), reading);
+// A case record is read without an approval, so its notices never say that reading needs one.
+assert.doesNotMatch(workspaceConversationNotice(on, 'group', true), reading);
+assert.match(workspaceConversationNotice({}, 'group', true), /can also read the ones that started after everyone in them accepted/);
+assert.match(chatConversationNotice(on, { documents: true, group: true, public: false, caseTeamReads: true }),
+    /The Owner and Admins of a legal workspace named above can also read it\.$/);
 assert.doesNotMatch(chatConversationNotice(on, { documents: true, group: false, public: true }), reading);
 
 console.log('Conversation access logic checks passed.');

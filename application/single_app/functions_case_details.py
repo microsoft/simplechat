@@ -247,7 +247,7 @@ def _remind(group, due):
     sent = create_notification(
         notification_type=DISPOSITION_REMINDER_NOTIFICATION_TYPE,
         title="Disposition date reached",
-        message=f"{name} reached its disposition date, {due}. Nothing has been deleted.",
+        message=f"{name} reached its disposition date, {due}. Review what should happen to its records.",
         link_url=f"/v2/groups/{quote(group_id, safe='')}/case",
         link_context={"workspace_type": "group", "group_id": group_id},
         metadata={"group_id": group_id, "disposition_date": due},

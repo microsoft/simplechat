@@ -100,7 +100,9 @@ your organization uses legal workspaces and lets you create them. Choose
 - The type can't be changed after the workspace is created.
 - A bar on every section tells members that the workspace is on hold. **What this
   means** opens the full rules, and for the Owner and Admins a link to **Legal hold**. The directory shows a badge only to members.
-- Who can read a conversation is the same as in any other group.
+- Your organization can also let the workspace's Owner and Admins read its copy of a
+  conversation. The agreement and the **Case record** line in chat tell you when they can. See
+  [Read a case's conversations](#read-a-cases-conversations).
 
 #### Keep the case details
 
@@ -132,7 +134,7 @@ run, and they get a notification with a link to the group.
 
 As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
 Markdown. In a group that isn't legal, also choose whether to ask before opening the group,
-uploading or chatting. **Check the changes** shows what changes and who has to accept before
+uploading or chatting. **Review changes** shows what changes and who has to accept before
 you save. A new text asks everyone again, you included, and members' scheduled workflows and
 File Sync stop until each person accepts.
 
@@ -470,7 +472,7 @@ read conversations in the list. A different person has to approve.
 2. In **Your request**, enter a reason and, if you have one, a case number. Choose
    how long you need, then choose the **Ask to read** button.
 3. The conversations show **Waiting for approval**. The request expires after three
-   days if nobody decides. To cancel it, choose **Open request** and deny it.
+   days if nobody reviews it. To cancel it, choose **Open request** and deny it.
 4. Once it's approved, choose **Read** on a conversation. It opens in place of the
    list, with your reason, who approved it and the time left in **Your access**.
    Choose **Back to conversations** to return.
@@ -482,6 +484,20 @@ open is recorded, and the people in it may be told that it can be read.
 **Who can read** lists the access that has been given. Any owner or admin who sees it
 can choose **End access**. You can also end your own while you read. If a request or
 access covers one of your own conversations, it isn't shown to you.
+
+#### Read a case's conversations
+
+In a legal workspace, your organization can let the Owner and Admins read the workspace's own copy of
+its conversations without a request.
+
+1. Open **Conversations** in the workspace and choose one. On a wide screen it opens beside the list.
+2. Read it. You can't change, export or join it, and each one you open is recorded.
+3. If some questions are hidden, choose **Ask to read** to request access. Someone else reviews your
+   request.
+
+A conversation opens only if it began after everyone in it accepted the workspace agreement. From the
+point where it uses another private source, such as a member's own documents, nothing more opens. A conversation that a
+member removed from their own list stays here.
 
 ## Use the classic workspace
 

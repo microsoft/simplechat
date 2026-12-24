@@ -4,6 +4,8 @@
 
 In a group workspace, an Owner or Admin can be given approved access to read a conversation that used the group's documents. Access needs two people: the one who reads, and a different one who approved. It is read-only, ends by itself, can be revoked, and every conversation opened is recorded.
 
+A legal workspace can also let its Owner and Admins read its own copy of some conversations without a request. See [LEGAL_CASE_RECORDS.md](LEGAL_CASE_RECORDS.md#reading). This page is about the approved access, which works there too.
+
 An Owner or Admin asks in the group's **Conversations** list. The request is decided on the **Approvals** page.
 
 **Version implemented: 1.0.375**

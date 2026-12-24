@@ -50,7 +50,7 @@ const CARDS: { id: CardId; title: string; icon: LucideIcon; meta?: string }[] = 
     { id: 'links', title: 'References and related cases', icon: Link2 },
     { id: 'custom', title: 'More fields', icon: ListPlus, meta: 'Set up by an administrator' },
 ];
-const DISPOSITION_HINT = 'Reminds the Owner and Admins on this date. Nothing is deleted.';
+const DISPOSITION_HINT = 'The Owner and Admins get a reminder on this date.';
 
 /** Nothing entered yet, so there is no record to read and every card opens for editing. */
 function isEmptyCase({ details }: CaseDetails) {
@@ -330,7 +330,7 @@ export function CaseDetailsSection({ groupId, interactionDisabled, onBusyChange,
                 <GlassButton size="sm" variant="subtle" onClick={() => setAttempt((count) => count + 1)}>Retry case details</GlassButton>} /> : null}
             {!value || !draft ? (loadError ? null : <SectionSkeleton />) : empty ? (
                 <form className="space-y-4" onSubmit={submit}>
-                    <SectionIntro title="Case details" description="Nothing has been entered for this case yet. Every member of this workspace can read what you add." />
+                    <SectionIntro title="Case details" description="There are no case details yet. Anything you add can be seen by every member of this workspace." />
                     {cards.map((card) => (
                         <SectionCard key={card.id} id={`case-${card.id}`} title={card.title} icon={card.icon} meta={card.meta} headingLevel={3}>
                             <CardForm card={card.id} value={value} draft={draft} disabled={saving} onChange={setDraft} />
@@ -344,7 +344,7 @@ export function CaseDetailsSection({ groupId, interactionDisabled, onBusyChange,
                     <CaseSummary details={value.details} />
                     {dispositionReached(value.details.disposition_date) ? (
                         <p role="note" className="rounded-xl border border-edge bg-warn-soft px-3 py-2 text-sm text-text-1">
-                            This case reached its disposition date, {caseDayText(value.details.disposition_date)}. Nothing has been deleted.
+                            This case reached its disposition date, {caseDayText(value.details.disposition_date)}. Review what should happen to its records.
                         </p>
                     ) : null}
                     {cards.map((card) => {

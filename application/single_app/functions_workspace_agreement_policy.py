@@ -40,10 +40,10 @@ DEFAULT_LEGAL_AGREEMENT_TEXT = (
 )
 
 
-# Whether the Owner and Admins of a legal workspace can read the conversations that use it. They can't
-# yet, so its agreement doesn't say so. The change that makes reading possible turns this on, and
-# nothing else may. It is not a setting: the agreement has to say what the code does.
-CASE_READING_AVAILABLE = False
+# Whether the application lets the Owner and Admins of a legal workspace read the conversations that use
+# it (functions_case_reading). It is not a setting: an administrator may turn reading on at any time, so
+# the agreement has to say so before that. What a person wrote before accepting it never opens.
+CASE_READING_AVAILABLE = True
 CASE_TEAM_READS_CONVERSATIONS = "case_team_reads_conversations"
 CASE_READING_SENTENCE = "The Owner and Admins of this workspace can read conversations that use it."
 

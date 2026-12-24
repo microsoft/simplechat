@@ -3,7 +3,9 @@
 
 - ``GET /api/workspaces/<scope_type>/<scope_id>/conversation-usage`` is for the workspace: the
   person themselves (personal), the group's Owner and Admins, or the public workspace's Owner and
-  Admins. Each kind of workspace has its own visibility setting.
+  Admins. Each kind of workspace has its own visibility setting. A legal workspace whose Owner and
+  Admins can read its case record has the list without that setting, and then without titles: a
+  title is made from what was said, and not every conversation opens.
 - ``GET /api/v2/control-center/workspaces/<scope_type>/<scope_id>/conversation-usage`` is for
   Control Center administrators and needs only the index setting.
 
@@ -28,8 +30,9 @@ from functions_appinsights import log_event
 from functions_authentication import (
     admin_required, control_center_required, get_current_user_id, login_required, user_required,
 )
+from functions_case_reading_policy import case_reading_enabled, case_team_may_read
 from functions_control_center_activity import activity_csv_cell
-from functions_group import assert_group_role
+from functions_group import assert_group_role, find_group_by_id
 from functions_public_workspaces import find_public_workspace_by_id, get_user_role_in_public_workspace
 from functions_settings import get_settings
 from functions_workspace_conversation_usage import (
@@ -111,8 +114,15 @@ def _export_lines(rows):
         yield line(('Export incomplete: the rest of the list could not be read. Export it again.',))
 
 
-def _usage_response(scope_type, scope_id, *, export=False, from_control_center=False):
+def _without_what_was_said(row):
+    return {**row, 'conversation_title': '', 'other_workspace_count': None}
+
+
+def _usage_response(scope_type, scope_id, *, export=False, from_control_center=False, titles=True):
     filters = {name: str(request.args.get(name) or '').strip()[:200] for name in _FILTERS}
+    if not titles:
+        # A search would tell which titles hold a word.
+        filters['search'] = ''
     if filters['state'] and filters['state'] not in USAGE_STATES:
         return jsonify({'error': 'Unknown conversation state.'}), 400
     if any(filters[name] and not _DATE.fullmatch(filters[name]) for name in ('date_from', 'date_to')):
@@ -127,6 +137,7 @@ def _usage_response(scope_type, scope_id, *, export=False, from_control_center=F
     try:
         if export:
             rows = iter_workspace_conversation_usage(scope_type, scope_id, filters)
+            rows = rows if titles else map(_without_what_was_said, rows)
             # The first read happens here, so a storage error is an error and not a broken file.
             first = next(rows, None)
             response = Response(
@@ -135,7 +146,10 @@ def _usage_response(scope_type, scope_id, *, export=False, from_control_center=F
                 headers={'Content-Disposition': 'attachment; filename="workspace-conversations.csv"'},
             )
         else:
-            response = jsonify(list_workspace_conversation_usage(scope_type, scope_id, filters))
+            page = list_workspace_conversation_usage(scope_type, scope_id, filters)
+            if not titles:
+                page = {**page, 'conversations': [_without_what_was_said(row) for row in page['conversations']]}
+            response = jsonify({**page, 'titles_shown': titles})
     except Exception as error:
         log_event(
             '[WORKSPACE_CONVERSATION_USAGE] The conversation list could not be read.',
@@ -148,9 +162,18 @@ def _usage_response(scope_type, scope_id, *, export=False, from_control_center=F
     return response, 200
 
 
+def _listed_for_its_case(scope_type, scope_id, settings):
+    """Whether this is a legal workspace whose Owner and Admins can read its case record."""
+    if scope_type != 'group' or not case_reading_enabled(settings) or settings.get(USAGE_INDEX_ENABLED_SETTING) is not True:
+        return False
+    return case_team_may_read(find_group_by_id(scope_id), settings)
+
+
 def _workspace_response(scope_type, scope_id, *, export=False):
-    """Answer the people who run a workspace, while its administrator setting is on."""
-    if not workspace_conversation_list_enabled(get_settings(), scope_type):
+    """Answer the people who run a workspace, while an administrator lets them see the list."""
+    settings = get_settings()
+    listed = workspace_conversation_list_enabled(settings, scope_type)
+    if not listed and not _listed_for_its_case(scope_type, scope_id, settings):
         return jsonify({'error': 'Not found.'}), 404
     try:
         _assert_workspace_reader(get_current_user_id(), scope_type, scope_id)
@@ -158,7 +181,7 @@ def _workspace_response(scope_type, scope_id, *, export=False):
         return jsonify({'error': 'Workspace not found.'}), 404
     except PermissionError:
         return jsonify({'error': 'You do not have access to this list.'}), 403
-    return _usage_response(scope_type, scope_id, export=export)
+    return _usage_response(scope_type, scope_id, export=export, titles=listed)
 
 
 def _control_center_response(scope_type, scope_id, *, export=False):

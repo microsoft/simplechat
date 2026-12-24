@@ -1,5 +1,5 @@
 // test_v2_conversation_usage_logic.mjs
-// Version: 1.0.356
+// Version: 1.0.479
 // Implemented in: 1.0.356
 // The Conversations list: the route each reader uses, what is said about history that was not
 // counted, which documents can be opened, and who each notice names.
@@ -26,6 +26,8 @@ assert.equal(
     '/api/v2/control-center/workspaces/group/g%201/conversation-usage/export.csv?state=deleted',
 );
 
+assert.match(conversationUsagePath(group, { ...EMPTY_CONVERSATION_USAGE_FILTERS, user_id: 'ana' }, 1), /\?user_id=ana&page=1/);
+
 // A past conversation's turns were not counted, so it never reads as zero.
 assert.equal(describeConversationTurns({ backfilled: true, turn_count: 0 }), 'Turns not counted');
 assert.equal(describeConversationTurns({ backfilled: true, turn_count: 1 }), '1 turn');
@@ -46,7 +48,7 @@ const personalOn = { ...index, enable_personal_workspace_conversation_visibility
 const inGroup = { documents: true, group: true, public: false };
 assert.equal(workspaceConversationNotice(index, 'group'), null);
 assert.equal(workspaceConversationNotice({ enable_group_workspace_conversation_visibility: true }, 'group'), null);
-assert.match(workspaceConversationNotice(groupOn, 'group'), /owner and admins can see .*not what was said/);
+assert.match(workspaceConversationNotice(groupOn, 'group'), /owner and admins can see .*but not the messages/);
 assert.equal(workspaceConversationNotice(groupOn, 'public'), null);
 assert.equal(chatConversationNotice(index, inGroup), null);
 assert.equal(chatConversationNotice(groupOn, { ...inGroup, documents: false }), null);

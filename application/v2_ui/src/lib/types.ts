@@ -1048,6 +1048,8 @@ export interface WorkspaceRef {
     name: string;
     /** A legal workspace that keeps its own copy of the conversations that use it. */
     keeps_case_record?: boolean;
+    /** Its Owner and Admins can read that copy. */
+    case_team_reads?: boolean;
 }
 
 /** How the AI notice may be dismissed. Mirrors `AI_NOTICE_FREQUENCIES`. */

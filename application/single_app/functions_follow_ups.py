@@ -42,6 +42,8 @@ DETAIL_MAX_LENGTH = 4000
 NOTE_MAX_LENGTH = 4000
 RESOLUTION_MAX_LENGTH = 2000
 MAX_TAGS = 20
+MAX_SEARCH_TEXTS = 3
+SEARCH_TEXT_MAX_LENGTH = 200
 SEARCH_MAX_LENGTH = 200
 DEFAULT_PAGE_SIZE = 25
 MAX_PAGE_SIZE = 100
@@ -49,7 +51,9 @@ HISTORY_LIMIT = 100
 READ_ONLY_MESSAGE = 'This group is read-only right now, so follow-ups can\'t be changed.'
 MAX_HISTORY_LIMIT = 1000
 
-EDITABLE_FIELDS = ('title', 'detail', 'assigned_to', 'due_on', 'tags')
+EDITABLE_FIELDS = ('title', 'detail', 'assigned_to', 'due_on', 'tags', 'look_outside', 'search_text')
+# What monitoring's web search looks for. A change to one of these can ask for earlier results again.
+WORDING_FIELDS = ('title', 'detail', 'search_text')
 
 
 class FollowUpConflictError(PublicError):
@@ -177,15 +181,38 @@ def _clean_assigned_to(value, group):
     return {'user_id': value, 'display_name': names[value]}
 
 
+def _clean_look_outside(value):
+    if value is not None and type(value) is not bool:
+        raise PublicValueError('Choose whether monitoring searches the web for this follow-up.')
+    return value
+
+
+def _clean_search_text(value):
+    """The exact texts monitoring may send to a web search, instead of the title."""
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise PublicValueError('Send the search terms as a list.')
+    texts = [' '.join(_clean_text(text, 'A search term', SEARCH_TEXT_MAX_LENGTH).split()) for text in value]
+    texts = list(dict.fromkeys(text for text in texts if text))
+    if len(texts) > MAX_SEARCH_TEXTS:
+        raise PublicValueError(f'A follow-up can have up to {MAX_SEARCH_TEXTS} search terms.')
+    return texts
+
+
 def _clean_field(name, value, group, current=None):
     if name == 'title':
         return _clean_text(value, 'The title', TITLE_MAX_LENGTH, required=True)
     if name == 'detail':
-        return _clean_text(value, 'The detail', DETAIL_MAX_LENGTH)
+        return _clean_text(value, 'The details', DETAIL_MAX_LENGTH)
     if name == 'due_on':
         return _clean_due_on(value)
     if name == 'tags':
         return _clean_tags(value, group, (current or {}).get('tags') or ())
+    if name == 'look_outside':
+        return _clean_look_outside(value)
+    if name == 'search_text':
+        return _clean_search_text(value)
     return _clean_assigned_to(value, group)
 
 
@@ -270,7 +297,9 @@ def _payload(follow_up, *, user_id, role, writable):
         **{name: follow_up.get(name) for name in (
             'id', 'title', 'detail', 'status', 'closed_reason', 'resolution_note', 'assigned_to', 'due_on',
             'tags', 'created_by', 'created_at', 'updated_by', 'updated_at', 'closed_by', 'closed_at',
+            'look_outside',
         )},
+        'search_text': follow_up.get('search_text') or [],
         'revision': follow_up.get('_etag'),
         'operations': follow_up_operations(follow_up, user_id=user_id, role=role, writable=writable),
     }
@@ -395,16 +424,22 @@ def create_follow_up(user, group_id, body):
 
 
 def update_follow_up(user, group_id, follow_up_id, body):
-    """Change the fields that were sent. Returns the follow-up and the names of what changed."""
+    """Change the fields that were sent. Returns the follow-up and the names of what changed.
+
+    ``check_outside_again`` goes with a change to the wording. Web results that were not relevant to
+    the old wording, or whose finding was dismissed, are then judged again. Without it they are not.
+    """
     group, role = open_group(user['user_id'], group_id, write=True)
-    body = _body(body, ('revision', *EDITABLE_FIELDS))
+    body = _body(body, ('revision', 'check_outside_again', *EDITABLE_FIELDS))
+    if type(body.get('check_outside_again', False)) is not bool:
+        raise PublicValueError('Choose whether previous results are reviewed again.')
     follow_up = _opened_follow_up(group_id, follow_up_id, body.get('revision'))
     _require_operation(follow_up, 'edit', user_id=user['user_id'], role=role)
     changes = []
     for name in EDITABLE_FIELDS:
         if name not in body:
             continue
-        before = follow_up.get(name)
+        before = follow_up.get(name) or ([] if name == 'search_text' else follow_up.get(name))
         # Someone who has left stays on the follow-up until it is assigned to someone else.
         if name == 'assigned_to' and body[name] and (before or {}).get('user_id') == body[name]:
             continue
@@ -413,6 +448,11 @@ def update_follow_up(user, group_id, follow_up_id, body):
             changes.append({'field': name, 'before': before, 'after': after})
     if any(change['field'] == 'assigned_to' for change in changes):
         _require_operation(follow_up, 'assign', user_id=user['user_id'], role=role)
+    if body.get('check_outside_again'):
+        if not any(change['field'] in WORDING_FIELDS for change in changes):
+            raise PublicValueError('Change the title, details or search terms to review previous results again.')
+        before = follow_up.get('outside_round') or 0
+        changes.append({'field': 'outside_round', 'before': before, 'after': before + 1})
     if changes:
         moment = _now()
         follow_up.update({change['field']: change['after'] for change in changes})
@@ -450,7 +490,7 @@ def link_finding(user, group_id, follow_up_id, finding_id, statement):
 def list_open_follow_ups(group_id):
     """Every open follow-up of the group, for its monitor. Not for a request: it checks no one."""
     rows = _query(
-        group_id, 'c.id, c.title, c.detail', ['c.record_type = @record_type', 'c.status = @status'],
+        group_id, 'c.id, c.title, c.detail, c.look_outside, c.search_text, c.outside_round', ['c.record_type = @record_type', 'c.status = @status'],
         {'@record_type': RECORD_FOLLOW_UP, '@status': STATUS_OPEN},
     )
     return sorted((normalize_cosmos_document(row) for row in rows), key=lambda row: row['id'])

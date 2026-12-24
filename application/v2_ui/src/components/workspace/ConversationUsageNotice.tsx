@@ -11,9 +11,11 @@ import {
 import { useBootstrapStore } from '../../stores/bootstrapStore';
 
 /** Always shown on the workspace page: it describes the workspace, so it can't be dismissed. */
-export function WorkspaceConversationNotice({ scopeType }: { scopeType: 'group' | 'public' }) {
+export function WorkspaceConversationNotice({ scopeType, caseTeamReads }: {
+    scopeType: 'group' | 'public'; caseTeamReads?: boolean;
+}) {
     const features = useBootstrapStore((state) => state.data?.features);
-    const text = workspaceConversationNotice(features, scopeType);
+    const text = workspaceConversationNotice(features, scopeType, caseTeamReads);
     return text ? (
         <p role="note" className="flex items-start gap-2 rounded-xl border border-edge bg-info-soft px-3 py-2 text-xs leading-relaxed text-text-2">
             <Info size={15} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />{text}
@@ -21,13 +23,13 @@ export function WorkspaceConversationNotice({ scopeType }: { scopeType: 'group' 
     ) : null;
 }
 
-export function ChatConversationNotice({ documents, group, publicWorkspace }: {
-    documents: boolean; group: boolean; publicWorkspace: boolean;
+export function ChatConversationNotice({ documents, group, publicWorkspace, caseTeamReads }: {
+    documents: boolean; group: boolean; publicWorkspace: boolean; caseTeamReads: boolean;
 }) {
     const features = useBootstrapStore((state) => state.data?.features);
-    const text = chatConversationNotice(features, { documents, group, public: publicWorkspace });
+    const text = chatConversationNotice(features, { documents, group, public: publicWorkspace, caseTeamReads });
     // Dismissed per scope, so adding another kind of workspace shows it again.
-    const key = `${CONVERSATION_USAGE_NOTICE_SESSION_KEY}.${group}.${publicWorkspace}`;
+    const key = `${CONVERSATION_USAGE_NOTICE_SESSION_KEY}.${group}.${publicWorkspace}${caseTeamReads ? '.case' : ''}`;
     const [dismissed, setDismissed] = useState<string[]>([]);
     if (!text || dismissed.includes(key) || isNoticeDismissedForSession(key)) return null;
     return (

@@ -42,7 +42,7 @@ BLOCKED_MESSAGE = 'This message was blocked by content safety.'
 UNAVAILABLE_MESSAGE = 'This message is not available.'
 # Stands where masked text was. v2_ui/src/lib/conversationAccess.ts draws it.
 MASKED_MARKER = '\u27e6masked\u27e7'
-_SHOWN_ROLES = ('user', 'assistant', 'file', 'image', 'safety')
+SHOWN_ROLES = ('user', 'assistant', 'file', 'image', 'safety')
 
 # The markers an answer carries for its citations, as v2_ui/src/lib/citations.ts reads them. Here the
 # trailing ids are optional, because a marker that lost them still names the file.
@@ -72,7 +72,7 @@ def _web_url(value):
     return url if url.lower().startswith(('https://', 'http://')) else ''
 
 
-class _WorkspaceDocuments:
+class WorkspaceDocuments:
     """Which cited documents belong to the workspace the grant is for."""
 
     def __init__(self, usage):
@@ -98,7 +98,7 @@ def _load_messages(container, conversation_id):
         ),
         parameters=[
             {'name': '@conversation_id', 'value': conversation_id},
-            {'name': '@roles', 'value': list(_SHOWN_ROLES)},
+            {'name': '@roles', 'value': list(SHOWN_ROLES)},
             {'name': '@limit', 'value': MAX_MESSAGES_PER_VIEW + 1},
         ],
         partition_key=conversation_id,
@@ -129,13 +129,13 @@ def _load_conversation(usage):
     )
 
 
-def _is_current(message):
+def is_current_message(message):
     metadata = _mapping(message.get('metadata'))
     active = _mapping(metadata.get('thread_info')).get('active_thread')
     return metadata.get('is_generated_chat_artifact') is not True and (active is True or active is None)
 
 
-def _display_role(message):
+def display_role(message):
     source_role = _text(_mapping(message.get('metadata')).get('source_role')).lower()
     return source_role if source_role in ('file', 'image', 'safety') else message.get('role')
 
@@ -267,9 +267,9 @@ def _public_citations(message, documents):
     return citations
 
 
-def _public_message(message, owner_name, documents):
+def public_message(message, owner_name, documents):
     metadata = _mapping(message.get('metadata'))
-    role = _display_role(message)
+    role = display_role(message)
     shown = {'id': message.get('id'), 'role': role, 'timestamp': message.get('timestamp')}
     if role in ('file', 'image'):
         uploaded = role == 'file' or metadata.get('is_user_upload') is True
@@ -311,7 +311,7 @@ def _turns(messages):
     """Split into turns: a question and everything up to the next one."""
     turns = []
     for message in messages:
-        if not turns or _display_role(message) == 'user':
+        if not turns or display_role(message) == 'user':
             turns.append([])
         turns[-1].append(message)
     return turns
@@ -337,10 +337,10 @@ def read_granted_conversation(access):
     truncated = len(messages) > MAX_MESSAGES_PER_VIEW
     messages = [
         message for message in exclude_soft_deleted_messages(messages[:MAX_MESSAGES_PER_VIEW])
-        if _is_current(message) and message.get('role') in _SHOWN_ROLES
+        if is_current_message(message) and message.get('role') in SHOWN_ROLES
     ]
     messages = exclude_superseded_orchestration_attempts(order_retry_messages(messages))
-    documents = _WorkspaceDocuments(usage)
+    documents = WorkspaceDocuments(usage)
     scope = content_scope(access['settings'])
     hidden_turns = 0
     if scope == CONTENT_SCOPE_WORKSPACE_TURNS:
@@ -363,7 +363,7 @@ def read_granted_conversation(access):
         'content_scope': scope,
         'other_workspace_count': len(usage.get('other_workspaces') or []),
         'messages': [
-            _public_message(message, owner_name, documents)
+            public_message(message, owner_name, documents)
             for message in _checked_messages(messages, owner_user_id)
         ],
         'hidden_turn_count': hidden_turns,
