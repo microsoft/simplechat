@@ -26,7 +26,7 @@ sys.path.insert(0, str(APP_DIR))
 
 from test_support import map_server_harness as harness  # noqa: E402
 from test_support.shared_map_harness import (  # noqa: E402
-    GROUP_CONVERSATION, STATE, ClientSession, map_action, reset_state, shared_map_modules,
+    STATE, ClientSession, map_action, reset_state, shared_map_modules,
 )
 
 S2 = "sentinel-2-l2a"
