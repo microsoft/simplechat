@@ -12,6 +12,7 @@ from functions_workflow_definition_contract import (
     _boolean, _name, _object, normalize_workflow_input_processing, normalize_workflow_output_contract,
     validate_workflow_publication_completion, workflow_output_kind_matches,
 )
+from functions_workflow_document_selection import is_since_last_run
 from functions_workflow_loop_schema import WORKFLOW_DOCUMENT_ITEM_SCHEMA, normalize_workflow_iterable
 from functions_workflow_limits import WORKFLOW_MAX_EXECUTION_ADMISSIONS, WORKFLOW_REPEAT_ITERATIONS_MAX
 
@@ -441,6 +442,10 @@ def compile_workflow_flow(workflow):
     flow = region(workflow.get("flow"), 1, root=True)
     if set(catalogue) != set(task_nodes):
         raise WorkflowDefinitionError("Every catalogue task must occur exactly once in the executable flow.")
+    for task_id, node_id in task_nodes.items():
+        if node_loop_ids[node_id] and is_since_last_run((catalogue[task_id].get("document_action") or {}).get("document_selection")):
+            # One task keeps one mark a run, and every pass of a loop would read the same documents.
+            raise WorkflowDefinitionError("A task inside a loop can't select the documents added since the last run.")
 
     def output_contract(node):
         if node["kind"] == "collect":

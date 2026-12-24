@@ -725,6 +725,7 @@ def _document_target_view(task, handles, user_id, changed_files):
         return {
             'action': action.get('type'), 'target_mode': 'recent',
             'recent_window_minutes': action.get('recent_window_minutes'), 'workspaces': workspaces,
+            **({'window': dict(selection['window'])} if isinstance(selection, dict) and selection.get('window') else {}),
             'filters': copy.deepcopy(selection.get('filters')) if isinstance(selection, dict) else None,
             'on_empty': selection.get('on_empty') if isinstance(selection, dict) else 'error',
             'time_basis': selection.get('time_basis', 'added_or_updated') if isinstance(selection, dict) else 'added_or_updated',
@@ -2356,6 +2357,9 @@ class _Applier(StepOperations):
     def op_update_task_document_window(self, op):
         task, action = self._selected_action(op['task'])
         action['recent_window_minutes'] = op['recent_window_minutes']
+        if action['document_selection'].pop('window', None) and action['document_selection']['on_empty'] == 'skip_run':
+            # A window of minutes is always rolling, and only a since-last-run window can skip the run.
+            action['document_selection']['on_empty'] = 'report'
         self.touched_tasks.add(task['id'])
 
     def op_replace_task_document_filter(self, op):
