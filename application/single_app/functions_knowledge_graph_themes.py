@@ -8,8 +8,13 @@ element. No model is called here.
 What decides a theme is only what documents say:
 
 - an entity takes part when a document is one of its sources;
-- two entities are tied by a relationship that a document states, and more weakly by citing the
-  same passage of a document.
+- two entities are tied by a relationship that a document states, and more weakly by being named
+  in the same passage of a document.
+
+What is read from a file's structure, such as an email's addresses, thread and attachments, takes
+part through its relationships only. All of an email's structure cites the passage with its header,
+which says nothing about what that passage is about. Such entities also do not make a theme by
+themselves and are listed after the others.
 
 Conversations, memories and generated files never tie entities together, so which entities share
 a theme tells nobody what such an item said.
@@ -50,9 +55,19 @@ def _has_document(element):
     return any(is_document_source(source_id) for source_id in element.get('source_document_ids') or [])
 
 
+def is_structural(node):
+    """Whether this comes from a file's structure, such as an email's addresses or a schema's elements."""
+    return bool((node.get('attributes') or {}).get('structural'))
+
+
+def member_rank(node):
+    """Sorts a theme's members: what texts and records name first, then the most connected."""
+    return is_structural(node), -(node.get('degree') or 0), node['id']
+
+
 def _is_read_from_text(node):
-    """Whether a document's text names this entity, not only a spreadsheet's cells or a schema."""
-    if (node.get('attributes') or {}).get('structural'):
+    """Whether a document's text names this entity, not only a spreadsheet's cells or a file's structure."""
+    if is_structural(node):
         return False
     return any(
         is_document_source(reference.get('document_id') or '') and not reference.get('locator')
@@ -78,6 +93,8 @@ def _tie_weights(members, edges):
             _add_weight(weights, edge['source_node_id'], edge['target_node_id'], float(edge.get('weight') or 1))
     passages = defaultdict(set)
     for node_id in sorted(members):
+        if is_structural(members[node_id]):
+            continue
         for reference in members[node_id].get('source_refs') or []:
             document_id, chunk_id = reference.get('document_id') or '', reference.get('chunk_id')
             if chunk_id and is_document_source(document_id) and not reference.get('locator'):
@@ -259,7 +276,7 @@ def _cluster_id(level, group, previous, taken):
 
 
 def _cluster(cluster_id, level, parent_id, group, members):
-    ranked = sorted(group, key=lambda node_id: (-(members[node_id].get('degree') or 0), node_id))
+    ranked = sorted(group, key=lambda node_id: member_rank(members[node_id]))
     return {
         'id': cluster_id, 'item_type': 'cluster', 'level': level, 'parent_cluster_id': parent_id,
         'node_count': len(group), 'sub_theme_count': 0,
@@ -393,4 +410,4 @@ class ReaderThemes:
         return self._counted(cluster)
 
 
-__all__ = ['LEVEL_SUB_THEME', 'LEVEL_THEME', 'ReaderThemes', 'detect_themes']
+__all__ = ['LEVEL_SUB_THEME', 'LEVEL_THEME', 'ReaderThemes', 'detect_themes', 'member_rank']

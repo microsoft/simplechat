@@ -233,7 +233,11 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
             enabled: true, published_version: version, building_version: options.building ? version + 1 : null,
             node_count: nodes.length, edge_count: edges.length, size_bytes: size, updated_at: '2026-12-18T15:42:00Z',
             build: options.building
-                ? { total_documents: documents.length + 6, completed_documents: documents.length - 4, failed_documents: 1 } : null,
+                ? {
+                    total_documents: documents.length + 6, completed_documents: documents.length + 5, failed_documents: 1,
+                    phase: 'writing', phase_number: 4, phase_count: 6, phase_completed: 500, phase_total: 1000,
+                } : null,
+            reading: null, failure: null, can_rebuild: false,
             sources: [{ source_type: 'conversation', included: true, count: 12 }, { source_type: 'prompt', included: true, count: 1 }],
             status: options.building ? 'building' : 'ready', published_at: '2026-12-18T15:42:00Z',
         },
@@ -277,6 +281,7 @@ export function disabledKnowledgeGraphStatus(): Json {
     return {
         enabled: false, published_version: null, building_version: null, node_count: 0, edge_count: 0,
         size_bytes: 0, updated_at: null, build: null, sources: [], status: null, published_at: null,
+        reading: null, failure: null, can_rebuild: false,
     };
 }
 
@@ -306,6 +311,11 @@ export function createKnowledgeGraphFixtureClient(
     return {
         scope,
         status: async (signal) => { await wait(signal); return readKnowledgeGraphStatus(fixture.status); },
+        rebuild: async () => {
+            await wait();
+            fixture.status = { ...fixture.status, status: 'queued', failure: null, can_rebuild: false };
+            return readKnowledgeGraphStatus(fixture.status);
+        },
         schema: async (signal) => { await wait(signal); return readKnowledgeGraphSchema(fixture.schema); },
         nodes: async (query = {}, signal) => {
             await wait(signal);

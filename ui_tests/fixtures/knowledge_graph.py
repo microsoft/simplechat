@@ -1,7 +1,7 @@
 # knowledge_graph.py
 """
 Closed HTTP fixtures for the V2 knowledge graph section.
-Version: 1.0.448
+Version: 1.0.457
 Implemented in: 1.0.357
 
 `KnowledgeGraphRoutes` answers the read API of docs/explanation/features/KNOWLEDGE_GRAPH.md over a
@@ -22,7 +22,7 @@ from ui_tests.fixtures.workspace_authoring import OWNER_ID, SPA_INDEX, Workspace
 DISABLED_STATUS = {
     "enabled": False, "published_version": None, "building_version": None, "node_count": 0,
     "edge_count": 0, "size_bytes": 0, "updated_at": None, "build": None, "sources": [], "status": None,
-    "published_at": None,
+    "published_at": None, "reading": None, "failure": None, "can_rebuild": False,
 }
 ALLOWED_QUERY = {
     "status": set(), "schema": set(), "versions": set(), "node": set(),
@@ -58,6 +58,7 @@ class KnowledgeGraphRoutes:
         self.source_changes = []
         self.graph_requests = []
         self.graph_failures = {}
+        self.rebuilds = []
 
     def fail_graph_once(self, resource, status=503, error="The knowledge graph is temporarily unavailable."):
         self.graph_failures[resource] = (status, error)
@@ -81,6 +82,15 @@ class KnowledgeGraphRoutes:
         if entry.method == "PATCH" and rest.startswith("sources/") and (scope_type, scope_id) == (
                 self.scope_type, self.scope_id):
             self._change_source(route, unquote(rest.removeprefix("sources/")), entry.body)
+            return
+        if entry.method == "POST" and rest == "rebuild" and (scope_type, scope_id) == (self.scope_type, self.scope_id):
+            self.rebuilds.append(entry.body)
+            if "rebuild" in self.graph_failures:
+                status, error = self.graph_failures.pop("rebuild")
+                self._json(route, {"error": error}, status)
+                return
+            self.graph["status"] = {**self.graph["status"], "status": "queued", "failure": None, "can_rebuild": False}
+            self._json(route, self.graph["status"])
             return
         parts = rest.split("/")
         resource = {1: parts[0], 2: "theme" if parts[0] == "themes" else "node", 3: "neighborhood"}.get(len(parts), "")

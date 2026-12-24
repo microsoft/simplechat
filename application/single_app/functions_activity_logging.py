@@ -2252,7 +2252,8 @@ def log_knowledge_graph_activity(
     """Log one finished step of building a knowledge graph.
 
     ``activity_type`` is ``knowledge_graph_extraction``, ``knowledge_graph_version_build``,
-    ``knowledge_graph_version_publish`` or ``knowledge_graph_theme_summary``. ``details`` holds counts, identifiers and token usage,
+    ``knowledge_graph_version_publish``, ``knowledge_graph_rebuild_requested`` or
+    ``knowledge_graph_theme_summary``. ``details`` holds counts, identifiers and token usage,
     never content read from a document.
     """
     now = datetime.utcnow().isoformat()

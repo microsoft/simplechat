@@ -64,6 +64,7 @@ RELATIONSHIP_HAS_COLUMN = "has_column"
 RELATIONSHIP_HAS_VALUE = "has_value"
 RELATIONSHIP_RELATES_TO = "relates_to"
 RELATIONSHIP_JOINS_WITH = "joins_with"
+RELATIONSHIP_NESTED_IN = "nested_in"
 
 # What document_classification holds when nobody has classified the document.
 NO_CLASSIFICATION = "none"
@@ -232,7 +233,8 @@ class GraphDraft:
             entity.mentions += 1
             # Whether the model is asked about it can change what everyone sees, so a conversation
             # only some can open does not decide that for a name everyone has.
-            entity.in_text = entity.in_text or (located is None and not per_viewer)
+            in_table = any(ref.get("locator") for ref in item["source_refs"])
+            entity.in_text = entity.in_text or not (in_table or per_viewer)
             for alias in item.get("aliases") or []:
                 entity.aliases.setdefault(_normalize_name(alias), alias)
             entity.add(document_id, item["description"], complete(item["source_refs"]), per_viewer)
@@ -525,8 +527,13 @@ class GraphDraft:
                         "classified", "not_classified_reason", "selector",
                     )},
                     "column_count": len(table["column_names"]),
+                    **{field: table[field] for field in ("format", "path", "namespace") if table.get(field)},
+                    **({"parent_table_node_id": located.table_node_id(table["parent_table_key"])}
+                       if table.get("parent_table_key") else {}),
                 },
             )
+            if table.get("parent_table_key"):
+                link(table_id, located.table_node_id(table["parent_table_key"]), RELATIONSHIP_NESTED_IN, refs)
             link(_element_id("document", document_id), table_id, RELATIONSHIP_HAS_TABLE, refs)
             column_ids = {}
             for position, column in enumerate(table["columns"], start=1):
@@ -674,16 +681,21 @@ class _TableReferences:
     def __init__(self, document, tables):
         self._document = document
         self._selectors = {table["table_key"]: table.get("selector") for table in tables}
+        self._paths = {table["table_key"]: table["path"] for table in tables if table.get("path")}
 
     def table_node_id(self, table_key):
         return _element_id("table", self._document["id"], table_key)
 
     def _locator(self, locator):
         table_key = locator["table_key"]
+        # A calculation opens a spreadsheet by its selector. A file of records has a path instead.
+        place = (
+            {"kind": "structured", "path": self._paths[table_key]} if table_key in self._paths
+            else {"kind": "tabular", "selector": self._selectors[table_key]}
+        )
         return {
-            "kind": "tabular", "document_id": self._document["id"],
-            "file_name": self._document.get("file_name"), "table_node_id": self.table_node_id(table_key),
-            "selector": self._selectors[table_key],
+            "document_id": self._document["id"], "file_name": self._document.get("file_name"),
+            "table_node_id": self.table_node_id(table_key), **place,
             **{field: value for field, value in locator.items() if field not in ("kind", "table_key")},
         }
 

@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.448 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.457 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes and their summaries, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -73,6 +73,7 @@ source_id, source_revision, scope_key    # source_id: see "Source ids"
 part, part_count                      # a large source is stored as several items
 save_id                               # same on every part of one save; tells a finished save from a mixed one
 extraction_model, ontology_revision
+text_revision                         # hash of the text the model read; null when it read none, absent on older items
 entities: [{local_id, name, type, description, source_refs: [{chunk_id, page_number}]}]
 relationships: [{source_local_id, target_local_id, type, description, weight, source_refs}]
 tables: []                            # filled for a spreadsheet, see Tabular sources; [] when read from an older item
@@ -101,7 +102,7 @@ edge:    id, graph_key, scope_key, version, item_type,
 cluster: id, graph_key, scope_key, version, item_type,
          level, parent_cluster_id,             # 0 a theme, 1 a sub-theme of parent_cluster_id
          node_count, sub_theme_count,
-         document_count,                       # documents that name its members; null in versions before 1.0.448
+         document_count,                       # documents that name its members; null in versions before 1.0.457
          top_node_ids: [],                     # up to 10 members, the most connected first
          title, summary, summary_generated_at, # null until a theme summary is written
          summary_source_ids: [],               # every document the summary was written from
@@ -128,7 +129,8 @@ Every node and edge carries `source_document_ids`, with at least one document. R
 
 ```
 workspace_state: id = scope_key, published_version, building_version, ontology_revision,
-                 build: {total_documents, completed_documents, failed_documents} | null,
+                 build: {total_documents, completed_documents, failed_documents, phase, phase_number, phase_count,
+                         phase_completed, phase_total} | null,
                  node_count, edge_count, size_bytes, updated_at
 version:         id = graph_key, version,
                  status: "building" | "published" | "superseded" | "failed",
@@ -138,15 +140,17 @@ version:         id = graph_key, version,
                  document_count, source_counts: {<source type>: n}, entity_index_ready, merge_pending_count,
                  theme_count, snapshot_path,
                  summary_bytes                 # added by summaries written after it was measured
-job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version" | "scan_sources",
+job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version" | "scan_sources"
+                           | "release_scope",
                  status: "queued" | "running" | "succeeded" | "failed",
                  source_type, source_id, source_revision, version,
                  outcome: "extracted" | "not_included" | "published" | "nothing_to_build" | "waiting"
                           | "indexed" | "nothing_to_index" | "index_missing" | "superseded"
-                          | "described" | "scanned" | null,
+                          | "described" | "scanned" | "released" | null,
                  source_marker, source_name, cited_document_ids,     # extract_source of another source than a document
                  source_digest,                                      # scan_sources
                  attempts, not_before, rerun, requested_by,
+                 failure_code, failures, failed_at,                  # until it is asked for again or succeeds
                  lease_owner, lease_expires_at, error, created_at, updated_at
 ontology:        id = "{scope_key}:ontology", revision,
                  entity_types: [{name, description}],
@@ -165,11 +169,11 @@ One index, `simplechat-graph-index`: `id`, `node_id`, `scope_key`, `graph_versio
 
 | Field | Values |
 |---|---|
-| `graph_status` | `not_included`, `queued`, `extracting`, `extracted`, `in_graph`, `failed` |
+| `graph_status` | `not_included`, `queued`, `extracting`, `extracted`, `in_graph`, `failed`, or `None` while the workspace's graph is off |
 | `graph_version` | The published version the document is in, or `None` |
 | `graph_error` | Short safe message when `failed` |
 | `graph_reason` | Short safe message when `not_included` and there is a reason to give; every other status clears it |
-| `graph_updated_at` | ISO timestamp |
+| `graph_updated_at` | ISO timestamp. It stays when the graph is turned off, and tells that something may have been read from the file |
 
 ### Store interface
 
@@ -178,10 +182,12 @@ One index, `simplechat-graph-index`: `id`, `node_id`, `scope_key`, `graph_versio
 ```
 build_knowledge_graph_scope_key(scope_type, scope_id)
 get_workspace_graph_state(scope_key)
-get_workspace_graph_summary(scope_key)        # {status, published_version, published_at, building_version, build}
+get_workspace_graph_summary(scope_key)        # {status, published_version, published_at, building_version, build,
+                                              #  reading, failure, can_rebuild}
 get_published_graph_key(scope_key)            # None when nothing is published
 save_extraction_parts(source_type, source_id, source_revision, scope_key, parts)
 get_extraction(source_id, source_revision)
+get_extraction_of_text(source_id, text_revision)              # what the model found in exactly this text, or None
 write_graph_elements(graph_key, items)
 get_denied_document_ids(graph_key, readable_document_ids)     # what the reads below take
 query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, sort="name", page=1, page_size=50,
@@ -209,7 +215,7 @@ search_graph_entities(graph_key, *, search_text=None, vector=None, top=20, denie
 delete_graph_index_entries(graph_key, node_ids=None)         # delete_version calls it without node_ids
 ```
 
-For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `list_entity_index_nodes`, `list_node_clusters`, `list_published_versions`, `count_unfinished_graph_jobs`, `set_build_progress` and `record_version_details`.
+For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `has_running_graph_jobs`, `list_failed_graph_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `list_entity_index_nodes`, `list_node_clusters`, `list_published_versions`, `count_unfinished_graph_jobs`, `set_build_progress` and `record_version_details`.
 
 ### Queue interface
 
@@ -220,6 +226,7 @@ notify_document_ready(document_id, user_id, *, file_name, group_id=None, public_
 notify_document_deleted(document, user_id=None)
 notify_document_metadata_changed(before, after, user_id=None)
 notify_scope_enabled(scope_type, scope_id, user_id=None)     # also after the ontology changes
+notify_scope_disabled(scope_type, scope_id, user_id=None)    # the owner turned it off; the one that works while it is off
 notify_conversation_deleted(conversation, user_id=None)
 notify_conversation_text_removed(conversation_id, user_id)   # a message was deleted or masked
 notify_memory_deleted(user_id, memory_id)
@@ -246,7 +253,8 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 
 | Route | Returns |
 |---|---|
-| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, status, published_at, sources}` |
+| `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, reading, failure, can_rebuild, status, published_at, sources}` |
+| `POST /rebuild` | The new `/status`, for the workspace's owner and admins only. 409 when nothing failed |
 | `GET /schema` | `{revision, entity_types, relationship_types, origin}` |
 | `GET /nodes?query=&entity_type=&node_kind=&cluster_id=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
 | `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}], sources: [{id, source_type, name}], theme: {id, title} | null}` |
@@ -272,7 +280,10 @@ Details the user interface relies on:
 - **`status`** is what the graph is doing: `building`, `queued` (documents still to be read, or a build waiting to start), `failed` (the last build failed for good), `ready` or `not_built`. It is `null` while the graph is off. The jobs decide it, so a build whose worker stopped for good is `failed`, and `building_version` and `build` are then `null`.
 - **`published_at`** is when the version in use was published. `updated_at` also changes when a build starts or fails.
 - **`sources`** on `/status` is `[{source_type, included, count}]`, one entry for each kind of source this workspace can hold beside documents: whether it is switched on, and how many the caller can see in the published version. It is empty while the graph is off.
-- **`build`** is `null` when nothing is building. Otherwise it is `{total_documents, completed_documents, failed_documents}` for `building_version`, so every member can see progress, not only managers.
+- **`reading`** is `null` when no file is waiting to be read. Otherwise it is `{documents, other}`, each `{total, completed, failed}`, counted from the jobs that read them: those waiting, and those that ended since the build of the published version began. `other` counts conversations, memories and generated files of a personal workspace. A group's are not counted for anyone, because its members cannot all open the same ones.
+- **`build`** is `null` when nothing is building. Otherwise it is the progress of `building_version`, so every member can see it, not only managers. By then every file has been read, so its three document counts are final. `phase` is the step the build is at (`embedding`, `merging`, `themes`, `writing`, `indexing`, `publishing`), `phase_number` of `phase_count`, with `phase_completed` of `phase_total` where the step can be counted. A client must accept a phase it does not know.
+- **`failure`** is `null`, or `{code, message, failed_at, retry_at}` of the last build, or of the job that collects the workspace's files. `retry_at` is the next automatic try, while `status` is `queued`; it is `null` once the job gave up and `status` is `failed`. `message` is for people and holds nothing private.
+- **`can_rebuild`** says that something failed, a build or files that could not be read, and that the caller may start it again.
 - **`sort`** on `/nodes` is `name` (default) or `degree` (highest first). The graph view opens on the most connected node.
 - **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
 - **`/neighborhood`** includes the center node in `nodes`, and every edge's two ends are in `nodes`. `truncated` is true when `limit` left connected nodes out; the most connected nodes are kept.
@@ -305,7 +316,7 @@ What a graph did for a search is a finding, collected with `graph_search_report(
 
 ### Activity types
 
-`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_theme_summary`, `knowledge_graph_settings_change`. An administrator's change to who may use the graph is an `admin_action` record with the action `knowledge_graph_access_updated`; see Settings and enablement. The first four carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
+`knowledge_graph_extraction`, `knowledge_graph_version_build`, `knowledge_graph_version_publish`, `knowledge_graph_rebuild_requested`, `knowledge_graph_theme_summary`, `knowledge_graph_settings_change`. An administrator's change to who may use the graph is an `admin_action` record with the action `knowledge_graph_access_updated`; see Settings and enablement. The first three and `knowledge_graph_theme_summary` carry `status` and, under `knowledge_graph`, counts and token usage. A document whose cached extraction is reused logs none.
 
 Token usage is also recorded as `token_usage` activity with `additional_context.source` set to `knowledge_graph` and `step` to `propose_ontology`, `extract`, `merge_entities` or `embed_entities`, for the person whose change queued the work, or `summarize_theme`, for the person who asked.
 
@@ -420,8 +431,8 @@ functions_knowledge_graph_tabular_jobs.py            # fetches the file for the 
 All additions; no existing name, shape or default changes.
 
 - **Document field** `graph_reason`: why a file is `not_included`.
-- **`source_refs` items** of a video carry `start_seconds`, the whole second where that stretch starts. No other file type has it. It is on the cached extraction, on nodes and on edges.
-- **Text units** of a video carry `start_seconds` too, and their text holds what was shown on screen. `load_document_text_units` takes an optional `file_name`, which is how it knows a video.
+- **`source_refs` items** of a video, and of audio since 1.0.452, carry `start_seconds`, the whole second where that stretch starts. No other file type has it, nor does a recording transcribed before its times were kept. It is on the cached extraction, on nodes and on edges.
+- **Text units** of video and audio carry `start_seconds` too, and those of a video hold what was shown on screen. `load_document_text_units` takes an optional `file_name`, which is how it knows a recording.
 - **`graph_extractions` entities** read from structure carry `structural: true` and `identity`, the exact key that decides whether two of them are the same. Their items have `extraction_model: null` and `ontology_revision: null`, because no model and no ontology was used.
 - **Entity `attributes`:** `structural: true` on a node read from structure. The build never asks the model whether such a node is the same as another.
 - **`/schema`** also lists the reserved types below when the published graph holds any, after the workspace's own types. They are not part of the stored ontology.
@@ -438,6 +449,60 @@ Reserved `relationship_type` values, all from an `XML schema` entity and with we
 | `imports`, `includes` | `XML schema` |
 
 An element or type is the same in two files when its namespace and its exact spelling are the same. A schema is identified by its path in the workspace.
+
+### Email sources (#2243)
+
+All additions. An Outlook message (`msg`) whose original file is stored is read twice: the model reads its indexed text, as before, and the file itself says who wrote to whom, in which thread and with which attachments. One extraction holds both.
+
+- Entities read from the file carry `structural: true` and `identity`, as those of an XML schema do, and `aliases`. The build never asks the model about them.
+- **`text_revision`** on `graph_extractions` names the text the model read. When only the file or its reader changed, what the model found is taken from the stored extraction and no model call is made.
+- **`READER_REVISIONS`** in the jobs module names the version of each reader that opens a stored file. It is part of the settings fingerprint, so raising one has every workspace read again once.
+- **Failure code** `email_unreadable`.
+- **`/schema`** lists the types below when the published graph holds any.
+
+| Reserved `entity_type` | `identity` | Name |
+|---|---|---|
+| `Email message` | The message id; without one, the document | The subject |
+| `Email thread` | The first message of its references, else the message it replies to, else its own id; without any id, Outlook's conversation id | The subject without "RE:" and the like |
+| `Mailbox` | The email address in lower case; without one, the directory's name for the mailbox, else the name shown | The address, else the name shown |
+| `Email attachment` | The message and the file name | The file name |
+
+Reserved `relationship_type` values, with weight 1:
+
+| Type | From, to |
+|---|---|
+| `sent_by`, `sent_to`, `copied_to`, `blind_copied_to` | `Email message`, `Mailbox` |
+| `in_thread` | `Email message`, `Email thread` |
+| `has_attachment` | `Email message`, `Email attachment` |
+| `has_mailbox` | An entity the model found, `Mailbox` |
+
+**People.** A correspondent is one mailbox by address, in every email. `has_mailbox` links it to an entity the model found in the same email whose name is exactly the name the mailbox is shown under. That entity joins the same person from other documents by the usual rules. The address is never an alias of the person: aliases are shown to everyone who sees a node, and the person may be known from documents whose readers cannot open the email.
+
+**No link from a reply to the message it answers.** Its message may not be in the workspace, or not be readable by everyone who can read the reply. The thread and the sent dates give the order.
+
+### JSON, XML and YAML sources (#2243)
+
+A stored `json`, `xml`, `yaml` or `yml` file is read as tables of records and then takes the path of a spreadsheet: the same `tables`, columns, roles, limits, settings and reserved relationship types as under [Tabular sources](#tabular-sources-2244). All additions:
+
+- **`tables` of an extraction and table `attributes`** also have `format` (`json`, `xml` or `yaml`), `path`, and `namespace` for XML records that have one. The extraction names the parent table in `parent_table_key`, the node in `parent_table_node_id`. `sheet`, `cell_range`, `header_row` and `selector` are null.
+- **`nested_in`** is a reserved link from a table to the table whose records hold its records.
+- **Locators** have `kind: "structured"` and `path` in place of `selector`. No calculation can open such a file, so graph answers do not offer them as table locations.
+- **`source_refs`** cite the indexed chunk that holds the value, not a summary of the file.
+- **An extraction** can hold entities from columns, which have a locator, beside entities the model found in prose, which have none. Only the second kind is put to the merge model.
+
+What is a table:
+
+| In the file | In the graph |
+|---|---|
+| An array of objects; an XML element that repeats under one parent anywhere in the file | A table, one row per record |
+| JSON and YAML: an object with at least two values, all of them objects that have a key in common | A table with the key in the column `(key)` |
+| The file itself, and each object inside a record | Columns, such as `customer.name`. The file is a table of one row |
+| XML attributes, and the text of an element that also has attributes | The columns `@name` and `#text` |
+| An array of plain values | One column in which a record has several values, each counted for itself |
+| Records inside records | A table of their own, `nested_in` the outer one |
+| Several documents in one YAML file | A table with one row per document |
+
+Paths are written `$.orders[*].lines[*]`, `$.services.*` and `/orders/order/line`.
 
 ### Extraction interface
 
@@ -459,7 +524,7 @@ A text unit is `{chunk_id, page_number, text}`. `chunk_id` is the chunk's AI Sea
 - `unit_size` is the number of consecutive text units one model call reads.
 - `local_id` is unique within one extraction. The same entity found by two calls appears twice, and the version build merges it.
 - `weight` is an integer from 1 to 10.
-- An extraction is all or nothing. A failure raises `KnowledgeGraphExtractionError`, whose `code` is `model_unavailable`, `structured_output_rejected`, `call_failed`, `truncated`, `invalid_output`, `invalid_ontology` or `no_text`.
+- An extraction is all or nothing. A failure raises `KnowledgeGraphExtractionError`, whose `code` is `model_unavailable`, `structured_output_rejected`, `throttled`, `timed_out`, `provider_unavailable`, `call_refused`, `call_failed`, `truncated`, `invalid_output`, `invalid_ontology` or `no_text`.
 - `decide_entity_merges(questions, *, model_selection, settings=None, identity_context=None)` returns `{answers, token_usage}`: for each entity, the position of the candidate that is the same thing, or `None`.
 - `propose_ontology_detailed` and `extract_from_text_units_detailed` also return a record of each call. The extraction one keeps what succeeded when a call fails.
 
@@ -473,6 +538,8 @@ Pieces not listed here are completed by the pull requests that build them.
 |---|---|
 | `functions_knowledge_graph_queue.py` | What document and settings code calls; the document `graph_*` fields |
 | `functions_knowledge_graph_jobs.py` | The worker |
+| `functions_knowledge_graph_failures.py` | Why a job failed, whether it is tried again and when, and what people are told |
+| `functions_knowledge_graph_rebuild.py` | Starting a failed graph again, for owners and administrators |
 | `functions_knowledge_graph_build.py` | Merging extractions into nodes and edges |
 | `functions_knowledge_graph_themes.py` | Grouping entities into themes, and a reader's own counts of them |
 | `functions_knowledge_graph_theme_summaries.py` | Writing summaries, and carrying them over to a new version |
@@ -490,6 +557,8 @@ flowchart LR
     hourly[Every hour, or graph turned on] --> scan[scan_sources job] --> extract
     scan --> build
     cache --> build[build_version job]
+    build -. failure that can pass .-> build
+    off[Graph turned off] --> release[release_scope job] --> cleared[Files say nothing about a graph]
     build --> version[New version] --> publish[Publish] --> readers[Readers switch]
 ```
 
@@ -502,24 +571,38 @@ flowchart LR
 | A document is deleted | Its cached extraction is deleted at once, then build |
 | A conversation, memory, generated file, prompt or agent is new, changed or gone | Found by the hourly scan; see [Conversations and other content](#conversations-and-other-content) |
 | An owner turns the graph on | Queue every document the workspace owns |
+| An owner or administrator turns the graph off | Clear the graph status of the workspace's files. The graph is kept |
+| An owner, a workspace admin or an application administrator starts a failed graph again | Read the files that failed, then build at once |
 | An administrator changes who may use the graph, or the model | The same, for every workspace that is allowed and turned on. The loop notices the change; saving settings starts nothing itself |
 
-**Jobs.** A job's id follows from its workspace, type and document, so asking twice is one job. The loop holds a lock only while it finds and claims jobs, and runs up to 3 at a time in each process. A running job renews a 5-minute lease every minute; when its process stops, another takes the job once the lease has passed. A job is tried 3 times, 1 and then 10 minutes apart. A refused model or a reply that stays unusable is not tried again.
+**Jobs.** A job's id follows from its workspace, type and document, so asking twice is one job. The loop holds a lock only while it finds and claims jobs, and runs up to 3 at a time in each process. A running job renews a 5-minute lease every minute; when its process stops, another takes the job once the lease has passed. A job whose process stopped with it 3 times is not started again.
+
+**Failures.** `classify_failure` gives every failure a code from the kind of error, its own code and its HTTP status, never from its text. The code decides whether the job is tried again:
+
+| Tried again | Fails at once |
+|---|---|
+| `throttled`, `timed_out`, `provider_unavailable`, `call_failed`, `embedding_failed` | `model_unavailable` (also 401, 403 and 404), `structured_output_rejected`, `call_refused`, `truncated`, `invalid_output`, `embedding_unavailable` |
+| `storage_unavailable` | `storage_refused` (400, 401, 403 and 413), `element_too_large` |
+| `no_text`, `unexpected` | `invalid_ontology`, `tabular_unreadable`, `interrupted` |
+
+A build waits 1 minute, 10 minutes, 1 hour, 4 hours and 12 hours before its further tries, about 17 hours in all, because nothing else asks for it again. Every other job waits 1 and then 10 minutes. A change in the workspace, or **Build again**, starts the tries over.
+
+**Turned off.** A `release_scope` job sets `graph_status`, `graph_version`, `graph_error` and `graph_reason` of the workspace's files to `None`. It is the only job that runs while a graph is off, and it waits until no other job of the workspace is running, so a build that was under way cannot mark a file afterwards. Turning the master switch off, or taking a workspace off a list, queues one for every workspace concerned. The versions, cached readings and index entries stay, so turning the graph on again reads only what changed, and the next version puts the files back in the graph.
 
 **Reading a document.** The text comes from the chunks in AI Search. The revision is a hash of the chunks, so an unchanged document is never paid for twice, not even after the graph was turned off and on. A failed part of a document is read again up to 2 times before the document fails. [File types](#file-types) lists what is included. Every other type is `not_included`, as are old revisions, documents that wait for approval and documents shared in from elsewhere.
 
 ### File types
 
-Every file except a spreadsheet is read from the text and details the upload already stored, never from the original file again.
+A spreadsheet is read from its stored original. An email and a JSON, XML or YAML file are read from their text and their stored original. Every other file is read from the text and details the upload already stored.
 
 | Extensions | What the graph reads | How | Left out when |
 |---|---|---|---|
 | `txt`, `md`, `html`, `log`, `doc`, `docm`, `docx`, `dotx`, `pdf`, `ppt`, `pptx`, `potx` | The indexed text | Model | No text was indexed |
-| `msg` | The indexed text of the email | Model | No text was indexed |
+| `msg` | The indexed text of the email. With the original stored also sender, recipients, date, thread and the names of attachments | Model for the text; the file itself for the rest | No text was indexed |
 | `one`, `onepkg`, `vsdx` | The indexed text. OneNote gives typed text only | Model | No text was indexed |
-| `json`, `xml`, `yaml`, `yml` | The indexed text | Model | No text was indexed |
+| `json`, `xml`, `yaml`, `yml` | The stored file: its records as tables and columns, and the names and links in them. The passages that hold prose. Without the original, the indexed text. See **Reading JSON, XML and YAML** below | Model for what each column holds and for the prose, then the file itself | It is over 50 MB, holds over a million values, or cannot be read as its format; without the original, when no text was indexed |
 | `jpg`, `jpeg`, `png`, `bmp`, `tiff`, `tif`, `heif`, `heic` | Text read from the image, and the description from vision analysis when an administrator has turned that on | Model | The image has no text and no description |
-| Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript | Model | No speech was found |
+| Audio (`AUDIO_EXTENSIONS` in `config.py`) | The transcript, with the time each part starts | Model | No speech was found |
 | Video (`VIDEO_EXTENSIONS` in `config.py`) | For each 30 seconds: the transcript, on-screen text, and the people, places, topics, keywords and objects Video Indexer named | Model | Nothing was found in the video |
 | `xsd` | Global elements and types, namespaces, and the schemas it includes and imports, from the document record | Structure, no model call | The schema declares no global elements or types and refers to no other schema |
 | `csv`, `xlsx`, `xls`, `xlsm` | The stored file: its tables and columns, and the names and links in them. See **Reading a spreadsheet** below | Model for what each column holds, then the file itself | The original file is not stored, because enhanced citations were off at upload |
@@ -529,14 +612,19 @@ A file that is left out has the status `not_included`, and `graph_reason` says w
 
 Limits of what the upload stores:
 
-- **Audio** evidence has the number of the transcript part, not a time, because the upload keeps none. It keeps no speakers either.
+- **Audio** evidence has the time its part of the transcript starts, for recordings uploaded or processed again since 1.0.452. Older ones have only the number of the part: the times are not known without transcribing again, which costs Speech usage, so it is not done by itself. Audio held for content screening is published without times. Speakers are not kept.
 - **Video** speakers are not kept. People, places and topics are kept only inside the text, so the model reads them there; they are not nodes of their own accord.
 - **XSD** names come from the document record, which holds the first 100 elements, 100 types and 100 references. Local elements, attributes, annotations and the type of an element are not kept, so they are not in the graph.
-- **Email, JSON, XML and YAML** are read as text. Senders, recipients, keys and references are not read from structure.
+- **Email** gives its sender, recipients, thread and attachments only when the original is stored, which needs enhanced citations at upload. Without it the email is read as text alone. The content of attachments is not read. Pictures shown inside the body are not listed. `eml` files are not an accepted upload.
+- **JSON, XML and YAML** without a stored original are read as text, as before 1.0.451. With one, the link between one record and the records inside it is not kept, only that between their tables. `$ref` and other pointers inside a file are not followed. XML files that define entities are left out.
 
 Workspaces whose graph was on before 1.0.394 are read again once at the upgrade, which brings in their existing files of every type above. One that already ran 1.0.394 reads its existing images, audio, video and XSD files the next time an administrator changes a graph setting that has every workspace read again, such as who may use the graph or the model, or its owner turns the graph off and on. New uploads are read at once.
 
 **Reading a spreadsheet.** The job downloads the stored file, reads it row by row for the counts and samples of every column, has the model say what each column holds, and reads the file again for the names and links. The model never sees all rows. The revision is a hash of the stored file's version, its summary and the limits, so changing a limit reads the workspaces' spreadsheets again. Workspaces whose graph was on before 1.0.394 get their spreadsheets the same way, without anyone asking. A process reads one spreadsheet at a time. A damaged or protected file fails and is not tried again.
+
+**Reading an email.** The job has the model read the email's text, then downloads the stored file and reads its Outlook properties. Workspaces whose graph was on before 1.0.450 are read again once at the upgrade, and so for JSON, XML and YAML at 1.0.451. That costs no model call for documents that did not change: their emails gain the structure, and everything else is found in the cache. An email whose stored file is damaged fails and is not tried again.
+
+**Reading JSON, XML and YAML.** The job downloads the stored file and parses it in memory, one file at a time per process. It counts and samples every column, has the model say what each column holds with one call per table, and reads the names and links from the file. The model then reads only the indexed chunks that hold a column of free text. So a data file costs one short call per table instead of all its text, and entities the model used to pick out of raw data are no longer there unless a column holds them. A file that was in a graph before is read this way once at the upgrade, which costs those calls.
 
 **Ontology.** The first document read has the model propose the types from a sample of up to 12 documents. When two workers propose at once, the first one saved is used by both.
 
@@ -552,7 +640,7 @@ An entity is asked about once, at its first build. When the model cannot be aske
 
 **Limits per element.** A description holds up to 2,000 characters from different documents. A node or relationship keeps up to 200 source references, taken from its documents in turn, and at most 20 of one document. `source_document_ids` is always complete.
 
-**Publishing.** A build starts when its workspace has no document left to read. Readers keep the version before until the new one is complete. A failed document is left out, listed in `excluded_document_ids`, and shows `failed` with a reason. A build that stops halfway is deleted and tried again. The first version is not published when no document could be read.
+**Publishing.** A build starts when its workspace has no document left to read. Readers keep the version before until the new one is complete. A failed document is left out, listed in `excluded_document_ids`, and shows `failed` with a reason. A build that stops halfway is deleted and tried again. The first version is not published when no document could be read. Progress is recorded at every step of the build and at most every 15 seconds within one.
 
 **Search index.** `simplechat-graph-index` goes through the same check, create and add-fields process as the other search indexes, and like them is created on an administrator's request. Until an administrator creates it, versions are published with `entity_index_ready: false`. Creating the index, or adding fields to it, queues one `index_version` job for each published version that is in use. The job reads the version's entities, embeds them, reusing stored vectors where the text is unchanged, writes them to the index, removes entries of entities that are gone, marks the version ready, and drops the workspace's cached searches. It never changes the graph, calls no chat model and leaves readers on the version they had. These jobs are claimed before others.
 
@@ -598,7 +686,8 @@ flowchart LR
 **How they are grouped.** Louvain modularity, in the app's own code, so no library was added. It is not random: the same graph gives the same themes. It starts from the themes of the version before, and a theme that shares more than half of its entities with an earlier one keeps that one's id. So the themes of a part of the graph that did not change stay the same.
 
 - A group of fewer than 3 entities joins the group it has the strongest ties with.
-- A theme has at least 3 entities that a document's text names. Entities known only from the cells of a spreadsheet or from an XML schema can join a theme but never make one.
+- A theme has at least 3 entities that a document's text names. Entities known only from the cells of a spreadsheet, the values of a JSON, XML or YAML record, an XML schema or an email's addresses, thread and attachments can join a theme but never make one.
+- What is read from an email's or a schema's structure is tied by its relationships only, not by the passage it cites: all of an email's structure cites the passage with its header. It is listed after a theme's other entities and names a theme only when nothing else does.
 - A theme of more than 40 entities is split once into sub-themes, when it has at least two.
 - An entity can be in no theme. The numbers above are constants in `functions_knowledge_graph_themes.py`, set before any measurement.
 
@@ -607,6 +696,8 @@ flowchart LR
 - **Grouping.** Only what documents say takes part. Conversations, memories and generated files tie nothing together, and an entity known only from them is in no theme. So the themes are the same as in a graph that never held them, for every reader, and a theme cannot hint at a conversation.
 - **Members, counts and title** are those of the nodes the caller can read, from the same filtered reads as everywhere else. When a document is deleted, what came only from it leaves the themes at once.
 - **A summary** is shown only to someone who can read every document in `summary_source_ids`, with the title that was written with it. Without that list it is not shown to anyone.
+
+**When it fails.** Grouping is a step of the build, `themes`. An error in it fails the build with the same codes, waits and messages as any other step, and the published version stays.
 
 **Cost.** Grouping 30,000 entities with 120,000 relationships took 3 seconds on one Windows machine, over made-up data. Listing themes reads one page of them, except while the caller cannot read one of the version's documents: then it reads the theme list of every node they can see, to count for them. A new version ends that.
 
@@ -621,7 +712,7 @@ flowchart LR
     build[Next version] -->|same text| carry[Carried over] --> keep
 ```
 
-- **Written from** the theme's 40 most connected entities and 60 heaviest relationships, up to 24,000 characters. Only text that comes from documents alone is used. An entity that a conversation or memory also describes in a personal graph is given by name and type, and what a group's conversation says is never read.
+- **Written from** the theme's 40 most connected entities and 60 heaviest relationships, up to 24,000 characters. An email's addresses, thread and attachments are chosen after the entities its text names. Only text that comes from documents alone is used. An entity that a conversation or memory also describes in a personal graph is given by name and type, and what a group's conversation says is never read.
 - **Not written twice.** A new version keeps a summary when the text, the instructions and the model are the same. When a chosen entity or relationship changes, it is written again at the next question that needs it.
 - **Limits.** At most 6 for one question, 3 at a time; `theme_summaries_limited` says how many were left. A failure is a finding, and the next question tries again.
 - **Who gets it.** Only someone who can read every document it was written from. After a document is deleted, summaries that used it are withheld until the next version. A question limited to chosen documents or tags gets no summary. An agent that was given certain documents gets a summary only when it was written from those alone.
@@ -857,7 +948,7 @@ The first slice of #2242. It is built against the read API above and shows nothi
 | Entities | Every entity, with search, a type filter, paging and **Show in graph**. |
 | Relationships | Every relationship as a sentence, with search, a type filter and paging. |
 | Sources | What the graph includes beside documents, and removing a conversation, memory or generated file or adding it back. |
-| Versions | The version in use, build progress, and for the owner and admins the version history. |
+| Versions | The version in use, progress, and for the owner and admins the version history. |
 
 The details panel gives the selected node's description, type, other names, theme, source files and connections. The theme opens in the Themes tab, whose address (`?tab=themes&theme=<id>`) can be shared. Source files link to the document in group and public workspaces; a personal document has no address of its own, so it is named without a link.
 
@@ -876,13 +967,15 @@ The details panel gives the selected node's description, type, other names, them
 | `components/knowledgeGraph/` | Tabs, details panel, drawing and hooks |
 | `pages/workspace/KnowledgeGraphSection.tsx` | The section |
 
+**Progress and failures.** Above the tabs the section shows how many files were read out of those to read, and then the step the build is at. When the last build failed it shows why and when it is tried again. The owner and admins of the workspace get **Build again**, or **Try those files again** when a version was published without files that could not be read. The details in Control Center show the same for administrators.
+
 **Overview and documents.** The Knowledge graph card on a workspace overview says **On**, **On, updating**, **On, building**, **On, update failed**, **On, build failed**, **On, nothing published**, **Not turned on** or **Status unavailable**, from `/status`. While documents wait or a version is being built, it is read again every 30 seconds. A document that carries `graph_status` shows a badge beside its processing status in the table, the tiles and the details pane. A document without one shows nothing, and where the graph is turned off no document shows one. A badge that says queued, being read or read is refreshed every 30 seconds, for up to two hours after its last change.
 
 ### Control Center
 
 Graph storage is a value of its own, `knowledge_graph_size`, next to the AI Search and storage account sizes. `functions_knowledge_graph_storage.py` measures it.
 
-**Where it is kept.** In `metrics.document_metrics` of a group or public workspace record, and in `settings.metrics.document_metrics` of a user's. The refresh that computes the other storage figures writes it: **Refresh** in Control Center and the scheduled refresh. As for the other figures, those two cover users and groups; a public workspace is refreshed from the public workspace list. `metrics.knowledge_graph` holds the parts and the graph's state at that time. When the graph cannot be measured, the last figures are kept.
+**Where it is kept.** In `metrics.document_metrics` of a group or public workspace record, and in `settings.metrics.document_metrics` of a user's. The refresh that computes the other storage figures writes it: **Refresh** in Control Center and the scheduled refresh. Since 1.0.447 those two cover public workspaces as well as users and groups. `metrics.knowledge_graph` holds the parts and the graph's state at that time. When the graph cannot be measured, the last figures are kept.
 
 **What is counted.**
 
@@ -1012,6 +1105,10 @@ Once it is on, the switches under it choose what the graph includes beside docum
 
 Every change is recorded as **Knowledge graph setting changed** in the Control Center activity log.
 
+**Turning it off** keeps the stored graph. Within about a minute the files no longer show a graph status. When you turn it on again, only what changed in between is read.
+
+**When a build fails**, the workspace's **Knowledge graph** page says why. A problem that can pass, such as a busy model service, is tried again by itself for about 17 hours. For anything else, have an administrator correct what the message names, then select **Build again**.
+
 ### Use it
 
 Nothing to choose. Ask in chat as usual: a search of a workspace with a published graph includes its evidence, once the entity index exists. Questions about how things relate, such as "How is Contoso connected to the Fabrikam contract?" or "Which systems does the finance team depend on?", can use the graph directly. Agents have the same questions as functions while the feature is on.
@@ -1036,13 +1133,17 @@ Jobs, build and publish:
 
 - `functional_tests/test_knowledge_graph_job_queue.py`: what queues work, one worker per job, takeover, repeats, and that a graph failure never reaches a document operation.
 - `functional_tests/test_knowledge_graph_tabular_build.py`: spreadsheets through the real jobs, merging with documents, limits, selectors a calculation accepts, who sees a location, and classification.
+- `functional_tests/test_knowledge_graph_email_structure.py`: the Outlook properties, threads, mailboxes shared by emails and linked to people, no second model call when only the reader changed, emails without a stored file, a damaged file, and who sees what came from an email.
+- `functional_tests/test_knowledge_graph_structured_files.py`: JSON, XML and YAML as tables, the chunk each value cites, prose, limits, damaged and hostile files, files without a stored original, and who sees what came from a file.
 - `functional_tests/test_knowledge_graph_entity_index.py`: indexing graphs that were built without the index, repeats, a missing index, a newer version, failures, and the admin routes.
+- `functional_tests/test_knowledge_graph_build_recovery.py`: which failures are tried again and when, starting again, progress while reading and building, and the status of files when a graph is turned off and on.
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
-- `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the video's times, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
+- `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the times of recordings, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
+- `functional_tests/test_audio_transcript_times.py`: the times of an uploaded recording through both ways of transcribing, across the pieces it is sent in.
 
 Themes:
 
-- `functional_tests/test_knowledge_graph_themes.py`: grouping and its limits, themes that stay the same between versions, and the routes. A conversation that ties two themes together changes neither for anyone; a deleted document takes its members, counts and names out at once; a summary is withheld from anyone who cannot read all of its documents.
+- `functional_tests/test_knowledge_graph_themes.py`: grouping and its limits, themes that stay the same between versions, emails and records in themes, a failure while grouping, and the routes. A conversation that ties two themes together changes neither for anyone; a deleted document takes its members, counts and names out at once; a summary is withheld from anyone who cannot read all of its documents.
 
 - `functional_tests/test_knowledge_graph_theme_summaries.py`: when a summary is written, reused, carried over and tried again; that nothing from a conversation, or from a document that is gone, is sent to the model for one; who gets it; the search; storage, tokens and activity.
 
@@ -1055,7 +1156,7 @@ Conversations and other content:
 - `functional_tests/test_knowledge_graph_source_controls.py`: the three levels of control through the real resolver and routes, who may change what, and that no control lets in what the audience cannot see.
 - `functional_tests/test_knowledge_graph_removal_hooks.py`: retention and memory deletion report what they deleted.
 
-These use in-memory Azure services and a scripted model. No image, recording, video or schema has gone through a deployed installation. The jobs have not been run against live Azure services or a real model.
+These use in-memory Azure services and a scripted model. No image, recording, video, schema or email has gone through a deployed installation. The email tests write the properties of an Outlook message themselves; no message saved by Outlook has been read. The jobs have not been run against live Azure services or a real model.
 
 Settings and enablement:
 
@@ -1170,7 +1271,7 @@ Work out F1 once for entities and once for relationships. Count an entity found 
 | 0 | Any | More than 10%, or structured output rejected |
 
 - Take one point off, down to 1, when source accuracy is below 90%: a graph that cites the wrong page cannot be checked.
-- If `failures_by_code` shows `call_failed`, look for rate limiting in the logs and run that model again before scoring it.
+- If `failures_by_code` shows `throttled`, `timed_out` or `provider_unavailable`, wait and run that model again before scoring it.
 - Cost does not change the score. Report `cost_per_1000_documents` next to it, so an admin can weigh the two.
 
 These thresholds are a starting point. If every model lands on the same score, move them before publishing the scores, and record what you used.

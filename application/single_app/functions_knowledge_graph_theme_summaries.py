@@ -25,7 +25,6 @@ from datetime import datetime, timezone
 from functions_activity_logging import log_knowledge_graph_activity, log_token_usage
 from functions_appinsights import log_event
 from functions_knowledge_graph_extraction import (
-    MODEL_WIDE_FAILURE_CODES,
     KnowledgeGraphExtractionError,
     empty_token_usage,
     summarize_theme,
@@ -38,6 +37,7 @@ from functions_knowledge_graph_store import (
     is_document_source,
     save_cluster_summary,
 )
+from functions_knowledge_graph_themes import member_rank
 from functions_knowledge_graph_viewer import separate_source_ids
 
 SUMMARIES_SETTING = 'knowledge_graph_theme_summaries'
@@ -81,7 +81,7 @@ def choose_summary_elements(cluster, nodes, edges):
 
     ``nodes`` are the theme's members and ``edges`` the version's edges between them.
     """
-    ranked = sorted(nodes, key=lambda node: (-(node.get('degree') or 0), node['id']))[:SUMMARY_ENTITIES]
+    ranked = sorted(nodes, key=member_rank)[:SUMMARY_ENTITIES]
     stated = sorted(
         (edge for edge in edges if _document_ids(edge) and not edge.get('required_source_ids')),
         key=lambda edge: (-(edge.get('weight') or 0), edge['id']),

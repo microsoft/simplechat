@@ -52,6 +52,11 @@ WRITER_FILES = (
 )
 
 
+REFRESH_COUNTS = {
+    f"{outcome}_{kind}": 0 for outcome in ("refreshed", "failed") for kind in ("users", "groups", "public_workspaces")
+}
+
+
 class SettingsStore:
     """Keep a stale reader snapshot separate from the latest persisted document."""
 
@@ -259,6 +264,7 @@ def test_scheduled_control_center_refresh_writes_only_runtime_fields(available, 
     run = load_function(
         "functions_control_center.py", "execute_control_center_refresh", store,
         calculate_next_control_center_auto_refresh_run=lambda *args, **kwargs: datetime.now(timezone.utc),
+        refresh_control_center_metrics=lambda: dict(REFRESH_COUNTS),
     )
     result = run()
     assert result["success"] is available
@@ -316,7 +322,10 @@ def test_invalid_retention_hour_does_not_write_settings():
 @pytest.mark.parametrize("available", [True, False])
 def test_manual_control_center_refresh_reports_timestamp_save_failure(available):
     store = SettingsStore(available=available)
-    route = load_function("route_backend_control_center.py", "api_refresh_control_center_data", store)
+    route = load_function(
+        "route_backend_control_center.py", "api_refresh_control_center_data", store,
+        refresh_control_center_metrics=lambda: dict(REFRESH_COUNTS),
+    )
     result, status = response_parts(route())
     assert_delta(store, {"control_center_last_refresh"})
     assert result["success"] is available

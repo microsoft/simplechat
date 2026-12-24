@@ -2,8 +2,8 @@
 # test_knowledge_graph_themes.py
 """
 Functional test for the themes of a knowledge graph.
-Version: 1.0.437
-Implemented in: 1.0.437
+Version: 1.0.457
+Implemented in: 1.0.454
 
 This test ensures that a version build groups related entities into themes from what documents
 say and from nothing else, that themes and their ids stay the same when the graph around them
@@ -158,6 +158,27 @@ def test_cells_of_a_spreadsheet_and_schemas_form_no_theme_of_their_own():
     mixed = [*cells, *(entity(name) for name in "xyz")]
     (cluster,) = themes.detect_themes(mixed, ring("abcxyz"))
     assert cluster["node_count"] == 6
+
+
+def test_what_an_emails_structure_cites_ties_nothing_and_hides_no_tie():
+    """The addresses, thread and attachments of an email all cite the passage with its header."""
+    passage = [{"document_id": "d1", "chunk_id": "header"}]
+    people = [entity(name, source_refs=passage) for name in ("ada", "bo", "cy")]
+    structure = [
+        entity(f"mailbox-{number}", degree=50, source_refs=passage, attributes={"structural": True})
+        for number in range(20)
+    ]
+    nodes = [*people, *structure]
+    (cluster,) = themes.detect_themes(nodes, [])
+    assert grouped(nodes) == [["ada", "bo", "cy"]], "Only what the text names is tied by it."
+
+    ties = [tie("ada", f"mailbox-{number}") for number in range(20)]
+    (cluster,) = themes.detect_themes(nodes, ties)
+    assert cluster["node_count"] == 23
+    assert set(cluster["top_node_ids"][:3]) == {node["id"] for node in people}, "Addresses are listed after people."
+
+    # Without the text's entities, however many addresses are tied, there is no theme.
+    assert themes.detect_themes(structure, [tie("mailbox-0", f"mailbox-{number}") for number in range(1, 20)]) == []
 
 
 def test_a_theme_keeps_its_id_while_the_graph_elsewhere_changes():
@@ -503,6 +524,17 @@ def test_a_nodes_theme_is_named_as_the_reader_may_see_it(two_themes):
     assert get(world, path)["theme"]["title"] == "Furniture supply"
     del world.documents["group"].items["d2"]
     assert get(world, path)["theme"] == {"id": chairs["id"], "title": chairs["title"]}
+
+
+def test_addresses_and_subjects_name_a_theme_only_when_nothing_else_does():
+    def titled(*members):
+        return viewer.compose_theme_for_viewer(
+            {"id": "cluster-1", "level": 0}, entity_count=3, sub_theme_count=0, top_members=members, denied_source_ids=[],
+        )["title"]
+
+    address = {"id": "m", "name": "ada@example.test", "attributes": {"structural": True}}
+    assert titled(address, {"id": "a", "name": "Ada"}, {"id": "b", "name": "Bo"}) == "Ada, Bo, ada@example.test"
+    assert titled(address) == "ada@example.test"
 
 
 def test_the_store_refuses_a_theme_without_its_level_and_size(two_themes):

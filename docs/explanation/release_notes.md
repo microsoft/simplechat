@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.448)**
+### **(v1.0.457)**
 
 #### User Interface Enhancements
 
@@ -13,7 +13,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Search finds a theme by the things it holds.
     *   (Ref: microsoft/simplechat#2245, `ThemesTab.tsx`, `NodeDetailsPanel.tsx`, `knowledgeGraph.ts`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_themes.py`, `test_v2_knowledge_graph_section.py`, `KNOWLEDGE_GRAPH.md`)
 
-### **(v1.0.446)**
+### **(v1.0.455)**
 
 #### New Features
 
@@ -24,7 +24,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Administrators can turn the summaries off with **Write theme summaries**. Tokens and storage are counted.
     *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_theme_summaries.py`, `functions_knowledge_graph_query.py`, `functions_orchestration_registry.py`, `knowledge_graph_plugin.py`, `admin_settings_fields.py`, `test_knowledge_graph_theme_summaries.py`, `KNOWLEDGE_GRAPH.md`)
 
-### **(v1.0.437)**
+### **(v1.0.454)**
 
 #### New Features
 
@@ -34,6 +34,70 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Only what documents say forms a theme. Members, counts and titles are those the reader can open, so a conversation never shows through a theme and a deleted document leaves it at once.
     *   Graphs built before this version get themes at their next build.
     *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_themes.py`, `functions_knowledge_graph_viewer.py`, `functions_knowledge_graph_store.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_jobs.py`, `route_backend_knowledge_graph.py`, `test_knowledge_graph_themes.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.452)**
+
+#### New Features
+
+*   **Audio Transcripts Keep Their Times**
+    *   Each part of an uploaded recording's transcript now keeps when it starts, and the knowledge graph records that time with what it found there, as it does for video.
+    *   Parts of a transcript end between phrases instead of in the middle of one.
+    *   Recordings uploaded before keep working without times. Process one again to add them.
+    *   (Ref: microsoft/simplechat#2243, `functions_documents.py`, `functions_knowledge_graph_sources.py`, `functions_knowledge_graph_extraction.py`, `test_audio_transcript_times.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.451)**
+
+#### New Features
+
+*   **JSON, XML and YAML Files Join the Knowledge Graph as Records**
+    *   Lists of records in a stored JSON, XML or YAML file are read as tables, with records inside records as tables of their own. The names and links in them join the same names from documents and spreadsheets.
+    *   The model says what each column holds and reads only passages with free text, so a large data file no longer costs a reading of all its text. The spreadsheet limits apply here too.
+    *   What the graph says cites the passage of the file that holds it.
+    *   Files already in a graph are read this way once after the upgrade. A file over 50 MB, with over a million values, or that is damaged is left out and says why. A file whose original is not stored is read from its text, as before.
+    *   (Ref: microsoft/simplechat#2243, `functions_knowledge_graph_records.py`, `functions_knowledge_graph_records_jobs.py`, `functions_knowledge_graph_tabular.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_jobs.py`, `test_knowledge_graph_structured_files.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.450)**
+
+#### New Features
+
+*   **Who Wrote to Whom, From the Email Itself**
+    *   A knowledge graph now reads the sender, recipients, date, thread and attachment names of an Outlook email (`.msg`) from the stored file, without a model call. The text of the email is still read by the model.
+    *   A correspondent is one mailbox by address across all emails, and is linked to the person of that name the graph knows from other documents.
+    *   Emails already in a graph gain this once after the upgrade, without paying for the model again.
+    *   This needs the original file, which is stored when enhanced citations are on at upload. An email without it is read from its text, as before.
+    *   (Ref: microsoft/simplechat#2243, `functions_knowledge_graph_email.py`, `functions_knowledge_graph_email_jobs.py`, `functions_knowledge_graph_stored_file.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_store.py`, `test_knowledge_graph_email_structure.py`, `KNOWLEDGE_GRAPH.md`)
+
+### **(v1.0.447)**
+
+#### Bug Fixes
+
+*   **Control Center Refreshes Public Workspaces**
+    *   **Refresh data** and the daily refresh now recalculate the document, storage and knowledge graph figures of public workspaces, not only those of users and groups. Before, only the classic page's own list did, so a deployment that uses the new interface showed them as not recorded.
+    *   The message after a refresh says how many public workspaces were updated, and counts a user, group or public workspace whose figures could not be calculated as not refreshed.
+    *   A refresh takes longer in a deployment with many public workspaces: each adds two document queries, a listing of its stored files when enhanced citations are on, and a write.
+    *   (Ref: microsoft/simplechat#2242, `functions_control_center.py`, `functions_control_center_metrics.py`, `route_backend_control_center.py`, `controlCenterRefresh.ts`, `control-center.js`, `test_control_center_refresh_public_workspaces.py`, `CONTROL_CENTER_PUBLIC_WORKSPACE_REFRESH_FIX.md`)
+
+### **(v1.0.442)**
+
+#### New Features
+
+*   **Start a Failed Knowledge Graph Again**
+    *   The owner and admins of a workspace can select **Build again** on its Knowledge graph page, and administrators can do the same from the workspace's or user's details in Control Center. Files that could not be read are read again too; files that were read are not.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_rebuild.py`, `route_backend_knowledge_graph.py`, `route_backend_control_center.py`, `BuildFailure.tsx`, `KNOWLEDGE_GRAPH.md`)
+
+#### Bug Fixes
+
+*   **Knowledge Graph Builds Recover From Outages and Say Why They Failed**
+    *   A build that fails because a service is busy, slow or unreachable is tried again for about 17 hours, with longer waits each time. Before, it stopped after three tries within 11 minutes and then waited for a change in the workspace.
+    *   A failure that waiting cannot fix, such as a model that is not available, fails at once.
+    *   The reason and the time of the next try are shown on the workspace's Knowledge graph page and in Control Center.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_failures.py`, `functions_knowledge_graph_jobs.py`, `test_knowledge_graph_build_recovery.py`, `KNOWLEDGE_GRAPH_BUILD_RECOVERY_FIX.md`)
+*   **Knowledge Graph Progress Is Real**
+    *   Progress counts the files that have been read out of those to read, and then names the step of the build. Before, it said nothing while files were read and showed 100% for the whole build.
+    *   (Ref: microsoft/simplechat#2242, `functions_knowledge_graph_store.py`, `functions_knowledge_graph_jobs.py`, `knowledgeGraph.ts`, `VersionsTab.tsx`)
+*   **Files No Longer Say They Are in a Graph That Is Off**
+    *   Turning a graph off, by its owner or by an administrator, clears the graph status of the workspace's files. The graph itself is kept, so turning it on again reads only what changed.
+    *   (Ref: microsoft/simplechat#2240, `functions_knowledge_graph_queue.py`, `functions_knowledge_graph_jobs.py`, `functions_group_settings.py`, `functions_public_settings.py`, `route_backend_users.py`)
 
 ### **(v1.0.416)**
 

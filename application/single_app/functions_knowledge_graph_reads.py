@@ -41,6 +41,7 @@ from functions_knowledge_graph_settings import (
     get_knowledge_graph_sources_for_scope,
     is_knowledge_graph_enabled_for_scope,
 )
+from functions_knowledge_graph_email import EMAIL_ENTITY_TYPES, EMAIL_RELATIONSHIP_TYPES
 from functions_knowledge_graph_sources import SCHEMA_ENTITY_TYPES, SCHEMA_RELATIONSHIP_TYPES
 from functions_knowledge_graph_store import (
     MAX_PAGE_SIZE,
@@ -93,6 +94,7 @@ VERSION_FIELDS = (
     'started_at', 'published_at',
 )
 BUILD_FIELDS = ('total_documents', 'completed_documents', 'failed_documents')
+BUILD_PHASE_FIELDS = ('phase', 'phase_number', 'phase_count', 'phase_completed', 'phase_total')
 THEME_TOP_ENTITIES = 5
 THEME_MEMBERS_PAGE = 50
 
@@ -248,7 +250,10 @@ def _build_payload(state):
     build = state.get('build')
     if not state.get('building_version') or not isinstance(build, dict):
         return None
-    return {field: int(build.get(field) or 0) for field in BUILD_FIELDS}
+    return {
+        **{field: int(build.get(field) or 0) for field in BUILD_FIELDS},
+        **{field: build.get(field) for field in BUILD_PHASE_FIELDS},
+    }
 
 
 # --- Reads ------------------------------------------------------------------------------
@@ -256,12 +261,12 @@ def _build_payload(state):
 
 def read_graph_status(user_id, scope_type, scope_id):
     """Answer every caller who may read the workspace, also when its graph is turned off."""
-    require_knowledge_graph_scope_access(user_id, scope_type, scope_id)
+    role = require_knowledge_graph_scope_access(user_id, scope_type, scope_id)
     status = {
         'enabled': False, 'published_version': None, 'building_version': None,
         'node_count': 0, 'edge_count': 0, 'size_bytes': 0, 'updated_at': None, 'build': None,
         'sources': [],
-        'status': None, 'published_at': None,
+        'status': None, 'published_at': None, 'reading': None, 'failure': None, 'can_rebuild': False,
     }
     if not is_knowledge_graph_enabled_for_scope(scope_type, scope_id):
         return status
@@ -279,6 +284,7 @@ def read_graph_status(user_id, scope_type, scope_id):
         {'source_type': source_type, 'included': source_type in included, 'count': held[source_type]}
         for source_type in KNOWLEDGE_GRAPH_SOURCES_BY_SCOPE[scope_type]
     ])
+    status['can_rebuild'] = status['can_rebuild'] and role in VERSION_READER_ROLES
     if scope_type == 'group':
         status['size_bytes'] = None  # Of the whole version, which can hold what this caller cannot see.
     if graph.denied_document_ids:
@@ -308,7 +314,8 @@ def read_graph_schema(user_id, scope_type, scope_id):
         } for entry in ontology.get(field) or []]
 
     def schema_types(field, item_type, fixed):
-        """What XML schemas brought in. It is not part of the ontology, so only what is there is listed."""
+        """What XML schemas and emails brought in. It is not part of the ontology, so only what is
+        there is listed."""
         own = {entry['name'] for entry in ontology.get(field) or []}
         return [entry for entry in ({
             **item, 'count': count_elements(
@@ -317,9 +324,9 @@ def read_graph_schema(user_id, scope_type, scope_id):
             ),
         } for item in fixed if item['name'] not in own) if entry['count']]
 
-    entity_types = schema_types('entity_types', 'node', SCHEMA_ENTITY_TYPES)
+    entity_types = schema_types('entity_types', 'node', (*SCHEMA_ENTITY_TYPES, *EMAIL_ENTITY_TYPES))
     relationship_types = schema_types(
-        'relationship_types', 'edge', SCHEMA_RELATIONSHIP_TYPES,
+        'relationship_types', 'edge', (*SCHEMA_RELATIONSHIP_TYPES, *EMAIL_RELATIONSHIP_TYPES),
     ) if entity_types else []
     return {
         'revision': ontology.get('revision') or 0,

@@ -58,6 +58,10 @@ def is_video_file(file_name):
     return _extension(file_name) in VIDEO_EXTENSIONS
 
 
+def is_audio_file(file_name):
+    return _extension(file_name) in AUDIO_EXTENSIONS
+
+
 def is_schema_file(file_name):
     return _extension(file_name) in SCHEMA_EXTENSIONS
 
@@ -69,10 +73,11 @@ def describe_missing_content(file_name):
 
 
 # ---------------------------------------------------------------------------
-# Video
+# Audio and video
 # ---------------------------------------------------------------------------
 
-# Stored with a video's chunks only, so only a video asks for them.
+# Stored with the chunks of a recording only, so only a recording asks for them.
+AUDIO_CHUNK_FIELDS = ("start_time",)
 VIDEO_CHUNK_FIELDS = ("start_time", "video_ocr_chunk_text")
 
 
@@ -85,10 +90,10 @@ def _seconds(start_time):
         return None
 
 
-def build_video_text_unit(chunk):
-    """One stretch of a video as a text unit: what was said and shown, and when it starts.
+def build_recording_text_unit(chunk):
+    """One stretch of a recording as a text unit: what was said and shown, and when it starts.
 
-    On-screen text is indexed in a field of its own, and is part of the chunk's text only when
+    A recording transcribed before its times were kept has none. On-screen text is indexed in a field of its own, and is part of the chunk's text only when
     nobody spoke.
     """
     text = str(chunk.get("chunk_text") or "").strip()
@@ -185,6 +190,6 @@ def schema_revision(extraction):
 
 __all__ = [
     "REASON_NO_STORED_FILE", "REASON_TYPE_NOT_HELD", "SCHEMA_ENTITY_TYPES", "SCHEMA_RELATIONSHIP_TYPES",
-    "VIDEO_CHUNK_FIELDS", "build_schema_extraction", "build_video_text_unit", "describe_missing_content", "is_schema_file",
-    "is_video_file", "schema_revision",
+    "AUDIO_CHUNK_FIELDS", "VIDEO_CHUNK_FIELDS", "build_recording_text_unit", "build_schema_extraction",
+    "describe_missing_content", "is_audio_file", "is_schema_file", "is_video_file", "schema_revision",
 ]

@@ -2,8 +2,8 @@
 # test_knowledge_graph_theme_summaries.py
 """
 Functional test for the written summaries of a knowledge graph's themes.
-Version: 1.0.446
-Implemented in: 1.0.446
+Version: 1.0.455
+Implemented in: 1.0.455
 
 This test ensures that a theme's summary is written only when a question needs it, a few per
 question and never twice for the same text, and that it is written from documents alone: nothing
@@ -370,6 +370,16 @@ def test_a_document_search_does_not_use_themes(two_themes):
 
 
 # --- What is counted and recorded -------------------------------------------------------
+
+
+def test_a_summary_is_written_from_what_an_email_says_before_its_addresses():
+    mailboxes = [
+        {"id": f"m{number:02}", "degree": 90, "attributes": {"structural": True}}
+        for number in range(summaries.SUMMARY_ENTITIES)
+    ]
+    cluster = {"id": "cluster-1"}
+    summaries.choose_summary_elements(cluster, [*mailboxes, {"id": "ada", "degree": 1}], [])
+    assert cluster["summary_node_ids"][0] == "ada" and len(cluster["summary_node_ids"]) == summaries.SUMMARY_ENTITIES
 
 
 def test_storage_tokens_and_activity(two_themes, monkeypatch):
