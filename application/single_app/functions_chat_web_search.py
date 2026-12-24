@@ -627,6 +627,7 @@ def perform_web_search(
     cancel_requested=None,
     time_zone=None,
     provider_wait=None,
+    v2_only_feature=False,
 ):
     """Make one web search and add what it found to the caller's lists.
 
@@ -637,6 +638,9 @@ def perform_web_search(
     when it gives up its run record carries the typed ``cause`` the reply states. Made
     inside an orchestration step it is that step's single captured invocation: the step's
     own retry in place waits, by the same rule.
+
+    ``v2_only_feature`` is set by a feature that only the V2 interface has and that searches
+    without a browser request, such as a scheduled run of workspace monitoring.
     """
     # A search made directly, not inside an orchestration step.
     direct_search = invocation_capture is None and _execution_control is None
@@ -719,7 +723,7 @@ def perform_web_search(
         return False
     if provider == "web_iq":
         # Orchestration owns its trusted V2 execution binding; browser callers need the V2 header.
-        is_v2 = invocation_capture is not None or (
+        is_v2 = v2_only_feature or invocation_capture is not None or (
             has_request_context() and request.headers.get("X-SimpleChat-UI") == "v2"
         )
         try:
@@ -817,7 +821,7 @@ def perform_web_search(
         error_type=None, provider_status=None, provider_timeout=False, provider_connection=False,
         provider_code=None, provider_run_status=None, provider_incomplete_reason=None,
         provider_run_read=None, cause_types=None, provider_retry_after_seconds=None, gave_up=None,
-        linked_source_count=0,
+        linked_source_count=0, total_tokens=None,
     ):
         # The provider run's status and incomplete reason, whether a run was read, and the
         # type names along the error's cause chain (from 1.0.89; run 18: OWEB-02). Closed
@@ -888,6 +892,8 @@ def perform_web_search(
             ),
             **gave_up,
         }
+        if total_tokens:
+            run['total_tokens'] = total_tokens
         # What the search covered: what was sent, and what came back (from 1.0.414).
         run['request_coverage'] = search_request_record(
             {**run, 'provider_signal': provider_signal_of_run(run)},
@@ -1209,6 +1215,7 @@ def perform_web_search(
         linked_source_count=len({
             url for url, _reason in (normalize_review_url(link['url']) for link in web_citations) if url
         }),
+        total_tokens=token_usage.get('total_tokens'),
     )
 
     return True  # Search succeeded

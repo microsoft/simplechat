@@ -2,7 +2,7 @@
 # test_workspace_monitoring_run.py
 """
 Functional test for the runs of a group's monitor.
-Version: 1.0.472
+Version: 1.0.482
 Implemented in: 1.0.472
 
 This test ensures that a run compares only documents added since the last run with the group's open
@@ -272,7 +272,7 @@ def test_only_the_owner_and_admins_are_told_and_only_about_findings(world):
     world.add_document('loud', SIGNED, at=world.now + 10)
     world.run(reply(finding('adds_to_follow_up', 'More detail.', ('p1', SIGNED), follow_up='f1')))
     assert sorted(user for user, _key in world.notices) == ['adam', 'olga']
-    assert all('1 thing' in notice['message'] for notice in world.notices.values())
+    assert all('1 new finding' in notice['message'] for notice in world.notices.values())
     assert [row['activity_type'] for row in world.activity].count('workspace_monitoring_run') == 2
 
 

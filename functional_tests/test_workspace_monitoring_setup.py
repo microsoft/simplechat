@@ -140,7 +140,8 @@ def test_a_lower_administrator_limit_wins_over_the_owners_choice(world):
     assert payload['effective_limits']['max_tokens_per_run'] == 400_000
     world.settings['workspace_monitoring_max_tokens_per_run'] = 100_000
     assert world.ok('GET')['effective_limits'] == {
-        'max_tokens_per_run': 100_000, 'max_documents_per_run': 25, 'max_run_minutes': 30}
+        'max_tokens_per_run': 100_000, 'max_documents_per_run': 25, 'max_run_minutes': 30,
+        'max_outside_checks_per_run': 25}
 
 
 def test_two_people_cannot_overwrite_each_other(world):

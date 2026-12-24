@@ -267,6 +267,7 @@
     "functions_follow_ups_policy": "base",
     "functions_workspace_monitoring": "services",
     "functions_workspace_monitoring_findings": "services",
+    "functions_workspace_monitoring_outside": "services",
     "functions_workspace_monitoring_policy": "base",
     "functions_workspace_monitoring_run": "services",
     "functions_foundry_authority": "base",

@@ -2,7 +2,8 @@
 """A group's monitor: its setup, turning it on and off, and starting its runs.
 
 One container, ``group_monitoring_records``, partitioned by group, holds the monitor's setup (one
-record for each group) and its findings (``functions_workspace_monitoring_findings``).
+record for each group), its findings (``functions_workspace_monitoring_findings``) and what it
+looked up on the web (``functions_workspace_monitoring_outside``).
 
 The monitor runs as one group workflow that only this module changes. A run is always on the
 authority of the group's current Owner, looked up when it starts, so monitoring goes on when the
@@ -29,7 +30,7 @@ from functions_appinsights import log_event
 from functions_document_access_index import (
     DocumentAccessIndexEnumerationError, iter_document_access_index_candidates,
 )
-from functions_follow_ups import open_group
+from functions_follow_ups import list_open_follow_ups, open_group
 from functions_follow_ups_policy import MANAGER_ROLES
 from functions_group import check_group_status_allows_operation, find_group_by_id
 from functions_group_workflows import (
@@ -53,8 +54,9 @@ from functions_workspace_archive_state import archived_at, group_archive
 from functions_workspace_monitoring_policy import (
     ATTENTION_AGREEMENT, ATTENTION_MESSAGES, ATTENTION_OWNER, ATTENTION_READ_ONLY, BLOCKED_ARCHIVED,
     BLOCKED_ARCHIVING, BLOCKED_WORKFLOWS, DOCUMENTS_MARK_KEY, MANAGED_BY_MONITORING, MONITOR_RECORD_ID,
-    RECORD_MONITOR, STATE_OFF, STATE_ON, STATE_PAUSED, admin_limits, allowed_frequencies, effective_limits,
-    monitor_workflow_id, monitoring_enabled,
+    FOLLOW_UPS_ALL, FOLLOW_UPS_CHOSEN, RECORD_MONITOR, STATE_OFF, STATE_ON, STATE_PAUSED, WEB_SEARCH_INTERVALS,
+    WEB_SEARCH_OFF, admin_limits, allowed_frequencies, effective_limits, looks_outside, monitor_workflow_id,
+    monitoring_enabled, web_search_allowed,
 )
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
@@ -65,7 +67,7 @@ MAX_LOOK_BACK_DAYS = MAX_RECENT_WINDOW_MINUTES // (24 * 60)
 RUNS_LIMIT = 50
 LOOK_BACK_COUNT_LIMIT = 10_000
 READ_ONLY_MESSAGE = 'This group is read-only right now, so its monitoring can\'t be changed.'
-SETUP_FIELDS = ('schedule', 'compare_earlier', 'what_matters', 'limits')
+SETUP_FIELDS = ('schedule', 'compare_earlier', 'what_matters', 'limits', 'web_search')
 WORKFLOW_NAME = 'Monitoring'
 WORKFLOW_TASK = 'Compare new documents with this group\'s follow-ups and earlier documents.'
 RUN_FIELDS = (
@@ -175,6 +177,16 @@ def _clean_limits(value, settings):
     return {name: number for name, number in value.items() if number is not None}
 
 
+def _clean_web_search(value):
+    if (
+        not isinstance(value, dict) or set(value) != set(WEB_SEARCH_OFF) or type(value['on']) is not bool
+        or value['how_often'] not in tuple(WEB_SEARCH_INTERVALS)
+        or value['follow_ups'] not in (FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL)
+    ):
+        raise PublicValueError('Choose whether monitoring searches the web, how often, and for which follow-ups.')
+    return dict(value)
+
+
 def _clean_setup(body, settings):
     cleaned = {}
     if 'schedule' in body:
@@ -190,6 +202,8 @@ def _clean_setup(body, settings):
         cleaned['what_matters'] = text.strip()
     if 'limits' in body:
         cleaned['limits'] = _clean_limits(body['limits'], settings)
+    if 'web_search' in body:
+        cleaned['web_search'] = _clean_web_search(body['web_search'])
     return cleaned
 
 
@@ -202,7 +216,7 @@ def _open_as_owner(user, group_id):
     if role != 'Owner':
         raise PublicPermissionError('Only the group\'s Owner can set up monitoring.')
     if not is_group_workflows_enabled_for_group(get_settings(), group_id):
-        raise PublicPermissionError('Group workflows are not available to this group, and monitoring needs them.')
+        raise PublicPermissionError('Monitoring needs group workflows, which aren\'t available to this group.')
     return group
 
 
@@ -249,6 +263,20 @@ def _blocked(group, settings):
         return None  # It could not be read, and that was logged. It says nothing about the Owner.
 
 
+def _web_search_payload(group_id, monitor, settings):
+    """The Owner's choice, whether the administrator allows it, and how many follow-ups it covers."""
+    web_search, allowed = monitor.get('web_search') or WEB_SEARCH_OFF, web_search_allowed(settings)
+    follow_ups = list_open_follow_ups(group_id) if allowed else []
+    return {
+        **web_search, 'allowed': allowed, 'open_follow_ups': len(follow_ups) if allowed else None,
+        # For each choice of ``follow_ups``, so the Owner sees what the other one would search for.
+        'covered_follow_ups': {
+            choice: sum(looks_outside(row, {'follow_ups': choice}) for row in follow_ups)
+            for choice in (FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL)
+        } if allowed else None,
+    }
+
+
 def _monitoring_payload(group, role, monitor, settings):
     monitor = monitor or {}
     group_id, owner = group['id'], group.get('owner') or {}
@@ -260,6 +288,7 @@ def _monitoring_payload(group, role, monitor, settings):
         'schedule': monitor.get('schedule'),
         'compare_earlier': monitor.get('compare_earlier', True),
         'what_matters': monitor.get('what_matters', ''),
+        'web_search': _web_search_payload(group_id, monitor, settings),
         'limits': monitor.get('limits') or {},
         'effective_limits': effective_limits(monitor.get('limits'), settings),
         'highest_limits': admin_limits(settings),
@@ -343,6 +372,13 @@ def save_monitoring_setup(user, group_id, body):
         }
     elif body.get('revision') != monitor['revision']:
         raise _changed()
+    if 'web_search' in cleaned:
+        before = monitor.get('web_search') or WEB_SEARCH_OFF
+        # A choice the administrator has since taken back may stay, so the rest of the page still saves.
+        if cleaned['web_search']['on'] and not before['on'] and not web_search_allowed(settings):
+            raise PublicPermissionError('Your administrator doesn\'t allow monitoring to search the web.')
+        if cleaned['web_search'] == before:
+            del cleaned['web_search']
     changed = [name for name in cleaned if monitor.get(name) != cleaned[name]]
     if changed:
         monitor.update(cleaned)

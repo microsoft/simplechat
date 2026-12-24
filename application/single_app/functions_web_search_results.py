@@ -64,12 +64,16 @@ def link_foundry_citation_markers(content, citations):
     return FOUNDRY_CITATION_MARKER_PATTERN.sub('', text), sources
 
 
+# Between what a search says and its numbered list of sources.
+SOURCE_LIST_HEADING = '\n\nSources (cite by number as markdown links):\n'
+
+
 def format_linked_search_results(heading, content, citations):
     """The augmentation text for one search: linked findings plus a numbered source list."""
     linked, sources = link_foundry_citation_markers(content, citations)
     lines = [f"[{source['number']}] {source['title']} - {source['url']}" for source in sources]
     return f'{heading}:\n{linked}' + (
-        '\n\nSources (cite by number as markdown links):\n' + '\n'.join(lines) if lines else ''
+        SOURCE_LIST_HEADING + '\n'.join(lines) if lines else ''
     )
 
 

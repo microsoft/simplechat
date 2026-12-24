@@ -4,7 +4,7 @@
 
 Follow-ups is a list in each group workspace of what the team is still waiting on or looking for. Each one has a title, detail, the person it is assigned to, a due date, tags and a history. A follow-up is open or closed, and nobody can delete one.
 
-**Version implemented: 1.0.467**
+**Version implemented: 1.0.467**, with the web search from **1.0.482**
 
 **Dependencies:** group workspaces, Azure Cosmos DB, the new interface (V2).
 
@@ -52,10 +52,10 @@ One container, `group_follow_ups`, partitioned by `/group_id`. It holds records 
 | Route | Action |
 | --- | --- |
 | `GET /api/groups/<group_id>/follow-ups` | List. Takes `status`, `assigned_to` (`me` or a user ID), `tag`, `search`, `page` and `page_size` |
-| `POST /api/groups/<group_id>/follow-ups` | Add one. Takes `title` (required), `detail`, `due_on`, `tags` and `assigned_to` |
+| `POST /api/groups/<group_id>/follow-ups` | Add one. Takes `title` (required), `detail`, `due_on`, `tags`, `assigned_to`, `look_outside` and `search_text` |
 | `GET /api/groups/<group_id>/follow-ups/options` | The group's tags and, for the Owner and Admins, its members |
 | `GET /api/groups/<group_id>/follow-ups/<id>` | One follow-up with its history. Takes `history_limit`, up to 1,000 |
-| `PATCH /api/groups/<group_id>/follow-ups/<id>` | Edit. Takes `revision` and the fields that changed |
+| `PATCH /api/groups/<group_id>/follow-ups/<id>` | Edit. Takes `revision` and the fields that changed. `check_outside_again` goes with a change to the title, the details or the search terms |
 | `POST /api/groups/<group_id>/follow-ups/<id>/notes` | Add a note. Takes `text` |
 | `POST /api/groups/<group_id>/follow-ups/<id>/close` | Close. Takes `revision`, `reason` and `note` |
 | `POST /api/groups/<group_id>/follow-ups/<id>/reopen` | Reopen. Takes `revision` |
@@ -70,6 +70,17 @@ Every route answers 404 while the setting is off.
 | Detail, and each note | 4,000 characters |
 | Closing note | 2,000 characters |
 | Tags | 20, from the group's own tags |
+| Search terms | 3, of 200 characters each |
+
+### Searching the web for a follow-up
+
+While the administrator lets [monitoring](WORKSPACE_MONITORING.md#searching-the-web) search the web, **Edit** has a part named **Search outside this workspace**. Whoever can edit the follow-up can change it, and the history keeps each change.
+
+- **Search the web for this follow-up** (`look_outside`): a switch that shows what applies now. Until someone changes it, that is the choice in the monitoring setup (`null`). After that the follow-up keeps its own choice, `true` or `false`. A follow-up set to `false` is never searched for.
+- **Search terms** (`search_text`): up to three, one search each. Without any, the title is used. The details are never sent.
+- **Review previous results** (`check_outside_again`): offered when an edit changes the title, the details or the search terms. Pages that were not relevant before, or whose finding was dismissed, are then judged again.
+
+The list marks each open follow-up that is searched for with **Web search**.
 
 ### Activity log
 
@@ -99,7 +110,7 @@ Adding, editing, closing and reopening write `follow_up_created`, `follow_up_edi
 
 1. In Admin Settings, open **Workspaces** and turn on **Follow-ups**.
 2. Open a group and choose **Follow-ups**.
-3. Select **Add a follow-up**. Say what is missing, and in the detail what would settle it.
+3. Select **Add a follow-up**. Say what is missing, and in the details what would settle it.
 4. Add notes as you learn more. Close it with a reason when it is settled.
 
 **Open** lists every open follow-up, **Mine** the open ones assigned to you, and **Closed** the rest. The address of the page includes the selected follow-up, so you can send someone a link to it.

@@ -1,14 +1,14 @@
 # test_v2_follow_ups.py
 """
 Browser test for the Follow-ups section of a group workspace.
-Version: 1.0.467
+Version: 1.0.482
 Implemented in: 1.0.467
 
 This test ensures that the section appears only while the server reports it, that a follow-up can
 be added, edited, given a note, closed and reopened with its history shown, that a reader sees no
 control they may not use, that someone else's change is explained and what was typed is kept, that
-a half-written note is not lost without asking, and that titles are shown as text. It uses the
-built local bundle with intercepted APIs.
+a half-written note is not lost without asking, that titles are shown as text, and that the web
+search switch shows the choice in effect. It uses the built local bundle with intercepted APIs.
 """
 
 import copy
@@ -28,6 +28,7 @@ pytestmark = [pytest.mark.ui, pytest.mark.usefixtures("documents_ready_bootstrap
 SCREENSHOTS = Path(__file__).resolve().parents[1] / "artifacts" / "follow_ups"
 PAGE = "/groups/group-a/follow-ups"
 API = "/api/groups/group-a/follow-ups"
+MONITORING_API = "/api/groups/group-a/monitoring"
 OLGA = {"user_id": "olga", "display_name": "Olga Owner"}
 UMA = {"user_id": "uma", "display_name": "Uma User"}
 RECEIPTS = "Delivery receipts <img src=x onerror=alert(1)>"
@@ -41,11 +42,19 @@ class FollowUpsFixture(GroupSettingsFixture):
         super().__init__(page)
         self.rows, self.notes, self.sent = {}, {}, []
         self.operations, self.next_error = EVERYTHING, None
+        self.web_search = None
         self.set_on(True)
         self.add("f1", "Signed copy of amendment 3", detail="The draft is in the group.", due_on="2020-01-09",
                  assigned_to=UMA, tags=["contracts"])
         self.add("f2", RECEIPTS)
         self.add("f3", "Old question", status="closed", closed_reason="resolved")
+
+    def search_the_web(self, on=True, follow_ups="chosen", allowed=True):
+        """Turn monitoring on for the group, with this choice about the web in its setup."""
+        self.web_search = {"on": on, "how_often": "weekly", "follow_ups": follow_ups, "allowed": allowed,
+                           "open_follow_ups": 2, "covered_follow_ups": {"chosen": 0, "all": 2}}
+        self.groups["group-a"]["sections"]["monitoring"] = {
+            "group": "automation", "enabled": True, "can_manage": True, "reason": None}
 
     def set_on(self, on):
         sections = self.groups["group-a"]["sections"]
@@ -56,7 +65,7 @@ class FollowUpsFixture(GroupSettingsFixture):
     def add(self, identifier, title, **fields):
         self.rows[identifier] = {
             "id": identifier, "title": title, "detail": "", "status": "open", "closed_reason": None,
-            "resolution_note": "", "assigned_to": None, "due_on": None, "tags": [], "created_by": OLGA,
+            "resolution_note": "", "assigned_to": None, "due_on": None, "tags": [], "look_outside": None, "search_text": [], "created_by": OLGA,
             "created_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:00:00Z", "revision": "r1", **fields,
         }
         self.notes[identifier] = []
@@ -81,6 +90,7 @@ class FollowUpsFixture(GroupSettingsFixture):
     def change(self, identifier, fields):
         """Apply an edit as the server does, with the old and new values in the history."""
         row = self.rows[identifier]
+        fields = {name: value for name, value in fields.items() if name != "check_outside_again"}
         values = {name: (UMA if value == "uma" else None) if name == "assigned_to" else value or None
                   if name == "due_on" else value for name, value in fields.items()}
         self.note(identifier, "edited", changes=[
@@ -89,6 +99,12 @@ class FollowUpsFixture(GroupSettingsFixture):
 
     def _route(self, route):
         parsed = urlsplit(route.request.url)
+        if self.web_search and parsed.path == MONITORING_API:
+            route.fulfill(json={"web_search": self.web_search})
+            return
+        if self.web_search and parsed.path.startswith(MONITORING_API):
+            route.fulfill(json={"state": "new", "total": 0, "web": 0, "follow_ups": []})
+            return
         if not parsed.path.startswith(API):
             super()._route(route)
             return
@@ -186,7 +202,7 @@ def test_adding_editing_noting_closing_and_reopening(ui):
     section(ui).get_by_role("button", name="Add a follow-up").click()
     form = page.get_by_role("dialog", name="Add a follow-up")
     form.get_by_role("button", name="Add follow-up").click()
-    expect(form.get_by_role("alert")).to_contain_text("Say what you are waiting on")
+    expect(form.get_by_role("alert")).to_contain_text("Enter what you are waiting on")
     assert ui.sent == []
     form.get_by_label("What are you waiting on or looking for?").fill("Insurance certificate")
     form.get_by_label("Due").fill("2027-01-09")
@@ -203,7 +219,7 @@ def test_adding_editing_noting_closing_and_reopening(ui):
     form = page.get_by_role("dialog", name="Edit follow-up")
     form.get_by_label(re.compile("^Detail")).fill("The old one ended in December.")
     form.get_by_role("button", name="Save").click()
-    expect(article.get_by_text("Changed the detail.")).to_be_visible()
+    expect(article.get_by_text("Changed the details.")).to_be_visible()
     assert ui.sent[-1] == ("PATCH", "f4", {"detail": "The old one ended in December.", "revision": "r1"})
 
     article.get_by_label("Add a note").fill("They will send it on Friday")
@@ -271,6 +287,85 @@ def test_a_reader_sees_no_control_they_may_not_use(ui):
     for name in ("Add a follow-up", "Edit", "Close", "Reopen", "Add"):
         expect(section(ui).get_by_role("button", name=name, exact=True)).to_have_count(0)
     expect(section(ui).get_by_label("Add a note")).to_have_count(0)
+
+
+def test_the_web_search_is_left_out_while_it_cant_be_used(ui):
+    ui.open(PAGE)
+    section(ui).get_by_role("article").get_by_role("button", name="Edit").click()
+    form = ui.page.get_by_role("dialog", name="Edit follow-up")
+    expect(form.get_by_label("Due")).to_be_visible()
+    expect(form.get_by_text("Search outside this workspace")).to_have_count(0)
+    ui.search_the_web(allowed=False)
+    ui.open(PAGE)
+    section(ui).get_by_role("article").get_by_role("button", name="Edit").click()
+    expect(form.get_by_label("Due")).to_be_visible()
+    expect(form.get_by_text("Search outside this workspace")).to_have_count(0)
+
+
+@pytest.mark.parametrize("theme, width, height", [("light", 1440, 900), ("dark", 390, 844)])
+def test_a_member_chooses_what_is_searched_for(ui, theme, width, height):
+    ui.search_the_web()
+    ui.open(PAGE, theme=theme, width=width, height=height)
+    article = section(ui).get_by_role("article")
+    article.get_by_role("button", name="Edit").click()
+    form = ui.page.get_by_role("dialog", name="Edit follow-up")
+    switch = form.get_by_role("checkbox", name="Search the web for this follow-up")
+    expect(switch).not_to_be_checked()
+    expect(form.get_by_label("Search terms 1")).to_have_count(0)
+    form.get_by_text("Search the web for this follow-up").click()
+    expect(switch).to_be_checked()
+    expect(form.get_by_text("Only the search terms are used. If you leave them blank, the title is used.")).to_be_visible()
+    # Nothing that is searched for has changed yet, so there is nothing to review again.
+    expect(form.get_by_label("Review previous results")).to_have_count(0)
+    form.get_by_label("Search terms 1").fill("amendment 3  signed")
+    form.get_by_role("button", name="Add another search").click()
+    form.get_by_label("Search terms 2", exact=True).fill("amendment three")
+    form.get_by_role("button", name="Add another search").click()
+    expect(form.get_by_role("button", name="Add another search")).to_have_count(0)
+    expect(form.get_by_label("Review previous results")).not_to_be_checked()
+    form.get_by_label("Review previous results").check()
+    form.get_by_label("Review previous results").scroll_into_view_if_needed()
+    SCREENSHOTS.mkdir(parents=True, exist_ok=True)
+    ui.page.screenshot(path=str(SCREENSHOTS / f"search-terms-{theme}-{width}.png"))
+    assert ui.page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    assert ui.sent[-1] == ("PATCH", "f1", {
+        "look_outside": True, "search_text": ["amendment 3 signed", "amendment three"], "check_outside_again": True,
+        "revision": "r1"})
+    expect(article.get_by_text("amendment 3 signed, amendment three", exact=True)).to_be_visible()
+    expect(row(ui, "Signed copy of amendment 3").get_by_text("Web search")).to_be_visible()
+    expect(row(ui, RECEIPTS).get_by_text("Web search")).to_have_count(0)
+
+
+def test_the_switch_shows_what_the_setup_says_until_someone_changes_it(ui):
+    ui.search_the_web(follow_ups="all")
+    ui.open(PAGE)
+    article = section(ui).get_by_role("article")
+    expect(article.get_by_text("Uses the title")).to_be_visible()
+    article.get_by_role("button", name="Edit").click()
+    form = ui.page.get_by_role("dialog", name="Edit follow-up")
+    switch, label = form.get_by_role("checkbox", name=re.compile("^Search the web")), form.get_by_text("Search the web for this follow-up")
+    expect(switch).to_be_checked()
+    expect(form.get_by_text("The monitoring setup searches for all open follow-ups.")).to_be_visible()
+    # Off and on again is no change, so it goes on following the setup.
+    label.click()
+    expect(switch).not_to_be_checked()
+    label.click()
+    form.get_by_role("button", name="Save").click()
+    expect(form).to_have_count(0)
+    assert ui.sent == []
+    article.get_by_role("button", name="Edit").click()
+    label.click()
+    form.get_by_role("button", name="Save").click()
+    expect(article.get_by_text("Turned off the web search.")).to_be_visible()
+    assert ui.sent == [("PATCH", "f1", {"look_outside": False, "revision": "r1"})]
+    expect(row(ui, "Signed copy of amendment 3").get_by_text("Web search")).to_have_count(0)
+
+    ui.search_the_web(on=False)
+    ui.open(PAGE)
+    article.get_by_role("button", name="Edit").click()
+    expect(form.get_by_text("Web search is currently turned off in the monitoring setup.")).to_be_visible()
 
 
 def test_the_section_follows_the_server(ui):

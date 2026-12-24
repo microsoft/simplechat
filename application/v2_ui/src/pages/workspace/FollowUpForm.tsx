@@ -6,31 +6,36 @@
 
 import { useEffect, useState } from 'react';
 import { clsx } from 'clsx';
-import { Loader2 } from 'lucide-react';
+import { Globe, Loader2, Plus, X } from 'lucide-react';
 import { Modal } from '../../components/ui/Modal';
-import { GlassButton } from '../../components/ui/primitives';
+import { GlassButton, Toggle } from '../../components/ui/primitives';
 import { codePointLength } from '../../lib/groupDirectory';
 import {
-    CLOSED_REASON_LABELS, EMPTY_FOLLOW_UP_DRAFT, FOLLOW_UP_DETAIL_MAX, FOLLOW_UP_RESOLUTION_MAX, FOLLOW_UP_TITLE_MAX,
-    changedFields, followUpDraft, followUpsApi, type FollowUp, type FollowUpClosedReason, type FollowUpDraft,
+    CLOSED_REASON_LABELS, EMPTY_FOLLOW_UP_DRAFT, FOLLOW_UP_DETAIL_MAX, FOLLOW_UP_RESOLUTION_MAX, FOLLOW_UP_SEARCH_TERMS,
+    FOLLOW_UP_SEARCH_TERM_MAX, FOLLOW_UP_TITLE_MAX, changedFields, changesWording, followUpDraft, followUpsApi,
+    searchesWeb, tidyDraft, type FollowUp, type FollowUpClosedReason, type FollowUpDraft, type FollowUpFields,
     type FollowUpOptions,
 } from '../../lib/followUps';
+import type { WebSearchSetup } from '../../lib/workspaceMonitoring';
 
 const FIELD = 'w-full min-w-0 rounded-xl border border-edge bg-surface-solid px-3 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 
-export function FollowUpFormDialog({ groupId, followUp, saving, error, onSave, onClose }: {
+export function FollowUpFormDialog({ groupId, followUp, web, saving, error, onSave, onClose }: {
     groupId: string;
     /** The follow-up being edited, or null to add one. */
     followUp: FollowUp | null;
+    /** What monitoring's setup says about the web search, or null when this group can't have one. */
+    web: WebSearchSetup | null;
     saving: boolean;
     error: string;
-    onSave: (fields: Partial<FollowUpDraft>) => void;
+    onSave: (fields: FollowUpFields) => void;
     onClose: () => void;
 }) {
     const [opened] = useState<FollowUpDraft>(() => (followUp ? followUpDraft(followUp) : EMPTY_FOLLOW_UP_DRAFT));
     const [draft, setDraft] = useState(opened);
     const [options, setOptions] = useState<FollowUpOptions | null>(null);
     const [optionsError, setOptionsError] = useState(false);
+    const [again, setAgain] = useState(false);
     const [problem, setProblem] = useState('');
 
     useEffect(() => {
@@ -45,16 +50,21 @@ export function FollowUpFormDialog({ groupId, followUp, saving, error, onSave, o
         setDraft((current) => ({ ...current, [key]: value }));
         setProblem('');
     };
-    const fields = changedFields(opened, draft);
+    const tidy = tidyDraft(draft);
+    const fields = changedFields(opened, tidy);
+    const searching = Boolean(web) && searchesWeb(draft.look_outside, web?.follow_ups ?? 'chosen');
+    const mayReviewAgain = Boolean(followUp) && searching && changesWording(fields);
     const submit = () => {
         if (saving) return;
-        if (!draft.title.trim()) setProblem('Say what you are waiting on or looking for.');
-        else if (codePointLength(draft.title.trim()) > FOLLOW_UP_TITLE_MAX) {
+        if (!tidy.title) setProblem('Enter what you are waiting on or looking for.');
+        else if (codePointLength(tidy.title) > FOLLOW_UP_TITLE_MAX) {
             setProblem(`The title can have up to ${FOLLOW_UP_TITLE_MAX} characters.`);
-        } else if (codePointLength(draft.detail.trim()) > FOLLOW_UP_DETAIL_MAX) {
-            setProblem(`The detail can have up to ${FOLLOW_UP_DETAIL_MAX.toLocaleString()} characters.`);
+        } else if (codePointLength(tidy.detail) > FOLLOW_UP_DETAIL_MAX) {
+            setProblem(`The details can have up to ${FOLLOW_UP_DETAIL_MAX.toLocaleString()} characters.`);
+        } else if (tidy.search_text.some((term) => codePointLength(term) > FOLLOW_UP_SEARCH_TERM_MAX)) {
+            setProblem(`Each search term can have up to ${FOLLOW_UP_SEARCH_TERM_MAX} characters.`);
         } else if (!Object.keys(fields).length) onClose();
-        else onSave(fields);
+        else onSave(mayReviewAgain && again ? { ...fields, check_outside_again: true } : fields);
     };
     // A tag or person that has since left the group stays offered while this follow-up has it.
     const tags = [...new Set([...(options?.tags ?? []), ...opened.tags])];
@@ -81,7 +91,7 @@ export function FollowUpFormDialog({ groupId, followUp, saving, error, onSave, o
                         onChange={(event) => set('title', event.target.value)} />
                 </label>
                 <label className="block space-y-1 text-xs text-text-2">
-                    <span>Detail <span className="text-text-3">(optional): what you know so far, and what would settle it</span></span>
+                    <span>Details <span className="text-text-3">(optional): what you know so far and what would settle it</span></span>
                     <textarea className={`${FIELD} min-h-28 resize-y`} value={draft.detail} disabled={saving}
                         onChange={(event) => set('detail', event.target.value)} />
                 </label>
@@ -124,10 +134,55 @@ export function FollowUpFormDialog({ groupId, followUp, saving, error, onSave, o
                         </div>
                     </fieldset>
                 ) : null}
-                {optionsError ? <p role="status" className="text-xs text-warn">Tags and people could not be loaded. You can still save the rest.</p> : null}
+                {web ? (
+                    <fieldset disabled={saving} className="min-w-0 space-y-3 rounded-xl border border-edge-strong p-3">
+                        <legend className="flex items-center gap-1.5 px-1 text-xs font-semibold text-text-2">
+                            <Globe size={13} aria-hidden="true" />Search outside this workspace</legend>
+                        <Toggle checked={searching} disabled={saving} label="Search the web for this follow-up"
+                            description={!web.on ? 'Web search is currently turned off in the monitoring setup.'
+                                : draft.look_outside === null && searching ? 'The monitoring setup searches for all open follow-ups.' : undefined}
+                            // Back to where it was is no change, so a follow-up that follows the setup goes on doing so.
+                            onChange={(value) => set('look_outside', value === searchesWeb(opened.look_outside, web.follow_ups) ? opened.look_outside : value)} />
+                        {searching ? <SearchTerms terms={draft.search_text} onChange={(terms) => set('search_text', terms)} /> : null}
+                        {mayReviewAgain ? (
+                            <label className="flex items-start gap-2 text-sm text-text-1">
+                                <input type="checkbox" className="mt-1" checked={again} aria-describedby="follow-up-again-hint"
+                                    aria-label="Review previous results" onChange={(event) => setAgain(event.target.checked)} />
+                                <span>Review previous results
+                                    <span id="follow-up-again-hint" className="block text-xs text-text-3">Pages that were skipped or dismissed before may show up again.</span></span>
+                            </label>
+                        ) : null}
+                    </fieldset>
+                ) : null}
+                {optionsError ? <p role="status" className="text-xs text-warn">Tags and people couldn&apos;t be loaded. You can still save everything else.</p> : null}
                 {shownError ? <p role="alert" className="text-sm text-danger">{shownError}</p> : null}
             </form>
         </Modal>
+    );
+}
+
+/** One box for each search, with an empty one to start from. */
+function SearchTerms({ terms, onChange }: { terms: readonly string[]; onChange: (terms: string[]) => void }) {
+    const boxes = terms.length ? terms : [''];
+    return (
+        <div role="group" aria-labelledby="follow-up-terms" aria-describedby="follow-up-terms-hint" className="space-y-1.5 text-xs text-text-2">
+            <span id="follow-up-terms">Search terms <span className="text-text-3">(up to {FOLLOW_UP_SEARCH_TERMS})</span></span>
+            {boxes.map((term, index) => (
+                <span key={index} className="flex gap-2">
+                    <input className={FIELD} value={term} aria-label={`Search terms ${index + 1}`}
+                        onChange={(event) => onChange(boxes.map((item, at) => (at === index ? event.target.value : item)))} />
+                    {boxes.length > 1 ? (
+                        <GlassButton size="sm" type="button" variant="ghost" aria-label={`Remove search terms ${index + 1}`}
+                            onClick={() => onChange(boxes.filter((_, at) => at !== index))}><X size={14} aria-hidden="true" /></GlassButton>
+                    ) : null}
+                </span>
+            ))}
+            {boxes.length < FOLLOW_UP_SEARCH_TERMS && boxes.every((term) => term.trim()) ? (
+                <GlassButton size="sm" type="button" variant="ghost" onClick={() => onChange([...boxes, ''])}>
+                    <Plus size={13} aria-hidden="true" />Add another search</GlassButton>
+            ) : null}
+            <p id="follow-up-terms-hint" className="text-text-3">Only the search terms are used. If you leave them blank, the title is used.</p>
+        </div>
     );
 }
 
@@ -141,7 +196,7 @@ export function CloseFollowUpDialog({ saving, error, onConfirm, onClose }: {
     const [note, setNote] = useState('');
     const tooLong = codePointLength(note.trim()) > FOLLOW_UP_RESOLUTION_MAX;
     return (
-        <Modal title="Close this follow-up" description="It moves to Closed with its history. You can reopen it."
+        <Modal title="Close this follow-up" description="It moves to Closed and keeps its history. You can reopen it later."
             onClose={saving ? () => undefined : onClose}
             footer={(
                 <>
