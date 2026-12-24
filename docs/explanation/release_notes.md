@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.471)**
+
+#### New Features
+
+*   **Compare Two Dates on a Map**
+    *   A map with two imagery layers has a **Compare** button in the V2 interface. It puts one layer on each side of a divider you drag, with places, routes and data layers on top of both, and each side's date and legend. An uploaded GeoTIFF can be compared too. The arrow keys move the divider too.
+    *   Below a shared map, a strip lists the dates of its imagery, oldest first, each with a small picture. Choose a date to see it alone, or to put it on a side while comparing. **Find more dates** writes a request to an agent in the message box for you to send.
+    *   Agents can open a comparison: ask to see two dates side by side, and the reply has **Open comparison**. A map inside an answer with two dates opens that way by itself.
+    *   On a shared map, **Compare** is in the strip of dates and in the **Layers** tab, under **Imagery**. On a map in an answer, it is under the **Layers** button.
+    *   Only you see a comparison. Leaving it brings back the layers you had.
+    *   An admin can turn it off with **Allow Comparing Imagery Layers** in **Admin Settings > Actions > Imagery Layers on Maps**. It is on by default and needs imagery layers on.
+    *   (Ref: `mapCompare.ts`, `MapSwipe.tsx`, `MapDateStrip.tsx`, `mapImagery.ts`, `useMapLayers.ts`, `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py`, `test_map_compare.py`, `test_v2_map_compare.py`, `MAP_RASTER_LAYERS.md`, [#2274](https://github.com/microsoft/simplechat/issues/2274))
+
 ### **(v1.0.468)**
 
 #### New Features

@@ -186,6 +186,9 @@ From version **1.0.464**, a map in an answer draws its imagery layers under its 
 [Map raster layers](MAP_RASTER_LAYERS.md).
 From version **1.0.465** it can also draw uploaded map files: see [Map data layers](MAP_DATA_LAYERS.md).
 
+From version **1.0.471**, a map with two layers of different dates opens comparing them, with a divider to drag. See
+[Comparing two layers](MAP_RASTER_LAYERS.md#comparing-two-layers).
+
 ## Testing and Validation
 
 - `functional_tests/test_v2_inline_maps.py`: OpenLayers vendored byte-identical to the published

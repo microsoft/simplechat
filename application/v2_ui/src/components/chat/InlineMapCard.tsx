@@ -28,11 +28,13 @@ import {
     type MapField,
     type MapImage,
 } from '../../lib/inlineMaps';
+import { comparableLayers, type ComparePair } from '../../lib/mapCompare';
 import { inlineMapFileName, inlineMapGeoJson, saveMapFile } from '../../lib/mapDownload';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
 import { layerFacts, NO_BASEMAP } from '../../lib/mapLayers';
 import { createMapImagery, layerCredits, layerExtent } from './mapImagery';
 import { InlineMapLayers, MapLayersButton } from './MapLayersPanel';
+import { MapSwipe } from './MapSwipe';
 import { useMapLayers } from './useMapLayers';
 import { createPopup, openedImage, type FeatureDetails, type OpenedImage, type OpenImage } from './mapPopup';
 import { loadOpenLayers } from '../../lib/vendorAssets';
@@ -60,6 +62,7 @@ interface InlineDrawing {
     /** The background, or an empty string for none. */
     setBasemap(tileUrlTemplate: string): void;
     drawLayers(layers: readonly ShownLayer[]): void;
+    compareLayers(pair: ComparePair | null, position: number): void;
     retryLayer(layerId: string): void;
     zoomToLayer(layer: ShownLayer): void;
     dispose(): void;
@@ -219,6 +222,7 @@ function drawMap(
                 : null);
         },
         drawLayers: (layers) => imagery.set(layers),
+        compareLayers: (pair, position) => imagery.compare(pair, position),
         retryLayer: (layerId) => imagery.retry(layerId),
         zoomToLayer(layer) {
             view.fit(layerExtent(ol, layer), {
@@ -303,7 +307,14 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
     const drawing = useRef<InlineDrawing | null>(null);
     const fieldId = useId();
     const basemaps = useMemo(() => inlineMapBasemaps(map), [map]);
-    const imagery = useMapLayers(map.layers, basemaps, inlineMapBasemap(map), null);
+    const compareOn = useBootstrapStore((state) => state.data?.features?.enable_map_compare !== false);
+    // The same pair stays the same object when the message is read again, so what the reader did with it stays.
+    const [compareLeft, compareRight] = [map.compare?.left, map.compare?.right];
+    const asked = useMemo(
+        () => (compareLeft && compareRight ? { left: compareLeft, right: compareRight } : null), [compareLeft, compareRight],
+    );
+    const imagery = useMapLayers(map.layers, basemaps, inlineMapBasemap(map), null, { asked, canCompare: compareOn });
+    const { pair, position } = imagery;
     const { onProblem } = imagery;
     const [layersOpen, setLayersOpen] = useState(false);
     const [zoom, setZoom] = useState(0);
@@ -345,6 +356,11 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
     useEffect(() => {
         if (status === 'ready') drawing.current?.drawLayers(imagery.shown);
     }, [status, signature, imagery.shown]);
+    useEffect(() => {
+        if (status === 'ready') drawing.current?.compareLayers(pair, position);
+    }, [status, signature, pair, position]);
+    const sideLayer = (id: string | undefined) => comparableLayers(imagery.shown).find((layer) => layer.id === id);
+    const [leftLayer, rightLayer] = [sideLayer(pair?.left), sideLayer(pair?.right)];
     const background = imagery.basemap === NO_BASEMAP ? '' : inlineMapTileTemplate(map, imagery.basemap);
     useEffect(() => {
         if (status === 'ready') drawing.current?.setBasemap(background);
@@ -396,6 +412,15 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                             : 'This map could not be drawn in this browser. Everything it shows is listed below.'}
                     </div>
                 )}
+                {pair && leftLayer && rightLayer && status === 'ready' && (
+                    <MapSwipe
+                        left={leftLayer}
+                        right={rightLayer}
+                        position={position}
+                        onMove={(to) => drawing.current?.compareLayers(pair, to)}
+                        onChange={imagery.onDivider}
+                    />
+                )}
                 {credits && (
                     <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
                         {credits}
@@ -411,6 +436,7 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                     layers={imagery.shown}
                     problems={imagery.problems}
                     zoom={zoom}
+                    compare={imagery.canCompare ? { pair, onCompare: imagery.onCompare, onSide: imagery.onSide } : undefined}
                     onLayer={imagery.onLayer}
                     onZoomTo={(layer) => drawing.current?.zoomToLayer(layer)}
                     onRetry={(layer) => drawing.current?.retryLayer(layer.id)}

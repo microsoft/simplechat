@@ -139,11 +139,13 @@ def test_the_tab_lists_the_imagery_with_dates_and_legends(ui):
         dialog.screenshot(path=str(Path(SCREENSHOTS) / "layers-tab.png"))
 
 
-def test_a_hidden_layer_asks_for_nothing(ui):
+def test_a_hidden_layer_asks_for_its_picture_only(ui):
     open_layers(ui)
-    until(ui, lambda: len(ui.tiles.tokens()) == 2, "the two shown layers load")
+    until(ui, lambda: {tile_token(1, "first"), tile_token(2, "first")} <= ui.tiles.tokens(), "the two shown layers load")
     ui.page.wait_for_timeout(300)
-    assert ui.tiles.tokens() == {tile_token(1, "first"), tile_token(2, "first")}
+    # The strip of dates has a picture of each dated layer, which is one tile.
+    hidden = [(tile["z"], tile["x"], tile["y"]) for tile in ui.tiles.asked if tile["token"] == tile_token(3, "first")]
+    assert len(set(hidden)) == 1, hidden
 
 
 def test_choices_are_the_readers_own_and_are_kept(ui):

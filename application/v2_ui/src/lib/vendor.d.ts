@@ -157,11 +157,14 @@ export interface OlMap {
     getSize(): number[] | undefined;
     getView(): OlView;
     updateSize(): void;
+    /** Draw again on the next frame. */
+    render(): void;
     setTarget(target?: HTMLElement): void;
     dispose(): void;
 }
 
 export interface OlView {
+    getCenter(): OlCoordinate | undefined;
     getZoom(): number | undefined;
     /** What the map shows at this size, in map coordinates. Past the edge of the world it goes on counting. */
     calculateExtent(size?: number[]): number[];
@@ -179,6 +182,12 @@ export interface OlTileLayer {
     setVisible(visible: boolean): void;
     setOpacity(opacity: number): void;
     setZIndex(zIndex: number): void;
+    /** Just before and just after the layer is drawn, with the canvas it is drawn on. */
+    on(type: 'prerender' | 'postrender', listener: (event: OlRenderEvent) => void): unknown;
+}
+
+export interface OlRenderEvent {
+    context?: CanvasRenderingContext2D;
 }
 
 export interface OlXyzSource {
@@ -229,8 +238,11 @@ export interface OpenLayersStatic {
     format: { GeoJSON: new () => { readGeometry(geometry: unknown, options?: OlOptions): unknown } };
     proj: {
         fromLonLat(lonLat: number[]): OlCoordinate;
+        toLonLat(coordinate: OlCoordinate): number[];
         transformExtent(extent: number[], from: string, to: string): number[];
     };
+    /** A pixel of the map as a pixel of the canvas a layer is being drawn on. */
+    render: { getRenderPixel(event: OlRenderEvent, pixel: number[]): number[] };
     extent: { isEmpty(extent: number[]): boolean };
     /** The full build exposes each `defaults` module as a namespace holding the function. */
     interaction: {

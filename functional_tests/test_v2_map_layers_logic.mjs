@@ -129,7 +129,7 @@ const tests = {
         const { createMapImagery } = await import('../application/v2_ui/src/components/chat/mapImagery.ts');
         const sources = [];
         class XYZ { constructor(options) { Object.assign(this, options); sources.push(this); } setUrl(url) { this.url = url; } refresh() { this.refreshed = true; } }
-        class Tile { setVisible() {} setOpacity() {} setZIndex() {} }
+        class Tile { on() {} setVisible() {} setOpacity() {} setZIndex() {} }
         const ol = { source: { XYZ }, layer: { Tile }, proj: { fromLonLat: (point) => point } };
         const events = { expired: 0, problems: {} };
         const imagery = createMapImagery(ol, { addLayer() {}, removeLayer() {}, on() {} }, {

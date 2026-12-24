@@ -12,6 +12,7 @@
 
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { mapLayerTileTemplate, mapLayerTileToken } from '../../lib/mapLayers';
+import type { CompareSide, ComparePair } from '../../lib/mapCompare';
 import type { ShownLayer, ShownRasterLayer } from '../../lib/mapLayerPreferences';
 import type { OlImageTile, OlMap, OlTileLayer, OlXyzSource, OpenLayersStatic } from '../../lib/vendor';
 import { createMapDataLayers } from './mapDataLayers';
@@ -27,6 +28,8 @@ const EXPIRED_MESSAGE = 'This imagery can no longer be loaded here. Reload the p
 export interface MapImagery {
     /** Draw these layers, given from the bottom one up. */
     set(layers: readonly ShownLayer[]): void;
+    /** Draw one layer left of a divider and one right of it, or every layer whole again. */
+    compare(pair: ComparePair | null, position: number): void;
     /** Load a layer's failed tiles again. */
     retry(layerId: string): void;
     /** What the layers cover together in map coordinates, or null when there are none. */
@@ -73,6 +76,8 @@ export function createMapImagery(
     const drawn = new Map<string, Drawn>();
     const data = createMapDataLayers(ol, olMap, { onExpired, onProblem });
     const timers = new Set<number>();
+    let compared: ComparePair | null = null;
+    let divider = 0;
     let disposed = false;
 
     const expired = (id: string, entry: Drawn) => {
@@ -132,6 +137,30 @@ export function createMapImagery(
         tile.setState(TILE_FAILED);
     };
 
+    /** Clip a layer to its side of the divider for as long as it is being drawn. */
+    const clipToSide = (id: string, olLayer: OlTileLayer) => {
+        let clipped = false;
+        olLayer.on('prerender', (event) => {
+            const side: CompareSide | null = compared?.left === id ? 'left' : compared?.right === id ? 'right' : null;
+            const { context } = event;
+            const [width = 0, height = 0] = olMap.getSize() ?? [];
+            clipped = Boolean(side && context);
+            if (!side || !context) return;
+            const [from, to] = side === 'left' ? [0, width * divider] : [width * divider, width];
+            // The canvas can be scaled and turned, so each corner is asked for in its own pixels.
+            const corners = [[from, 0], [to, 0], [to, height], [from, height]].map((corner) => ol.render.getRenderPixel(event, corner));
+            context.save();
+            context.beginPath();
+            corners.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+            context.closePath();
+            context.clip();
+        });
+        olLayer.on('postrender', ({ context }) => {
+            if (clipped) context?.restore();
+            clipped = false;
+        });
+    };
+
     const add = (layer: ShownRasterLayer): Drawn => {
         const source = new ol.source.XYZ({
             url: apiUrl(mapLayerTileTemplate(layer.tileToken)),
@@ -145,6 +174,7 @@ export function createMapImagery(
             // Without this OpenLayers fills a far-out view with a great many of the layer's smallest-scale tiles.
             ...(layer.minZoom > 0 ? { minZoom: layer.minZoom - 1 } : {}),
         });
+        clipToSide(layer.id, olLayer);
         const entry = { layer: olLayer, source, token: layer.tileToken, waiting: false, untried: false, round: 0 };
         drawn.set(layer.id, entry);
         olMap.addLayer(olLayer);
@@ -181,6 +211,11 @@ export function createMapImagery(
                 entry.layer.setOpacity(layer.shownOpacity);
                 entry.layer.setZIndex(zIndex);
             });
+        },
+        compare(pair, position) {
+            compared = pair;
+            divider = position;
+            olMap.render();
         },
         retry(layerId) {
             data.retry(layerId);
