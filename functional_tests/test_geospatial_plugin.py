@@ -229,11 +229,14 @@ def test_a_geojson_file_is_saved_in_the_calls_conversation(plugin, monkeypatch):
     assert (options["user_id"], options["conversation_id"]) == ("owner", "conversation-1")
     assert json.loads(options["content"])["features"][0]["geometry"] == json.loads(AREA)
 
-    assert plugin.action.create_geojson_file("[]")["error_type"] == "validation"
+    empty = plugin.action.create_geojson_file("[]")
+    assert empty["error_type"] == "validation"
     place[1] = None
-    assert plugin.action.create_geojson_file(SITE.join(['{"type": "Point", "coordinates": ', "}"]))["error_type"] == "file_not_saved"
+    nowhere = plugin.action.create_geojson_file(SITE.join(['{"type": "Point", "coordinates": ', "}"]))
+    assert nowhere["error_type"] == "file_not_saved"
     plugin.settings.update(OFF)
-    assert plugin.action.create_geojson_file(AREA)["error"] == rules.GEOSPATIAL_SWITCHED_OFF_MESSAGE
+    switched_off = plugin.action.create_geojson_file(AREA)
+    assert switched_off["error"] == rules.GEOSPATIAL_SWITCHED_OFF_MESSAGE
     assert len(saved) == 1
 
 

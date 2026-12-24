@@ -88,11 +88,12 @@ def test_an_agents_thread_keeps_the_steps_permission_and_a_stricter_scope_remove
         plain = frame()
         with step_publications_scope(publications()):
             allowed = frame()
-            assert run(allowed) is True
-        assert run(allowed) == "refused"
+            during = run(allowed)
+        after = run(allowed)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        assert pool.submit(run, allowed).result() is True
-        assert pool.submit(run, plain).result() == "refused"
+        in_thread = [pool.submit(run, held).result() for held in (allowed, plain)]
+    assert (during, after) == (True, "refused")
+    assert in_thread == [True, "refused"]
 
 
 @pytest.fixture

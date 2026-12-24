@@ -307,11 +307,13 @@ def test_an_agent_saves_the_map_as_a_file_in_the_conversation(site, monkeypatch)
     site.action.export_map(file_format="kml", phases="P1")
     assert saved[2][1]["identity"] != options["identity"]
 
-    assert site.action.export_map(file_format="shp")["error_type"] == "invalid_request"
+    unknown = site.action.export_map(file_format="shp")
+    assert unknown["error_type"] == "invalid_request"
     monkeypatch.setattr(functions, "save_action_file", lambda *args, **kwargs: (_ for _ in ()).throw(
         functions.ActionFileError("This step may not save a file.")
     ))
-    assert site.action.export_map()["error"] == "This step may not save a file."
+    refused = site.action.export_map()
+    assert refused["error"] == "This step may not save a file."
 
 
 def test_the_route_refuses_what_it_cannot_check(site):

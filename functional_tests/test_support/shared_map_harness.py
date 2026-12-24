@@ -363,6 +363,9 @@ def shared_map_modules():
         "semantic_kernel": _stub("semantic_kernel"),
         "semantic_kernel.functions": _stub("semantic_kernel.functions", kernel_function=_passthrough_decorator),
         "semantic_kernel_plugins": _stub("semantic_kernel_plugins", __path__=[]),
+        "semantic_kernel_plugins.plugin_loader": _stub(
+            "semantic_kernel_plugins.plugin_loader", action_file_formats=lambda manifest: [],
+        ),
         "semantic_kernel_plugins.plugin_invocation_logger": _stub(
             "semantic_kernel_plugins.plugin_invocation_logger", plugin_function_logger=_passthrough_decorator,
         ),

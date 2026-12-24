@@ -100,6 +100,9 @@ def _load_plugin():
         ),
         "semantic_kernel_plugins": package,
         "semantic_kernel_plugins.base_plugin": _module("semantic_kernel_plugins.base_plugin", BasePlugin=BasePlugin),
+        "semantic_kernel_plugins.plugin_loader": _module(
+            "semantic_kernel_plugins.plugin_loader", action_file_formats=lambda manifest: [],
+        ),
         "semantic_kernel_plugins.plugin_invocation_logger": _module(
             "semantic_kernel_plugins.plugin_invocation_logger", plugin_function_logger=passthrough_decorator
         ),

@@ -105,6 +105,10 @@ def _install_test_stubs():
     base_plugin_module.BasePlugin = BasePlugin
     sys.modules["semantic_kernel_plugins.base_plugin"] = base_plugin_module
 
+    plugin_loader_module = types.ModuleType("semantic_kernel_plugins.plugin_loader")
+    plugin_loader_module.action_file_formats = lambda manifest: []
+    sys.modules["semantic_kernel_plugins.plugin_loader"] = plugin_loader_module
+
     plugin_invocation_logger_module = types.ModuleType("semantic_kernel_plugins.plugin_invocation_logger")
 
     def plugin_function_logger(_plugin_name):
