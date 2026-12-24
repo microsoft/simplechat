@@ -2,7 +2,7 @@
 # test_orchestration_held_answer_delivered.py
 """
 Functional test for the end of a hold: a held answer is the turn's answer unless a later attempt completes.
-Version: 1.0.223
+Version: 1.0.413
 Implemented in: 1.0.223
 
 This test ensures that an answer held to gather again is delivered, with its note, when the
@@ -32,6 +32,7 @@ from test_orchestration_deliverables import _claim_retry  # noqa: E402
 from test_orchestration_gather_again import ON, _admit_as_if_the_plan_gathered  # noqa: E402
 from test_orchestration_harness_execution import harness, initialized_application  # noqa: E402,F401 (fixtures)
 from test_orchestration_stated_gaps_gather_again import GAP, HELD, _gaps_on, _observations  # noqa: E402
+from test_support.orchestration_attempt_modules import attempt_modules, attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 
@@ -132,7 +133,7 @@ def test_the_server_decision_is_one_decision_with_the_held_answer_as_its_last_br
     recovery = {"eligible": False, "reason_code": "result_commit_unconfirmed", "requires_confirmation": False}
     # Run 24, OWEB-08: attempt 2 was not eligible, so nothing followed it.
     assert progress.automatic_continuation(_after(), recovery, ON, parent=_holder()) == (None, "not_eligible")
-    route = (APP_ROOT / "route_backend_orchestration.py").read_text(encoding="utf-8")
+    route = attempt_source()
     decide = route[route.index("def _automatic_continuation("):route.index("def _turn_calls_used(")]
     # The spent call budget is a reason the hold ends; the delivery makes no model call.
     assert "decision, reason = None, 'turn_call_budget'" in decide
@@ -147,7 +148,7 @@ def test_the_server_decision_is_one_decision_with_the_held_answer_as_its_last_br
 
 def test_the_holder_is_read_from_the_attempts_own_line(initialized_application, monkeypatch):
     print("Testing how the attempt that held the answer is found...")
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     later = {
         "id": "run-3", "turn_id": "turn-1", "status": "failed", "attempt_index": 3,
         "retry_of_run_id": "run-2", "execution_steps": [],
@@ -268,7 +269,7 @@ def test_a_held_answer_is_delivered_when_the_attempt_after_it_fails(harness, mon
     decision, reason = progress.automatic_continuation(failed, recovery, harness.settings, parent=held)
     assert (decision, reason) == (None, progress.OUTCOME_ROUND_LIMIT)
     # Now the hold ends with its answer.
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     decision, reason = route._automatic_continuation(failed, recovery, "owner", harness.settings)
     assert reason is None and decision["kind"] == progress.HELD_ANSWER_KIND
     assert decision["held_run_id"] == held["id"]
@@ -336,7 +337,7 @@ def test_a_completed_later_attempt_is_the_turns_answer(harness, monkeypatch):
     second.execute()
     completed = harness.recovery._owned(child["id"], "owner", "conversation-1", _authorize(harness))
     assert completed["status"] == "completed"
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     recovery = harness.recovery.recovery_projection(completed)
     assert route._automatic_continuation(completed, recovery, "owner", harness.settings) == (None, "disabled")
     assert deliverables.HELD_ANSWER_NOTE not in harness.assistant_messages()[-1]["content"]
@@ -432,7 +433,7 @@ def test_oweb08_turn_end_delivers_the_answer_attempt_1_held(initialized_applicat
     assert saved["messages"][-1]["turn_disposition"] == "nothing_to_do"
 
     # From 1.0.223: the route finds attempt 1 from attempt 2's line and delivers its answer.
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     monkeypatch.setattr(
         route, "get_orchestration_run", lambda run_id, user_id, **kwargs: deepcopy(runs.get(run_id)),
     )

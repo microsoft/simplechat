@@ -2,7 +2,7 @@
 # test_orchestration_open_items_76_87.py
 """
 Functional test for two open items of the orchestration loop proposal.
-Version: 1.0.3
+Version: 1.0.413
 Implemented in: 1.0.3
 
 This test ensures that a question whose plan the person approved by hand says its run
@@ -91,8 +91,8 @@ def test_a_question_approved_by_hand_follows_its_run(harness):
     assert _started(harness, turn_id="another-turn") is None
     assert _started(harness, message_id=None) is None
 
-    source = _source("route_backend_orchestration.py")
-    body = source[source.index("def _prepare_execution_stream("):source.index("def _authorized_document_ids(")]
+    source = _source("functions_orchestration_attempt_inputs.py")
+    body = source[source.index("def _prepare_attempt("):]
     assert "mark_planning_run_started(" in body
     print("Test passed!")
 

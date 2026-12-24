@@ -2,7 +2,7 @@
 # test_orchestration_continuation_offer_paths.py
 """
 Functional test for the record of each offer of a next attempt.
-Version: 1.0.19
+Version: 1.0.413
 Implemented in: 1.0.19
 
 This test ensures that each record of what the server decided about a failed attempt says
@@ -27,6 +27,7 @@ from test_orchestration_automatic_continuation import (  # noqa: E402
     REACTIVE, _progress, _read, _record, _recovery,
 )
 from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fixture)
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 
@@ -111,7 +112,7 @@ def test_the_new_fields_reach_telemetry_as_values(runtime, monkeypatch):
 
 def test_each_route_names_its_own_path():
     print("Testing the paths the routes record...")
-    route = _read('single_app', 'route_backend_orchestration.py')
+    route = attempt_source()
     follow = route[route.index('def _continue_failed_run('):route.index('def _validate_retry_context(')]
     assert 'path=OFFER_PATH_STREAM_END' in follow and 'OFFER_PATH_RUN_READ' not in follow
     assert "log_continuation_offer(decision, reason, record, public.get('recovery'), path=OFFER_PATH_RUN_READ)" in route
