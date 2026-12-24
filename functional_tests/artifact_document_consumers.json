@@ -134,7 +134,7 @@
       "treatment": "checked_here",
       "reason": "Says the item isn't a file, so there is no extraction to change."
     },
-    "functions_geospatial_features.py::open_feature_store": {
+    "functions_geospatial_features.py::open_document_store": {
       "kinds": [
         "reads_file"
       ],
@@ -161,6 +161,13 @@
       ],
       "treatment": "checked_by_callee",
       "reason": "File operations are removed for an artifact, so no source is looked for."
+    },
+    "functions_raster_layers.py::_original_blob": {
+      "kinds": [
+        "reads_file"
+      ],
+      "treatment": "checked_by_callee",
+      "reason": "get_document_blob_storage_info returns no file for an artifact, and this refuses a document with no file."
     },
     "route_enhanced_citations.py::get_blob_name": {
       "kinds": [

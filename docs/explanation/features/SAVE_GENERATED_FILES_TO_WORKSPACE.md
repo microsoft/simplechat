@@ -18,7 +18,7 @@ Each person chooses what happens to the files a conversation makes for them, suc
 
 The button replaces **Add to workspace**. It saves in one press, without a dialog, and says how far the file got. That state is read from the server, so it survives a reload and is the same in both interfaces.
 
-A saved file is an ordinary document: extracted, indexed, searchable, and shown with its origin. Since version **1.0.408** the same choice and button cover charts and diagrams, which become items with a shared history: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md#charts-diagrams-and-images). Since version **1.0.418** they cover generated images too.
+A saved file is an ordinary document: extracted, indexed, searchable, and shown with its origin. Since version **1.0.408** the same choice and button cover charts and diagrams, which become items with a shared history: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md#charts-diagrams-and-images). Since version **1.0.474** they cover generated images too.
 
 ## How it works
 

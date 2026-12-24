@@ -7,7 +7,9 @@ version, and the chat shows a change card for each update and a live map panel.
 It's a small FastAPI service with a Cosmos DB store, Entra ID app-role authentication and an Azure Maps tile proxy.
 It also answers location lookups (places, addresses, nearby places, routes, reachable areas and time zones) for
 actions that turn them on. From `0.4.0` a map can also hold imagery layers and a choice of basemap; see
-[MAP_RASTER_LAYERS.md](../../../docs/explanation/features/MAP_RASTER_LAYERS.md).
+[MAP_RASTER_LAYERS.md](../../../docs/explanation/features/MAP_RASTER_LAYERS.md). From `0.11.0` it can also hold data layers, which
+draw uploaded map files; see [MAP_DATA_LAYERS.md](../../../docs/explanation/features/MAP_DATA_LAYERS.md). From `0.12.0`
+an imagery layer can be an uploaded GeoTIFF; see [GEOTIFF_SUPPORT.md](../../../docs/explanation/features/GEOTIFF_SUPPORT.md).
 SimpleChat is its only caller.
 
 The full design, API and configuration are in
@@ -37,7 +39,8 @@ access for tiles and lookups. The identity needs only **Azure Maps Data Reader**
 
 Run the deploy script again, and upgrade the map server before SimpleChat. Version 0.3.0 adds what SimpleChat 1.0.367
 needs to open maps from Documents. With an older map server, maps still work in conversations, and opening one from
-Documents says that the map server needs an update.
+Documents says that the map server needs an update. Version 0.9.0 adds the export that SimpleChat 1.0.449 downloads maps
+with.
 
 ## Turn it on in SimpleChat
 
@@ -63,7 +66,13 @@ accepted only with the in-memory store.
 
 - `functional_tests/test_map_server_api.py` and `functional_tests/test_map_server_storage_tiles_events.py` cover the
   server itself, and `functional_tests/test_map_server_layers.py` its imagery layers and basemaps.
+- `functional_tests/test_shared_map_export.py` covers GeoJSON and KML export, through the server and SimpleChat's route.
 - `functional_tests/test_map_layer_contract.py` checks what a layer may hold. `mapserver/map_layer_contract.py` is also in
   `application/single_app`: change both together.
+- `functional_tests/test_map_restore_and_undo.py` covers restoring a version and undoing a change, and
+  `functional_tests/test_map_history_access.py` who may.
+- `functional_tests/test_map_assist.py` runs Ask AI on a map against the server, with scripted model replies.
+- `functional_tests/test_map_operations.py` checks the operations of `POST /v1/maps/{id}:apply`. `mapserver/map_operations.py`
+  is also in `application/single_app`: change both together.
 - `functional_tests/test_shared_map_server_integration.py` runs the Azure Maps action against the server.
 - `functional_tests/test_azure_maps_location_services.py` runs the lookups through it.

@@ -166,6 +166,7 @@ import { readConversationParam } from '../lib/conversationUrl';
 import { refreshNotificationCount } from './notificationStore';
 import { useBootstrapStore } from './bootstrapStore';
 import { useContextUsageStore } from './contextUsageStore';
+import { useInlineMapStore } from './inlineMapStore';
 import { currentConnection, useTokenAllowanceStore } from './tokenAllowanceStore';
 import { adoptConversationModeDraft, conversationModes, forgetConversationMode, type DraftModeChoice } from '../lib/conversationMode';
 import { composerAttachmentDrafts, composerAttachmentOwner } from '../lib/composerAttachmentDrafts';
@@ -460,6 +461,8 @@ interface ChatState {
     attemptsByThread: Record<string, number[]>;
     composerImageReferences: ImageReferenceRequest[];
     composerConversationReferences: ConversationSource[];
+    /** Text another part of the page wrote for the reader to send, or empty. */
+    composerText: string;
     conversationHandoffs: ConversationHandoff[];
 
     loadConversations: (options?: { reset?: boolean; search?: string }) => Promise<void>;
@@ -533,6 +536,9 @@ interface ChatState {
     consumeComposerImageReferences: () => ImageReferenceRequest[];
     addComposerConversationReference: (source: ConversationSource) => void;
     consumeComposerConversationReferences: () => ConversationSource[];
+    /** Put a request in the message box. It is never sent for the reader. */
+    suggestComposerText: (text: string) => void;
+    consumeComposerText: () => string;
     upsertConversationHandoff: (handoff: ConversationHandoff) => void;
     loadConversationHandoffs: (conversationId: string) => Promise<void>;
     cancelHandoff: (handoffId: string, destinationConversationId: string) => Promise<ConversationHandoff | null>;
@@ -2400,6 +2406,16 @@ function attachCollaborationEvents(conversationId: string): void {
             }
         },
 
+        onMapRevised: (artifactId, updatedByUserId) => {
+            if (!stillOpen()) {
+                return;
+            }
+            useInlineMapStore.getState().noteChange(artifactId);
+            if (updatedByUserId && updatedByUserId !== currentUserId()) {
+                toast.info('A map in this conversation was edited.');
+            }
+        },
+
         onMessageVisualStyleUpdated: (message) => {
             if (!stillOpen()) {
                 return;
@@ -2737,6 +2753,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     attemptsByThread: {},
     composerImageReferences: [],
     composerConversationReferences: [],
+    composerText: '',
     conversationHandoffs: [],
 
     loadConversations: async (options = {}) => {
@@ -3493,6 +3510,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
             set({ composerImageReferences: [] });
         }
         return references;
+    },
+
+    suggestComposerText: (text) => set({ composerText: text }),
+
+    consumeComposerText: () => {
+        const { composerText } = get();
+        if (composerText) {
+            set({ composerText: '' });
+        }
+        return composerText;
     },
 
     addComposerConversationReference: (source) => set((state) => ({

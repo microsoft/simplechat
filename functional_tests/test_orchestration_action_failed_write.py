@@ -340,7 +340,7 @@ def test_every_plugin_names_functions_it_has_and_none_that_is_known_to_write():
                 }
         if reads:
             stated[path.name] = reads
-            inherited = {"get_map_summary", "show_map"} | lookups if path.name.startswith("azure_maps") else set()
+            inherited = {"get_map_summary", "show_map", "compare_map_layers"} | lookups if path.name.startswith("azure_maps") else set()
             assert reads <= functions | inherited, path.name
             assert not reads & writes.get(path.name, set()), path.name
             if path.name in writes:

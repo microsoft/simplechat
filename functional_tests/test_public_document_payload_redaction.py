@@ -43,6 +43,7 @@ SECRET_FIELDS = {
     "source_ref": "canonical/doc-1",
     "canonical_ref": "canonical/doc-1/units",
     "original_blob_path": "group-a/original/q4.pdf",
+    "raster_preview_blob_path": "group-a/geo-rasters/doc-1/preview.png",
     "geo_features_blob_path": "group-a/geo-features/doc-1/0123/features.ndjson",
     "geo_features_index_path": "group-a/geo-features/doc-1/0123/features.index.json.gz",
     "geo_features_version": 1,

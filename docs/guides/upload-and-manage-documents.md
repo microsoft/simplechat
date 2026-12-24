@@ -127,7 +127,7 @@ A map an agent makes in a chat appears in Documents by itself, with a map icon a
 to **View** the live map, chat with it, share it or **Duplicate** it. People you share it with can view it but
 not change it. Deleting it stops the map; chats that used it keep showing it.
 
-**Charts, diagrams and generated images you saved** (images from version **1.0.418**, the others from **1.0.408**): these aren't uploads either. They have their own
+**Charts, diagrams and generated images you saved** (images from version **1.0.474**, the others from **1.0.408**): these aren't uploads either. They have their own
 icons and the `chart`, `diagram` or `image` tag. **View** opens one to look at, edit or see its history, and every chat that
 shows it follows. Share, **Chat** and **Duplicate** work as for maps. Deleting one leaves each chat the version it
 last showed. See [Save a chart, diagram or image]({{ '/guides/reuse-generated-files/#save-a-chart-diagram-or-image' | relative_url }}).

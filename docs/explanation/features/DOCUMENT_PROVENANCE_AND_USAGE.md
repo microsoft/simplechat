@@ -90,7 +90,7 @@ From **1.0.367**, a map in Documents has two more uses:
 | `shown` | A person selects the map as a source, so the conversation shows it. |
 | `edited` | An agent creates or changes the map in the conversation. |
 
-From **1.0.408**, a saved chart or diagram has the same two, and from **1.0.418** a saved image: `shown` when it is saved from a conversation
+From **1.0.408**, a saved chart or diagram has the same two, and from **1.0.474** a saved image: `shown` when it is saved from a conversation
 or selected as a source there, and `edited` when it is changed from there.
 
 A duplicated map, chart, diagram or image also names the item it was copied from, under **Duplicated from**. See

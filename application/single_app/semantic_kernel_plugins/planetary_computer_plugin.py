@@ -14,6 +14,7 @@ from semantic_kernel.functions import kernel_function
 
 from functions_appinsights import log_event
 from functions_call_outcomes import failed_result, not_found_result
+from functions_map_layer_builder import LAYERS_OFF_MESSAGE, build_layer, layer_reference
 from functions_planetary_computer import (
     MAX_COLLECTIONS_LISTED,
     PLANETARY_COMPUTER_SCENES_RENDER_TYPE,
@@ -29,6 +30,7 @@ from planetary_computer_settings import (
     PLANETARY_COMPUTER_DISPLAY_NAME,
     PLANETARY_COMPUTER_PLUGIN_TYPE,
     SWITCHED_OFF_MESSAGE,
+    is_map_raster_layers_enabled,
     is_planetary_computer_enabled,
     normalize_allowed_collections,
     normalize_allowed_presets,
@@ -38,7 +40,10 @@ from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
 
-FUNCTION_NAMES = ("list_collections", "describe_collection", "search_scenes", "describe_scene")
+MAP_LAYER_FUNCTION_NAME = "prepare_map_layer"
+FUNCTION_NAMES = (
+    "list_collections", "describe_collection", "search_scenes", "describe_scene", MAP_LAYER_FUNCTION_NAME,
+)
 
 
 class PlanetaryComputerPlugin(BasePlugin):
@@ -49,7 +54,9 @@ class PlanetaryComputerPlugin(BasePlugin):
         self.manifest = manifest or {}
 
     def get_functions(self) -> List[str]:
-        return list(FUNCTION_NAMES)
+        """The functions offered now. A layer can be prepared only while maps can show one."""
+        layers_on = is_map_raster_layers_enabled(get_settings())
+        return [name for name in FUNCTION_NAMES if layers_on or name != MAP_LAYER_FUNCTION_NAME]
 
     @property
     def display_name(self) -> str:
@@ -72,7 +79,7 @@ class PlanetaryComputerPlugin(BasePlugin):
                     "parameters": [],
                     "returns": {"type": "dict", "description": "Facts from the catalog."},
                 }
-                for name in FUNCTION_NAMES
+                for name in self.get_functions()
             ],
         }
 
@@ -242,3 +249,30 @@ class PlanetaryComputerPlugin(BasePlugin):
             return {"scene": client.scene(checked, require_id(item_id, "item_id"))}
 
         return self._answer("describe_scene", read)
+
+    @plugin_function_logger("PlanetaryComputerPlugin")
+    @kernel_function(
+        description=(
+            "Prepare imagery to draw on a map, as one layer. This does not change a map: pass the layer it returns, "
+            "unchanged, as layer_json to add_map_layer for a shared map, or in the layers_json array of "
+            "create_map_visualization for a map in the reply. item_ids_json is a JSON array of 1 to 10 item ids that "
+            "search_scenes returned, all from collection_id; several make one mosaic with the first on top, for an "
+            "area that no single scene covers. render is a preset that describe_collection lists. title is optional. "
+            "Two scenes to compare are two layers."
+        )
+    )
+    def prepare_map_layer(self, collection_id: str, item_ids_json: str, render: str, title: str = "") -> dict:
+        def read(settings, client):
+            if not is_map_raster_layers_enabled(settings):
+                raise ValueError(LAYERS_OFF_MESSAGE)
+            layer, preset = build_layer(self.manifest, collection_id, item_ids_json, render, title, client=client)
+            return {
+                "layer": layer_reference(self.manifest, layer),
+                "shows": preset["meaning"],
+                **{name: layer[name] for name in ("acquired_at", "acquired_from", "acquired_to") if name in layer},
+                "bounds": layer["bounds"],
+                "legend": layer["legend"],
+                "on_a_map": False,
+            }
+
+        return self._answer("prepare_map_layer", read)

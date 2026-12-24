@@ -230,6 +230,7 @@ export function Composer({
         workflowResultContext, workflowResultLaunch, clearWorkflowResultContext,
         composerImageReferences, consumeComposerImageReferences,
         composerConversationReferences, consumeComposerConversationReferences,
+        composerText, consumeComposerText,
     } = useChatStore();
     const savedAnalysis = analysisResultContext?.conversation_id === activeConversationId
         ? analysisResultContext : null;
@@ -822,6 +823,17 @@ export function Composer({
         setOptions((current) => current.imageGeneration ? current : { ...current, imageGeneration: true });
         textareaRef.current?.focus();
     }, [composerImageReferences, consumeComposerImageReferences, shared, referenceLimit]);
+
+    // What the reader already wrote stays, with the request on a line of its own after it.
+    useEffect(() => {
+        const suggested = composerText ? consumeComposerText() : '';
+        if (suggested) {
+            setText((current) => (current.trim() ? `${current.trimEnd()}\n${suggested}` : suggested));
+            textareaRef.current?.focus();
+        }
+        // setText is made again on each render and only reads what it is given.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [composerText, consumeComposerText]);
 
     useEffect(() => {
         if (composerConversationReferences.length === 0) {
@@ -1889,8 +1901,11 @@ export function Composer({
                     return;
                 }
                 handoffApplied.current = true;
+                const request = items.length > 0 && typeof linkedHandoffState?.contextRequest === 'string'
+                    ? linkedHandoffState.contextRequest : '';
                 setDraft((current) => ({
                     ...current,
+                    text: current.text || request,
                     contextItems: items.reduce(
                         (carry, item) => addContextItem(carry, item),
                         current.contextItems,

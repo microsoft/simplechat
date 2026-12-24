@@ -26,7 +26,7 @@ sys.path.insert(0, str(APP))
 
 HOOK_CALLERS = (
     "functions_settings.py", "functions_keyvault.py", "functions_generated_artifact_sources.py",
-    "functions_generated_file_events.py",
+    "functions_generated_file_events.py", "functions_documents.py",
 )
 PROCESS_ENTRIES = ("app.py", "simplechat_scheduler.py")
 
@@ -142,6 +142,7 @@ def test_registration_module_registers_every_hook_from_its_owner():
         "load_orchestration_artifact_binding": "functions_orchestration_artifacts",
         "load_workflow_artifact_binding": "functions_workflow_artifacts",
         "mark_key_vault_secret_reminder_disabled": "functions_keyvault_reminders",
+        "prepare_uploaded_raster": "functions_raster_layers",
         "resolve_application_identity_for_use": "functions_model_endpoint_app_identity",
         "resolve_key_vault_secret_reminder_config": "functions_keyvault_reminders",
         "upsert_key_vault_secret_reminder": "functions_keyvault_reminders",

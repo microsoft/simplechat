@@ -4,7 +4,7 @@ title: "Reuse a generated file, chart, diagram or image"
 description: "Save a file, chart, diagram or image a reply created to a workspace, or turn a generated Markdown file into a PowerPoint deck."
 section: "Guides"
 audience: user
-version: "1.0.418"
+version: "1.0.474"
 ---
 
 ## What this does

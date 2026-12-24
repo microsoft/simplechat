@@ -339,6 +339,14 @@ export interface WorkspaceDocument {
     raster_dtype?: string;
     raster_pixel_size?: number[] | null;
     raster_pixel_unit?: string | null;
+    raster_acquired_at?: string | null;
+    /** The value drawn darkest and brightest in the preview, for each band it shows. */
+    raster_render_low?: number[] | null;
+    raster_render_high?: number[] | null;
+    raster_has_preview?: boolean;
+    /** Whether map tiles can be cut from the file yet, and why not when they never can. */
+    raster_map_status?: string;
+    raster_map_reason?: string;
     _ts?: number;
     [key: string]: unknown;
 }

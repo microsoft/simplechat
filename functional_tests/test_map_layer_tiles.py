@@ -29,6 +29,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_DIR))
+sys.path.insert(0, str(ROOT / "functional_tests"))
+
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 CASES = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
 SCENE = CASES["accepted"][0]["layer"]
@@ -113,6 +116,7 @@ def world(monkeypatch):
         module = types.ModuleType(name)
         module.__dict__.update(values)
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     logs = []
     catalog_module = importlib.import_module("functions_planetary_computer")
     monkeypatch.setattr(catalog_module, "log_event", lambda message, **kwargs: logs.append((message, kwargs)))
@@ -186,7 +190,7 @@ def test_a_basemap_token_is_not_a_layer_token(world):
 def test_the_longest_token_fits_in_an_address(world):
     source = {**MOSAIC["source"], "items": [f"{index:03d}" + "a" * 125 for index in range(10)], "collection": "c" * 128}
     token = world.module.create_layer_tile_token({**MOSAIC, "source": source}, "u" * 64)
-    assert len(token) <= world.module.TOKEN_MAX_CHARACTERS
+    assert len(token) <= importlib.import_module("functions_map_layer_tokens").TOKEN_MAX_CHARACTERS
     assert world.module.read_layer_tile_token(token, "u" * 64)["source"]["items"] == source["items"]
 
 
@@ -409,7 +413,8 @@ def test_the_route_is_signed_in_and_takes_only_a_token_and_numbers():
     assert [ast.unparse(item).split("(")[0] for item in routes[0].decorator_list] == [
         "bp.route", "swagger_route", "login_required", "user_required",
     ]
-    assert text.count("request.args") == 2 and '_tile_number("z"), _tile_number("x"), _tile_number("y")' in text
+    # The tile route reads the token and three numbers, and the features route its token and the box on screen.
+    assert text.count("request.args") == 4 and '_tile_number("z"), _tile_number("x"), _tile_number("y")' in text
     app = (APP_DIR / "app.py").read_text(encoding="utf-8")
     assert "register_route_blueprint('backend_map_layers', register_route_backend_map_layers, user_required_blueprint)" in app
 

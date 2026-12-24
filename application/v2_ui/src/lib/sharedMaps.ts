@@ -23,6 +23,8 @@ import {
     type MapPath,
     type MapView,
 } from './inlineMaps';
+import { readComparePair, type ComparePair } from './mapCompare';
+import { basemapName, basemapOptions, NO_BASEMAP, readMapLayers, type MapLayer } from './mapLayers';
 
 export const SHARED_MAP_CHANGE_RENDER_TYPE = 'shared_map_change';
 
@@ -89,10 +91,16 @@ export type SharedMapChangeAction =
     | 'add_features'
     | 'update_feature'
     | 'retract_feature'
+    | 'add_layer'
+    | 'update_layer'
+    | 'remove_layer'
+    | 'update_map'
+    | 'compare_layers'
     | 'show';
 
 const CHANGE_ACTIONS = new Set<SharedMapChangeAction>([
-    'create_map', 'start_phase', 'add_features', 'update_feature', 'retract_feature', 'show',
+    'create_map', 'start_phase', 'add_features', 'update_feature', 'retract_feature',
+    'add_layer', 'update_layer', 'remove_layer', 'update_map', 'compare_layers', 'show',
 ]);
 
 /** What one call of the action did to a shared map, as the change card under a reply shows it. */
@@ -107,6 +115,12 @@ export interface SharedMapChange {
     updated: number;
     retracted: number;
     skipped: number;
+    /** How many layers the change added, changed and removed. */
+    layers: { added: number; updated: number; removed: number };
+    /** The background the change set, or empty. */
+    basemap: string;
+    /** The two layers the reply compares, which the card opens the map with. */
+    compare: ComparePair | null;
     labels: string[];
     summary: string;
     conversationId: string;
@@ -128,6 +142,7 @@ export function readSharedMapChange(citation: unknown): SharedMapChange | null {
     if (!CHANGE_ACTIONS.has(action) || version < 1) {
         return null;
     }
+    const layers = isRecord(result.layer_changes) ? result.layer_changes : {};
     const labels = Array.isArray(change.labels)
         ? change.labels.map((label) => text(label)).filter(Boolean).slice(0, LABEL_LIMIT)
         : [];
@@ -141,6 +156,9 @@ export function readSharedMapChange(citation: unknown): SharedMapChange | null {
         updated: count(change.updated),
         retracted: count(change.retracted),
         skipped: count(change.skipped),
+        layers: { added: count(layers.added), updated: count(layers.updated), removed: count(layers.removed) },
+        basemap: text(result.basemap),
+        compare: readComparePair(result.compare),
         labels,
         summary: text(result.summary),
         conversationId: text(change.conversation_id),
@@ -160,7 +178,8 @@ export function collectSharedMapChanges(citations: unknown): Array<{ key: string
         if (!change) {
             return;
         }
-        const fingerprint = `${change.mapId}:${change.action}:${change.version}`;
+        const pair = change.compare ? `:${change.compare.left}:${change.compare.right}` : '';
+        const fingerprint = `${change.mapId}:${change.action}:${change.version}${pair}`;
         if (!seen.has(fingerprint)) {
             seen.add(fingerprint);
             found.push({ key: `shared-map-${index}`, change });
@@ -180,6 +199,16 @@ export function describeSharedMapChange(change: SharedMapChange): string {
             return 'Updated a feature';
         case 'retract_feature':
             return 'Retracted a feature';
+        case 'add_layer':
+            return change.layers.added ? 'Added a layer' : 'That layer was already on the map';
+        case 'update_layer':
+            return change.layers.updated ? 'Changed a layer' : 'No change to the layer';
+        case 'remove_layer':
+            return change.layers.removed ? 'Removed a layer' : 'No change to the layer';
+        case 'update_map':
+            return change.basemap ? `Set the background to ${basemapName(change.basemap)}` : 'No change to the background';
+        case 'compare_layers':
+            return 'Compared two imagery layers';
         case 'show':
             return 'Showed the shared map';
         default: {
@@ -269,6 +298,10 @@ export interface SharedMapViewerAccess {
     /** False when the reader sees the last version shown to them and will get no more. */
     live: boolean;
     canWrite: boolean;
+    /** Whether to offer restoring a version and undoing a change. */
+    canRestore: boolean;
+    /** Whether to offer Ask AI. Someone who can't change the map can still ask about it. */
+    canAsk: boolean;
     /** Why the map stopped, in words, or empty while it is live. */
     notice: string;
 }
@@ -286,17 +319,37 @@ function readViewerAccess(raw: UnknownRecord): SharedMapViewerAccess {
     return {
         live: live && !archived,
         canWrite: live && !archived && access.can_write === true,
+        canRestore: live && !archived && access.can_restore === true,
+        canAsk: live && !archived && access.can_ask === true,
         notice: !live
             ? FROZEN_NOTICES[text(access.frozen_reason)] ?? FROZEN_NOTICES.deleted
             : archived ? ARCHIVED_NOTICE : '',
     };
 }
 
+/** A restore or an undo that hasn't finished. The map can't be changed until it has. */
+export interface SharedMapRestoring {
+    toVersion: number;
+    /** The change being undone, or empty for a restore. */
+    undoes: string;
+}
+
+function readRestoring(raw: unknown): SharedMapRestoring | null {
+    return isRecord(raw) ? { toVersion: count(raw.to_version), undoes: text(raw.undoes) } : null;
+}
+
 export interface SharedMapSnapshot {
     mapId: string;
     title: string;
     summary: string;
+    /** The map's own background, or `none`. */
+    basemap: string;
+    /** The backgrounds a reader can choose. */
+    basemaps: Array<{ id: string; label: string }>;
+    /** Where the map's own background comes from, or empty when it has none. */
     tileUrlTemplate: string;
+    /** Imagery, from the bottom one up. */
+    layers: MapLayer[];
     attribution: string;
     backgroundColor: string;
     /** The map's latest version. */
@@ -307,6 +360,7 @@ export interface SharedMapSnapshot {
     features: SharedMapFeature[];
     view: MapView;
     access: SharedMapViewerAccess;
+    restoring: SharedMapRestoring | null;
 }
 
 function featureMeta(raw: UnknownRecord): FeatureMeta | null {
@@ -325,10 +379,10 @@ function featureMeta(raw: UnknownRecord): FeatureMeta | null {
     };
 }
 
-/** The tile template for a tileset, or null when the tileset name is not a plain identifier. */
+/** The tile template for a tileset, or null when it is no background or not a plain identifier. */
 export function sharedMapTileTemplate(tileset: unknown): string | null {
     const name = text(tileset, DEFAULT_TILESET);
-    return TILESET_PATTERN.test(name) ? `${SHARED_MAP_TILE_PATH}/${name}/{z}/{x}/{y}` : null;
+    return name !== NO_BASEMAP && TILESET_PATTERN.test(name) ? `${SHARED_MAP_TILE_PATH}/${name}/{z}/{x}/{y}` : null;
 }
 
 /** A snapshot from the map server, or null when it is not a usable map. */
@@ -336,9 +390,10 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
     if (!isRecord(raw) || !isSharedMapId(raw.map_id)) {
         return null;
     }
-    const tileUrlTemplate = sharedMapTileTemplate(raw.tileset_id);
+    const basemap = text(raw.tileset_id, DEFAULT_TILESET);
+    const tileUrlTemplate = basemap === NO_BASEMAP ? '' : sharedMapTileTemplate(basemap);
     const version = count(raw.version);
-    if (!tileUrlTemplate || version < 1) {
+    if (tileUrlTemplate === null || version < 1) {
         return null;
     }
     const features: SharedMapFeature[] = [];
@@ -379,7 +434,10 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
         mapId: raw.map_id,
         title: text(raw.title, 'Shared map'),
         summary: text(raw.summary),
+        basemap,
+        basemaps: basemapOptions(raw.basemaps, basemap),
         tileUrlTemplate,
+        layers: readMapLayers(raw.layers),
         attribution: text(raw.tile_attribution),
         backgroundColor: COLOR_PATTERN.test(text(raw.background_color)) ? text(raw.background_color) : '#000000',
         version,
@@ -388,6 +446,7 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
         features,
         view: readView(raw.view, markers, paths, areas),
         access: readViewerAccess(raw),
+        restoring: readRestoring(raw.restoring),
     };
 }
 
@@ -435,7 +494,7 @@ export const conversationSharedMapsPath = (conversationId: string) =>
  */
 export type MapAccessRef = { conversationId: string } | { documentId: string; workspace?: string };
 
-function mapAccessQuery(access: MapAccessRef): URLSearchParams {
+export function mapAccessQuery(access: MapAccessRef): URLSearchParams {
     if ('conversationId' in access) {
         return new URLSearchParams({ conversation_id: access.conversationId });
     }
@@ -454,6 +513,19 @@ export function sharedMapSnapshotPath(mapId: string, access: MapAccessRef, asOfV
         query.set('as_of_version', String(asOfVersion));
     }
     return `/api/shared-maps/${encodeURIComponent(mapId)}/snapshot?${query.toString()}`;
+}
+
+/** The map as a file, at a version. `phases` limits it to some phases; empty means every one. */
+export function sharedMapExportPath(
+    mapId: string, access: MapAccessRef, format: 'geojson' | 'kml', asOfVersion: number, phases: string[] = [],
+): string {
+    const query = mapAccessQuery(access);
+    query.set('format', format);
+    query.set('as_of_version', String(asOfVersion));
+    if (phases.length) {
+        query.set('phases', phases.join(','));
+    }
+    return `/api/shared-maps/${encodeURIComponent(mapId)}/export?${query.toString()}`;
 }
 
 /** The map's change events. `EventSource` resends the last version it saw when it reconnects. */
