@@ -237,7 +237,7 @@ function createMapDrawing(
         },
         retryLayer: (layerId) => imagery.retry(layerId),
         zoomToLayer(layer) {
-            view.fit(layerExtent(ol, layer), { padding: [20, 20, 20, 20], maxZoom: Math.min(layer.maxZoom, maxZoom), duration: 300 });
+            view.fit(layerExtent(ol, layer), { padding: [20, 20, 20, 20], maxZoom: layer.kind === 'raster' ? Math.min(layer.maxZoom, maxZoom) : maxZoom, duration: 300 });
         },
         moveTo(target) {
             const features = source.getExtent();
@@ -375,7 +375,7 @@ function SideTabs({ tabs, layerCount, tab, onTab, panelId }: {
                     role="tab"
                     data-tab={item.id}
                     aria-selected={tab === item.id}
-                    aria-label={item.id === 'layers' && layerCount ? `Layers, ${layerCount} of imagery` : undefined}
+                    aria-label={item.id === 'layers' && layerCount ? `Layers, ${layerCount} on this map` : undefined}
                     aria-controls={panelId}
                     tabIndex={tab === item.id ? 0 : -1}
                     onClick={() => onTab(item.id)}

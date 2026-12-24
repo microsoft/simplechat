@@ -73,7 +73,7 @@ Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 | Map | A titled, persistent picture owned by a user or a group. It has phases, features, a change log, a monotonically increasing `version`, a basemap, and links to conversations. |
 | Phase | A named, ordered, colored stage of the work, such as "Initial enrichment" or "Follow-up". One phase is current; writes without a phase go to it. A phase records who started it and when, and can be closed. |
 | Feature | One thing on the map: a point, a path or an area, with a label, category, time observed, source record, optional photo and labelled fields. It records the phase that added it and who added it. |
-| Layer | Imagery between the basemap and the features, from map server `0.4.0`. It names a scene and how to draw it, never an address. See [Map raster layers](MAP_RASTER_LAYERS.md). |
+| Layer | Imagery between the basemap and the features, from map server `0.4.0`. It names a scene and how to draw it, never an address. See [Map raster layers](MAP_RASTER_LAYERS.md). From `0.11.0` a layer can also be the features of an uploaded file. See [Map data layers](MAP_DATA_LAYERS.md). |
 | Change | One entry in the map's append-only log: what was added, updated or retracted, by whom, in which phase, from which conversation, message or workflow run, and the map version after the change. |
 | Link | A map shown in a conversation. Linking lets the conversation's participants view the map; it doesn't change who can edit it. A map links only to conversations in its own scope. |
 
@@ -248,7 +248,7 @@ These are checked on the server:
 
 - Up to 40 features per call, configurable up to 49. A Cosmos transactional batch holds 100 operations, and updating a
   feature takes two: its revision and its new state.
-- Up to 10,000 active features, 8 imagery layers, 50 phases and 50 linked conversations per map.
+- Up to 10,000 active features, 8 imagery layers, 8 data layers, 50 phases and 50 linked conversations per map.
 - Labels up to 160 characters and descriptions up to 1,000.
 - Up to 12 labelled fields, with 60-character labels and 300-character values.
 - Photos must be https links of up to 2,048 characters, with captions up to 200. This matches the current map action.
@@ -306,7 +306,8 @@ the acting user can open, and the action checks that before every call.
 | `get_map_summary()` | Phases, counts, recent changes and categories, so an agent can see what's already known before adding. |
 | `show_map(as_of, phases)` | Point the conversation at the live map, at a version or for chosen phases. |
 | `set_basemap(basemap)` | Set the map's background to one the map server offers. |
-| `add_map_layer(layer)`, `update_map_layer(layer_id, changes)`, `remove_map_layer(layer_id, reason)` | Change the map's [imagery layers](MAP_RASTER_LAYERS.md). |
+| `add_map_layer(layer)`, `update_map_layer(layer_id, changes)`, `remove_map_layer(layer_id, reason)` | Change the map's [imagery layers](MAP_RASTER_LAYERS.md). The last two also change data layers. |
+| `add_document_features_to_map(document_id, layer, title, style_json, label_property)` | Draw an uploaded map file as a [data layer](MAP_DATA_LAYERS.md). |
 
 The function descriptions teach the working pattern:
 
@@ -351,7 +352,7 @@ Nothing else a browser can call changes a map. Agents link maps to conversations
 - **Live map panel** (`SharedMapPanel.tsx`). A docked panel, with a full-screen operations view, showing the
   conversation's linked map.
   - It renders with the vendored OpenLayers that `loadOpenLayers` already loads.
-  - A **Layers** tab has the background, imagery, phases and legends, set for one reader
+  - A **Layers** tab has the background, imagery, data layers, phases and legends, set for one reader
     ([Map raster layers](MAP_RASTER_LAYERS.md)).
   - Each phase has its own toggle and color, in the **Layers** tab from 1.0.464. You can show one phase, every phase up to one, or what one
     phase added compared with the one before.
@@ -444,11 +445,13 @@ because they store nothing. Each takes a typed request with its own limits and r
 Azure Maps account they answer 404 `lookups_unavailable`. See
 [Azure Maps location services](AZURE_MAPS_LOCATION_SERVICES.md).
 
-### Imagery layers
+### Imagery and data layers
 
-Built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its
-features. The map server never fetches the imagery. SimpleChat doesn't draw layers or offer them to agents yet. The
-contract, the rules and what's still to come are in [Map raster layers](MAP_RASTER_LAYERS.md).
+From map server `0.11.0` (SimpleChat **1.0.465**) a layer can also be the features of an uploaded map file. The map server
+stores a record of the file and its colors, never its features. See [Map data layers](MAP_DATA_LAYERS.md).
+
+Imagery was built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its
+features. The map server never fetches the imagery. The contract and the rules are in [Map raster layers](MAP_RASTER_LAYERS.md).
 
 ### Typed operations
 
@@ -471,7 +474,7 @@ All under `application/external_apps/map_server/` (moved there in 1.0.75):
 | `mapserver/draft.py` | The next version of a map while it is put together: the items a write reads and changes, and the batch they become. |
 | `mapserver/map_operations.py` | The typed operations of `:apply` and their checks. The same file is in SimpleChat. |
 | `mapserver/validation.py` | Normalizes features, enforces limits, and keeps photos and source links to safe https URLs. |
-| `mapserver/map_layer_contract.py` | What an imagery layer may hold. The same file is in SimpleChat. |
+| `mapserver/map_layer_contract.py` | What an imagery or data layer may hold. The same file is in SimpleChat. |
 | `mapserver/export.py` | Writes a map's features as GeoJSON or KML. |
 | `mapserver/store.py`, `mapserver/cosmos_store.py` | The storage interface, an in-memory store and the Cosmos DB store. |
 | `mapserver/tiles.py` | The Azure Maps tile proxy and its cache. |
@@ -506,6 +509,7 @@ Tiles need only the token.
 | `AZURE_MAPS_CLIENT_ID` or `AZURE_MAPS_KEY` | Azure Maps with the managed identity, or with a key. Without either, tiles answer 404 and the viewer stays black. |
 | `MAP_SERVER_DEFAULT_BASEMAP`, `MAP_SERVER_ALLOWED_BASEMAPS` | The basemap a new map gets, `microsoft.base.road` by default, and the ones a map can have, `microsoft.base.road,microsoft.imagery` by default. Keep `microsoft.base.road` in the list: Test connection loads it. |
 | `MAP_SERVER_MAX_LAYERS` | Imagery layers per map, 8 by default. |
+| `MAP_SERVER_MAX_VECTOR_LAYERS` | Data layers per map, 8 by default. |
 | `MAP_SERVER_MAX_FEATURES_PER_CALL`, `MAP_SERVER_MAX_ACTIVE_FEATURES`, `MAP_SERVER_TILE_CACHE_ENTRIES` | Limits: 40, 10,000 and 1,024 by default. |
 | `MAP_SERVER_EVENTS_POLL_SECONDS`, `MAP_SERVER_EVENTS_KEEPALIVE_SECONDS`, `MAP_SERVER_EVENTS_MAX_SECONDS` | Event stream timing: 2, 15 and 600 seconds by default. |
 | `MAP_SERVER_LOCAL_DEV_KEY` | Local runs only. A shared key of at least 32 characters, accepted only with `MAP_SERVER_STORE=memory`. |

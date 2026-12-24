@@ -11,6 +11,8 @@ Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.4
 
 ## Overview
 
+This is about imagery. A map can also draw the features of an uploaded file: see [Map data layers](MAP_DATA_LAYERS.md).
+
 A raster layer puts imagery, such as a satellite scene, a vegetation index or a land cover map, between a map's
 basemap and its features. The feature is built in steps:
 
@@ -131,7 +133,7 @@ the layer there. Map data typed into the text of a message never gets a new toke
 ## The Layers tab
 
 In V2, a shared map's side column has a **Layers** tab. A map in an answer has no side column, so a **Layers** button in
-its header opens the same controls under the map. Both show how many imagery layers the map has, and neither covers the
+its header opens the same controls under the map. Both show how many layers the map has, and neither covers the
 map.
 
 ![The Layers tab beside a shared map, with three imagery layers, a phase and two legends](../../images/map-layers/layers-tab.png)
@@ -139,6 +141,7 @@ map.
 | Section | What it does |
 |---|---|
 | Background | Road, Satellite or None: the basemaps the map server offers, and the map's own. |
+| Data layers | From 1.0.465, uploaded map files drawn on the map. See [Map data layers](MAP_DATA_LAYERS.md). |
 | Imagery | The layers, top one first, each with its date or range. Show or hide one, set its opacity, or zoom to it. |
 | Phases | A shared map's phases, to show or hide. Before 1.0.464 these were in the **Map** tab. |
 | Legend | The color ramp or classes of each layer that's shown, then the feature categories. Layers with the same legend share one entry. |
@@ -168,7 +171,7 @@ map.
 - The map as of an earlier version shows the layers it had then, with the opacity, order and visibility they had then. A
   layer removed later is still there.
 - Adding a picture that's already on the map returns the layer that's there and makes no new version.
-- A map holds up to 8 layers at a time. Removed layers don't count.
+- A map holds up to 8 imagery layers at a time, and up to 8 data layers. Removed layers don't count.
 - The basemap has a history too, so an earlier version shows its own basemap.
 - When a map has layers and no features, it opens centered on the imagery.
 
@@ -254,7 +257,8 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 | Variable | Purpose |
 |---|---|
 | `MAP_SERVER_ALLOWED_BASEMAPS` | Azure Maps tileset IDs separated by commas. Defaults to `microsoft.base.road,microsoft.imagery`. The default basemap is always offered. |
-| `MAP_SERVER_MAX_LAYERS` | Layers per map, 1 to 32. Defaults to 8. |
+| `MAP_SERVER_MAX_LAYERS` | Imagery layers per map, 1 to 32. Defaults to 8. |
+| `MAP_SERVER_MAX_VECTOR_LAYERS` | [Data layers](MAP_DATA_LAYERS.md) per map, 1 to 32. Defaults to 8. |
 
 ## Files
 

@@ -63,6 +63,9 @@ def _install_test_stubs():
     kernel_plugin_module = types.ModuleType("semantic_kernel.functions.kernel_plugin")
     kernel_plugin_module.KernelPlugin = type("KernelPlugin", (), {})
     sys.modules["semantic_kernel.functions.kernel_plugin"] = kernel_plugin_module
+    data_layers_module = types.ModuleType("functions_map_data_layers")
+    data_layers_module.build_document_layer = None
+    sys.modules["functions_map_data_layers"] = data_layers_module
     shared_map_action_module = types.ModuleType("functions_shared_map_action")
     shared_map_action_module.shared_map_functions = lambda: ()
     shared_map_action_module.invocation_context = lambda: ("user-1", "conversation-1", "")

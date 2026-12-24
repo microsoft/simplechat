@@ -409,7 +409,8 @@ def test_the_route_is_signed_in_and_takes_only_a_token_and_numbers():
     assert [ast.unparse(item).split("(")[0] for item in routes[0].decorator_list] == [
         "bp.route", "swagger_route", "login_required", "user_required",
     ]
-    assert text.count("request.args") == 2 and '_tile_number("z"), _tile_number("x"), _tile_number("y")' in text
+    # The tile route reads the token and three numbers, and the features route its token and the box on screen.
+    assert text.count("request.args") == 4 and '_tile_number("z"), _tile_number("x"), _tile_number("y")' in text
     app = (APP_DIR / "app.py").read_text(encoding="utf-8")
     assert "register_route_blueprint('backend_map_layers', register_route_backend_map_layers, user_required_blueprint)" in app
 

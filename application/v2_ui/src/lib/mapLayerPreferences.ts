@@ -5,7 +5,7 @@
 // so a layer the reader left alone still follows the map when someone changes it. They are kept per person,
 // because people can share a browser, and for the most recently changed maps only.
 
-import type { MapLayer } from './mapLayers';
+import type { MapLayer, RasterMapLayer, VectorMapLayer } from './mapLayers';
 
 export interface MapLayerChoices {
     /** The background chosen, or empty for the map's own. */
@@ -14,7 +14,14 @@ export interface MapLayerChoices {
 }
 
 /** A layer as this reader sees it. */
-export type ShownLayer = MapLayer & { shown: boolean; shownOpacity: number };
+interface AsShown {
+    shown: boolean;
+    shownOpacity: number;
+}
+
+export type ShownRasterLayer = RasterMapLayer & AsShown;
+export type ShownDataLayer = VectorMapLayer & AsShown;
+export type ShownLayer = ShownRasterLayer | ShownDataLayer;
 
 export const NO_CHOICES: MapLayerChoices = { basemap: '', layers: {} };
 export const MAX_REMEMBERED_MAPS = 50;

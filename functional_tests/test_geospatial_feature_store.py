@@ -99,8 +99,9 @@ def queries(monkeypatch):
         held.users.append(user_id)
         return held.context if held.context and held.context["document"]["id"] == document_id else None
 
-    def check(container, path, user_id):
+    def check(container, path, user_id, *, document_resolver=None):
         held.checked.append((container, path, user_id))
+        held.resolver = document_resolver
         if held.refuse:
             raise held.refuse
 
@@ -372,6 +373,11 @@ def test_access_is_checked_for_every_read(queries, opened):
     # The index was remembered. The person's access was not.
     assert queries.held.users == ["user-1", "user-1"]
     assert queries.held.checked == [("user-documents", "user-1/parcels.zip", "user-1")] * 2
+    # A person reading a file is looked up again by content screening. Someone reading a map isn't: the record is given.
+    assert queries.held.resolver is None
+    given = {**DOCUMENT}
+    queries.open_document_store(given, "user-2", resolver=lambda *_arguments: given)
+    assert queries.held.resolver("container", "path", "user-2") is given and queries.held.users == ["user-1", "user-1"]
     queries.held.refuse = PermissionError("held")
     with pytest.raises(PermissionError):
         queries.open_feature_store("doc-1", "user-1")

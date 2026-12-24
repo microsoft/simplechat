@@ -52,7 +52,7 @@ that received a workflow's reply.
 - `readInlineMap(citation)` reads one agent citation. The tool result may be an object or JSON
   text, or the payload itself when it was fetched from an artifact. A result is a map only when
   it succeeded, has `render_type: 'azure_maps_openlayers'`, a tile template that passes
-  `safeTileTemplate`, and at least one marker, path, area or imagery layer.
+  `safeTileTemplate`, and at least one marker, path, area or layer.
 - `safeTileTemplate(value)` accepts only a root-relative template on `/api/azure-maps/tile?` that
   has `{z}`, `{x}` and `{y}` placeholders and no whitespace, quotes or angle brackets. Tiles are
   requested with the user's session, so a template naming another path or host is refused.
@@ -184,6 +184,7 @@ in words and kept as a new version of that map. See [Map Ask AI and history](MAP
 From version **1.0.464**, a map in an answer draws its imagery layers under its features, and a map can be imagery alone. The
 **Layers** button in its header opens the background, each layer's opacity and the legends under the map. See
 [Map raster layers](MAP_RASTER_LAYERS.md).
+From version **1.0.465** it can also draw uploaded map files: see [Map data layers](MAP_DATA_LAYERS.md).
 
 ## Testing and Validation
 

@@ -134,7 +134,7 @@
       "treatment": "checked_here",
       "reason": "Says the item isn't a file, so there is no extraction to change."
     },
-    "functions_geospatial_features.py::open_feature_store": {
+    "functions_geospatial_features.py::open_document_store": {
       "kinds": [
         "reads_file"
       ],

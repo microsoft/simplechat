@@ -1,6 +1,6 @@
 // MapLayersPanel.tsx
-// A map's background, imagery, phases and legend: the Layers tab of a shared map, and the Layers section under a
-// map in an answer. Neither covers the map.
+// A map's background, imagery, data layers, phases and legend: the Layers tab of a shared map, and the Layers
+// section under a map in an answer. Neither covers the map.
 //
 // What a reader sets here is how they see the map. It changes nothing on the map and nobody else sees it.
 // Every title, name and attribution is action output, so React only ever renders it as text.
@@ -8,7 +8,8 @@
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { clsx } from 'clsx';
 import { Eye, EyeOff, Focus, Layers, RotateCcw, X } from 'lucide-react';
-import { layerDate, layerLegends, rampGradient, type LayerLegend } from '../../lib/mapLayers';
+import { layerFacts, layerLegends, rampGradient, type LayerLegend } from '../../lib/mapLayers';
+import { ZOOM_IN_MESSAGE } from './mapDataLayers';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
 import type { SharedMapPhase } from '../../lib/sharedMaps';
 import { SliderField } from './ChartEditorControls';
@@ -16,7 +17,10 @@ import { SharedMapPhaseChip } from './SharedMapChangeCard';
 
 /** A class list longer than this starts closed. */
 const OPEN_CLASSES = 12;
-const NO_TOKEN = 'Imagery layers are turned off, so this one is not drawn.';
+const NO_TOKEN = {
+    raster: 'Imagery layers are turned off, so this one is not drawn.',
+    vector: 'Data layers are turned off, so this one is not drawn.',
+};
 
 export interface MapLayersPanelProps {
     basemaps: ReadonlyArray<{ id: string; label: string }>;
@@ -66,6 +70,12 @@ function LegendKey({ legend, titles }: { legend: LayerLegend; titles: string[] }
                     <span>{legend.min}{unit}</span>
                     <span>{legend.max}{unit}</span>
                 </div>
+                {legend.otherColor && (
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-text-2">
+                        <span className="h-3 w-3 shrink-0 rounded-sm border border-edge" style={{ background: legend.otherColor }} aria-hidden="true" />
+                        No number
+                    </div>
+                )}
             </figure>
         );
     }
@@ -89,8 +99,8 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
     problem: string;
 } & Pick<MapLayersPanelProps, 'zoom' | 'onLayer' | 'onZoomTo' | 'onRetry'>) {
     const fieldId = useId();
-    const date = layerDate(layer);
     const drawn = Boolean(layer.tileToken);
+    const zoomIn = problem === ZOOM_IN_MESSAGE || (layer.kind === 'raster' && zoom <= layer.minZoom - 1 && !problem);
     return (
         <li className="space-y-1.5">
             <div className="flex items-start gap-2">
@@ -104,8 +114,11 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
                 />
                 <label htmlFor={`${fieldId}-shown`} className="min-w-0 flex-1 text-xs">
                     <span className="block break-words font-medium text-text-1">{layer.title}</span>
-                    <span className="block text-[11px] text-text-3">
-                        {date?.label ?? 'No date'}{layer.source.items.length > 1 ? ` · ${layer.source.items.length} scenes` : ''}
+                    <span className="flex items-center gap-1.5 text-[11px] text-text-3">
+                        {layer.kind === 'vector' && !layer.style.colorBy && (
+                            <span className="h-2.5 w-2.5 shrink-0 rounded-sm border border-edge" style={{ background: layer.style.color }} aria-hidden="true" />
+                        )}
+                        {layerFacts(layer)}
                     </span>
                 </label>
                 <button
@@ -118,7 +131,7 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
                     <Focus size={13} aria-hidden="true" />
                 </button>
             </div>
-            {!drawn && <p className="pl-5 text-[11px] text-text-3">{NO_TOKEN}</p>}
+            {!drawn && <p className="pl-5 text-[11px] text-text-3">{NO_TOKEN[layer.kind]}</p>}
             {drawn && layer.shown && (
                 <div className="space-y-1 pl-5">
                     <SliderField
@@ -131,10 +144,8 @@ function LayerRow({ layer, problem, zoom, onLayer, onZoomTo, onRetry }: {
                         format={(value) => `${value}%`}
                         onChange={(value) => onLayer(layer, { opacity: value / 100 })}
                     />
-                    {zoom <= layer.minZoom - 1 && !problem && (
-                        <p className="text-[11px] text-text-3">Zoom in to see this layer.</p>
-                    )}
-                    {problem && (
+                    {zoomIn && <p role="status" className="text-[11px] text-text-3">{ZOOM_IN_MESSAGE}</p>}
+                    {problem && !zoomIn && (
                         <p role="status" className="text-[11px] text-danger">
                             {problem}{' '}
                             <button
@@ -182,11 +193,11 @@ export function MapLayersPanel({
                     </div>
                 </Section>
 
-                {layers.length > 0 && (
-                    <Section label="Imagery">
+                {([['Data layers', 'vector'], ['Imagery', 'raster']] as const).map(([label, kind]) => layers.some((layer) => layer.kind === kind) && (
+                    <Section key={kind} label={label}>
                         <ul className="space-y-3">
                             {/* The top layer is listed first, as it lies on the map. */}
-                            {[...layers].reverse().map((layer) => (
+                            {layers.filter((layer) => layer.kind === kind).reverse().map((layer) => (
                                 <LayerRow
                                     key={layer.id}
                                     layer={layer}
@@ -199,7 +210,7 @@ export function MapLayersPanel({
                             ))}
                         </ul>
                     </Section>
-                )}
+                ))}
 
                 {phases.length > 0 && onTogglePhase && (
                     <Section label="Phases">
@@ -313,7 +324,7 @@ export function MapLayersButton({ buttonRef, open, controls, count, onClick }: {
             onClick={onClick}
             aria-expanded={open}
             aria-controls={open ? controls : undefined}
-            aria-label={count ? `Layers, ${count} of imagery` : 'Layers'}
+            aria-label={count ? `Layers, ${count} on this map` : 'Layers'}
             title="Layers"
             className={clsx(
                 'relative shrink-0 rounded-lg p-1.5',

@@ -30,7 +30,7 @@ import {
 } from '../../lib/inlineMaps';
 import { inlineMapFileName, inlineMapGeoJson, saveMapFile } from '../../lib/mapDownload';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
-import { layerDate, NO_BASEMAP } from '../../lib/mapLayers';
+import { layerFacts, NO_BASEMAP } from '../../lib/mapLayers';
 import { createMapImagery, layerCredits, layerExtent } from './mapImagery';
 import { InlineMapLayers, MapLayersButton } from './MapLayersPanel';
 import { useMapLayers } from './useMapLayers';
@@ -222,7 +222,7 @@ function drawMap(
         retryLayer: (layerId) => imagery.retry(layerId),
         zoomToLayer(layer) {
             view.fit(layerExtent(ol, layer), {
-                padding: [20, 20, 20, 20], maxZoom: Math.min(layer.maxZoom, map.view.maxZoom), duration: 300,
+                padding: [20, 20, 20, 20], maxZoom: Math.min(layer.kind === 'raster' ? layer.maxZoom : map.view.maxZoom, map.view.maxZoom), duration: 300,
             });
         },
         dispose() {
@@ -245,7 +245,7 @@ function MapContentsList({ map, onOpenImage }: { map: InlineMap; onOpenImage: Op
         ...map.paths.map((path) => ({ icon: Route, label: path.label, description: path.description, image: null, fields: [] })),
         ...map.areas.map((area) => ({ icon: Square, label: area.label, description: area.description, image: null, fields: [] })),
         ...[...map.layers].reverse().map((layer) => ({
-            icon: Layers, label: layer.title, description: layerDate(layer)?.label ?? '', image: null, fields: [],
+            icon: Layers, label: layer.title, description: layerFacts(layer), image: null, fields: [],
         })),
     ];
 

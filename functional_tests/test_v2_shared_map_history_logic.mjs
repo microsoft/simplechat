@@ -33,8 +33,8 @@ check('each change says what it did', () => {
     const summary = (overrides) => read(change(2, { added: [], ...overrides }))[0].summary;
     assert.equal(summary({ added: ['F-0001', 'F-0002'], retracted: ['F-0003'] }), 'Added 2 features, removed 1 feature');
     assert.equal(summary({ updated: ['F-0001'], layers_added: ['L-0001'], layers_removed: ['L-0002', 'L-0003'] }),
-        'Changed 1 feature, added 1 imagery layer, removed 2 imagery layers');
-    assert.equal(summary({ reactivated: ['F-0001'], layers_reactivated: ['L-0001'] }), 'Brought back 1 feature, brought back 1 imagery layer');
+        'Changed 1 feature, added 1 layer, removed 2 layers');
+    assert.equal(summary({ reactivated: ['F-0001'], layers_reactivated: ['L-0001'] }), 'Brought back 1 feature, brought back 1 layer');
     assert.equal(summary({ action: 'apply_operations' }), 'Changed the map');
     assert.equal(summary({ action: 'create_map', note: 'Harbour' }), 'Made the map');
     assert.equal(summary({ action: 'start_phase', note: 'Recovery' }), 'Started the phase Recovery');

@@ -352,6 +352,10 @@ while it is on. See the
 [action reference]({{ '/reference/actions/geospatial/' | relative_url }}) for what
 agents can do.
 
+Since **1.0.465**, agents with an Azure Maps action can draw every feature of such
+a file on a map, colored by a property, with a legend. Anyone who can open the map
+sees the features, including people who can't open the file itself.
+
 #### Settings
 
 | Setting | What it does | Default | Notes |
@@ -359,6 +363,7 @@ agents can do.
 | Enable Geospatial Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created, and existing actions stay saved but don't run. | On | `enable_geospatial_action` |
 | Most vertices per geometry | The largest shape an agent can pass to one calculation. | 20,000 | `geospatial_max_vertices`; 100–100,000. |
 | Most features per answer | The most features of a map file one call can return. Counts and totals always cover every match. | 500 | `geospatial_max_features_returned`; 1–500. |
+| Draw Uploaded Map Files on Maps | Lets agents draw a map file as a layer, and serves its features to people's browsers. While it's off, maps show no data layers. | On | `enable_map_data_layers`. Needs **Enhanced Citations**, and map server 0.11.0 or later for shared maps. This switch is in the V2 admin settings only. |
 
 ### Planetary Computer {#planetary-computer-card}
 

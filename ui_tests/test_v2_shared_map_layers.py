@@ -1,7 +1,7 @@
 # test_v2_shared_map_layers.py
 """
 Production-SPA coverage for the Layers tab of a shared map.
-Version: 1.0.464
+Version: 1.0.465
 Implemented in: 1.0.464
 
 The real SPA runs against closed synthetic APIs, with no live data. This test ensures that the tab lists a map's
@@ -92,7 +92,7 @@ def layers_panel(dialog):
 
 def open_layers(ui):
     dialog = open_map(ui)
-    dialog.get_by_role("tab", name="Layers, 3 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 3 on this map").click()
     expect(layers_panel(dialog)).to_be_visible()
     return dialog, layers_panel(dialog)
 
@@ -189,7 +189,7 @@ def test_no_background_asks_for_no_background_tiles(ui):
 def test_the_tab_works_from_the_keyboard(ui):
     dialog = open_map(ui)
     dialog.get_by_role("tab", name="Map", exact=True).press("ArrowRight")
-    tab = dialog.get_by_role("tab", name="Layers, 3 of imagery")
+    tab = dialog.get_by_role("tab", name="Layers, 3 on this map")
     expect(tab).to_be_focused()
     expect(tab).to_have_attribute("aria-selected", "true")
     ui.page.keyboard.press("Tab")
@@ -203,7 +203,7 @@ def test_choices_stay_when_another_tab_is_open(ui):
     dialog.get_by_role("tab", name="Map", exact=True).click()
     expect(panel).to_have_count(0)
     expect(dialog.get_by_role("slider", name="Timeline")).to_be_visible()
-    dialog.get_by_role("tab", name="Layers, 3 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 3 on this map").click()
     expect(panel.get_by_role("checkbox", name=re.compile("Natural color"))).not_to_be_checked()
     expect(panel.get_by_role("button", name="Show phase P1: Survey")).to_be_visible()
 
@@ -216,7 +216,7 @@ def test_an_expired_token_reads_the_map_once(ui):
     ui.page.wait_for_timeout(500)
     # Two layers ran out together. Reading the map for one may start before the other is known, and never more.
     assert ui.reads <= 3
-    dialog.get_by_role("tab", name="Layers, 3 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 3 on this map").click()
     expect(dialog.get_by_role("button", name=re.compile("^Try loading"))).to_have_count(0)
 
 
@@ -239,7 +239,7 @@ def test_a_layer_that_fails_says_so_and_the_rest_stays(ui):
 def test_layers_with_no_token_are_listed_and_not_drawn(ui):
     ui.layers = lambda token: [{name: value for name, value in layer(1, "Natural color").items() if name != "tile_token"}]
     dialog = open_map(ui)
-    dialog.get_by_role("tab", name="Layers, 1 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 1 on this map").click()
     panel = layers_panel(dialog)
     expect(panel).to_contain_text("Imagery layers are turned off")
     expect(panel.get_by_role("checkbox")).to_be_disabled()

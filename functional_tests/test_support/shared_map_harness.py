@@ -27,7 +27,7 @@ MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
-    "map_layer_contract", "map_operations", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
+    "map_layer_contract", "map_operations", "functions_map_layer_tokens", "functions_map_data_layers", "shared_map_settings", "functions_workspace_artifacts", "functions_shared_maps", "functions_map_artifacts",
     "functions_map_history", "functions_map_artifact_jobs", "functions_shared_map_action",
     "map_assist_geometry", "functions_model_connection_requests", "functions_block_revision_assist", "functions_assist_submissions",
     "functions_azure_maps_services", "functions_map_assist",
@@ -53,6 +53,8 @@ def reset_state():
             },
             "team-2": {"id": "team-2", "name": "Team Two", "status": "active", "owner": {"id": "owner-2"}, "admins": []},
         },
+        # Document id -> (store, file name, scope), or the error opening it raises.
+        map_files={},
         uses=[], notifications=[], chunks={}, chunk_saves=0, logs=[], lookups=[],
         conversations={
             PERSONAL_CONVERSATION: {"id": PERSONAL_CONVERSATION, "user_id": "user-1", "access": {}},
@@ -178,7 +180,7 @@ class DocumentsContainer:
         return True
 
 
-DOCUMENTS = {"user": DocumentsContainer(), "group": DocumentsContainer()}
+DOCUMENTS = {"user": DocumentsContainer(), "group": DocumentsContainer(), "public": DocumentsContainer()}
 
 
 def _cosmos_not_found():
@@ -232,6 +234,21 @@ def _selected_source_ids(user_metadata, selected_document_ids=None):
     return list(selected_document_ids or [])
 
 
+def _open_map_file(document_id, user_id, *, conversation_id=None):
+    """The features of an uploaded map file, for a person who can read it."""
+    held = STATE["map_files"].get(document_id)
+    if held is None:
+        raise ValueError("No document with that id is available to you.")
+    if isinstance(held, Exception):
+        raise held
+    return held
+
+
+def _open_map_document(document, user_id, *, resolver=None):
+    assert resolver("container", "path", user_id) is document, "The map vouches for the person, so the record is given."
+    return _open_map_file(document["id"], user_id)[:2]
+
+
 class LookupCounter:
     """Counts lookups in STATE, in place of the limiter's Cosmos counters."""
 
@@ -260,7 +277,10 @@ def shared_map_modules():
         "config": _stub(
             "config", cosmos_conversations_container=_Conversations(), SECRET_KEY="functional-test-secret",
             ALLOWED_EXTENSIONS={"pdf", "geojson", "docx"}, cosmos_user_documents_container=DOCUMENTS["user"],
-            cosmos_group_documents_container=DOCUMENTS["group"],
+            cosmos_group_documents_container=DOCUMENTS["group"], cosmos_public_documents_container=DOCUMENTS["public"],
+        ),
+        "functions_geospatial_features": _stub(
+            "functions_geospatial_features", open_feature_context=_open_map_file, open_document_store=_open_map_document,
         ),
         "functions_appinsights": _stub("functions_appinsights", log_event=lambda message, **kwargs: STATE["logs"].append((message, kwargs))),
         "functions_collaboration": _stub(
