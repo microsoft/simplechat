@@ -20,6 +20,7 @@ const MAP_FUNCTION_NAME = 'create_map_visualization';
 /** The Azure Maps action's functions when it uses SimpleChat's shared map server. */
 const SHARED_MAP_FUNCTION_NAMES = new Set([
     'open_map', 'start_phase', 'add_to_map', 'update_map_feature', 'retract_map_feature', 'get_map_summary', 'show_map',
+    'set_basemap', 'add_map_layer', 'update_map_layer', 'remove_map_layer',
 ]);
 
 /** SimpleChat's Azure Maps tile proxy (`AZURE_MAPS_TILE_PROXY_ROUTE` in functions_azure_maps.py). */

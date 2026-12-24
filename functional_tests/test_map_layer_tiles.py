@@ -186,7 +186,7 @@ def test_a_basemap_token_is_not_a_layer_token(world):
 def test_the_longest_token_fits_in_an_address(world):
     source = {**MOSAIC["source"], "items": [f"{index:03d}" + "a" * 125 for index in range(10)], "collection": "c" * 128}
     token = world.module.create_layer_tile_token({**MOSAIC, "source": source}, "u" * 64)
-    assert len(token) <= world.module.TOKEN_MAX_CHARACTERS
+    assert len(token) <= importlib.import_module("functions_map_layer_tokens").TOKEN_MAX_CHARACTERS
     assert world.module.read_layer_tile_token(token, "u" * 64)["source"]["items"] == source["items"]
 
 

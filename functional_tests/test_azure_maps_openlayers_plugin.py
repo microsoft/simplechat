@@ -64,7 +64,12 @@ def _install_test_stubs():
     kernel_plugin_module.KernelPlugin = type("KernelPlugin", (), {})
     sys.modules["semantic_kernel.functions.kernel_plugin"] = kernel_plugin_module
     shared_map_action_module = types.ModuleType("functions_shared_map_action")
-    shared_map_action_module.SHARED_MAP_FUNCTION_NAMES = ()
+    shared_map_action_module.shared_map_functions = lambda: ()
+    shared_map_action_module.invocation_context = lambda: ("user-1", "conversation-1", "")
+    # Imagery layers have their own test (test_map_layer_functions.py). None is given here.
+    functions_settings_module = types.ModuleType("functions_settings")
+    functions_settings_module.get_settings = lambda: {}
+    sys.modules["functions_settings"] = functions_settings_module
     shared_map_action_module.SharedMapActionFunctions = type("SharedMapActionFunctions", (), {})
     sys.modules["functions_shared_map_action"] = shared_map_action_module
     # Location lookups have their own test (test_azure_maps_location_services.py). This action turned none on.

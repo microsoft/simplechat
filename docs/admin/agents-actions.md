@@ -388,8 +388,8 @@ scene, to maps. It reads them from the catalogs your Planetary Computer actions
 use. People's browsers never contact a catalog. Anyone who can open a map sees
 its layers while the action that added them is on.
 
-Agents can't add imagery layers yet, so turning this on changes nothing on maps
-today.
+With it on, agents can also add imagery layers to maps (since **1.0.460**).
+Maps don't draw the layers yet, so leave this off for now.
 
 #### Settings
 

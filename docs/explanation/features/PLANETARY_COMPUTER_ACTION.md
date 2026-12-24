@@ -11,8 +11,8 @@ is the first imagery source for raster layers on maps (microsoft/simplechat#2268
 - **Off by default:** `enable_planetary_computer_action`
 
 This version holds the action type, both catalog sources, `list_collections`, `describe_collection`, `search_scenes`,
-`describe_scene`, the render preset definitions and the scene list. Adding a scene to a map, mosaics, pixel values and area
-statistics need the layer contract of #2268 and come after it.
+`describe_scene`, the render preset definitions and the scene list. Since **1.0.460**, `prepare_map_layer` prepares a scene
+or a mosaic for a map ([Map raster layers](MAP_RASTER_LAYERS.md)). Pixel values and area statistics come later.
 
 ## How a call flows
 
@@ -36,7 +36,7 @@ flowchart LR
 | --- | --- |
 | `planetary_computer_settings.py` | The two sources, configuration checks, the switch and the scope rule |
 | `functions_planetary_computer.py` | Input checks, presets, normalization, the client |
-| `semantic_kernel_plugins/planetary_computer_plugin.py` | The four functions |
+| `semantic_kernel_plugins/planetary_computer_plugin.py` | The functions |
 | `static/json/schemas/planetary_computer.definition.json`, `planetary_computer_plugin.additional_settings.schema.json` | Sign-in types and additional fields |
 | `route_backend_plugins.py` | Defaults on save, the switch and scope checks, `POST /api/plugins/test-planetary-computer-connection` |
 | `functions_action_catalog.py`, `semantic_kernel_loader.py` | A turned-off action is neither offered to a plan nor loaded |
@@ -84,6 +84,9 @@ Checked on 2026-12-21, and the rows marked with a later date then.
 | Public scene tiles: `/api/data/v1/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp` | Called on 2026-12-22 |
 | GeoCatalog STAC under `/stac`, `api-version=2026-04-15`, render options at `/collections/{id}/configurations/render-options` | Called on 2026-12-22 |
 | GeoCatalog scene tiles: `/data/collections/{collection}/items/{item}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp` | Called on 2026-12-22 |
+| The same GeoCatalog tiles under `/data/mosaic/collections/{collection}/items/{item}/...` | Called on 2026-12-23; a tile of the same size. Not used |
+| GeoCatalog mosaic from listed scenes, nothing saved: `/data/mosaic/collections/{collection}/tiles/WebMercatorQuad/{z}/{x}/{y}@1x.webp?ids={id},{id}` | Called on 2026-12-23. With the two scenes tried, the newest is on top whatever the order of `ids`. SimpleChat's own mosaics put the first listed scene on top. `sortby=+datetime` puts the oldest on top. 404 when no scene matches. Not used |
+| GeoCatalog mosaic registration: `POST /data/mosaic/register` with `collections` and `ids`, answering `searchid`; tiles under `/data/mosaic/searches/{searchid}/tiles/...` | Published reference only; never called and not used. The reference lists no way to delete a registration |
 | GeoCatalog token scope `https://geocatalog.spatio.azure.com/.default` | Used on 2026-12-22 |
 | GeoCatalog token scope in Azure Government, `https://geocatalog.spatio.azure.us/.default` | Published reference only |
 
@@ -106,6 +109,7 @@ See the [action reference](../../reference/actions/planetary-computer.md) and
 
 ### Known limitations
 
-- The GeoCatalog source is tested against the published reply shapes, not a live GeoCatalog, in either cloud.
+- The automated tests use recorded replies. Requests to a live GeoCatalog were checked by hand in the commercial cloud
+  only, with a signed-in person's access rather than SimpleChat's managed identity.
 - The catalog publishes no request limit. A 429 reply is reported to the agent and not retried.
 - An area that crosses the 180 degree line must be searched as two boxes.

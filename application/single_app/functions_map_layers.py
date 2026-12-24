@@ -16,7 +16,6 @@ pictures fetched from a catalog count; one that is already here costs nothing.
 A log record names the catalog, the collection and the outcome. It never holds a token, a place or a scene.
 """
 
-import base64
 import hashlib
 import json
 import logging
@@ -27,26 +26,23 @@ from collections import OrderedDict, deque
 from io import BytesIO
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from cryptography.fernet import Fernet, InvalidToken
 from PIL import Image, UnidentifiedImageError
 
-from config import SECRET_KEY
 from functions_appinsights import log_event
 from functions_global_actions import get_global_action
 from functions_group_actions import get_group_action
 from functions_personal_actions import get_personal_action
 from functions_planetary_computer import CatalogClient, CatalogError
+from functions_map_layer_tokens import LayerTileError, create_layer_tile_token, read_layer_tile_token
 from map_layer_contract import (
-    LAYER_FIELDS,
     MAX_LAYER_ZOOM,
     LayerContractError,
-    normalize_layer,
-    normalize_layer_bounds,
-    normalize_layer_source,
 )
 from planetary_computer_settings import (
+    CATALOG_OF_LAYER_SOURCE,
     PLANETARY_COMPUTER_PLUGIN_TYPE,
     get_catalog_source,
+    is_map_raster_layers_enabled,
     normalize_allowed_collections,
     normalize_allowed_presets,
     planetary_computer_run_refusal,
@@ -54,9 +50,6 @@ from planetary_computer_settings import (
 )
 
 
-TOKEN_VERSION = 1
-TOKEN_SECONDS = 30 * 60
-TOKEN_MAX_CHARACTERS = 3800
 TILE_PIXELS = 256
 TILE_MEDIA_TYPE = "image/webp"
 MOSAIC_QUALITY = 85
@@ -70,9 +63,6 @@ MAX_CONCURRENT_FETCHES = 8
 FETCH_WAIT_SECONDS = 10
 MAX_COUNTED_PEOPLE = 5000
 
-# The catalog source types and the action's own names for its two catalogs.
-CATALOG_OF_SOURCE = {"planetary_computer": "public_catalog", "geocatalog": "geocatalog"}
-
 TILE_LIMIT_DEFAULTS = {
     "map_layer_tile_limit_per_user": 600,
     "map_layer_tile_limit_window_seconds": 300,
@@ -81,21 +71,6 @@ TILE_LIMIT_RANGES = {
     "map_layer_tile_limit_per_user": (10, 100000),
     "map_layer_tile_limit_window_seconds": (60, 86400),
 }
-
-
-class LayerTileError(Exception):
-    """A tile that wasn't served. ``message`` is safe to show."""
-
-    def __init__(self, status: int, code: str, message: str, *, retry_after: Optional[int] = None):
-        super().__init__(message)
-        self.status = status
-        self.code = code
-        self.message = message
-        self.retry_after = retry_after
-
-
-def is_map_raster_layers_enabled(settings: Optional[Dict[str, Any]]) -> bool:
-    return (settings or {}).get("enable_map_raster_layers") is True
 
 
 def normalize_tile_limit(key: str, value: Any) -> int:
@@ -109,57 +84,6 @@ def normalize_tile_limit(key: str, value: Any) -> int:
 
 
 # --- Tokens ---------------------------------------------------------------------------------------
-
-
-def _cipher() -> Fernet:
-    # The label keeps these tokens and the basemap's tile tokens from being read as each other.
-    secret = b"map-layer-tile:" + str(SECRET_KEY or "").encode("utf-8")
-    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(secret).digest()))
-
-
-def create_layer_tile_token(layer: Dict[str, Any], user_id: str, *, now: Optional[float] = None) -> str:
-    """A token that lets one person load one layer's tiles for 30 minutes.
-
-    Call it only after checking that the person may open what the layer is on. Raises
-    ``LayerContractError`` when the layer breaks the contract.
-    """
-    if not user_id:
-        raise ValueError("A layer token is made for a signed-in person.")
-    checked = normalize_layer({name: layer[name] for name in LAYER_FIELDS if name in layer})
-    payload = {
-        "v": TOKEN_VERSION,
-        "u": str(user_id),
-        "s": checked["source"],
-        "b": checked["bounds"],
-        "z": [checked["min_zoom"], checked["max_zoom"]],
-        "e": int((time.time() if now is None else now) + TOKEN_SECONDS),
-    }
-    return _cipher().encrypt(json.dumps(payload, separators=(",", ":")).encode("utf-8")).decode("ascii")
-
-
-def read_layer_tile_token(token: Any, user_id: str, *, now: Optional[float] = None) -> Dict[str, Any]:
-    """What a token allows, or a ``LayerTileError`` when it isn't this person's current token."""
-    invalid = LayerTileError(403, "token_invalid", "This imagery link isn't valid. Open the map again.")
-    text = str(token or "")
-    if not text or len(text) > TOKEN_MAX_CHARACTERS or not user_id:
-        raise invalid
-    try:
-        payload = json.loads(_cipher().decrypt(text.encode("utf-8")))
-        if payload["v"] != TOKEN_VERSION or payload["u"] != str(user_id):
-            raise invalid
-        low, high = payload["z"]
-        allowed = {
-            "source": normalize_layer_source(payload["s"]),
-            "bounds": normalize_layer_bounds(payload["b"]),
-            "min_zoom": int(low),
-            "max_zoom": int(high),
-        }
-        expires = int(payload["e"])
-    except (InvalidToken, KeyError, TypeError, ValueError) as exc:
-        raise invalid from exc
-    if expires <= (time.time() if now is None else now):
-        raise LayerTileError(401, "token_expired", "This imagery link has expired. Reload the map to continue.")
-    return allowed
 
 
 def add_tile_tokens(layers: Any, user_id: str, settings: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -239,7 +163,7 @@ def layer_action(source: Dict[str, Any], settings: Dict[str, Any]) -> Dict[str, 
         or action.get("is_enabled", True) is not True
         or planetary_computer_run_refusal(action, settings)
         or planetary_computer_scope_error(action, source["action_scope"])
-        or get_catalog_source(action) != CATALOG_OF_SOURCE[source["type"]]
+        or get_catalog_source(action) != CATALOG_OF_LAYER_SOURCE[source["type"]]
     ):
         raise gone
     fields = action.get("additionalFields") if isinstance(action.get("additionalFields"), dict) else {}

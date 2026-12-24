@@ -2007,7 +2007,7 @@ def register_route_backend_collaboration(bp):
             _recover_collaboration_chat_attempts(conversation_doc, current_user['user_id'])
             event_cursor = COLLABORATION_EVENT_REGISTRY.get_session(conversation_id).get_event_cursor()
             messages = [serialize_collaboration_message(doc) for doc in list_collaboration_messages(conversation_id)]
-            messages = refresh_azure_maps_message_citations(messages)
+            messages = refresh_azure_maps_message_citations(messages, current_user['user_id'])
             messages = sanitize_saved_analysis_messages(messages, current_user['user_id'])
             attach_generated_file_approval_state(messages, current_user['user_id'])
             messages = hydrate_saved_blocks(messages, current_user['user_id'], conversation_doc, remember=True)

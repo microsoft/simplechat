@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.460)**
+
+#### New Features
+
+*   **Agents Can Put Imagery on Maps**
+    *   An agent with a Planetary Computer action and an Azure Maps action can add a satellite scene, a mosaic, a vegetation or burn index, or land cover to a map, on a shared map or on a map in a reply. On a shared map it can also change a layer's opacity, order and visibility, or remove it.
+    *   Agents can set a shared map's background to streets, satellite or none.
+    *   A layer's dates, area and legend always come from the imagery catalog, and only imagery actions the person may use can add one.
+    *   Maps don't draw imagery layers yet, so leave **Imagery Layers on Maps** off for now. That comes in the next version of this work.
+    *   (Ref: `functions_map_layer_builder.py`, `functions_shared_map_action.py`, `planetary_computer_plugin.py`, `test_map_layer_functions.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
 ### **(v1.0.458)**
 
 #### New Features

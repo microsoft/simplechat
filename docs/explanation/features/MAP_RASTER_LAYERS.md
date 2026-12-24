@@ -1,6 +1,7 @@
 # Map raster layers
 
-Implemented in version: **1.0.368** (the layer contract and the shared map server's part) and **1.0.417** (tiles).
+Implemented in version: **1.0.368** (the layer contract and the shared map server's part), **1.0.417** (tiles) and
+**1.0.460** (agent functions).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -17,11 +18,11 @@ basemap and its features. The feature is built in steps:
 |---|---|
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
 | The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.417 |
-| Agent functions that add, change and remove layers | Not built yet |
-| The layers drawer in V2, and layers in the classic interface | Not built yet |
+| Agent functions that add, change and remove layers | Built in 1.0.460 |
+| The layers drawer, and layers on maps, in the V2 interface | Not built yet |
 
-**Nothing changes for people or agents yet.** The map server can hold layers and SimpleChat can serve their tiles, but no
-agent function adds a layer and no map draws one.
+**Maps don't draw layers yet.** With the setting on, agents can put imagery on a map and it is saved there, but nothing
+shows it until the last part is built. Leave the setting off until then. Layers will be drawn in the V2 interface only.
 
 ## How a layer is described
 
@@ -85,6 +86,47 @@ A snapshot adds `created_version`, `updated_version` and `added_by` to each laye
 separately. A test fails when the copies differ. `functional_tests/test_support/map_layer_contract_cases.json` lists
 layers every reader must accept or refuse, and the browser's readers will be tested against the same list.
 
+## How an agent adds imagery
+
+The imagery action finds the picture. The map action changes the map. A small reference passes between them.
+
+```mermaid
+sequenceDiagram
+    participant G as Agent
+    participant P as Imagery action
+    participant A as Map action
+    participant C as Imagery catalog
+    participant M as Map
+    G->>P: prepare_map_layer (collection, scenes, view)
+    P->>C: Read the scenes
+    P-->>G: Reference, dates, bounds, legend
+    G->>A: add_map_layer (reference)
+    A->>A: May this person use that imagery action?
+    A->>C: Read the scenes again
+    A->>M: Layer built from the catalog's answer
+    M-->>G: Change card, new version
+```
+
+A reference holds the action, the collection, the scene ids, the view and a title. Dates, bounds, legend and
+attribution aren't in it: the map action reads them from the catalog again. A reference that an agent changed or made up
+gets no further than one the person could have asked for.
+
+| Function | Action | What it does |
+|---|---|---|
+| `prepare_map_layer` | Planetary Computer | Checks 1 to 10 scenes and a view, and returns the reference. Several scenes make one mosaic. It changes no map. |
+| `add_map_layer`, `update_map_layer`, `remove_map_layer` | Azure Maps, shared map | Change the map's layers. Each makes one version and one change card. |
+| `set_basemap` | Azure Maps, shared map | Sets the map's background to one the map server offers. |
+| `create_map_visualization` with `layers_json` | Azure Maps, map in a reply | Draws up to 8 layers under the features. |
+
+`get_map_summary` lists a map's layers. The layer functions are offered only while imagery layers are on. `set_basemap`
+doesn't depend on that setting.
+
+### Maps in a saved reply
+
+A map in a reply is stored with its layers and their tokens. When someone reads the message later, SimpleChat makes each
+layer a new token for that person from the stored one, even if it has expired. The stored token proves that SimpleChat put
+the layer there. Map data typed into the text of a message never gets a new token.
+
 ## Layers and map versions
 
 - Adding, changing or removing a layer each makes one new map version and one entry in the map's change log, like a
@@ -135,9 +177,11 @@ sequenceDiagram
 - **Drawing parameters** come from SimpleChat's own presets, or from the view the catalog publishes. A published view
   that asks for anything outside a fixed list of parameters isn't drawn.
 - **Outside a layer** a tile is clear. SimpleChat doesn't ask the catalog for a tile outside the layer's bounds or zoom range.
-- **A mosaic** is combined in SimpleChat, with the first scene on top. The catalogs can combine scenes too, but only
-  after a search is saved on the service, and showing a map shouldn't write anything there. A mosaic tile can take one
-  request per scene, and stops when the tile is full.
+- **A mosaic** is drawn from its listed scene ids. SimpleChat reads each scene's tile and combines them, with the first
+  listed scene on top. No mosaic is registered and nothing is saved on the catalog. A mosaic tile can take one
+  request per scene, and stops when the tile is full. A GeoCatalog can also combine listed scenes itself in one request,
+  but with the two scenes tried it put the newest on top whatever order they were listed in. SimpleChat doesn't use that
+  route, so the listed order always decides.
 - **Limits.** Each worker process keeps up to 2,000 recent tiles or 64 MB for an hour, runs up to 8 catalog requests at a
   time, and counts how many tiles it fetched for each person. A tile it already has doesn't count.
 - **Logs** name the catalog, the collection and the outcome. They hold no token, place, scene or tile number.
@@ -184,7 +228,10 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 |---|---|
 | `application/single_app/map_layer_contract.py`, `application/external_apps/map_server/mapserver/map_layer_contract.py` | The contract. |
 | `mapserver/engine.py`, `store.py`, `cosmos_store.py` | Layers as `layer` and `layer_rev` items beside the map's features. |
-| `application/single_app/functions_map_layers.py`, `route_backend_map_layers.py` | Tokens, checks, limits, the tile cache and the tile route. |
+| `application/single_app/functions_map_layer_builder.py` | Makes a layer from a reference, or from an imagery action's scenes. |
+| `application/single_app/functions_map_layer_tokens.py` | Makes, reads and renews tile tokens. |
+| `application/single_app/functions_map_layers.py`, `route_backend_map_layers.py` | Checks, limits, the tile cache and the tile route. |
+| `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py`, `planetary_computer_plugin.py` | The agent functions. |
 | `application/single_app/functions_planetary_computer.py` | Reads one scene's tile from either catalog. |
 | `application/single_app/functions_shared_maps.py` | The client's layer calls. It checks a layer before it sends it. |
 
@@ -194,6 +241,8 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
   address.
 - `functional_tests/test_map_server_layers.py`: versions, as-of reads, the limit, repeated and simultaneous writes,
   access, basemaps, and maps from before layers.
+- `functional_tests/test_map_layer_functions.py`: building a layer, who may use a reference, changes to a shared map, and
+  tokens in replies and saved messages.
 - `functional_tests/test_map_layer_tiles.py`: tokens, the action behind a layer, catalog addresses, mosaics, limits and
   what is passed on when a catalog fails.
 - `functional_tests/test_shared_map_server_integration.py`: a layer sent by SimpleChat's client comes back unchanged.
@@ -202,5 +251,7 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 
 - Imagery that crosses the 180° line can't be a layer.
 - The tile limit is counted in each worker process, so with several workers a person can load more than the number set.
+- Mosaics of scenes that sit side by side haven't been checked on a live GeoCatalog. The two test scenes cover the same
+  area.
 - Single scenes and small mosaics were drawn from a live GeoCatalog and from the public catalog on 2026-12-22, with
   read-only requests. SimpleChat's managed identity wasn't part of that check: it used a signed-in person's access.

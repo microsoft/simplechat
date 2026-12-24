@@ -201,8 +201,8 @@ the same **Ask AI** tab and its own **History**.
 - The owner of a personal conversation can edit its maps. In a shared conversation everyone who takes part can, as with
   diagrams and charts, and the others see the map change.
 
-The rule for positions is the same. These maps have no phases and no imagery layers, and their basemap is the road map or
-satellite imagery. Finding a place by name goes through the shared map server, so it needs that as well as
+The rule for positions is the same. These maps have no phases, and their basemap is the road map or satellite
+imagery. An edit keeps the [imagery layers](MAP_RASTER_LAYERS.md) an answer's map has, but can't read or change them. Finding a place by name goes through the shared map server, so it needs that as well as
 **Allow Location Lookups**: a map in an answer keeps no sign-in it could look places up with.
 
 ### How the versions are stored

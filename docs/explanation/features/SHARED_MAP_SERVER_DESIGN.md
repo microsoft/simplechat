@@ -305,6 +305,8 @@ the acting user can open, and the action checks that before every call.
 | `retract_map_feature(feature_id, reason)` | Retract a feature. |
 | `get_map_summary()` | Phases, counts, recent changes and categories, so an agent can see what's already known before adding. |
 | `show_map(as_of, phases)` | Point the conversation at the live map, at a version or for chosen phases. |
+| `set_basemap(basemap)` | Set the map's background to one the map server offers. |
+| `add_map_layer(layer)`, `update_map_layer(layer_id, changes)`, `remove_map_layer(layer_id, reason)` | Change the map's [imagery layers](MAP_RASTER_LAYERS.md). |
 
 The function descriptions teach the working pattern:
 
