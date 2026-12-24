@@ -2,7 +2,7 @@
 # test_orchestration_research_search_failures.py
 """
 Functional test for the record of a research search that returned nothing.
-Version: 1.0.19
+Version: 1.0.414
 Implemented in: 1.0.19
 
 This test ensures that each field of the record of a failed research search (item 92 of
@@ -35,7 +35,7 @@ def test_the_record_of_a_failed_research_search_reaches_the_log_as_values():
             "failure_code": "provider_rate_limited", "provider_code": "rate_limit_exceeded",
             "provider_status": provider_status, "step_kept_results": kept,
         }
-        properties = telemetry._build_logger_extra("A research search returned no results.", fields)
+        properties = telemetry._build_logger_extra("A research search was not completed.", fields)
         for key, value in fields.items():
             if value is not None:
                 assert properties.get(f"sc_{key}") == value, key

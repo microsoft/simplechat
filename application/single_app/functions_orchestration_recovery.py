@@ -2362,7 +2362,7 @@ def _held_lineage(record, held, user_id, conversation_id, authorize, *, through_
 
 def prepare_held_answer(
     run_id, user_id, data, *, held_run_id, authorize, validate=None, confirm=None, message_container=None,
-    server_continuation=False, scheduler_starts=False, ended_code=None,
+    server_continuation=False, scheduler_starts=False, ended_code=None, deadline_at=None,
 ):
     """Prepare the attempt that delivers the answer an earlier attempt held (from 1.0.223).
 
@@ -2378,8 +2378,11 @@ def prepare_held_answer(
 
     ``ended_code`` creates it as an attempt that has already ended, for a delivery that could not be
     prepared to run (from 1.0.413): nothing of the holder is proved or inherited, because nothing
-    runs, and the held answer is published on it as it was retained (``settle_held_answer``). It may
-    follow the holder itself, and an attempt that was to deliver the answer and failed.
+    runs. It may follow the holder itself, and an attempt that was to deliver the answer and failed.
+    From 1.0.417 it is saved with the held answer as what it came to (``_held_answer_fields``), in the
+    one write that makes it the turn's next attempt: either the answer is saved and only its
+    publication is left, or nothing changed and the attempt before it keeps its retry.
+    ``deadline_at`` is until when that publication may be made.
     """
     if (
         not isinstance(data, dict) or set(data) != _HELD_ANSWER_FIELDS
@@ -2434,7 +2437,19 @@ def prepare_held_answer(
         record, held, user_id, conversation_id, data, request_digest, authorize, payloads, recovery,
         server_continuation=server_continuation, inherited=inherited,
         hold_delivery={'held_run_id': held['id']}, scheduler_starts=scheduler_starts, ended_code=ended_code,
+        **({
+            # The same attempt each time this is tried for the record as it stands, so its fences are too.
+            'child_id': f"run_{fingerprint([run_id, record.get('recovery_version')])[:32]}",
+            'came_to': lambda child: _held_answer_fields(child, held, user_id, conversation_id, authorize, deadline_at),
+            'fence_child': lambda child: _fence_ended(child, authorize, message_container),
+        } if ended_code is not None else {}),
     )
+
+
+def _fence_ended(record, authorize, message_container):
+    """No worker of this attempt may write any more, and its reply is to be claimed before it is written."""
+    checkpoint_store(record, authorize, authorize_write=read_now(authorize)).fence(allow_missing=True)
+    fence_publication(record, message_container)
 
 
 def _prove_held_answer(held, authorize, validate):
@@ -2502,12 +2517,27 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
     """
     record = _owned(run_id, user_id, conversation_id, authorize)
     held = record if held_run_id == run_id else _owned(held_run_id, user_id, conversation_id, authorize)
-    step, retained = held_result(held)
     if (
-        retained is None or held.get('turn_id') != record.get('turn_id')
-        or record.get('status') != 'failed' or _live(record) or record.get('latest_attempt_run_id')
-        or record.get('cancellation_requested_at') or not runs_plan_of(record, held)
+        record.get('status') != 'failed' or _live(record) or record.get('latest_attempt_run_id')
+        or record.get('cancellation_requested_at')
     ):
+        return None
+    fields = _held_answer_fields(record, held, user_id, conversation_id, authorize, deadline_at)
+    if fields is None:
+        return None
+    _fence_ended(record, authorize, message_container)
+    return _replace(record, fields)
+
+
+def _held_answer_fields(record, held, user_id, conversation_id, authorize, deadline_at):
+    """What an ended attempt of the holder's plan saves when the held answer is what it came to.
+
+    ``record`` is the attempt as saved, or as it is about to be created (from 1.0.417). None when the
+    holder has no retained answer, or the attempt is not one of its plan and turn. Only reads.
+    """
+    run_id = record['id']
+    step, retained = held_result(held)
+    if retained is None or held.get('turn_id') != record.get('turn_id') or not runs_plan_of(record, held):
         return None
     task = TaskResult.from_dict(retained['task_result'])
     report = {
@@ -2541,10 +2571,7 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
     # A step after the answer, as one that writes a file, did not run: the attempt says so.
     failure = build_failure('steps_after_answer_not_run')
     now = _now().isoformat()
-    authorize_now = read_now(authorize)
-    checkpoint_store(record, authorize, authorize_write=authorize_now).fence(allow_missing=True)
-    fence_publication(record, message_container)
-    return _replace(record, {
+    return {
         'server_continuation': False,
         **({} if complete else {'closed_for': record.get('closed_for') or CLOSED_NOT_FOLLOWED}),
         # It is the turn's last, for every reader and whoever asks again: also when it stays failed, for
@@ -2562,13 +2589,13 @@ def settle_held_answer(run_id, user_id, conversation_id, *, held_run_id, authori
         'execution_steps': steps, 'pending_results': {}, 'final_response': None,
         'task_results': {**deepcopy(held.get('task_results') or {}), step['step_id']: task.to_dict()},
         'recovery_version': uuid.uuid4().hex, 'message_saved': False, 'finalization_status': 'pending',
-    })
+    }
 
 
 def _create_attempt(
     record, source, user_id, conversation_id, data, request_digest, authorize, payloads, recovery, *,
     server_continuation, inherited, use_available=False, continuation_plan=None, hold_delivery=None,
-    scheduler_starts=False, ended_code=None,
+    scheduler_starts=False, ended_code=None, child_id=None, came_to=None, fence_child=None,
 ):
     """Save the attempt that follows ``record`` and mark ``record`` as followed by it.
 
@@ -2576,9 +2603,12 @@ def _create_attempt(
     ``record`` itself for a retry, or for the delivery of a held answer the earlier attempt that
     held it (``hold_delivery``; from 1.0.223). Either way the new attempt follows ``record``, so a
     turn's attempts stay one line.
+
+    ``came_to(child)`` gives what an attempt that is created as ended came to, saved in the same write;
+    ``fence_child(child)`` fences it before that (from 1.0.417).
     """
     run_id = record['id']
-    child_id = f'run_{uuid.uuid4().hex}'
+    child_id = child_id or f'run_{uuid.uuid4().hex}'
     prepared_at = _now().isoformat()
     # An attempt the server starts itself is approved when it is prepared and never waits for
     # anyone; one the person asked for waits for them to run it (from 1.0.50).
@@ -2594,6 +2624,7 @@ def _create_attempt(
         'replaces_run_id',
         # What was decided about that attempt, and how it was closed (from 1.0.413).
         'follow_claimed_until', 'turn_recorded_at', 'closed_for', 'start_refusal_code', 'scheduler_starts',
+        'follow_tries', 'scheduler_not_before',
         'retry_submission', 'latest_attempt_run_id', 'recovery_blocked_code', 'message_saved',
         'edit_claim', 'edit_pending', 'edit_narrowing', 'terminal_publication', 'finalization_status',
         'inherited_checkpoints', 'chat_content_checked_output', 'chat_content_output_pending',
@@ -2697,7 +2728,12 @@ def _create_attempt(
     child['plan_summary'] = summarize_plan(child['plan'])
     child['execution_steps'] = _execution_steps(child)
     if ended_code is not None:
-        child.update(_closed_unstarted(CLOSED_START_REFUSED, ended_code))
+        child.update(_closed_unstarted(CLOSED_START_REFUSED, ended_code), updated_at=prepared_at)
+        answered = came_to(child)
+        if answered is None:
+            raise RecoveryError('No answer of this turn is held.', code='recovery_changed')
+        child.update(answered)
+        fence_child(child)
     parent = run_store._strip_cosmos_metadata(deepcopy(record))
     parent.update({
         'latest_attempt_run_id': child_id, 'execution_lease': None,
@@ -2735,6 +2771,77 @@ def _create_attempt(
 _HAND_BACK_TRIES = 4
 
 
+def _as_last_again(parent, at):
+    """An attempt as the turn's last one again, so the person's retry is offered on it.
+
+    It is claimed in the same write (from 1.0.417): its reply is still to say so, a new question waits
+    for that, and a worker that is lost before it leaves a decision that a later look finds.
+    """
+    returned = run_store._strip_cosmos_metadata(deepcopy(parent))
+    returned.update({
+        'latest_attempt_run_id': None, 'retry_submission': None, 'recovery_version': uuid.uuid4().hex,
+        'updated_at': at, 'scheduler_not_before': None,
+        'follow_claimed_until': (_now() + timedelta(seconds=run_store.FOLLOW_CLAIM_SECONDS)).isoformat(),
+    })
+    return returned
+
+
+def return_unstarted_retry(run_id, user_id, conversation_id, *, authorize, reason=None):
+    """Make the last attempt that ran its turn's last one again (from 1.0.417).
+
+    ``run_id`` ended without having started, and nothing follows it. An attempt that never started
+    offers no retry, and the one before it offers none while a newer one stands: the person would be
+    left with neither. The two change in one write. The attempt that never started is kept, with why
+    the turn ended, and still names the one it was prepared to follow.
+
+    Returns the id of the attempt that has its retry back, also when an earlier write did that and its
+    reply was lost, or None when there is nothing to return. Raises while it cannot be saved: a
+    ``RecoveryError`` with status 503 when the records kept changing, and what storage raised.
+    """
+    for _ in range(_HAND_BACK_TRIES):
+        record = _owned(run_id, user_id, conversation_id, authorize)
+        if (
+            record.get('status') != 'failed' or record.get('started_at') or record.get('latest_attempt_run_id')
+            or record.get('cancellation_requested_at')
+        ):
+            return None
+        current = record
+        for _step in range(_HELD_LINEAGE_LIMIT):
+            if not _valid_id(current.get('retry_of_run_id')):
+                return None
+            parent = _owned(current['retry_of_run_id'], user_id, conversation_id, authorize)
+            if parent.get('turn_id') != record.get('turn_id'):
+                return None
+            if (
+                parent.get('started_at') and not parent.get('latest_attempt_run_id')
+                and record.get('server_continuation_ended_at')
+            ):
+                return parent['id']
+            if parent.get('latest_attempt_run_id') != current['id']:
+                return None
+            current = parent
+            if parent.get('started_at'):
+                break
+        else:
+            return None
+        now = _now().isoformat()
+        ended = {
+            **run_store._strip_cosmos_metadata(deepcopy(record)), 'server_continuation_ended_at': now,
+            'updated_at': now, **({'server_continuation_end_reason': reason} if isinstance(reason, str) else {}),
+        }
+        try:
+            run_store.cosmos_orchestration_runs_container.execute_item_batch(
+                batch_operations=[
+                    ('replace', (current['id'], _as_last_again(current, now)), {'if_match_etag': current['_etag']}),
+                    ('replace', (run_id, ended), {'if_match_etag': record['_etag']}),
+                ], partition_key=conversation_id,
+            )
+        except (exceptions.CosmosAccessConditionFailedError, exceptions.CosmosBatchOperationError):
+            continue
+        return current['id']
+    raise RecoveryError('The retry could not be given back. Try again.', code='recovery_changed', status_code=503)
+
+
 def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize):
     """Give an attempt the server prepared, and could not start, to the person (from 1.0.50).
 
@@ -2769,9 +2876,13 @@ def hand_back_server_continuation(run_id, user_id, conversation_id, *, authorize
 
 def _closed_unstarted(closed_for, refusal_code=None):
     """What an attempt the server prepared saves when it ends without having started."""
+    now = _now().isoformat()
     return {
         'server_continuation': False, 'status': 'failed', 'outcome': 'failed',
-        'failure': build_failure('context_unavailable'), 'completed_at': _now().isoformat(),
+        'failure': build_failure('context_unavailable'), 'completed_at': now,
+        # What follows it is open from this write on (functions_orchestration_runs.follow_left_open), so
+        # a worker that is lost here, or cannot save what it decides, is not the turn's end (from 1.0.417).
+        'follow_claimed_until': now,
         # It never started and is not tried again; why it was refused (from 1.0.413).
         'closed_for': closed_for,
         **({'start_refusal_code': refusal_code} if isinstance(refusal_code, str) else {}),
@@ -2811,13 +2922,11 @@ def close_server_continuation(
                 parent = _owned(record['retry_of_run_id'], user_id, conversation_id, authorize)
                 if parent.get('latest_attempt_run_id') != run_id:
                     return 'not_pending'
-                returned = run_store._strip_cosmos_metadata(deepcopy(parent))
-                returned.update({
-                    'latest_attempt_run_id': None, 'retry_submission': None, 'recovery_version': uuid.uuid4().hex,
-                    'updated_at': ended['completed_at'],
-                })
+                returned = _as_last_again(parent, ended['completed_at'])
                 closed = {
                     **run_store._strip_cosmos_metadata(deepcopy(record)), **ended, 'updated_at': ended['completed_at'],
+                    # Decided here: the attempt before it is the turn's last one again.
+                    'server_continuation_ended_at': ended['completed_at'], 'server_continuation_end_reason': closed_for,
                 }
                 run_store.cosmos_orchestration_runs_container.execute_item_batch(
                     batch_operations=[

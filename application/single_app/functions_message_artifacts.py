@@ -8,6 +8,7 @@ from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple
 
 from functions_azure_maps import refresh_azure_maps_citation_payload
+from functions_call_outcomes import cited_action_key
 
 
 ASSISTANT_ARTIFACT_ROLE = 'assistant_artifact'
@@ -632,6 +633,8 @@ def build_compact_agent_citation(citation: Any, artifact_id: Optional[str] = Non
         'tool_name': citation.get('tool_name') or function_name or 'Tool invocation',
         'function_name': citation.get('function_name'),
         'plugin_name': citation.get('plugin_name'),
+        # Which action the call went to: a workflow task done by a chat run counts its failed calls from here.
+        'action_key': cited_action_key(citation),
         'duration_ms': citation.get('duration_ms'),
         'timestamp': citation.get('timestamp'),
         'success': citation.get('success'),
