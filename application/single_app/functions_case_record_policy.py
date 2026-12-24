@@ -1,5 +1,5 @@
 # functions_case_record_policy.py
-"""Which groups keep a case record, and where a record starts.
+"""Which groups keep a case record, where a record starts, and what a stored message holds.
 
 A legal workspace keeps its own copy of the conversations that use it: the case record. A standard
 group never has one, so there is nothing of a standard group to read or search through it.
@@ -15,6 +15,11 @@ from datetime import datetime, timezone
 from functions_legal_workspace_policy import LEGAL_WORKSPACES_ENABLED_SETTING, is_legal_workspace, legal_since
 
 CASE_RECORDS_ENABLED_SETTING = "enable_legal_case_records"
+
+# Message metadata that points to files or results stored outside the message.
+_KEPT_ELSEWHERE = (
+    "workspace_attachment", "image_revisions", "saved_analysis", "saved_analyses", "analysis_attempt_message_id",
+)
 
 
 def case_records_enabled(settings):
@@ -69,6 +74,28 @@ def belongs_to_record(message, since):
     """Whether a message is recent enough for the record. One whose time can't be read is kept."""
     time = parse_time(message.get("timestamp"))
     return time is None or time >= since
+
+
+def holds_its_content(message):
+    """Whether everything a message shows is stored on the message itself.
+
+    A list of what is known to be inline, not of what is known to be elsewhere: a new kind of file
+    then counts as missing until someone decides otherwise.
+    """
+    metadata = message.get("metadata") if isinstance(message.get("metadata"), dict) else {}
+    if message.get("file_content_source") or message.get("blob_path") or message.get("workspace_document_id"):
+        return False
+    if message.get("artifact_kind") == "conversation_memory":
+        return False
+    if any(metadata.get(name) for name in _KEPT_ELSEWHERE):
+        return False
+    role = message.get("role")
+    if role == "file":
+        return isinstance(message.get("file_content"), str)
+    if role == "image":
+        # The first part of a large image says so; its other parts are messages of their own.
+        return str(message.get("content") or "").startswith("data:")
+    return True
 
 
 def case_record_setting_errors(updates, current_settings):

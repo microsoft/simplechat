@@ -96,7 +96,9 @@ from functions_group import get_user_groups
 from functions_public_workspaces import get_public_source_workspace_ids, resolve_public_chat_workspace_ids
 from public_chat_scope_state import PublicChatScopeError
 from functions_azure_maps import refresh_azure_maps_message_citations
-from functions_legal_hold import ConversationHeldError, LegalHoldUnavailableError, assert_conversation_deletable
+from functions_legal_hold import (
+    ConversationHeldError, LegalHoldUnavailableError, assert_conversation_deletable, assert_conversation_removable,
+)
 from functions_message_artifacts import (
     build_message_artifact_payload_map,
     filter_assistant_artifact_items,
@@ -2162,7 +2164,7 @@ def register_route_backend_conversations(bp):
 
         try:
             # Before anything is canceled, archived or removed.
-            assert_conversation_deletable(conversation_item)
+            assert_conversation_removable(conversation_item)
         except (ConversationHeldError, LegalHoldUnavailableError) as held:
             return jsonify({'error': held.public_message, 'code': held.code}), held.status_code
 
@@ -2339,7 +2341,7 @@ def register_route_backend_conversations(bp):
                     continue
 
                 try:
-                    assert_conversation_deletable(conversation_item)
+                    assert_conversation_removable(conversation_item)
                 except (ConversationHeldError, LegalHoldUnavailableError) as held:
                     failed_ids.append(conversation_id)
                     failures.append({

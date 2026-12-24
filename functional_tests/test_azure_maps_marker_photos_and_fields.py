@@ -106,6 +106,7 @@ def _load_invocation_logger():
     stubs = {
         "agent_execution_context": _module(
             "agent_execution_context", current_agent_execution=lambda: None, called_plugin_name=lambda name: None,
+            running_plugin_name=lambda: None,
         ),
         "functions_appinsights": _module(
             "functions_appinsights", log_event=lambda *args, **kwargs: None, get_appinsights_logger=lambda: None

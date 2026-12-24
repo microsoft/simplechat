@@ -2,7 +2,7 @@
 #!/usr/bin/env python3
 """
 Functional regression for group conversation source storage.
-Version: 1.0.236
+Version: 1.0.461
 Implemented in: 0.261.024
 Ported to the React branch in: 0.261.106
 Soft-delete helper seeded in the harness in: 0.261.257
@@ -374,6 +374,7 @@ class ConversionHarness:
             'log_conversation_archival': lambda **kwargs: None,
             'log_conversation_deletion': lambda **kwargs: None,
             'assert_conversation_deletable': lambda conversation: None,
+            'assert_conversation_removable': lambda conversation: None,
             'deleted_conversation_state': deleted_conversation_state,
             'mark_conversation_usage_state': lambda conversation_id, state: None,
             'sync_chat_upload_workspace_document_sharing_for_collaboration': lambda item: None,

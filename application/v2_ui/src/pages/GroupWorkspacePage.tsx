@@ -434,7 +434,7 @@ export function GroupWorkspacePage() {
                 </div>
             ) : null}
             {ready && context.workspace.workspace_type === 'legal' ? (
-                <LegalWorkspaceBar key={context.scope.id}
+                <LegalWorkspaceBar key={context.scope.id} keepsRecord={context.workspace.keeps_case_record === true}
                     holdGroupId={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
                         ? context.scope.id : undefined} />
             ) : null}

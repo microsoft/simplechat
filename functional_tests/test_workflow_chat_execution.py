@@ -1,7 +1,7 @@
 # test_workflow_chat_execution.py
 """Functional regression tests for workflow-owned chat execution.
 
-Version: 1.0.381
+Version: 1.0.414
 Implemented in: 0.261.343
 Exact scoped model seed coverage: 0.261.463
 The web search double opens its invocation with a definition record in: 1.0.23
@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "si
 
 # Application imports follow the worktree module path setup.
 from agent_execution_context import capture_execution_identity, current_workflow_identity
+from functions_call_outcomes import request_record
 from functions_orchestration_waits import READY, WaitVerdict
 from functions_workflow_chat_execution import (
     WorkflowChatExecutionError, WorkflowChatRuntime, build_workflow_chat_seeds,
@@ -376,6 +377,11 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
         for source in (opening, run):
             kwargs["invocation_capture"]("web", settings=kwargs["settings"], source=source)
         searches.append(kwargs["web_search_query_text"])
+        kwargs["web_search_runs_list"].append({
+            "success": True, "status": "completed",
+            "request_coverage": request_record("returned", label="Web search", capability_id="web_search",
+                                               request={"query": kwargs["web_search_query_text"]}, count=1),
+        })
         kwargs["system_messages_for_augmentation"].append({"content": "Upcoming event with a confirmed date."})
         kwargs["web_search_citations_list"].append({
             "url": "https://example.org/events", "title": "Upcoming DC events",
@@ -408,6 +414,8 @@ def test_workflow_web_search_uses_real_adapter_and_retains_sources_without_sessi
     # sends the task's own words, not the query the planner wrote.
     assert searches == ["Search the web for upcoming Washington, DC events."]
     assert "https://example.org/events" in result["reply"]
+    # What its search came to reaches the task (from 1.0.414).
+    assert [(item["step_id"], item["outcome"]) for item in result["answer_inputs"]] == [("search", "returned")]
     saved = harness.run_store.get_orchestration_run(
         child_execution_id("events-run", "events"), "owner", "conversation-1", strict=True,
     )

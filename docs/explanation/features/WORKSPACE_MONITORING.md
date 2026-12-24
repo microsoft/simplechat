@@ -4,7 +4,7 @@
 
 Monitoring is a scheduled run in a group workspace. It compares the documents added since the last run with the group's open [follow-ups](WORKSPACE_FOLLOW_UPS.md) and with its earlier documents, and saves what it finds for a person to review. A run only adds findings. It changes no document and no follow-up.
 
-**Version implemented: 1.0.459** for the service and the API, **1.0.463** for the screens. The screens are in the React interface only.
+**Version implemented: 1.0.472** for the service and the API, **1.0.473** for the screens. The screens are in the React interface only.
 
 **Dependencies:** group workspaces, Follow-ups, group workflows with their durable runs, Azure AI Search, Azure Cosmos DB, the default model.
 

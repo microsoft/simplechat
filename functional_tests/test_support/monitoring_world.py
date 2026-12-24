@@ -1,8 +1,8 @@
 # monitoring_world.py
 """An in-memory SimpleChat for the workspace monitoring tests.
 
-Version: 1.0.459
-Implemented in: 1.0.459
+Version: 1.0.472
+Implemented in: 1.0.472
 
 The services, routes, scheduler entry, workflow runtime, durable worker and runner are the
 production ones. Only storage, the search index and the model are stand-ins. Use ``build_world``

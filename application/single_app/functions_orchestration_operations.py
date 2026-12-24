@@ -27,6 +27,7 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
+from functions_call_outcomes import source_value, value_for_reader
 from functions_operation_journal_context import OPERATION_JOURNAL, current_step_calls
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
@@ -75,7 +76,7 @@ def integration_inputs(step, context):
 
     try:
         readers = resolve_step_inputs(step, context)
-        values = {name: read_complete_input(reader) for name, reader in readers.items()}
+        values = {name: value_for_reader(read_complete_input(reader)) for name, reader in readers.items()}
         if len(canonical_bytes(values)) > MAX_INTEGRATION_INPUT_BYTES:
             raise ResultContractError('result_requires_streaming')
         for reader in readers.values():
@@ -197,7 +198,8 @@ def operation_step_scope(step, context, user_id, named_inputs, person_gate=None)
         cosmos_orchestration_run_steps_container, root_id, step['step_id'], user_id, conversation_id,
         fingerprint=sha256(canonical_bytes({
             'capability_id': step['capability_id'], 'arguments': step['arguments'],
-            'named_inputs': named_inputs,
+            # What the inputs hold. The record of what was asked for them is not part of the operation.
+            'named_inputs': {name: source_value(value) for name, value in named_inputs.items()},
             **({'person_fields': person_gate.fingerprint_value()} if person_gate is not None else {}),
         })).hexdigest(),
         authorize=authorize,

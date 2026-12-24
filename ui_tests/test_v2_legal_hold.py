@@ -1,7 +1,7 @@
 # test_v2_legal_hold.py
 """
 Browser test for the legal hold screens.
-Version: 1.0.456
+Version: 1.0.467
 Implemented in: 1.0.422
 
 This test ensures that a group's Owner can place a hold and ask for its release in the Legal hold

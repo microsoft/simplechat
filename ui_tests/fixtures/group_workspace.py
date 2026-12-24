@@ -1163,7 +1163,7 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
             "name": name, "description": f"Shared knowledge for {name}.",
             "owner": {"display_name": f"{name} owner", "email": "owner@example.test"},
             "hero_color": "#0078d4", "logo_url": None,
-            "workspace_type": "standard", "legal_since": None,
+            "workspace_type": "standard", "legal_since": None, "keeps_case_record": False,
         },
         "agreement": {"applies": False, "needed": False},
         "role": role, "status": status, "archived_at": archived_at, "can_manage_workspace": automation,

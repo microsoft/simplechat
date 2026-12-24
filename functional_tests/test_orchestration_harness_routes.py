@@ -1,7 +1,7 @@
 # test_orchestration_harness_routes.py
 """
 Real authenticated routes and bootstrap for orchestration file admission.
-Version: 1.0.324
+Version: 1.0.413
 Runs with Content Screening active (withheld from 1.0) from: 1.0.164
 Implemented in: 0.261.127
 Paused run continued by the request that started it: 0.261.482
@@ -14,6 +14,7 @@ Only external settings/storage I/O is replaced. The production Flask routes,
 Blueprint guards, result services and shared format registry run unchanged.
 """
 
+from test_support.orchestration_attempt_modules import attempt_modules, attempt_source
 from test_support.screening_gate import activate_screening_for_module  # noqa: E402
 
 # Content Screening is withheld from 1.0; these tests describe it active.
@@ -68,7 +69,7 @@ def modules():
         bootstrap = importlib.import_module("functions_orchestration_bootstrap")
         imported = SimpleNamespace(
             execution_loop=environment.loop,
-            route=importlib.import_module("route_backend_orchestration"),
+            route=attempt_modules(),
             bootstrap=bootstrap,
             auth=importlib.import_module("functions_authentication"),
             config=importlib.import_module("config"),
@@ -722,15 +723,18 @@ def test_the_request_continues_its_own_paused_run_until_it_is_no_longer_paused(r
 
 def test_the_request_hook_continues_a_paused_run_before_following_a_failed_one():
     source = (APP / "route_backend_orchestration.py").read_text(encoding="utf-8")
-    hook = source[source.index("        @copy_current_request_context\n        def after():"):]
-    hook = hook[:hook.index("return _prepare_execution_stream(")]
-    assert hook.index("_continue_waiting_run(run_id, conversation_id or record[") < hook.index(
-        "_continue_failed_run(run_id, conversation_id or record["
+    # The hook of every request calls the one ending function (from 1.0.413).
+    assert "    @copy_current_request_context\n    def after():\n        follow_ended_attempt(" in source
+    hook = attempt_source()
+    hook = hook[hook.index("def follow_ended_attempt("):]
+    hook = hook[:hook.index("\ndef ")]
+    assert hook.index("_continue_waiting_run(run_id, conversation_id, user_id)") < hook.index(
+        "_continue_failed_run(run_id, conversation_id, user_id, driver)"
     )
     # The paused run is continued whether or not next attempts are; a failure there is logged
     # and does not stop a failed attempt from being followed.
     assert hook.index("except Exception as exc:") < hook.index("if reactive_loop_enabled(settings):")
-    assert "after=after," in source[source.index(hook[:60]):]
+    assert source.count("after=after,") >= 2
     scheduler_source = (APP / "functions_orchestration_scheduler.py").read_text(encoding="utf-8")
     # The run's own deferral is the last one: from 0.261.554 the scheduler's pass over a run's
     # files defers the same way, earlier in the file.

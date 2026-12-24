@@ -2,8 +2,8 @@
 # test_workspace_follow_ups.py
 """
 Functional test for a group's follow-ups.
-Version: 1.0.456
-Implemented in: 1.0.456
+Version: 1.0.467
+Implemented in: 1.0.467
 
 This test ensures that follow-ups are reachable only while the setting is on and only by members,
 that each role can do what it should and nothing more, that every change is saved together with a
@@ -17,7 +17,9 @@ It runs the real service, routes, group and legal hold modules with in-memory st
 
 import copy
 import importlib
+import itertools
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -150,6 +152,10 @@ def world(monkeypatch):
     monkeypatch.setattr(agreement, "has_accepted", lambda group_id, user_id, _agreement: user_id in state.accepted)
     monkeypatch.setattr(activity_logging, "cosmos_activity_logs_container",
                         SimpleNamespace(create_item=record_activity))
+    # Two changes in one tick of the clock would have no order.
+    ticks = itertools.count()
+    monkeypatch.setattr(follow_ups, "_now", lambda: (
+        datetime.now(timezone.utc) + timedelta(microseconds=next(ticks))).isoformat())
     monkeypatch.setattr(follow_ups, "log_event", lambda *args, **kwargs: state.logs.append((args, kwargs)))
     monkeypatch.setattr(legal_hold, "get_settings", lambda: state.settings)
     monkeypatch.setattr(legal_hold, "list_held_group_ids", lambda: state.held)

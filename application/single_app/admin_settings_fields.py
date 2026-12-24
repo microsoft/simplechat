@@ -7837,7 +7837,8 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Keep case conversations with the legal workspace",
             "help": (
                 "A legal workspace keeps its own copy of the conversations that use its documents. "
-                "Nobody can read or delete more than before."
+                "Members can then remove a conversation without files from their own list, and the "
+                "copy stays. Nobody can read more than before."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_workspaces", "equals": True},
