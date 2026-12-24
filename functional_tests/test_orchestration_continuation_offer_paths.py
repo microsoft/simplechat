@@ -2,7 +2,7 @@
 # test_orchestration_continuation_offer_paths.py
 """
 Functional test for the record of each offer of a next attempt.
-Version: 1.0.413
+Version: 1.0.419
 Implemented in: 1.0.19
 
 This test ensures that each record of what the server decided about a failed attempt says
@@ -24,7 +24,7 @@ from unittest.mock import Mock
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_automatic_continuation import (  # noqa: E402
-    REACTIVE, _progress, _read, _record, _recovery,
+    REACTIVE, _progress, _record, _recovery,
 )
 from test_orchestration_dependency_runtime import runtime  # noqa: E402,F401 (fixture)
 from test_support.orchestration_attempt_modules import attempt_source

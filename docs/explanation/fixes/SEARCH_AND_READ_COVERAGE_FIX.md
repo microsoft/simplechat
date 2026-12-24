@@ -1,7 +1,7 @@
 # What Was Searched Is Recorded, and "Nothing Found" Needs a Search
 
-Version: 1.0.414
-Fixed in: 1.0.414
+Version: 1.0.419
+Fixed in: 1.0.414; a failed agent call in a reply saved before it, 1.0.419
 
 ## Issue
 
@@ -118,8 +118,13 @@ call states:
 - A delegated agent's failed call to a built-in plugin is therefore not corrected when the agent that
   delegated makes the same call itself. The failure is still reported.
 - A tool citation saved before this version has no key. One of a delegation holds the id of the action
-  it was made through, and its key is made from that when it is read (`cited_action_key`). A run that
-  resumes after the upgrade still tells two delegations apart.
+  it was made through, and its key is made from that when it is read (`cited_action_key`).
+- A saved chat reply keeps a shorter citation, without the delegation. A workflow task done by a chat
+  run is read again from that reply when its workflow continues after the upgrade, and nothing there
+  says which agent was called. From 1.0.419 such a delegation matches no other call, so one that
+  failed stays failed, also when the same agent then returned. That is the verdict it had before the
+  upgrade. In 1.0.414 to 1.0.418 a call to any agent that returned corrected it, and a task that had
+  failed could end as succeeded.
 - An action step runs one action. It compares the name of that action's plugin on its own kernel.
 - A call to another agent no longer corrects a failed delegation, and the same operation of a second
   API no longer corrects a write the first refused. Before, an agent step took both as corrected.
@@ -287,7 +292,8 @@ correct calls of the real MCP plugin, in an action step and through the kernel a
 
 `test_call_identity_by_action.py` makes the same calls through two actions of one type: two agents
 called by one agent, one operation on two APIs, and a refused tool name corrected on another MCP
-action. Each is read by the agent step, and by a workflow's task in the real runner. The action
+action. Each is read by the agent step, and by a workflow's task in the real runner. Two more tests
+give that task the records as they were saved before the key, whole and as a chat reply keeps them. The action
 step's record, which holds the calls of one action, is tested on the same rule.
 
 ## Limits
