@@ -47,7 +47,7 @@ from functions_public_workspaces import (
     find_public_workspace_by_id,
     get_user_role_in_public_workspace,
 )
-from functions_legal_hold import assert_document_deletable
+from functions_legal_hold import assert_document_deletable, assert_group_editable
 from functions_saved_analysis import authorize_analysis_artifact
 from functions_simplechat_operations import (
     _write_temp_generated_file,
@@ -104,7 +104,10 @@ def _authorize_destination(user_id, destination, *, operation="upload"):
     target_id = _text(destination.get(field), "Publication workspace id")
     normalized[field] = target_id
     if scope == "group":
-        assert_group_role(user_id, target_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User"))
+        assert_group_role(
+            user_id, target_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
+            agreement="upload" if operation == "upload" else None,
+        )
         workspace = find_group_by_id(target_id)
         if not workspace:
             raise PublicLookupError("Publication workspace is unavailable.")
@@ -951,6 +954,7 @@ def decide_artifact_publication(
     if choice != "approved":
         # Rejecting or canceling deletes the pending file, after the decision is recorded.
         assert_document_deletable(document)
+    assert_group_editable(document.get("group_id"))
     try:
         return _decide_artifact_publication(
             user_id, document, choice, operation_guard=operation_guard,
@@ -1020,7 +1024,11 @@ def _decide_artifact_publication_with_content(
         if operation_guard is not None:
             operation_guard()
         if scope == "group":
-            assert_group_role(user_id, destination["group_id"], allowed_roles=roles)
+            # Refusing or cancelling adds nothing to the group, so only an approval needs the agreement.
+            assert_group_role(
+                user_id, destination["group_id"], allowed_roles=roles,
+                agreement="upload" if choice == "approved" else None,
+            )
         else:
             workspace = find_public_workspace_by_id(destination["public_workspace_id"])
             if not workspace or get_user_role_in_public_workspace(workspace, user_id) not in roles:

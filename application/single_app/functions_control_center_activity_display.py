@@ -12,6 +12,8 @@ Microsoft Graph, and are returned only to Control Center administrators.
 import time
 from collections import OrderedDict
 
+from functions_case_details_policy import CASE_FIELD_LABELS
+
 
 ACTIVITY_LOOKUP_LIMIT = 10
 ACTIVITY_SEARCH_PEOPLE_MAX = 25
@@ -54,13 +56,22 @@ ACTIVITY_TYPES = {
     "conversation_access_ended": ("Conversation access ended", "chat"),
     "legal_hold_placed": ("Legal hold placed", "groups"),
     "legal_hold_released": ("Legal hold released", "groups"),
+    "follow_up_created": ("Follow-up added", "groups"),
+    "follow_up_edited": ("Follow-up edited", "groups"),
+    "follow_up_closed": ("Follow-up closed", "groups"),
+    "follow_up_reopened": ("Follow-up reopened", "groups"),
     "held_item_deleted": ("Item on legal hold deleted", "groups"),
     "legal_workspace_created": ("Legal workspace created", "groups"),
-    "workspace_archive_requested": ("Archive package requested", "groups"),
+    "case_details_changed": ("Case details changed", "groups"),
+    "workspace_agreement_changed": ("Workspace agreement changed", "groups"),
+    "workspace_archive_requested": ("Archive requested", "groups"),
+    "workspace_archive_approved": ("Archive approved and started", "groups"),
     "workspace_archive_sealed": ("Archive package sealed", "groups"),
+    "workspace_archive_gaps_accepted": ("Archive gaps accepted", "groups"),
+    "workspace_archive_archived": ("Group archived", "groups"),
     "workspace_archive_failed": ("Archive package not finished", "groups"),
     "workspace_archive_retried": ("Archive package retried", "groups"),
-    "workspace_archive_canceled": ("Archive package canceled", "groups"),
+    "workspace_archive_canceled": ("Archive stopped", "groups"),
     "document_creation": ("Document created", "documents"),
     "document_deletion": ("Document deleted", "documents"),
     "document_metadata_update": ("Document metadata updated", "documents"),
@@ -524,6 +535,52 @@ def _describe_legal_hold(record, facts):
     return "", case_number
 
 
+def _describe_follow_up(record, facts):
+    follow_up = record.get("follow_up") if isinstance(record.get("follow_up"), dict) else {}
+    title = _text(follow_up.get("title"))
+    facts.add("Done by", _value(record, "actor", "email"))
+    facts.add("Follow-up", title)
+    facts.add("Changed", ", ".join(humanize(name) for name in follow_up.get("changed") or []))
+    facts.add("Reason", humanize(follow_up.get("reason")))
+    facts.add("Follow-up ID", follow_up.get("follow_up_id"))
+    return "", title
+
+
+def _case_value(value):
+    if isinstance(value, list):
+        return ", ".join(_text(item) for item in value) or "nothing"
+    if isinstance(value, dict):
+        return ", ".join(f"{_text(key)}: {_text(item)}" for key, item in sorted(value.items())) or "nothing"
+    return _text(value) or "nothing"
+
+
+def _describe_case_details(record, facts):
+    """The fields that changed, each with its value before and after."""
+    changes = record.get("case_changes") if isinstance(record.get("case_changes"), dict) else {}
+    labels = []
+    for field in sorted(changes):
+        change = changes[field] if isinstance(changes[field], dict) else {}
+        label = CASE_FIELD_LABELS.get(field, "Extra fields" if field == "custom" else humanize(field))
+        labels.append(label)
+        facts.add(label, f"{_case_value(change.get('from'))} \u2192 {_case_value(change.get('to'))}")
+    return "Changed the case details", ", ".join(labels)
+
+
+def _describe_agreement(record, facts):
+    change = record.get("agreement_change") if isinstance(record.get("agreement_change"), dict) else {}
+    before, after = (change.get(side) if isinstance(change.get(side), dict) else {} for side in ("from", "to"))
+    facts.add("Version", after.get("version"))
+    if before.get("enabled") != after.get("enabled"):
+        facts.add("Turned", "On" if after.get("enabled") else "Off")
+    if before.get("ask_on") != after.get("ask_on"):
+        facts.add("Asked before", _case_value(after.get("ask_on")))
+    if before.get("text") != after.get("text"):
+        facts.add("Text before", _case_value(before.get("text")))
+        facts.add("Text", _case_value(after.get("text")))
+        return "Changed the workspace agreement's text", "Everyone accepts again"
+    return "Changed the workspace agreement", ""
+
+
 def _describe_workspace_archive(record, facts):
     archive = record.get("workspace_archive") if isinstance(record.get("workspace_archive"), dict) else {}
     case_number = _text(archive.get("case_number"))
@@ -627,6 +684,12 @@ def describe_activity(record):
         summary, detail = _describe_conversation_access(record, facts)
     elif activity_type in ("legal_hold_placed", "legal_hold_released", "held_item_deleted"):
         summary, detail = _describe_legal_hold(record, facts)
+    elif activity_type.startswith("follow_up_"):
+        summary, detail = _describe_follow_up(record, facts)
+    elif activity_type == "case_details_changed":
+        summary, detail = _describe_case_details(record, facts)
+    elif activity_type == "workspace_agreement_changed":
+        summary, detail = _describe_agreement(record, facts)
     elif activity_type.startswith("workspace_archive_"):
         summary, detail = _describe_workspace_archive(record, facts)
     elif activity_type == "governance":

@@ -90,12 +90,54 @@ your organization uses legal workspaces and lets you create them. Choose
 **Legal** for an investigation or a case.
 
 - The workspace is on legal hold from the start, and the hold can't be released.
-- For now, nobody can delete the workspace, its documents, prompts or agent
-  memory, or the conversations that use its documents. Check what you upload.
+- Deleting a document, prompt or agent memory needs a second person. The workspace
+  itself, and the conversations that use its documents, can't be deleted for now,
+  with the exception in the next point. Check what you upload.
+- Your organization can have the workspace keep its own copy of the
+  conversations that use it. Chat then shows a **Case record** line above the
+  message box. You can delete such a conversation from your own list if it has
+  no files or saved results, and the workspace keeps its copy.
 - The type can't be changed after the workspace is created.
-- Its page shows a **Legal workspace** badge and a notice to every member. The
-  directory shows the badge only to members.
+- A bar on every section tells members that the workspace is on hold. **What this
+  means** opens the full rules, and for the Owner and Admins a link to **Legal hold**. The directory shows a badge only to members.
 - Who can read a conversation is the same as in any other group.
+
+#### Keep the case details
+
+From version **1.0.439**, a legal workspace has a **Case** page under **Manage**. Every member can read it, and
+the Owner and Admins can edit it. It holds the case number and title, type, lead
+investigator, status, opened and closed dates, records schedule, disposition date,
+classification, reference numbers, related cases and any fields your administrators added.
+
+The page starts with a summary and the case's dates. Choose **Edit** on a card to change
+that card. A case with nothing in it yet opens every card so you can fill it in at once.
+
+- **Status** is open, cold or closed. Closing a case fills in today's date if you leave
+  **Closed** empty.
+- **Related cases** offers the legal workspaces you belong to. Other members see a related
+  case only if they belong to it too.
+- **Disposition date** reminds the Owner and Admins when it arrives. It doesn't delete anything.
+
+#### Accept a workspace agreement
+
+Some groups have an agreement that every member accepts first. A legal workspace always has
+one. Open the group, read the text, tick **I have read this agreement** and choose **Accept**. Until then its documents, prompts,
+follow-ups, conversations and workflows stay closed to you, and a chat that names the group tells you to
+open it. **Members**, **Settings** and, for the Owner and Admins, **Legal hold** stay available. A group can also ask only before you
+add documents or chat. Then its overview has **Read and accept the agreement**. If the Owner changes the text, everyone
+accepts again.
+
+A workflow or File Sync source runs as a person. If that person hasn't accepted, it doesn't
+run, and they get a notification with a link to the group.
+
+As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
+Markdown. In a group that isn't legal, also choose whether to ask before opening the group,
+uploading or chatting. **Check the changes** shows what changes and who has to accept before
+you save. A new text asks everyone again, you included, and members' scheduled workflows and
+File Sync stop until each person accepts.
+
+In a legal workspace, a note tells you when the standard text has changed. Your own text stays
+as it is unless you choose **Use it**.
 
 ### Browse group documents
 
@@ -168,6 +210,27 @@ explorer (version **0.261.131**). A generated file that a member asked to
 publish into the group waits for an owner-side decision, and reviewers approve,
 reject or cancel it without leaving the workspace. Group-specific saved views
 and content previews remain deferred.
+
+### Keep track of what is missing
+
+When your administrator has turned on **Follow-ups**, choose it to see what the
+team is still waiting on or looking for, such as a signed copy or a missing
+receipt.
+
+- **Add a follow-up** with a title. The detail, a due date and tags are
+  optional. Every member can add one.
+- **Add a note** when you learn something. Every member can write notes.
+- **Edit** and **Close** are for the Owner, Admins and the person it is
+  assigned to. You can also edit one you added while it is open. Owners and
+  Admins choose who it is assigned to.
+- Closing asks for a reason. A closed follow-up keeps its history and can be
+  reopened. Nobody can delete one, so close a mistake as **Added by mistake**.
+
+When a group is archived, follow-ups can still be read but not added or changed.
+
+**Mine** lists the open ones assigned to you. The history shows every change
+with who made it, when, and the earlier values. If someone else changes a
+follow-up while you edit it, your text stays in the form and you can save again.
 
 ### Prompts, actions, and agents
 

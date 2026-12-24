@@ -2460,6 +2460,9 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_legal_hold': False,
         'enable_workspace_archive': False,
 
+        # Follow-ups: a list each group keeps of what it is still waiting on or looking for.
+        'enable_workspace_follow_ups': False,
+
         # Reading a conversation that used a group's documents, after a second person approved it.
         # Needs the group conversation list above, which is where conversations are found.
         'enable_workspace_conversation_access_requests': False,
@@ -2475,6 +2478,12 @@ def get_settings(use_cosmos=False, include_source=False):
         # Legal workspaces: groups for a case, on legal hold from creation. Needs legal hold.
         'enable_legal_workspaces': False,
         'require_member_of_create_legal_workspace': False,
+        'enable_group_workspace_agreements': False,
+        'case_types': [],
+        'case_custom_fields': [],
+        # A legal workspace keeps its own copy of the conversations that use it. Only a copy: who can
+        # read a conversation doesn't change.
+        'enable_legal_case_records': False,
 
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.

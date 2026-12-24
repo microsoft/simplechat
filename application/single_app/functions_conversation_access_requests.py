@@ -22,6 +22,7 @@ from functions_conversation_access import (
     READABLE_KINDS,
     ConversationAccessError,
     ConversationAccessNotFoundError,
+    assert_reader_may_read,
     assert_reader_runs_workspace,
     checked_access_terms,
     checked_coverage,
@@ -123,7 +124,7 @@ def _people_to_tell(conversations, people, requester_id):
 def request_access(group_id, *, user_id, email, name, coverage, justification, days, case_number=''):
     """Ask for access to some of a group's conversations. Returns the pending request."""
     settings = get_settings()
-    group = assert_reader_runs_workspace(user_id, CONTENT_ACCESS_SCOPE_TYPE, group_id, settings)
+    group = assert_reader_may_read(user_id, CONTENT_ACCESS_SCOPE_TYPE, group_id, settings)
     justification, case_number, days = checked_access_terms(settings, justification, case_number, days)
     coverage = coverage if isinstance(coverage, dict) else {}
     if coverage.get('mode') != COVERAGE_CONVERSATIONS:

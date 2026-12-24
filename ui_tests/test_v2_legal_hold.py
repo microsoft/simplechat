@@ -1,7 +1,7 @@
 # test_v2_legal_hold.py
 """
 Browser test for the legal hold screens.
-Version: 1.0.422
+Version: 1.0.467
 Implemented in: 1.0.422
 
 This test ensures that a group's Owner can place a hold and ask for its release in the Legal hold
@@ -157,6 +157,15 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+def test_what_a_hold_keeps_names_follow_ups_only_while_groups_have_them(page, enabled):
+    ui = with_hold(GroupSettingsFixture, {**FEATURES, "enable_workspace_follow_ups": enabled})(page, HoldServer())
+    ui.open("/groups/group-a/legal-hold")
+    kept = panel(page).get_by_role("list").filter(has_text="Agent memory")
+    expect(kept.get_by_role("listitem")).to_have_count(5 if enabled else 4)
+    expect(kept.get_by_text("Follow-ups", exact=True)).to_have_count(1 if enabled else 0)
+
+
 def test_a_hold_someone_else_placed_first_is_read_again(page):
     server = HoldServer()
     ui = with_hold(GroupSettingsFixture)(page, server)
@@ -195,6 +204,34 @@ def test_a_legal_workspace_says_its_hold_cannot_be_released(page):
     ui.open("/groups/group-a/legal-hold")
     expect(panel(page).get_by_text("its hold can't be released")).to_be_visible()
     expect(panel(page).get_by_role("button", name="Ask to release the hold")).to_have_count(0)
+
+
+@pytest.mark.parametrize("role, linked", [("Owner", True), ("DocumentManager", False)])
+def test_the_legal_workspace_rules_link_to_the_section_for_people_who_have_it(page, role, linked):
+    ui = with_hold(GroupSettingsFixture)(page, HoldServer(hold=HOLD))
+    ui.configure(role=role)["workspace"]["workspace_type"] = "legal"
+    ui.open("/groups/group-a")
+    meaning = page.get_by_role("group", name="What a legal workspace means")
+    page.get_by_role("button", name="What this means").click()
+    link = meaning.get_by_role("link", name="Open Legal hold")
+    expect(meaning).to_contain_text("The hold can\u2019t be released.")
+    expect(link).to_have_count(1 if linked else 0)
+    if linked:
+        link.click()
+        expect(panel(page)).to_be_visible()
+        expect(meaning).to_have_count(0)
+        # Already there, so the rules don't offer it again.
+        page.get_by_role("button", name="What this means").click()
+        expect(meaning).to_be_visible()
+        expect(link).to_have_count(0)
+
+
+def test_the_section_opens_before_the_workspace_agreement_is_accepted(page):
+    # The hold routes don't ask for the agreement, so the page must not either.
+    ui = with_hold(GroupSettingsFixture)(page, HoldServer(hold=HOLD))
+    ui.configure(role="Owner")["agreement"] = {"applies": True, "needed": True}
+    ui.open("/groups/group-a/legal-hold")
+    expect(panel(page).get_by_text("On hold", exact=True)).to_be_visible()
 
 
 def test_the_history_shows_what_happened_to_each_request(page):

@@ -365,7 +365,7 @@ def _resolve_group_workspace_upload_target(
             raise PublicPermissionError('Selected group is not available for this upload')
         if not selected_target.get('can_upload'):
             raise PublicPermissionError(selected_target.get('reason') or 'You cannot upload documents to this group')
-        assert_group_role(user_id, normalized_selected_group_id, allowed_roles=GROUP_CHAT_UPLOAD_ROLES)
+        assert_group_role(user_id, normalized_selected_group_id, allowed_roles=GROUP_CHAT_UPLOAD_ROLES, agreement="upload")
         group_doc = find_group_by_id(normalized_selected_group_id)
         status_allowed, status_reason = check_group_status_allows_operation(group_doc, 'upload')
         if not status_allowed:
@@ -374,7 +374,7 @@ def _resolve_group_workspace_upload_target(
 
     if len(eligible_targets) == 1:
         selected_target = eligible_targets[0]
-        assert_group_role(user_id, selected_target.get('id'), allowed_roles=GROUP_CHAT_UPLOAD_ROLES)
+        assert_group_role(user_id, selected_target.get('id'), allowed_roles=GROUP_CHAT_UPLOAD_ROLES, agreement="upload")
         group_doc = find_group_by_id(selected_target.get('id'))
         status_allowed, status_reason = check_group_status_allows_operation(group_doc, 'upload')
         if not status_allowed:

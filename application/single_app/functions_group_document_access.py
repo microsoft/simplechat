@@ -26,6 +26,7 @@ from functions_group_document_policy import (
     group_document_management_operations,
 )
 from functions_settings import get_settings, is_group_workspace_file_download_enabled
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 
 
 GROUP_DOCUMENT_READER_ROLES = ("Owner", "Admin", "DocumentManager", "User")
@@ -55,9 +56,11 @@ def require_group_document_read_context(user_id, group_id):
     if not user_id:
         raise GroupDocumentReadError("User not authenticated.", 401)
     try:
-        assert_group_role(user_id, group_id, allowed_roles=GROUP_DOCUMENT_READER_ROLES)
+        assert_group_role(user_id, group_id, allowed_roles=GROUP_DOCUMENT_READER_ROLES, agreement="open")
     except LookupError as error:
         raise GroupDocumentReadError("The selected group was not found.", 404) from error
+    except WorkspaceAgreementError as error:
+        raise GroupDocumentReadError(error.public_message, error.status_code) from error
     except PermissionError as error:
         raise GroupDocumentReadError("You do not have access to the selected group.", 403) from error
     group = find_group_by_id(group_id)

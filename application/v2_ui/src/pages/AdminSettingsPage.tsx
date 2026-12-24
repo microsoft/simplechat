@@ -42,6 +42,7 @@ import { BrandingImageField } from '../components/admin/BrandingImageField';
 import { ChatDefaultModel } from '../components/admin/ChatDefaultModel';
 import { CapabilityModelPicker } from '../components/admin/CapabilityModelPicker';
 import { ChatModeNotice } from '../components/admin/ChatModeNotice';
+import { CaseCustomFieldsEditor } from '../components/admin/CaseCustomFieldsEditor';
 import { ClassificationCategoriesEditor } from '../components/admin/ClassificationCategoriesEditor';
 import { ColorSchemeEditor } from '../components/admin/ColorSchemeEditor';
 import { GlassOpacityPreview } from '../components/admin/GlassOpacityPreview';
@@ -2085,6 +2086,11 @@ export function AdminSettingsPage({ focusSection }: { focusSection?: string } = 
                             disabled={saving}
                             onChange={(next) => field.key && setValue(field.key, next)}
                         />
+                    );
+                case 'case-custom-fields':
+                    return (
+                        <CaseCustomFieldsEditor key={key} field={field} value={value} error={error} disabled={saving}
+                            onChange={(next) => field.key && setValue(field.key, next)} />
                     );
                 case 'control-center-refresh-schedule':
                     return (

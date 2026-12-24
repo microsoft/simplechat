@@ -349,6 +349,7 @@ def test_group_memory_requires_current_membership_before_resolution(
 
     membership.assert_called_with(
         "owner", "selected-group", allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
+        agreement="chat",
     )
     if revoked:
         assert any(event.get("error") for event in events), events

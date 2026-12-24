@@ -11,6 +11,7 @@ fresh binding for each rendering attempt rather than sharing one across workers.
 from collections.abc import Iterator
 from typing import Any
 
+from functions_call_outcomes import source_value
 from functions_export_cleanup import ClosingExportResource
 from functions_generated_export_contracts import (
     GeneratedFileExportError,
@@ -251,7 +252,8 @@ class _ValueExportSource(OrchestrationExportSource):
         value = self._reader.read_value(max_bytes=self._max_value_bytes)
         self.recheck()
         self._verified = True
-        return value
+        # A file holds what a step returned, not the server's record of what it asked.
+        return source_value(value)
 
 
 def build_orchestration_export_source(

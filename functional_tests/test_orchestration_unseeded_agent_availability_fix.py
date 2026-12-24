@@ -3,7 +3,7 @@
 """
 Functional test for V2 orchestration unseeded agent availability, workflow catalog
 ranking, and group chat upload attachment status sync.
-Version: 0.261.511
+Version: 1.0.413
 Implemented in: 0.261.378
 
 This test ensures that:
@@ -108,7 +108,7 @@ def test_update_user_settings_defaults_missing_enable_agents_to_true():
 
 def test_request_and_execution_identity_enable_agents_for_v2_orchestration():
     route_fns = _definitions(
-        "route_backend_orchestration.py", names={"_request_identity", "_text"},
+        "functions_orchestration_attempt_inputs.py", names={"_request_identity", "_text"},
     )
     route_fns.update({
         "get_current_user_info": lambda: {"email": "owner@example.com"},

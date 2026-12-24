@@ -42,6 +42,7 @@ from functions_prompts import (
     update_prompt_doc,
 )
 from functions_settings import get_settings
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 
 
 GROUP_PROMPT_TYPE = "group_prompt"
@@ -91,9 +92,11 @@ def require_group_prompt_read_context(user_id, group_id):
     if not user_id:
         raise GroupPromptError("User not authenticated.", 401)
     try:
-        assert_group_role(user_id, group_id, allowed_roles=GROUP_PROMPT_READER_ROLES)
+        assert_group_role(user_id, group_id, allowed_roles=GROUP_PROMPT_READER_ROLES, agreement="open")
     except LookupError as error:
         raise GroupPromptError("The selected group was not found.", 404) from error
+    except WorkspaceAgreementError as error:
+        raise GroupPromptError(error.public_message, error.status_code) from error
     except PermissionError as error:
         raise GroupPromptError("You do not have access to the selected group.", 403) from error
     group = find_group_by_id(group_id)

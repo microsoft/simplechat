@@ -1073,7 +1073,7 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
                   enable_extract_meta_data=False, allow_group_agents=True, allow_group_plugins=True,
                   allow_group_workspace_file_downloads=True, enable_retention_policy_group=False,
                   require_member_of_create_group=False, holds_create_groups_role=True,
-                  disable_file_downloads=False):
+                  disable_file_downloads=False, archived_at=None):
     """The selected-group context the server builds, as a fresh copy on every call.
 
     `enable_extract_meta_data` turns metadata extraction on, as the document fixtures' deployment does.
@@ -1163,9 +1163,10 @@ def group_context(identifier, name, *, role="Owner", status="active", viewer=OWN
             "name": name, "description": f"Shared knowledge for {name}.",
             "owner": {"display_name": f"{name} owner", "email": "owner@example.test"},
             "hero_color": "#0078d4", "logo_url": None,
-            "workspace_type": "standard", "legal_since": None,
+            "workspace_type": "standard", "legal_since": None, "keeps_case_record": False,
         },
-        "role": role, "status": status, "can_manage_workspace": automation,
+        "agreement": {"applies": False, "needed": False},
+        "role": role, "status": status, "archived_at": archived_at, "can_manage_workspace": automation,
         "sections": sections,
         "native_delegation": section(
             "automation", allow_group_agents, automation and allow_group_plugins,
@@ -1562,6 +1563,14 @@ class GroupWorkspaceFixture(WorkspaceAuthoringFixture):
             # M7C: the group Activity and Statistics views and the Settings danger zone read the
             # insight routes. It precedes /settings only for clarity; the paths do not overlap.
             self._group_insights(route, entry)
+            return
+        if path.startswith("/api/groups/") and path.endswith("/agreement") and method == "GET":
+            # No group here has an agreement, and the deployment doesn't offer them, so the Owner's
+            # Settings page shows no editor. test_v2_workspace_agreement.py arranges the others.
+            self._json(route, {
+                "group_id": path.split("/")[3], "group_name": "", "agreement": None, "required": False,
+                "can_edit": False, "edit_refusal": "workspace_agreements_disabled",
+            })
             return
         if path.startswith("/api/groups/") and "/settings" in path:
             # M7C: the native group Settings view reads and writes profile, logo, downloads and

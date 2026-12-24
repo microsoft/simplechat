@@ -103,6 +103,7 @@ from functions_group import (
     get_user_groups,
     get_user_role_in_group,
     require_active_group,
+    require_group_agreement,
 )
 from functions_notifications import create_notification, delete_notifications_by_metadata
 from functions_orchestration_execution_policy import (
@@ -128,6 +129,7 @@ from functions_settings import get_settings, is_user_workflows_enabled_for_user
 from functions_saved_analysis import analysis_artifact_metadata, authorize_analysis_artifact
 from functions_temp_files import scratch_file_dir
 from utils_cache import invalidate_group_search_cache, invalidate_personal_search_cache
+from functions_workspace_archive_state import ARCHIVE_UNFINISHED_MESSAGE, archive_unfinished
 from public_errors import PublicLookupError, PublicPermissionError, PublicValueError
 
 
@@ -388,6 +390,7 @@ def _authorize_fork_conversation_context(
                     user_id,
                     context_id,
                     allowed_roles=("Owner", "Admin", "DocumentManager", "User"),
+                    agreement='chat',
                 )
             except (LookupError, PermissionError) as access_error:
                 raise ConversationForkConflictError(
@@ -1003,6 +1006,7 @@ def create_personal_conversation_for_current_user(
         allowed, reason = check_group_status_allows_operation(group_doc, "chat")
         if not allowed:
             raise PublicPermissionError(reason)
+        require_group_agreement(current_user["userId"], group_doc["id"], "chat")
     conversation_item = {
         "id": conversation_id,
         "user_id": current_user["userId"],
@@ -1830,6 +1834,8 @@ def make_group_inactive_for_current_user(
         old_status = str(fresh_group_doc.get("status") or "active").strip() or "active"
         if old_status == "inactive":
             raise _GroupAlreadyInactive(fresh_group_doc)
+        if archive_unfinished(fresh_group_doc):
+            raise PublicPermissionError(ARCHIVE_UNFINISHED_MESSAGE)
         changed_at = datetime.utcnow().isoformat()
         fresh_group_doc["status"] = "inactive"
         fresh_group_doc["modifiedDate"] = changed_at
@@ -1915,6 +1921,7 @@ def create_group_collaboration_conversation_for_current_user(
     allowed, reason = check_group_status_allows_operation(group_doc, "chat")
     if not allowed:
         raise PublicPermissionError(reason)
+    require_group_agreement(current_user_info["userId"], group_doc["id"], "chat")
 
     conversation_doc, _ = create_group_collaboration_conversation_record(
         title=str(title or "").strip(),
@@ -3752,6 +3759,7 @@ def _resolve_group_upload_target_for_current_user(
     allowed, reason = check_group_status_allows_operation(group_doc, "upload")
     if not allowed:
         raise PublicPermissionError(reason)
+    require_group_agreement(current_user_id, normalized_group_id, "upload")
 
     try:
         assert_group_role(

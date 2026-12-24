@@ -451,12 +451,14 @@ from functions_web_search_coverage import (
     earlier_cited_web_sources,
 )
 from functions_group import (
+    agreed_request_groups,
     assert_group_role,
     find_group_by_id,
     get_group_model_endpoints,
     get_optional_active_group,
     get_user_role_in_group,
 )
+from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_chat import *
 from functions_content import generate_embedding, generate_embeddings_batch
 from functions_documents import (
@@ -469,7 +471,8 @@ from functions_assistant_table_exports import (
     has_generated_tabular_csv_output,
 )
 from functions_web_search_results import (
-    note_web_search_unavailable,
+    note_web_searches,
+    review_request_records,
 )
 from functions_generated_file_exports import (
     build_generated_file_artifact_metadata,
@@ -4168,8 +4171,13 @@ def _get_authorized_chat_scope_context(
     active_group_ids=None,
     active_public_workspace_id=None,
     active_public_workspace_ids=None,
+    request_data=None,
 ):
-    """Filter request-provided chat scopes down to the caller's current access."""
+    """Filter request-provided chat scopes down to the caller's current access.
+
+    ``request_data`` is the request, which says whether the person picked a group. See
+    ``agreed_request_groups`` for what happens to a group whose agreement they haven't accepted.
+    """
     aggregate_ids = aggregate_public_workspace_ids(user_id)
     if aggregate_ids is not None:
         return {
@@ -4184,6 +4192,7 @@ def _get_authorized_chat_scope_context(
         group_doc = find_group_by_id(group_id)
         if group_doc and get_user_role_in_group(group_doc, user_id):
             allowed_group_ids.append(group_id)
+    allowed_group_ids = agreed_request_groups(request_data or {}, allowed_group_ids, user_id)
 
     requested_public_workspace_ids = _normalize_requested_scope_ids(
         active_public_workspace_ids,
@@ -7980,11 +7989,15 @@ def register_route_backend_chats(bp):
         requested_action_public_workspace_ids = _normalize_requested_scope_ids(
             normalized_action.get('active_public_workspace_id')
         )
-        action_scope_context = _get_authorized_chat_scope_context(
-            user_id,
-            active_group_ids=requested_action_group_ids,
-            active_public_workspace_ids=requested_action_public_workspace_ids,
-        )
+        try:
+            action_scope_context = _get_authorized_chat_scope_context(
+                user_id,
+                active_group_ids=requested_action_group_ids,
+                active_public_workspace_ids=requested_action_public_workspace_ids,
+                request_data={'selected_group_ids': requested_action_group_ids},
+            )
+        except WorkspaceAgreementError as error:
+            return error.payload(), error.status_code
         unauthorized_group_ids = [
             group_id
             for group_id in requested_action_group_ids
@@ -9535,13 +9548,17 @@ def register_route_backend_chats(bp):
             active_group_ids = data.get('active_group_ids', [])
             active_public_workspace_id = data.get('active_public_workspace_id')  # Extract active public workspace ID
             active_public_workspace_ids = data.get('active_public_workspace_ids', [])
-            scope_context = _get_authorized_chat_scope_context(
-                user_id,
-                active_group_id=active_group_id,
-                active_group_ids=active_group_ids,
-                active_public_workspace_id=active_public_workspace_id,
-                active_public_workspace_ids=active_public_workspace_ids,
-            )
+            try:
+                scope_context = _get_authorized_chat_scope_context(
+                    user_id,
+                    active_group_id=active_group_id,
+                    active_group_ids=active_group_ids,
+                    active_public_workspace_id=active_public_workspace_id,
+                    active_public_workspace_ids=active_public_workspace_ids,
+                    request_data=data,
+                )
+            except WorkspaceAgreementError as error:
+                return jsonify(error.payload()), error.status_code
             active_group_ids = scope_context['active_group_ids']
             active_group_id = scope_context['active_group_id']
             active_public_workspace_ids = scope_context['active_public_workspace_ids']
@@ -13688,7 +13705,10 @@ def register_route_backend_chats(bp):
             )
             # A web search that gave up is stated by its typed cause, written by the server
             # (from 1.0.162): the person is told why whatever the reply model wrote.
-            ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
+            ai_message = note_web_searches(
+                ai_message, deep_research_web_search_runs,
+                review_request_records(source_review_result, research=deep_research_enabled),
+            )
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -14046,13 +14066,17 @@ def register_route_backend_chats(bp):
                 debug_print(f"[STREAMING] Error authorizing conversation {requested_conversation_id}: {exc}")
                 return jsonify({'error': 'Failed to authorize conversation'}), 500
 
-        initial_scope_context = _get_authorized_chat_scope_context(
-            user_id,
-            active_group_id=data.get('active_group_id'),
-            active_group_ids=data.get('active_group_ids', []),
-            active_public_workspace_id=data.get('active_public_workspace_id'),
-            active_public_workspace_ids=data.get('active_public_workspace_ids', []),
-        )
+        try:
+            initial_scope_context = _get_authorized_chat_scope_context(
+                user_id,
+                active_group_id=data.get('active_group_id'),
+                active_group_ids=data.get('active_group_ids', []),
+                active_public_workspace_id=data.get('active_public_workspace_id'),
+                active_public_workspace_ids=data.get('active_public_workspace_ids', []),
+                request_data=data,
+            )
+        except WorkspaceAgreementError as error:
+            return jsonify(error.payload()), error.status_code
         try:
             input_check = check_chat_content(
                 data.get("message") or "", "chat_input", user_id=user_id, settings=settings,
@@ -18518,8 +18542,9 @@ def register_route_backend_chats(bp):
                     )
                     # A web search that gave up is stated by its typed cause, written by the
                     # server (from 1.0.162): the person is told why whatever the model wrote.
-                    accumulated_content = note_web_search_unavailable(
+                    accumulated_content = note_web_searches(
                         accumulated_content, deep_research_web_search_runs,
+                        review_request_records(source_review_result, research=deep_research_enabled),
                     )
                     # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.

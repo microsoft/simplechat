@@ -20,7 +20,7 @@ from azure.cosmos.exceptions import (
 ROLES = {"olga": "Owner", "adam": "Admin", "dora": "DocumentManager", "uma": "User"}
 RELOADED = (
     "functions_activity_logging", "functions_conversation_access", "functions_conversation_access_view",
-    "route_backend_conversation_access", "public_errors",
+    "route_backend_conversation_access", "public_errors", "functions_workspace_agreement",
 )
 
 
@@ -57,14 +57,14 @@ class Container:
         if self.error:
             raise self.error
         if item not in self.items:
-            raise CosmosResourceNotFoundError(message="missing")
+            raise CosmosResourceNotFoundError(status_code=404, message="missing")
         return self._point(self.items[item])
 
     def create_item(self, body):
         if self.error:
             raise self.error
         if body["id"] in self.items:
-            raise CosmosResourceExistsError(message="exists")
+            raise CosmosResourceExistsError(status_code=409, message="exists")
         return self._store(body)
 
     def replace_item(self, item, body, etag, match_condition):
@@ -72,7 +72,7 @@ class Container:
             action, self.before_replace = self.before_replace, None
             action()
         if self.items[item]["_etag"] != etag:
-            raise CosmosAccessConditionFailedError(message="changed")
+            raise CosmosAccessConditionFailedError(status_code=412, message="changed")
         return self._store(body)
 
     def query_items(self, query, parameters, partition_key, **_options):
@@ -106,7 +106,7 @@ class World:
     def __init__(self, monkeypatch):
         self.monkeypatch = monkeypatch
         self.logs = []
-        self.groups = {name: {"id": name, "status": "active", "roles": dict(ROLES)} for name in ("gx", "gy")}
+        self.groups = {name: {"id": name, "name": f"Group {name}", "status": "active", "roles": dict(ROLES)} for name in ("gx", "gy")}
         self.settings = {
             "enable_workspace_conversation_usage_index": True,
             "enable_group_workspace_conversation_visibility": True,
@@ -118,6 +118,7 @@ class World:
         self.conversations, self.messages = Container(), Container(_messages)
         self.shared, self.shared_messages = Container(), Container(_messages)
         self.activity = Container()
+        self.agreements = Container()
         self.withheld_for = []
         self.module(
             "config",
@@ -127,6 +128,7 @@ class World:
             cosmos_collaboration_conversations_container=self.shared,
             cosmos_collaboration_messages_container=self.shared_messages,
             cosmos_activity_logs_container=self.activity,
+            cosmos_workspace_agreements_container=self.agreements,
         )
         self.module("functions_appinsights", log_event=lambda *args, **kwargs: self.logs.append((args, kwargs)))
         self.module("functions_debug", debug_print=lambda *args, **kwargs: None)
@@ -189,6 +191,18 @@ class World:
                 "id": f"{conversation_id}-m{index}", "conversation_id": conversation_id,
                 "timestamp": f"2026-12-01T10:{index:02d}:00", **message,
             })
+
+    def set_agreement(self, version=1, group="gx", **changes):
+        self.settings["enable_group_workspace_agreements"] = True
+        self.groups[group]["workspace_agreement"] = {
+            "enabled": True, "version": version, "text": f"Words {version}.", "ask_on": ["open"], **changes,
+        }
+
+    def accept(self, user="adam", group="gx"):
+        """Accept the group's current text through the application's own code."""
+        agreement = importlib.import_module("functions_workspace_agreement")
+        policy = importlib.import_module("functions_workspace_agreement_policy")
+        agreement.record_acceptance(self.groups[group], user, policy.current_agreement(self.groups[group], self.settings))
 
     def resolve(self, reader="adam", conversation_id="c1", *, scope_type="group", group="gx"):
         return self.access.resolve_conversation_content_access(reader, scope_type, group, conversation_id)

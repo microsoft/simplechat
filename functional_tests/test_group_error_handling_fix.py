@@ -114,7 +114,7 @@ def test_backend_group_api_error_conditions():
         # Check for proper error handling in group documents API
         docs_patterns = [
             # require_active_group raises ValueError when no group is active.
-            "active_group_id = require_active_group(user_id, allowed_roles=allowed_roles)",
+            "active_group_id = require_active_group(user_id, allowed_roles=allowed_roles, agreement=agreement)",
             "return None, None, None, (jsonify({'error': 'No active group selected'}), 400)",
             "@enabled_required(\"enable_group_workspaces\")",
         ]

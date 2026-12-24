@@ -47,6 +47,9 @@ from functions_answer_gathering import (
     gather_statements, size_of, statements_as_pieces,
 )
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_call_outcomes import (
+    COVERAGE_NOT_RECORDED, answer_input, answer_inputs, answer_reads, source_value, value_for_reader,
+)
 from functions_chart_operations import INLINE_CHART_BLOCK_LANGUAGE, normalize_inline_chart_markdown
 from functions_claim_check import STATE_BEFORE_DELIVERY, TURN_PIECE, answer_findings
 from functions_diagram_operations import MERMAID_BLOCK_LANGUAGE
@@ -102,7 +105,9 @@ from functions_orchestration_results import MAX_VALUE_BYTES, NamedOutput, Result
 from functions_orchestration_run_record import file_outcome, record_step, run_record
 from functions_orchestration_usage import ANSWER_COMPOSE_STAGE
 from functions_orchestration_final_attempt import deliver_on_final_attempt
-from functions_orchestration_progress import ANSWER_STATES_GAP_CODE, answer_is_held, gap_not_held_reason
+from functions_orchestration_progress import (
+    ANSWER_STATES_GAP_CODE, answer_is_held, gap_not_held_reason, GATHER_AGAIN_DELIVERED,
+)
 from functions_orchestration_turn_ledger import ledger_of
 from functions_orchestration_schema import (
     STEP_STATUS_COMPLETED, STEP_STATUS_FAILED, STEP_STATUS_PARTIAL, access_failure, build_failure,
@@ -641,6 +646,24 @@ def _missing_optional_inputs(step, context):
     return missing
 
 
+def _gathered_for_answer(step, context, inputs, evidence=()):
+    """The results this answer was to read, with what each covered (from 1.0.414).
+
+    ``inputs`` are those it holds. An earlier turn's result states its own record. ``evidence`` names
+    what the answer was given beside them; ``functions_call_outcomes.answer_reads`` says which count.
+    """
+    entries = answer_inputs(
+        getattr(context, 'plan_steps', None) or (), step['step_id'],
+        getattr(context, 'request_coverage', None), held=tuple(inputs),
+    )
+    for entry in entries:
+        value = (inputs.get(entry['input']) or {}).get('value')
+        saved = value.get('request_coverage') if isinstance(value, dict) else None
+        if entry['outcome'] == COVERAGE_NOT_RECORDED and isinstance(saved, dict):
+            entry.update(answer_input(entry['input'], saved))
+    return answer_reads(entries, evidence)
+
+
 def _answer_visuals(step, settings, context):
     """The visual kinds the planner named for this step; never inferred from request keywords.
 
@@ -1044,8 +1067,8 @@ GAP_NOT_HELD_RETAINED = 'retained_final_answer'
 # The gather-again decision on an answer that states a gap, as its report records it beside the
 # requirements it met that way (from 1.0.96): held for another gather, or delivered with the
 # reason in ``gather_again_skipped``. The turn's ledger records the same outcome.
+# ``GATHER_AGAIN_DELIVERED`` is functions_orchestration_progress's.
 GATHER_AGAIN_HELD = 'held'
-GATHER_AGAIN_DELIVERED = 'delivered'
 
 
 def _gap_kinds(stated_gaps):
@@ -1548,8 +1571,10 @@ def _model_inputs(inputs, charts):
 
     The server places every chart drawn upstream from the exact retrieved rows at its token, so
     the model is sent the token instead of a second copy of the chart's data. Every other value,
-    including the retrieved rows, is sent in full.
+    including the retrieved rows, is sent in full. What a step's searches and calls came to is sent
+    as the reader's copy of it (``functions_call_outcomes.coverage_for_reader``; from 1.0.414).
     """
+    inputs = {name: {**entry, 'value': value_for_reader(entry['value'])} for name, entry in inputs.items()}
     if not charts:
         return inputs
     tokens = {chart['chart_markdown']: f"[[chart:{chart['chart_id']}]]" for chart in charts}
@@ -1631,7 +1656,10 @@ def _input_document_citations(context, reference):
 def _carries_citation_values(inputs):
     """Whether any named input holds a citation value the answer must copy verbatim."""
     try:
-        serialized = json.dumps(inputs, ensure_ascii=False, default=str)
+        serialized = json.dumps(
+            {name: {**entry, 'value': source_value(entry.get('value'))} for name, entry in inputs.items()},
+            ensure_ascii=False, default=str,
+        )
     except (TypeError, ValueError):
         return False
     return _CITATION_VALUE_RE.search(serialized) is not None
@@ -1671,7 +1699,7 @@ def check_retained_final_response(step, result, context, *, settings, emit=None,
         candidate = read_complete_input(readers[reference.output_name])
         evidence = {
             name: {'kind': reader.result_kind, 'completeness': reader.completeness.to_dict(),
-                   'value': read_complete_input(reader)}
+                   'value': value_for_reader(read_complete_input(reader))}
             for name, reader in readers.items() if name != reference.output_name
         }
         legacy_evidence = dict(evidence)
@@ -1870,7 +1898,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             reader.recheck()
 
     workflow_results_error = ()
-    completeness_report = None
+    completeness_report, held = None, None
     # Inputs an answer on a turn's last attempt did not use, by name (from 1.0.86).
     inputs_left_out = ()
     # True while the inputs are resolved and checked: a contract refusal then is about what the
@@ -2720,6 +2748,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 # about them and about when they asked (from 1.0.132).
                 **({TURN_PIECE: turn_piece} if turn_piece else {}),
             }
+            gathered_results = _gathered_for_answer(
+                step, context, inputs, [name for name in completeness_evidence if name not in model_inputs],
+            )
             legacy_evidence = dict(completeness_evidence)
             completeness_evidence['user_provided_content'] = context.user_request
             response, completeness_state = check_and_correct(
@@ -2759,7 +2790,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 policy=check_policy, invoke=invoke_check, validate=validate_candidate,
                 cancel_requested=cancel_requested,
                 checkpoint=save_completeness, saved_state=saved_completeness, recheck=recheck,
-                owner_step_id=step['step_id'],
+                owner_step_id=step['step_id'], gathered=gathered_results,
                 evidence_basis=(
                     'mixed' if inputs or missing or images or existing_workflows or started_workflows else
                     'user_message' if step['arguments'].get('content_intent') in (
@@ -2903,9 +2934,9 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
                 step, context, completeness_state, completeness_report, stated_gaps,
                 delivered_with_gaps=delivered_with_gaps, emit=emit,
             )
-            if held is not None:
-                return held
-            if delivered_with_gaps:
+            # A held answer is retained as well, exactly as it would be delivered (from 1.0.413).
+            # Whoever ends the hold without an attempt that can run publishes that result.
+            if delivered_with_gaps and held is None:
                 completeness_report['delivered_with_gaps'] = True
                 log_event(
                     '[ORCHESTRATION_EXECUTOR] Answer delivered with unmet requirements stated.',
@@ -3063,7 +3094,7 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             limitations += ('calculation_unavailable',)
         if inputs_left_out:
             limitations += (CALCULATION_INPUTS_LEFT_OUT,)
-        if (completeness_report or {}).get('delivered_with_gaps') is True:
+        if (completeness_report or {}).get('delivered_with_gaps') is True or (held is not None and delivered_with_gaps):
             limitations += (ANSWER_CHECK_LIMITATION,)
         if len(limitations) > 32:
             # A result holds at most 32 limitations. Each input keeps its own in full.
@@ -3118,8 +3149,15 @@ def adapter_compose(step, context, *, settings, user_id, emit=None, cancel_reque
             guard_token=guard_token,
             upstream=tuple(dict.fromkeys(reader.reference for reader in readers.values())),
             allow_partial_inputs=partial,
-            input_fingerprint=input_fingerprint,
+            # A held answer leaves no receipt: the step it belongs to did not complete.
+            input_fingerprint=None if held is not None else input_fingerprint,
         )
+        if held is not None:
+            held['held_result'] = {
+                'task_result': task.to_dict(), 'delivered_with_gaps': bool(delivered_with_gaps),
+                **({'charts_left_out': charts_left_out} if charts_left_out else {}),
+            }
+            return held
         result = build_step_result(
             status=STEP_STATUS_PARTIAL if partial else STEP_STATUS_COMPLETED,
             summary=(

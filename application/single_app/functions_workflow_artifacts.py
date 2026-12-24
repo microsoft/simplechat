@@ -232,7 +232,7 @@ def _authorize_workflow_scope(user_id, binding):
 
     scope, producer = binding["scope"], binding["producer"]
     if scope["type"] == "group":
-        assert_group_role(user_id, scope["id"], allowed_roles=("Owner", "Admin", "DocumentManager", "User"))
+        assert_group_role(user_id, scope["id"], allowed_roles=("Owner", "Admin", "DocumentManager", "User"), agreement="open")
         allowed, _ = check_group_status_allows_operation(find_group_by_id(scope["id"]), "view")
         if not allowed:
             raise AnalysisResultUnavailable("generated_artifact_source_unavailable")

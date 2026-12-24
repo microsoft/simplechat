@@ -1,0 +1,55 @@
+// test_v2_case_record_notice_logic.mjs
+// Version: 1.0.461
+// Implemented in: 1.0.425
+// The line in chat that says a legal workspace keeps the conversation: which workspaces it names, for
+// the sources of the next message and for what the conversation has used already.
+
+import assert from 'node:assert/strict';
+import './test_support/tsResolve.mjs';
+
+const { caseRecordDeleteNote, caseRecordNotice, caseRecordWorkspaces } = await import(
+    '../application/v2_ui/src/lib/caseRecord.ts'
+);
+
+const groups = [
+    { id: 'case', name: 'Case 12', keeps_case_record: true },
+    { id: 'other', name: 'Case 9', keeps_case_record: true },
+    { id: 'team', name: 'Team' },
+];
+const nothing = { searchAll: false, contextItems: [], metadata: null };
+const source = (id, kind = 'group') => ({ kind: 'document', scope: { kind, id, name: id } });
+const locked = (...ids) => ids.map((id) => ({ scope: 'group', id }));
+const ids = (scope, of = groups) => caseRecordWorkspaces(of, { ...nothing, ...scope }).map((group) => group.id);
+
+// A workspace that keeps no record is never named, whatever the message uses.
+assert.deepEqual(ids({}), []);
+assert.deepEqual(ids({ contextItems: [source('team')], agentGroupId: 'team', metadata: { locked_contexts: locked('team') } }), []);
+assert.deepEqual(ids({ searchAll: true }, [{ id: 'team', name: 'Team', keeps_case_record: 'yes' }]), []);
+assert.deepEqual(caseRecordWorkspaces(undefined, { ...nothing, searchAll: true }), []);
+
+// Before the first message: a chosen document, tag or workspace, a search of everything, or a group's agent.
+assert.deepEqual(ids({ contextItems: [source('case'), source('team')] }), ['case']);
+assert.deepEqual(ids({ searchAll: true }), ['case', 'other']);
+assert.deepEqual(ids({ agentGroupId: 'other' }), ['other']);
+// A public workspace can have the same id as a group. It is not that group.
+assert.deepEqual(ids({ contextItems: [source('case', 'public')] }), []);
+
+// Afterwards: a conversation that used a case belongs to it, even when the next message uses nothing.
+assert.deepEqual(ids({ metadata: { locked_contexts: locked('case') } }), ['case']);
+// Locked to one workspace, a search of everything reaches only that one.
+assert.deepEqual(ids({ searchAll: true, metadata: { scope_locked: true, locked_contexts: locked('case') } }), ['case']);
+assert.deepEqual(ids({ searchAll: true, metadata: { scope_locked: false, locked_contexts: locked('case') } }), ['case', 'other']);
+
+// It says the conversation is kept. It must not say who can read it, because that has not changed.
+assert.equal(caseRecordNotice([]), null);
+const one = caseRecordNotice([groups[0]]);
+assert.match(one, /^This conversation is kept as part of Case 12\u2019s record\./);
+assert.match(one, /if you remove it from your list/);
+assert.match(caseRecordNotice(groups.slice(0, 2)), /the records of Case 12 and Case 9\./);
+assert.doesNotMatch(`${one} ${caseRecordNotice(groups.slice(0, 2))}`, /\bread\b|\bsee\b/i);
+
+assert.match(caseRecordDeleteNote(groups), /its copy stays\.$/);
+assert.equal(caseRecordDeleteNote([groups[2]]), '');
+assert.equal(caseRecordDeleteNote(undefined), '');
+
+console.log('Case record notice logic passed.');

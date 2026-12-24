@@ -209,28 +209,52 @@ recorded in the activity log. While a list is on, people see a notice on the wor
 in chat that says who can list their conversations.
 
 **Legal hold on group workspaces** lets a group's Owner or Admin, or a Control Center
-administrator, put a group on hold. The group, its documents, prompts and agent memory, and the
-conversations that used its documents then can't be deleted by people, by retention or by file
+administrator, put a group on hold. The group, its documents, prompts, agent memory and
+follow-ups, and the conversations that used its documents then can't be deleted by people, by retention or by file
 sync, whatever the retention periods say. It needs conversation
 recording, and neither can be turned off while a group is on hold. Let **Past conversations**
 finish before relying on a hold for older conversations. Ending a hold takes two people: one asks,
 and another Owner or Admin of the group, or a platform admin, approves it on the **Approvals** page.
 One held document, prompt or agent memory can also be deleted while the hold stays, with the same two people.
+What an answer already quoted from it stays in the conversation.
 In the group, its Owner and Admins use the **Legal hold** section, which also lists the history; in Control Center, use the
 group's **Legal hold** tab. To ask for one item, open the document or prompt, marked **Kept: legal hold**, and choose **Ask to delete**. An agent memory is requested through the API; see [Legal Hold](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_HOLD.md).
 
 **Legal workspaces** lets people create a group workspace for an investigation or a case. It is on
 legal hold from the moment it is created, and its type can't be changed afterwards. Turn on legal
-hold first. The hold of a legal workspace can't be released, even by two people, so for now nobody
-can delete the workspace or the conversations that used its documents. One document, prompt or agent
-memory can still be deleted by two people. This includes administrators, and retention removes nothing. Turning legal workspaces off stops new
-ones; existing ones stay legal and on hold.
+hold first. The hold of a legal workspace can't be released, even by two people. Deleting one
+document, prompt or agent memory needs a second person. For now nobody can delete the workspace
+itself, not even an administrator. The conversations that used its documents can't be deleted either, by
+people or by retention, unless the workspace keeps its own copy of them (see below). Turning legal workspaces off stops new ones; existing ones stay legal and on hold.
+
+Each legal workspace has case details that its members read and its Owner and Admins edit. **Case
+types** is the list they choose a type from, and **Extra case fields** adds your own fields: text, a
+date, a number or a choice. Renaming a field keeps its values. Removing a type or a field doesn't
+change what cases already have. In Control Center, **Groups** has a **Legal workspaces**
+list once there is one. It can be filtered by case status, case type and the date a case was opened,
+and sorted by case number or that date. The export has the same columns. Every change to a case is recorded in Activity Logs with the values before and after.
+
+**Keep case conversations with the legal workspace** gives each legal workspace its own copy of the
+conversations that use its documents. Members and retention can then remove a conversation, and the
+copy stays. A conversation with files or saved analysis results stored outside its messages still
+can't be removed. Members see a line in chat while a workspace keeps the conversation. Nobody can
+read more than before. The copies add writes to Azure Cosmos DB for each turn in a legal workspace.
+Turning this off keeps the copies that exist and stops new ones; those conversations then can't be
+removed. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/LEGAL_CASE_RECORDS.md).
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
 | Legal hold on group workspaces | Lets a group be put on hold, so it, its documents and the conversations that used them are kept. | Off | `enable_legal_hold`; needs the index; capability toggle |
 | Legal workspaces | Lets people create a group workspace that is on legal hold from the start. The hold can't be released. | Off | `enable_legal_workspaces`; needs legal hold; capability toggle |
+| Keep case conversations with the legal workspace | Gives a legal workspace its own copy of the conversations that use it. | Off | `enable_legal_case_records`; needs legal workspaces; capability toggle |
 | Require CreateLegalWorkspaces App Role | Narrows creating legal workspaces to holders of the `CreateLegalWorkspaces` role. The rules for creating any group still apply. | Off | `require_member_of_create_legal_workspace`; assign the role in the Enterprise App first |
+| Case types | The types a case can be given in its case details. | Empty | `case_types`; shown when legal workspaces are on |
+| Extra case fields | Fields added to every legal workspace's case details. | Empty | `case_custom_fields`; shown when legal workspaces are on |
+
+Every member of a legal workspace accepts its agreement before its documents, chats and tools open to
+them, the Owner included. The Owner can replace the default text, and everyone then accepts again. Each
+acceptance is stored with the person, the time, the version and the words. **Workspace agreements** in the
+group workspace settings offers the same to other groups.
 
 **Approved access to group conversations** is for reading a conversation, not only listing it. A
 group's Owner or Admin can read one that used the group's documents after a different person
@@ -259,15 +283,40 @@ added each version. Turn it on before the files you need hashes for are added: e
 show **Not recorded**. See
 [Document Version Hashes](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/DOCUMENT_VERSION_HASHES.md).
 
-**Archive packages of group workspaces** (`enable_workspace_archive`, off by default) lets a
-Control Center administrator copy a group's documents with every version, its prompts, its agent
-memory and the conversations that used its documents into one package, with a hash of every file.
-Before you turn it on:
+**Archiving of group workspaces** (`enable_workspace_archive`, off by default) copies a group's
+documents with every version, its prompts, its agent memory, its follow-ups and the conversations
+that used its documents into one package, with a hash of every file. Before you turn it on:
 
 - Set up and test backup storage in [Backup & Recovery]({{ '/admin/backup-recovery/' | relative_url }}). Packages are kept in the same storage account, in a container of their own. The application doesn't encrypt them, so limit who can read that account.
 - Turn on conversation recording and let **Past conversations** finish. An archive can't start before that.
+- Decide whether to turn on legal hold. If it is on, a group is placed on hold when its archive is approved, and the hold stays until two people end it. If it is off, the request says that no hold is placed.
 
-Starting a package is through the API in this version; see
+Archiving takes two people. The group's Owner or an Admin asks under **Settings** in the group, or
+a Control Center administrator asks on the group's **Archive** tab. A different Owner or Admin, or a
+platform admin, approves on the **Approvals** page within three days.
+
+After approval:
+
+1. The group becomes read-only. Members can still use its documents in chat, but nobody can add or change documents, tags, sharing, prompts, agent memory or follow-ups, or delete an item on legal hold. Let uploads finish first: a document still being processed is listed as a gap.
+2. The package is built and every file is read back. If that fails, the group stays read-only so it can be retried. **Stop the archive** puts the group back to the status it had. It does not release the legal hold: that needs its own request and a second person.
+3. If something is missing, someone other than the requester chooses **Read and accept the gaps**, ticks each reason and accepts them.
+4. The group is marked archived, with the package's hash. Members see that it is archived and the date. They don't see who asked, the reason or the case number. The case status of a legal workspace becomes **Archived**.
+
+An archived group stays read-only until a Control Center administrator sets its status to active.
+Members can still use its documents in chat. Conversations from after the approval are recorded, but they aren't in the package.
+Don't change backup storage while a group is being archived: the archive can't go on until it is changed back.
+A restore or migration that could write to the group is refused until the archive is finished or stopped.
+
+For a legal workspace, the package also has the case details, the current agreement and the workspace's own
+copies of its conversations. It doesn't have the related cases or the record of who accepted the agreement.
+
+Some things can still change after a group is archived. The package keeps its own copy:
+
+- Retention can remove content from an archived group that isn't on legal hold. Keep legal hold on.
+- The group's name, logo, members, agents, actions, workflows, identities, endpoints and file sources can be changed.
+- An administrator can edit records directly in the database.
+
+The screens are in the new interface. For the package's contents and the API, see
 [Workspace Archive Package](https://github.com/microsoft/simplechat/blob/main/docs/explanation/features/WORKSPACE_ARCHIVE_PACKAGE.md).
 
 For how the list is kept, see

@@ -2,8 +2,8 @@
 # test_workflow_selection_since_last_run.py
 """
 Functional test for the since-last-run window of a workflow task's document selection.
-Version: 1.0.424
-Implemented in: 1.0.424
+Version: 1.0.470
+Implemented in: 1.0.470
 
 This test ensures that a task can read only the documents added since its last good run: the first
 run is bounded, the mark moves only when a run ends well, a failed run reads the same documents

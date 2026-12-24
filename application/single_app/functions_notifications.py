@@ -207,6 +207,14 @@ NOTIFICATION_TYPES = {
         'icon': 'bi-megaphone',
         'color': 'info'
     },
+    'workspace_agreement_needed': {
+        'icon': 'bi-file-earmark-check',
+        'color': 'warning'
+    },
+    'case_disposition_due': {
+        'icon': 'bi-calendar-event',
+        'color': 'warning'
+    },
     'approval_request_pending': {
         'icon': 'bi-hourglass-split',
         'color': 'warning'
@@ -226,6 +234,10 @@ NOTIFICATION_TYPES = {
     'approval_request_denied': {
         'icon': 'bi-x-circle',
         'color': 'danger'
+    },
+    'workspace_archive_update': {
+        'icon': 'bi-archive',
+        'color': 'info'
     },
     'safety_violation_warning': {
         'icon': 'bi-shield-exclamation',

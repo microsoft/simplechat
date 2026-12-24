@@ -13,7 +13,7 @@ from azure.cosmos.exceptions import CosmosResourceNotFoundError
 from config import cosmos_approvals_container
 from config import *
 import uuid
-from flask import jsonify, request, session
+from flask import current_app, jsonify, request, session
 from flask import make_response
 from functions_authentication import *
 from functions_chat_bootstrap_cache import bump_chat_bootstrap_global_cache_version
@@ -102,6 +102,8 @@ from functions_group import (
     update_group_document_with_etag_guard,
 )
 from functions_control_center_groups import (
+    CASE_ROW_FIELDS,
+    case_summary,
     GROUP_SNAPSHOT_TTL,
     GroupRequestError,
     filter_group_inventory,
@@ -138,6 +140,7 @@ from datetime import datetime, timedelta, timezone
 from functions_control_center_metrics import enhance_user_with_activity, enhance_group_with_activity
 from functions_debug import debug_print
 from functions_appinsights import log_event
+from functions_follow_ups import delete_group_follow_ups
 from functions_legal_hold import (
     LegalHoldRefusal,
     LegalHoldUnavailableError,
@@ -148,7 +151,16 @@ from functions_legal_hold import (
     release_legal_hold,
 )
 from functions_activity_logging import log_held_item_deleted, log_legal_hold_released
+from functions_data_management import (
+    DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE,
+    DataManagementSettingsValidationError,
+    queue_data_management_job,
+    require_workspace_archive_storage,
+    submit_data_management_job,
+)
 from functions_held_item_delete import delete_held_item
+from functions_workspace_archive_approval import start_approved_archive
+from functions_workspace_archive_state import ARCHIVE_UNFINISHED_MESSAGE, archive_unfinished, follow_status_change
 from public_errors import PublicError
 from functions_route_errors import log_route_exception
 
@@ -3503,6 +3515,7 @@ def register_route_backend_control_center(bp):
             page = clamp_control_center_page(page, total_pages)
             return jsonify({
                 "groups": rows[(page - 1) * per_page:page * per_page],
+                "cases": case_summary(inventory["rows"]),
                 "pagination": {
                     "page": page, "per_page": per_page, "total_items": len(rows),
                     "total_pages": total_pages, "has_prev": page > 1, "has_next": page < total_pages,
@@ -3633,11 +3646,14 @@ def register_route_backend_control_center(bp):
             rows = filter_group_inventory(_control_center_group_inventory()["rows"], filters)
             buffer = StringIO()
             writer = csv.writer(buffer)
-            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity"])
+            writer.writerow(["id", "name", "owner", "status", "members", "documents", "tokens", "last_activity",
+                             "workspace_type", *(name if name.startswith("case_") else f"case_{name}" for name in CASE_ROW_FIELDS)])
             for row in rows:
+                case = row.get("case") or {}
                 writer.writerow(_control_center_csv_safe_cell(value) for value in (
                     row["id"], row["name"], row["owner"]["email"], row["status"],
                     row["members"], row["documents"], row["tokens"], row["last_activity"],
+                    row.get("workspace_type"), *(case.get(name) for name in CASE_ROW_FIELDS),
                 ))
             return Response(buffer.getvalue(), mimetype="text/csv",
                             headers={"Content-Disposition": 'attachment; filename="control-center-groups.csv"'}), 200
@@ -3810,7 +3826,12 @@ def register_route_backend_control_center(bp):
                 # Only update and log if status actually changed
                 if old_status == new_status:
                     raise _GroupChangeAnswer(({'message': 'Group status unchanged', 'status': new_status}, 200))
+                if archive_unfinished(fresh):
+                    raise _GroupChangeAnswer(({'error': ARCHIVE_UNFINISHED_MESSAGE}, 409))
                 changed_at = datetime.utcnow().isoformat()
+                follow_status_change(
+                    fresh, new_status, by={'user_id': admin_user_id, 'email': admin_email}, at=changed_at,
+                )
                 # Update group status
                 fresh['status'] = new_status
                 fresh['modifiedDate'] = changed_at
@@ -7437,6 +7458,9 @@ def register_route_backend_control_center(bp):
             elif request_type == TYPE_RELEASE_LEGAL_HOLD:
                 result = _execute_release_legal_hold(approval)
 
+            elif request_type == TYPE_ARCHIVE_WORKSPACE:
+                result = _execute_archive_workspace(approval)
+
             elif request_type == TYPE_VIEW_WORKSPACE_CONVERSATIONS:
                 result = _execute_conversation_access(approval)
 
@@ -7491,6 +7515,25 @@ def register_route_backend_control_center(bp):
             return {'success': False, 'message': error.public_message}
         log_legal_hold_released(approval['group_id'], hold)
         return {'success': True, 'message': 'The legal hold was released.'}
+
+    def _execute_archive_workspace(approval):
+        """Make the group read-only and start the one package an approved request is for."""
+        def queue_job(plan, archive_id):
+            return queue_data_management_job(
+                DATA_MANAGEMENT_OPERATION_WORKSPACE_ARCHIVE, requested_by=plan['requested_by']['user_id'],
+                requested_by_email=plan['requested_by']['email'], options={'archive_plan': plan}, occurrence_id=archive_id,
+            )
+
+        try:
+            require_workspace_archive_storage()
+            job = start_approved_archive(approval, queue_job)
+        except PublicError as error:
+            return {'success': False, 'message': error.public_message}
+        except DataManagementSettingsValidationError as error:
+            # The engine raises this with sentences written for administrators.
+            return {'success': False, 'message': str(error)}
+        submit_data_management_job(current_app._get_current_object(), job['id'])
+        return {'success': True, 'message': 'The group is read-only now, and its archive package is being built.'}
 
     def _execute_conversation_access(approval):
         """Give the read-only access an approved request asks for."""
@@ -8573,6 +8616,8 @@ def register_route_backend_control_center(bp):
             debug_print(f"✅ [DELETE GROUP] Group {group_id} successfully deleted")
             
             problems = []
+            if not delete_group_follow_ups(group_id):
+                problems.append('Follow-ups: some could not be deleted.')
             if not document_result['success']:
                 problems.append(f"Documents: {document_result['message']}")
             if conversation_counts['conversations_failed'] or conversation_counts['messages_failed']:

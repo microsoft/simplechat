@@ -150,7 +150,9 @@ from route_backend_workspace_archive import register_route_backend_workspace_arc
 from route_backend_conversation_access import register_route_backend_conversation_access
 from route_backend_conversation_access_requests import register_route_backend_conversation_access_requests
 from route_backend_workspace_conversation_usage import register_route_backend_workspace_conversation_usage
+from functions_case_records import register_case_record_keeping
 from functions_workspace_conversation_usage import register_workspace_usage_recording
+from route_backend_follow_ups import register_route_backend_follow_ups
 from route_backend_control_center import *
 from route_backend_notifications import *
 from route_backend_retention_policy import *
@@ -257,6 +259,8 @@ Session(app)
 install_merging_session_interface(app)
 
 
+# Runs after the usage recording below: Flask calls these in the reverse of this order.
+register_case_record_keeping(app)
 register_workspace_usage_recording(app)
 
 
@@ -1735,6 +1739,7 @@ register_route_blueprint(
     'backend_workspace_conversation_usage', register_route_backend_workspace_conversation_usage, login_required_blueprint,
 )
 register_route_blueprint('backend_legal_hold', register_route_backend_legal_hold, login_required_blueprint)
+register_route_blueprint('backend_follow_ups', register_route_backend_follow_ups, user_required_blueprint)
 register_route_blueprint('backend_workspace_archive', register_route_backend_workspace_archive, login_required_blueprint)
 register_route_blueprint(
     'backend_conversation_access', register_route_backend_conversation_access, user_required_blueprint,

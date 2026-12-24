@@ -184,7 +184,9 @@ from functions_saved_analysis import (
     workflow_saved_analysis_descriptor,
 )
 from functions_file_sync import get_authorized_sync_source, queue_file_sync_source_run
-from functions_group import assert_group_role, get_group_model_endpoints, get_user_groups
+from functions_group import (
+    assert_group_role, get_group_model_endpoints, get_user_groups, require_group_agreement,
+)
 from functions_governance import ensure_governance_access
 from functions_group_workflows import (
     get_group_workflow,
@@ -380,6 +382,7 @@ from functions_source_review import (
     validate_url_access_request,
 )
 from functions_thoughts import ThoughtTracker
+from functions_case_records import keep_collected_turn
 from functions_workspace_conversation_usage import set_workspace_usage_conversation, workspace_usage_scope
 from functions_tabular_generated_exports import cancel_tabular_generated_output_run
 from semantic_kernel_loader import (
@@ -394,6 +397,8 @@ from functions_task_completeness import (
     ask_for_candidate, candidate_messages, check_and_correct, completeness_policy, public_completeness_report,
 )
 from functions_claim_check import TURN_PIECE
+from functions_call_outcomes import NOT_CHECKED, answer_input, answer_reads, request_coverage
+from functions_web_search_results import review_request_records
 from functions_workflow_answer_check import (
     RUN_CLOCK_FIELD, RUN_CLOCK_POLICY_KEY, check_withholds, mark_delivered, run_clock_piece, run_points_to_confirm,
     task_answer_note, task_run_record,
@@ -2371,6 +2376,7 @@ def _build_agent_citations_from_plugin_invocations(plugin_invocations):
             'error_message': make_json_serializable(sanitized_error),
             'user_id': invocation.user_id,
             'delegation': getattr(invocation, 'provenance', None),
+            'action_key': getattr(invocation, 'action_key', None),
         })
         # Microsoft 365 citation records captured when the plugin ran, before any truncation.
         captured_m365_items = getattr(invocation, 'm365_items', None)
@@ -4170,7 +4176,7 @@ def _prepare_workflow_url_access_context(workflow, settings, conversation_id, ru
     thought_content = (
         f'Reviewed {pages_reviewed} workflow URL source page(s)'
         if pages_reviewed
-        else 'URL Access did not add workflow page evidence'
+        else f'{NOT_CHECKED}: no workflow page was read'
     )
     thought_detail = f"skipped={pages_skipped} | reason={url_access_context['source_review_result'].get('skipped_reason') or 'none'}"
     _add_workflow_activity_thought(
@@ -4209,6 +4215,14 @@ def _attach_workflow_url_access_result(execution_result, url_access_context=None
     if source_review_result:
         execution_result['source_review'] = compact_source_review_result_for_metadata(source_review_result)
         execution_result['web_search_citations'] = list(source_review_result.get('citations') or [])
+        pages = request_coverage(review_request_records(
+            source_review_result, research=False, links_given=True,
+        ))
+        if pages:
+            # One record for each page the task named: read, or not checked and why.
+            execution_result['answer_inputs'] = [
+                *(execution_result.get('answer_inputs') or []), answer_input('url_access', pages),
+            ]
     return execution_result
 
 
@@ -7735,6 +7749,10 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
             contract=contract, evidence=evidence, policy=policy, answer_again=answer_again,
             invoke=invoke, validate=validate, checkpoint=checkpoint, saved_state=saved, recheck=recheck,
             run_record=task_run_record(task, earlier_tasks, reads), results=tuple(reads),
+            # An earlier task counts only when this task was given its result.
+            gathered=answer_reads(envelope.get('answer_inputs'), [
+                *evidence, *(['earlier_tasks'] if envelope.get('consumed_inputs') else []),
+            ]),
             on_error=lambda error_type: log_event(
                 '[WORKFLOW_RUNNER] Task completeness verification unavailable.',
                 level=logging.WARNING, extra={**workflow_log_context(run_id=run_id), 'task_id': task['id'], 'error_type': error_type},
@@ -7743,6 +7761,9 @@ def _check_workflow_completeness(result, envelope, *, workflow, task, settings, 
     report = public_completeness_report(state)
     delivered = mark_delivered(state, report)
     if (state['status'] == 'complete' or delivered) and not immutable:
+        if corrected != candidate:
+            # Its chat run's finding was about the text this one replaces, which was checked here.
+            result.pop('absence_reports', None)
         result['reply'] = corrected
         result['authoritative_result'] = {
             'kind': output_kind, 'value': corrected if output_kind == 'text' else json.loads(corrected),
@@ -7893,8 +7914,11 @@ def _resolve_recent_authorized_group_ids(user_id, group_ids):
         )
         return []
 
-    authorized_group_ids = set(user_group_ids)
-    return [group_id for group_id in requested_group_ids if group_id in authorized_group_ids]
+    authorized_group_ids = [group_id for group_id in requested_group_ids if group_id in set(user_group_ids)]
+    for group_id in authorized_group_ids:
+        # The workflow names these groups, so a missing agreement stops the run and says why.
+        require_group_agreement(user_id, group_id, 'chat')
+    return authorized_group_ids
 
 
 def _resolve_recent_authorized_public_workspace_ids(user_id, workspace_ids):
@@ -12217,6 +12241,22 @@ WORKFLOW_EFFECT_FREE_DOCUMENT_ACTIONS = (None, 'none', 'analyze', 'comparison')
 WORKFLOW_EFFECT_FREE_ANY_RUNNER_ACTIONS = ('merge', 'choose')
 
 
+def _chat_task_tries_used(task_workflow, unit, retry_count):
+    """Whether a chat task that failed has no try left that the server may make on its own.
+
+    A durable run comes back to a failed task each time it resumes, and a new try is a new chat run
+    with a new plan. Its tries are counted on its saved unit, so ``retry_count`` holds for the whole
+    run and not for each pass. A unit that may have acted is not decided here: only a person's
+    review lets it run again. Nor is one with no failure of its own (no ``error_code``), whose chat
+    run completed and whose result was refused: a later pass reads that same run (from 1.0.413).
+    """
+    return (
+        (task_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}
+        and unit.get('state') == 'failed' and bool(unit.get('error_code')) and bool(unit.get('replay_safe'))
+        and int(unit.get('try') or 1) > retry_count
+    )
+
+
 def _workflow_task_effect_free(execution_workflow):
     """Whether a task can act only inside the run's own checkpoints, derived from the task.
 
@@ -12233,7 +12273,9 @@ def _workflow_task_effect_free(execution_workflow):
         (execution_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}
         and not execution_workflow.get('_saved_analysis_input_only')
     ):
-        # Child checkpoints own uncertain effects; never replan/repeat the child.
+        # The child's saved steps say whether it acted. One that did, and failed, marks the
+        # task as possibly acted before it fails (``_task_failure``; from 1.0.413), so its next try,
+        # a new plan, waits at the recovery gate.
         return True
     return (
         execution_workflow.get('runner_type') == 'model'
@@ -13033,6 +13075,17 @@ def _execute_workflow_task_sequence(
                 attempt_workflow, runner_audit, consumed_inputs, reference_sources = prepare_task_attempt(
                     task, task_index, document_selection_snapshots,
                 )
+                if durable is not None and _chat_task_tries_used(
+                    attempt_workflow, durable.unit(task_unit_key), retry_count,
+                ):
+                    # A later pass of the run came back to a chat task that already failed.
+                    failed_unit = durable.unit(task_unit_key)
+                    attempt_count = int(failed_unit.get('attempt') or attempt_count)
+                    task_policy_failure = {
+                        key: failed_unit[key] for key in WORKFLOW_FAILURE_FIELDS if failed_unit.get(key) is not None
+                    }
+                    task_error = failed_unit['error']
+                    break
                 if not structured_definition and _get_document_action_config(attempt_workflow).get('type') == DOCUMENT_ACTION_TYPE_ANALYZE:
                     if analysis_checkpoints is None:
                         analysis_checkpoints = _prepare_workflow_analysis_checkpoints(
@@ -13071,6 +13124,11 @@ def _execute_workflow_task_sequence(
                 replay_safe = _workflow_task_effect_free(attempt_workflow)
                 def dispatch_task():
                     nonlocal analysis_checkpoints
+                    if (attempt_workflow.get('chat_execution') or {}).get('mode') in {'orchestration', 'selected'}:
+                        # Which try of the task this is: a new try is a new chat run (from 1.0.413).
+                        attempt_workflow['_task_try'] = (
+                            durable.unit(task_unit_key).get('try') or 1 if durable is not None else attempt_index + 1
+                        )
                     if structured_definition:
                         attempt_workflow['_analysis_producer'].update(durable.selectors())
                         if _get_document_action_config(attempt_workflow).get('type') == DOCUMENT_ACTION_TYPE_ANALYZE:
@@ -13331,6 +13389,9 @@ def _execute_workflow_task_sequence(
                             consumed_inputs=consumed_inputs,
                         ),
                     )
+                    if 'absence_reports' not in checked_envelope:
+                        # The check rewrote the answer: its chat run's finding was about the text before.
+                        envelope.pop('absence_reports', None)
                     envelope.update(checked_envelope)
                 validation = validate_workflow_task_output(envelope, task.get('output_contract'))
                 completeness = envelope.get('task_completeness') or {}
@@ -14045,7 +14106,7 @@ def run_personal_workflow(workflow, trigger_source='manual', user_roles=None, ac
         ),
         workspace_usage_scope(
             execution_actor_id, workflow.get('conversation_id'), source='workflow',
-            run_id=resolved_run_id, workflow_id=workflow.get('id'),
+            run_id=resolved_run_id, workflow_id=workflow.get('id'), after=keep_collected_turn,
         ),
     ):
         try:

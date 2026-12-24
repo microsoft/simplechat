@@ -205,9 +205,10 @@ def _orchestration_continue(item, user_id):
     from functions_settings import get_settings
     from functions_orchestration_continuation import ContinuationCheckpoints, claim_run_continuation
     from functions_orchestration_execution import prepare_harness_execution
-    from route_backend_orchestration import (
-        _conversation_context_for_run, _request_identity, _stream_execution,
-    )
+    from functions_orchestration_attempt_follow import _follow_attempt, request_driver
+    from functions_orchestration_attempt_inputs import _conversation_context_for_run, _request_identity
+    from functions_orchestration_progress import reactive_loop_enabled
+    from route_backend_orchestration import _attempt_hooks, _stream_execution
 
     conversation_id, run_id = item["conversation_id"], item["continuation"]["run_id"]
     owned = claim_run_continuation(
@@ -230,12 +231,19 @@ def _orchestration_continue(item, user_id):
             execution_identity=capture_execution_identity(user_id, conversation_id),
             lease=lease, checkpoint_factory=ContinuationCheckpoints,
         )
+        # The attempt an answer continues is followed as one its request started (from 1.0.413).
+        _follow_attempt(
+            execution, run_id=run_id, conversation_id=conversation_id, user_id=user_id,
+            settings=settings, followed=reactive_loop_enabled(settings), driver=request_driver(),
+        )
+        after, terminal = _attempt_hooks(run_id, conversation_id, user_id, settings)
     except BaseException:
         lease.close()
         raise
     return _stream_execution(
         _CredentialExecution(execution, item, user_id),
         run_id=run_id, conversation_id=conversation_id, settings=settings,
+        after=after, terminal=terminal,
     )
 
 

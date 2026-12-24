@@ -147,8 +147,15 @@ ACTIVITY_SUMMARIES = {
     "conversation_list_exported": "Exported the list of conversations",
     "legal_hold_placed": "Placed a legal hold on the group",
     "legal_hold_released": "Released the legal hold on the group",
+    "follow_up_created": "Added a follow-up",
+    "follow_up_edited": "Edited a follow-up",
+    "follow_up_closed": "Closed a follow-up",
+    "follow_up_reopened": "Reopened a follow-up",
     "held_item_deleted": "Deleted an item on legal hold",
     "legal_workspace_created": "Created the group as a legal workspace",
+    # Not which fields: a related case can be one the reader is not a member of.
+    "case_details_changed": "Changed the case details",
+    "workspace_agreement_changed": "Changed the workspace agreement",
 }
 # Outside the workspace's own people, only an administrator can do these.
 ADMINISTRATOR_ACTIVITY_TYPES = (

@@ -278,6 +278,7 @@ DELETES = {
         "_complete_document_search_sync_pass": "a finished search update's record",
         "_delete_document_search_sync_record": "a finished search update's record",
     },
+    "functions_follow_ups.py": {"delete_group_follow_ups": "assert_group_data_deletable"},
     "functions_prompts.py": {"delete_prompt_doc": "assert_group_data_deletable"},
     "semantic_kernel_fact_memory_store.py": {"delete_fact": "assert_group_data_deletable"},
     "functions_group.py": {"delete_group": "callers pass the ETag of assert_group_deletable"},
@@ -300,8 +301,8 @@ DELETES = {
 FUNCTIONS = {"delete_document", "delete_document_revision", "delete_document_chunks", "delete_document_version_chunks", "delete_group"}
 # These only call delete_document_revision, which checks before it changes anything.
 SHARED_DELETE = {"delete_document_revision"}
-CONTAINERS = re.compile(r"documents_container|prompts_container|facts_container|cosmos_groups_container")
-GENERIC = {"functions_documents.py", "functions_prompts.py", "semantic_kernel_fact_memory_store.py"}
+CONTAINERS = re.compile(r"documents_container|prompts_container|facts_container|cosmos_groups_container|follow_ups_container")
+GENERIC = {"functions_documents.py", "functions_follow_ups.py", "functions_prompts.py", "semantic_kernel_fact_memory_store.py"}
 
 
 def _deletes(path):

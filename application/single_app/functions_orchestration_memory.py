@@ -86,6 +86,7 @@ def validate_memory_context(conversation, user_id, expected_audience=None, scope
     try:
         assert_group_role(
             user_id, scope['id'], allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+            agreement='chat',
         )
     except PermissionError as exc:
         raise OrchestrationMemoryError(

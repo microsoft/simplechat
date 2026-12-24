@@ -73,7 +73,7 @@ from functions_group import (
     find_group_by_id,
     get_user_groups,
 )
-from functions_legal_hold import assert_conversation_deletable
+from functions_legal_hold import assert_conversation_deletable, assert_conversation_removable
 from functions_message_artifacts import filter_assistant_artifact_items
 from functions_message_deletion import exclude_soft_deleted_messages
 from functions_message_image_revisions import (
@@ -1206,6 +1206,7 @@ def ensure_group_collaboration_for_legacy_conversation(source_conversation_id, o
         owner_user_id,
         group_id,
         allowed_roles=('Owner', 'Admin', 'DocumentManager', 'User'),
+        agreement='chat',
     )
     allowed, reason = check_group_status_allows_operation(group_doc, 'chat')
     if not allowed:
@@ -2674,7 +2675,7 @@ def _delete_collaboration_conversation_records(
             raise PublicPermissionError('The shared conversation changed before it could be deleted.')
         conversation_doc = live_conversation_doc
 
-    assert_conversation_deletable(conversation_doc)
+    assert_conversation_removable(conversation_doc)
     _cancel_collaboration_pending_deliveries(conversation_doc)
 
     # Orchestrate's backing record, stored under this shared conversation's id, goes with it.

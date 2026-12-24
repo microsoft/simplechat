@@ -38,7 +38,7 @@ from functions_group_document_projection_fence import (
     assert_no_group_document_projection_writer,
     group_collaboration_projection_context,
 )
-from functions_legal_hold import LegalHoldRefusal
+from functions_legal_hold import LegalHoldRefusal, assert_group_editable
 from functions_notifications import create_notification, delete_notifications_by_metadata
 from functions_settings import get_settings
 from utils_cache import invalidate_group_search_cache
@@ -357,6 +357,8 @@ def _require_share_action(user_id, group_id, document, action, target_group_id):
 def _replace(document, updates):
     replacement = {**deepcopy(document), **deepcopy(updates)}
     assert_no_group_document_projection_writer(document)
+    # The caller can be another group the document is shared with, whose own status allows changes.
+    assert_group_editable(document["group_id"])
     try:
         saved = cosmos_group_documents_container.replace_item(
             item=document["id"], body=replacement, etag=document["_etag"], match_condition=MatchConditions.IfNotModified,

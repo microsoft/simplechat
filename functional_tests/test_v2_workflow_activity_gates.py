@@ -140,7 +140,7 @@ class Directory:
         self.active = active
         self.asked_roles = set()
 
-    def assert_group_role(self, user_id, group_id, allowed_roles=("Owner", "Admin")):
+    def assert_group_role(self, user_id, group_id, allowed_roles=("Owner", "Admin"), agreement=None):
         self.asked_roles.add(tuple(allowed_roles))
         if group_id not in self.known:
             raise LookupError("Group not found")
@@ -151,7 +151,7 @@ class Directory:
             raise PermissionError("Insufficient permissions for this group")
         return role
 
-    def require_active_group(self, user_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User")):
+    def require_active_group(self, user_id, allowed_roles=("Owner", "Admin", "DocumentManager", "User"), agreement=None):
         if not self.active:
             raise ValueError("No active group selected")
         self.assert_group_role(user_id, self.active, allowed_roles=allowed_roles)

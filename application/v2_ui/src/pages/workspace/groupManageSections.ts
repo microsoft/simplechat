@@ -24,6 +24,13 @@ export const GROUP_MANAGE_SECTIONS: GroupManageSection[] = [
         blurb: 'Who belongs to this group, their roles, and who is asking to join.',
     },
     {
+        id: 'case',
+        label: 'Case',
+        group: 'manage',
+        icon: Scale,
+        blurb: 'The case number, status, lead investigator, dates and related cases.',
+    },
+    {
         id: 'settings',
         label: 'Settings',
         group: 'manage',

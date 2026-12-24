@@ -59,7 +59,7 @@ from functions_documents import (
     update_document,
     validate_tags,
 )
-from functions_group import assert_group_role
+from functions_group import assert_group_role, require_group_run_agreement
 from functions_keyvault import (
     keyvault_file_sync_cleanup_helper,
     keyvault_file_sync_delete_helper,
@@ -69,12 +69,14 @@ from functions_keyvault import (
     ui_trigger_word,
 )
 from functions_public_workspaces import find_public_workspace_by_id, get_user_role_in_public_workspace
-from functions_legal_hold import ItemHeldError, assert_document_deletable
+from functions_legal_hold import ItemHeldError, assert_document_deletable, assert_group_editable
 from functions_settings import (
     get_settings,
     normalize_file_sync_allowed_group_ids,
     normalize_file_sync_allowed_public_workspace_ids,
 )
+from functions_workspace_agreement_policy import WorkspaceAgreementRequired
+from functions_workspace_agreement_notice import notify_agreement_needed
 from functions_workspace_identities import (
     WORKSPACE_IDENTITY_SCOPE_GLOBAL,
     get_workspace_identity,
@@ -2716,6 +2718,19 @@ def _process_file_sync_source(
             raise RuntimeError("File sync is disabled or Redis is not configured")
         if not source.get("enabled", True):
             raise RuntimeError("File sync source is disabled")
+        if source["scope_type"] == FILE_SYNC_SCOPE_GROUP:
+            # Before the agreement, so nobody is asked to accept one for a group that can't change.
+            assert_group_editable(_source_scope_id(source))
+            # A scheduled run counts as the person who last set up the source. One that signs in with the
+            # group's own identity has no person behind it.
+            run_as = triggered_by or (
+                None if source.get("identity_id") else source.get("updated_by") or source.get("created_by")
+            )
+            try:
+                require_group_run_agreement(_source_scope_id(source), run_as, "upload")
+            except WorkspaceAgreementRequired as error:
+                notify_agreement_needed(error)
+                raise
 
         existing_items = _load_existing_items(source)
         remote_files = _list_remote_files(source, config)

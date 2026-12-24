@@ -19,7 +19,13 @@ export const GROUP_WORKSPACE_SECTION_IDS = [
  * from GROUP_WORKSPACE_SECTION_IDS, which the public workspace context shares, so a public
  * workspace is never expected to report them. M7C adds settings, activity and statistics.
  */
-export const GROUP_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'statistics', 'conversations', 'legal-hold'] as const;
+export const GROUP_MANAGE_SECTION_IDS = ['members', 'case', 'settings', 'activity', 'statistics', 'conversations', 'legal-hold'] as const;
+
+/**
+ * Content sections the server reports only while an administrator has turned them on. A group that
+ * doesn't report one is not missing anything, so the page leaves it out instead of showing it locked.
+ */
+export const GROUP_OPTIONAL_SECTION_IDS = ['follow-ups'] as const;
 
 /**
  * The sections a public workspace reports. Deliberately its own list rather than a slice of
@@ -47,6 +53,7 @@ export const PUBLIC_MANAGE_SECTION_IDS = ['members', 'settings', 'activity', 'st
 export const WORKSPACE_SHARING_SECTION_IDS = ['links'] as const;
 
 export type GroupWorkspaceSectionId = typeof GROUP_WORKSPACE_SECTION_IDS[number];
+export type GroupOptionalSectionId = typeof GROUP_OPTIONAL_SECTION_IDS[number];
 export type GroupManageSectionId = typeof GROUP_MANAGE_SECTION_IDS[number];
 export type PublicWorkspaceSectionId = typeof PUBLIC_WORKSPACE_SECTION_IDS[number];
 export type PublicManageSectionId = typeof PUBLIC_MANAGE_SECTION_IDS[number];
@@ -72,9 +79,15 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
         /** `legal` for an investigation or a case; `legal_since` is when it became one. */
         workspace_type?: 'standard' | 'legal';
         legal_since?: string | null;
+        /** A legal workspace that keeps its own copy of the conversations that use it. */
+        keeps_case_record?: boolean;
     };
+    /** Whether the group has an agreement, and whether the viewer has to accept it before its content opens. */
+    agreement?: { applies: boolean; needed: boolean };
     role: GroupWorkspaceRole;
     status: GroupWorkspaceStatus;
+    /** When the group was archived. Members see this date and nothing else about the archive. */
+    archived_at?: string | null;
     can_manage_workspace: boolean;
     /**
      * The content sections, plus the group-only `manage` sections (M7B `members`). A manage
@@ -83,6 +96,7 @@ export interface GroupWorkspaceContext extends WorkspaceAvailability {
      * membership control is gated by the member list's own hints.
      */
     sections: Record<GroupWorkspaceSectionId, WorkspaceSectionAccess>
+        & Partial<Record<GroupOptionalSectionId, WorkspaceSectionAccess>>
         & Partial<Record<GroupManageSectionId, WorkspaceSectionAccess>>
         & Partial<Record<WorkspaceSharingSectionId, WorkspaceSectionAccess>>;
     /** The already-shipped Call agent surface has its own eligibility, independent of the personal kernel. */
@@ -319,7 +333,7 @@ export function workspaceScopeKey(viewerId: string, scope: WorkspaceRef): string
     return JSON.stringify([requireWorkspaceId(viewerId), scope.kind, requireWorkspaceId(scope.id)]);
 }
 
-function encodeWorkspaceId(id: string): string {
+export function encodeWorkspaceId(id: string): string {
     // Match the server's urllib.parse.quote(..., safe='') for local resource URLs.
     return encodeURIComponent(id).replace(/[!'()*]/g, (character) =>
         `%${character.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -430,6 +444,10 @@ export function isGroupWorkspaceContext(
     return matchesWorkspaceContextShape(value, viewerId, groupId, 'group',
         `/api/groups/${encodeWorkspaceId(groupId)}/logo?v=`, GROUP_WORKSPACE_SECTION_IDS)
         && isRecord(value) && isRecord(value.sections)
+        && GROUP_OPTIONAL_SECTION_IDS.every((sectionId) => {
+            const sections = value.sections as Record<string, unknown>;
+            return sections[sectionId] === undefined || isSectionAccess(sections[sectionId]);
+        })
         && GROUP_MANAGE_SECTION_IDS.every((sectionId) => {
             const sections = value.sections as Record<string, unknown>;
             return sections[sectionId] === undefined || isSectionAccess(sections[sectionId], ['manage']);

@@ -119,7 +119,7 @@ def environment(monkeypatch):
             is_action_scope_access_allowed=action_governance,
         ),
         "functions_settings": module_stub(
-            "functions_settings", **settings_namespace,
+            "functions_settings", get_settings=lambda: settings, **settings_namespace,
             is_group_workspace_file_download_enabled=downloads_enabled,
             is_public_workspace_file_download_enabled=Mock(return_value=True),
         ),
@@ -163,7 +163,7 @@ def environment(monkeypatch):
         "get_auth_security": lambda: [{"sessionAuth": []}],
         "swagger_route": lambda **kwargs: lambda function: function,
         "build_group_workspace_context": helper.build_group_workspace_context,
-        "WorkspaceContextError": helper.WorkspaceContextError,
+        "WorkspaceContextError": helper.WorkspaceContextError, "app": app,
     }
     execute_functions("functions_authentication.py", {
         "login_required", "user_required", "get_current_user_id",
@@ -217,6 +217,83 @@ def test_projection_is_allowlisted_explicit_and_uncached(environment):
     text = response.get_data(as_text=True)
     for private_value in ("fixture-only-private-value", "fixture-only-logo", "private-pending-user", "model_endpoints"):
         assert private_value not in text
+
+
+ARCHIVED = {
+    "state": "archived", "archive_id": "archive-secret-id", "approval_id": "approval-secret-id", "status_before": "active",
+    "requested_by": {"user_id": "ada", "email": "ada@example.test", "display_name": "Ada Requester"},
+    "approved_by": {"user_id": "olga", "email": "olga@example.test", "display_name": "Olga Approver"},
+    "reason": "Private investigation", "case_number": "OIG-2026-7", "started_at": "2026-12-01T09:00:00+00:00",
+    "finished_at": "2026-12-02T09:00:00+00:00", "manifest_sha256": "f" * 64, "gap_count": 0,
+}
+SECRET = ("archive-secret-id", "approval-secret-id", "ada", "Ada", "olga", "Olga", "investigation", "OIG-2026-7", "f" * 64,
+          "archive_history", "statusHistory")
+
+
+def group_routes(environment, user_id):
+    """The two routes that list and open a group, with their real bodies."""
+    with environment.client.session_transaction() as state:
+        state["user"] = {"oid": user_id, "roles": ["User"]}
+    group = environment.records["group-a"]
+    identity = lambda *args, **kwargs: (lambda function: function)
+    namespace = {
+        **environment.namespace, **{name: getattr(sys.modules["functions_group"], name) for name in (
+            "find_group_by_id", "get_user_role_in_group")},
+        "bp": SimpleNamespace(route=identity), "swagger_route": identity, "enabled_required": identity,
+        "login_required": lambda function: function, "user_required": lambda function: function,
+        "get_current_user_info": lambda: {"userId": user_id}, "get_user_groups": lambda user: [deepcopy(group)],
+        "require_active_group": lambda user: "group-a", "DEFAULT_WORKSPACE_HERO_COLOR": "#0078d4",
+        "GROUP_DETAILS_SETTINGS_ROLES": ("Owner", "Admin"),
+        "is_group_workspace_file_download_admin_enabled": lambda *args: True,
+        "is_group_workspace_file_download_enabled": lambda *args: True,
+        "assert_group_role": sys.modules["functions_group"].assert_group_role,
+        "log_route_exception": Mock(side_effect=AssertionError("The route failed.")),
+        **{name: getattr(sys.modules["functions_workspace_branding"], name) for name in (
+            "normalize_workspace_hero_color", "get_workspace_logo_metadata")},
+    }
+    tree = ast.parse((APP_ROOT / "route_backend_groups.py").read_text(encoding="utf-8"))
+    names = ("build_group_details_payload", "api_list_groups", "api_get_group_details", "view_group_members", "_has_group_role")
+    body = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name in names]
+    assert len(body) == len(names)
+    exec(compile(ast.Module(body=body, type_ignores=[]), "route_backend_groups.py", "exec"), namespace)
+    with environment.namespace["app"].test_request_context("/api/groups"):
+        for call in (namespace["api_list_groups"], lambda: namespace["api_get_group_details"]("group-a"),
+                     lambda: namespace["view_group_members"]("group-a")):
+            answer, status = call()
+            assert status == 200
+            yield answer.get_data(as_text=True)
+
+
+@pytest.mark.parametrize("actor", ["reader", "manager"])
+@pytest.mark.parametrize("extra, archived_at", [
+    ({}, "2026-12-02T09:00:00+00:00"),
+    # Accepting the gaps is what archived the group.
+    ({"gap_count": 2, "gaps_accepted_at": "2026-12-05T09:00:00+00:00",
+      "gaps_accepted_by": {"user_id": "olga", "display_name": "Olga Approver"}}, "2026-12-05T09:00:00+00:00"),
+    ({"state": "archiving", "finished_at": None}, None),
+    ({"state": "gaps"}, None),
+])
+def test_members_see_that_a_group_is_archived_and_since_when_and_nothing_else(environment, actor, extra, archived_at):
+    environment.records["group-a"].update(
+        status="locked", lifecycle={"archive": {**ARCHIVED, **extra}, "archive_history": [dict(ARCHIVED)]},
+        statusHistory=[{"new_status": "locked", "reason": ARCHIVED["reason"], "changed_by_email": "olga@example.test"}],
+    )
+    response = read_as(environment, actor)
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["archived_at"] == archived_at and body["status"] == "locked"
+    answers = [response.get_data(as_text=True), *group_routes(environment, actor)]
+    assert len(answers) == 4
+    for answer in answers:
+        assert "Workspace A" in answer or answer == answers[-1]
+        for private in SECRET:
+            assert private not in answer, f"{private} is in {answer}"
+
+
+def test_a_group_that_was_never_archived_or_was_opened_again_has_no_archive_date(environment):
+    assert read_as(environment).get_json()["archived_at"] is None
+    environment.records["group-a"]["lifecycle"] = {"archive_history": [dict(ARCHIVED)]}
+    assert read_as(environment).get_json()["archived_at"] is None
 
 
 @pytest.mark.parametrize("actor,status,expected", [
@@ -368,7 +445,19 @@ def test_conversations_is_reported_only_while_the_list_is_on(environment, user_i
         assert (entry["reason"] is None) is manager
 
 
-def test_a_legal_workspace_is_named_to_every_member_and_shows_no_more_sections(environment):
+def test_follow_ups_is_reported_to_every_member_only_while_it_is_on(environment):
+    """The section is left out until an administrator turns it on, and follows the group's status."""
+    assert "follow-ups" not in read_as(environment, "reader").get_json()["sections"]
+    environment.settings["enable_workspace_follow_ups"] = True
+    for user_id in ("owner", "admin", "manager", "reader"):
+        entry = read_as(environment, user_id).get_json()["sections"]["follow-ups"]
+        assert (entry["group"], entry["enabled"], entry["reason"]) == ("knowledge", True, None)
+    environment.records["group-a"]["status"] = "inactive"
+    entry = read_as(environment, "reader").get_json()["sections"]["follow-ups"]
+    assert entry["enabled"] is False and entry["reason"]
+
+
+def test_a_legal_workspace_is_named_to_every_member_and_adds_only_its_case(environment):
     standard = read_as(environment, "reader").get_json()
     assert (standard["workspace"]["workspace_type"], standard["workspace"]["legal_since"]) == ("standard", None)
     sections = {user: read_as(environment, user).get_json()["sections"] for user in ("owner", "admin", "reader")}
@@ -378,8 +467,12 @@ def test_a_legal_workspace_is_named_to_every_member_and_shows_no_more_sections(e
     for user, before in sections.items():
         body = read_as(environment, user).get_json()
         assert (body["workspace"]["workspace_type"], body["workspace"]["legal_since"]) == ("legal", since)
-        # The type opens nothing: the conversation list still depends on its own setting.
-        assert body["sections"] == before and "conversations" not in body["sections"]
+        # The type opens the case details, which every member reads, and nothing else: the
+        # conversation list still depends on its own setting.
+        assert body["sections"].pop("case") == {
+            "enabled": True, "can_manage": user != "reader", "reason": None, "group": "manage",
+        }
+        assert body["sections"] == before and "conversations" not in before and "case" not in before
 
 
 def test_members_section_needs_no_capability_setting(environment):

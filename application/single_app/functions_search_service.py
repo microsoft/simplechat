@@ -45,7 +45,7 @@ from functions_excel_inventory import (
     open_excel_inventory,
     open_stored_excel_inventory,
 )
-from functions_group import get_user_groups
+from functions_group import get_user_groups, groups_with_accepted_agreement
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_office_media import extract_docx_comments
 from functions_native_document_inspection import has_retained_native_source, inspect_native_document
@@ -105,7 +105,8 @@ def _normalize_window_unit(window_unit, chunks):
     return "chunks"
 
 
-def _get_user_accessible_group_ids(user_id):
+def _get_user_accessible_group_ids(user_id, *, agreed_only=False):
+    """The groups of ``user_id``, or only those whose workspace agreement they have accepted."""
     if not user_id:
         return []
 
@@ -118,6 +119,8 @@ def _get_user_accessible_group_ids(user_id):
             )
         ):
             raise SourceAuthorityUnverifiedError()
+        if agreed_only:
+            groups = groups_with_accepted_agreement(groups, user_id, "chat")
         return normalize_search_id_list([
             group.get("id")
             for group in groups
@@ -136,9 +139,11 @@ def _get_user_accessible_group_ids(user_id):
 
 
 def _resolve_active_group_ids(user_id, active_group_ids=None, fallback_to_memberships=False):
-    accessible_group_ids = _get_user_accessible_group_ids(user_id)
-    authorized_group_ids = set(accessible_group_ids)
     requested_group_ids = normalize_search_id_list(active_group_ids)
+    # The search itself refuses a requested group whose agreement isn't accepted, and says so. Nobody
+    # asked for the groups below, so those are left out instead.
+    accessible_group_ids = _get_user_accessible_group_ids(user_id, agreed_only=not requested_group_ids)
+    authorized_group_ids = set(accessible_group_ids)
     if requested_group_ids:
         return [group_id for group_id in requested_group_ids if group_id in authorized_group_ids]
 

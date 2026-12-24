@@ -107,7 +107,7 @@ from content_screening.access import (
     assert_current_request_sources_available, guard_model_callable, strict_source_authority,
 )
 from content_screening.contracts import DocumentHeldError, ScreeningError
-from functions_answer_delivery import answer_check_notes
+from functions_answer_delivery import answer_check_notes, answer_coverage_note, without_absence_notes
 from functions_appinsights import (
     exception_log_fields, log_chat_execution_outcome, log_event, workflow_log_context,
 )
@@ -341,6 +341,7 @@ _AFTER_CLOSE_RETRY_STATE = "retry_attempt_state"
 _AFTER_PUBLISH_CONVERSATION_TOUCH = "conversation_touch"
 _AFTER_PUBLISH_SHARED_THREAD_MIRROR = "shared_thread_mirror"
 _AFTER_PUBLISH_USAGE_REPORT = "usage_report"
+_AFTER_PUBLISH_CASE_RECORD = "case_record"
 
 
 def _log_failure(message, record, error, *, stage="execution"):
@@ -1475,6 +1476,9 @@ class HarnessExecution:
         # Its end goes into the turn's ledger like any other attempt's (from 1.0.381). Before, a
         # run closed at its time limit left "ended waiting" as the last thing the ledger said.
         self._turn_ledger = self._open_turn_ledger()
+        if failure_code == "run_timeout" or failure_code in WAIT_END_CODES:
+            # The server ended it, so nothing follows it, whoever asks (from 1.0.413).
+            self.lease.update({"closed_for": failure_code})
         return self._finish(
             {"capabilities_used": current.get("capabilities_used") or []},
             HarnessExecutionError(failure_code),
@@ -2370,7 +2374,17 @@ class HarnessExecution:
             # give: the notes a saved workflow's reply has too (functions_answer_delivery). No form
             # follows a run, so the last of them is how the person is asked.
             if prepared:
-                content.extend(answer_check_notes(reports))
+                content.extend(answer_check_notes(
+                    without_absence_notes(reports) if self.record.get("workflow_execution") else reports
+                ))
+                # Deterministic, model-free: what was searched and found nothing, what was not
+                # checked and why, and the dates the sources state (from 1.0.414). A saved
+                # workflow's task gives them with its own notes, never in its output.
+                coverage_lines = "" if self.record.get("workflow_execution") else answer_coverage_note(
+                    self.record["plan"], current.get("execution_steps"),
+                )
+                if coverage_lines:
+                    content.append(coverage_lines)
         # Only a reply that carries the composed answer names the results it read; any other reply
         # keeps just the fixed lines about results that were not read. The same flag tells a waited
         # run step's note whether its result reached this answer, so "used in this answer" is never
@@ -2614,6 +2628,9 @@ class HarnessExecution:
             "orchestration": {
                 "run_id": self.record["id"], "turn_id": self.record.get("turn_id"),
                 "plan_summary": summary, **public, "status": status, "outputs": outputs,
+                # A held answer's attempt follows one that may have no reply. Its reply names the one
+                # a reader still has, which it takes the place of (from 1.0.413).
+                **({"retry_of_run_id": current["replaces_run_id"]} if current.get("replaces_run_id") else {}),
                 **({"generated_images": generated_images} if generated_images else {}),
                 **({"turn_disposition": disposition} if disposition else {}),
             },
@@ -2753,6 +2770,16 @@ class HarnessExecution:
                 _log_failure(
                     "A published answer could not be mirrored to its shared conversation.",
                     self.record, exc, stage=_AFTER_PUBLISH_SHARED_THREAD_MIRROR,
+                )
+            try:
+                # The run's document use was recorded when its plan ended, before this answer existed.
+                from functions_case_records import keep_turn
+
+                keep_turn(self.record["conversation_id"], used_workspace=True)
+            except Exception as exc:
+                _log_failure(
+                    "A published answer could not be kept for its case.", self.record, exc,
+                    stage=_AFTER_PUBLISH_CASE_RECORD,
                 )
             try:
                 # Usage reporting counts plans like any other reply, once per run and model.

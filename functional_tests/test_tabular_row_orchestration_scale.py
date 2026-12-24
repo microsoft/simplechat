@@ -5896,7 +5896,7 @@ def test_worker_revalidates_conversation_and_workspace_authorization():
 
     authorized_groups = []
 
-    def authorize_group(user_id, group_id, allowed_roles):
+    def authorize_group(user_id, group_id, allowed_roles, agreement=None):
         authorized_groups.append((user_id, group_id, tuple(allowed_roles)))
         return 'User'
 

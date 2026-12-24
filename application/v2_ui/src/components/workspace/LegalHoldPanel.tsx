@@ -5,10 +5,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Clock, Loader2, Lock } from 'lucide-react';
 import { ApiError } from '../../lib/apiClient';
+import { FOLLOW_UPS_LABEL } from '../../lib/followUps';
 import {
     askToReleaseLegalHold, HOLD_CASE_NUMBER_MAX_LENGTH, HOLD_REASON_MAX_LENGTH, placeLegalHold,
     readLegalHold, type LegalHoldSource, type LegalHoldState,
 } from '../../lib/legalHold';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { toast } from '../../stores/toastStore';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { GlassButton, GlassPanel } from '../ui/primitives';
@@ -19,7 +21,7 @@ import { errorMessage } from './useSectionResource';
 
 const FIELD = 'mt-1 w-full rounded-lg border border-edge bg-surface-1 px-2 py-2 text-sm text-text-1 focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60';
 
-const KEPT_ITEMS = ['Documents and every version', 'Prompts', 'Agent memory', 'Conversations that used its documents'];
+const KEPT_ITEMS = ['Documents and every version', 'Prompts', 'Agent memory', FOLLOW_UPS_LABEL, 'Conversations that used its documents'];
 
 function when(value: string | undefined): string {
     const date = value ? new Date(value) : null;
@@ -27,6 +29,7 @@ function when(value: string | undefined): string {
 }
 
 export function LegalHoldPanel({ groupId, controlCenter = false, disabled = false }: LegalHoldSource & { disabled?: boolean }) {
+    const followUps = useBootstrapStore((store) => store.data?.features?.enable_workspace_follow_ups === true);
     const [state, setState] = useState<LegalHoldState | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -143,7 +146,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                     <GlassPanel className="space-y-3 p-4">
                         <h3 className="text-sm font-semibold text-text-1">{hold ? 'What is kept' : 'What a hold keeps'}</h3>
                         <ul className="space-y-1.5 text-sm text-text-2">
-                            {KEPT_ITEMS.map((item) => (
+                            {KEPT_ITEMS.filter((item) => item !== FOLLOW_UPS_LABEL || followUps).map((item) => (
                                 <li key={item} className="flex items-center gap-2">
                                     <Lock size={13} className="shrink-0 text-text-3" aria-hidden="true" />{item}
                                 </li>

@@ -2188,6 +2188,78 @@ def log_legal_workspace_created(
         )
 
 
+def log_case_details_changed(group_id: str, user_id: str, user_email: str, changes: Dict[str, Any]) -> None:
+    """
+    Record a change to a legal workspace's case details, with the values before and after.
+
+    Related cases are recorded as group ids. Only Control Center administrators see the values; the
+    group's own activity feed says just that the details changed.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the person who changed them
+        user_email (str): Email of the person who changed them
+        changes (Dict[str, Any]): {field: {'from': value, 'to': value}}
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'case_details_changed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'case_changes': changes,
+            'description': 'Changed the case details',
+        })
+    except Exception as error:
+        log_event(
+            message='Case details were changed but the activity record could not be saved.',
+            extra={'group_id': group_id, 'fields': sorted(changes), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
+def log_workspace_agreement_changed(
+    group_id: str, user_id: str, user_email: str, before: Dict[str, Any], after: Dict[str, Any],
+) -> None:
+    """
+    Record a change to a group's workspace agreement, with the text before and after.
+
+    Args:
+        group_id (str): ID of the group
+        user_id (str): User ID of the Owner who changed it
+        user_email (str): Email of the Owner who changed it
+        before (Dict[str, Any]): {'enabled', 'version', 'text', 'ask_on'} before the change
+        after (Dict[str, Any]): the same fields after it
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': 'workspace_agreement_changed',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'agreement_change': {'from': before, 'to': after},
+            'description': 'Changed the workspace agreement',
+        })
+    except Exception as error:
+        log_event(
+            message='A workspace agreement was changed but the activity record could not be saved.',
+            extra={'group_id': group_id, 'version': after.get('version'), 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_legal_hold_released(group_id: str, hold: Dict[str, Any]) -> None:
     """
     Record that a group's legal hold was released. The group keeps the released hold too.
@@ -2320,6 +2392,51 @@ def log_conversation_access_event(
         return False
 
 
+def log_follow_up_event(
+    event: str,
+    group_id: str,
+    follow_up_id: str,
+    title: str,
+    user_id: str,
+    user_email: str,
+    details: Optional[Dict[str, Any]] = None
+) -> None:
+    """
+    Record that someone added, edited, closed or reopened a follow-up. Its own history has the
+    values before and after.
+
+    Args:
+        event (str): 'created', 'edited', 'closed' or 'reopened'
+        group_id (str): ID of the group
+        follow_up_id (str): ID of the follow-up
+        title (str): Its title after the change
+        user_id (str): User ID of the person who made the change
+        user_email (str): Email of that person
+        details (dict, optional): 'changed' field names for an edit, or the 'reason' for a close
+    """
+    try:
+        actor_id = coerce_activity_log_user_id(user_id)
+        now = datetime.utcnow().isoformat()
+        cosmos_activity_logs_container.create_item(body={
+            'id': str(uuid.uuid4()),
+            'user_id': actor_id,
+            'activity_type': f'follow_up_{event}',
+            'timestamp': now,
+            'created_at': now,
+            'actor': {'user_id': actor_id, 'email': user_email},
+            'workspace_type': 'group',
+            'workspace_context': {'scope_type': 'group', 'group_id': group_id},
+            'follow_up': {'follow_up_id': follow_up_id, 'title': title, **(details or {})},
+            'description': f'Follow-up {event}',
+        })
+    except Exception as error:
+        log_event(
+            message='A follow-up was changed but its activity record could not be saved.',
+            extra={'group_id': group_id, 'event': event, 'error_type': type(error).__name__},
+            level=logging.ERROR
+        )
+
+
 def log_workspace_archive_event(
     event: str,
     group_id: str,
@@ -2334,7 +2451,7 @@ def log_workspace_archive_event(
     Record a step in the life of a group's archive package.
 
     Args:
-        event (str): 'requested', 'sealed', 'failed', 'retried' or 'canceled'
+        event (str): 'requested', 'approved', 'sealed', 'archived', 'failed', 'retried' or 'canceled'
         group_id (str): ID of the group
         archive_id (str): ID of the package, which is also the ID of its job
         user_id (str): User ID of the person who acted, or who asked for the package

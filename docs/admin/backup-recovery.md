@@ -161,6 +161,8 @@ Choosing **All** for users, groups, or public workspaces asks the server for tha
 
 Backup Inventory lists backups with their type, contents, warnings, and encryption, filtered by status, run type, and creation date. Selecting a backup shows its manifest and storage details, and the Restore and Delete actions. **Run retention cleanup** applies the retention window on demand.
 
+While a group at the destination is being archived, a restore is refused, and so is a migration that includes that group. The review names the group. Finish or stop the archive in the group's **Settings** or on its **Archive** tab in Control Center, then run the review again.
+
 Restore writes into the destination configured in Migration and is available for completed backups that recorded a manifest. **Create only** never replaces destination data: the review blocks the restore when the destination Cosmos DB containers or AI Search indexes already hold data, and source files that already exist are skipped and reported as collisions. **Overwrite existing** can replace destination data and requires typing `RESTORE WITH OVERWRITE`. A restore is queued only after a passing review that is still current and an acknowledgement; the review authorization expires after 15 minutes.
 
 The destination is required only for the surfaces selected in the Restore dialog. Cosmos DB restores require the destination Cosmos DB endpoint, AI Search restores require the destination AI Search endpoint, and file restores require either the destination Enhanced Citation storage Blob endpoint for managed identity or its connection string for connection-string sign-in. The dialog names any selected surface whose destination is missing before review or queueing.

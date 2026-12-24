@@ -2,6 +2,109 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.470)**
+
+#### New Features
+
+*   **Workflow Tasks That Read Only What Is New**
+    *   A workflow task's document selection can read only the documents added, or added and updated, since the task's last good run. The first run reads the last day unless the selection says otherwise.
+    *   After a failed or cancelled run, the next run reads the same documents again. A document that is still being processed is picked up once it is ready.
+    *   When there are more new documents than the task's limit, the oldest are read first and the rest wait for the next run. The run's activity says how many were left.
+    *   A run with nothing new can be skipped before it creates a message, calls a model or sends an alert.
+    *   Saved workflows don't change. It is set through the API in this version, and the workflow editor doesn't have a control for it yet.
+    *   (Ref: `functions_workflow_document_selection.py`, `functions_workflow_runner.py`, `functions_workflow_runtime.py`, `functions_document_access_index.py`, `WORKFLOW_DOCUMENT_SELECTION.md`)
+
+### **(v1.0.467)**
+
+#### New Features
+
+*   **Follow-ups In Group Workspaces**
+    *   A group has a **Follow-ups** section: a list of what the team is still waiting on or looking for, each with a title, detail, the person it is assigned to, a due date, tags and a history.
+    *   Every member can add one and write notes. The Owner, Admins and the assigned person edit and close. Nobody can delete one.
+    *   Each change is saved together with a history entry that has the values before and after. If two people edit the same follow-up, the second is told and nothing is overwritten.
+    *   Legal hold covers follow-ups, and an archive package has all of them with their history. From the approval of an archive on, they can be read but not changed.
+    *   A group that asks for its workspace agreement before opening it asks before follow-ups too.
+    *   They are stored in a new Azure Cosmos DB container, `group_follow_ups`, which the Bicep and Terraform deployments create and backups include.
+    *   Administrators turn it on with **Follow-ups** in the workspace settings. It is off by default and is in the React interface only.
+    *   (Ref: `functions_follow_ups.py`, `functions_follow_ups_policy.py`, `route_backend_follow_ups.py`, `functions_workspace_archive.py`, `FollowUpsSection.tsx`, `FollowUpForm.tsx`, `WORKSPACE_FOLLOW_UPS.md`)
+
+### **(v1.0.461)**
+
+#### New Features
+
+*   **Remove A Conversation That A Legal Workspace Keeps**
+    *   With **Keep case conversations with the legal workspace** on, a member can delete a conversation that used a legal workspace from their own list. The workspace keeps its copy. Retention can remove one too.
+    *   The copy is brought up to date first. The delete is refused if the copy isn't complete, if the conversation has files or saved analysis results stored outside its messages, if another hold covers it, or while the workspace is being archived. If this can't be checked, the delete is refused and can be tried again.
+    *   The **Case record** line in chat, the question before a delete and **What this means** in the workspace say that the copy stays.
+    *   An archive package of a legal workspace now includes the workspace's own copies, so it has the conversations members removed. A copy that isn't complete is listed as a gap.
+    *   Who can read a conversation doesn't change. Deleting one message is refused as before.
+    *   (Ref: `functions_case_records.py`, `functions_legal_hold.py`, `functions_workspace_archive.py`, `functions_retention_policy.py`, `ConversationRail.tsx`, `LegalWorkspace.tsx`, `LEGAL_CASE_RECORDS.md`, `WORKSPACE_ARCHIVE_PACKAGE.md`)
+
+### **(v1.0.441)**
+
+#### New Features
+
+*   **Archive A Group Workspace With Two People**
+    *   A group's Owner or an Admin asks to archive the group under **Settings**, or a Control Center administrator asks on the group's **Archive** tab. A different person approves on the **Approvals** page. The archive package is made only after that.
+    *   From the approval on, the group is read-only. Nobody can add, change or delete its documents, prompts or agent memory, and a delete of an item on legal hold that two people agreed to is refused too. Members can still use the documents in chat.
+    *   The panel shows the steps of the archive. A failed package can be retried or stopped, and stopping puts the group back to its earlier status.
+    *   If something is missing from the package, someone other than the requester reads what is missing, grouped by reason, and accepts it before the group is marked archived.
+    *   Members see that the group is archived and the date. They don't see who asked, the reason or the case number.
+    *   If legal hold is on, approving places the group on hold. The hold stays when the archive is stopped or finished.
+    *   The case status of a legal workspace becomes **Archived**. Its package has the case details and the agreement, but not who accepted it.
+    *   Data Management restores and migrations that could write to a group are refused while it is being archived.
+    *   A Control Center administrator can open an archived group again. The earlier package and its record are kept.
+    *   Making a package without a request is no longer possible, through the API either.
+    *   Administrators turn it on with **Archiving of group workspaces** under Data Lifecycle. It is off by default, needs conversation recording and backup storage, and is in the React interface only.
+    *   (Ref: `functions_workspace_archive_approval.py`, `functions_workspace_archive_state.py`, `functions_workspace_archive.py`, `functions_legal_hold.py`, `functions_data_management.py`, `route_backend_workspace_archive.py`, `GroupArchivePanel.tsx`, `ArchiveGapReview.tsx`, `WORKSPACE_ARCHIVE_PACKAGE.md`)
+
+### **(v1.0.440)**
+
+#### New Features
+
+*   **Workspace Agreements**
+    *   A group's Owner can write an agreement that every member, the Owner included, accepts before using the group. In a group that isn't legal, the Owner chooses whether to ask before opening the group, uploading or chatting.
+    *   A legal workspace always has an agreement and always asks. Until its Owner writes one, a standard text applies. Members of an existing legal workspace accept it the next time they open the workspace.
+    *   A changed text asks everyone again. Before saving, the Owner sees what changes and who has to accept.
+    *   The server checks acceptance wherever the group's documents, prompts, conversations, chats, agents and workflows are used. If the acceptance can't be read, access is refused and the person can try again.
+    *   An Owner or Admin has to accept before asking to read a member's conversation and before each read. Ending access never needs it.
+    *   Nothing accepts for a person. A scheduled workflow or File Sync whose person hasn't accepted stops, and that person gets a notification with a link.
+    *   Each acceptance is stored with the person, the time, the version and the words, in a new Azure Cosmos DB container, `workspace_agreements`, which the Bicep and Terraform deployments create.
+    *   Administrators allow agreements in ordinary groups with **Workspace agreements** in the workspace settings. It is off by default. Accepting is in the React interface only.
+    *   (Ref: `functions_workspace_agreement.py`, `functions_workspace_agreement_policy.py`, `functions_workspace_agreement_settings.py`, `functions_group.py`, `route_backend_group_settings.py`, `WorkspaceAgreement.tsx`, `WORKSPACE_AGREEMENTS.md`)
+
+### **(v1.0.439)**
+
+#### New Features
+
+*   **Case Details For Legal Workspaces**
+    *   A legal workspace has a **Case** section under **Manage** with the case number and title, type, lead investigator, status, dates, records schedule, classification, reference numbers and related cases. Every member reads it, and the Owner and Admins edit it one card at a time.
+    *   Administrators set the case types people choose from and add their own fields in Data Lifecycle: text, a date, a number or a choice.
+    *   Someone sees a related case only if they are a member of it.
+    *   A disposition date reminds the Owner and Admins when it arrives. Nothing is deleted.
+    *   Each change is recorded in Activity Logs with the values before and after. The group's own activity feed says only that the details changed.
+    *   Control Center has a **Legal workspaces** list with case columns, filters for status, type and opened date, and sorting by case number or opened date. The export has the same columns.
+    *   (Ref: `functions_case_details.py`, `functions_case_details_policy.py`, `functions_control_center_groups.py`, `route_backend_group_settings.py`, `CaseDetailsSection.tsx`, `GroupsSection.tsx`, `LEGAL_WORKSPACES.md`)
+
+#### User Interface Enhancements
+
+*   **Clearer Legal Workspace Notices**
+    *   Every section of a legal workspace shows a bar that says it is on hold. **What this means** opens the full rules, with a link to **Legal hold** for the Owner and Admins.
+    *   Creating a legal workspace lists what the choice means before the workspace is made.
+    *   (Ref: `LegalWorkspace.tsx`, `CreateGroupDialog.tsx`, `GroupWorkspacePage.tsx`)
+
+### **(v1.0.425)**
+
+#### New Features
+
+*   **A Legal Workspace Can Keep Its Own Copy Of Its Conversations**
+    *   A new admin setting, **Keep case conversations with the legal workspace**, gives each legal workspace a copy of the conversations that use its documents, from the first turn that used the workspace. It is off by default and needs legal workspaces.
+    *   Members see a **Case record** line above the message box while a workspace keeps the conversation. It can't be dismissed.
+    *   Nobody can read or delete more than before, and no page shows the copies. A masked message stays masked in the conversation, and its mask is kept with the copy.
+    *   Existing legal workspaces get their copies in the background after the setting is turned on. A copy that fails doesn't affect the answer and is tried again. Turning the setting off stops new copies and keeps the ones that exist.
+    *   The copies are in a new Azure Cosmos DB container, `case_conversation_records`, which the Bicep and Terraform deployments create. They add writes for each turn in a legal workspace.
+    *   (Ref: `functions_case_records.py`, `functions_case_record_policy.py`, `functions_workspace_conversation_usage.py`, `CaseRecordNotice.tsx`, `LEGAL_CASE_RECORDS.md`)
+
 ### **(v1.0.422)**
 
 #### New Features
@@ -48,6 +151,39 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **A Mask Saved In An Unexpected Form Hides The Whole Message**
     *   When approved access can't read where a message's masked text starts and ends, the whole message is hidden.
     *   (Ref: `functions_conversation_access_view.py`, `test_conversation_access_view.py`)
+### **(v1.0.417)**
+
+#### Bug Fixes
+
+*   **A Prepared Answer Isn't Lost When Storage Fails**
+    *   If storage failed while a prepared answer was being given, a chat turn could end with no answer and no retry. The answer is now saved in one step, and the server tries again for about half an hour.
+    *   If the answer still can't be saved, you can retry it from the reply.
+    *   A reply no longer keeps saying that the next attempt follows on its own when the server couldn't update it the first time.
+    *   A workflow task no longer fails without a decision when another worker lets go of its chat run at that moment.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_recovery.py`, `functions_orchestration_runs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_follow_without_a_person.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
+### **(v1.0.415)**
+
+#### Bug Fixes
+
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
+### **(v1.0.414)**
+
+#### Bug Fixes
+
+*   **"Nothing Found" Says Whether Anything Was Searched**
+    *   A search that worked and returned nothing, one that failed and one that was never made could look the same in an answer. Each search, page read and action call now keeps one record of what it came to, and the reply lists them under **What was checked for this answer**: **Searched: nothing returned**, or **Not checked** with the reason.
+    *   An answer that says something was not found, when no search, read or call made for it completed, is now delivered with a note that says so.
+    *   When a page states a date in its own published details, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
+    *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply uses the same lines, so a failed web search says **Not checked** with its reason instead of "returned no results".
+    *   This covers chat, orchestrated answers and saved workflow tasks. A task's lines are in the workflow's reply, never in the output a later task or file uses. A workflow's answer check also names the gaps its answer states.
+    *   A change that a service refused is no longer counted as done because another call to the same action worked afterward. Only the same operation of the same action, called again and completed, counts.
+    *   When an agent has two actions of one type, or can call two other agents, a failed call to one is no longer hidden by a call to the other that worked. A workflow task now ends as failed in that case.
+    *   A workflow task no longer fails, and an agent's answer no longer lists a failed call, for a tool call that was refused for its arguments and then corrected.
+    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py`, `test_request_coverage_absence_rule.py`, `test_workflow_request_coverage.py`, `test_request_coverage_full_turn.py`, `test_request_coverage_is_not_source_content.py`, `test_call_identity_by_action.py`, `plugin_invocation_logger.py`, `test_mcp_call_correction_agent_calls.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
 
 ### **(v1.0.413)**
 
@@ -59,6 +195,23 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A record of the item, who asked, who approved and why is kept in the activity log.
     *   It works in a legal workspace too. Asking is through the API in this version.
     *   (Ref: `functions_held_item_delete.py`, `functions_legal_hold.py`, `route_backend_legal_hold.py`, `functions_approvals.py`)
+
+#### Bug Fixes
+
+*   **Workflows and Background Runs Recover as Chat Does**
+    *   When a step fails in a workflow task that uses chat capabilities, the task now gets the same next attempts as a chat reply. Before, the task failed at once.
+    *   When a task's answer says that something wasn't found, the task can search another way before it answers.
+    *   A chat reply that finished in the background, or after you answered a form or connected an account, is also followed when it fails.
+    *   An answer that was prepared is kept. If the next search needs an approval and nobody is there to give it, or it can't start, you get the answer with what it couldn't find.
+    *   A next attempt that the server can't start within 10 minutes, or that you have moved on from with a new question, no longer starts late. You can retry it from its reply.
+    *   A workflow task whose answer was ready but couldn't be saved to the conversation no longer fails for good. The answer is saved when the workflow continues.
+    *   A workflow's **Retry count** now plans and runs the task again. Before, a retry of a failed chat task read the same failure again.
+    *   With **Retry count** 0, a failed chat task isn't run again when its workflow resumes, for example after an approval of a later task.
+    *   A task that may already have acted, such as sending an email, isn't tried again by itself. The workflow asks you to check first, or ends with the failure if its run can't be resumed.
+    *   A task that needs your answer or sign-in still stops and says so, and isn't retried.
+    *   These tasks can take longer, because they try again before they end.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_attempt_inputs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_attempt_follow_drivers.py`, `test_orchestration_follow_without_a_person.py`, `test_workflow_policy_failures.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.412)**
 
 #### Bug Fixes

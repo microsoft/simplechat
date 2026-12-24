@@ -32,7 +32,7 @@ import { selectComposerRunInFlight, selectPlan, useOrchestrationStore } from '..
 import { useCollaborationStore } from '../../stores/collaborationStore';
 import { useUserSettingsStore } from '../../stores/userSettingsStore';
 import { sendCollaborationTyping } from '../../lib/collaboration';
-import { agentSelectionKey } from '../../lib/agents';
+import { agentSelectionKey, findAgent } from '../../lib/agents';
 import { buildSelectionFields, hasResolvableAgent } from '../../lib/chatRequestSelection';
 import { modelSearchText, modelSelectionKey, findModel, type ModelCatalogEntry } from '../../lib/models';
 import { promptUrls, resolveGating } from '../../lib/composerGating';
@@ -163,6 +163,8 @@ import { VoiceInput, type RecordingState } from './VoiceInput';
 import { VoiceReplyControl } from './VoiceReplyControl';
 import { WebSearchNotice } from './WebSearchNotice';
 import { ChatConversationNotice } from '../workspace/ConversationUsageNotice';
+import { caseRecordWorkspaces } from '../../lib/caseRecord';
+import { CaseRecordNotice } from './CaseRecordNotice';
 import { ImageReferenceThumbnail } from './ImageReferenceThumbnail';
 import { useImageEditCapability } from '../../lib/imageRevisions';
 import {
@@ -790,6 +792,11 @@ export function Composer({
             ),
         [bootstrap, options.agentSelection],
     );
+
+    // A group's agent reads that group's documents without them being chosen as a source.
+    const agentGroupId = agentActive
+        ? String(findAgent(bootstrap?.catalogs?.agents, options.agentSelection)?.group_id ?? '')
+        : undefined;
 
     // A URL in an attached prompt is just as actionable as one typed underneath it.
     const gatingPrompt = orchestrating
@@ -1692,6 +1699,8 @@ export function Composer({
             // documents are named. Sending the ids without the scope that reaches them would
             // suppress the probe and then find nothing.
             ...scope,
+            // The groups the person picked, so the server refuses one whose agreement isn't accepted instead of leaving it out.
+            ...(workspaces.groupIds.length ? { selected_group_ids: workspaces.groupIds } : {}),
         };
         const tags = contextTags(turnContextItems);
         if (tags.length > 0) {
@@ -2186,6 +2195,10 @@ export function Composer({
                 {/* Above the input, matching the classic interface: the warning belongs
                     next to the message it is about, not below the send button. */}
                 <WebSearchNotice active={options.webSearch} />
+                <CaseRecordNotice workspaces={caseRecordWorkspaces(bootstrap?.scope?.groups, {
+                    searchAll: Boolean(options.documentSearch), contextItems, agentGroupId,
+                    metadata: conversationMetadata?.conversation_id === activeConversationId ? conversationMetadata : null,
+                })} />
                 <ChatConversationNotice
                     documents={Boolean(options.documentSearch || publicWorkspaceSelection || contextItems.length)}
                     group={Boolean(bootstrap?.scope?.active_group_id) || contextItems.some((item) => item.scope.kind === 'group')}
