@@ -381,6 +381,24 @@ for what agents can do.
 | Enable Planetary Computer Actions | Offers the action type and lets saved actions of the type run. While it's off, the type can't be created or tested, and existing actions stay saved but don't run. | Off | `enable_planetary_computer_action` |
 | Most scenes per search | The most scenes any action can return from one search. | 50 | `planetary_computer_max_scenes_per_search`; 1–50. An action can set a lower limit. |
 
+### Imagery Layers on Maps {#map-imagery-card}
+
+Since **1.0.417**, SimpleChat can serve imagery layers, such as a satellite
+scene, to maps. It reads them from the catalogs your Planetary Computer actions
+use. People's browsers never contact a catalog. Anyone who can open a map sees
+its layers while the action that added them is on.
+
+Agents can't add imagery layers yet, so turning this on changes nothing on maps
+today.
+
+#### Settings
+
+| Setting | What it does | Default | Notes |
+| --- | --- | --- | --- |
+| Enable Imagery Layers on Maps | Serves the layers' map tiles. | Off | `enable_map_raster_layers`. Planetary Computer actions must be on too. |
+| Tiles per person | How many map tiles SimpleChat fetches from a catalog for one person in the window. A screen of imagery is about 20 tiles. | 600 | `map_layer_tile_limit_per_user`; 10–100000. Each worker process counts separately. |
+| Limit window (seconds) | The length of time the limit covers. | 300 | `map_layer_tile_limit_window_seconds`; 60–86400. |
+
 ### Shared Map Server {#shared-map-server-card}
 
 Since **1.0.75**, the Azure Maps action can use SimpleChat's shared map server
@@ -402,6 +420,19 @@ automatically, and each group's Owner and Admins get one notification about
 theirs. See
 [Workspace artifacts](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/WORKSPACE_ARTIFACTS.md).
 
+From **1.0.434**, a map's side panel has a **History** tab that lists every
+change. A personal map's owner, or an Owner or Admin of the map's group, can undo
+one change or restore an earlier version. That needs map server version 0.6.0.
+Turn it off for everyone with **Allow Restoring Map Versions**.
+
+From **1.0.438**, **Allow Ask AI on Maps** adds an **Ask AI** tab, where people ask
+about a map or describe a change to it. It is off until you turn it on, because
+what is on the map goes to the person's chat model. It needs map server version
+0.8.0. To let it find places by name, turn on **Allow Location Lookups** as well.
+From **1.0.439** the same switch adds an **Edit** button to maps inside an answer,
+which need no map server. See
+[Map Ask AI and history](https://github.com/microsoft/simplechat/blob/Development/docs/explanation/features/MAP_ASK_AI_AND_HISTORY.md).
+
 SimpleChat checks that a person can open the conversation or the document before
 every map call, and the browser only ever talks to SimpleChat, which proxies map reads,
 live updates and tiles. See
@@ -412,9 +443,11 @@ for how it's built.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. | Off | `enable_shared_map_server` |
+| Enable Shared Map Server | Lets Azure Maps actions use the shared map server, and shows the map button, change cards and live map in chat. Downloading a map needs map server 0.9.0 or later. | Off | `enable_shared_map_server` |
 | Map server URL | Where SimpleChat reaches the map server. | Empty | `shared_map_server_url`; must use https (http only on localhost), with no query, fragment or credentials. Shared maps stay off until both this and the token audience are set. |
 | Token audience | The map server's application ID URI, which SimpleChat requests its token for. | Empty | `shared_map_server_audience`; a trailing `/.default` is removed. |
+| Allow Ask AI on Maps | Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map in an answer in its editor. | Off | `enable_map_ask_ai` |
+| Allow Restoring Map Versions | Lets a map's owner, or an Owner or Admin of its group, undo a change or restore an earlier version of a shared map. | On | `enable_map_restore` |
 
 ### Azure Maps Location Lookups {#azure-maps-lookups-card}
 

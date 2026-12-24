@@ -1,7 +1,7 @@
 # test_v2_map_document_details.py
 """
 Production-SPA coverage for the Map data section of the V2 document details pane.
-Version: 1.0.393
+Version: 1.0.453
 Implemented in: 1.0.366
 
 The section shows a map file's source format, coordinate system, conversion and layers, and a
@@ -45,12 +45,20 @@ def test_map_data_section(provenance_ui):  # noqa: F811
         raster_width=36000, raster_height=24000, raster_band_count=2, raster_dtype="float32",
         raster_bands=[{"band": 1, "description": "<i>ground</i>"}, {"band": 2, "description": None}],
         raster_pixel_size=[0.5, 0.5], raster_pixel_unit="metre",
+        raster_has_preview=True, raster_render_low=[1508.25], raster_render_high=[1892],
     )
     provenance_ui.workspace_documents["site"] = personal_document(
         "site", "Site grid", file_name="site.tif", geo_source_format="GeoTIFF", geo_source_crs="Site grid",
         geo_bbox=None, raster_width=10, raster_height=10, raster_band_count=1, raster_dtype="uint8",
         raster_pixel_size=None,
     )
+    previews = []
+
+    def send_preview(route):
+        previews.append(route.request.url)
+        route.fulfill(content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>')
+
+    provenance_ui.page.route("**/api/workspace_documents/image_preview?**", send_preview)
     open_documents(provenance_ui)
     section = details_pane(provenance_ui).locator("section", has=provenance_ui.page.get_by_role("heading", name="Map data"))
 
@@ -70,10 +78,14 @@ def test_map_data_section(provenance_ui):  # noqa: F811
     expect(section).to_contain_text("2 (float32): <i>ground</i>")
     expect(section).to_contain_text("West -111.1, south 40.6, east -111, north 40.7")
     expect(section).not_to_contain_text("Features")
+    expect(section).to_contain_text("1508.25 to 1892")
+    expect(section.get_by_role("img", name="Preview of dem.tif")).to_be_visible()
+    assert previews and all("doc_id=elevation&scope=personal&variant=thumbnail" in url for url in previews)
 
     show_details(provenance_ui, "Site grid")
     expect(section).to_contain_text("Position not known")
     expect(section).not_to_contain_text("Pixel size")
+    expect(section.get_by_role("img")).to_have_count(0)
 
     show_details(provenance_ui, "Manual upload")
     expect(section).to_have_count(0)

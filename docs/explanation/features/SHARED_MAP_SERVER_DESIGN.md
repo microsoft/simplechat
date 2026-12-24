@@ -8,7 +8,8 @@ doesn't change the version. Each build phase records the version it ships in.
 Status: **Phase 1 (map server core) built in 0.261.254**, scoped as a proof
 of concept. **Phases 2 and 3 (SimpleChat integration and the V2 live map panel) built in 1.0.75**, which also moved the
 map server to `application/external_apps/map_server/` and gave it a deployer. **Maps in Documents, sharing and archiving
-built in 1.0.367** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). No GitHub issue for phases 1 to 3.
+built in 1.0.367** ([Workspace artifacts](WORKSPACE_ARTIFACTS.md)). **GeoJSON and KML export built in 1.0.449**
+(map server 0.9.0). No GitHub issue for phases 1 to 3.
 
 Dependencies: the Azure Maps action (`semantic_kernel_plugins/azure_maps_openlayers_plugin.py`,
 `functions_azure_maps.py`), the Simple Chat action (`semantic_kernel_plugins/simplechat_plugin.py`,
@@ -49,8 +50,9 @@ Made 2026-10-04:
 Made 2026-10-04 in review. This is a proof of concept, so version 1 stays small:
 
 5. **SimpleChat only.** SimpleChat is the map server's only client. Version 1 has no MCP endpoint and no other clients.
-6. **Only agents write.** Agents, including workflow runs, create maps, start phases, link conversations, and add,
-   update or retract features. People view the map, and the panel has no editing.
+6. **The server makes every change.** Revised in 1.0.434 and 1.0.438. Agents, including workflow runs, create maps, start phases, link
+   conversations, and add, update or retract features. A person can put back what the map already held, by undoing a
+   change or restoring a version, and can describe a change in Ask AI, which is applied as typed operations. Every change is logged, and nobody draws or drags features by hand.
 7. **Shared through its document.** Revised in 1.0.367. A map stays in its owner's scope and links only to conversations
    in that scope. Sharing its entry in Documents lets other people and groups view it, never change it.
 8. **Archived, not deleted.** Revised in 1.0.367. Deleting a map's document archives the map: it takes no more writes and
@@ -88,7 +90,7 @@ flowchart LR
     end
     subgraph SimpleChat["SimpleChat (Flask)"]
         ACT[Shared map action]
-        RTS[Map routes: snapshot, events, tiles]
+        RTS[Map routes: snapshot, export, events, tiles]
     end
     subgraph MapServer["Map server (container app)"]
         API[REST API /v1]
@@ -148,6 +150,8 @@ structured change card can't be returned reliably.
   that can add content, can also change it through an agent. See [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
 - **`via`.** From map server `0.3.0` the actor says how the person reached the map: `conversation` (the default),
   `document`, `share` or `system`. The server refuses every write from `share` and `system`.
+- **Undo and restore.** Only a personal map's owner, or an Owner or Admin of the map's group. From map server `0.6.0` the
+  actor carries `can_restore` with those two calls. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 - **Scope follows the conversation.** A map opened for a group conversation is a group map, and one opened for a
   personal conversation is a personal map.
 - **Workflow runs.** A run acts as the workflow's Run-as user. A run that creates a group conversation opens the map for
@@ -178,8 +182,8 @@ never cross partitions. Items carry a `type` discriminator and a `schema_version
   of an earlier version.
 - `layer` and `layer_rev`: an imagery layer and its earlier states, kept the way features are. The map also carries
   `layer_seq`, `layer_count` and `basemap_history`, the basemap at each version it changed.
-- `change`: one log entry, with `version`, action, phase, actor, origin (conversation, message, run), the IDs it
-  added, updated or retracted, and up to five labels.
+- `change`: one log entry, with `version`, action, phase, actor (with its conversation, message and run), the IDs it
+  added, updated or retracted, and up to five labels. `origin` is `ask_ai` for a list of operations a person asked for.
 
 Features are separate items, not embedded in the map document, so a large map never nears the 2 MB item limit and each
 feature updates on its own. At about 2 KB a feature, a map with 10,000 features and its log is well under the 20 GB
@@ -229,7 +233,7 @@ times, so versions never skip or repeat. Linking or unlinking a conversation als
 doesn't add a version, because the map's content doesn't change.
 
 Showing the map **as of version N** means: features with `created_version <= N` that weren't retracted at N, each in
-the state it had at N. A feature updated after N is shown from the `feature_rev` that was current at N. Layers follow the
+the state it had at N. A feature that was retracted and came back keeps the versions it was away for in `absent_spans`. A feature updated after N is shown from the `feature_rev` that was current at N. Layers follow the
 same rule, and the basemap is the one the map had at N.
 
 ### Duplicates
@@ -259,18 +263,21 @@ These are checked on the server:
 | `GET /v1/maps?scope=` | List maps for a scope, read from `map_links`. |
 | `GET /v1/maps/{id}` | Map, phases, counts and current version. |
 | `PATCH /v1/maps/{id}` | Title, description or basemap, with `If-Match`. |
+| `POST /v1/maps/{id}:apply` | Apply a list of typed operations as one version, or none of them, with a finding for each problem. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md). |
+| `POST /v1/maps/{id}:restore`, `POST /v1/maps/{id}/changes/{change_id}:undo` | Put the map back to a version, or take back one change, as new versions. |
 | `POST /v1/maps/{id}:archive` | Stop the map. Later writes answer 409 `map_archived`; reads still work. Safe to repeat. |
 | `GET /v1/maps:all` | Every map's id, owner and version, for a `system` actor only. Paged. |
 | `POST /v1/maps/{id}/links`, `DELETE /v1/maps/{id}/links/{conversation_id}` | Link or unlink a conversation. |
 | `POST /v1/maps/{id}/phases` | Start a phase and make it current. |
 | `PATCH /v1/maps/{id}/phases/{phase_id}` | Rename a phase or change its description or color. A phase closes when the next one starts. |
 | `POST /v1/maps/{id}/features:batch` | Add features to a phase, with a duplicate rule. Returns the new version and what changed. |
-| `PATCH /v1/maps/{id}/features/{feature_id}` | Update a feature, with `If-Match`. |
+| `PATCH /v1/maps/{id}/features/{feature_id}` | Update a feature, with an optional `expected_revision`. |
 | `POST /v1/maps/{id}/features/{feature_id}:retract` | Retract a feature with a reason. |
 | `GET /v1/maps/{id}/features` | Features, filtered by phase, category, `since_version`, `as_of_version` or bounding box. Paged. |
 | `POST /v1/maps/{id}/layers`, `GET /v1/maps/{id}/layers` | Add an imagery layer, or list the ones on the map. |
 | `PATCH /v1/maps/{id}/layers/{layer_id}`, `POST /v1/maps/{id}/layers/{layer_id}:remove` | Change how a layer is shown, or remove it with a reason. |
 | `GET /v1/maps/{id}/snapshot` | A render-ready payload, as of a version and for chosen phases, in the shape today's `map_payload` uses, so existing renderers can draw it. |
+| `GET /v1/maps/{id}/export` | The map as a file: `format` is `geojson` or `kml`, as of a version and for chosen phases. `include_retracted=true` adds retracted features. From 0.7.0. |
 | `GET /v1/maps/{id}/changes` | The change log since a version. Paged. |
 | `GET /v1/maps/{id}/events` | Server-sent events, one per change: version, phase and counts. |
 | `GET /v1/tiles/{tileset}/{z}/{x}/{y}` | Cached Azure Maps tiles, for the basemaps the server offers. Answers 404 for any other, and when Azure Maps isn't configured. |
@@ -321,6 +328,7 @@ access, and is added to the route policy tests.
 - `GET /api/conversations/<conversation_id>/shared-maps` lists the maps linked to a conversation the user can open, and
   answers `enabled: false` when shared maps are off.
 - `GET /api/shared-maps/<map_id>/snapshot?conversation_id=` proxies a snapshot, optionally `as_of_version` and `phases`.
+- `GET /api/shared-maps/<map_id>/export?conversation_id=&format=` downloads the map, optionally `as_of_version` and `phases`.
 - `GET /api/shared-maps/<map_id>/changes?conversation_id=` proxies the change log.
 - `GET /api/shared-maps/<map_id>/events?conversation_id=` proxies the event stream and honours `Last-Event-ID`.
 - `GET /api/shared-maps/tiles/<tileset>/<z>/<x>/<y>` proxies tiles.
@@ -328,7 +336,10 @@ access, and is added to the route policy tests.
 Each map route works in the scope of the conversation named in the query, or of the document named by `document_id` and
 `workspace`, so a map ID alone opens nothing.
 
-The routes are read-only. Agents link maps to conversations through the action.
+- `POST /api/shared-maps/<map_id>/restore` and `POST /api/shared-maps/<map_id>/changes/<change_id>/undo` put the map back.
+- `POST /api/shared-maps/<map_id>/assist` answers a question about the map or makes the change a person described.
+
+Nothing else a browser can call changes a map. Agents link maps to conversations through the action.
 
 ### V2 UI
 
@@ -344,14 +355,16 @@ The routes are read-only. Agents link maps to conversations through the action.
   - A timeline replays the map by version or by time observed.
   - A feature popup shows its photo, fields, source, phase and who added it.
   - Changes made since you last looked are highlighted.
+  - **Download** saves the version and phases on screen as GeoJSON or KML.
   - Live updates arrive as server-sent events, the same way `collaborationEvents.ts` follows collaboration conversations.
 - **Conversation header.** A map button, with a badge when the map changes.
 
-The panel is view-only. All feature text is rendered as text, never as HTML.
+The panel has no drawing or editing. Its **History** tab lists the changes and lets people who may do so undo one or restore
+a version ([Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md)). All feature text is rendered as text, never as HTML.
 
 ### Classic UI
 
-The change card renders as a compact card that opens a full-page viewer at `/maps/<map_id>`. The docked panel is V2
+The change card renders as a compact card that opens a full-page viewer at `/maps/<map_id>`, which has the same **Download** menu. The docked panel is V2
 only.
 
 ### Workflows
@@ -411,11 +424,11 @@ Each phase is its own change and PR, and records the version it ships in.
 Out of scope for the proof of concept:
 
 - An MCP endpoint (Streamable HTTP at `/mcp`) for clients outside SimpleChat, with tools that mirror the REST API.
-- Editing the map from the panel.
+- Drawing or editing features by hand.
 - Retention.
 - Rate limiting per caller and per person.
 - Basemaps for clouds without Azure Maps.
-- GeoJSON and KML export, and a static map image for documents.
+- A static map image for documents.
 - Deployer modules and private networking.
 
 ### Location lookups
@@ -433,6 +446,11 @@ Built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery lay
 features. The map server never fetches the imagery. SimpleChat doesn't draw layers or offer them to agents yet. The
 contract, the rules and what's still to come are in [Map raster layers](MAP_RASTER_LAYERS.md).
 
+### Typed operations
+
+Built in map server `0.5.0` (SimpleChat **1.0.431**). `POST /v1/maps/{id}:apply` applies a list of operations as one
+version. Ask AI on maps uses it, from map server `0.8.0` (SimpleChat **1.0.438**). The operations are in [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
+
 ## Phase 1 as built
 
 Phase 1 shipped in version **0.261.254**. The map server reports its own version, starting at `0.1.0`.
@@ -445,9 +463,12 @@ All under `application/external_apps/map_server/` (moved there in 1.0.75):
 |---|---|
 | `mapserver/app.py` | FastAPI app factory (`create_app`), routes, error handlers, the request guard and the event stream. |
 | `mapserver/auth.py` | Entra token validation (`TokenValidator`) and the actor context (`Actor`, `X-Map-Actor`). |
-| `mapserver/engine.py` | Map operations, access checks, versioned writes and as-of reads. |
+| `mapserver/engine.py` | What each call does, access checks, versioned writes and as-of reads. |
+| `mapserver/draft.py` | The next version of a map while it is put together: the items a write reads and changes, and the batch they become. |
+| `mapserver/map_operations.py` | The typed operations of `:apply` and their checks. The same file is in SimpleChat. |
 | `mapserver/validation.py` | Normalizes features, enforces limits, and keeps photos and source links to safe https URLs. |
 | `mapserver/map_layer_contract.py` | What an imagery layer may hold. The same file is in SimpleChat. |
+| `mapserver/export.py` | Writes a map's features as GeoJSON or KML. |
 | `mapserver/store.py`, `mapserver/cosmos_store.py` | The storage interface, an in-memory store and the Cosmos DB store. |
 | `mapserver/tiles.py` | The Azure Maps tile proxy and its cache. |
 | `mapserver/settings.py`, `mapserver/models.py`, `mapserver/errors.py` | Configuration, request bodies and error codes. |
@@ -533,7 +554,7 @@ Built in **1.0.75**, integrating the map server from microsoft/simplechat PR 163
 | `functions_shared_maps.py` | The admin configuration, who a call acts for (`resolve_map_actor`), SimpleChat's token for the map server, and `MapServerClient`. |
 | `functions_shared_map_action.py` | The shared map functions, mixed into the Azure Maps action, and their change card results. |
 | `semantic_kernel_plugins/azure_maps_openlayers_plugin.py` | Offers the shared map functions or `create_map_visualization`, by the action's map source. |
-| `route_backend_shared_maps.py` | The read-only browser routes listed above. |
+| `route_backend_shared_maps.py` | The browser routes listed above. |
 | `route_frontend_shared_maps.py`, `templates/shared_map_viewer.html`, `static/js/shared-map-viewer.js` | The classic full-page viewer at `/maps/<map_id>`. |
 | `static/js/chat/chat-inline-maps.js` | The classic change card. |
 | `v2_ui/src/lib/sharedMaps.ts`, `v2_ui/src/stores/sharedMapStore.ts` | Reading change cards and snapshots, and the panel's state. |

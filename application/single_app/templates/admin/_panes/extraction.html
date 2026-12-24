@@ -654,42 +654,6 @@
                             value="{{ settings.upload_limit_raster_mb }}">
                         <div class="form-text">For workspaces. A TIFF without map coordinates, and any TIFF attached to a chat, has the picture limit.</div>
                     </div>
-                    <div class="mb-3 form-check form-switch">
-                        <input class="form-check-input" type="checkbox" id="enable_large_geospatial_uploads" name="enable_large_geospatial_uploads"
-                            {% if settings.enable_large_geospatial_uploads %}checked{% endif %}>
-                        <label class="form-check-label" for="enable_large_geospatial_uploads">Allow GeoTIFF Uploads Over 5 GB</label>
-                        <div class="form-text">Sends a GeoTIFF to a workspace in small blocks that can be resumed. Needs Enhanced Citations, which provides the storage.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="max_geospatial_file_size_mb" class="form-label">Largest GeoTIFF Sent in Blocks (MB)</label>
-                        <input type="number" class="form-control" id="max_geospatial_file_size_mb" name="max_geospatial_file_size_mb" min="1" max="204800"
-                            value="{{ settings.max_geospatial_file_size_mb }}">
-                        <div class="form-text">51200 is 50 GB.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="large_upload_block_size_mb" class="form-label">Block Size (MB)</label>
-                        <input type="number" class="form-control" id="large_upload_block_size_mb" name="large_upload_block_size_mb" min="4" max="32"
-                            value="{{ settings.large_upload_block_size_mb }}">
-                        <div class="form-text">Each block is one request, held in memory while it is checked.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="large_upload_session_idle_hours" class="form-label">Remove Unfinished Uploads After (Hours)</label>
-                        <input type="number" class="form-control" id="large_upload_session_idle_hours" name="large_upload_session_idle_hours" min="1" max="168"
-                            value="{{ settings.large_upload_session_idle_hours }}">
-                        <div class="form-text">None is kept past 7 days.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="large_upload_max_sessions_per_user" class="form-label">Unfinished Uploads per Person</label>
-                        <input type="number" class="form-control" id="large_upload_max_sessions_per_user" name="large_upload_max_sessions_per_user" min="1" max="20"
-                            value="{{ settings.large_upload_max_sessions_per_user }}">
-                        <div class="form-text">How many large files one person can be sending at a time.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label for="large_upload_max_pending_gb_per_user" class="form-label">Unfinished Data per Person (GB)</label>
-                        <input type="number" class="form-control" id="large_upload_max_pending_gb_per_user" name="large_upload_max_pending_gb_per_user" min="1" max="1000"
-                            value="{{ settings.large_upload_max_pending_gb_per_user }}">
-                        <div class="form-text">The total size of the files one person can be sending at a time.</div>
-                    </div>
                     <div class="mb-3">
                         <label for="upload_limit_audio_mb" class="form-label">Audio Limit (MB)</label>
                         <input type="number" class="form-control" id="upload_limit_audio_mb" name="upload_limit_audio_mb" min="1" max="500"

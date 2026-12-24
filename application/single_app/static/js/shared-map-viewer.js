@@ -9,6 +9,10 @@
 // Every label, description, category and field is action output, so it is only ever written with
 // textContent. Tiles come only from SimpleChat's tile route, and the map is drawn on black where a
 // tile is missing.
+//
+// The list of changes, with undo and restore, is in shared-map-history.js.
+
+import { createMapHistory } from "./shared-map-history.js";
 
 const MAP_ID_PATTERN = /^map-[0-9a-f]{20}$/;
 const PHASE_ID_PATTERN = /^P\d{1,3}$/;
@@ -165,6 +169,8 @@ function readSnapshot(raw) {
         asOfVersion: finite(raw.as_of_version) || finite(raw.version) || 1,
         phases,
         features: readFeatures(raw),
+        canRestore: raw.access?.live !== false && raw.archived !== true && raw.access?.can_restore === true,
+        restoring: raw.restoring ? { toVersion: finite(raw.restoring.to_version) || 0, undoes: safeText(raw.restoring.undoes) } : null,
         notice: raw.access?.live === false
             ? FROZEN_NOTICES[raw.access.frozen_reason] || FROZEN_NOTICES.deleted
             : raw.archived === true ? "This map was deleted from the workspace, so it can no longer change." : "",
@@ -342,6 +348,51 @@ function drawFeatures() {
 /* The side panel                                                           */
 /* ------------------------------------------------------------------------ */
 
+function shownPhases() {
+    return (state.snapshot?.phases || []).map((phase) => phase.id).filter((phaseId) => !state.hiddenPhases.has(phaseId));
+}
+
+function renderDownload() {
+    element("shared-map-download").disabled = shownPhases().length === 0;
+}
+
+/** Download the version and phases on screen. The server checks access again and writes the file. */
+async function downloadMap(format) {
+    if (state.downloading) {
+        return;
+    }
+    const phases = shownPhases();
+    const query = accessQuery();
+    query.set("format", format);
+    query.set("as_of_version", String(state.snapshot.asOfVersion));
+    if (phases.length !== state.snapshot.phases.length) {
+        query.set("phases", phases.join(","));
+    }
+    // The button stays on: Bootstrap does not close the menu of one that is turned off.
+    state.downloading = true;
+    try {
+        const response = await fetch(`/api/shared-maps/${encodeURIComponent(mapId)}/export?${query}`, { credentials: "same-origin" });
+        if (!response.ok) {
+            const body = await response.json().catch(() => null);
+            showAlert(safeText(body?.error, "The map could not be downloaded."));
+            return;
+        }
+        const named = /filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"/.exec(response.headers.get("Content-Disposition") || "");
+        const url = URL.createObjectURL(await response.blob());
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${named ? named[1] : "map"}.${format}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    } catch {
+        showAlert("The map could not be downloaded.");
+    } finally {
+        state.downloading = false;
+    }
+}
+
 function renderPhases() {
     const container = element("shared-map-phases");
     const rows = state.snapshot.phases.map((phase) => {
@@ -360,6 +411,7 @@ function renderPhases() {
             }
             drawFeatures();
             renderLegendAndList();
+            renderDownload();
         });
         const label = document.createElement("label");
         label.className = "form-check-label small d-flex align-items-center gap-1 flex-grow-1 text-truncate";
@@ -468,8 +520,15 @@ async function loadSnapshot({ highlightSince = null } = {}) {
         }
         renderHeader();
         renderPhases();
+        renderDownload();
         renderLegendAndList();
         drawFeatures();
+        if (historyVersion !== snapshot.version) {
+            historyVersion = snapshot.version;
+            mapHistory.load();
+        } else {
+            mapHistory.render();
+        }
         if (state.highlighted.size > 0) {
             window.setTimeout(() => {
                 state.highlighted = new Set();
@@ -514,6 +573,20 @@ function followLive() {
 
 let timelineTimer = null;
 
+const mapHistory = createMapHistory({
+    mapId,
+    accessQuery,
+    getView: () => ({
+        version: state.snapshot?.version || 0,
+        shownVersion: state.snapshot?.asOfVersion || 0,
+        canRestore: state.snapshot?.canRestore === true,
+        restoring: state.snapshot?.restoring || null,
+    }),
+    showVersion: (version) => showVersion(version),
+    onChanged: () => loadSnapshot(),
+});
+let historyVersion = 0;
+
 function showVersion(version) {
     state.asOfVersion = version && state.snapshot && version < state.lastVersion ? version : null;
     loadSnapshot().then(followLive);
@@ -530,6 +603,9 @@ function start() {
         timelineTimer = window.setTimeout(() => showVersion(version), TIMELINE_DELAY_MILLISECONDS);
     });
     element("shared-map-back-to-live").addEventListener("click", () => showVersion(null));
+    root.querySelectorAll("[data-map-export]").forEach((item) => {
+        item.addEventListener("click", () => downloadMap(item.dataset.mapExport));
+    });
     loadSnapshot().then(followLive);
 }
 

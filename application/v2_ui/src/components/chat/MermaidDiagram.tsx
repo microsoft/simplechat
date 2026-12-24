@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useUiStore } from '../../stores/uiStore';
 import { useBlockVisualStyle } from '../../lib/blockVisualStyle';
-import { useBlockRevisions } from '../../lib/blockRevisions';
+import { useBlockRevisions, type BlockRevisionState } from '../../lib/blockRevisions';
 import {
     isDefaultVisualStyle,
     resolveBackgroundColor,
@@ -43,6 +43,7 @@ import { registerExportDiagram } from '../../lib/exportVisuals';
 import { VisualStyleMenu } from './VisualStyleMenu';
 import { DiagramEditor } from './DiagramEditor';
 import { MarkdownOverlay } from './MarkdownOverlay';
+import { SaveBlockControl } from './SaveBlockControl';
 import {
     clampZoom,
     defaultStageHeight,
@@ -451,14 +452,88 @@ function DiagramPreview({
  * under. A diagram in a reply that is still streaming has neither, so it renders with the
  * reader's defaults and its controls say the choice will be kept once the reply finishes.
  */
-export function MermaidDiagram({
+export function MermaidDiagram({ source, messageId, blockIndex }: {
+    source: string;
+    messageId?: string;
+    blockIndex?: number;
+}) {
+    const revisions = useBlockRevisions('mermaid', source, messageId, blockIndex);
+    return <DiagramFigure source={source} messageId={messageId} blockIndex={blockIndex} revisions={revisions} />;
+}
+
+/** The background a diagram is drawn on, and the key its rendering is cached under. */
+function useDiagramSurface(theme: string, style: VisualStyle) {
+    // `theme` is a dependency because the "match theme" background resolves through the app's
+    // own surface colour, which is exactly what the theme switch changes.
+    const background = useMemo(
+        () => resolveBackgroundColor(style, themeSurfaceColor(theme === 'dark' ? '#101728' : '#ffffff')),
+        [style, theme],
+    );
+    const signature = useMemo(() => visualStyleSignature(style, background), [style, background]);
+    return { background, signature };
+}
+
+/** Edit mode for a diagram, wherever its versions are kept. */
+export function DiagramBlockEditor({ title, source, messageId, blockIndex, revisions, onClose }: {
+    title: string;
+    source: string;
+    messageId?: string;
+    blockIndex?: number;
+    revisions: BlockRevisionState;
+    onClose: () => void;
+}) {
+    const theme = useUiStore((state) => state.theme);
+    const { style } = useBlockVisualStyle('mermaid', source, messageId, blockIndex);
+    const { background, signature } = useDiagramSurface(theme, style);
+    return (
+        <MarkdownOverlay>
+            <DiagramEditor
+                title={title}
+                currentSource={revisions.source}
+                revisions={revisions.revisions}
+                currentIndex={revisions.currentIndex}
+                chat={revisions.chat}
+                canPersist={revisions.canPersist}
+                busy={revisions.busy}
+                error={revisions.error}
+                onClearError={revisions.clearError}
+                onSave={revisions.save}
+                onRestore={revisions.restore}
+                onAsk={revisions.ask}
+                threadKey={revisions.threadKey}
+                conversationId={revisions.conversationId}
+                // Passed as a render prop so the editor never writes diagram markup itself:
+                // every such sink stays in this file, which is what the boundary check in
+                // test_v2_rich_rendering.py protects.
+                renderPreview={(previewSource) => (
+                    <DiagramPreview
+                        source={previewSource}
+                        theme={theme}
+                        style={style}
+                        background={background}
+                        signature={signature}
+                    />
+                )}
+                savedItem={revisions}
+                onClose={onClose}
+            />
+        </MarkdownOverlay>
+    );
+}
+
+/** A diagram drawn from its versions. `standalone` is one shown by itself, outside a reply. */
+export function DiagramFigure({
     source,
     messageId,
     blockIndex,
+    revisions,
+    standalone = false,
 }: {
     source: string;
     messageId?: string;
     blockIndex?: number;
+    revisions: BlockRevisionState;
+    standalone?: boolean;
 }) {
     const theme = useUiStore((state) => state.theme);
     const [menuOpen, setMenuOpen] = useState(false);
@@ -475,24 +550,10 @@ export function MermaidDiagram({
     const { style, setStyle, reset, height, setHeight, resetHeight, canPersist, error } =
         useBlockVisualStyle('mermaid', source, messageId, blockIndex);
 
-    const revisions = useBlockRevisions('mermaid', source, messageId, blockIndex);
     /** The version to draw, export and download: the current revision, or the original. */
     const shownSource = revisions.source;
 
-    // `theme` is a dependency because the "match theme" background resolves through the app's
-    // own surface colour, which is exactly what the theme switch changes.
-    const background = useMemo(
-        () =>
-            resolveBackgroundColor(
-                style,
-                themeSurfaceColor(theme === 'dark' ? '#101728' : '#ffffff'),
-            ),
-        [style, theme],
-    );
-    const signature = useMemo(
-        () => visualStyleSignature(style, background),
-        [style, background],
-    );
+    const { background, signature } = useDiagramSurface(theme, style);
     const styled = !isDefaultVisualStyle(style);
 
     const state = useRenderedDiagram(shownSource, theme, style, background, signature);
@@ -543,7 +604,7 @@ export function MermaidDiagram({
         [messageId, blockIndex, shownSource, background],
     );
 
-    const title = shownSource.trim().split('\n', 1)[0] || 'Diagram';
+    const title = revisions.saved?.title || shownSource.trim().split('\n', 1)[0] || 'Diagram';
 
     // One fragment in every state, with the editor always in the same place, so a re-render
     // cannot unmount it. An AI edit or a restore changes the source, which then renders behind
@@ -639,16 +700,23 @@ export function MermaidDiagram({
                             PNG
                         </button>
 
-                        <VisualStyleMenu
-                            style={style}
-                            onChange={setStyle}
-                            onReset={reset}
-                            open={menuOpen}
-                            onToggle={() => setMenuOpen((open) => !open)}
-                            canPersist={canPersist}
-                            error={error ?? downloadError}
-                            noun="diagram"
-                        />
+                        {/* Colours are kept with a reply, so a diagram shown by itself uses the reader's default. */}
+                        {!standalone && (
+                            <VisualStyleMenu
+                                style={style}
+                                onChange={setStyle}
+                                onReset={reset}
+                                open={menuOpen}
+                                onToggle={() => setMenuOpen((open) => !open)}
+                                canPersist={canPersist}
+                                error={error ?? downloadError}
+                                noun="diagram"
+                            />
+                        )}
+                        {!standalone && (
+                            <SaveBlockControl kind="mermaid" source={source} messageId={messageId}
+                                blockIndex={blockIndex} name={title} revisions={revisions} />
+                        )}
                     </div>
                 </div>
 
@@ -679,37 +747,8 @@ export function MermaidDiagram({
             )}
 
             {editing && (
-                <MarkdownOverlay>
-                    <DiagramEditor
-                        title={title}
-                        currentSource={shownSource}
-                        revisions={revisions.revisions}
-                        currentIndex={revisions.currentIndex}
-                        chat={revisions.chat}
-                        canPersist={revisions.canPersist}
-                        busy={revisions.busy}
-                        error={revisions.error}
-                        onClearError={revisions.clearError}
-                        onSave={revisions.save}
-                        onRestore={revisions.restore}
-                        onAsk={revisions.ask}
-                        threadKey={revisions.threadKey}
-                        conversationId={revisions.conversationId}
-                        // Passed as a render prop so the editor never writes diagram markup itself:
-                        // every such sink stays in this file, which is what the boundary check in
-                        // test_v2_rich_rendering.py protects.
-                        renderPreview={(previewSource) => (
-                            <DiagramPreview
-                                source={previewSource}
-                                theme={theme}
-                                style={style}
-                                background={background}
-                                signature={signature}
-                            />
-                        )}
-                        onClose={() => setEditing(false)}
-                    />
-                </MarkdownOverlay>
+                <DiagramBlockEditor title={title} source={source} messageId={messageId}
+                    blockIndex={blockIndex} revisions={revisions} onClose={() => setEditing(false)} />
             )}
         </>
     );

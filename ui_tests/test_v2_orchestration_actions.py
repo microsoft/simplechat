@@ -30,7 +30,7 @@ sys.path.insert(0, str(FIXTURES / "orchestration"))
 
 import harness_build as hb
 from v2_admin_settings import connect_options
-from v2_pending_action_stubs import is_pending_actions_list, pending_actions_payload
+from v2_pending_action_stubs import answer_background_poll
 
 
 pytestmark = pytest.mark.ui
@@ -70,11 +70,7 @@ def action_page(page):
             and parse_qs(parsed.query).get("conversation_id") == [CONVERSATION]
         ):
             route.fulfill(json={"questions": [], "csrf_token": "fixture-token"})
-        elif f"{parsed.scheme}://{parsed.netloc}" == ORIGIN and is_pending_actions_list(
-            route.request.method, parsed.path
-        ):
-            route.fulfill(json=pending_actions_payload())
-        else:
+        elif f"{parsed.scheme}://{parsed.netloc}" != ORIGIN or not answer_background_poll(route):
             unexpected_requests.append(route.request.url)
             route.abort()
 

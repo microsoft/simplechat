@@ -384,6 +384,11 @@ var cosmosContainers = [
     defaultTtl: null
   }
   {
+    name: 'workspace_artifact_content'
+    partitionKeyPath: '/artifact_id'
+    defaultTtl: null
+  }
+  {
     name: 'upload_sessions'
     partitionKeyPath: '/user_id'
     defaultTtl: -1

@@ -648,7 +648,7 @@ function buildFolderDocumentsTable(docs) {
         const pctStr = String(doc.percentage_complete);
         const pct = /^\d+(\.\d+)?$/.test(pctStr) ? parseFloat(pctStr) : 0;
         const docStatus = doc.status || '';
-        const hasError = window.DocumentStatus.isFailure(docStatus);
+        const hasError = window.DocumentStatus.isStopped(docStatus);
         const isComplete = pct >= 100 || window.DocumentStatus.isComplete(docStatus) || hasError;
 
         const currentUserId = window.current_user_id;
@@ -664,13 +664,13 @@ function buildFolderDocumentsTable(docs) {
                     </button>
                 </span>`;
         } else if (hasError) {
-            firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${selectedDocuments.has(docId) ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="Processing Error: ${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
+            firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${selectedDocuments.has(docId) ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-danger" title="${escapeHtml(docStatus)}"><i class="bi bi-exclamation-triangle-fill"></i></span></span>`;
         } else {
             firstColHtml = `<input type="checkbox" class="form-check-input document-checkbox" data-document-id="${docId}"${selectedDocuments.has(docId) ? ' checked' : ''}><span class="expand-collapse-container"><span class="text-muted" title="Processing: ${escapeHtml(docStatus)} (${pct.toFixed(0)}%)"><i class="bi bi-hourglass-split"></i></span></span>`;
         }
 
-        // Chat button
-        let chatButton = '';
+        // Chat button, or the choice a map file is waiting for
+        let chatButton = window.DocumentCoordinateSystem?.buttonHtml(doc, 'personal', '', isOwner) || '';
         if (isComplete && !hasError) {
             chatButton = `
                 <button class="btn btn-sm btn-primary me-1 action-btn-wide text-start"

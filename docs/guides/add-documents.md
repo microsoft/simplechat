@@ -100,12 +100,13 @@ about the features and, where an agent has the Azure Maps action, have them draw
 | Imagery, elevation or another raster | The GeoTIFF `.tif` file, from version **1.0.393**, in a workspace |
 | Shapefile | One `.zip` with the `.shp`, `.shx`, `.dbf` and `.prj` files. Add the `.cpg` file if there is one |
 
-Coordinates in another coordinate system are converted to WGS 84 longitude and latitude. The file has to
-say which system it uses: for a shapefile, that is the `.prj` file. A file that does not say is refused, so
-export it again with its coordinate system. In the V2 interface, select the document and look under
+Coordinates in another coordinate system are converted to WGS 84 longitude and latitude. The file normally
+says which system it uses: for a shapefile, that is the `.prj` file. If it doesn't, you choose the system, as
+described in [Choosing a coordinate system](#choosing-a-coordinate-system). In the V2 interface, select the document and look under
 **Map data** to check the system, how it was converted and the layers found.
 
 A GeoTIFF is indexed by where it is, its resolution and its bands, so you can find it and ask about those.
+Its preview is under **Map data**, from version **1.0.453**.
 Its map coordinates have to be inside the `.tif`: export it again if they are in a separate file. A TIFF
 without them is read as a picture.
 
@@ -114,6 +115,38 @@ A `.zip` file is accepted only as a shapefile. If a file is refused, the error s
 See [Geospatial vector formats](../explanation/features/GEOSPATIAL_VECTOR_FORMATS.md) for limits and accuracy,
 [GeoJSON upload support](../explanation/features/GEOJSON_UPLOAD_SUPPORT.md) for what is indexed,
 and [GeoTIFF support](../explanation/features/GEOTIFF_SUPPORT.md) for rasters.
+
+### Choosing a coordinate system
+
+From version **1.0.399**, a map file that doesn't name its coordinate system is kept in the workspace with the
+status **Coordinate system needed**. It can't be searched or drawn until someone chooses the system. SimpleChat
+never guesses one, because a wrong system puts every feature in the wrong place.
+
+![The choice in the V2 details pane: a search for "utm 18n", the matching system selected, and where it puts the file]({{ '/images/choose-coordinate-system.png' | relative_url }})
+
+1. Open the choice. In the V2 interface, select the document and look under **Coordinate system**. In
+   the classic interface, select **Choose coordinate system** on the document.
+2. Search by name, area or EPSG code, for example `utm 18n`, `pennsylvania` or `32618`.
+3. Select a system. If the file gives its extent, you see where that system would put it. Check that this is the
+   right part of the world.
+4. Select **Use this system**. The file is read again and indexed. If its coordinates don't fit the system, the
+   document goes back to **Coordinate system needed** and says why, so you can choose another.
+
+If you don't know the system, look for a note, a metadata file or a `.prj` file that came with the data, or ask
+whoever made it. These clues help you check an answer, but don't settle it:
+
+| The coordinates look like | Often means |
+| --- | --- |
+| Between -180 and 180, and -90 and 90 | Longitude and latitude, usually WGS 84 (`EPSG:4326`) |
+| Six digits, then seven digits | A UTM zone, in metres. The zone depends on the place |
+| Up to about 20 million either way | Web Mercator (`EPSG:3857`), used by web maps |
+| Other large numbers | A national or state grid, in metres or feet |
+
+To correct a choice later, use **Change coordinate system** in the document's details (V2) or its menu (classic).
+It is offered only for a file that names no system itself.
+
+You can choose for your own files. In a group or public workspace, Owners, Admins and Document Managers can.
+A file attached to a chat without a workspace copy has to name its system.
 
 ## Metadata choices that improve retrieval
 

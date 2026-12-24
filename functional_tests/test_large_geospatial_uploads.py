@@ -2,8 +2,8 @@
 # test_large_geospatial_uploads.py
 """
 Functional test for GeoTIFF uploads sent in blocks (#2270).
-Version: 1.0.404
-Implemented in: 1.0.404
+Version: 1.0.458
+Implemented in: 1.0.458
 
 This test ensures that a file sent in blocks arrives whole or not at all: each block is checked for
 its length and digest, a lost connection resumes with the missing blocks, and a document is made only
@@ -599,6 +599,23 @@ def test_a_stored_raster_is_indexed_without_a_local_file(monkeypatch, tmp_path):
     assert updates["raster_file_size"] == 30 * 1024 ** 3
 
 
+def test_a_stored_raster_gets_its_preview_from_storage(monkeypatch, tmp_path):
+    storage, blob = blob_of(raster_files.write_geotiff(tmp_path / "dem.tif", width=2000, height=2000).read_bytes())
+    record = CosmosDict({"id": "doc-1", "blob_container": "c", "blob_path": "b"}, response_headers={})
+    monkeypatch.setattr(documents, "_get_documents_container", lambda **_scope: types.SimpleNamespace(read_item=lambda **_key: record))
+    monkeypatch.setattr(
+        documents, "_get_blob_service_client", lambda: types.SimpleNamespace(get_blob_client=lambda container, blob: storage_blob(container, blob)))
+
+    def storage_blob(container, name):
+        assert (container, name) == ("c", "b")
+        return blob
+
+    assert documents._render_stored_preview("doc-1", "dem.tif").png.startswith(b"\x89PNG")
+    assert storage.reads
+    monkeypatch.setattr(documents, "STORED_PREVIEW_TRANSFER_BYTES", 1000)
+    assert documents._render_stored_preview("doc-1", "dem.tif") is None
+
+
 # --- The record and its file -----------------------------------------------------------------------
 
 def test_a_version_with_its_own_path_is_never_copied(monkeypatch):
@@ -657,28 +674,20 @@ def test_a_zip_names_the_large_raster_it_leaves_out(monkeypatch):
 # --- Wiring ----------------------------------------------------------------------------------------
 
 def test_the_limits_are_held_to_their_ranges():
-    stored_limits = functions_settings.normalize_large_upload_limits(
-        {"max_geospatial_file_size_mb": "999999", "large_upload_block_size_mb": "1", "large_upload_session_idle_hours": "junk"},
-        {"large_upload_session_idle_hours": 48})
-    assert stored_limits == {
-        "max_geospatial_file_size_mb": 204800, "large_upload_block_size_mb": 4, "large_upload_session_idle_hours": 48,
-        "large_upload_max_sessions_per_user": 2, "large_upload_max_pending_gb_per_user": 100,
+    held = functions_settings.get_large_upload_settings(
+        {"max_geospatial_file_size_mb": 999999, "large_upload_block_size_mb": "1", "large_upload_session_idle_hours": "junk"})
+    assert held == {
+        "enabled": False, "max_file_bytes": 204800 * MB, "block_bytes": 4 * MB, "idle_hours": 24,
+        "max_sessions": 2, "max_pending_bytes": 100 * 1024 ** 3,
     }
 
 
-def test_the_admin_page_and_form_have_every_setting():
-    pane = (APP_ROOT / "templates/admin/_panes/extraction.html").read_text(encoding="utf-8")
-    form = (APP_ROOT / "route_frontend_admin_settings.py").read_text(encoding="utf-8")
+def test_the_admin_page_has_every_setting():
     import admin_settings_fields
     fields = {field["key"]: field for field in admin_settings_fields.ADMIN_SETTINGS_FIELDS["file-size-limit-section"]}
     for key, (default, least, most) in functions_settings.LARGE_UPLOAD_LIMITS.items():
         assert (fields[key]["default"], fields[key]["min"], fields[key]["max"]) == (default, least, most)
-        assert f'name="{key}" min="{least}" max="{most}"' in pane
     assert fields["enable_large_geospatial_uploads"]["default"] is False
-    assert "normalize_large_upload_limits(form_data, settings)" in form
-    # Named in the module and not only in its text: a star import does not pass this function on.
-    import route_frontend_admin_settings
-    assert route_frontend_admin_settings.normalize_large_upload_limits is functions_settings.normalize_large_upload_limits
 
 
 def test_a_block_needs_no_header_another_origin_may_not_send():

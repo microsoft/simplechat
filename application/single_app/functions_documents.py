@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from flask import Response, make_response
 from azure.core import MatchConditions
-from azure.core.exceptions import ResourceExistsError
+from azure.core.exceptions import AzureError, ResourceExistsError
 from azure.storage.blob import ContentSettings
 from blob_container_readiness import create_missing_blob_container
 from content_screening.contracts import (
@@ -80,8 +80,12 @@ from openai import AzureOpenAI
 from typing import List
 from werkzeug.utils import secure_filename
 from functions_appinsights import log_event
+from functions_coordinate_systems import (
+    DocumentWaitingError, assigned_coordinate_system_fields, coordinate_system_hold,
+)
 from functions_geojson import build_geojson_chunks, geojson_document_metadata, summarize_geojson
 from functions_geospatial_convert import (
+    CoordinateSystemNeededError,
     conversion_document_metadata,
     conversion_summary_lines,
     convert_vector_file,
@@ -140,7 +144,15 @@ from functions_document_access_index import (
     validate_document_access_index_shadow,
 )
 from functions_data_management_search_write_fence import DataManagementSearchWritesFrozenError
-from functions_geotiff import build_geotiff_summary, geotiff_document_metadata, read_geotiff
+from functions_blob_ranges import BlobRangeOpener
+from functions_geotiff import (
+    PREVIEW_FILE_NAME,
+    build_geotiff_summary,
+    geotiff_document_metadata,
+    preview_document_metadata,
+    read_geotiff,
+    render_preview,
+)
 from functions_image_formats import is_raster_too_large_to_load
 from functions_group_document_projection_fence import (
     GROUP_DOCUMENT_PROJECTION_WRITER,
@@ -1431,6 +1443,7 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
     for blob_path in [
         primary_blob_path, document_item.get("archived_blob_path"),
         document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+        document_item.get("raster_preview_blob_path"),
     ]:
         if not container_name or not blob_path:
             continue
@@ -6036,6 +6049,7 @@ def delete_from_blob_storage(
                 path for path in (
                     document_item.get("blob_path"), document_item.get("archived_blob_path"),
                     document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
+                    document_item.get("raster_preview_blob_path"),
                 )
                 if isinstance(path, str) and path
             }
@@ -10252,6 +10266,31 @@ def _store_map_features(geojson_data, document_id, user_id, update_callback, gro
         )
 
 
+def delete_map_features(document, user_id, group_id=None, public_workspace_id=None):
+    """Remove the features kept for a map file that is about to be read again with another coordinate system.
+
+    They hold the old positions, and the new reading may be held or may fail to keep its own.
+    """
+    paths = [path for path in (document.get("geo_features_blob_path"), document.get("geo_features_index_path")) if path]
+    if not paths:
+        return
+    container = document.get("blob_container") or _get_blob_container_name(
+        group_id=group_id, public_workspace_id=public_workspace_id,
+    )
+    client = _get_blob_service_client().get_container_client(container)
+    for path in paths:
+        try:
+            client.delete_blob(path)
+        except Exception as error:
+            if getattr(error, "status_code", None) != 404:
+                raise
+    # update_document skips None, so an empty path is what clears the field.
+    update_document(
+        document_id=document["id"], user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+        geo_features_blob_path="", geo_features_index_path="",
+    )
+
+
 def process_geospatial(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, group_id=None, public_workspace_id=None, auto_extract_metadata=True):
     """
     Processes map files: GeoJSON, KML, KMZ, GPX, GeoPackage and zipped shapefiles.
@@ -10265,11 +10304,30 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     is_public_workspace = public_workspace_id is not None
 
     update_callback(status="Reading map file...")
+    document_item = get_document_metadata(
+        document_id=document_id, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+    ) or {}
     try:
         geojson_data, conversion = convert_vector_file(
             temp_file_path, original_filename,
             max_unpacked_bytes=effective_upload_limit(original_filename, get_settings()).max_bytes,
+            assigned_crs=document_item.get("geo_assigned_crs") or None,
         )
+    except CoordinateSystemNeededError as e:
+        # The document waits for a person to choose, and the choice needs the file again. Without
+        # Blob Storage, or for a file that is being screened or published, it is refused instead.
+        if (
+            current_extraction(document_id) is not None or document_item.get(PUBLICATION_BINDING)
+            or not (enable_enhanced_citations or CLIENTS.get("storage_account_office_docs_client"))
+        ):
+            raise Exception(f"{original_filename} can't be used: {e}") from e
+        upload_to_blob(
+            temp_file_path=temp_file_path, user_id=user_id, document_id=document_id,
+            blob_filename=original_filename, update_callback=update_callback,
+            group_id=group_id, public_workspace_id=public_workspace_id,
+            mark_enhanced_citations=bool(enable_enhanced_citations),
+        )
+        raise coordinate_system_hold(e) from e
     except PublicValueError as e:
         if original_filename.lower().endswith('.geojson'):
             raise Exception(f"{original_filename} is not valid GeoJSON: {e}") from e
@@ -10304,7 +10362,10 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     summary = summarize_geojson(geojson_data)
     # The index text is built; a large file's parsed geometry isn't held while chunks are embedded.
     del geojson_data
-    update_callback(**geojson_document_metadata(summary), **conversion_document_metadata(conversion))
+    update_callback(
+        **geojson_document_metadata(summary), **conversion_document_metadata(conversion),
+        **assigned_coordinate_system_fields(conversion["assigned_crs_used"]),
+    )
     log_event(
         "[GEOSPATIAL_INGESTION] Built index chunks",
         extra={
@@ -10389,12 +10450,87 @@ def process_geospatial(document_id, user_id, temp_file_path, original_filename, 
     return total_chunks_saved, total_embedding_tokens, embedding_model_name
 
 
+def _add_raster_preview(preview, document_id, user_id, update_callback, group_id=None, public_workspace_id=None):
+    """Keep a raster's preview beside its original, and describe it when image analysis is on.
+
+    Neither is needed to index the file, so a failure is logged and the upload goes on.
+    """
+    if current_extraction(document_id) is not None:
+        return
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        blob_container = document.get("blob_container") or _get_blob_container_name(
+            group_id=group_id, public_workspace_id=public_workspace_id,
+        )
+        path = f"{public_workspace_id or group_id or user_id}/geo-rasters/{document_id}/{PREVIEW_FILE_NAME}"
+        client = _ensure_blob_container_ready(_get_blob_service_client(), blob_container)
+        client.get_blob_client(path).upload_blob(preview.png, overwrite=True, metadata={"document_id": str(document_id)})
+        update_callback(raster_preview_blob_path=path, raster_has_preview=True)
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Raster preview could not be stored.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.ERROR,
+            exceptionTraceback=True,
+        )
+
+    settings = get_settings()
+    if not settings.get('enable_multimodal_vision', False):
+        return
+    update_callback(status="Performing AI vision analysis...")
+    analysis = None
+    try:
+        with tempfile.TemporaryDirectory(prefix="sc_raster_preview_") as directory:
+            picture = os.path.join(directory, PREVIEW_FILE_NAME)
+            with open(picture, "wb") as handle:
+                handle.write(preview.png)
+            analysis = analyze_image_with_vision_model(picture, user_id, document_id, settings)
+    except Exception as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Raster preview could not be described.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+    if _is_usable_vision_analysis(analysis):
+        # Written before the index record is saved, which adds it to the record's text.
+        update_callback(
+            vision_analysis=analysis,
+            vision_description=analysis.get('description', ''),
+            vision_objects=analysis.get('objects', []),
+            vision_extracted_text=analysis.get('text', ''),
+        )
+
+
+# Enough to sample any raster stored in rows. One in blocks without overviews has to be read whole.
+STORED_PREVIEW_TRANSFER_BYTES = 2 * 1024 ** 3
+
+
+def _render_stored_preview(document_id, original_filename, group_id=None, public_workspace_id=None):
+    """The preview of a raster that is only in storage, or None when drawing it would read too much of it."""
+    try:
+        container = _get_documents_container(group_id=group_id, public_workspace_id=public_workspace_id)
+        document = container.read_item(item=document_id, partition_key=document_id)
+        source = _get_blob_service_client().get_blob_client(
+            container=document["blob_container"], blob=document["blob_path"],
+        )
+        with BlobRangeOpener(source, max_transfer_bytes=STORED_PREVIEW_TRANSFER_BYTES).reading() as opener:
+            return render_preview(original_filename, opener=opener)
+    except (AzureError, OSError) as error:
+        log_event(
+            "[GEOSPATIAL_INGESTION] Stored raster could not be read for its preview.",
+            extra={"document_id": document_id, "error_type": type(error).__name__},
+            level=logging.WARNING,
+        )
+        return None
+
+
 def process_geotiff(document_id, user_id, temp_file_path, original_filename, enable_enhanced_citations, update_callback, details, group_id=None, public_workspace_id=None, stored_size_bytes=None):
     """
     Indexes a georeferenced TIFF by what it is and where, from its header.
 
-    ``details`` is what read_geotiff returned. The pixels are not decoded, and text extraction is
-    skipped: it returns little from imagery and is charged by the page.
+    ``details`` is what read_geotiff returned. Text extraction is skipped: it returns little from
+    imagery and is charged by the page. Image analysis reads the preview, never the original.
 
     ``stored_size_bytes`` is given instead of a temporary file when the original is already in storage.
     """
@@ -10435,9 +10571,19 @@ def process_geotiff(document_id, user_id, temp_file_path, original_filename, ena
         level=logging.INFO,
     )
 
+    update_callback(status="Drawing a preview...")
+    if stored_size_bytes is None:
+        preview = render_preview(temp_file_path)
+    else:
+        preview = _render_stored_preview(document_id, original_filename, group_id, public_workspace_id)
+    if preview is not None:
+        update_callback(**preview_document_metadata(preview))
+        if enable_enhanced_citations:
+            _add_raster_preview(preview, document_id, user_id, update_callback, group_id, public_workspace_id)
+
     update_callback(current_file_chunk=1, status="Saving chunk 1/1...")
     token_usage = save_chunks(
-        page_text_content=build_geotiff_summary(details, original_filename, size_bytes),
+        page_text_content=build_geotiff_summary(details, original_filename, size_bytes, preview),
         page_number=1,
         file_name=original_filename,
         user_id=user_id,
@@ -13432,7 +13578,9 @@ def _process_document_upload_background_impl(
                     'status': final_status,
                     'upload_date': doc_metadata.get('upload_date') if doc_metadata else None,
                     'document_classification': doc_metadata.get('document_classification') if doc_metadata else None
-                }
+                },
+                # A map file is processed again when its coordinate system is chosen; it is still one upload.
+                idempotency_key=document_id if file_ext.lstrip('.') in GEOSPATIAL_EXTENSIONS else None,
             )
 
             # Log embedding token usage separately for easy reporting
@@ -13572,6 +13720,12 @@ def _process_document_upload_background_impl(
                 level=logging.ERROR,
             )
             raise ScreeningError(code=capture.failure_code) from e
+        if isinstance(e, DocumentWaitingError):
+            update_doc_callback(**e.fields)
+            sync_chat_upload_workspace_attachment_status(get_document_metadata(
+                document_id=document_id, user_id=user_id, group_id=group_id, public_workspace_id=public_workspace_id,
+            ))
+            return None
         error_msg = f"Processing failed: {str(e)}"
         print(f"Error processing {document_id} ({original_filename}): {error_msg}")
         _update_failed_document_chunk_count(

@@ -273,7 +273,7 @@ again on the server, with a message that gives the limit and the reason.
 where it is, its resolution and its bands, and text extraction is skipped for it. With the setting off,
 every TIFF is a picture. See [GeoTIFF support](../explanation/features/GEOTIFF_SUPPORT.md).
 
-**Allow GeoTIFF Uploads Over 5 GB** is off by default and needs Enhanced Citations. It accepts a GeoTIFF for a
+**Allow GeoTIFF Uploads Over 5 GB**, in the V2 admin settings, is off by default and needs Enhanced Citations. It accepts a GeoTIFF for a
 workspace in small blocks that can be resumed, up to 50 GB unless you change it. The upload pages do not use it
 yet: that comes in a later version. Leave it off if you rely on the storage account's own malware scanning, because
 the application does not wait for the result. The settings under it limit the file size, the block size, how long an

@@ -2,7 +2,7 @@
 # test_geojson_upload_support.py
 """
 Functional test for GeoJSON upload support.
-Version: 1.0.366
+Version: 1.0.399
 Implemented in: 1.0.338
 
 This test ensures that .geojson files are accepted by the workspace and chat upload
@@ -30,6 +30,7 @@ REPO_ROOT = TEST_ROOT.parent
 APP_ROOT = REPO_ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_ROOT))
 
+import functions_coordinate_systems as coordinate_systems  # noqa: E402
 import functions_geojson as geojson  # noqa: E402
 import functions_geospatial_convert as geospatial  # noqa: E402
 from public_errors import PublicValueError, public_error_message  # noqa: E402
@@ -381,6 +382,9 @@ class GeoJsonUploadPathTests(unittest.TestCase):
             "summarize_geojson": geojson.summarize_geojson,
             "geojson_document_metadata": geojson.geojson_document_metadata,
             "PublicValueError": PublicValueError,
+            "CoordinateSystemNeededError": geospatial.CoordinateSystemNeededError,
+            "assigned_coordinate_system_fields": coordinate_systems.assigned_coordinate_system_fields,
+            "get_document_metadata": lambda **kwargs: {},
             "get_settings": lambda: {"enable_extract_meta_data": False},
             "get_chunk_size_config": lambda settings: {"json": {"value": 4000, "unit": "characters"}},
             "upload_to_blob": lambda **kwargs: blob_uploads.append(kwargs),
