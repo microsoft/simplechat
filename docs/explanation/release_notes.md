@@ -2,6 +2,14 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.415)**
+
+#### Bug Fixes
+
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
 ### **(v1.0.414)**
 
 #### Bug Fixes
