@@ -10,6 +10,9 @@ function *before* the core was factored out of it. Every case must still produce
 same result or error, byte for byte, and make the same calls into the document,
 workspace, tag and conversation boundaries.
 
+Since 1.0.440 the group role check also asks for the workspace agreement. The fixture predates it, so
+that one argument is checked here on its own and everything else is still compared with the fixture.
+
 Never regenerate the fixture to make this test pass. A difference is a behavior change
 in the question card, and has to be justified or fixed rather than re-recorded.
 """
@@ -182,6 +185,15 @@ def run_cases():
     return outcomes
 
 
+def _without_agreement(calls):
+    """The calls as the fixture has them. Every group role check must ask for the agreement to chat."""
+    calls = deepcopy(calls)
+    for call in calls:
+        if call['fn'] == 'assert_group_role' and call['arguments'].pop('agreement', None) != 'chat':
+            raise AssertionError(f'A group was checked without its agreement: {call}')
+    return calls
+
+
 def _serialized(value):
     return json.dumps(value, ensure_ascii=False)
 
@@ -199,7 +211,7 @@ class ElicitationReferenceGoldenTests(unittest.TestCase):
                 expected_outcome = {key: expected[key] for key in ('result', 'error') if key in expected}
                 actual_outcome = {key: actual[name][key] for key in ('result', 'error') if key in actual[name]}
                 self.assertEqual(_serialized(expected_outcome), _serialized(actual_outcome))
-                self.assertEqual(_serialized(expected['calls']), _serialized(actual[name]['calls']))
+                self.assertEqual(_serialized(expected['calls']), _serialized(_without_agreement(actual[name]['calls'])))
 
     def test_the_golden_covers_success_and_every_error_family(self):
         golden = json.loads(GOLDEN_PATH.read_text(encoding='utf-8'))

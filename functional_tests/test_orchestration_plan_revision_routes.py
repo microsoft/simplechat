@@ -173,6 +173,27 @@ class PlanRevisionRouteTests(unittest.TestCase):
             'edits': editor['edits'], **fields,
         }, buffered=True)
 
+    def test_a_named_group_is_asked_for_its_agreement(self):
+        """From 1.0.440: a group in the request needs its agreement, and a request without one asks nothing."""
+        policy = importlib.import_module("functions_workspace_agreement_policy")
+        asked = []
+
+        def agreed_request_groups(data, group_ids, user_id):
+            asked.append((list(group_ids), user_id))
+            raise policy.WorkspaceAgreementRequired({"id": "group-1", "name": "Case team"}, 1)
+
+        groups = context_routes.fake_module("functions_group", agreed_request_groups=agreed_request_groups)
+        with patch.dict(context_routes.sys.modules, {"functions_group": groups}):
+            self.planned()
+            self.assertEqual(asked, [])
+            runs = len(self.runs.items)
+            response, _ = self.plan(turn_id="turn2", active_group_ids=["group-1"], doc_scope="group")
+        self.assertEqual(asked, [(["group-1"], "user1")])
+        self.assertEqual(response.status_code, 403)
+        body = json.loads(response.get_data(as_text=True))
+        self.assertEqual((body["error_code"], body["group_id"]), ("workspace_agreement_required", "group-1"))
+        self.assertEqual(len(self.runs.items), runs, "A refused request must not save a run.")
+
     def test_application_version(self):
         assert_app_version_at_least('0.261.103')
 
