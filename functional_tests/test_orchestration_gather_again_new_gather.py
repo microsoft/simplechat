@@ -271,7 +271,7 @@ def _decide(route, monkeypatch, outcome, *, record=None, budget=None, facts=None
         monkeypatch.setattr(route, "turn_call_budget", lambda settings: budget)
     context = SimpleNamespace(run_id="run-1", conversation_id="conversation-1", turn_id="turn-1", attempt_index=1)
     asked = {"step_id": "write", "gaps": GAPS, "gathered": GATHERED, "round": 1, "earlier": None, **(facts or {})}
-    decision = route._decide_gap("run-1", "conversation-1", "owner", {**ON, "chat_orchestration_max_recovery_rounds": 3}, context, asked)
+    decision = route._decide_gap("run-1", "conversation-1", "owner", {**ON, "chat_orchestration_max_recovery_rounds": 3}, context, asked, person_approves=True)
     [extra] = [extra for message, extra in logged if "decided about a gap" in message]
     entries = route.ledger_of(context).entries()
     assert all("unrecorded" not in entry for entry in entries)
@@ -376,10 +376,11 @@ def test_an_attempt_the_server_follows_is_given_the_decision(modules, monkeypatc
     print("Testing the decision an attempt is given...")
     route = modules.route
     calls = []
-    monkeypatch.setattr(route, "_decide_gap", lambda *args: calls.append(args) or {"outcome": "gather"})
+    monkeypatch.setattr(route, "_decide_gap", lambda *args, **facts: calls.append(args) or {"outcome": "gather"})
     execution = SimpleNamespace(context=SimpleNamespace())
     route._follow_attempt(
         execution, run_id="run-1", conversation_id="conversation-1", user_id="owner", settings=ON, followed=True,
+        driver=route.request_driver(),
     )
     assert execution.context.failure_followed is True
     assert execution.context.gap_decider({"step_id": "write"}) == {"outcome": "gather"}
@@ -390,6 +391,7 @@ def test_an_attempt_the_server_follows_is_given_the_decision(modules, monkeypatc
     # An attempt nothing follows holds no answer, so nothing is asked.
     route._follow_attempt(
         execution, run_id="run-1", conversation_id="conversation-1", user_id="owner", settings=ON, followed=False,
+        driver=route.request_driver(),
     )
     assert execution.context.failure_followed is False and execution.context.gap_decider is None
     print("Test passed!")
