@@ -613,6 +613,8 @@ def chat(saved_chat, monkeypatch):
         ).withhold_unavailable_document_request,
         # The real empty read: these saved-analysis turns ask for no reply length.
         "RequestedLengthRead": __import__("functions_requested_length").RequestedLengthRead,
+        # These histories hold no map, so none has a layer to hide (test_map_hidden_layers.py checks the rule).
+        "hide_layers_in_messages": lambda messages, user_id: messages,
     })
     names = {
         "SavedAnalysisFollowupUnsupported", "_invoke_saved_analysis_chat_reply",
