@@ -885,6 +885,14 @@ class WorkflowEditorFixture(WorkspaceAuthoringFixture):
             ]
             options.update(self.editor_option_overrides)
             self._json(route, options)
+        elif path in (
+            "/api/user/workflows/document-selection/preview", "/api/group/workflows/document-selection/preview",
+        ) and method == "POST":
+            # A task that chooses documents when it runs shows what matches as soon as it is opened.
+            self._json(route, {
+                "count": 0, "count_exact": True, "limit": 10, "within_limit": True,
+                "cutoff_ts": 1700000000, "items": [], "advisory": True,
+            })
         elif path == FILE_SYNC_SOURCES_PATH and method == "GET":
             self._group_file_sync_sources(route, entry)
         elif path == PERSONAL_FILE_SYNC_SOURCES_PATH and method == "GET":

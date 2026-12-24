@@ -35,7 +35,8 @@ export function WorkflowWorkspacePicker({ workspaces, selected, onChange }: {
             </label>
         </div>
         <p role="status" className="text-xs text-text-3">
-            {matching.length} matching workspaces. Showing up to 25; search to find any authorized workspace.
+            {matching.length === 1 ? '1 workspace matches.' : `${matching.length} workspaces match.`}
+            {matching.length > 25 ? ' The first 25 are listed, so search by name to find the others.' : ''}
         </p>
         <ul aria-label="Available source workspaces" className="max-h-60 space-y-2 overflow-y-auto">
             {matching.slice(0, 25).map((workspace) => {
@@ -49,16 +50,16 @@ export function WorkflowWorkspacePicker({ workspaces, selected, onChange }: {
                 </li>;
             })}
         </ul>
-        {!matching.length ? <p className="text-sm text-text-2">No matching authorized workspace. Try another name or source kind.</p> : null}
+        {!matching.length ? <p className="text-sm text-text-2">No workspaces match. Try another name or kind of source.</p> : null}
         <p className="text-sm font-medium text-text-1">Selected workspaces ({selected.length} / 20)</p>
-        <p className="text-xs text-text-3">The 20-workspace limit applies to your selection, not available search results.</p>
+        <p className="text-xs text-text-3">You can choose up to 20 workspaces.</p>
         <ul aria-label="Selected source workspaces" className="space-y-2">
             {selected.map((item) => {
                 const workspace = workspaces.find((candidate) => documentScopeKey(candidate) === documentScopeKey(item));
                 return <li key={documentScopeKey(item)} className="flex min-w-0 items-center gap-3">
                     <span className="min-w-0 flex-1 break-words text-sm text-text-1">
                         {workspace ? label(workspace) : 'Unavailable workspace'}
-                        {!workspace ? <span role="alert" className="block text-danger">Remove this source or restore access before running.</span> : null}
+                        {!workspace ? <span role="alert" className="block text-danger">You can’t open this workspace any more. Remove it or ask for access before the workflow runs.</span> : null}
                     </span>
                     <button type="button" className={buttonClass} aria-label={workspace ? `Remove ${label(workspace)}` : 'Remove unavailable workspace'}
                         onClick={() => {

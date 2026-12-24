@@ -4,11 +4,12 @@
 import copy
 from contextlib import contextmanager
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
 import os
 import time
+from zoneinfo import ZoneInfo
 
 import regex
 
@@ -24,8 +25,12 @@ SELECTION_DEADLINE_SECONDS = 30
 REGEX_TIMEOUT_SECONDS = 0.02
 WINDOW_ROLLING = 'rolling'
 WINDOW_SINCE_LAST_RUN = 'since_last_run'
+WINDOW_NONE = 'none'
+WINDOW_BETWEEN = 'between'
 ON_EMPTY_SKIP_RUN = 'skip_run'
 DEFAULT_FIRST_RUN_MINUTES = 24 * 60
+# An action always stores a window length. A window with no length of its own keeps this one.
+DEFAULT_WINDOW_MINUTES = 60
 # A document is stamped just before it is written, so the newest seconds are left to the next run.
 SINCE_LAST_RUN_SETTLE_SECONDS = 10
 # An unfinished document holds the window back for this long, then it is passed over and reported.
@@ -37,6 +42,8 @@ FILE_TYPES = (
     'txt', 'md', 'json', 'xml', 'html', 'htm', 'tsv', 'png', 'jpg', 'jpeg', 'tiff',
 )
 TEXT_OPERATORS = ('equals', 'starts_with', 'contains', 'regex')
+TAG_VALUE_OPERATORS = ('has_any', 'has_all', 'has_none')
+TAG_EMPTY_OPERATOR = 'is_empty'
 FILTER_FIELDS = ('filename', 'tags', 'file_type', 'classification', 'author', 'keywords')
 _selected_sources = ContextVar('workflow_selected_document_sources', default=None)
 
@@ -124,6 +131,38 @@ def validate_recent_window(value):
     return value
 
 
+def _between_bounds(window):
+    """The first second of the first day and of the day after the last one, in the window's time zone."""
+    zone = ZoneInfo(window['timezone'])
+    first, last = (date.fromisoformat(window[name]) for name in ('from', 'to'))
+    return tuple(
+        datetime(day.year, day.month, day.day, tzinfo=zone).timestamp() for day in (first, last + timedelta(days=1))
+    )
+
+
+def _normalize_between_window(value):
+    if value.keys() != {'kind', 'from', 'to', 'timezone'} or not all(
+        isinstance(value[name], str) for name in ('from', 'to', 'timezone')
+    ):
+        raise DocumentSelectionError('document_selection_window_invalid', 'Choose a start date and an end date.')
+    window = {name: value[name] for name in ('kind', 'from', 'to', 'timezone')}
+    try:
+        for name in ('from', 'to'):
+            if date.fromisoformat(window[name]).isoformat() != window[name]:
+                raise ValueError(name)
+        start, end = _between_bounds(window)
+    # An unknown zone is a KeyError, and a malformed zone name can reach the file system.
+    except (ValueError, KeyError, OverflowError, OSError):
+        raise DocumentSelectionError(
+            'document_selection_window_invalid', 'Choose a valid start date, end date and time zone.',
+        ) from None
+    if start >= end:
+        raise DocumentSelectionError(
+            'document_selection_window_invalid', 'The end date must be the same as or later than the start date.',
+        )
+    return window
+
+
 def normalize_selection_window(value):
     """A closed window object. A kind this version doesn't know is refused, never read as rolling."""
     invalid = DocumentSelectionError('document_selection_window_invalid', 'Review the document time window.')
@@ -139,6 +178,12 @@ def normalize_selection_window(value):
             raise invalid
         minutes = validate_recent_window(value.get('first_run_minutes', DEFAULT_FIRST_RUN_MINUTES))
         return {'kind': kind, 'first_run_minutes': minutes}
+    if kind == WINDOW_NONE:
+        if value.keys() != {'kind'}:
+            raise invalid
+        return {'kind': kind}
+    if kind == WINDOW_BETWEEN:
+        return _normalize_between_window(value)
     raise DocumentSelectionError(
         'document_selection_window_unsupported', 'This document time window is not supported by this version.',
     )
@@ -154,6 +199,11 @@ def selection_window_minutes(selection, recent_window_minutes):
     window = selection.get('window')
     if window is None:
         return validate_recent_window(recent_window_minutes)
+    if window['kind'] in (WINDOW_NONE, WINDOW_BETWEEN):
+        # Nothing reads this length while the window is set; it is what the field keeps in the record.
+        return validate_recent_window(
+            DEFAULT_WINDOW_MINUTES if recent_window_minutes is None else recent_window_minutes
+        )
     return window['minutes'] if window['kind'] == WINDOW_ROLLING else window['first_run_minutes']
 
 
@@ -211,8 +261,11 @@ def normalize_document_selection(value):
         field, operator, operand = node.get('field'), node.get('operator'), node.get('value')
         if field not in FILTER_FIELDS or type(node.get('match_case', False)) is not bool:
             raise DocumentSelectionError('document_selection_filter_invalid', 'Choose a supported document filter.')
-        if field in ('tags', 'file_type'):
-            if operator not in (('has_any',) if field == 'file_type' else ('has_any', 'has_all')) or (
+        if field == 'tags' and operator == TAG_EMPTY_OPERATOR:
+            if 'value' in node or 'match_case' in node:
+                raise DocumentSelectionError('document_selection_filter_invalid', 'The "no tags" filter does not take a value.')
+        elif field in ('tags', 'file_type'):
+            if operator not in (('has_any',) if field == 'file_type' else TAG_VALUE_OPERATORS) or (
                 not isinstance(operand, list) or not 1 <= len(operand) <= 100
                 or any(not isinstance(item, str) or not item.strip() or len(item) > 256 for item in operand)
                 or len(set(operand)) != len(operand)
@@ -248,7 +301,17 @@ class DocumentSelectionMatcher:
     def __init__(self, selection, window_minutes, *, now=None):
         self.selection = normalize_document_selection(selection)
         self.captured_at = int(time.time() if now is None else now)
-        self.cutoff = self.captured_at - selection_window_minutes(self.selection, window_minutes) * 60
+        window = self.selection.get('window') or {}
+        minutes = selection_window_minutes(self.selection, window_minutes)
+        self.window_kind = window.get('kind', WINDOW_ROLLING)
+        self.any_time = self.window_kind == WINDOW_NONE
+        self.before = None
+        if self.any_time:
+            self.cutoff = 0
+        elif self.window_kind == WINDOW_BETWEEN:
+            self.cutoff, self.before = (int(bound) for bound in _between_bounds(window))
+        else:
+            self.cutoff = self.captured_at - minutes * 60
         self.patterns = {}
 
         def compile_patterns(node):
@@ -276,8 +339,13 @@ class DocumentSelectionMatcher:
         return timestamp
 
     def matches(self, document):
+        if self.any_time:
+            # A document with no readable date still belongs to "any time".
+            return self.matches_filters(document)
         timestamp = self.timestamp(document)
         if type(timestamp) not in (int, float) or not self.cutoff <= timestamp <= self.captured_at:
+            return False
+        if self.before is not None and timestamp >= self.before:
             return False
         return self.matches_filters(document)
 
@@ -286,7 +354,9 @@ class DocumentSelectionMatcher:
             if 'conditions' in node:
                 children = node['conditions']
                 return (all if node['operator'] == 'and' else any)(evaluate(child) for child in children) if children else True
-            field, operator, value = node['field'], node['operator'], node['value']
+            field, operator, value = node['field'], node['operator'], node.get('value')
+            if field == 'tags' and operator in ('has_none', TAG_EMPTY_OPERATOR) and document.get('tags') is None:
+                return True  # A document that was never tagged has no tags field.
             raw = {
                 'filename': document.get('file_name'), 'tags': document.get('tags'),
                 'file_type': [os.path.splitext(str(document.get('file_name') or ''))[1].lower().lstrip('.')],
@@ -299,6 +369,8 @@ class DocumentSelectionMatcher:
                 return False
             values = raw if isinstance(raw, list) else [raw]
             values = [item for item in values if isinstance(item, str)]
+            if operator == TAG_EMPTY_OPERATOR:
+                return not any(item.strip() for item in values)
             if operator == 'regex':
                 try:
                     return any(self.patterns[id(node)].search(item, timeout=REGEX_TIMEOUT_SECONDS) is not None for item in values)
@@ -310,6 +382,8 @@ class DocumentSelectionMatcher:
             actual = [fold(item) for item in values]
             if isinstance(value, list):
                 wanted = [fold(item) for item in value]
+                if operator == 'has_none':
+                    return not any(item in actual for item in wanted)
                 return (all if operator == 'has_all' else any)(item in actual for item in wanted)
             wanted = fold(value)
             return any(
@@ -320,11 +394,15 @@ class DocumentSelectionMatcher:
 
 
 def filter_schema(depth=MAX_FILTER_DEPTH):
+    untagged = {
+        'type': 'object', 'additionalProperties': False, 'required': ['field', 'operator'],
+        'properties': {'field': {'enum': ['tags']}, 'operator': {'enum': [TAG_EMPTY_OPERATOR]}},
+    }
     predicate = {
         'type': 'object', 'additionalProperties': False, 'required': ['field', 'operator', 'value'],
         'properties': {
             'field': {'enum': list(FILTER_FIELDS)},
-            'operator': {'enum': [*TEXT_OPERATORS, 'has_any', 'has_all']},
+            'operator': {'enum': [*TEXT_OPERATORS, *TAG_VALUE_OPERATORS]},
             'value': {'oneOf': [
                 {'type': 'string', 'minLength': 1, 'maxLength': 256},
                 {'type': 'array', 'minItems': 1, 'maxItems': 100, 'uniqueItems': True,
@@ -334,8 +412,8 @@ def filter_schema(depth=MAX_FILTER_DEPTH):
         },
     }
     if depth == 1:
-        return predicate
-    return {'oneOf': [predicate, {
+        return {'oneOf': [predicate, untagged]}
+    return {'oneOf': [predicate, untagged, {
         'type': 'object', 'additionalProperties': False, 'required': ['operator', 'conditions'],
         'properties': {
             'operator': {'enum': ['and', 'or']},
@@ -419,7 +497,7 @@ class _WindowCut(DocumentSelectionError):
 
 def _select_since_last_run(
     workflow, matcher, action, settings, *, actor_user_id, limit, iter_documents, check, readers, merge_extensions,
-    mark, mark_key, run_id, stats,
+    mark, mark_key, run_id, stats, describe,
 ):
     """Choose the oldest documents that are new since the mark, then open only those.
 
@@ -431,7 +509,8 @@ def _select_since_last_run(
     selection = matcher.selection
     time_basis = selection['time_basis']
     digest = selection_digest(selection, action)
-    start = _stored_position(mark, digest, time_basis) or (matcher.cutoff, '')
+    stored = _stored_position(mark, digest, time_basis)
+    start = stored or (matcher.cutoff, '')
     end = (matcher.captured_at - SINCE_LAST_RUN_SETTLE_SECONDS, '')
     # Only the added time is in the catalog, so only it can bound and order the read.
     ordered = time_basis == 'added'
@@ -486,6 +565,7 @@ def _select_since_last_run(
                 return False
             if position[1] not in found:
                 found[position[1]] = (position, scope)
+                describe(document, timestamp)
                 progress['matches'] += 1
             return False
 
@@ -536,6 +616,7 @@ def _select_since_last_run(
             # Reading that stopped early counts only what it reached.
             'remaining': remaining, 'remaining_exact': not cut, 'more': bool(remaining or cut),
             'passed_over': sum(1 for passed in passed_over.values() if passed <= position),
+            'first_run': stored is None,
         },
         'mark': {
             'key': mark_key, 'timestamp': position[0], 'document_id': position[1], 'time_basis': time_basis,
@@ -547,7 +628,7 @@ def _select_since_last_run(
 
 def resolve_document_selection(
     workflow, action, settings, *, actor_user_id, limit, iter_documents, check=None, readers=None, run_id=None,
-    mark_key=None,
+    mark_key=None, details=None,
 ):
     """Reuse the authorized, current-version catalog boundary for preview and runtime.
 
@@ -557,6 +638,9 @@ def resolve_document_selection(
     A since-last-run window reads its mark from the workflow's ``selection_watermarks`` under
     ``mark_key``, or the running task's key. It returns the position a run may move the mark to
     and moves nothing itself.
+
+    ``details`` is an optional dict a preview passes in to learn the time and tags of the matching
+    documents, by document ID. They stay out of the result, which a run stores.
     """
     from functions_appinsights import log_event
     from functions_workflow_limits import WorkflowLoopLimitError
@@ -580,6 +664,14 @@ def resolve_document_selection(
     timestamps = {}
     since_last_run = is_since_last_run(matcher.selection)
 
+    def describe(document, timestamp):
+        if details is not None:
+            tags = document.get('tags')
+            details[document.get('id')] = {
+                'time': timestamp if type(timestamp) in (int, float) else None,
+                'tags': [tag for tag in tags if isinstance(tag, str)] if isinstance(tags, list) else [],
+            }
+
     def check_budget():
         if check is not None:
             check()
@@ -595,7 +687,9 @@ def resolve_document_selection(
             merge_extensions is None or os.path.splitext(str(document.get('file_name') or ''))[1].lower() in merge_extensions
         )
         if matched:
-            timestamps[document.get('id')] = matcher.timestamp(document)
+            timestamp = matcher.timestamp(document)
+            timestamps[document.get('id')] = timestamp if type(timestamp) in (int, float) else 0
+            describe(document, timestamp)
         return matched
 
     capture = {}
@@ -612,7 +706,7 @@ def resolve_document_selection(
                 workflow, matcher, action, settings, actor_user_id=actor_user_id, limit=limit,
                 iter_documents=iter_documents, check=check_budget, readers=readers or {},
                 merge_extensions=merge_extensions, mark=(workflow.get('selection_watermarks') or {}).get(key),
-                mark_key=key, run_id=run_id, stats=stats,
+                mark_key=key, run_id=run_id, stats=stats, describe=describe,
             )
         entries = selected['entries'] if selected is not None else list(iter_documents(
             workflow, iterable, actor_user_id=actor_user_id, max_items=limit, settings=settings,
@@ -648,7 +742,8 @@ def resolve_document_selection(
     ))
     log_event('[WORKFLOW_DOCUMENT_SELECTION] Selection completed', extra={
         **correlation, 'output_code': 'matched' if entries else 'no_matches', 'candidate_count': candidates,
-        'matched_count': len(entries), 'window_minutes': (matcher.captured_at - matcher.cutoff) // 60,
+        'matched_count': len(entries), 'window_kind': matcher.window_kind,
+        'window_minutes': (matcher.captured_at - matcher.cutoff) // 60 if matcher.window_kind == WINDOW_ROLLING else None,
         'duration_ms': int((time.monotonic() - started) * 1000),
     })
     return {'entries': entries, 'count': len(entries), 'count_exact': True, 'cutoff_ts': matcher.cutoff, 'limit': limit}

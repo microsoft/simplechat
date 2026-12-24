@@ -58,8 +58,8 @@ start on top of it.
 Each task has instructions and a runner: a model, or one of the agents you can
 use. A task can also name:
 
-- **Documents.** Chosen documents, a filter that picks recent documents each
-  time it runs, or the files a File Sync changed. Document tasks can analyze,
+- **Documents.** Chosen documents, a filter that picks the matching documents
+  each time it runs, such as those added since the last run, or the files a File Sync changed. Document tasks can analyze,
   compare, search, or merge them.
 - **Shared references.** Reference documents, and in personal workflows your
   own private conversations, read fresh on each run.

@@ -42,8 +42,11 @@ The task's `document_action` retains `target_mode: recent` and canonical
 ```
 
 Workspace and time boundaries are outside the Boolean tree. Filename
-conditions support equality, prefix, substring, and regex. Tags support any/all
-selected values; file types support alternative extensions. Classification,
+conditions support equality, prefix, substring, and regex. Tags support any, all
+or none of the selected values (`has_any`, `has_all`, `has_none`), and
+`{"field": "tags", "operator": "is_empty"}` selects documents that have no tags.
+It takes no `value`. A document that was never tagged matches both `has_none` and
+`is_empty`. File types support alternative extensions. Classification,
 authors, and keywords support text conditions. Matching defaults to
 case-insensitive; `match_case` changes that default. Regex inline flags still
 follow the regex engine's syntax.
@@ -67,8 +70,8 @@ not new admin settings. A failure never becomes an empty or truncated success.
 
 ## Since the last run
 
-**Implemented in version: 1.0.470** (server contract; the editor control is
-tracked separately in issue 2175).
+**Implemented in version: 1.0.470**. The editor control is described under
+[Preview APIs and editor](#preview-apis-and-editor).
 
 A selection can carry a `window` instead of a rolling number of minutes. A task
 then reads only the documents that are new since its last good run:
@@ -87,6 +90,13 @@ then reads only the documents that are new since its last good run:
 | --- | --- |
 | `{"kind": "rolling", "minutes": N}` | The existing rolling window. It is stored as `recent_window_minutes`, so saved selections don't change. |
 | `{"kind": "since_last_run", "first_run_minutes": N}` | New since the last good run. The first run reads the last `N` minutes: 1,440 by default, 525,600 at most. |
+| `{"kind": "none"}` | Any time. Documents without a readable date are included. |
+| `{"kind": "between", "from": "2026-12-01", "to": "2026-12-24", "timezone": "America/New_York"}` | Between two dates. Both days are included in full, in the given IANA time zone, including days when the clocks change. |
+
+`none` and `between` use the action's normal document limit. When more documents
+match than the action can read, the task is refused rather than given part of
+the list. `recent_window_minutes` stays on the action for these windows, and
+nothing reads it.
 
 Any other kind is refused with `document_selection_window_unsupported`. It is
 never read as a rolling window. With a `since_last_run` window, `time_basis`
@@ -155,7 +165,9 @@ the task reports the problem.
   in the chosen workspaces fail with `document_selection_incomplete`.
 - A task inside a loop can't use this window, because one mark can't describe
   several rounds of the same task.
-- Preview has no run behind it, so it shows what a first run would read.
+- Preview starts from the task's mark only when it is sent the saved workflow and
+  task IDs. Without them it shows what a first run would read.
+- Ask AI can set a rolling window. The other windows are chosen in the editor.
 
 ## Authorization, capture, and native actions
 
@@ -197,19 +209,49 @@ they expose neither settings nor storage locators. Over-limit responses use
 422 with a lower-bound count and `count_exact: false`; incomplete capture does
 not claim an exact count.
 
-In the V2 editor's visible Documents section, choose an action, then Recent
-documents by criteria. Discover workspaces by source kind and name, Add them,
-and review the separate Remove list. All authorized metadata remains searchable,
-with at most 25 rendered results and a separate 20-selected-workspace limit.
-Then choose the event, units, and metadata conditions. Help, examples, searchable
-tag/type choices, a Boolean summary, and preview explain what each condition
-does. Changed configuration invalidates the old preview.
+The request may name a saved workflow with `workflow_id` and `task_id`. The route
+loads that workflow in the caller's own scope and starts a since-last-run window
+from the task's mark. It never moves the mark. Each returned document also has
+`time` (Unix seconds by the selection's time basis, or `null`) and `tags`. For a
+since-last-run window, `window.first_run` says whether the task has a mark yet.
+The times and tags are for the preview only, so runs don't store them.
+
+In the V2 editor, a task whose source is **Documents that match when the task
+runs** shows a summary card: one sentence that describes the selection, and how
+many documents match now. **Change documents** opens the **Choose documents**
+dialog.
+
+```mermaid
+flowchart LR
+    A[Summary card on the task] -- Change documents --> B[Choose documents]
+    B --> C[Which documents: workspaces, tags, other filters]
+    B --> D[When: any time, last run, last N, dates]
+    C --> E[Matching now]
+    D --> E
+    E -- Use this selection --> F[The task's draft changes]
+    E -- Cancel --> A
+    F -- Save workflow --> G[Saved with the workflow]
+```
+
+- The dialog edits its own copy. The task changes only with **Use this
+  selection**, and the workflow is still saved separately. Closing the dialog
+  with changes in it asks before they are lost.
+- Tags have three rows, **Any of**, **All of** and **None of**. A row is stored as
+  one top-level tag condition. A saved filter that doesn't fit the rows, such as
+  a tag inside an OR group, opens in the filter editor under them and keeps its
+  meaning.
+- The matches are checked again shortly after each change. An older request is
+  cancelled, and an incomplete selection isn't sent.
+- **Since the last successful run** can't be chosen for a task inside a loop.
+
 An unavailable workspace can be removed without losing the other filters.
 Malformed saved selectors have an explicit reset action rather than crashing
 the editor.
 
-The UI is implemented in `WorkflowDocumentSelection.tsx`, with the pure
-frontend contract in `workflowDocumentSelection.ts`. Save normalization is in
+The card is in `WorkflowDocumentSelection.tsx` and the dialog in
+`WorkflowDocumentDialog.tsx`, with its filters in `WorkflowDocumentFilters.tsx`
+and its matches and timeline in `WorkflowDocumentMatches.tsx`. The pure
+frontend contract is in `workflowDocumentSelection.ts`. Save normalization is in
 `functions_document_actions.py`; runtime capture and dispatch are in
 `functions_workflow_runner.py`. Classic editors retain their existing controls
 with the updated one-year recent-window bound.
@@ -276,9 +318,13 @@ decision validation, selected/scoped authorization and retry/resume integrity.
 documents still processing, large imports, changed selections, quiet runs, and
 whole durable runs through the production queue and runner.
 
+`functional_tests/test_workflow_selection_dates_and_tag_exclusions.py` covers any
+time, date ranges and time zones, excluded tags, untagged documents, and the
+preview's times, tags and starting point.
+
 `ui_tests/test_v2_workflow_document_selection.py` exercises the production bundle
-at mobile and desktop widths, exact save payloads, explanatory controls,
-escaped filenames, preview invalidation, and visible error/empty states.
+at mobile and desktop widths: the card and dialog, exact save payloads, keyboard
+use, discarding changes, escaped filenames, and visible error and empty states.
 
 Preview is advisory: documents can change between preview and execution.
 Regexes are evaluated only on the server. Read

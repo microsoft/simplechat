@@ -632,7 +632,8 @@ three metadata changes. Keep responses compact without omitting requested change
 Workspace and time boundaries ALWAYS apply, even outside nested OR groups. Inside those boundaries,
 combine predicates with nested and/or groups. An empty root group means no extra metadata restriction.
 Filename supports equals/starts_with/contains/regex. Matching is case-insensitive unless explicitly requested.
-Tags use has_any/has_all; file_type uses has_any, both with an array of values. File types are extensions without dots,
+Tags use has_any/has_all/has_none; file_type uses has_any, all with an array of values. For documents
+that have no tags at all, use {"field":"tags","operator":"is_empty"} with no value. File types are extensions without dots,
 chosen from choices.document_selection.file_types. Classification/author/keywords support
 equals/starts_with/contains. Regex is only for filenames. Do not turn a plain prefix into a regex.
 Do not invent tag values: use a literal tag the user names, otherwise ask which tag.

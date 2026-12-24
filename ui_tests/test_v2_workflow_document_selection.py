@@ -4,6 +4,7 @@ Real-bundle UI tests for explanatory per-task document filters and advisory prev
 Version: 1.0.296
 Implemented in: 0.261.332
 Updated for the current editor, where a workflow with more than one task is edited in the task builder: 1.0.336
+The selection is a summary card, changed in the Choose documents dialog: 1.0.473
 
 Uses the shared Azure Playwright-compatible closed browser harness. No production
 workflow, document, or model is contacted; saved API payloads are inspected.
@@ -11,6 +12,7 @@ workflow, document, or model is contacted; saved API payloads are inspected.
 
 import re
 import sys
+import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -51,91 +53,254 @@ def prepare(ui, workspaces=None, *, width=1440):
     return ui.page.locator('[data-workflow-document-selection]')
 
 
-@pytest.mark.parametrize('width', [390, 1280])
-def test_guided_nested_filters_preview_and_exact_save(workflow_ui, width):
+def dialog_for(page):
+    return page.get_by_role('dialog', name='Choose documents', exact=True)
+
+
+def change(selector):
+    selector.get_by_role('button', name='Change documents', exact=True).click()
+    return dialog_for(selector.page)
+
+
+def use(dialog):
+    chosen = summary(dialog).inner_text()
+    page = dialog.page
+    dialog.get_by_role('button', name='Use this selection', exact=True).click()
+    expect(dialog).to_have_count(0)
+    # The editor applies the change just after the click has finished.
+    expect(summary(page).filter(has_text=chosen)).to_be_visible()
+
+
+def summary(area):
+    return area.get_by_label('Document selection summary', exact=True)
+
+
+def answer(items=(), **fields):
+    return {'count': len(items), 'count_exact': True, 'limit': 50, 'within_limit': True, 'cutoff_ts': 1700000000,
+            'advisory': True, 'items': [
+                {'document_id': f'doc-{index}', 'scope_type': 'personal', 'scope_id': 'owner', 'tags': [],
+                 'time': 1700000100 + index, **item} for index, item in enumerate(items)], **fields}
+
+
+def fits(area):
+    layout = area.evaluate('(element) => ({width: element.clientWidth, scroll: element.scrollWidth})')
+    return layout['scroll'] <= layout['width'] + 1
+
+
+def saved_action(ui, index=0):
+    writes = [entry for entry in ui.workflow_writes if entry.method == 'POST']
+    assert writes, ui.page.get_by_role('alert').all_text_contents()
+    return writes[-1].body['tasks'][index]['document_action']
+
+
+def save(page):
+    page.get_by_role('button', name='Save workflow', exact=True).click()
+    expect(page.get_by_role('region', name='Edit workflow', exact=True)).to_have_count(0)
+
+
+@pytest.mark.parametrize('width', [375, 1440])
+def test_tags_dates_and_filters_are_chosen_previewed_and_saved_exactly(workflow_ui, width):
     ui, page = workflow_ui, workflow_ui.page
     previews = []
 
     def preview(route):
         previews.append(route.request.post_data_json)
-        route.fulfill(json={'count': 2, 'count_exact': True, 'limit': 10, 'within_limit': True,
-                            'cutoff_ts': 1700000000, 'advisory': True,
-                            'items': [{'document_id': 'one', 'file_name': 'Tim-report.pdf', 'scope_type': 'personal', 'scope_id': 'owner'},
-                                      {'document_id': 'two', 'file_name': '<script>alert(1)</script>.csv', 'scope_type': 'personal', 'scope_id': 'owner'}]})
+        route.fulfill(json=answer([
+            {'file_name': 'Tim-report.pdf', 'tags': ['X']}, {'file_name': '<script>alert(1)</script>.csv'},
+        ]))
 
     page.route('**/workflows/document-selection/preview', preview)
     selector = prepare(ui, width=width)
-    expect(selector.get_by_text('Workspace and time boundaries always apply', exact=False)).to_be_visible()
-    selector.get_by_label('Within the last', exact=True).fill('5')
-    selector.get_by_label('Time unit', exact=True).select_option('days')
-    selector.get_by_role('button', name='Add AND / OR group', exact=True).click()
-    selector.get_by_label('File name value', exact=True).fill('Tim')
-    group = selector.get_by_role('group', name='Filter group', exact=True)
-    group.get_by_role('button', name='Add filter', exact=True).click()
-    group.get_by_label('Filter by', exact=True).nth(1).select_option('tags')
-    group.get_by_label('Find tags', exact=True).fill('X')
-    group.get_by_role('checkbox', name='X', exact=True).check()
-    selector.get_by_role('button', name='Add filter', exact=True).last.click()
-    selector.get_by_label('Filter by', exact=True).last.select_option('file_type')
-    selector.get_by_role('checkbox', name='PDF', exact=True).check()
-    selector.get_by_role('checkbox', name='CSV', exact=True).check()
-    expect(selector.get_by_label('Document selection summary', exact=True)).to_contain_text(' OR ')
-    expect(selector.get_by_label('Document selection summary', exact=True)).to_contain_text(' AND ')
-    selector.get_by_role('button', name='Preview matching documents', exact=True).click()
-    expect(selector.get_by_text('2 matching documents (limit 10).', exact=True)).to_be_visible()
-    expect(selector.get_by_text('<script>alert(1)</script>.csv', exact=True)).to_be_visible()
-    assert previews[-1]['recent_window_minutes'] == 7200
-    assert previews[-1]['document_selection']['scopes'] == [{'scope_type': 'personal'}]
-    assert len(previews[-1]['document_selection']['filters']['conditions']) == 2
-    selector.get_by_label('Within the last', exact=True).fill('6')
-    expect(selector.get_by_text('2 matching documents (limit 10).', exact=True)).to_have_count(0)
-    selector.get_by_label('Within the last', exact=True).fill('5')
-    layout = selector.evaluate('(element) => ({width: element.clientWidth, scroll: element.scrollWidth})')
-    assert layout['scroll'] <= layout['width'] + 1
-    try:
-        with page.expect_response(lambda response: response.request.method == 'POST' and
-                                  response.url.endswith('/api/user/workflows')):
-            page.get_by_role('button', name='Save workflow', exact=True).click()
-    except PlaywrightTimeoutError:
-        raise AssertionError(page.get_by_role('alert').all_text_contents()) from None
-    writes = [entry for entry in ui.workflow_writes if entry.path == '/api/user/workflows' and entry.method == 'POST']
-    assert writes
-    saved = writes[-1].body['tasks'][0]['document_action']
-    assert saved['recent_window_minutes'] == 7200
-    assert saved['document_selection'] == previews[-1]['document_selection']
+    expect(summary(selector)).to_have_text('Documents in My workspace added or updated in the last hour.')
+    expect(selector.get_by_text('2 documents match right now', exact=True)).to_be_visible()
+    dialog = change(selector)
+    dialog.get_by_role('button', name='Add a tag to Any of', exact=True).click()
+    # The tag list is ready for typing, and Enter takes the only match.
+    expect(dialog.get_by_label('Find a tag for Any of', exact=True)).to_be_focused()
+    page.keyboard.type('x')
+    page.keyboard.press('Enter')
+    expect(dialog.get_by_role('button', name='Add a tag to Any of', exact=True)).to_be_focused()
+    dialog.get_by_role('button', name='Add a tag to None of', exact=True).click()
+    # A tag is used once, so X isn't offered again.
+    expect(dialog.get_by_role('button', name='X', exact=True)).to_have_count(0)
+    dialog.get_by_role('button', name='Finance', exact=True).click()
+    dialog.get_by_role('button', name='File name, type, classification, author or keyword', exact=True).click()
+    expect(dialog.get_by_role('alert')).to_contain_text('Enter some text for each filter')
+    expect(dialog.get_by_role('button', name='Use this selection', exact=True)).to_be_disabled()
+    dialog.get_by_label('Text for file name', exact=True).fill('Tim')
+    dialog.get_by_role('button', name='Add a group', exact=True).click()
+    group = dialog.get_by_role('group', name='Filter group', exact=True)
+    group.get_by_label('Filter by', exact=True).select_option('file_type')
+    group.get_by_role('checkbox', name='PDF', exact=True).check()
+    group.get_by_role('checkbox', name='CSV', exact=True).check()
+    dialog.get_by_role('radio', name='In the last', exact=True).check()
+    dialog.get_by_label('Amount of time', exact=True).fill('5')
+    dialog.get_by_label('Unit of time', exact=True).select_option('days')
+    dialog.get_by_label('Use the date each document was', exact=True).select_option('added')
+    expect(summary(dialog)).to_have_text(
+        'Documents in My workspace tagged X, not tagged Finance, added in the last 5 days, '
+        'where the file name starts with “Tim” and the file type is PDF or CSV.')
+    expect(dialog.get_by_text('2 documents match right now', exact=True)).to_be_visible()
+    expect(dialog.get_by_text('<script>alert(1)</script>.csv', exact=True)).to_be_visible()
+    assert fits(dialog)
+    expected = {
+        'scopes': [{'scope_type': 'personal'}], 'on_empty': 'report', 'time_basis': 'added',
+        'filters': {'operator': 'and', 'conditions': [
+            {'field': 'tags', 'operator': 'has_any', 'value': ['X']},
+            {'field': 'tags', 'operator': 'has_none', 'value': ['Finance']},
+            {'field': 'filename', 'operator': 'starts_with', 'value': 'Tim', 'match_case': False},
+            {'operator': 'or', 'conditions': [
+                {'field': 'file_type', 'operator': 'has_any', 'value': ['pdf', 'csv'], 'match_case': False}]},
+        ]},
+    }
+    assert previews[-1]['document_selection'] == expected and previews[-1]['recent_window_minutes'] == 7200
+    # A workflow that was never saved has no last run to start from.
+    assert 'workflow_id' not in previews[-1]
+    use(dialog)
+    expect(selector.get_by_role('button', name='Change documents', exact=True)).to_be_focused()
+    expect(summary(selector)).to_contain_text('tagged X, not tagged Finance')
+    assert fits(selector)
+    save(page)
+    assert saved_action(ui)['document_selection'] == expected
+    assert saved_action(ui)['recent_window_minutes'] == 7200
 
 
-def test_regex_errors_empty_preview_and_window_validation(workflow_ui):
+def test_since_the_last_run_starts_from_the_saved_tasks_own_last_run(workflow_ui):
+    ui, page = workflow_ui, workflow_ui.page
+    ui.editor_option_overrides = {'document_workspaces': [{'scope_type': 'personal', 'name': 'My workspace'}]}
+    page.route('**/api/documents/tags', lambda route: route.fulfill(json={'tags': []}))
+    previews, now = [], int(time.time())
+
+    def preview(route):
+        previews.append(route.request.post_data_json)
+        kind = (previews[-1]['document_selection'].get('window') or {}).get('kind')
+        route.fulfill(json=answer([{'file_name': 'New.pdf', 'time': now - 60}], cutoff_ts=now - 7200, **({'window': {
+            'kind': kind, 'from_ts': now - 7200, 'to_ts': now, 'remaining': 3, 'remaining_exact': True, 'more': True,
+            'passed_over': 0, 'first_run': False}} if kind == 'since_last_run' else {})))
+
+    page.route('**/workflows/document-selection/preview', preview)
+    record = ui.personal_workflows[WORKFLOW_ID]
+    record['tasks'][0]['document_action'] = {
+        'type': 'analyze', 'target_mode': 'recent', 'recent_window_minutes': 60, 'doc_scope': 'personal',
+        'document_selection': {'scopes': [{'scope_type': 'personal'}],
+                               'filters': {'operator': 'and', 'conditions': []}, 'on_empty': 'report'},
+    }
+    ui.open('/workspace/workflows')
+    edit_workflow(page, record['name'])
+    selector = steps.Step(page, 'task-a').locator('[data-workflow-document-selection]')
+    expect(selector.get_by_text('1 document matches right now', exact=True)).to_be_visible()
+    dialog = change(selector)
+    empty = dialog.get_by_label('If no documents match', exact=True)
+    expect(empty.locator('option')).to_have_count(2)
+    dialog.get_by_role('radio', name='Since the last successful run', exact=True).check()
+    dialog.get_by_label('First run includes documents from the last', exact=True).select_option('10080')
+    empty.select_option('skip_run')
+    expect(dialog.get_by_text('The last run read documents up to', exact=False)).to_be_visible()
+    expect(dialog.get_by_text('3 more are waiting for later runs.', exact=True)).to_be_visible()
+    assert previews[-1]['workflow_id'] == WORKFLOW_ID and previews[-1]['task_id'] == 'task-a'
+    # Only this window can end the run without a message, so leaving it goes back to saying so.
+    dialog.get_by_role('radio', name='Any time', exact=True).check()
+    expect(empty).to_have_value('report')
+    expect(dialog.get_by_label('Use the date each document was', exact=True)).to_have_count(0)
+    dialog.get_by_role('radio', name='Since the last successful run', exact=True).check()
+    dialog.get_by_label('First run includes documents from the last', exact=True).select_option('10080')
+    empty.select_option('skip_run')
+    use(dialog)
+    expect(summary(selector)).to_have_text('Documents in My workspace added since the last successful run.')
+    with page.expect_response(lambda response: response.request.method in ('POST', 'PUT', 'PATCH')
+                              and '/api/user/workflows' in response.url and 'preview' not in response.url):
+        steps.save_workflow(page)
+    saved = ui.workflow_writes[-1].body['tasks'][0]['document_action']
+    assert saved['document_selection']['window'] == {'kind': 'since_last_run', 'first_run_minutes': 10080}
+    assert saved['document_selection']['time_basis'] == 'added' and saved['document_selection']['on_empty'] == 'skip_run'
+    assert saved['recent_window_minutes'] == 10080
+
+
+def test_dates_untagged_documents_and_a_date_mistake(workflow_ui):
     ui, page = workflow_ui, workflow_ui.page
     selector = prepare(ui)
-    selector.get_by_role('button', name='Add filter', exact=True).click()
-    selector.get_by_label('Match rule', exact=True).select_option('regex')
-    selector.get_by_label('Filename regular expression', exact=True).fill('[')
-    selector.get_by_role('checkbox', name='Match case', exact=True).check()
+    dialog = change(selector)
+    dialog.get_by_text('Only documents with no tags', exact=True).click()
+    expect(dialog.get_by_role('checkbox', name='Only documents with no tags', exact=True)).to_be_checked()
+    expect(dialog.get_by_role('button', name='Add a tag to Any of', exact=True)).to_be_disabled()
+    dialog.get_by_role('radio', name='Between dates', exact=True).check()
+    dialog.get_by_label('Start date', exact=True).fill('2026-12-22')
+    dialog.get_by_label('End date', exact=True).fill('2026-12-18')
+    expect(dialog.get_by_role('alert')).to_contain_text('Choose an end date that is the same as or later than the start date.')
+    expect(dialog.get_by_role('button', name='Use this selection', exact=True)).to_be_disabled()
+    dialog.get_by_label('Start date', exact=True).fill('2026-12-18')
+    dialog.get_by_label('End date', exact=True).fill('2026-12-22')
+    expect(dialog.get_by_role('alert')).to_have_count(0)
+    expect(summary(dialog)).to_have_text(
+        'Documents in My workspace with no tags, added or updated from Dec 18, 2026 to Dec 22, 2026.')
+    expect(dialog.get_by_text('No documents match right now', exact=True)).to_be_visible()
+    use(dialog)
+    save(page)
+    saved = saved_action(ui)['document_selection']
+    zone = page.evaluate('Intl.DateTimeFormat().resolvedOptions().timeZone')
+    assert saved['window'] == {'kind': 'between', 'from': '2026-12-18', 'to': '2026-12-22', 'timezone': zone}
+    assert saved['filters'] == {'operator': 'and', 'conditions': [{'field': 'tags', 'operator': 'is_empty'}]}
+
+
+def test_keyboard_closes_one_layer_at_a_time_and_unsaved_changes_are_asked_about(workflow_ui):
+    ui, page = workflow_ui, workflow_ui.page
+    selector = prepare(ui)
+    before = summary(selector).inner_text()
+    opener = selector.get_by_role('button', name='Change documents', exact=True)
+    opener.focus()
+    page.keyboard.press('Enter')
+    dialog = dialog_for(page)
+    # Nothing has changed yet, so Escape simply closes it.
+    page.keyboard.press('Escape')
+    expect(dialog).to_have_count(0)
+    expect(opener).to_be_focused()
+    page.keyboard.press('Enter')
+    dialog.get_by_role('button', name='Add a tag to All of', exact=True).press('Enter')
+    page.keyboard.press('Escape')
+    expect(dialog.get_by_label('Find a tag for All of', exact=True)).to_have_count(0)
+    expect(dialog).to_be_visible()
+    dialog.get_by_role('radio', name='In the last', exact=True).focus()
+    page.keyboard.press('ArrowDown')
+    expect(dialog.get_by_role('radio', name='Between dates', exact=True)).to_be_checked()
+    page.keyboard.press('Escape')
+    expect(dialog.get_by_text('Discard your changes to this selection?', exact=True)).to_be_visible()
+    expect(dialog.get_by_role('button', name='Keep editing', exact=True)).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(dialog.get_by_role('radio', name='Between dates', exact=True)).to_be_checked()
+    page.keyboard.press('Escape')
+    dialog.get_by_role('button', name='Discard changes', exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(summary(selector)).to_have_text(before)
+    dialog = change(selector)
+    dialog.get_by_role('radio', name='Any time', exact=True).check()
+    dialog.get_by_role('button', name='Cancel', exact=True).click()
+    expect(dialog).to_have_count(0)
+    expect(summary(selector)).to_have_text(before)
+
+
+def test_preview_problems_are_shown_and_can_be_tried_again(workflow_ui):
+    ui, page = workflow_ui, workflow_ui.page
+    selector = prepare(ui)
+    dialog = change(selector)
     page.route('**/workflows/document-selection/preview', lambda route: ui._json(
-        route, {'error': 'The filename regular expression is invalid. Review its syntax.', 'code': 'document_selection_regex_invalid'}, 400,
-    ))
-    selector.get_by_role('button', name='Preview matching documents', exact=True).click()
-    expect(selector.get_by_role('alert')).to_contain_text('regular expression is invalid')
-    selector.get_by_label('Filename regular expression', exact=True).fill('^Tim.*\\.pdf$')
-    expect(selector.get_by_role('alert')).to_have_count(0)
+        route, {'error': 'The filename regular expression is invalid. Review its syntax.',
+                'code': 'document_selection_regex_invalid'}, 400))
+    dialog.get_by_role('button', name='File name, type, classification, author or keyword', exact=True).click()
+    dialog.get_by_label('Rule', exact=True).select_option('regex')
+    dialog.get_by_label('Regular expression', exact=True).fill('[')
+    expect(dialog.get_by_text('The filename regular expression is invalid. Review its syntax.', exact=True)).to_be_visible()
     page.unroute('**/workflows/document-selection/preview')
-    page.route('**/workflows/document-selection/preview', lambda route: route.fulfill(
-        json={'count': 0, 'count_exact': True, 'limit': 10, 'within_limit': True, 'items': [], 'advisory': True, 'cutoff_ts': 1700000000},
-    ))
-    selector.get_by_role('button', name='Preview matching documents', exact=True).click()
-    expect(selector.get_by_text('No recent documents found for these conditions.', exact=True)).to_be_visible()
-    selector.get_by_label('Time unit', exact=True).select_option('days')
-    selector.get_by_label('Within the last', exact=True).fill('366')
-    expect(selector.get_by_role('alert')).to_contain_text('365 days')
-    page.get_by_role('button', name='Save workflow', exact=True).click()
-    assert not ui.workflow_writes
-    selector.get_by_role('button', name='Remove My workspace', exact=False).click()
-    expect(selector.get_by_role('alert')).to_contain_text('available workspaces')
-    assert not ui.workflow_writes
+    page.route('**/workflows/document-selection/preview', lambda route: route.fulfill(json=answer([{'file_name': 'Tim.pdf'}])))
+    dialog.get_by_role('button', name='Try again', exact=True).click()
+    expect(dialog.get_by_text('1 document matches right now', exact=True)).to_be_visible()
+    dialog.get_by_role('radio', name='In the last', exact=True).check()
+    dialog.get_by_label('Unit of time', exact=True).select_option('days')
+    dialog.get_by_label('Amount of time', exact=True).fill('366')
+    expect(dialog.get_by_role('alert')).to_contain_text('between 1 minute and 365 days')
+    expect(dialog.get_by_text('Finish the selection to see which documents match', exact=True)).to_be_visible()
 
 
-def test_group_filters_and_preview_keep_explicit_scope_and_independent_tasks(workflow_ui):
+def test_group_tasks_keep_their_workspace_and_their_own_selections(workflow_ui):
     ui, page = workflow_ui, workflow_ui.page
     ui.editor_option_overrides = {'document_workspaces': [
         {'scope_type': 'group', 'scope_id': GROUP_ID, 'name': 'Alpha Group'},
@@ -149,8 +314,7 @@ def test_group_filters_and_preview_keep_explicit_scope_and_independent_tasks(wor
     def preview(route):
         assert parse_qs(urlsplit(route.request.url).query) == {'group_id': [GROUP_ID]}
         requests.append(route.request.post_data_json)
-        route.fulfill(json={'count': 0, 'count_exact': True, 'limit': 10, 'within_limit': True,
-                            'cutoff_ts': 1700000000, 'items': [], 'advisory': True})
+        route.fulfill(json=answer())
 
     page.route('**/api/group_documents/tags?group_id=*', tags)
     page.route('**/workflows/document-selection/preview?group_id=*', preview)
@@ -162,31 +326,35 @@ def test_group_filters_and_preview_keep_explicit_scope_and_independent_tasks(wor
     page.get_by_label('Instructions', exact=True).fill('Review tagged documents.')
     page.get_by_label('Document action', exact=True).first.select_option('analyze')
     page.get_by_label('Document source', exact=True).first.select_option('recent')
-    selector = page.locator('[data-workflow-document-selection]').first
-    selector.get_by_role('button', name='Add filter', exact=True).click()
-    selector.get_by_label('Filter by', exact=True).select_option('tags')
-    selector.get_by_role('checkbox', name='X', exact=True).check()
-    selector.get_by_role('button', name='Preview matching documents', exact=True).click()
-    expect(selector.get_by_text('No recent documents found for these conditions.', exact=True)).to_be_visible()
+    dialog = change(page.locator('[data-workflow-document-selection]').first)
+    # The group's own workspace is the only choice.
+    expect(dialog.get_by_role('button', name='Change workspaces', exact=True)).to_have_count(0)
+    dialog.get_by_role('button', name='Add a tag to Any of', exact=True).click()
+    dialog.get_by_role('button', name='X', exact=True).click()
+    expect(dialog.get_by_text('No documents match right now', exact=True)).to_be_visible()
+    use(dialog)
     # A second task moves both into the task builder, which opens on the new one.
     page.get_by_role('button', name='Add task', exact=True).click()
     second = steps.selected_step(page)
     second.get_by_label('Instructions', exact=True).fill('Search different recent documents.')
     second.get_by_label('Document action', exact=True).select_option('search')
     second.get_by_label('Document source', exact=True).select_option('recent')
-    other = second.locator('[data-workflow-document-selection]')
-    other.get_by_label('Within the last', exact=True).fill('3')
-    other.get_by_label('Time unit', exact=True).select_option('days')
+    dialog = change(second.locator('[data-workflow-document-selection]'))
+    dialog.get_by_role('radio', name='In the last', exact=True).check()
+    dialog.get_by_label('Unit of time', exact=True).select_option('days')
+    dialog.get_by_label('Amount of time', exact=True).fill('3')
+    use(dialog)
     first = steps.step(page, 'Task 1')
-    expect(first.locator('[data-workflow-document-selection]').get_by_role('checkbox', name='X', exact=True)).to_be_checked()
+    expect(summary(first.locator('[data-workflow-document-selection]'))).to_contain_text('tagged X')
     with page.expect_response(lambda response: response.request.method == 'POST' and
                               urlsplit(response.url).path == '/api/group/workflows'):
         steps.save_workflow(page)
     saved = [entry for entry in ui.workflow_writes if entry.method == 'POST'][-1]
     assert saved.query['group_id'] == [GROUP_ID]
     first, second = [task['document_action'] for task in saved.body['tasks']]
-    assert first['document_selection'] == requests[-1]['document_selection']
+    assert first['document_selection']['filters']['conditions'] == [{'field': 'tags', 'operator': 'has_any', 'value': ['X']}]
     assert first['document_selection']['scopes'] == [{'scope_type': 'group', 'scope_id': GROUP_ID}]
+    assert first['document_selection'] in [request['document_selection'] for request in requests]
     assert first['recent_window_minutes'] == 60 and second['recent_window_minutes'] == 4320
     assert second['document_selection']['filters']['conditions'] == []
 
@@ -210,8 +378,7 @@ def test_ai_selection_clarification_and_undo_rehydrate_guided_fields(ask_ui):
     # The saved workflow has two tasks, so the first task's fields are in the task builder.
     task = steps.Step(page, 'task-a')
     selector = task.locator('[data-workflow-document-selection]')
-    expect(selector.get_by_label('File name value', exact=True)).to_have_value('Tim')
-    expect(selector.get_by_label('Document selection summary', exact=True)).to_contain_text('Tim')
+    expect(summary(selector)).to_contain_text('the file name starts with “Tim”')
     steps.close_builder(page)
     undo_button(card).click()
     expect(task.locator('[data-workflow-document-selection]')).to_have_count(0)
@@ -238,13 +405,12 @@ def test_malformed_saved_selection_is_resettable_without_crashing(workflow_ui, s
         ui.open('/workspace/workflows')
     edit_workflow(page, record['name'])
     task = steps.Step(page, record['tasks'][0]['id'])
-    expect(task.get_by_text('This saved document selection has an unsupported structure.', exact=False)).to_be_visible()
+    expect(task.get_by_text('can’t read. Reset it, or choose a different document action', exact=False)).to_be_visible()
     steps.save_workflow(page)
     assert not ui.workflow_writes
-    task.get_by_role('button', name='Reset document filters and workspaces', exact=True).click()
+    task.get_by_role('button', name='Reset the document selection', exact=True).click()
     selector = task.locator('[data-workflow-document-selection]')
-    expect(selector.get_by_role('button', name='Remove Current workspace', exact=False)).to_be_visible()
-    expect(selector.get_by_label('Within the last', exact=True)).to_have_value('1')
+    expect(summary(selector)).to_have_text('Documents in Current workspace added or updated in the last hour.')
 
 
 def test_unavailable_workspace_can_be_removed_without_losing_filters(workflow_ui):
@@ -264,12 +430,42 @@ def test_unavailable_workspace_can_be_removed_without_losing_filters(workflow_ui
     ui.open('/workspace/workflows')
     edit_workflow(page, record['name'])
     selector = steps.Step(page, record['tasks'][0]['id']).locator('[data-workflow-document-selection]')
-    expect(selector.get_by_text('Remove this source or restore access before running.', exact=False)).to_be_visible()
-    selector.get_by_role('button', name='Remove unavailable workspace', exact=True).click()
-    expect(selector.get_by_text('Remove this source or restore access before running.', exact=False)).to_have_count(0)
-    expect(selector.get_by_label('File name value', exact=True)).to_have_value('Tim')
-    expect(selector.get_by_role('button', name='Remove My workspace', exact=False)).to_be_visible()
-    expect(selector.get_by_label('Within the last', exact=True)).to_have_value('5')
+    expect(selector.get_by_role('alert')).to_contain_text('You can’t open one of these workspaces any more.')
+    dialog = change(selector)
+    dialog.get_by_role('button', name='Remove unavailable workspace', exact=True).click()
+    use(dialog)
+    expect(selector.get_by_role('alert')).to_have_count(0)
+    expect(summary(selector)).to_have_text(
+        'Documents in My workspace added or updated in the last 5 days, where the file name starts with “Tim”.')
+
+
+def test_a_tag_added_to_alternatives_narrows_them_and_never_becomes_one(workflow_ui):
+    ui, page = workflow_ui, workflow_ui.page
+    ui.editor_option_overrides = {'document_workspaces': [{'scope_type': 'personal', 'name': 'My workspace'}]}
+    page.route('**/api/documents/tags', lambda route: route.fulfill(json={'tags': [{'name': 'X'}]}))
+    either = {'operator': 'or', 'conditions': [
+        {'field': 'filename', 'operator': 'contains', 'value': 'lab'},
+        {'field': 'tags', 'operator': 'has_all', 'value': ['Y', 'Z'], 'match_case': True},
+    ]}
+    record = ui.personal_workflows[WORKFLOW_ID]
+    record['tasks'][0]['document_action'] = {
+        'type': 'analyze', 'target_mode': 'recent', 'recent_window_minutes': 60, 'doc_scope': 'personal',
+        'document_selection': {'scopes': [{'scope_type': 'personal'}], 'filters': either, 'on_empty': 'report'},
+    }
+    ui.open('/workspace/workflows')
+    edit_workflow(page, record['name'])
+    selector = steps.Step(page, 'task-a').locator('[data-workflow-document-selection]')
+    dialog = change(selector)
+    expect(summary(dialog)).to_contain_text('where the file name contains “lab” or the tags include Y and Z.')
+    dialog.get_by_role('button', name='Add a tag to None of', exact=True).click()
+    dialog.get_by_role('button', name='X', exact=True).click()
+    use(dialog)
+    with page.expect_response(lambda response: response.request.method != 'GET'
+                              and '/api/user/workflows' in response.url and 'preview' not in response.url):
+        steps.save_workflow(page)
+    saved = ui.workflow_writes[-1].body['tasks'][0]['document_action']['document_selection']
+    assert saved['filters'] == {'operator': 'and', 'conditions': [
+        {'field': 'tags', 'operator': 'has_none', 'value': ['X']}, either]}
 
 
 @pytest.mark.parametrize('width', [390, 1280])
@@ -291,9 +487,10 @@ def test_hundreds_of_sources_are_discoverable_without_hundreds_of_controls(workf
     sources += [{'scope_type': 'group', 'scope_id': identity, 'name': 'Same name'} for identity in ['duplicate-1', 'duplicate-2']]
     selector = prepare(ui, sources, width=width)
     assert not tag_requests
+    selector = change(selector)
+    selector.get_by_role('button', name='Change workspaces', exact=True).click()
     available = selector.get_by_role('list', name='Available source workspaces')
     expect(available.get_by_role('button')).to_have_count(25)
-    expect(selector.get_by_role('checkbox')).to_have_count(0)
     search = selector.get_by_label('Find workspaces', exact=True)
     search.fill('Public 109')
     expect(available.get_by_role('button')).to_have_count(1)
@@ -317,7 +514,7 @@ def test_hundreds_of_sources_are_discoverable_without_hundreds_of_controls(workf
     expect(search).to_be_focused()
     expect(available.locator('button:not(:disabled)').first).to_be_enabled()
     search.fill('No workspace with this name')
-    expect(selector.get_by_text('No matching authorized workspace.', exact=False)).to_be_visible()
+    expect(selector.get_by_text('No workspaces match.', exact=False)).to_be_visible()
     layout = selector.evaluate('(element) => ({width: element.clientWidth, scroll: element.scrollWidth})')
     assert layout['scroll'] <= layout['width'] + 1
     assert all('p-109' in url or 'group_id=g-' in url for url in tag_requests)
@@ -341,8 +538,7 @@ def test_ai_goal_exposes_documents_and_missing_time_then_completes_without_reset
     expect(task.get_by_label('Document action', exact=True)).to_have_value('analyze')
     expect(task.get_by_label('Document source', exact=True)).to_have_value('recent')
     selector = task.locator('[data-workflow-document-selection]')
-    expect(selector.get_by_label('Document event', exact=True)).to_have_value('added')
-    expect(selector.get_by_label('Document selection summary')).to_contain_text(re.compile(r'added within the last (7 days|1 weeks?)'))
+    expect(summary(selector)).to_contain_text('added in the last week')
     steps.close_builder(page)
     expect(editor.get_by_label('Trigger', exact=True)).to_have_value('interval')
     expect(editor.get_by_label('Time', exact=True)).to_have_value('')
@@ -361,7 +557,7 @@ def test_ai_goal_exposes_documents_and_missing_time_then_completes_without_reset
     answered(panel, followup)
     expect(editor.get_by_label('Time', exact=True)).to_have_value('09:30')
     selector = task.locator('[data-workflow-document-selection]')
-    expect(selector.get_by_label('Document event', exact=True)).to_have_value('added')
+    expect(summary(selector)).to_contain_text('added in the last week')
     expect(task.get_by_label('Instructions', exact=True)).to_have_value(re.compile('Read all selected documents'))
     steps.close_builder(page)
     assert not ui.workflow_writes
@@ -370,21 +566,24 @@ def test_ai_goal_exposes_documents_and_missing_time_then_completes_without_reset
 def test_action_and_source_change_keep_recent_filters_but_never_hidden_ids(workflow_ui):
     ui, page = workflow_ui, workflow_ui.page
     selector = prepare(ui)
-    selector.get_by_label('Document event', exact=True).select_option('added')
-    selector.get_by_label('Within the last', exact=True).fill('7')
-    selector.get_by_label('Time unit', exact=True).select_option('days')
+    dialog = change(selector)
+    dialog.get_by_role('radio', name='In the last', exact=True).check()
+    dialog.get_by_label('Unit of time', exact=True).select_option('days')
+    dialog.get_by_label('Amount of time', exact=True).fill('6')
+    dialog.get_by_label('Use the date each document was', exact=True).select_option('added')
+    use(dialog)
     page.get_by_label('Document action', exact=True).select_option('choose')
     expect(page.get_by_label('Document source', exact=True)).to_have_value('recent')
-    expect(selector.get_by_label('Document event', exact=True)).to_have_value('added')
+    expect(summary(selector)).to_contain_text('added in the last 6 days')
     expect(page.get_by_text('This adds a selection-model call', exact=False)).to_be_visible()
     page.get_by_label('Document action', exact=True).select_option('search')
-    expect(selector.get_by_label('Within the last', exact=True)).to_have_value('7')
+    expect(summary(selector)).to_contain_text('added in the last 6 days')
     page.get_by_label('Document source', exact=True).select_option('relevance')
     expect(page.locator('[data-workflow-document-selection]')).to_have_count(0)
     expect(page.get_by_role('list', name='Selected source workspaces')).to_contain_text('My workspace')
     expect(page.get_by_text('Only the chosen workspaces are searched.', exact=False)).to_be_visible()
     page.get_by_label('Document source', exact=True).select_option('recent')
-    expect(selector.get_by_label('Within the last', exact=True)).to_have_value('1')
+    expect(summary(selector)).to_contain_text('in the last hour')
 
 
 @pytest.mark.parametrize('kind', ['analyze', 'merge'])
@@ -394,8 +593,11 @@ def test_all_files_source_keeps_recent_workspace_without_adding_personal(workflo
         {'scope_type': 'personal', 'name': 'My workspace'},
         {'scope_type': 'group', 'scope_id': GROUP_ID, 'name': 'Chosen group'},
     ])
-    selector.get_by_role('button', name=re.compile('^Remove My workspace')).click()
-    selector.get_by_role('button', name=re.compile('^Add Chosen group')).click()
+    dialog = change(selector)
+    dialog.get_by_role('button', name='Change workspaces', exact=True).click()
+    dialog.get_by_role('button', name=re.compile('^Remove My workspace')).click()
+    dialog.get_by_role('button', name=re.compile('^Add Chosen group')).click()
+    use(dialog)
     page.get_by_label('Document action', exact=True).select_option(kind)
     page.get_by_label('Document source', exact=True).select_option('all')
     expect(page.get_by_text('All eligible files in: Chosen group.', exact=False)).to_be_visible()
@@ -414,13 +616,16 @@ def test_unrepresentable_all_files_scope_never_silently_adds_personal(workflow_u
         {'scope_type': 'group', 'scope_id': GROUP_ID, 'name': 'Chosen group'},
         {'scope_type': 'public', 'scope_id': 'public-1', 'name': 'Chosen public'},
     ])
-    selector.get_by_role('button', name=re.compile('^Remove My workspace')).click()
-    selector.get_by_role('button', name=re.compile('^Add Chosen group')).click()
-    selector.get_by_role('button', name=re.compile('^Add Chosen public')).click()
+    dialog = change(selector)
+    dialog.get_by_role('button', name='Change workspaces', exact=True).click()
+    dialog.get_by_role('button', name=re.compile('^Remove My workspace')).click()
+    dialog.get_by_role('button', name=re.compile('^Add Chosen group')).click()
+    dialog.get_by_role('button', name=re.compile('^Add Chosen public')).click()
+    use(dialog)
     page.get_by_label('Document source', exact=True).select_option('all')
-    expect(page.get_by_role('alert').filter(has_text='no sources were changed')).to_be_visible()
+    expect(page.get_by_role('alert').filter(has_text='Choose a different source')).to_be_visible()
     expect(page.get_by_label('Document source', exact=True)).to_have_value('recent')
-    expect(selector.get_by_role('list', name='Selected source workspaces')).not_to_contain_text('My workspace')
+    expect(summary(selector)).to_contain_text('Documents in Chosen group and Chosen public')
     assert not ui.workflow_writes
 
 

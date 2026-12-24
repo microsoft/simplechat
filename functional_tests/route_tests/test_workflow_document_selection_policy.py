@@ -80,6 +80,7 @@ def preview_api(catalog):
     add_public_error_names(namespace)
     exec(compile(ast.Module(body=[node], type_ignores=[]), str(ROUTES), 'exec'), namespace)
     app = Flask('document-selection-preview')
+    app.config['PREVIEW_NAMESPACE'] = namespace
     app.add_url_rule('/user', endpoint='personal', view_func=lambda: namespace[node.name](), methods=['POST'])
     app.add_url_rule('/group', endpoint='group', view_func=lambda: namespace[node.name](group=True), methods=['POST'])
     with document_actions_over_stubs():
