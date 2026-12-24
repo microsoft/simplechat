@@ -471,7 +471,8 @@ from functions_assistant_table_exports import (
     has_generated_tabular_csv_output,
 )
 from functions_web_search_results import (
-    note_web_search_unavailable,
+    note_web_searches,
+    review_request_records,
 )
 from functions_generated_file_exports import (
     build_generated_file_artifact_metadata,
@@ -13704,7 +13705,10 @@ def register_route_backend_chats(bp):
             )
             # A web search that gave up is stated by its typed cause, written by the server
             # (from 1.0.162): the person is told why whatever the reply model wrote.
-            ai_message = note_web_search_unavailable(ai_message, deep_research_web_search_runs)
+            ai_message = note_web_searches(
+                ai_message, deep_research_web_search_runs,
+                review_request_records(source_review_result, research=deep_research_enabled),
+            )
             generated_analysis_metadata = _build_generated_analysis_metadata(
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
@@ -18538,8 +18542,9 @@ def register_route_backend_chats(bp):
                     )
                     # A web search that gave up is stated by its typed cause, written by the
                     # server (from 1.0.162): the person is told why whatever the model wrote.
-                    accumulated_content = note_web_search_unavailable(
+                    accumulated_content = note_web_searches(
                         accumulated_content, deep_research_web_search_runs,
+                        review_request_records(source_review_result, research=deep_research_enabled),
                     )
                     # A reply that owed a file the server did not make says so (from 1.0.90).
                     # A schema-bound XML reply reports its own failure above.

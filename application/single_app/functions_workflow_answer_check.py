@@ -15,12 +15,14 @@ incomplete with its answer withheld:
   run's record and the turn's context. A workflow gave neither, so none could ever hold. Here
   the run's clock (``run_clock_piece``) and record (``task_run_record``) are built.
 
-Version: 1.0.320
+Version: 1.0.414
 Implemented in: 1.0.273
 Run-level count of answers delivered with points to confirm: 1.0.320
 """
 
-from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
+from functions_answer_delivery import (
+    absence_reports, answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt,
+)
 from functions_orchestration_run_record import record_step, run_record
 from functions_task_completeness import answer_deliverable_with_gaps
 
@@ -97,8 +99,19 @@ def task_answer_note(result):
     later task and a file made from the output are given the answer alone.
     """
     summary = result.get("workflow_result") if isinstance(result, dict) else None
-    report = summary.get("task_completeness") if isinstance(summary, dict) else None
-    return "\n\n".join(answer_check_notes([report], person_heading=PERSON_ONLY_HEADING)) if isinstance(report, dict) else ""
+    if not isinstance(summary, dict):
+        return ""
+    report = summary.get("task_completeness")
+    report = report if isinstance(report, dict) else {}
+    # The task's chat run left this finding to the task. Said here when the task's own check does not.
+    from_chat = [] if absence_reports([report]) else summary.get("absence_reports") or []
+    checked = summary.get("coverage_note")
+    return "\n\n".join([
+        *answer_check_notes([report, *from_chat], person_heading=PERSON_ONLY_HEADING),
+        # What was searched and returned nothing, what was not checked, and the sources' dates.
+        *([checked] if isinstance(checked, str) and checked else ()),
+    ])
+
 
 def delivered_with_points_to_confirm(summary):
     """Whether a task's saved result summary holds an answer delivered with points to confirm.

@@ -148,6 +148,18 @@ class _Attempt:
     authentication_pending: bool = False
 
 
+def current_action_origin():
+    """The configured action whose function is running: its scope and id, or ``None`` outside one.
+
+    Bound to each function when its action is registered (``bind_prepared_action``), so it holds for
+    every kernel, and for a function that another one of the same action calls.
+    """
+    attempt = _attempt.get()
+    if attempt is None:
+        return None
+    return attempt.target.scope_type, attempt.target.scope_id, attempt.target.entity_id
+
+
 def report_action_usage_failure():
     """Mark a connector-declared failure without accepting its error text."""
     attempt = _attempt.get()
