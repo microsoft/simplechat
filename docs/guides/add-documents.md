@@ -106,6 +106,9 @@ described in [Choosing a coordinate system](#choosing-a-coordinate-system). In t
 **Map data** to check the system, how it was converted and the layers found.
 
 A GeoTIFF is indexed by where it is, its resolution and its bands, so you can find it and ask about those.
+Its preview is under **Map data**, from version **1.0.453**. From version **1.0.468**, choose **Show on map** in its details
+to see it on a map, when your admin has turned imagery layers on. A large file is ready sooner if you export it as a
+cloud-optimized GeoTIFF.
 Its map coordinates have to be inside the `.tif`: export it again if they are in a separate file. A TIFF
 without them is read as a picture.
 

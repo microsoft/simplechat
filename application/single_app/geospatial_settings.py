@@ -18,11 +18,22 @@ MIN_VERTEX_LIMIT = 100
 MAX_VERTEX_LIMIT = 100_000
 MAX_RETURNED_FEATURES = 500
 
+DATA_LAYERS_OFF_MESSAGE = "Data layers on maps are turned off. An admin can turn them on in Admin Settings > Actions."
 GEOSPATIAL_SWITCHED_OFF_MESSAGE = "Geospatial actions are turned off. An admin can turn them on in Admin Settings > Actions."
 
 
 def is_geospatial_enabled(settings: Optional[Dict[str, Any]]) -> bool:
     return (settings or {}).get("enable_geospatial_action") is True
+
+
+def is_map_data_layers_enabled(settings: Optional[Dict[str, Any]]) -> bool:
+    """Whether maps draw the features of uploaded map files."""
+    return (settings or {}).get("enable_map_data_layers") is True
+
+
+def offers_map_data_layers(settings: Optional[Dict[str, Any]]) -> bool:
+    """Whether an agent can add one. A file's features are kept only while Enhanced Citations is on."""
+    return is_map_data_layers_enabled(settings) and (settings or {}).get("enable_enhanced_citations") is True
 
 
 def geospatial_run_refusal(manifest: Any, settings: Optional[Dict[str, Any]]) -> Optional[str]:

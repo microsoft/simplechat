@@ -1,8 +1,8 @@
 # test_v2_saved_images.py
 """
 Browser tests for generated images saved to a workspace, in the V2 interface.
-Version: 1.0.418
-Implemented in: 1.0.418
+Version: 1.0.474
+Implemented in: 1.0.474
 
 Exercises the real message list, image editor, save control and View dialog, bundled by
 fixtures/saved_blocks. A small server in this file answers their requests the way

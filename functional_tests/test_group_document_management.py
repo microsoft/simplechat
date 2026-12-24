@@ -297,6 +297,8 @@ def management(environment):
         "is_generated_screening_exempt": is_generated_screening_exempt, "Path": Path,
         "public_document_payload": env.access.public_document_payload,
         "read_available_document_bytes": env.access.read_available_document_bytes,
+        "stream_available_document": env.access.stream_available_document,
+        "is_raster_too_large_to_load": importlib.import_module("functions_image_formats").is_raster_too_large_to_load,
         "current_extraction": lambda _document_id: None, "is_publication": lambda *_args: False,
         "add_file_task_to_file_processing_log": Mock(),
         "get_all_chunks": lambda document_id, user_id, group_id=None, public_workspace_id=None: [{"id": f"{document_id}-chunk"}],

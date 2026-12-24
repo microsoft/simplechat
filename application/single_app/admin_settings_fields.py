@@ -4594,6 +4594,86 @@ ADMIN_SETTINGS_FIELDS = {
             "depends_on": {"key": "enable_geotiff_processing", "equals": True},
         },
         {
+            "key": "enable_large_geospatial_uploads",
+            "type": "switch",
+            "label": "Allow GeoTIFF Uploads Over 5 GB",
+            "help": (
+                "Lets people send a GeoTIFF to a workspace in small blocks that can be resumed. The "
+                "file goes through SimpleChat into blob storage and is not written to temporary "
+                "disk. Needs Enhanced Citations, which provides the storage."
+            ),
+            "default": False,
+            "depends_on": [
+                {"key": "enable_geotiff_processing", "equals": True},
+                {"key": "enable_enhanced_citations", "equals": True},
+            ],
+        },
+        {
+            "key": "max_geospatial_file_size_mb",
+            "type": "number",
+            "label": "Largest GeoTIFF Sent in Blocks (MB)",
+            "help": (
+                "Applies only to GeoTIFF files sent in blocks. 51200 is 50 GB."
+            ),
+            "default": 51200,
+            "min": 1,
+            "max": 204800,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_block_size_mb",
+            "type": "number",
+            "label": "Block Size (MB)",
+            "help": (
+                "Each block is one request, held in memory while it is checked. Smaller blocks suit slow connections."
+            ),
+            "default": 8,
+            "min": 4,
+            "max": 32,
+            "suffix": " MB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_session_idle_hours",
+            "type": "number",
+            "label": "Remove Unfinished Uploads After (Hours)",
+            "help": (
+                "An upload with no activity for this long is removed with its blocks. None is kept past 7 days."
+            ),
+            "default": 24,
+            "min": 1,
+            "max": 168,
+            "suffix": " hours",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_sessions_per_user",
+            "type": "number",
+            "label": "Unfinished Uploads per Person",
+            "help": (
+                "How many large files one person can be sending at a time."
+            ),
+            "default": 2,
+            "min": 1,
+            "max": 20,
+            "suffix": "",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
+            "key": "large_upload_max_pending_gb_per_user",
+            "type": "number",
+            "label": "Unfinished Data per Person (GB)",
+            "help": (
+                "The total size of the files one person can be sending at a time."
+            ),
+            "default": 100,
+            "min": 1,
+            "max": 1000,
+            "suffix": " GB",
+            "depends_on": {"key": "enable_large_geospatial_uploads", "equals": True},
+        },
+        {
             "key": "upload_limit_audio_mb",
             "type": "number",
             "label": "Audio Limit (MB)",
@@ -6360,6 +6440,28 @@ ADMIN_SETTINGS_FIELDS = {
             "placeholder": "api://00000000-0000-0000-0000-000000000000",
             "depends_on": {"key": "enable_shared_map_server", "equals": True},
         },
+        {
+            "key": "enable_map_ask_ai",
+            "type": "switch",
+            "label": "Allow Ask AI on Maps",
+            "help": (
+                "Lets people ask about a map, or change it by describing the change: a shared map in its own panel, and a map "
+                "in an answer in its editor. What is on the map goes to the person's chat model. Finding places by name also "
+                "needs the shared map server and Allow Location Lookups."
+            ),
+            "default": False,
+        },
+        {
+            "key": "enable_map_restore",
+            "type": "switch",
+            "label": "Allow Restoring Map Versions",
+            "help": (
+                "Lets a map's owner, or an Owner or Admin of its group, put a shared map back to an earlier version or "
+                "undo one change. Everyone who can open the map sees its history either way."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_shared_map_server", "equals": True},
+        },
     ],
     # Location lookups add functions to Azure Maps actions that turn them on. Azure Maps bills each one, so
     # they are off until an admin allows them, and counted per person and per conversation.
@@ -6444,6 +6546,17 @@ ADMIN_SETTINGS_FIELDS = {
             "max": 500,
             "depends_on": {"key": "enable_geospatial_action", "equals": True},
         },
+        {
+            "key": "enable_map_data_layers",
+            "type": "switch",
+            "label": "Draw Uploaded Map Files on Maps",
+            "help": (
+                "Lets agents draw every feature of an uploaded map file on a map, colored by a property, with a legend. "
+                "The features go from the file to the browser and never through a model. Anyone who can open the map "
+                "sees them. Needs Enhanced Citations, which keeps the file. While this is off, maps show no data layers."
+            ),
+            "default": True,
+        },
     ],
     "planetary-computer-card": [
         {
@@ -6476,11 +6589,23 @@ ADMIN_SETTINGS_FIELDS = {
             "label": "Enable Imagery Layers on Maps",
             "help": (
                 "Lets maps show imagery layers, such as a satellite scene, from the catalogs your Planetary Computer "
-                "actions read. SimpleChat fetches the pictures, so people's browsers never contact a catalog. Anyone "
-                "who can open a map sees its layers while the action that added them is on. While this is off, maps "
-                "show no imagery layers."
+                "actions read, and uploaded GeoTIFF files. SimpleChat fetches the pictures, so people's browsers never "
+                "contact a catalog. Anyone who can open a map sees a catalog's layers while the action that added them "
+                "is on, and an uploaded file only if they can open that file. While this is off, maps show no imagery "
+                "layers."
             ),
             "default": False,
+        },
+        {
+            "key": "enable_map_compare",
+            "type": "switch",
+            "label": "Allow Comparing Imagery Layers",
+            "help": (
+                "Lets people put two imagery layers of a map on either side of a divider. Agents can open a comparison "
+                "too. Nothing on the map changes."
+            ),
+            "default": True,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
         },
         {
             "key": "map_layer_tile_limit_per_user",
@@ -6505,6 +6630,22 @@ ADMIN_SETTINGS_FIELDS = {
             "default": 300,
             "min": 60,
             "max": 86400,
+            "depends_on": {"key": "enable_map_raster_layers", "equals": True},
+        },
+        {
+            "key": "geotiff_map_copy_max_mb",
+            "type": "number",
+            "group": "Limits",
+            "label": "Largest GeoTIFF Prepared for Maps (MB)",
+            "help": (
+                "An uploaded GeoTIFF is drawn from a copy stored in blocks, written once in the background. This is "
+                "the largest one, unpacked, that a copy is written for: 10240 is 10 GB, which takes about 25 minutes "
+                "and up to 15 GB of temporary disk. A cloud-optimized GeoTIFF needs no copy at any size. 0 writes none."
+            ),
+            "default": 10240,
+            "min": 0,
+            "max": 102400,
+            "suffix": " MB",
             "depends_on": {"key": "enable_map_raster_layers", "equals": True},
         },
     ],

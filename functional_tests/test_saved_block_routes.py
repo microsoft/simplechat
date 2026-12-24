@@ -2,7 +2,7 @@
 # test_saved_block_routes.py
 """
 Functional test for the requests behind saved charts, diagrams and images.
-Version: 1.0.418
+Version: 1.0.474
 Implemented in: 1.0.408
 
 This test ensures that a participant can read the history of a chart through the reply that shows it and
@@ -245,7 +245,8 @@ def test_an_images_file_goes_only_to_people_who_may_see_it(api, world, image_ite
     world.documents.upsert_item({**world.documents.one(image_item), "shared_user_ids": ["casey,approved"]})
     assert api.image("casey", image_item).status_code == 200
     change = {"workspace": "personal", "instruction": "Greener", "expected_version": 1}
-    assert api("casey", "POST", f"/api/saved-blocks/{image_item}/revision", change)[0] == 403
+    answer = api("casey", "POST", f"/api/saved-blocks/{image_item}/revision", change)
+    assert answer[0] == 403
     assert api.image("avery", "missing").status_code == 404
 
 

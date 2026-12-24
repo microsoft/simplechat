@@ -95,6 +95,26 @@ check('a change result is read from an object or from JSON text', () => {
     }
 });
 
+check('imagery and background changes are read, and say what they did', () => {
+    const read = (action, extra) => readSharedMapChange(citation(changeResult(extra, { action, added: 0, updated: 0 })));
+    assert.equal(describeSharedMapChange(read('add_layer', { layer_changes: { added: 1 } })), 'Added a layer');
+    assert.equal(describeSharedMapChange(read('add_layer', {})), 'That layer was already on the map');
+    assert.equal(describeSharedMapChange(read('update_layer', { layer_changes: { updated: 1 } })), 'Changed a layer');
+    assert.equal(describeSharedMapChange(read('remove_layer', { layer_changes: { removed: 1 } })), 'Removed a layer');
+    assert.equal(describeSharedMapChange(read('update_map', { basemap: 'microsoft.imagery' })), 'Set the background to Satellite');
+    assert.equal(describeSharedMapChange(read('update_map', {})), 'No change to the background');
+});
+
+check('a map with no background asks for no background tiles, and an older map server has no layers', () => {
+    const none = readSharedMapSnapshot(snapshot({ tileset_id: 'none', basemaps: ['microsoft.base.road'] }));
+    assert.equal(none.basemap, 'none');
+    assert.equal(none.tileUrlTemplate, '');
+    assert.equal(sharedMapTileTemplate('none'), null);
+    const older = readSharedMapSnapshot(snapshot());
+    assert.deepEqual(older.layers, []);
+    assert.deepEqual(older.basemaps.map((option) => option.id), ['microsoft.base.road', 'none']);
+});
+
 check('anything that is not a valid change is ignored', () => {
     assert.equal(readSharedMapChange(citation(changeResult({ success: false }))), null);
     assert.equal(readSharedMapChange(citation(changeResult({ render_type: 'azure_maps_openlayers' }))), null);
@@ -207,8 +227,8 @@ check('a map opened from its document names the document and the workspace, neve
 
 check('a snapshot says whether the map is still live, and why not in words', () => {
     const read = (extra) => readSharedMapSnapshot({ ...snapshot(), ...extra }).access;
-    assert.deepEqual(read({}), { live: true, canWrite: false, notice: '' });
-    assert.deepEqual(read({ access: { live: true, can_write: true } }), { live: true, canWrite: true, notice: '' });
+    assert.deepEqual(read({}), { live: true, canWrite: false, canRestore: false, canAsk: false, notice: '' });
+    assert.deepEqual(read({ access: { live: true, can_write: true } }), { live: true, canWrite: true, canRestore: false, canAsk: false, notice: '' });
     const deleted = read({ access: { live: false, can_write: true, frozen_reason: 'deleted' } });
     assert.deepEqual([deleted.live, deleted.canWrite], [false, false]);
     assert.match(deleted.notice, /no longer in the workspace/);

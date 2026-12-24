@@ -2,8 +2,8 @@
 # test_saved_image_artifacts.py
 """
 Functional test for generated images saved to a workspace as one item with one history.
-Version: 1.0.418
-Implemented in: 1.0.418
+Version: 1.0.474
+Implemented in: 1.0.474
 
 This test ensures that saving an image gives every version a file of its own in the workspace, that every
 conversation showing it serves the current version, that a change is made once and refused on an older
@@ -183,12 +183,14 @@ def test_the_record_names_no_file_and_is_titled_by_its_prompt(modules, world):
 def test_an_image_the_assistant_proposed_keeps_the_title_it_was_proposed_with(modules, world):
     world.conversation("c1", "avery")
     world.image("c1", metadata={"image_proposal": {"title": "Harbour at dusk"}})
-    assert world.documents.one(save(modules)["document_id"])["title"] == "Harbour at dusk"
+    answer = save(modules)
+    assert world.documents.one(answer["document_id"])["title"] == "Harbour at dusk"
 
 
 def test_saving_twice_is_one_save(modules, personal):
     first = save(modules)["document_id"]
-    assert save(modules)["document_id"] == first
+    answer = save(modules)
+    assert answer["document_id"] == first
     assert len(personal.documents.items) == 1 and len(workspace_files(personal)) == 1
 
 
@@ -457,7 +459,8 @@ def decide(modules, world, choice):
 
 
 def test_a_members_image_waits_and_the_request_follows_their_edits(modules, group):
-    assert save(modules, user="blake")["state"] == "waiting_approval"
+    answer = save(modules, user="blake")
+    assert answer["state"] == "waiting_approval"
     seen = group.group_documents.rows()[0]
     edit_in_message(modules, group, user="blake")
     assert len(workspace_files(group, "group-documents")) == 2
@@ -472,7 +475,8 @@ def test_a_rejected_image_leaves_no_file_in_the_group(modules, group):
     save(modules, user="blake")
     decide(modules, group, "rejected")
     assert not workspace_files(group, "group-documents") and not group.content.items
-    assert save(modules, user="blake", to_personal=True)["state"] == "saved"
+    answer = save(modules, user="blake", to_personal=True)
+    assert answer["state"] == "saved"
     assert all(path.startswith("blake/artifacts/") for path in workspace_files(group))
 
 
@@ -503,7 +507,8 @@ def test_deleting_gives_each_conversation_the_last_version(modules, shared, mode
     assert own_bytes(modules, stored(shared)) == GREEN == own_bytes(modules, mirror)
     assert len(shared.files.of("personal-chat")) == 2, "both copies of the message share one file"
     assert modules.saved_blocks.block_save_state(place(modules))["state"] == "removed"
-    assert save(modules)["state"] == "saved", "and it can be saved again"
+    answer = save(modules)
+    assert answer["state"] == "saved", "and it can be saved again"
 
 
 def test_deleting_an_image_nobody_changed_leaves_the_message_as_it_was(modules, personal):
@@ -555,7 +560,8 @@ def refresh(modules, world):
 
 def test_search_finds_an_image_by_its_prompt(modules, personal):
     document_id = save(modules)["document_id"]
-    assert refresh(modules, personal) == {"due": 1, "refreshed": 1, "failed": 0}
+    refreshed = refresh(modules, personal)
+    assert refreshed == {"due": 1, "refreshed": 1, "failed": 0}
     assert personal.chunks[document_id]["text"] == "Image: A red lighthouse\nPrompt: A red lighthouse"
     assert not personal.described, "the image model is asked only when image analysis is on"
 
@@ -577,7 +583,8 @@ def test_an_image_that_cannot_be_described_is_still_found(modules, personal):
     personal.settings["enable_multimodal_vision"] = True
     personal.seen = None
     document_id = save(modules)["document_id"]
-    assert refresh(modules, personal)["refreshed"] == 1
+    refreshed = refresh(modules, personal)
+    assert refreshed["refreshed"] == 1
     assert "Prompt: A red lighthouse" in personal.chunks[document_id]["text"]
 
 

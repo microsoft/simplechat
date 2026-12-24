@@ -67,6 +67,8 @@ export interface ContextHandoff {
 export interface ContextHandoffState {
     contextDocuments?: Array<{ document: WorkspaceDocument; scope: ContextScopeRef }>;
     contextTags?: Array<{ name: string; scope: ContextScopeRef }>;
+    /** Text for an empty composer, to read and send. Never taken from the URL, so a link can't supply it. */
+    contextRequest?: string;
 }
 
 function list(value: string | null): string[] {

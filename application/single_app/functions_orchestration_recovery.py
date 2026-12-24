@@ -1411,7 +1411,9 @@ class ExecutionLease:
         behind is never shown and is removed with the message, so a failure here is logged.
         """
         # Resolved here, like the projection adapter: see _externalize_agent_citations.
-        from functions_message_artifacts import agent_citation_artifact_ids, read_message_artifact_documents
+        from functions_message_artifacts import (
+            agent_citation_artifact_ids, is_named_artifact_record, read_message_artifact_documents,
+        )
 
         try:
             named = set(agent_citation_artifact_ids(document))
@@ -1427,8 +1429,7 @@ class ExecutionLease:
             return
         self._delete_artifact_records([
             {'id': record['id'], 'parent_message_id': record.get('parent_message_id'), 'etag': record.get('_etag')}
-            for record in records
-            if record['id'] not in named and record.get('parent_message_id') not in named
+            for record in records if not is_named_artifact_record(record, named)
         ], outcome='superseded_artifacts_not_removed')
 
     def _delete_artifact_records(self, records, *, outcome):

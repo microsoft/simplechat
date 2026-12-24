@@ -29,6 +29,7 @@ POPUP = ROOT / "application" / "v2_ui" / "src" / "components" / "chat" / "mapPop
 
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 IMPLEMENTED_IN = "0.261.225"
@@ -77,14 +78,18 @@ def _load_plugin():
     package.__path__ = []
     stubs = {
         "config": _module("config", SECRET_KEY="functional-test-secret"),
+        "functions_map_data_layers": _module("functions_map_data_layers", build_document_layer=None),
         "functions_appinsights": _module("functions_appinsights", log_event=lambda *args, **kwargs: None),
+        "functions_raster_layers": raster_layers_stub(),
         "semantic_kernel": _module("semantic_kernel"),
         "semantic_kernel.functions": _module("semantic_kernel.functions", kernel_function=passthrough_decorator),
         # The action also carries the shared map functions; these tests cover the direct Azure Maps source.
         "semantic_kernel.functions.kernel_plugin": _module("semantic_kernel.functions.kernel_plugin", KernelPlugin=type("KernelPlugin", (), {})),
+        "functions_settings": _module("functions_settings", get_settings=lambda: {}),
         "functions_shared_map_action": _module(
             "functions_shared_map_action",
-            SHARED_MAP_FUNCTION_NAMES=(),
+            shared_map_functions=lambda: (),
+            invocation_context=lambda: ("user-1", "conversation-1", ""),
             SharedMapActionFunctions=type("SharedMapActionFunctions", (), {}),
         ),
         # This action turned no location lookups on (test_azure_maps_location_services.py covers those).

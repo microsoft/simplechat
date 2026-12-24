@@ -942,6 +942,19 @@ class CatalogClient:
         more = any(link.get("rel") == "next" for link in _dicts(payload.get("links")))
         return [row for row in rows if row is not None][:body["limit"]], more
 
+    def scenes_by_id(self, collection_id: str, item_ids: List[str]) -> List[Dict[str, Any]]:
+        """The named scenes in the order asked for, read in one request. One that isn't there is an error."""
+        wanted = [require_id(item_id, "item_ids") for item_id in item_ids]
+        found, _more = self.search({
+            "collections": [collection_id], "ids": wanted, "limit": len(wanted),
+            "fields": {"exclude": ["assets", "links", "geometry"]},
+        }, collection_id)
+        by_id = {scene["item_id"]: scene for scene in found}
+        missing = [item_id for item_id in wanted if item_id not in by_id]
+        if missing:
+            raise CatalogError(f"The collection has no scene {missing[0]}.", "not_found", 404)
+        return [by_id[item_id] for item_id in wanted]
+
     def scene(self, collection_id: str, item_id: str) -> Dict[str, Any]:
         path = f"{self._collection_path(collection_id)}/items/{quote(require_id(item_id, 'item_id'), safe='')}"
         payload = self._request("scene", "GET", path, ITEM_MAX_BYTES, collection_id=collection_id)

@@ -1,7 +1,7 @@
 # test_v2_saved_block_documents.py
 """
 Production-SPA coverage for saved charts, diagrams and images in Documents.
-Version: 1.0.418
+Version: 1.0.474
 Implemented in: 1.0.408
 
 The real SPA runs against closed synthetic document APIs, with no live data. This test ensures that a

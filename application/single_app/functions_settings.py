@@ -1897,6 +1897,47 @@ def is_geotiff_processing_enabled(settings):
     return bool((settings or {}).get('enable_geotiff_processing', True))
 
 
+# Large GeoTIFF uploads, sent in blocks (functions_upload_sessions.py): key -> (default, least, most).
+LARGE_UPLOAD_LIMITS = {
+    'max_geospatial_file_size_mb': (51200, 1, 204800),
+    'large_upload_block_size_mb': (8, 4, 32),
+    'large_upload_session_idle_hours': (24, 1, 168),
+    'large_upload_max_sessions_per_user': (2, 1, 20),
+    'large_upload_max_pending_gb_per_user': (100, 1, 1000),
+}
+
+
+def get_large_upload_settings(settings):
+    """The large upload switch and its limits, in the units the code uses."""
+    limits = {
+        key: max(least, normalize_upload_limit_mb((settings or {}).get(key), default, most))
+        for key, (default, least, most) in LARGE_UPLOAD_LIMITS.items()
+    }
+    return {
+        'enabled': bool((settings or {}).get('enable_large_geospatial_uploads', False)),
+        'max_file_bytes': limits['max_geospatial_file_size_mb'] * 1024 * 1024,
+        'block_bytes': limits['large_upload_block_size_mb'] * 1024 * 1024,
+        'idle_hours': limits['large_upload_session_idle_hours'],
+        'max_sessions': limits['large_upload_max_sessions_per_user'],
+        'max_pending_bytes': limits['large_upload_max_pending_gb_per_user'] * 1024 ** 3,
+    }
+
+
+# The largest GeoTIFF, unpacked, that a copy for map tiles is written for. 0 writes none.
+DEFAULT_GEOTIFF_MAP_COPY_MAX_MB = 10240
+GEOTIFF_MAP_COPY_RANGE_MB = (0, 102400)
+
+
+def get_map_copy_limit_bytes(settings):
+    """The saved limit in bytes, held to its range, or the default when it isn't a number."""
+    least, most = GEOTIFF_MAP_COPY_RANGE_MB
+    try:
+        number = int(str((settings or {}).get('geotiff_map_copy_max_mb')).strip())
+    except (TypeError, ValueError):
+        number = DEFAULT_GEOTIFF_MAP_COPY_MAX_MB
+    return max(least, min(most, number)) * 1024 * 1024
+
+
 def get_max_file_size_mb(settings):
     """The general upload limit in megabytes."""
     return normalize_upload_limit_mb(
@@ -1951,6 +1992,10 @@ def get_settings(use_cosmos=False, include_source=False):
         'enable_shared_map_server': False,
         'shared_map_server_url': '',
         'shared_map_server_audience': '',
+        # Restoring a version of a shared map and undoing a change to it (functions_map_history.py).
+        'enable_map_restore': True,
+        # Ask AI on shared maps (functions_map_assist.py). It sends what is on the map to a model, so it starts off.
+        'enable_map_ask_ai': False,
         # Azure Maps location lookups (functions_azure_maps_lookup_action.py). Each one is billed, so they start off.
         'enable_azure_maps_lookups': False,
         'azure_maps_lookup_limit_per_user': 60,
@@ -1962,8 +2007,12 @@ def get_settings(use_cosmos=False, include_source=False):
 
         # Imagery layers on maps (functions_map_layers.py)
         'enable_map_raster_layers': False,
+        # Comparing two imagery layers with a divider and a strip of dates.
+        'enable_map_compare': True,
+        'enable_map_data_layers': True,
         'map_layer_tile_limit_per_user': 600,
         'map_layer_tile_limit_window_seconds': 300,
+        'geotiff_map_copy_max_mb': DEFAULT_GEOTIFF_MAP_COPY_MAX_MB,
         # The Geospatial action type (functions_geospatial_operations.py). It makes no outbound call.
         'enable_geospatial_action': True,
         'geospatial_max_vertices': 20000,
@@ -2667,6 +2716,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'max_file_size_mb': DEFAULT_MAX_FILE_SIZE_MB,
         **UPLOAD_CATEGORY_LIMIT_DEFAULTS,
         'enable_geotiff_processing': True,
+        'enable_large_geospatial_uploads': False,
+        **{key: default for key, (default, _least, _most) in LARGE_UPLOAD_LIMITS.items()},
         'max_generated_chat_artifact_size_mb': 500,
         'tabular_preview_max_blob_size_mb': 200,
         'conversation_history_limit': 10,

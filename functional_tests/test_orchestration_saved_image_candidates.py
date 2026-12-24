@@ -2,8 +2,8 @@
 # test_orchestration_saved_image_candidates.py
 """
 Functional test for generated images from Documents as planner reference images.
-Version: 1.0.418
-Implemented in: 1.0.418
+Version: 1.0.474
+Implemented in: 1.0.474
 
 This test ensures that a generated image saved to a workspace, which has no image file name, is offered to
 the planner as a reference image when it is selected, and that a saved chart is not.

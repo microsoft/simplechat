@@ -438,7 +438,8 @@ def _stubs(world):
             "functions_settings", get_settings=lambda: world.settings, get_user_settings=lambda user_id: world.users.get(user_id, {}),
         ),
         "functions_shared_maps": _stub(
-            "functions_shared_maps", GROUP_WRITE_ROLES=("Owner", "Admin", "DocumentManager"), MAP_ID_PATTERN=re.compile("map"),
+            "functions_shared_maps", GROUP_WRITE_ROLES=("Owner", "Admin", "DocumentManager"),
+            GROUP_RESTORE_ROLES=("Owner", "Admin"), MAP_ID_PATTERN=re.compile("map"),
             VIA_CONVERSATION="conversation", VIA_DOCUMENT="document", VIA_SHARE="share", VIA_SYSTEM="system",
             MapActor=SimpleNamespace, SharedMapError=type("SharedMapError", (Exception,), {}), **shared_maps,
         ),

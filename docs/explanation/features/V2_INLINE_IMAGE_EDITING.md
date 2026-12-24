@@ -22,7 +22,7 @@ what is on screen rather than appending to the thread.
 
 **Implemented in version: 0.261.058**
 
-> Since version **1.0.418** an image can be saved to a workspace. Its versions then belong to the saved item,
+> Since version **1.0.474** an image can be saved to a workspace. Its versions then belong to the saved item,
 > which other conversations can show and edit: see [Workspace artifacts](WORKSPACE_ARTIFACTS.md).
 
 ### What this deliberately does not do

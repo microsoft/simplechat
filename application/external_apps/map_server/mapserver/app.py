@@ -20,6 +20,7 @@ from .auth import ACTOR_HEADER, Actor, Caller, TokenValidator, parse_actor
 from .cosmos_store import CosmosMapStore
 from .engine import MapEngine
 from .errors import MapServerError
+from .export import EXPORT_MEDIA_TYPES
 from .lookups import (
     LookupService,
     geocode_call,
@@ -39,6 +40,7 @@ from .models import (
     PointRequest,
     ReachableAreaRequest,
     RemoveLayerRequest,
+    RestoreMapRequest,
     RetractFeatureRequest,
     RouteRequest,
     SearchRequest,
@@ -269,6 +271,23 @@ def create_app(
     ):
         return await engine.apply_operations(actor, map_id, body, if_match)
 
+    # A large restore or undo answers status "in_progress". The same call again carries on with it.
+    @app.post("/v1/maps/{map_id}:restore")
+    async def restore_map(
+        map_id: str,
+        body: RestoreMapRequest,
+        if_match: str = Header(default="", alias="If-Match", max_length=128),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.restore_map(actor, map_id, body.to_version, if_match)
+
+    @app.post("/v1/maps/{map_id}/changes/{change_id}:undo")
+    async def undo_change(
+        map_id: str, change_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.undo_change(actor, map_id, change_id)
+
     @app.get("/v1/maps/{map_id}")
     async def get_map(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
         return await engine.get_map(actor, map_id)
@@ -340,6 +359,7 @@ def create_app(
     @app.get("/v1/maps/{map_id}/features")
     async def list_features(
         map_id: str,
+        ids: str = Query(default="", max_length=1000),
         phase_id: str = Query(default="", max_length=8),
         category: str = Query(default="", max_length=40),
         kind: str = Query(default="", max_length=8),
@@ -352,7 +372,7 @@ def create_app(
         engine: MapEngine = Depends(get_engine),
     ):
         return await engine.list_features(
-            actor, map_id, phase_id=phase_id, category=category, kind=kind, status=status,
+            actor, map_id, ids=[item.strip() for item in ids.split(",") if item.strip()], phase_id=phase_id, category=category, kind=kind, status=status,
             since_version=since_version, bbox=bbox, limit=limit, cursor=cursor,
         )
 
@@ -396,6 +416,31 @@ def create_app(
     ):
         phase_ids = [phase.strip() for phase in phases.split(",") if phase.strip()]
         return await engine.snapshot(actor, map_id, as_of_version=as_of_version, phase_ids=phase_ids)
+
+    @app.get("/v1/maps/{map_id}/export")
+    async def export(
+        map_id: str,
+        file_format: str = Query(alias="format", pattern="^(geojson|kml)$"),
+        as_of_version: Optional[int] = Query(default=None, ge=1),
+        phases: str = Query(default="", max_length=400),
+        include_retracted: bool = Query(default=False),
+        title: str = Query(default="", max_length=200),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        phase_ids = [phase.strip() for phase in phases.split(",") if phase.strip()]
+        file_name, content = await engine.export(
+            actor, map_id, file_format, as_of_version=as_of_version, phase_ids=phase_ids,
+            include_retracted=include_retracted, title=title.strip(),
+        )
+        return Response(
+            content=content, media_type=EXPORT_MEDIA_TYPES[file_format],
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Disposition": f'attachment; filename="{file_name}"',
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.get("/v1/maps/{map_id}/changes")
     async def list_changes(

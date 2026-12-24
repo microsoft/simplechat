@@ -2,8 +2,8 @@
 # test_document_usage_backfill.py
 """
 Functional test for adding older conversations to "Used in".
-Version: 1.0.436
-Implemented in: 1.0.436
+Version: 1.0.475
+Implemented in: 1.0.475
 
 This test ensures that nothing is written before an administrator measured and started the run, that the
 measurement and the run report what they cost, that a stopped or interrupted run carries on without doing
@@ -174,13 +174,15 @@ def test_nothing_is_written_before_it_is_measured_and_started(world, backfill):
     assert backfill.get_usage_backfill_status()["status"] == "not_started"
     with pytest.raises(backfill.BackfillError, match="Check the cost first"):
         backfill.start_usage_backfill()
-    assert backfill.run_usage_backfill_pass() is None
+    result = backfill.run_usage_backfill_pass()
+    assert result is None
 
     measured = backfill.measure_usage_backfill()
     assert (measured["conversations"], measured["uses"]) == (2, 3)
     assert measured["measure_request_units"] == 12, "four counts, without the stale report before each"
     assert measured["estimated_request_units"] == 30
-    assert backfill.run_usage_backfill_pass() is None and world.uses() == []
+    result = backfill.run_usage_backfill_pass()
+    assert result is None and world.uses() == []
 
 
 def test_a_run_adds_every_cited_document_and_reports_its_cost(world, backfill):
@@ -223,11 +225,14 @@ def test_a_stopped_run_carries_on_where_it_was(world, backfill):
     ticks = iter([0, 1, 30])
     first = backfill.run_usage_backfill_pass(seconds=20, clock=lambda: next(ticks))
     assert (first["status"], first["conversations_done"]) == ("running", 50)
-    assert backfill.stop_usage_backfill()["status"] == "stopped"
-    assert backfill.run_usage_backfill_pass() is None
+    result = backfill.stop_usage_backfill()
+    assert result["status"] == "stopped"
+    result = backfill.run_usage_backfill_pass()
+    assert result is None
     with pytest.raises(backfill.BackfillError):
         backfill.stop_usage_backfill()
-    assert backfill.start_usage_backfill()["conversations_done"] == 50
+    result = backfill.start_usage_backfill()
+    assert result["conversations_done"] == 50
     done = backfill.run_usage_backfill_pass()
     assert (done["status"], done["conversations_done"], len(world.uses())) == ("complete", 120, 120)
 
@@ -242,7 +247,8 @@ def test_a_stop_during_a_page_is_kept(world, backfill):
         return page(*args)
 
     backfill._page = stopped_meanwhile
-    assert backfill.run_usage_backfill_pass()["status"] == "stopped"
+    result = backfill.run_usage_backfill_pass()
+    assert result["status"] == "stopped"
 
 
 def test_a_busy_database_repeats_the_page_and_a_bad_item_is_counted(world, backfill):

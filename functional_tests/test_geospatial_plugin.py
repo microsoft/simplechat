@@ -27,6 +27,7 @@ import geospatial_settings as rules  # noqa: E402
 from functions_geospatial_operations import GeospatialInputError  # noqa: E402
 from functions_geospatial_store import FeatureStore, build_feature_store  # noqa: E402
 from test_support.app_source import run_definitions  # noqa: E402
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 
 class ScreeningError(Exception):
@@ -65,6 +66,7 @@ def plugin(monkeypatch):
         module = types.ModuleType(name)
         vars(module).update(members)
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     monkeypatch.delitem(sys.modules, "functions_geospatial_features", raising=False)
     monkeypatch.delitem(sys.modules, "semantic_kernel_plugins.geospatial_plugin", raising=False)
     module = importlib.import_module("semantic_kernel_plugins.geospatial_plugin")
@@ -129,6 +131,32 @@ def test_the_file_functions_answer(parcels):
     parcels.settings["geospatial_max_features_returned"] = 1
     page = action.find_features("doc-1")
     assert len(page["features"]) == 1 and page["match_count"] == 2 and page["next_offset"] == 1
+
+
+def test_the_raster_functions_answer(plugin, monkeypatch):
+    asked = []
+    monkeypatch.setattr(plugin.module, "raster_values", lambda *args: asked.append(args) or {"locations": []})
+    monkeypatch.setattr(plugin.module, "raster_statistics", lambda *args: asked.append(args) or {"mean": 1})
+    assert plugin.action.raster_values("doc-1", "[-122.02, 47.5]")["success"] is True
+    assert plugin.action.raster_values("doc-1", "[[-122.02, 47.5], [-122, 47]]")["success"] is True
+    assert asked == [("doc-1", "user-1", [[-122.02, 47.5]]), ("doc-1", "user-1", [[-122.02, 47.5], [-122.0, 47.0]])]
+    asked.clear()
+    assert plugin.action.raster_statistics("doc-1")["mean"] == 1 and asked == [("doc-1", "user-1", None, 1)]
+    assert plugin.action.raster_statistics("doc-1", AREA, 2)["success"] is True and asked[1][2].area > 0
+
+    for bad in ("[]", "nowhere", "{}", "[[1, 2, 3, 4, 5]]", json.dumps([[0, 0]] * 51), f"[{AREA}]"):
+        assert plugin.action.raster_values("doc-1", bad)["success"] is False, bad
+    assert "polygon" in plugin.action.raster_statistics("doc-1", "[0, 0]")["error"]
+    assert "band" in plugin.action.raster_statistics("doc-1", "", True)["error"]
+
+    def refuse(*_args):
+        error = plugin.module.RasterLayerError("Too much to read.")
+        error.public_message, error.error_type = "Too much to read.", "too_much_to_read"
+        raise error
+
+    monkeypatch.setattr(plugin.module, "raster_statistics", refuse)
+    refused = plugin.action.raster_statistics("doc-1")
+    assert (refused["error"], refused["error_type"]) == ("Too much to read.", "too_much_to_read")
 
 
 def test_a_calculation_can_name_a_feature_and_never_copy_it(parcels):

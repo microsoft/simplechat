@@ -59,6 +59,8 @@ class Actor(BaseModel):
     message_id: str = Field(default="", pattern=OPTIONAL_ID_PATTERN)
     run_id: str = Field(default="", pattern=OPTIONAL_ID_PATTERN)
     agent: Optional[ActorAgent] = None
+    # Whether the caller vouches that this person may put the map back to an earlier state.
+    can_restore: bool = False
 
     @property
     def can_write(self) -> bool:

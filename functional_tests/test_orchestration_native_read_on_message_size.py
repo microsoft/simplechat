@@ -408,7 +408,18 @@ def test_a_republished_answer_keeps_only_the_records_it_names(harness, monkeypat
         first_sources, second_sources = native_sources("first", count=2), native_sources("second", count=3)
         lease.publish_message(answer_document(harness, first_sources))
         message_id = answer_document(harness, [])["id"]
+        # A map in the answer that was edited keeps its versions beside its record, however large (#2276).
+        edited = next(record["id"] for record in artifact_records(harness, message_id) if record["role"] == "assistant_artifact")
+        for suffix, role, parent in (
+            ("map_history", "assistant_artifact", message_id), ("map_v1", "assistant_artifact", message_id),
+            ("map_v1_chunk_1", "assistant_artifact_chunk", f"{edited}_map_v1"),
+        ):
+            harness.messages.create_item({
+                "id": f"{edited}_{suffix}", "conversation_id": "conversation-1", "role": role, "parent_message_id": parent,
+                "artifact_kind": "map_history" if suffix == "map_history" else "map_version", "content": "{}", "metadata": {},
+            })
         first_records = {record["id"] for record in artifact_records(harness, message_id)}
+        assert {f"{edited}_map_history", f"{edited}_map_v1", f"{edited}_map_v1_chunk_1"} <= first_records
         # The same citations published again name the same records and write none.
         lease.publish_message(answer_document(harness, first_sources))
         assert {record["id"] for record in artifact_records(harness, message_id)} == first_records

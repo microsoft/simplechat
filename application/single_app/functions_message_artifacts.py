@@ -8,6 +8,7 @@ from copy import deepcopy
 from typing import Any, Dict, List, Optional, Tuple
 
 from functions_azure_maps import refresh_azure_maps_citation_payload
+from inline_map_payload import KIND_HISTORY, KIND_VERSION, owning_artifact_id, use_kept_versions
 
 
 ASSISTANT_ARTIFACT_ROLE = 'assistant_artifact'
@@ -444,7 +445,7 @@ def build_agent_citation_artifact_documents(
             build_compact_agent_citation(serializable_citation, artifact_id=artifact_id)
         )
         artifact_docs.extend(
-            _build_artifact_documents(
+            build_artifact_documents(
                 conversation_id=conversation_id,
                 assistant_message_id=assistant_message_id,
                 artifact_id=artifact_id,
@@ -465,7 +466,15 @@ def build_agent_citation_artifact_documents(
 
 
 def build_message_artifact_payload_map(raw_messages: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    """Reassemble assistant artifact records into a payload map keyed by artifact id."""
+    """Reassemble assistant artifact records into a payload map keyed by artifact id.
+
+    A map that was edited after its answer was made is the version kept, for every reader.
+    """
+    return use_kept_versions(read_artifact_payloads(raw_messages))
+
+
+def read_artifact_payloads(raw_messages: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Every assistant artifact record's payload as it is stored, keyed by artifact id."""
     artifact_messages: Dict[str, Dict[str, Any]] = {}
     artifact_chunks: Dict[str, Dict[int, str]] = {}
 
@@ -553,6 +562,17 @@ def agent_citation_artifact_ids(message: Any) -> List[str]:
     return identifiers
 
 
+def is_named_artifact_record(record: Dict[str, Any], named: Any) -> bool:
+    """Whether a record is kept by a message that names these artifacts.
+
+    The message names the artifact itself. Its chunks, and the versions a map in it was edited to, are kept with it.
+    """
+    return any(
+        owning_artifact_id(str(value or '')) in named
+        for value in (record.get('id'), record.get('parent_message_id'))
+    )
+
+
 def read_message_artifact_documents(
     container: Any,
     conversation_id: str,
@@ -581,7 +601,8 @@ def read_message_artifact_documents(
         if isinstance(row, dict) and str(row.get('id') or '').startswith(prefix)
         and row.get('conversation_id') == conversation_id
         and row.get('role') == ASSISTANT_ARTIFACT_ROLE and row.get('parent_message_id') == message_id
-        and row.get('artifact_kind') == ASSISTANT_ARTIFACT_KIND_AGENT_CITATION
+        # An edited map's versions come along, so the citation carried on is the version kept.
+        and row.get('artifact_kind') in (ASSISTANT_ARTIFACT_KIND_AGENT_CITATION, KIND_HISTORY, KIND_VERSION)
     }
     chunks = [
         row for row in rows
@@ -654,14 +675,14 @@ def build_compact_agent_citation(citation: Any, artifact_id: Optional[str] = Non
     return _remove_empty_values(compact_citation)
 
 
-def _build_artifact_documents(
+def build_artifact_documents(
     conversation_id: str,
     assistant_message_id: str,
     artifact_id: str,
     artifact_kind: str,
     payload: Dict[str, Any],
     created_timestamp: str,
-    artifact_index: int,
+    artifact_index: int = 0,
     user_info: Optional[Dict[str, Any]] = None,
     citation: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:

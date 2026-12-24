@@ -147,17 +147,61 @@ export interface OlMapBrowserEvent {
 
 export interface OlMap {
     on(type: 'click' | 'pointermove', listener: (event: OlMapBrowserEvent) => void): unknown;
+    /** The reader stopped moving the map, or it finished moving by itself. */
+    on(type: 'moveend', listener: () => void): unknown;
+    addLayer(layer: unknown): void;
+    removeLayer(layer: unknown): void;
     forEachFeatureAtPixel<T>(pixel: number[], callback: (feature: OlFeature) => T): T | undefined;
     addInteraction(interaction: unknown): void;
     addControl(control: unknown): void;
     getSize(): number[] | undefined;
+    getView(): OlView;
     updateSize(): void;
+    /** Draw again on the next frame. */
+    render(): void;
     setTarget(target?: HTMLElement): void;
     dispose(): void;
 }
 
 export interface OlView {
+    getCenter(): OlCoordinate | undefined;
+    getZoom(): number | undefined;
+    /** What the map shows at this size, in map coordinates. Past the edge of the world it goes on counting. */
+    calculateExtent(size?: number[]): number[];
     fit(extent: number[], options?: { padding?: number[]; maxZoom?: number; duration?: number }): void;
+}
+
+export interface OlVectorLayer {
+    setVisible(visible: boolean): void;
+    setOpacity(opacity: number): void;
+    setZIndex(zIndex: number): void;
+}
+
+export interface OlTileLayer {
+    setSource(source: OlXyzSource | null): void;
+    setVisible(visible: boolean): void;
+    setOpacity(opacity: number): void;
+    setZIndex(zIndex: number): void;
+    /** Just before and just after the layer is drawn, with the canvas it is drawn on. */
+    on(type: 'prerender' | 'postrender', listener: (event: OlRenderEvent) => void): unknown;
+}
+
+export interface OlRenderEvent {
+    context?: CanvasRenderingContext2D;
+}
+
+export interface OlXyzSource {
+    /** Ask another address for the tiles, dropping the ones already loaded. */
+    setUrl(url: string): void;
+    /** Load every tile again, those that failed included. */
+    refresh(): void;
+}
+
+/** A tile handed to a source's `tileLoadFunction`, which has to fill its image or say it failed. */
+export interface OlImageTile {
+    /** Null once OpenLayers has dropped the tile. */
+    getImage(): HTMLImageElement | null;
+    setState(state: number): void;
 }
 
 export interface OlVectorSource {
@@ -182,15 +226,23 @@ export interface OpenLayersStatic {
     View: OlConstructor<OlView>;
     Feature: OlConstructor<OlFeature>;
     Overlay: OlConstructor<OlOverlay>;
-    layer: { Tile: OlConstructor; Vector: OlConstructor };
-    source: { XYZ: OlConstructor; Vector: new (options?: OlOptions) => OlVectorSource };
+    layer: { Tile: OlConstructor<OlTileLayer>; Vector: OlConstructor<OlVectorLayer> };
+    source: { XYZ: OlConstructor<OlXyzSource>; Vector: new (options?: OlOptions) => OlVectorSource };
     geom: {
         Point: new (coordinate: OlCoordinate) => unknown;
         LineString: new (coordinates: OlCoordinate[]) => unknown;
         Polygon: new (rings: OlCoordinate[][]) => unknown;
     };
     style: { Style: OlConstructor; Circle: OlConstructor; Fill: OlConstructor; Stroke: OlConstructor };
-    proj: { fromLonLat(lonLat: number[]): OlCoordinate };
+    /** Reads GeoJSON geometry of any type into map coordinates. */
+    format: { GeoJSON: new () => { readGeometry(geometry: unknown, options?: OlOptions): unknown } };
+    proj: {
+        fromLonLat(lonLat: number[]): OlCoordinate;
+        toLonLat(coordinate: OlCoordinate): number[];
+        transformExtent(extent: number[], from: string, to: string): number[];
+    };
+    /** A pixel of the map as a pixel of the canvas a layer is being drawn on. */
+    render: { getRenderPixel(event: OlRenderEvent, pixel: number[]): number[] };
     extent: { isEmpty(extent: number[]): boolean };
     /** The full build exposes each `defaults` module as a namespace holding the function. */
     interaction: {

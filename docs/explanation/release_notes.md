@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.436)**
+### **(v1.0.475)**
 
 #### New Features
 
@@ -14,17 +14,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Documents that were only selected or attached in older conversations can't be added.
     *   (Ref: `functions_document_usage_backfill.py`, `route_backend_document_usage_admin.py`, `UsageBackfill.tsx`, `test_document_usage_backfill.py`, `DOCUMENT_PROVENANCE_AND_USAGE.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
 
-### **(v1.0.431)**
-
-#### New Features
-
-*   **The Shared Map Server Can Apply Several Changes as One**
-    *   The map server accepts a list of typed changes, such as adding a place, moving it, hiding an imagery layer or starting a phase, and applies them as one version of the map with one entry in its change log. If any of them can't be done, none is, and the answer says what is wrong with each.
-    *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
-    *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
-    *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
-
-### **(v1.0.418)**
+### **(v1.0.474)**
 
 #### New Features
 
@@ -36,6 +26,159 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Group approval, the version limit and deleting work as they do for charts. Uploaded images are not affected.
     *   Saving copies the image's files to the workspace's Blob Storage. Without Blob Storage, an image can't be saved.
     *   (Ref: `functions_saved_images.py`, `functions_saved_image_files.py`, `route_backend_saved_blocks.py`, `ImageEditor.tsx`, `useSavedImageItem.ts`, `test_saved_image_artifacts.py`, `test_v2_saved_images.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+### **(v1.0.471)**
+
+#### New Features
+
+*   **Compare Two Dates on a Map**
+    *   A map with two imagery layers has a **Compare** button in the V2 interface. It puts one layer on each side of a divider you drag, with places, routes and data layers on top of both, and each side's date and legend. An uploaded GeoTIFF can be compared too. The arrow keys move the divider too.
+    *   Below a shared map, a strip lists the dates of its imagery, oldest first, each with a small picture. Choose a date to see it alone, or to put it on a side while comparing. **Find more dates** writes a request to an agent in the message box for you to send.
+    *   Agents can open a comparison: ask to see two dates side by side, and the reply has **Open comparison**. A map inside an answer with two dates opens that way by itself.
+    *   On a shared map, **Compare** is in the strip of dates and in the **Layers** tab, under **Imagery**. On a map in an answer, it is under the **Layers** button.
+    *   Only you see a comparison. Leaving it brings back the layers you had.
+    *   An admin can turn it off with **Allow Comparing Imagery Layers** in **Admin Settings > Actions > Imagery Layers on Maps**. It is on by default and needs imagery layers on.
+    *   (Ref: `mapCompare.ts`, `MapSwipe.tsx`, `MapDateStrip.tsx`, `mapImagery.ts`, `useMapLayers.ts`, `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py`, `test_map_compare.py`, `test_v2_map_compare.py`, `MAP_RASTER_LAYERS.md`, [#2274](https://github.com/microsoft/simplechat/issues/2274))
+
+### **(v1.0.468)**
+
+#### New Features
+
+*   **Uploaded GeoTIFF Files on Maps**
+    *   A GeoTIFF in a workspace can be an imagery layer on a shared map or a map in an answer. In the V2 interface, choose **Show on map** in its details, or ask an agent that has an Azure Maps action. Three bands are drawn in color and one band with a grey, viridis, magma or terrain ramp and its legend. Land cover keeps its class colors.
+    *   It is listed under **Imagery** in the **Layers** tab, with a switch, opacity and zoom.
+    *   Each person sees the layer only if they can open the file. Sharing a map does not share the file.
+    *   A file that is not cloud-optimized is copied once in the background so its tiles load quickly. The document's details say whether it is ready, being prepared, or can't be drawn and why.
+    *   The Geospatial action can read a GeoTIFF: `raster_values` gives the value at a place, such as an elevation, and `raster_statistics` the lowest, highest and average over an area, or the share of each class.
+    *   It uses **Imagery Layers on Maps**, which is off by default, and needs Enhanced Citations. A new setting in the V2 **Admin Settings > Actions**, **Largest GeoTIFF Prepared for Maps (MB)**, limits the copies to 10 GB unpacked.
+    *   Shared maps need map server 0.12.0. Deploy it before you upgrade SimpleChat.
+    *   (Ref: `functions_raster_layers.py`, `functions_raster_tiles.py`, `functions_map_layers.py`, `functions_map_layer_builder.py`, `map_layer_contract.py`, `geospatial_plugin.py`, `rasterMaps.ts`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `MAP_RASTER_LAYERS.md`, `test_geotiff_map_layers.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
+### **(v1.0.465)**
+
+#### New Features
+
+*   **Draw an Uploaded Map File on a Map, Colored by a Value**
+    *   Ask an agent with an Azure Maps action to put a map file from a workspace on a map, and every feature in it is drawn as it is in the file. Name a property to color by, such as priority or a score, and the map gets matching colors and a legend.
+    *   It works on shared maps and on maps inside an answer, in the V2 interface only.
+    *   The **Layers** tab lists these files under **Data layers**, with a switch, opacity and zoom for each. Select a feature to see its properties.
+    *   A very large file is drawn for the part of the map on screen. When that's still too much, the list says to zoom in. Shapes are never simplified.
+    *   Anyone who can open the map sees the layer, including people who can't open the file. A layer stops drawing when its file is deleted or held.
+    *   It needs **Enhanced Citations**, on before the file was uploaded, and is on by default with **Draw Uploaded Map Files on Maps** in the V2 **Admin Settings > Actions**. Shared maps need map server 0.11.0.
+    *   (Ref: `functions_map_data_layers.py`, `map_layer_styles.py`, `map_layer_contract.py`, `route_backend_map_layers.py`, `mapDataLayers.ts`, `MapLayersPanel.tsx`, `test_map_vector_layers.py`, `test_v2_map_data_layers.py`, `MAP_DATA_LAYERS.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
+### **(v1.0.464)**
+
+#### New Features
+
+*   **Imagery and a Layers Tab on Maps**
+    *   Maps in the V2 interface now draw the satellite imagery agents add to them, both shared maps and maps inside an answer. The classic interface isn't supported.
+    *   A shared map's side panel has a **Layers** tab, and a map in an answer has a **Layers** button that opens the same controls under it. Neither covers the map. Switch the background between road, satellite and none, show or hide each imagery layer, set its opacity, zoom to it, and read its date and legend.
+    *   What you change there is only how you see the map. On a shared map your browser remembers it, and **Reset to map defaults** clears it.
+    *   A shared map's phases and legend moved from the **Map** tab into the **Layers** tab.
+    *   If a layer can't be loaded, the list says why and offers **Try again**. The rest of the map stays.
+    *   An admin turns imagery on with **Imagery Layers on Maps** in **Admin Settings > Actions**. The background, phases and legend work without it.
+    *   (Ref: `MapLayersPanel.tsx`, `mapImagery.ts`, `useMapLayers.ts`, `mapLayers.ts`, `mapLayerPreferences.ts`, `SharedMapPanel.tsx`, `InlineMapCard.tsx`, `test_v2_shared_map_layers.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
+### **(v1.0.460)**
+
+#### New Features
+
+*   **Agents Can Put Imagery on Maps**
+    *   An agent with a Planetary Computer action and an Azure Maps action can add a satellite scene, a mosaic, a vegetation or burn index, or land cover to a map, on a shared map or on a map in a reply. On a shared map it can also change a layer's opacity, order and visibility, or remove it.
+    *   Agents can set a shared map's background to streets, satellite or none.
+    *   A layer's dates, area and legend always come from the imagery catalog, and only imagery actions the person may use can add one.
+    *   Maps don't draw imagery layers yet, so leave **Imagery Layers on Maps** off for now. That comes in the next version of this work.
+    *   (Ref: `functions_map_layer_builder.py`, `functions_shared_map_action.py`, `planetary_computer_plugin.py`, `test_map_layer_functions.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
+### **(v1.0.458)**
+
+#### New Features
+
+*   **GeoTIFF Uploads Over 5 GB, Server Side**
+    *   A GeoTIFF can be sent to a workspace in small blocks and resumed after a lost connection, up to 50 GB by default. Every block is checked against its SHA-256, and the document is made only when the whole file has arrived and is a georeferenced TIFF. This version has the routes and settings; the upload pages use them in a later one.
+    *   The file goes through SimpleChat into blob storage, so the browser holds no storage address or credential. It is not written to temporary disk, and it is indexed by reading a few megabytes of it. Its preview is drawn from storage too, and is left out when that would read more than 2 GB.
+    *   It is off by default. An admin turns it on with **Allow GeoTIFF Uploads Over 5 GB** under Document Extraction in the React V2 admin settings, and it needs Enhanced Citations. Limits cover file size, block size, and each person's unfinished uploads. Abandoned uploads are removed.
+    *   A new Cosmos DB container, `upload_sessions`, holds the uploads in progress. The application creates it at startup, and the deployers include it. Deployers are now version 1.0.54.
+    *   (Ref: `functions_upload_sessions.py`, `route_backend_upload_sessions.py`, `functions_blob_ranges.py`, `functions_documents.py`, `background_tasks.py`, `LARGE_GEOSPATIAL_UPLOADS.md`, `test_large_geospatial_uploads.py`, [#2270](https://github.com/microsoft/simplechat/issues/2270))
+
+#### Bug Fixes
+
+*   **Downloading a Large GeoTIFF No Longer Loads It Into Memory**
+    *   A GeoTIFF over 64 MB downloads in pieces. A `.zip` of several files leaves it out and names it in `Files not included.txt`; download it by itself.
+    *   (Ref: `functions_documents.py`, `content_screening/access.py`, `route_enhanced_citations.py`)
+
+### **(v1.0.453)**
+
+#### New Features
+
+*   **GeoTIFF Previews**
+    *   A GeoTIFF of any size gets a preview, scaled from its own values: an elevation raster shows relief, land cover keeps its class colours, and pixels with no data are transparent. It is drawn from a sample of the pixels, so memory does not grow with the file.
+    *   The preview is in the document details of the React V2 workspaces, under **Map data**. It needs Enhanced Citations, and it is deleted with the document.
+    *   When image analysis is on, it describes the preview. The range of most values is added to the indexed text.
+    *   A GeoTIFF attached to a chat shows the same preview, and its text says where it is instead of what text extraction found.
+    *   Viewing a GeoTIFF from a citation shows the preview; a download is still the original file.
+    *   In React V2, GeoTIFFs have their own icon, and **Change extraction** is no longer offered for them.
+    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `content_screening/access.py`, `route_frontend_chats.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_preview.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
+### **(v1.0.449)**
+
+#### New Features
+
+*   **Download a Map as GeoJSON or KML**
+    *   A shared map has a **Download** menu in both interfaces. It saves the places, routes and areas at the version and with the phases on screen, as GeoJSON for GIS tools or KML for Google Earth.
+    *   A map in a reply has **Download GeoJSON** below it.
+    *   A file leaves out imagery, photos and the names of the people who added places, and says what it left out.
+    *   Someone whose access to a map ended downloads only the last version they could see.
+    *   Shared map downloads need map server 0.9.0. Update it before SimpleChat. With an older one, the menu says so and everything else keeps working.
+    *   (Ref: `mapserver/export.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `route_backend_shared_maps.py`, `MapDownloadMenu.tsx`, `mapDownload.ts`, `shared-map-viewer.js`, `chat-inline-maps.js`, `test_shared_map_export.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
+
+### **(v1.0.439)**
+
+#### New Features
+
+*   **Edit a Map Inside an Answer**
+    *   A map an agent drew in an answer now has an **Edit** button. Describe a change, such as renaming a place, drawing a line between two of them or switching to satellite imagery, and that map changes. No new message and no second map.
+    *   **History** in the editor lists each version, with who asked for it and what they asked. **Restore** goes back to any of them, including the map the answer was made with.
+    *   The version you keep is the one the chat shows in both interfaces, the one the model uses as context later, and the one an export carries. In a shared conversation, everyone who takes part can edit, and the others see the map change.
+    *   It uses the same switch as Ask AI on shared maps, **Allow Ask AI on Maps**, which is off by default. It doesn't need the shared map server, except to find places by name.
+    *   (Ref: `inline_map_payload.py`, `functions_inline_map_history.py`, `route_backend_inline_maps.py`, `functions_message_artifacts.py`, `InlineMapEditor.tsx`, `InlineMapCard.tsx`, `test_inline_map_editor.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.438)**
+
+#### New Features
+
+*   **Ask AI on Shared Maps**
+    *   A shared map's side panel can have an **Ask AI** tab. Describe a change, such as "add the ferry terminal at 801 Alaskan Way" or "draw a line from the pier to the lighthouse", and it is made on the map for everyone. Or ask a question, such as how far apart two places are. A feature's popup has **Ask AI about this**.
+    *   A place is never put on the map from what the model remembers. Its position comes from a place lookup, something already on the map, or a longitude and latitude you type. If more than one place could be meant, it lists them and asks.
+    *   Each instruction is one change in the map's **History**, with your name and what you asked, and can be undone there. Nothing is added to the conversation.
+    *   People who can view a map but not change it can ask questions about it.
+    *   It is off by default. An admin turns on **Allow Ask AI on Maps** in **Admin Settings > Actions > Shared Map Server**. Finding places by name also needs **Allow Location Lookups**.
+    *   This needs shared map server version 0.8.0. Until you deploy the map server again, the tab isn't shown.
+    *   (Ref: `functions_map_assist.py`, `map_assist_geometry.py`, `route_backend_shared_maps.py`, `MapAssistPanel.tsx`, `mapPopup.ts`, `mapserver/engine.py`, `test_map_assist.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.434)**
+
+#### New Features
+
+*   **Shared Maps Have a History You Can Go Back Through**
+    *   A shared map's side panel has a new **History** tab that lists every change: what it did, who made it, when, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as it was after any change on screen. The classic map viewer has the same list.
+    *   **Undo this change** takes back one change, and leaves alone anything a later change also touched. **Restore this version** puts the map's places, routes, areas, imagery layers and basemap back exactly as they were. Both ask first, are recorded as new changes, and can be undone.
+    *   A personal map's owner, and the Owner and Admins of a group, can undo and restore. Document Managers can still change a group's map through an agent but can't roll it back. Everyone who can open a map sees its history.
+    *   Phases, their names, and the map's title stay as they are, because the map keeps no earlier versions of them.
+    *   An admin can turn undo and restore off with **Allow Restoring Map Versions** in **Admin Settings > Actions > Shared Map Server**. It is on by default.
+    *   This needs shared map server version 0.6.0. Until you deploy the map server again, the list works and undo and restore aren't offered.
+    *   (Ref: `mapserver/history.py`, `mapserver/engine.py`, `functions_map_history.py`, `route_backend_shared_maps.py`, `MapHistoryPanel.tsx`, `shared-map-history.js`, `test_map_restore_and_undo.py`, `test_map_history_access.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
+
+### **(v1.0.431)**
+
+#### New Features
+
+*   **The Shared Map Server Can Apply Several Changes as One**
+    *   The map server accepts a list of typed changes, such as adding a place, moving it, hiding an imagery layer or starting a phase, and applies them as one version of the map with one entry in its change log. If any of them can't be done, none is, and the answer says what is wrong with each.
+    *   This is the groundwork for changing a map by describing the change. Nothing in SimpleChat uses it yet, and maps look and work as before.
+    *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
+    *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
 
 ### **(v1.0.417)**
 

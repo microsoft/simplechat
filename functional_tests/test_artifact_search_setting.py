@@ -2,8 +2,8 @@
 # test_artifact_search_setting.py
 """
 Functional test for choosing which kinds of saved item workspace search can find.
-Version: 1.0.436
-Implemented in: 1.0.436
+Version: 1.0.475
+Implemented in: 1.0.475
 
 This test ensures that every kind is found by default, that a kind an administrator clears loses its search
 chunks and gets them back when it is chosen again, that an item saved or changed meanwhile never becomes
@@ -71,15 +71,19 @@ def test_a_cleared_kind_leaves_search_and_comes_back(modules, personal):  # noqa
     assert document_id in personal.chunks
 
     personal.settings["artifact_search_types"] = ["map", "diagram", "image"]
-    assert run(modules, personal) == {"due": 1, "refreshed": 1, "failed": 0}
+    result = run(modules, personal)
+    assert result == {"due": 1, "refreshed": 1, "failed": 0}
     assert document_id not in personal.chunks
-    assert run(modules, personal)["due"] == 0, "removed once"
+    result = run(modules, personal)
+    assert result["due"] == 0, "removed once"
     assert personal.documents.one(document_id)["title"], "the item itself stays"
 
     personal.settings["artifact_search_types"] = ALL
-    assert run(modules, personal)["refreshed"] == 1
+    result = run(modules, personal)
+    assert result["refreshed"] == 1
     assert "Revenue by region" in personal.chunks[document_id]["text"]
-    assert run(modules, personal)["due"] == 0
+    result = run(modules, personal)
+    assert result["due"] == 0
 
 
 def test_an_item_saved_or_changed_while_its_kind_is_cleared_is_never_searchable(modules, personal):  # noqa: F811
@@ -87,7 +91,8 @@ def test_an_item_saved_or_changed_while_its_kind_is_cleared_is_never_searchable(
     document_id = save(modules)["document_id"]
     run(modules, personal)
     edit_saved(modules, personal, CHART.replace('"Region"', '"Sales zone"'))
-    assert run(modules, personal)["refreshed"] == 1
+    result = run(modules, personal)
+    assert result["refreshed"] == 1
     assert document_id not in personal.chunks
     personal.settings["artifact_search_types"] = ["chart"]
     run(modules, personal)
@@ -111,7 +116,8 @@ def test_a_cleared_map_leaves_search_but_keeps_following_the_maps_title():
 
         STATE["settings"]["artifact_search_types"] = ["chart"]
         make_due(record)
-        assert jobs.refresh_due_map_records() == {"due": 1, "refreshed": 1, "failed": 0}
+        result = jobs.refresh_due_map_records()
+        assert result == {"due": 1, "refreshed": 1, "failed": 0}
         assert record["id"] not in STATE["chunks"]
 
         access = artifacts.resolve_map_access("user-1", map_id, document_id=record["id"])
@@ -126,7 +132,8 @@ def test_a_cleared_map_leaves_search_but_keeps_following_the_maps_title():
         make_due(record)
         jobs.refresh_due_map_records()
         assert "Map: New title" in STATE["chunks"][record["id"]]["text"]
-        assert jobs.refresh_due_map_records()["due"] == 0
+        result = jobs.refresh_due_map_records()
+        assert result["due"] == 0
 
 
 def test_maps_can_leave_search_while_the_map_server_is_off():

@@ -29,6 +29,7 @@ APP_DIR = ROOT / "application" / "single_app"
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
 from test_support import map_server_harness as harness  # noqa: E402
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 from mapserver import lookups as server_lookups  # noqa: E402
 from mapserver import models as server_models  # noqa: E402
@@ -183,6 +184,7 @@ def app_modules(*, settings=None, client=None):
     )
     stubs = {
         "config": _stub("config", SECRET_KEY="functional-test-secret", cosmos_conversations_container=None, cosmos_settings_container=None),
+        "functions_raster_layers": raster_layers_stub(),
         "functions_appinsights": _stub("functions_appinsights", log_event=log_event, get_appinsights_logger=lambda: None),
         "functions_debug": _stub("functions_debug", debug_print=lambda *args, **kwargs: None),
         "functions_collaboration": _stub(
@@ -191,6 +193,7 @@ def app_modules(*, settings=None, client=None):
         ),
         "functions_group": _stub("functions_group", find_group_by_id=None, get_user_role_in_group=None),
         # A lookup never touches the map's record in Documents.
+        "functions_map_data_layers": _stub("functions_map_data_layers", build_document_layer=None, resolve_layer_changes=None),
         "functions_map_artifacts": _stub(
             "functions_map_artifacts",
             MapAccess=None, attached_maps=None, conversation_map_access=None, list_new_map=None, map_document_id=None,
@@ -479,6 +482,7 @@ def test_nothing_a_person_looks_up_reaches_a_log():
 def test_switches_decide_which_functions_an_action_has():
     shared_names = [
         "open_map", "start_phase", "add_to_map", "update_map_feature", "retract_map_feature", "get_map_summary", "show_map",
+        "set_basemap",
     ]
     with app_modules() as state:
         def names(**options):

@@ -1,7 +1,7 @@
 # Workspace Artifacts: Maps, Charts, Diagrams and Images in Documents
 
 Implemented in version: **1.0.367** for maps, which need shared map server **0.3.0**, **1.0.408** for
-charts and diagrams, and **1.0.418** for generated images. **1.0.436** added the search setting.
+charts and diagrams, and **1.0.474** for generated images. **1.0.475** added the search setting.
 
 Application version tracking: `application\single_app\config.py`.
 
