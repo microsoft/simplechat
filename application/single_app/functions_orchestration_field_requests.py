@@ -68,7 +68,7 @@ LEDGER_NOT_ASKED = 'step_fields_not_asked'
 # What a run with an expired form has left that only the person's own page can do.
 _SESSION_CAPABILITIES = ('action_invoke', 'agent_invoke')
 # The one capability whose step acts as the signed-in person, whoever continues the run.
-_PERSON_CAPABILITIES = ('action_invoke',)
+PERSON_CAPABILITIES = ('action_invoke',)
 _UNFINISHED = ('pending', 'running', 'waiting')
 NO_SCHEDULED_TIME = '9999-12-31T00:00:00+00:00'
 
@@ -150,7 +150,7 @@ def run_needs(record):
         return NEEDS_NOTHING
     states = {row.get('step_id'): row.get('status') for row in record.get('execution_steps') or ()}
     if person_wait_open(record) or any(
-        step.get('enabled', True) and step.get('capability_id') in _PERSON_CAPABILITIES
+        step.get('enabled', True) and step.get('capability_id') in PERSON_CAPABILITIES
         and states.get(step.get('step_id'), 'pending') in _UNFINISHED
         for step in (record.get('plan') or {}).get('steps') or ()
     ):

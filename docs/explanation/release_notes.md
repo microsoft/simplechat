@@ -121,6 +121,24 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Every change is recorded in the activity log.
     *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_settings.py`, `functions_knowledge_graph_source_items.py`, `route_backend_knowledge_graph.py`, `admin_settings_fields.py`, `knowledge-graph.html`, `SourcesTab.tsx`, `SourceSwitches.tsx`, `test_knowledge_graph_source_controls.py`, `KNOWLEDGE_GRAPH.md`)
 
+### **(v1.0.413)**
+
+#### Bug Fixes
+
+*   **Workflows and Background Runs Recover as Chat Does**
+    *   When a step fails in a workflow task that uses chat capabilities, the task now gets the same next attempts as a chat reply. Before, the task failed at once.
+    *   When a task's answer says that something wasn't found, the task can search another way before it answers.
+    *   A chat reply that finished in the background, or after you answered a form or connected an account, is also followed when it fails.
+    *   An answer that was prepared is kept. If the next search needs an approval and nobody is there to give it, or it can't start, you get the answer with what it couldn't find.
+    *   A next attempt that the server can't start within 10 minutes, or that you have moved on from with a new question, no longer starts late. You can retry it from its reply.
+    *   A workflow task whose answer was ready but couldn't be saved to the conversation no longer fails for good. The answer is saved when the workflow continues.
+    *   A workflow's **Retry count** now plans and runs the task again. Before, a retry of a failed chat task read the same failure again.
+    *   With **Retry count** 0, a failed chat task isn't run again when its workflow resumes, for example after an approval of a later task.
+    *   A task that may already have acted, such as sending an email, isn't tried again by itself. The workflow asks you to check first, or ends with the failure if its run can't be resumed.
+    *   A task that needs your answer or sign-in still stops and says so, and isn't retried.
+    *   These tasks can take longer, because they try again before they end.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_attempt_inputs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_attempt_follow_drivers.py`, `test_orchestration_follow_without_a_person.py`, `test_workflow_policy_failures.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
 ### **(v1.0.412)**
 
 #### New Features
@@ -132,6 +150,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Changes are picked up once an hour. Unchanged text is never read twice. Deleting a conversation or memory deletes what was read from it at once.
     *   Answers use these sources only in a conversation that nobody else reads.
     *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_content.py`, `functions_knowledge_graph_jobs.py`, `functions_knowledge_graph_build.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_query.py`, `test_knowledge_graph_content_sources.py`, `KNOWLEDGE_GRAPH.md`)
+
+#### Bug Fixes
+
+*   **Seven CodeQL Notes On Development Are Cleared**
+    *   Two application modules no longer import a name they do not use, a third imports it from the module that defines it, and one functional test no longer assigns a variable it never reads.
+    *   Four browser tests keep the pytest fixture they import and now reference it in `IMPORTED_FIXTURES`, the form other browser tests use.
+    *   Two tests no longer expect admin troubleshooting rows about releases before 0.261.x, which the documentation removed on purpose.
+    *   No behavior changes.
+    *   (Ref: `functions_workflow_runner.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_workflows.py`, `test_orchestration_existing_workflow_answer.py`, `ui_tests/`, `test_orchestration_agent_document_type_fix.py`, `test_orchestration_seeded_agent_preference_fix.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
 
 ### **(v1.0.410)**
 

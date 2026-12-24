@@ -147,8 +147,8 @@ more than 240 of them the time between two looks grows past 10 minutes.
 
 ## Limitations
 
-- A failed step inside a workflow's chat run still ends the task. The next attempts a chat run gets
-  are not yet available to workflows.
+- Until 1.0.413 a failed step inside a workflow's chat run ended the task. It now gets the next
+  attempts a chat run gets ([One Follower for Every Run](ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
 - A workflow without saved checkpoints waits up to ten minutes, as before, because it holds its worker.
 
 

@@ -2,7 +2,7 @@
 
 Implemented in version: **0.261.111**
 
-Updated in version: **1.0.381**.
+Updated in version: **1.0.413**.
 
 Application version tracking: `application/single_app/config.py`.
 
@@ -144,6 +144,26 @@ calculation**.
   its deadline, in case a saved decision did not reach the workflow record.
 - The worker's scan takes runs with work to do first, then waiting runs in the order
   their next look is due.
+
+### When a task's chat run fails
+
+From 1.0.413 a chat run that a task started is followed as a chat turn is
+([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)):
+
+- The next attempt runs with the workflow's own principal, up to the limit a chat has. The task
+  returns the last attempt's outcome.
+- An answer that states a gap is put to the planner, which may search again. The next plan must
+  keep what the task requires.
+- The unit's `try` counts the tries `retry_count` allows. Each is a new chat run with a new plan.
+  A unit that resumes a wait, or that a lost worker left running, keeps its try and its run.
+  The count is for the whole run, so a later pass does not plan a failed chat task again when none
+  is left. Only a person's **Retry** at the recovery gate goes past it.
+- When the chat run has ended and its reply is not in the conversation yet, because writing it failed or
+  the worker was lost, the next pass or try writes it and returns the answer. It plans nothing.
+- When the saved steps of the chat run show that one acted outside the conversation, or may have, the
+  unit is no longer replay-safe. Its failure opens the recovery gate, as for any other task that may
+  have acted. No new try is planned until a person has chosen **Retry** for that failure, whichever way
+  the unit is reached. `person_needed_in_workflow` is a final failure and is not tried again.
 
 ### Human approval
 

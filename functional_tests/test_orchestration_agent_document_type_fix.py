@@ -44,7 +44,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIX_DOC = os.path.join(
     REPO_ROOT, "docs", "explanation", "fixes", "ORCHESTRATION_AGENT_DOCUMENT_TYPE_FIX.md",
 )
-ADMIN_DOC = os.path.join(REPO_ROOT, "docs", "admin", "orchestration.md")
 LOGGING_DOC = os.path.join(REPO_ROOT, "docs", "reference", "logging-tags.md")
 
 LOG_EVENT = "functions_orchestration_external_sources.log_event"
@@ -435,11 +434,9 @@ def test_action_steps_are_unchanged_with_sdk_typed_reads():
         assert all(type(record) is CosmosDictLike for record in reads)
 
 
-def test_fix_admin_and_logging_docs_describe_the_fix():
+def test_fix_and_logging_docs_describe_the_fix():
     with open(FIX_DOC, encoding="utf-8") as handle:
         fix_doc = handle.read()
-    with open(ADMIN_DOC, encoding="utf-8") as handle:
-        admin_doc = handle.read()
     with open(LOGGING_DOC, encoding="utf-8") as handle:
         logging_doc = handle.read()
     assert "Fixed in version: **0.261.291**" in fix_doc
