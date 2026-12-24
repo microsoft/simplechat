@@ -2,7 +2,7 @@
 # test_orchestration_run25_offer_lineage.py
 """
 Functional test for earlier results offered with everything they were made from.
-Version: 1.0.413
+Version: 1.0.419
 Implemented in: 1.0.250
 
 This test ensures, on the scrubbed saved turns of FEMA-02, FDA-10 and USFS-08 in run 25
@@ -14,7 +14,6 @@ content review, or whose turn is hidden, is never offered; and that the plan rul
 ``earlier_output_not_bound`` follows the lineage through a composed answer.
 """
 
-import importlib
 import json
 import os
 import sys

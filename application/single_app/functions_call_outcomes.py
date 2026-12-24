@@ -234,7 +234,8 @@ def cited_action_key(citation):
 
     A citation saved before 1.0.414 has no key. One of a delegation also holds, under ``delegation``,
     the id of the action it was made through, and its key is made from that. For any other call saved
-    then no action is known, and this returns ``None``.
+    then no action is known, and this returns ``None``. So it does for a delegation in a saved reply,
+    whose compact citations keep no ``delegation`` (``_same_function`` says what that means).
     """
     delegation = citation.get("delegation")
     return citation.get("action_key") or call_action_key(
@@ -242,15 +243,22 @@ def cited_action_key(citation):
     )
 
 
+# A call to another agent, as its record names it (``agent_delegation_runtime.call_agent``).
+_DELEGATION_CALL = ('AgentPlugin', 'call_agent')
+
+
 def _same_function(call, other):
     """Whether two calls went to the same function of the same action.
 
     ``action`` is the action's own key (``call_action_key``), or a name that is unique among the
     calls compared. A record that states none is one the application made to its own plugin, or was
-    saved before 1.0.414 and is no delegation (``cited_action_key``): it is the same as another that states none, of the same ``plugin`` and
-    function, and never the same as one that states an action. The label a person reads is not
-    part of it.
+    saved before 1.0.414 (``cited_action_key``): it is the same as another that states none, of the
+    same ``plugin`` and function, and never the same as one that states an action. A delegation that
+    states none is the same as no other call (from 1.0.419): every one made since has a key, so it was
+    saved before, and nothing says which agent it called. The label a person reads is not part of it.
     """
+    if not call.get('action') and (call.get('plugin'), call.get('function')) == _DELEGATION_CALL:
+        return False
     return all(call.get(name) == other.get(name) for name in ('action', 'plugin', 'function'))
 
 
