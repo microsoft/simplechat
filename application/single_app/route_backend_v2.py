@@ -189,6 +189,7 @@ from functions_keyvault import (
     validate_secret_name_dynamic,
 )
 from functions_keyvault_errors import KeyVaultSecretStorageError
+from functions_case_reading_policy import case_reading_setting_errors, case_team_may_read
 from functions_case_record_policy import case_record_setting_errors, keeps_case_record
 from functions_legal_hold import legal_hold_setting_errors
 from functions_legal_workspace_policy import legal_workspace_setting_errors
@@ -1214,8 +1215,10 @@ def register_route_backend_v2(bp):
                 groups = [
                     {
                         "id": group["id"], "name": group.get("name", "Unnamed"),
-                        # Chat tells people before they write that the workspace keeps the conversation.
+                        # Chat tells people before they write that the workspace keeps the conversation,
+                        # and whether its Owner and Admins can read it.
                         **({"keeps_case_record": True} if keeps_case_record(group, settings) else {}),
+                        **({"case_team_reads": True} if case_team_may_read(group, settings) else {}),
                     }
                     for group in user_groups_raw
                 ]
@@ -2711,6 +2714,7 @@ def register_route_backend_v2_admin(bp):
                         errors["web_search_provider"] = "Web IQ is available on Azure Public only."
             errors.update({
                 **case_record_setting_errors(normalized, current_settings),
+                **case_reading_setting_errors(normalized, current_settings),
                 **legal_workspace_setting_errors(normalized, current_settings),
                 **workspace_archive_setting_errors(normalized, current_settings),
                 **legal_hold_setting_errors(normalized, current_settings),

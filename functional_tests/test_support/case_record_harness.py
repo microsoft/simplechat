@@ -113,6 +113,7 @@ class Container:
             "@record_key": lambda row, value: row.get("record_key") == value,
             "@scope_key": lambda row, value: row.get("scope_key") == value,
             "@type": lambda row, value: row.get("type") == value,
+            "@kind": lambda row, value: row.get("kind") == value,
             "@scope_keys": lambda row, value: row.get("scope_key") in value,
             "@group_id": lambda row, value: any(
                 entry.get("group_id") == value or entry.get("document_id") in given["@documents"]
@@ -120,6 +121,8 @@ class Container:
             ),
             "@documents": lambda row, value: True,
             "@unfinished": lambda row, value: True,
+            "@user_id": lambda row, value: value in (row.get("user_id"), row.get("grantee", {}).get("user_id")),
+            "@status": lambda row, value: row.get("status") == value,
         }
         rows = [
             row for (partition, _id), row in self.items.items()
@@ -149,6 +152,8 @@ class World:
             ("collaboration_conversations", "id"), ("collaboration_messages", "conversation_id"),
             ("group_conversations", "id"), ("group_messages", "conversation_id"),
             ("thoughts", "user_id"), ("groups", "id"), ("settings", "id"), ("user_settings", "id"),
+            ("workspace_agreements", "group_id"), ("conversation_access_grants", "scope_key"),
+            ("activity_logs", "user_id"),
         ):
             setattr(self.config, f"cosmos_{name}_container", Container(partition, self.clock))
         self.config.cosmos_groups_container.put(LEGAL_GROUP, {"id": "team", "name": "Team"})
@@ -192,6 +197,8 @@ class World:
         insights.log_event = lambda message, **fields: self.logs.append((message, fields))
         group = types.ModuleType("functions_group")
         group.find_group_by_id = lambda group_id: copy.deepcopy(self.groups.items.get((group_id, group_id)))
+        group.get_user_role_in_group = lambda found, user_id: ((found or {}).get("roles") or {}).get(user_id)
+        group.check_group_status_allows_operation = lambda found, _operation: (found.get("status") != "inactive", "")
         for name, module in (
             ("config", self.config), ("functions_settings", settings), ("functions_appinsights", insights),
             ("functions_group", group),

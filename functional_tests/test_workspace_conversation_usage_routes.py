@@ -39,7 +39,7 @@ def passthrough(function):
 def world(monkeypatch):
     state = types.SimpleNamespace(
         user="olga", control_center=False, admin=False, calls=[], actions=[], error=None,
-        reads=[], recorded=True, rows=[],
+        reads=[], recorded=True, rows=[], group={"id": "gx"}, listed=[],
         settings={name: True for name in (usage.USAGE_INDEX_ENABLED_SETTING, *usage.USAGE_VISIBILITY_SETTINGS.values())},
     )
 
@@ -86,7 +86,10 @@ def world(monkeypatch):
         get_current_user_id=lambda: state.user, control_center_required=control_center_required,
         admin_required=admin_required,
     )
-    module("functions_group", assert_group_role=assert_group_role)
+    module(
+        "functions_group", assert_group_role=assert_group_role,
+        find_group_by_id=lambda group_id: state.group if group_id == "gx" else None,
+    )
     module(
         "functions_public_workspaces",
         find_public_workspace_by_id=lambda value: {"id": value} if value == "pub" else None,
@@ -104,7 +107,7 @@ def world(monkeypatch):
         if state.error:
             raise state.error
         state.calls.append((scope_type, scope_id, filters))
-        return {"conversations": [], "total": 0}
+        return {"conversations": state.listed, "total": 0}
 
     def exporting(scope_type, scope_id, filters):
         for row in state.rows:
@@ -158,6 +161,32 @@ def test_each_setting_is_required(world, scope_type, scope_id):
         world.settings[setting] = True
     assert status(world, path) == 200
     assert status(world, "/api/workspaces/model/x/conversation-usage") == 404
+
+
+def test_a_case_team_that_can_read_has_the_list_without_titles(world):
+    """The list setting is off. A title is made from what was said, and not every conversation opens."""
+    path = "/api/workspaces/group/gx/conversation-usage"
+    world.settings[usage.USAGE_VISIBILITY_SETTINGS["group"]] = False
+    world.listed = [{"conversation_id": "c1", "conversation_title": "SECRET", "other_workspace_count": 2}]
+    reading = {"enable_legal_case_records": True, "enable_legal_case_conversation_reading": True}
+    legal = {"id": "gx", "workspace_type": "legal", "lifecycle": {"legal": {"since": "2026-12-20T09:00:00+00:00"}}}
+    world.settings.update(reading)
+    assert status(world, path) == 404, "a standard group has no case record"
+    world.group = legal
+    assert {user: status(world, path, user) for user in GROUP_ROLES} == {"olga": 200, "adam": 200, "dora": 403, "uma": 403}
+    world.user = "olga"
+    body = world.client.get(f"{path}?search=SEC&user_id=dana").get_json()
+    assert body["titles_shown"] is False and "SECRET" not in repr(body)
+    assert body["conversations"][0]["other_workspace_count"] is None
+    assert (world.calls[-1][2]["search"], world.calls[-1][2]["user_id"]) == ("", "dana")
+    for setting in (*reading, usage.USAGE_INDEX_ENABLED_SETTING):
+        world.settings[setting] = False
+        assert status(world, path) == 404
+        world.settings[setting] = True
+    # With the list on, it is the list every group has.
+    world.settings[usage.USAGE_VISIBILITY_SETTINGS["group"]] = True
+    body = world.client.get(path).get_json()
+    assert body["titles_shown"] is True and body["conversations"][0]["conversation_title"] == "SECRET"
 
 
 def test_control_center_needs_its_own_role(world):

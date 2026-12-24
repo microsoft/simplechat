@@ -2338,7 +2338,7 @@ def log_held_item_deleted(approval: Dict[str, Any], item: Dict[str, Any]) -> Non
 
 
 CONVERSATION_ACCESS_ACTIVITIES = {
-    'conversation_content_viewed': 'Read a conversation through approved access',
+    'conversation_content_viewed': 'Read a conversation that used the group',
     'conversation_access_granted': 'Approved access to conversations',
     'conversation_access_revoked': 'Revoked access to conversations',
     'conversation_access_ended': 'Access to conversations ended because the reader no longer runs the group',
