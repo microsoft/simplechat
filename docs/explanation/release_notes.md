@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.453)**
+
+#### New Features
+
+*   **GeoTIFF Previews**
+    *   A GeoTIFF of any size gets a preview, scaled from its own values: an elevation raster shows relief, land cover keeps its class colours, and pixels with no data are transparent. It is drawn from a sample of the pixels, so memory does not grow with the file.
+    *   The preview is in the document details of the React V2 workspaces, under **Map data**. It needs Enhanced Citations, and it is deleted with the document.
+    *   When image analysis is on, it describes the preview. The range of most values is added to the indexed text.
+    *   A GeoTIFF attached to a chat shows the same preview, and its text says where it is instead of what text extraction found.
+    *   Viewing a GeoTIFF from a citation shows the preview; a download is still the original file.
+    *   In React V2, GeoTIFFs have their own icon, and **Change extraction** is no longer offered for them.
+    *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `content_screening/access.py`, `route_frontend_chats.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_preview.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
 ### **(v1.0.449)**
 
 #### New Features
