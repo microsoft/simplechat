@@ -242,7 +242,8 @@ def test_schema_does_not_invent_workspace_fields():
         if section_id not in workspace_sections:
             continue
         key = field.get("key")
-        if not key:
+        if not key or key in fields_module.V2_ONLY_FIELDS:
+            # Added after the V1 pages stopped getting features; each one records its reason.
             continue
         legacy = fields_module.LEGACY_FIELD_NAMES.get(key, [key])
         if not any(name in v1_names for name in legacy):
