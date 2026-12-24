@@ -35,8 +35,8 @@ from test_m365_lifecycle_and_approvals import (
     ui,
 )
 
-# The imported ui fixture takes this by name.
-IMPORTED_FIXTURES = (m365_browser,)
+# Tests take ui by name, and ui takes m365_browser by name.
+IMPORTED_FIXTURES = (m365_browser, ui)
 
 
 pytestmark = pytest.mark.ui

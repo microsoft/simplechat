@@ -247,7 +247,7 @@ function nothingFoundView(activity) {
     return activityFoundNothing(activity) ? toolCallOutcomeView(activity) : null;
 }
 
-/** "Nothing found" with its explanation as the tooltip and for a screen reader. */
+/** "Searched: nothing returned" with its explanation as the tooltip and for a screen reader. */
 function nothingFoundBadgeContent(view) {
     return `<i class="bi bi-search me-1" aria-hidden="true"></i>${escapeHtml(view.label)}<span class="visually-hidden">. ${escapeHtml(view.description)}</span>`;
 }
