@@ -10,9 +10,9 @@ import { encodeWorkspaceId } from './workspaceContext';
 export type AgreementMoment = 'open' | 'upload' | 'chat';
 
 export const AGREEMENT_MOMENTS: { id: AgreementMoment; label: string; hint: string }[] = [
-    { id: 'open', label: 'Opening the workspace', hint: 'Also covers uploading and chatting.' },
+    { id: 'open', label: 'Opening the workspace', hint: 'Includes uploading and chatting.' },
     { id: 'upload', label: 'Uploading a document', hint: '' },
-    { id: 'chat', label: 'Chatting with its documents', hint: 'Also covers agents and workflows.' },
+    { id: 'chat', label: 'Chatting with its documents', hint: 'Includes agents and workflows.' },
 ];
 
 export interface CurrentAgreement {

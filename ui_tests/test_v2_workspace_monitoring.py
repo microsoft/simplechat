@@ -1,7 +1,7 @@
 # test_v2_workspace_monitoring.py
 """
 Browser test for the Monitoring section of a group workspace.
-Version: 1.0.473
+Version: 1.0.482
 Implemented in: 1.0.473
 
 This test ensures that the section appears only while the server reports it, that findings can be

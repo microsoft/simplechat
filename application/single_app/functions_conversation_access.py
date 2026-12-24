@@ -14,6 +14,10 @@ delete, fork, export, join) know about grants, and they must not: that is what k
 Expiry is worked out from the dates and never stored, so no background task has to run for access
 to end.
 
+A legal workspace has a second way in: with case reading on, its Owner and Admins need no grant for
+what ``functions_case_reading`` takes from the case's own copy. A grant that works is still used first,
+because it covers more. No other kind of group has this.
+
 ``config`` is loaded inside functions, as in ``functions_workspace_conversation_usage``.
 """
 
@@ -22,6 +26,7 @@ from datetime import datetime, timedelta, timezone
 
 from functions_activity_logging import log_conversation_access_event
 from functions_appinsights import log_event
+from functions_case_reading_policy import case_reading_enabled, case_team_may_read
 from functions_group import check_group_status_allows_operation, find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
 from functions_workspace_conversation_usage import (
@@ -37,6 +42,9 @@ from functions_workspace_agreement_policy import ASK_ON_OPEN, WorkspaceAgreement
 from public_errors import PublicError, PublicValueError
 
 
+# What a read rests on: an approval by someone else, or running the legal workspace whose record it is.
+BASIS_GRANT = 'grant'
+BASIS_CASE = 'case_record'
 CONTENT_ACCESS_ENABLED_SETTING = 'enable_workspace_conversation_access_requests'
 CONTENT_ACCESS_MAX_DAYS_SETTING = 'conversation_access_max_days'
 CONTENT_ACCESS_DEFAULT_MAX_DAYS = 30
@@ -248,7 +256,10 @@ def assert_reader_runs_workspace(user_id, scope_type, scope_id, settings):
     """Return the group, or refuse someone who does not run it now or a workspace without the feature."""
     if not content_access_enabled(settings, scope_type) or not _text(user_id):
         raise ConversationAccessNotFoundError()
-    group = find_group_by_id(scope_id)
+    return _assert_runs_group(user_id, scope_id, find_group_by_id(scope_id))
+
+
+def _assert_runs_group(user_id, scope_id, group):
     if not group:
         raise ConversationAccessNotFoundError()
     if get_user_role_in_group(group, user_id) not in CONTENT_ACCESS_ROLES:
@@ -270,40 +281,78 @@ def assert_reader_may_read(user_id, scope_type, scope_id, settings):
     return group
 
 
-def _resolve(user_id, scope_type, scope_id, conversation_id):
+def _read_usage(scope_type, scope_id, conversation_id):
     from azure.cosmos.exceptions import CosmosResourceNotFoundError
     from config import cosmos_workspace_conversation_usage_container
 
-    settings = get_settings()
-    assert_reader_may_read(user_id, scope_type, scope_id, settings)
-    scope_key = usage_scope_key(scope_type, scope_id)
     try:
         usage = dict(cosmos_workspace_conversation_usage_container.read_item(
-            item=usage_item_id(scope_type, scope_id, conversation_id), partition_key=scope_key,
+            item=usage_item_id(scope_type, scope_id, conversation_id),
+            partition_key=usage_scope_key(scope_type, scope_id),
         ))
     except CosmosResourceNotFoundError:
         raise ConversationAccessNotFoundError() from None
     if usage.get('conversation_id') != conversation_id or usage.get('conversation_kind') not in READABLE_KINDS:
         raise ConversationAccessNotFoundError()
+    return usage
+
+
+def _usable_grant(user_id, usage, settings):
     now = utc_now()
     grants = [
-        grant for grant in _active_grants(scope_key, user_id)
+        grant for grant in _active_grants(usage_scope_key(usage['scope_type'], usage['scope_id']), user_id)
         if grant_is_usable(grant, settings, now) and grant_covers(grant, usage)
     ]
-    if not grants:
-        raise ConversationAccessError()
-    # Last, so only someone with a grant learns this from here.
-    if (usage.get('conversation_state') or USAGE_STATE_ACTIVE) != USAGE_STATE_ACTIVE:
-        raise ConversationAccessDeletedError()
-    grant = max(grants, key=lambda entry: grant_expires_at(entry, settings))
+    return max(grants, key=lambda entry: grant_expires_at(entry, settings), default=None)
+
+
+def _is_live(usage):
+    return (usage.get('conversation_state') or USAGE_STATE_ACTIVE) == USAGE_STATE_ACTIVE
+
+
+def _granted(grant, usage, settings):
     return {
-        'grant': grant, 'usage': usage, 'settings': settings,
+        'basis': BASIS_GRANT, 'grant': grant, 'usage': usage, 'settings': settings,
         'expires_at': grant_expires_at(grant, settings).isoformat(),
     }
 
 
+def _resolve_for_case_team(user_id, group, conversation_id, settings):
+    """The way in for a legal workspace. What it may show is decided turn by turn from the case's copy."""
+    if not user_id:
+        raise ConversationAccessNotFoundError()
+    _assert_runs_group(user_id, group['id'], group)
+    require_workspace_agreement(group, user_id, ASK_ON_OPEN, settings=settings)
+    usage = _read_usage(CONTENT_ACCESS_SCOPE_TYPE, group['id'], conversation_id)
+    can_ask = content_access_enabled(settings) and _is_live(usage)
+    grant = _usable_grant(user_id, usage, settings) if can_ask else None
+    if grant is not None:
+        return _granted(grant, usage, settings)
+    return {
+        'basis': BASIS_CASE, 'grant': None, 'usage': usage, 'settings': settings, 'group': group,
+        'expires_at': None, 'can_ask': can_ask,
+    }
+
+
+def _resolve(user_id, scope_type, scope_id, conversation_id):
+    settings = get_settings()
+    if scope_type == CONTENT_ACCESS_SCOPE_TYPE and case_reading_enabled(settings):
+        group = find_group_by_id(scope_id)
+        if group and case_team_may_read(group, settings):
+            return _resolve_for_case_team(user_id, group, conversation_id, settings)
+    assert_reader_may_read(user_id, scope_type, scope_id, settings)
+    usage = _read_usage(scope_type, scope_id, conversation_id)
+    grant = _usable_grant(user_id, usage, settings)
+    if grant is None:
+        raise ConversationAccessError()
+    # Last, so only someone with a grant learns this from here.
+    if not _is_live(usage):
+        raise ConversationAccessDeletedError()
+    return _granted(grant, usage, settings)
+
+
 def resolve_conversation_content_access(user_id, scope_type, scope_id, conversation_id):
-    """Return the grant and list entry that let this person read the conversation, or refuse.
+    """Return what lets this person read the conversation, and its list entry, or refuse.
 
     Raises ``ConversationAccessError`` or one of its kinds, or ``WorkspaceAgreementError``. A check
     that can't be completed is a refusal.

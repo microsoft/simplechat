@@ -1,7 +1,7 @@
 # test_v2_follow_ups.py
 """
 Browser test for the Follow-ups section of a group workspace.
-Version: 1.0.467
+Version: 1.0.482
 Implemented in: 1.0.467
 
 This test ensures that the section appears only while the server reports it, that a follow-up can

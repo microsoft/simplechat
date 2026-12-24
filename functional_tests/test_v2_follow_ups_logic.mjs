@@ -1,5 +1,5 @@
 // test_v2_follow_ups_logic.mjs
-// Version: 1.0.467
+// Version: 1.0.482
 // Implemented in: 1.0.467
 // Follow-ups in the browser: what each list asks for, that a due date is a calendar day in every
 // time zone, that an edit sends only what changed, how the history reads, that the section is left

@@ -2,7 +2,7 @@
 # test_workspace_follow_ups.py
 """
 Functional test for a group's follow-ups.
-Version: 1.0.467
+Version: 1.0.482
 Implemented in: 1.0.467
 
 This test ensures that follow-ups are reachable only while the setting is on and only by members,

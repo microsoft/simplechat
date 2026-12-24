@@ -2,7 +2,7 @@
 # test_conversation_access_routes.py
 """
 Functional test for the routes that read a conversation through approved access.
-Version: 1.0.440
+Version: 1.0.479
 Implemented in: 1.0.375
 
 This test ensures that the routes only read, that each read is recorded before it is returned and
@@ -34,8 +34,10 @@ ALLOWED_IMPORTERS = {
     "functions_conversation_access": {
         "functions_conversation_access_view.py", "route_backend_conversation_access.py",
         "functions_conversation_access_requests.py", "route_backend_conversation_access_requests.py",
+        # Reads a legal workspace's own copy. It uses no grant and only builds the answer.
+        "functions_case_reading.py",
     },
-    "functions_conversation_access_view": {"route_backend_conversation_access.py"},
+    "functions_conversation_access_view": {"route_backend_conversation_access.py", "functions_case_reading.py"},
 }
 
 
@@ -79,7 +81,7 @@ def test_a_read_is_recorded_and_not_cached(world):
     assert "Acme" not in repr(record)
     shown = display.describe_activity(record)
     facts = {fact["label"]: fact["value"] for fact in shown["facts"]}
-    assert (shown["label"], facts["Conversation ID"]) == ("Conversation read with approved access", "c1")
+    assert (shown["label"], facts["Conversation ID"]) == ("Conversation read", "c1")
 
 
 def test_a_read_that_cannot_be_recorded_is_refused(world):

@@ -4,7 +4,7 @@
 
 Follow-ups is a list in each group workspace of what the team is still waiting on or looking for. Each one has a title, detail, the person it is assigned to, a due date, tags and a history. A follow-up is open or closed, and nobody can delete one.
 
-**Version implemented: 1.0.467**
+**Version implemented: 1.0.467**, with the web search from **1.0.482**
 
 **Dependencies:** group workspaces, Azure Cosmos DB, the new interface (V2).
 

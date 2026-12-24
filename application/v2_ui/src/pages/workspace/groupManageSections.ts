@@ -56,13 +56,13 @@ export const GROUP_MANAGE_SECTIONS: GroupManageSection[] = [
         label: 'Conversations',
         group: 'manage',
         icon: MessagesSquare,
-        blurb: "Which conversations used this group's documents, and who had them.",
+        blurb: "Conversations that used this group's documents, and who was in them.",
     },
     {
         id: 'legal-hold',
         label: 'Legal hold',
         group: 'manage',
         icon: Scale,
-        blurb: 'Keep everything in this group until two people agree to release it.',
+        blurb: 'Protect everything in this group from being deleted.',
     },
 ];

@@ -2,6 +2,57 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.482)**
+
+#### New Features
+
+*   **Workspace Monitoring Searches The Web**
+    *   Monitoring can look up a group's open follow-ups on the web, and saves what answers or adds to one as a finding for a person to review.
+    *   It is off until an administrator allows it with **Monitoring May Search the Web** and the group's Owner turns it on. The Owner chooses how often, and whether it covers only the follow-ups people turn it on for or all open ones.
+    *   Only a follow-up's search terms are sent, or its title when it has none. Its detail, the group's documents and what the Owner wrote about the team are not. Every search is recorded before it is sent, and the run lists them.
+    *   A finding quotes what the search said about one page and links to that page. A page already judged for a follow-up is not judged again, and a dismissed finding stays dismissed, unless the page has a newer date or someone changes the follow-up's wording and asks for it.
+    *   A search that fails doesn't stop the run, and the next run tries it again. The Owner and Admins are told once if the web can't be searched.
+    *   Each follow-up has a switch for the web search and up to three search terms. A finding from the web shows the page and links to it, and a run lists what it searched for and what came back.
+    *   Administrators set the most follow-ups one run looks up. Legal hold and archive packages cover the record of what was sent.
+    *   (Ref: `functions_workspace_monitoring_outside.py`, `functions_workspace_monitoring_run.py`, `functions_workspace_monitoring.py`, `functions_follow_ups.py`, `functions_chat_web_search.py`, `functions_workspace_archive.py`, `WORKSPACE_MONITORING.md`)
+
+#### User Interface Enhancements
+
+*   **Plainer Wording In Monitoring And Follow-ups**
+    *   Labels, hints, notices, errors and notifications in both sections, and their admin settings, are reworded in plain sentences. **Put back to review** is now **Move back to review**. Only the text changed.
+    *   (Ref: `workspaceMonitoring.ts`, `followUps.ts`, `MonitoringSetup.tsx`, `MonitoringFindings.tsx`, `admin_settings_fields.py`)
+
+### **(v1.0.481)**
+
+#### User Interface Enhancements
+
+*   **Clearer Text On The Workspace Screens**
+    *   The screens for legal hold, archiving, workspace agreements, legal workspaces, conversation access, case details and the **Conversations** list now explain things in plain, ordinary sentences. Their dialogs, notices, notifications and admin settings are reworded too.
+    *   Some buttons have new names. **Read and accept the gaps** is now **Review missing items** in an archive, **Check the changes** is now **Review changes** in a workspace agreement, and **Read all history again** is now **Check all history again** in the admin settings.
+    *   Only the text changed. Rules, permissions and settings work as before, and nobody has to accept a workspace agreement again.
+    *   (Ref: `GroupArchivePanel.tsx`, `LegalHoldPanel.tsx`, `WorkspaceAgreement.tsx`, `LegalWorkspace.tsx`, `ConversationAccessPanel.tsx`, `GrantedConversationViewer.tsx`, `conversationUsage.ts`, `admin_settings_fields.py`)
+
+### **(v1.0.479)**
+
+#### New Features
+
+*   **Read The Conversations Of A Legal Workspace**
+    *   With **Owner and Admins can read case conversations** on, the current Owner and Admins of a legal workspace can read its own copy of a conversation without asking for approval. Other members can't, and nobody gets this in a standard group.
+    *   A conversation opens only if it began after everyone who wrote in it had accepted an agreement that says the Owner and Admins can read. Earlier conversations stay closed.
+    *   Only turns that used nothing but the case, public workspaces and the web are shown. Once a conversation uses another source, that turn and every later one stay closed. The page says how many questions are hidden, and readers can request access if requests are turned on.
+    *   The page shows the workspace's copy, never the member's own conversation. Masked text stays masked. A conversation that a member removed from their list can still be read.
+    *   Every read is in the activity log, with the number of messages shown and questions hidden. If the read can't be recorded, nothing is shown.
+    *   The **Conversations** section shows the list and the open conversation side by side. Chat and the workspace tell members when the Owner and Admins can read.
+    *   Administrators turn it on in the workspace settings. It is off by default, needs **Keep case conversations with the legal workspace**, and is in the React interface only.
+    *   (Ref: `functions_case_reading.py`, `functions_case_reading_policy.py`, `functions_case_records.py`, `functions_conversation_access.py`, `route_backend_conversation_access.py`, `CaseConversations.tsx`, `ClosedTurns.tsx`, `LEGAL_CASE_RECORDS.md`)
+
+#### Breaking Changes
+
+*   **Legal Workspace Agreements Must Be Accepted Again**
+    *   The agreement of every legal workspace now says that its Owner and Admins can read conversations that use it, whether or not reading is turned on. Every member must accept it again before opening the workspace or using it in chat.
+    *   Scheduled workflows, File Sync and monitoring of a legal workspace stop until the person they run as has accepted.
+    *   (Ref: `functions_workspace_agreement_policy.py`, `WORKSPACE_AGREEMENTS.md`)
+
 ### **(v1.0.473)**
 
 #### New Features

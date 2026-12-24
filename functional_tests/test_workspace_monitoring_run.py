@@ -2,7 +2,7 @@
 # test_workspace_monitoring_run.py
 """
 Functional test for the runs of a group's monitor.
-Version: 1.0.472
+Version: 1.0.482
 Implemented in: 1.0.472
 
 This test ensures that a run compares only documents added since the last run with the group's open

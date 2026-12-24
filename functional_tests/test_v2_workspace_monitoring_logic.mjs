@@ -1,5 +1,5 @@
 // test_v2_workspace_monitoring_logic.mjs
-// Version: 1.0.473
+// Version: 1.0.482
 // Implemented in: 1.0.473
 // Monitoring in the browser: that the page never says only "On" while something stops it, that a
 // run that stopped early says which limit and what happens next, that saving sends only what the
