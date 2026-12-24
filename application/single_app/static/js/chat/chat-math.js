@@ -153,6 +153,8 @@ export async function hydrateMath(root) {
 }
 
 function canonicalText(fragment, source = false) {
+    // Controls drawn into a rendered reply are not part of its text.
+    fragment.querySelectorAll('.sc-block-save-control').forEach(element => element.remove());
     fragment.querySelectorAll('.sc-math').forEach(element => {
         element.replaceWith(document.createTextNode(
             (source ? element.dataset.mathSource : element.dataset.mathText) || ''

@@ -2,8 +2,8 @@
 # test_inline_map_editor.py
 """
 Functional test for editing a map inside an answer.
-Version: 1.0.390
-Implemented in: 1.0.390
+Version: 1.0.439
+Implemented in: 1.0.439
 
 This test ensures that a described change becomes a new version of the answer's map without touching the answer's own
 record or adding a message, that every reader of the conversation gets the version that is kept, that going back keeps
@@ -314,11 +314,23 @@ def test_a_map_is_never_left_empty():
         assert labels(here.shown()[1]) == ["Pier", "Lighthouse"]
 
 
+def test_an_edit_keeps_the_imagery_and_imagery_alone_is_enough():
+    with editor() as here:
+        apply_operations = here.modules["inline_map_payload"].apply_operations
+        layers = [{"id": "L-0001", "title": "24 Aug 2026", "tile_token": "sealed"}]
+        payload = {**map_payload(), "layers": layers}
+        gone = [{"type": "retract_feature", "feature_id": f"F-000{n}", "reason": "x"} for n in (1, 2)]
+        changed, done, findings = apply_operations(payload, gone)
+        assert findings == [] and changed["layers"] == layers and len(done["retracted"]) == 2
+        changed, _done, findings = apply_operations(changed, [{"type": "set_basemap", "basemap": "microsoft.imagery"}])
+        assert findings == [] and changed["layers"] == layers and changed["tileset_id"] == "microsoft.imagery"
+
+
 def test_a_question_and_a_new_basemap():
     with editor() as here:
         assert here.answer("What is this?", {"reply": "Two places."})["version"] is None
         assert here.history()["current"] == "" and not [key for key in here.messages.rows if "_map_" in key]
-        assert "no phases and no imagery layers" in here.asked[0][1]["content"]
+        assert "no phases, an imagery layer on it can't be read or changed" in here.asked[0][1]["content"]
         here.answer("Use satellite", change({"type": "set_basemap", "basemap": "microsoft.imagery"}))
         template = here.shown()[1]["tile_url_template"]
         assert "tilesetId=microsoft.imagery" in template and "token=secret-token" in template and "zoom={z}&x={x}&y={y}" in template

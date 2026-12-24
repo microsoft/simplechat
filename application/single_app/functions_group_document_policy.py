@@ -2,6 +2,7 @@
 """Management capability projections; operation routes must reauthorize writes."""
 
 from content_screening.contracts import SCREENING_FIELD
+from functions_coordinate_systems import SET_COORDINATE_SYSTEM_OPERATION, coordinate_system_can_be_chosen
 from functions_workspace_artifacts import (
     ARTIFACT_DUPLICATE_OPERATION, is_artifact_document, without_file_operations,
 )
@@ -101,4 +102,6 @@ def group_document_actions(
     # A copy goes into this group, so it takes the right to change this group's documents.
     if available and is_artifact_document(document) and "edit_metadata" in operations:
         actions.append(ARTIFACT_DUPLICATE_OPERATION)
+    if owned and available and current_revision and "reprocess" in operations and coordinate_system_can_be_chosen(document):
+        actions.append(SET_COORDINATE_SYSTEM_OPERATION)
     return actions

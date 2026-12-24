@@ -1,6 +1,6 @@
 // test_v2_map_compare_logic.mjs
-// Version: 1.0.429
-// Implemented in: 1.0.429
+// Version: 1.0.471
+// Implemented in: 1.0.471
 // Executes the real V2 compare rules: which two layers are compared, in which order dates are shown, what stands in
 // for a layer that isn't on the version being shown, how the divider moves by key, that a comparison is kept without
 // touching the reader's own layer choices, and what a change card or an answer's map may ask to compare. The imagery
@@ -104,6 +104,20 @@ const tests = {
         const alone = prefs.chooseOnly(prefs.NO_CHOICES, MAP, 'L-0004');
         assert.deepEqual(prefs.shownLayers(MAP, alone).filter((layer) => layer.shown).map((layer) => layer.id), ['L-0004']);
     },
+    'a data layer is never compared and keeps the reader\'s own choice'() {
+        const { layer } = CASES.accepted.find((entry) => entry.layer.kind === 'vector');
+        const data = { ...layer, id: 'L-0009', order: 9, visible: true, tile_token: TOKEN };
+        const mixed = read(raw(1, '2026-08-01'), raw(3, '2026-06-01'), data);
+        assert.equal(mixed.length, 3);
+        assert.deepEqual(compare.comparableLayers(mixed).map((entry) => entry.id), ['L-0001', 'L-0003']);
+        assert.equal(compare.resolveComparePair(read(raw(1, '2026-08-01'), data), null), null);
+        assert.deepEqual(compare.resolveComparePair(mixed, { left: 'L-0009', right: 'L-0001' }), { left: 'L-0003', right: 'L-0001' });
+        const shown = (choices, pair) => prefs.shownLayers(mixed, choices, pair).filter((entry) => entry.shown).map((entry) => entry.id);
+        const pair = { left: 'L-0003', right: 'L-0001' };
+        assert.ok(shown(prefs.NO_CHOICES, pair).includes('L-0009'));
+        assert.ok(!shown(prefs.chooseLayer(prefs.NO_CHOICES, mixed[2], { visible: false }), pair).includes('L-0009'));
+        assert.deepEqual(shown(prefs.chooseOnly(prefs.NO_CHOICES, mixed, 'L-0003')), ['L-0003', 'L-0009']);
+    },
     'a preview is the tile at the middle of the map, or the nearest the layer has'() {
         const [layer] = read(raw(1, '2026-08-01', { bounds: [-123, 47, -121, 48], min_zoom: 6, max_zoom: 14 }));
         assert.deepEqual(compare.previewTile(layer, [-122.3, 47.6], 10.7), { z: 10, x: 164, y: 357 });
@@ -151,7 +165,7 @@ const tests = {
             render: { getRenderPixel: (_event, [x, y]) => [x * 2, y * 2] },
         };
         let renders = 0;
-        const imagery = createMapImagery(ol, { addLayer() {}, removeLayer() {}, getSize: () => [400, 200], render() { renders += 1; } }, { onExpired: () => true, onProblem() {} });
+        const imagery = createMapImagery(ol, { on() {}, addLayer() {}, removeLayer() {}, getSize: () => [400, 200], render() { renders += 1; } }, { onExpired: () => true, onProblem() {} });
         imagery.set(prefs.shownLayers(MAP, prefs.NO_CHOICES));
         const frame = (index) => {
             const calls = [];

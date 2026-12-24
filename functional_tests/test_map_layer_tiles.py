@@ -2,8 +2,8 @@
 # test_map_layer_tiles.py
 """
 Functional test for the imagery tile route's tokens, checks, limits and pictures.
-Version: 1.0.378
-Implemented in: 1.0.378
+Version: 1.0.417
+Implemented in: 1.0.417
 
 This test ensures that a tile token works only for the person and layer it was made for and only for 30
 minutes, that a tile is refused once the action behind it is gone, off or no longer reads the collection,
@@ -29,6 +29,9 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 APP_DIR = ROOT / "application" / "single_app"
 sys.path.insert(0, str(APP_DIR))
+sys.path.insert(0, str(ROOT / "functional_tests"))
+
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 CASES = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
 SCENE = CASES["accepted"][0]["layer"]
@@ -113,6 +116,7 @@ def world(monkeypatch):
         module = types.ModuleType(name)
         module.__dict__.update(values)
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     logs = []
     catalog_module = importlib.import_module("functions_planetary_computer")
     monkeypatch.setattr(catalog_module, "log_event", lambda message, **kwargs: logs.append((message, kwargs)))
@@ -409,7 +413,8 @@ def test_the_route_is_signed_in_and_takes_only_a_token_and_numbers():
     assert [ast.unparse(item).split("(")[0] for item in routes[0].decorator_list] == [
         "bp.route", "swagger_route", "login_required", "user_required",
     ]
-    assert text.count("request.args") == 2 and '_tile_number("z"), _tile_number("x"), _tile_number("y")' in text
+    # The tile route reads the token and three numbers, and the features route its token and the box on screen.
+    assert text.count("request.args") == 4 and '_tile_number("z"), _tile_number("x"), _tile_number("y")' in text
     app = (APP_DIR / "app.py").read_text(encoding="utf-8")
     assert "register_route_blueprint('backend_map_layers', register_route_backend_map_layers, user_required_blueprint)" in app
 

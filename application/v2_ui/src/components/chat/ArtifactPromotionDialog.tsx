@@ -1,8 +1,7 @@
 // ArtifactPromotionDialog.tsx
-// Where a generated file will be saved, asked before it is sent.
+// Choosing a workspace other than the conversation's own for a generated file.
 //
-// Classic asks first as well, with a confirmation when the conversation settles the destination
-// and a chooser when it does not. Adding a file to a workspace is not undone from the chat: a
+// Opened only from the save control's menu; the control itself saves without asking. Adding a file to a workspace is not undone from the chat: a
 // personal copy is private to the reader, but a group or public one is a request to that
 // workspace's approvers, and the reader should see which workspace that is before it goes.
 
@@ -14,7 +13,7 @@ import { Modal } from '../ui/Modal';
 import { GlassButton } from '../ui/primitives';
 
 const APPROVAL_NOTE =
-    'It becomes available in the workspace once one of its approvers accepts the request.';
+    'If it needs approval, it becomes available once one of the workspace\'s approvers accepts it.';
 
 export function ArtifactPromotionDialog({
     fileName,
@@ -43,7 +42,7 @@ export function ArtifactPromotionDialog({
 
     return (
         <Modal
-            title={single ? `Add to ${selected.name}?` : 'Choose workspace'}
+            title={single ? `Save to ${selected.name}?` : 'Choose workspace'}
             description={
                 single
                     ? `${fileName} will be saved to ${selected.name}.`
@@ -65,7 +64,7 @@ export function ArtifactPromotionDialog({
                         onClick={() => onConfirm(selected)}
                     >
                         {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                        {single ? selected.confirmLabel : 'Add to selected workspace'}
+                        {single ? selected.confirmLabel : 'Save to selected workspace'}
                     </GlassButton>
                 </>
             }

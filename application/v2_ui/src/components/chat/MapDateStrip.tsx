@@ -10,8 +10,8 @@ import { clsx } from 'clsx';
 import { CalendarSearch, Columns2, ImageOff } from 'lucide-react';
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { mapLayerTileTemplate } from '../../lib/mapLayers';
-import { datedLayers, previewTile, type ComparePair, type CompareSide } from '../../lib/mapCompare';
-import type { ShownLayer } from '../../lib/mapLayerPreferences';
+import { comparableLayers, datedLayers, previewTile, type ComparePair, type CompareSide } from '../../lib/mapCompare';
+import type { ShownLayer, ShownRasterLayer } from '../../lib/mapLayerPreferences';
 
 const TILE_CROSS_ORIGIN = CREDENTIALS_MODE === 'include' ? 'use-credentials' : 'anonymous';
 
@@ -21,7 +21,7 @@ export interface MapPlace {
     zoom: number;
 }
 
-function Preview({ layer, place }: { layer: ShownLayer; place: MapPlace }) {
+function Preview({ layer, place }: { layer: ShownRasterLayer; place: MapPlace }) {
     // Reading the map again brings a new token for the same picture, so the one that works is kept until it fails.
     const [token, setToken] = useState(layer.tileToken);
     const [failed, setFailed] = useState(false);
@@ -56,7 +56,7 @@ export function MapDateStrip({ layers, pair, place, onSide, onOnly, onCompare, o
     onFindMore?: () => void;
 }) {
     const dated = datedLayers(layers);
-    const shown = layers.filter((layer) => layer.shown && layer.tileToken);
+    const shown = comparableLayers(layers).filter((layer) => layer.shown);
     if (dated.length < 2) {
         return null;
     }

@@ -2,8 +2,8 @@
 # test_map_layer_functions.py
 """
 Functional test for the agent functions that put imagery on a map.
-Version: 1.0.385
-Implemented in: 1.0.385
+Version: 1.0.460
+Implemented in: 1.0.460
 
 This test ensures that an imagery action prepares a layer without changing a map, that a map action builds
 the layer again from the catalog for a person who may use that imagery action, that each change to a shared
@@ -25,10 +25,12 @@ sys.path.insert(0, str(ROOT / "functional_tests"))
 sys.path.insert(0, str(APP_DIR))
 
 from test_support import map_server_harness as harness  # noqa: E402
+from test_support.map_data_files import parcels_store  # noqa: E402
 from test_support.shared_map_harness import (  # noqa: E402
-    GROUP_CONVERSATION, STATE, ClientSession, map_action, reset_state, shared_map_modules,
+    STATE, ClientSession, map_action, reset_state, shared_map_modules,
 )
 
+CASES = json.loads((ROOT / "functional_tests" / "test_support" / "map_layer_contract_cases.json").read_text(encoding="utf-8"))
 S2 = "sentinel-2-l2a"
 SCENES = {
     "S2C_ONE": {"bbox": [-123.0, 46.8, -121.5, 47.8], "acquired_at": "2026-08-24T18:59:11.024Z"},
@@ -86,7 +88,7 @@ def world(monkeypatch):
         session = ClientSession(test_client)
         action = map_action(modules, session)
         type(action)._catalog_client_factory = staticmethod(lambda _manifest: catalog)
-        yield SimpleNamespace(modules=modules, builder=builder, catalog=catalog, actions=actions, action=action, session=session)
+        yield SimpleNamespace(modules=modules, builder=builder, catalog=catalog, actions=actions, action=action, session=session, monkeypatch=monkeypatch)
     for name, module in saved.items():
         sys.modules.pop(name, None)
         if module is not None:
@@ -246,7 +248,8 @@ def test_a_layer_that_cannot_be_added_leaves_the_map_alone(world):
     ):
         result = call()
         assert result["success"] is False and result["error"], result
-    assert action.get_map_summary()["version"] == version
+    summary = action.get_map_summary()
+    assert summary["version"] == version
 
 
 def test_layer_functions_follow_the_switch_the_role_and_the_servers_version(world):
@@ -259,13 +262,25 @@ def test_layer_functions_follow_the_switch_the_role_and_the_servers_version(worl
     client_class = world.modules.functions_shared_maps.MapServerClient
     current = client_class.server_version
     client_class.server_version = lambda _self: (0, 3, 0)
-    assert world.action.add_map_layer(given)["error_type"] == "map_server_outdated"
-    assert world.action.get_map_summary()["layers"] == []
+    refused = world.action.add_map_layer(given)
+    summary = world.action.get_map_summary()
+    assert refused["error_type"] == "map_server_outdated" and summary["layers"] == []
     client_class.server_version = current
+
+    # A map server that keeps catalog layers and doesn't know uploaded files yet.
+    uploaded = next(case["layer"] for case in CASES["accepted"] if case["layer"]["source"]["type"] == "uploaded_raster")
+    world.monkeypatch.setattr(world.builder, "raster_layer", lambda *_args: uploaded)
+    client_class.server_version = lambda _self: (0, 9, 0)
+    refused = world.action.add_map_layer('{"document_id": "doc-1"}')
+    assert refused["error_type"] == "map_server_outdated" and "GeoTIFF" in refused["error"]
+    client_class.server_version = current
+    added = world.action.add_map_layer('{"document_id": "doc-1"}')
+    assert added["success"] is True and added["layer"]["title"] == uploaded["title"], added
 
     STATE["settings"]["enable_map_raster_layers"] = False
     assert not names & set(module.shared_map_functions()) and "set_basemap" in module.shared_map_functions()
-    assert world.action.add_map_layer(given)["error_type"] == "layers_off"
+    refused = world.action.add_map_layer(given)
+    assert refused["error_type"] == "layers_off"
     STATE["settings"]["enable_map_raster_layers"] = True
 
     source = (APP_DIR / "functions_shared_map_action.py").read_text(encoding="utf-8")
@@ -314,7 +329,30 @@ def test_a_map_in_a_reply_carries_layers_with_tokens_for_the_person_asking(world
     assert "layers" not in plain["map_payload"]
     refused = inline.plugin.create_map_visualization("Fire", layers_json=json.dumps([{"url": "https://evil.example"}]))
     assert refused["success"] is False and refused["error_type"] == "validation"
-    assert inline.plugin.create_map_visualization("Fire", layers_json=json.dumps(layers * 5))["success"] is False
+    too_many = inline.plugin.create_map_visualization("Fire", layers_json=json.dumps(layers * 5))
+    assert too_many["success"] is False
+
+
+def test_a_map_in_a_reply_draws_an_uploaded_file_above_its_imagery(world, inline):
+    STATE["settings"].update({"enable_map_data_layers": True, "enable_enhanced_citations": True})
+    STATE["map_files"]["doc-1"] = (parcels_store(), "parcels.geojson", "group")
+    result = inline.plugin.create_map_visualization(
+        "Fire", layers_json=json.dumps([reference(world)]),
+        data_layers_json=json.dumps([{"document_id": "doc-1", "layer": "parcels", "style": {"color_by": "priority"}}]),
+    )
+    assert result["success"] is True, result
+    imagery, data = result["map_payload"]["layers"]
+    assert (imagery["kind"], data["kind"], data["order"], data["feature_count"]) == ("raster", "vector", 2, 4)
+    assert "1 imagery layer, 1 data layer" in result["summary"]
+    assert "coordinates" not in json.dumps(data), "The features stay in the file."
+    allowed = inline.tokens.read_layer_tile_token(data["tile_token"], STATE["identity"][0])
+    assert allowed["source"]["document_id"] == "doc-1" and allowed["properties"] == ["priority"]
+    renewed = inline.tokens.renew_layer_tile_token(data["tile_token"], "colleague")
+    assert inline.tokens.read_layer_tile_token(renewed, "colleague")["properties"] == ["priority"]
+    alone = inline.plugin.create_map_visualization("Parcels", data_layers_json=json.dumps([{"document_id": "doc-1", "layer": "parcels"}]))
+    assert alone["success"] is True and -122.1 < alone["map_payload"]["view"]["center"][0] < -121.8
+    for wrong in ([{"layer": "parcels"}], [{"document_id": "doc-1", "url": "https://evil.example"}], [{"document_id": "doc-2"}], ["doc-1"]):
+        assert inline.plugin.create_map_visualization("Parcels", data_layers_json=json.dumps(wrong))["success"] is False
 
 
 def test_a_saved_map_gets_new_tokens_for_whoever_reads_it(world, inline):
@@ -350,11 +388,10 @@ def test_a_map_somebody_typed_or_changed_gets_no_imagery(world, inline):
     assert "refresh_azure_maps_message_citations(messages, current_user['user_id'])" in routes
 
 
-def test_the_browsers_know_the_functions_that_draw_no_map(world):
+def test_the_v2_interface_knows_the_functions_that_draw_no_map(world):
     names = world.modules.functions_shared_map_action.SHARED_MAP_FUNCTION_NAMES
-    for path in ("application/v2_ui/src/lib/inlineMaps.ts", "application/single_app/static/js/chat/chat-inline-maps.js"):
-        text = (ROOT / path).read_text(encoding="utf-8")
-        assert not [name for name in names if f"'{name}'" not in text and f'"{name}"' not in text], path
+    text = (ROOT / "application/v2_ui/src/lib/inlineMaps.ts").read_text(encoding="utf-8")
+    assert not [name for name in names if f"'{name}'" not in text]
 
 
 if __name__ == "__main__":

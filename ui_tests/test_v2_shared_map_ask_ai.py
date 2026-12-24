@@ -1,8 +1,8 @@
 # test_v2_shared_map_ask_ai.py
 """
 Production-SPA coverage for Ask AI on a shared map.
-Version: 1.0.389
-Implemented in: 1.0.389
+Version: 1.0.438
+Implemented in: 1.0.438
 
 The real SPA runs against closed synthetic APIs, with no live data and no model. This test ensures that a person can
 describe a change and see it on the map and in History, that a question can start from a feature's popup, that a

@@ -21,11 +21,15 @@ import type { ConversationKind } from '../stores/chatStore';
 import { ASSIST_INSTRUCTION_LIMITS } from './assistLimits';
 import { blockThreadKey, type AssistSendRequest, type AssistSendResult } from './assistThread';
 import { describeChartProblem } from './chartEdits';
+import {
+    fetchSavedBlock, readSavedBlock, type SavedBlockConflict, type SavedBlockInfo,
+} from './savedBlocks';
 import { fingerprintSource } from './visualPalettes';
 import type {
     BlockRevision,
     BlockRevisionChatTurn,
     BlockRevisionEntry,
+    MessageBlockRevisions,
 } from './endpoints';
 
 export type { BlockRevision, BlockRevisionChatTurn } from './endpoints';
@@ -187,6 +191,34 @@ export interface BlockRevisionState {
     threadKey: string | null;
     /** The conversation an edit would be written to. */
     conversationId: string | null;
+    /** Set when the block is a saved item: one history, shared by every conversation showing it. */
+    saved: SavedBlockInfo | null;
+    /** Someone changed the saved item meanwhile. Nothing the reader wrote has been stored or lost. */
+    conflict: SavedBlockConflict | null;
+    /** After a conflict: store the reader's own source as the newest version. */
+    saveOver: (source: string) => Promise<boolean>;
+    /** After a conflict: go on from what the item is now. */
+    useTheirs: () => void;
+    /** Read a saved item's whole history. A list of messages carries only the current version. */
+    loadHistory: () => void;
+    /** Turn to the saved item this block became after its message was read. */
+    adopt: (documentId: string) => void;
+    noun: 'chart' | 'diagram';
+}
+
+/** What one stored entry says to draw, for a block in a reply or a saved item opened by itself. */
+export function readBlockEntryState(entry: BlockRevisionEntry | null, original: string) {
+    const revisions = readRevisions(entry);
+    const currentIndex = readCurrentIndex(entry, revisions.length);
+    const saved = readSavedBlock(entry);
+    return {
+        source: revisions[currentIndex]?.source || original,
+        revisions, currentIndex,
+        chat: Array.isArray(entry?.chat) ? entry.chat : [],
+        // A saved item that was only ever saved shows its first version in second place.
+        isEdited: saved ? saved.version > 1 : revisions.length > 0 && currentIndex > 0,
+        hasHistory: revisions.length > 1,
+    };
 }
 
 /**
@@ -234,6 +266,12 @@ export function useBlockRevisions(
 
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [conflict, setConflict] = useState<SavedBlockConflict | null>(null);
+    const saved = useMemo(() => readSavedBlock(entry), [entry]);
+    // A saved item is guarded by its version. The number of versions here is not the item's own.
+    const guard = saved
+        ? { expectedVersion: saved.version, onConflict: setConflict }
+        : { expectedRevisionCount: revisions.length || undefined, onConflict: setConflict };
 
     const saveBlockRevision = useChatStore((state) => state.saveBlockRevision);
     const restoreBlockRevision = useChatStore((state) => state.restoreBlockRevision);
@@ -275,6 +313,7 @@ export function useBlockRevisions(
                     setError(failure);
                     return false;
                 }
+                setConflict(null);
                 return true;
             } finally {
                 setBusy(false);
@@ -284,7 +323,7 @@ export function useBlockRevisions(
     );
 
     const save = useCallback(
-        (next: string, origin: 'manual' | 'control' = 'manual', note = '') => {
+        (next: string, origin: 'manual' | 'control' = 'manual', note = '', overVersion?: number) => {
             const problem = describeSourceProblem(next, kind);
             if (problem) {
                 setError(problem);
@@ -302,11 +341,13 @@ export function useBlockRevisions(
                     originalSource: source,
                     origin,
                     note,
-                    expectedRevisionCount: revisions.length || undefined,
+                    ...guard,
+                    ...(overVersion === undefined ? {} : { expectedVersion: overVersion }),
                 }),
             );
         },
-        [blockIndex, kind, messageId, revisions.length, run, saveBlockRevision, source, sourceHash],
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- `guard` is rebuilt from these.
+        [blockIndex, kind, messageId, revisions.length, saved?.version, run, saveBlockRevision, source, sourceHash],
     );
 
     const restore = useCallback(
@@ -320,9 +361,11 @@ export function useBlockRevisions(
                     blockIndex: blockIndex as number,
                     sourceHash,
                     revisionId,
+                    ...guard,
                 }),
             ),
-        [blockIndex, kind, messageId, restoreBlockRevision, run, sourceHash],
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- `guard` is rebuilt from these.
+        [blockIndex, kind, messageId, restoreBlockRevision, revisions.length, saved?.version, run, sourceHash],
     );
 
     const ask = useCallback(
@@ -355,7 +398,7 @@ export function useBlockRevisions(
                     sourceHash,
                     instruction,
                     originalSource: source,
-                    expectedRevisionCount: revisions.length || undefined,
+                    ...guard,
                     submissionId: request.submissionId,
                     signal: request.signal,
                     earlierSubmissionIds: request.earlierSubmissionIds,
@@ -371,8 +414,33 @@ export function useBlockRevisions(
                 setBusy(false);
             }
         },
-        [askBlockRevision, blockIndex, canPersist, kind, messageId, revisions.length, source, sourceHash],
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- `guard` is rebuilt from these.
+        [askBlockRevision, blockIndex, canPersist, kind, messageId, revisions.length, saved?.version, source, sourceHash],
     );
+
+    const readItem = useCallback((documentId: string) => {
+        const { activeConversationId: openId, activeConversationKind } = useChatStore.getState();
+        if (!messageId || typeof blockIndex !== 'number' || !openId) {
+            return;
+        }
+        fetchSavedBlock({
+            documentId, conversationId: openId, shared: activeConversationKind === 'collaborative',
+            block: { message_id: messageId, block_kind: kind, block_index: blockIndex, source_hash: sourceHash },
+        }).then((item) => {
+            const found = item.block_revisions?.[kind]?.['0'];
+            const stored = (useChatStore.getState().messages.find((message) => message.id === messageId)?.metadata as
+                { block_revisions?: MessageBlockRevisions } | undefined)?.block_revisions;
+            if (found) {
+                // Filed under this block's own fingerprint: the item may have started as another block.
+                useChatStore.getState().mergeBlockRevisions(messageId, {
+                    ...stored, [kind]: { ...stored?.[kind], [String(blockIndex)]: { ...found, source_hash: sourceHash } },
+                });
+            }
+        }).catch(() => setError('The earlier versions could not be loaded. Close and reopen the editor to try again.'));
+    }, [blockIndex, kind, messageId, sourceHash]);
+    const loadHistory = useCallback(() => {
+        if (saved?.live && !saved.complete) readItem(saved.documentId);
+    }, [readItem, saved]);
 
     const activeConversationId = useChatStore((state) => state.activeConversationId);
     const conversationId = canPersist ? activeConversationId : null;
@@ -385,16 +453,30 @@ export function useBlockRevisions(
         revisions,
         currentIndex,
         chat,
-        isEdited: revisions.length > 0 && currentIndex > 0,
+        isEdited: saved ? saved.version > 1 : revisions.length > 0 && currentIndex > 0,
         hasHistory: revisions.length > 1,
         canPersist,
         busy,
-        error,
+        // A conflict has its own message, with the choices that go with it.
+        error: conflict ? null : error,
         clearError: useCallback(() => setError(null), []),
         save,
         restore,
         ask,
         threadKey,
         conversationId,
+        saved,
+        conflict,
+        saveOver: (next) => (conflict ? save(next, 'manual', '', conflict.version) : Promise.resolve(false)),
+        useTheirs: () => {
+            if (conflict && messageId) {
+                useChatStore.getState().mergeBlockRevisions(messageId, conflict.revisions);
+            }
+            setConflict(null);
+            setError(null);
+        },
+        loadHistory,
+        adopt: readItem,
+        noun: kind === 'simplechart' ? 'chart' : 'diagram',
     };
 }

@@ -155,6 +155,7 @@ export interface OlMap {
     addInteraction(interaction: unknown): void;
     addControl(control: unknown): void;
     getSize(): number[] | undefined;
+    getView(): OlView;
     updateSize(): void;
     /** Draw again on the next frame. */
     render(): void;
@@ -165,7 +166,15 @@ export interface OlMap {
 export interface OlView {
     getCenter(): OlCoordinate | undefined;
     getZoom(): number | undefined;
+    /** What the map shows at this size, in map coordinates. Past the edge of the world it goes on counting. */
+    calculateExtent(size?: number[]): number[];
     fit(extent: number[], options?: { padding?: number[]; maxZoom?: number; duration?: number }): void;
+}
+
+export interface OlVectorLayer {
+    setVisible(visible: boolean): void;
+    setOpacity(opacity: number): void;
+    setZIndex(zIndex: number): void;
 }
 
 export interface OlTileLayer {
@@ -217,7 +226,7 @@ export interface OpenLayersStatic {
     View: OlConstructor<OlView>;
     Feature: OlConstructor<OlFeature>;
     Overlay: OlConstructor<OlOverlay>;
-    layer: { Tile: OlConstructor<OlTileLayer>; Vector: OlConstructor };
+    layer: { Tile: OlConstructor<OlTileLayer>; Vector: OlConstructor<OlVectorLayer> };
     source: { XYZ: OlConstructor<OlXyzSource>; Vector: new (options?: OlOptions) => OlVectorSource };
     geom: {
         Point: new (coordinate: OlCoordinate) => unknown;
@@ -225,7 +234,13 @@ export interface OpenLayersStatic {
         Polygon: new (rings: OlCoordinate[][]) => unknown;
     };
     style: { Style: OlConstructor; Circle: OlConstructor; Fill: OlConstructor; Stroke: OlConstructor };
-    proj: { fromLonLat(lonLat: number[]): OlCoordinate; toLonLat(coordinate: OlCoordinate): number[] };
+    /** Reads GeoJSON geometry of any type into map coordinates. */
+    format: { GeoJSON: new () => { readGeometry(geometry: unknown, options?: OlOptions): unknown } };
+    proj: {
+        fromLonLat(lonLat: number[]): OlCoordinate;
+        toLonLat(coordinate: OlCoordinate): number[];
+        transformExtent(extent: number[], from: string, to: string): number[];
+    };
     /** A pixel of the map as a pixel of the canvas a layer is being drawn on. */
     render: { getRenderPixel(event: OlRenderEvent, pixel: number[]): number[] };
     extent: { isEmpty(extent: number[]): boolean };

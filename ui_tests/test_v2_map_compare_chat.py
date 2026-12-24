@@ -1,8 +1,8 @@
 # test_v2_map_compare_chat.py
 """
 UI test for comparing imagery layers from the V2 chat.
-Version: 1.0.429
-Implemented in: 1.0.429
+Version: 1.0.471
+Implemented in: 1.0.471
 
 This test ensures that a reply that compares two layers opens the map with those two on their sides, that "Find more
 dates" writes a request in the message box and sends nothing, and that a map inside an answer opens comparing its two
@@ -167,7 +167,7 @@ def test_a_map_in_an_answer_opens_comparing_its_two_dates(editor_browser, editor
     expect(divider).to_have_attribute("aria-valuenow", "100")
     divider.press("Home")
     expect(divider).to_have_attribute("aria-valuenow", "0")
-    card.get_by_role("button", name="Layers, 2 of imagery").click()
+    card.get_by_role("button", name="Layers, 2 on this map").click()
     card.get_by_role("button", name="Compare two layers").click()
     expect(divider).to_have_count(0)
     context.close()

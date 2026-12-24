@@ -2,7 +2,7 @@
 # test_planetary_computer_plugin.py
 """
 Functional test for the Planetary Computer action's catalog reads and render presets.
-Version: 1.0.385
+Version: 1.0.468
 Implemented in: 1.0.364
 
 This test ensures that the action builds the right request for each function, reads only its own
@@ -24,9 +24,11 @@ import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "application" / "single_app"))
+sys.path.insert(0, str(ROOT / "functional_tests"))
 
 import functions_planetary_computer as catalog  # noqa: E402
 import planetary_computer_settings as rules  # noqa: E402
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 RECORDED = json.loads((ROOT / "functional_tests" / "test_support" / "planetary_computer_catalog.json").read_text("utf-8"))
 S2, LULC = "sentinel-2-l2a", "io-lulc-annual-v02"
@@ -99,6 +101,7 @@ def world(monkeypatch):
     stub = types.ModuleType("functions_settings")
     stub.get_settings = lambda *_args, **_kwargs: settings
     monkeypatch.setitem(sys.modules, "functions_settings", stub)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     logger = types.ModuleType("semantic_kernel_plugins.plugin_invocation_logger")
     logger.plugin_function_logger = lambda *_args, **_kwargs: (lambda function: function)
     monkeypatch.setitem(sys.modules, "semantic_kernel_plugins.plugin_invocation_logger", logger)

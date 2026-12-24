@@ -8,7 +8,7 @@ address: the catalog client builds each request from checked ids and from preset
 
 A tile is served while all of this holds: imagery layers are on, the token is current and was made for
 this person, the tile is inside the layer, and the action that added the layer still exists, is on and
-still reads that collection.
+still reads that collection. A tile of an uploaded raster needs the person to be able to open that file.
 
 Limits are counted in this process, so they are approximate when SimpleChat runs several workers. Only
 pictures fetched from a catalog count; one that is already here costs nothing.
@@ -34,8 +34,13 @@ from functions_group_actions import get_group_action
 from functions_personal_actions import get_personal_action
 from functions_planetary_computer import CatalogClient, CatalogError
 from functions_map_layer_tokens import LayerTileError, create_layer_tile_token, read_layer_tile_token
+from functions_raster_layers import open_layer_raster
+from geospatial_settings import is_map_data_layers_enabled
 from map_layer_contract import (
     MAX_LAYER_ZOOM,
+    RASTER_KIND,
+    SOURCE_UPLOADED_RASTER,
+    VECTOR_KIND,
     LayerContractError,
 )
 from planetary_computer_settings import (
@@ -87,15 +92,15 @@ def normalize_tile_limit(key: str, value: Any) -> int:
 
 
 def add_tile_tokens(layers: Any, user_id: str, settings: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Layers for the browser, each with a token of its own. None gets one while imagery layers are off."""
-    enabled = is_map_raster_layers_enabled(settings)
+    """Layers for the browser, each with a token of its own. A kind that is turned off gets none."""
+    enabled = {RASTER_KIND: is_map_raster_layers_enabled(settings), VECTOR_KIND: is_map_data_layers_enabled(settings)}
     shown = []
     for layer in layers if isinstance(layers, list) else []:
         if not isinstance(layer, dict):
             continue
         # A token is only ever one made here for this person.
         entry = {name: value for name, value in layer.items() if name != "tile_token"}
-        if enabled:
+        if enabled.get(layer.get("kind")):
             try:
                 entry["tile_token"] = create_layer_tile_token(layer, user_id)
             except LayerContractError as exc:
@@ -284,10 +289,12 @@ class LayerTiles:
 
     def __init__(
         self, *, client_factory: Callable[[Dict[str, Any]], Any] = CatalogClient,
+        open_raster: Callable[[Dict[str, Any], str], Any] = open_layer_raster,
         limiter: Optional[TileLimiter] = None, cache: Optional[TileCache] = None,
         max_fetches: int = MAX_CONCURRENT_FETCHES, wait_seconds: float = FETCH_WAIT_SECONDS,
     ):
         self._client_factory = client_factory
+        self._open_raster = open_raster
         self._limiter = limiter or TileLimiter()
         self._cache = cache or TileCache()
         self._slots = threading.BoundedSemaphore(max_fetches)
@@ -298,13 +305,19 @@ class LayerTiles:
         if not is_map_raster_layers_enabled(settings):
             raise LayerTileError(404, "layers_off", "Imagery layers are turned off.")
         layer = read_layer_tile_token(token, user_id)
+        if layer["kind"] != RASTER_KIND:
+            raise LayerTileError(400, "invalid_tile", "That layer has no tiles.")
         if not 0 <= z <= MAX_LAYER_ZOOM or not (0 <= x < 2 ** z and 0 <= y < 2 ** z):
             raise LayerTileError(400, "invalid_tile", "That tile doesn't exist.")
         source = layer["source"]
-        # Checked before anything is served, so turning an action off also stops tiles that are cached.
-        action = layer_action(source, settings)
+        uploaded = source["type"] == SOURCE_UPLOADED_RASTER
+        # Checked before anything is served, so turning an action off or losing a file also stops cached tiles.
+        action = None if uploaded else layer_action(source, settings)
+        raster = self._open_raster(source, user_id) if uploaded else None
         if not layer["min_zoom"] <= z <= layer["max_zoom"] or not _intersects(tile_bounds(z, x, y), layer["bounds"]):
             return EMPTY_TILE
+        if raster is not None:
+            return self._uploaded(raster, source, user_id, settings, z, x, y)
         try:
             client = self._client_factory(action)
             items = source.get("items") or [source["item"]]
@@ -326,6 +339,28 @@ class LayerTiles:
         parts = [source["type"], action.get("endpoint") or "", source["collection"], source["render"], what, z, x, y]
         return hashlib.sha256(json.dumps(parts).encode("utf-8")).hexdigest()
 
+    def _fetch(self, user_id: str, settings: Dict[str, Any], load: Callable[[], Optional[bytes]]) -> Optional[bytes]:
+        """Run one counted fetch, with only so many at once in this process."""
+        self._limiter.count(user_id, settings)
+        if not self._slots.acquire(timeout=self._wait_seconds):
+            raise LayerTileError(503, "tiles_busy", "Too much imagery is loading. Try again shortly.", retry_after=5)
+        try:
+            return load()
+        finally:
+            self._slots.release()
+
+    def _uploaded(
+        self, raster: Any, source: Dict[str, Any], user_id: str, settings: Dict[str, Any], z: int, x: int, y: int,
+    ) -> bytes:
+        """One tile of an uploaded raster, cut from its file. ``raster`` was opened for this person."""
+        parts = [source["type"], raster.version, source["render"], source["bands"], z, x, y]
+        key = hashlib.sha256(json.dumps(parts).encode("utf-8")).hexdigest()
+        content = self._cache.get(key)
+        if content is None:
+            content = self._fetch(user_id, settings, lambda: raster.tile(z, x, y, source["render"], source["bands"])) or b""
+            self._cache.put(key, content)
+        return content or EMPTY_TILE
+
     def _scene(
         self, client: Any, action: Dict[str, Any], source: Dict[str, Any], item: str, user_id: str,
         settings: Dict[str, Any], z: int, x: int, y: int,
@@ -335,13 +370,9 @@ class LayerTiles:
         cached = self._cache.get(key)
         if cached is not None:
             return cached or None
-        self._limiter.count(user_id, settings)
-        if not self._slots.acquire(timeout=self._wait_seconds):
-            raise LayerTileError(503, "tiles_busy", "Too much imagery is loading. Try again shortly.", retry_after=5)
-        try:
-            content = client.scene_tile(source["collection"], item, source["render"], z, x, y)
-        finally:
-            self._slots.release()
+        content = self._fetch(
+            user_id, settings, lambda: client.scene_tile(source["collection"], item, source["render"], z, x, y),
+        )
         if content is not None:
             _picture(content)
         self._cache.put(key, content or b"")

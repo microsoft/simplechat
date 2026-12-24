@@ -115,7 +115,7 @@ export interface SharedMapChange {
     updated: number;
     retracted: number;
     skipped: number;
-    /** How many imagery layers the change added, changed and removed. */
+    /** How many layers the change added, changed and removed. */
     layers: { added: number; updated: number; removed: number };
     /** The background the change set, or empty. */
     basemap: string;
@@ -200,11 +200,11 @@ export function describeSharedMapChange(change: SharedMapChange): string {
         case 'retract_feature':
             return 'Retracted a feature';
         case 'add_layer':
-            return change.layers.added ? 'Added an imagery layer' : 'That imagery was already on the map';
+            return change.layers.added ? 'Added a layer' : 'That layer was already on the map';
         case 'update_layer':
-            return change.layers.updated ? 'Changed an imagery layer' : 'No change to the imagery';
+            return change.layers.updated ? 'Changed a layer' : 'No change to the layer';
         case 'remove_layer':
-            return change.layers.removed ? 'Removed an imagery layer' : 'No change to the imagery';
+            return change.layers.removed ? 'Removed a layer' : 'No change to the layer';
         case 'update_map':
             return change.basemap ? `Set the background to ${basemapName(change.basemap)}` : 'No change to the background';
         case 'compare_layers':
@@ -513,6 +513,19 @@ export function sharedMapSnapshotPath(mapId: string, access: MapAccessRef, asOfV
         query.set('as_of_version', String(asOfVersion));
     }
     return `/api/shared-maps/${encodeURIComponent(mapId)}/snapshot?${query.toString()}`;
+}
+
+/** The map as a file, at a version. `phases` limits it to some phases; empty means every one. */
+export function sharedMapExportPath(
+    mapId: string, access: MapAccessRef, format: 'geojson' | 'kml', asOfVersion: number, phases: string[] = [],
+): string {
+    const query = mapAccessQuery(access);
+    query.set('format', format);
+    query.set('as_of_version', String(asOfVersion));
+    if (phases.length) {
+        query.set('phases', phases.join(','));
+    }
+    return `/api/shared-maps/${encodeURIComponent(mapId)}/export?${query.toString()}`;
 }
 
 /** The map's change events. `EventSource` resends the last version it saw when it reconnects. */

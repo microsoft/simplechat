@@ -1177,6 +1177,24 @@
     </div>
     {% endif %}
 
+    <div class="section-card" id="artifact-save-preferences">
+        <div class="d-flex gap-3 align-items-start">
+            <span class="preference-card-icon" aria-hidden="true">
+                <i class="bi bi-folder-plus"></i>
+            </span>
+            <div>
+                <h5 class="mb-2">Files from Conversations</h5>
+                <p class="text-muted mb-2">Choose what happens to files a conversation makes for you, such as Word, Excel and PowerPoint files.</p>
+                <p class="small text-muted mb-0">Files from a group conversation go to the group, and wait for approval unless you manage its documents. Other files go to your own workspace.</p>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+            <label class="fw-semibold" for="profile-artifact-save-mode">Save to workspace</label>
+            {% set save_mode_select_id = 'profile-artifact-save-mode' %}
+            {% include '_artifact_save_mode_select.html' %}
+        </div>
+    </div>
+
     {% if app_settings.enable_conversation_contents_drawer %}
     <div class="section-card" id="conversation-contents-preferences">
         <div class="d-flex flex-column flex-lg-row align-items-lg-start justify-content-between gap-3">
@@ -5030,6 +5048,7 @@ async function saveTTSSettings() {
 }
 {% endif %}
 </script>
+<script type="module" src="{{ url_for('static', filename='js/artifact-save-preference.js') }}?v={{ config['VERSION'] }}"></script>
 <script src="{{ url_for('static', filename='js/profile/profile-tabs.js') }}"></script>
 <script src="{{ url_for('static', filename='js/chat/chat-m365-approvals.js') }}"></script>
 <script src="{{ url_for('static', filename='js/profile/profile-m365.js') }}"></script>

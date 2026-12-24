@@ -1,12 +1,12 @@
-# test_v2_shared_map_layers_drawer.py
+# test_v2_shared_map_layers.py
 """
-Production-SPA coverage for the layers drawer of a shared map.
-Version: 1.0.407
-Implemented in: 1.0.407
+Production-SPA coverage for the Layers tab of a shared map.
+Version: 1.0.465
+Implemented in: 1.0.464
 
-The real SPA runs against closed synthetic APIs, with no live data. This test ensures that the drawer lists a map's
+The real SPA runs against closed synthetic APIs, with no live data. This test ensures that the tab lists a map's
 imagery with its dates and legends, that hiding a layer, its opacity and the background are the reader's own and are
-kept in the browser, that nothing done here writes to the map, that it works from the keyboard, that an expired tile
+kept in the browser, that nothing done here writes to the map, that it never covers the map, that it works from the keyboard, that an expired tile
 token is renewed by reading the map once, and that a layer that can't be drawn says so while the rest stays up.
 """
 
@@ -82,16 +82,30 @@ def ui(page):
 def open_map(ui):
     open_map_details(ui, MAP_TITLE).get_by_role("button", name="View", exact=True).click()
     dialog = ui.page.get_by_role("dialog", name=MAP_TITLE)
-    expect(dialog.get_by_role("button", name=re.compile("^Layers"))).to_be_visible()
+    expect(dialog.get_by_role("tab", name=re.compile("^Layers"))).to_be_visible()
     return dialog
 
 
-def open_drawer(ui):
+def layers_panel(dialog):
+    return dialog.get_by_role("tabpanel", name="Layers", exact=True)
+
+
+def open_layers(ui):
     dialog = open_map(ui)
-    dialog.get_by_role("button", name="Layers, 3 of imagery").click()
-    drawer = dialog.get_by_role("region", name="Layers", exact=True)
-    expect(drawer).to_be_visible()
-    return dialog, drawer
+    dialog.get_by_role("tab", name="Layers, 3 on this map").click()
+    expect(layers_panel(dialog)).to_be_visible()
+    return dialog, layers_panel(dialog)
+
+
+def assert_beside(dialog, panel):
+    """The panel and the map share an edge at most."""
+    area = dialog.get_by_role("region", name=re.compile("^Shared map:")).bounding_box()
+    box = panel.bounding_box()
+    apart = (
+        box["x"] >= area["x"] + area["width"] - 1 or area["x"] >= box["x"] + box["width"] - 1
+        or box["y"] >= area["y"] + area["height"] - 1 or area["y"] >= box["y"] + box["height"] - 1
+    )
+    assert apart, f"the layers cover the map: {box} over {area}"
 
 
 def until(ui, condition, message):
@@ -102,9 +116,9 @@ def until(ui, condition, message):
     raise AssertionError(message)
 
 
-def test_the_drawer_lists_the_imagery_with_dates_and_legends(ui):
-    dialog, drawer = open_drawer(ui)
-    imagery = drawer.get_by_role("region", name="Imagery")
+def test_the_tab_lists_the_imagery_with_dates_and_legends(ui):
+    dialog, panel = open_layers(ui)
+    imagery = panel.get_by_role("region", name="Imagery")
     rows = imagery.get_by_role("listitem")
     expect(rows).to_have_count(3)
     expect(rows.nth(0)).to_contain_text("Land cover")
@@ -112,7 +126,7 @@ def test_the_drawer_lists_the_imagery_with_dates_and_legends(ui):
     expect(rows.nth(2)).to_contain_text("20 Aug 2026 to 24 Aug 2026 · 2 scenes")
     expect(imagery.get_by_role("checkbox", name=re.compile("Land cover"))).not_to_be_checked()
 
-    legend = drawer.get_by_role("region", name="Legend")
+    legend = panel.get_by_role("region", name="Legend")
     expect(legend.get_by_role("img", name="Colors from -0.2 NDVI to 0.8 NDVI")).to_be_visible()
     expect(legend).not_to_contain_text("Trees")
     imagery.get_by_role("checkbox", name=re.compile("Land cover")).check()
@@ -122,11 +136,11 @@ def test_the_drawer_lists_the_imagery_with_dates_and_legends(ui):
     assert all(re.fullmatch(r"\d+", query[name]) for query in ui.tiles.asked for name in ("z", "x", "y"))
     if SCREENSHOTS:
         ui.page.wait_for_timeout(900)
-        dialog.screenshot(path=str(Path(SCREENSHOTS) / "layers-drawer.png"))
+        dialog.screenshot(path=str(Path(SCREENSHOTS) / "layers-tab.png"))
 
 
 def test_a_hidden_layer_asks_for_its_picture_only(ui):
-    open_drawer(ui)
+    open_layers(ui)
     until(ui, lambda: {tile_token(1, "first"), tile_token(2, "first")} <= ui.tiles.tokens(), "the two shown layers load")
     ui.page.wait_for_timeout(300)
     # The strip of dates has a picture of each dated layer, which is one tile.
@@ -135,56 +149,65 @@ def test_a_hidden_layer_asks_for_its_picture_only(ui):
 
 
 def test_choices_are_the_readers_own_and_are_kept(ui):
-    _, drawer = open_drawer(ui)
-    vegetation = drawer.get_by_role("listitem").filter(has_text="Vegetation, 24 Aug")
+    _, panel = open_layers(ui)
+    vegetation = panel.get_by_role("listitem").filter(has_text="Vegetation, 24 Aug")
     slider = vegetation.get_by_role("slider", name="Opacity")
     expect(slider).to_have_value("80")
     slider.focus()
     slider.press("ArrowLeft")
     expect(slider).to_have_value("75")
-    drawer.get_by_role("checkbox", name=re.compile("Natural color")).uncheck()
-    drawer.get_by_role("radio", name="Satellite").check()
+    panel.get_by_role("checkbox", name=re.compile("Natural color")).uncheck()
+    panel.get_by_role("radio", name="Satellite").check()
     until(ui, lambda: "microsoft.imagery" in ui.background, "the satellite background loads")
     reads = ui.reads
 
     # Opening the map again, in a page loaded again, keeps them.
-    _, drawer = open_drawer(ui)
-    expect(drawer.get_by_role("slider", name="Opacity")).to_have_value("75")
-    expect(drawer.get_by_role("checkbox", name=re.compile("Natural color"))).not_to_be_checked()
-    expect(drawer.get_by_role("radio", name="Satellite")).to_be_checked()
+    _, panel = open_layers(ui)
+    expect(panel.get_by_role("slider", name="Opacity")).to_have_value("75")
+    expect(panel.get_by_role("checkbox", name=re.compile("Natural color"))).not_to_be_checked()
+    expect(panel.get_by_role("radio", name="Satellite")).to_be_checked()
     assert ui.reads > reads
 
-    drawer.get_by_role("button", name="Hide phase P1: Survey").click()
-    drawer.get_by_role("button", name="Reset to map defaults").click()
-    expect(drawer.get_by_role("checkbox", name=re.compile("Natural color"))).to_be_checked()
-    expect(drawer.get_by_role("radio", name="Road")).to_be_checked()
-    expect(drawer.get_by_role("button", name="Hide phase P1: Survey")).to_be_visible()
-    expect(drawer.get_by_role("button", name="Reset to map defaults")).to_have_count(0)
+    panel.get_by_role("button", name="Hide phase P1: Survey").click()
+    panel.get_by_role("button", name="Reset to map defaults").click()
+    expect(panel.get_by_role("checkbox", name=re.compile("Natural color"))).to_be_checked()
+    expect(panel.get_by_role("radio", name="Road")).to_be_checked()
+    expect(panel.get_by_role("button", name="Hide phase P1: Survey")).to_be_visible()
+    expect(panel.get_by_role("button", name="Reset to map defaults")).to_have_count(0)
     assert ui.page.evaluate("Object.keys(localStorage).filter((key) => key.startsWith('simplechat.mapLayers.'))") == []
-    assert ui.map.writes == [], "nothing in the drawer changes the map"
+    assert ui.map.writes == [], "nothing in the tab changes the map"
 
 
 def test_no_background_asks_for_no_background_tiles(ui):
-    _, drawer = open_drawer(ui)
-    drawer.get_by_role("radio", name="None").check()
+    _, panel = open_layers(ui)
+    panel.get_by_role("radio", name="None").check()
     ui.page.wait_for_timeout(300)
     count = len(ui.background)
-    drawer.get_by_role("button", name="Zoom to Vegetation, 24 Aug").click()
+    panel.get_by_role("button", name="Zoom to Vegetation, 24 Aug").click()
     ui.page.wait_for_timeout(800)
     assert len(ui.background) == count and "none" not in ui.background
 
 
-def test_the_drawer_works_from_the_keyboard(ui):
+def test_the_tab_works_from_the_keyboard(ui):
     dialog = open_map(ui)
-    button = dialog.get_by_role("button", name="Layers, 3 of imagery")
-    button.press("Enter")
-    drawer = dialog.get_by_role("region", name="Layers", exact=True)
-    expect(drawer.get_by_role("button", name="Close layers")).to_be_focused()
-    expect(button).to_have_attribute("aria-expanded", "true")
-    drawer.press("Escape")
-    expect(drawer).to_have_count(0)
-    expect(button).to_be_focused()
-    expect(dialog).to_be_visible()
+    dialog.get_by_role("tab", name="Map", exact=True).press("ArrowRight")
+    tab = dialog.get_by_role("tab", name="Layers, 3 on this map")
+    expect(tab).to_be_focused()
+    expect(tab).to_have_attribute("aria-selected", "true")
+    ui.page.keyboard.press("Tab")
+    expect(layers_panel(dialog).get_by_role("radio", name="Road")).to_be_focused()
+
+
+def test_choices_stay_when_another_tab_is_open(ui):
+    dialog, panel = open_layers(ui)
+    panel.get_by_role("checkbox", name=re.compile("Natural color")).uncheck()
+    panel.get_by_role("button", name="Hide phase P1: Survey").click()
+    dialog.get_by_role("tab", name="Map", exact=True).click()
+    expect(panel).to_have_count(0)
+    expect(dialog.get_by_role("slider", name="Timeline")).to_be_visible()
+    dialog.get_by_role("tab", name="Layers, 3 on this map").click()
+    expect(panel.get_by_role("checkbox", name=re.compile("Natural color"))).not_to_be_checked()
+    expect(panel.get_by_role("button", name="Show phase P1: Survey")).to_be_visible()
 
 
 def test_an_expired_token_reads_the_map_once(ui):
@@ -195,19 +218,19 @@ def test_an_expired_token_reads_the_map_once(ui):
     ui.page.wait_for_timeout(500)
     # Two layers ran out together. Reading the map for one may start before the other is known, and never more.
     assert ui.reads <= 3
-    dialog.get_by_role("button", name="Layers, 3 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 3 on this map").click()
     expect(dialog.get_by_role("button", name=re.compile("^Try loading"))).to_have_count(0)
 
 
 def test_a_layer_that_fails_says_so_and_the_rest_stays(ui):
     ui.tiles.broken = {2}
-    _, drawer = open_drawer(ui)
-    vegetation = drawer.get_by_role("listitem").filter(has_text="Vegetation, 24 Aug")
+    _, panel = open_layers(ui)
+    vegetation = panel.get_by_role("listitem").filter(has_text="Vegetation, 24 Aug")
     expect(vegetation).to_contain_text("The imagery catalog couldn't draw this tile.")
-    expect(drawer.get_by_role("listitem").filter(has_text="Natural color")).not_to_contain_text("Try again")
+    expect(panel.get_by_role("listitem").filter(has_text="Natural color")).not_to_contain_text("Try again")
     if SCREENSHOTS:
         ui.page.wait_for_timeout(600)
-        drawer.screenshot(path=str(Path(SCREENSHOTS) / "layers-drawer-problem.png"))
+        panel.screenshot(path=str(Path(SCREENSHOTS) / "layers-problem.png"))
     ui.tiles.broken = set()
     asked = len(ui.tiles.asked)
     vegetation.get_by_role("button", name="Try loading Vegetation, 24 Aug again").click()
@@ -218,27 +241,30 @@ def test_a_layer_that_fails_says_so_and_the_rest_stays(ui):
 def test_layers_with_no_token_are_listed_and_not_drawn(ui):
     ui.layers = lambda token: [{name: value for name, value in layer(1, "Natural color").items() if name != "tile_token"}]
     dialog = open_map(ui)
-    dialog.get_by_role("button", name="Layers, 1 of imagery").click()
-    drawer = dialog.get_by_role("region", name="Layers", exact=True)
-    expect(drawer).to_contain_text("Imagery layers are turned off")
-    expect(drawer.get_by_role("checkbox")).to_be_disabled()
+    dialog.get_by_role("tab", name="Layers, 1 on this map").click()
+    panel = layers_panel(dialog)
+    expect(panel).to_contain_text("Imagery layers are turned off")
+    expect(panel.get_by_role("checkbox")).to_be_disabled()
     assert ui.tiles.asked == []
 
 
 def test_a_map_of_imagery_alone_opens_on_it(ui):
     ui.places = False
-    open_drawer(ui)
+    open_layers(ui)
     until(ui, lambda: ui.tiles.asked, "the imagery loads")
     # The layers are about a seventh of a degree across, so a map that opened on them asks for close-up tiles.
     assert max(int(query["z"]) for query in ui.tiles.asked) >= 10
 
 
-def test_the_drawer_fits_a_phone(ui):
-    dialog, drawer = open_drawer(ui)
+def test_the_layers_never_cover_the_map(ui):
+    dialog, panel = open_layers(ui)
+    assert_beside(dialog, panel)
     # Opening the page sets a desktop window, so the phone size comes after it.
     ui.page.set_viewport_size({"width": 390, "height": 800})
     until(ui, lambda: dialog.bounding_box()["width"] <= 390, "the map fits the phone")
-    box, frame = drawer.bounding_box(), dialog.bounding_box()
+    box, frame = panel.bounding_box(), dialog.bounding_box()
     assert box["x"] >= frame["x"] - 1 and box["x"] + box["width"] <= frame["x"] + frame["width"] + 1
-    drawer.get_by_role("button", name="Close layers").click()
-    expect(drawer).to_have_count(0)
+    assert_beside(dialog, panel)
+    legend = panel.get_by_role("region", name="Legend")
+    legend.scroll_into_view_if_needed()
+    expect(legend).to_be_in_viewport()

@@ -24,7 +24,7 @@ Large or reusable generated outputs can move from conversation context into dura
 1. Generate a Markdown or analysis output from Chat or a workflow.
 2. Use **View MD** when you want to inspect rendered Markdown before downloading it.
 3. Use artifact cards for large generated outputs that should stay attached to the chat.
-4. Choose **Add to Workspace** when an artifact should become a personal, group, or public workspace document.
+4. Choose **Save to workspace** when an artifact should become a personal, group, or public workspace document.
 
 ## Notes
 

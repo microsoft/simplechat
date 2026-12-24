@@ -518,7 +518,7 @@ def test_lookups_need_the_role_hold_their_limits_and_report_a_missing_account():
         for name, body in beyond:
             answer = client.post(f"/v1/{name}", json=body, headers=headers)
             assert (answer.status_code, answer.json()["error"]) == (400, "invalid_request"), (name, body, answer.text)
-        assert client.get("/healthz").json()["version"] == "0.8.0"
+        assert client.get("/healthz").json()["version"] == "0.12.0"
     return True
 
 

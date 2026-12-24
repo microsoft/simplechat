@@ -51,7 +51,7 @@ def routes(monkeypatch):
         "is_retired_mcp_stdio": lambda action: False,
         "_prepare_personal_action_payload": Mock(side_effect=lambda user, payload, **kwargs: (payload, None)),
         "_apply_plugin_runtime_defaults": Mock(),
-        "_planetary_computer_save_error": Mock(return_value=None),
+        "_action_type_save_error": Mock(return_value=None),
         "apply_plugin_validation_defaults": lambda payload: payload,
         "resolve_action_type": lambda payload: payload["type"],
         "discover_plugin_types": lambda **kwargs: {"msgraph"},

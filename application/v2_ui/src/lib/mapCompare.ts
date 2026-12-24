@@ -7,7 +7,7 @@
 //
 // Nothing here touches the DOM, so it can be tested directly.
 
-import { layerDate, type MapLayer } from './mapLayers';
+import { layerDate, type MapLayer, type RasterMapLayer } from './mapLayers';
 
 export type CompareSide = 'left' | 'right';
 
@@ -58,13 +58,16 @@ export function readCompareChoice(raw: unknown): CompareChoice | null {
     };
 }
 
-/** The layers that can be compared: the ones this reader can load. */
-export function comparableLayers<Layer extends MapLayer>(layers: readonly Layer[]): Layer[] {
-    return layers.filter((layer) => layer.tileToken);
+/** A layer of imagery, in whichever form the caller has it. */
+type Imagery<Layer extends MapLayer> = Layer & { kind: 'raster' };
+
+/** The layers that can be compared: the imagery this reader can load. Data layers lie over both sides. */
+export function comparableLayers<Layer extends MapLayer>(layers: readonly Layer[]): Imagery<Layer>[] {
+    return layers.filter((layer): layer is Imagery<Layer> => layer.kind === 'raster' && Boolean(layer.tileToken));
 }
 
 /** The layers that have a date, oldest first. Layers of one date stay in the order they lie on the map. */
-export function datedLayers<Layer extends MapLayer>(layers: readonly Layer[]): Array<{ layer: Layer; at: number; label: string }> {
+export function datedLayers<Layer extends MapLayer>(layers: readonly Layer[]): Array<{ layer: Imagery<Layer>; at: number; label: string }> {
     return comparableLayers(layers)
         .flatMap((layer) => {
             const date = layerDate(layer);
@@ -137,7 +140,7 @@ export function clampPosition(position: number): number {
  * The tile that stands for a layer in the date strip: the one at the middle of the map now, or the nearest place
  * the layer covers.
  */
-export function previewTile(layer: MapLayer, center: readonly [number, number], zoom: number): { z: number; x: number; y: number } {
+export function previewTile(layer: RasterMapLayer, center: readonly [number, number], zoom: number): { z: number; x: number; y: number } {
     const [west, south, east, north] = layer.bounds;
     const longitude = Math.max(west, Math.min(east, center[0]));
     const latitude = Math.max(-85, Math.min(85, Math.max(south, Math.min(north, center[1]))));

@@ -1,0 +1,132 @@
+# functions_saved_block_jobs.py
+"""Search summaries for saved charts and diagrams, and making a separate copy of one.
+
+A change to an item marks its record as behind. Once the item has been quiet for a moment its one
+search chunk is rebuilt from the current version, so a burst of edits costs one rebuild. Maps follow the
+same rule in ``functions_map_artifact_jobs``.
+"""
+
+import logging
+import uuid
+from datetime import timedelta
+
+from functions_appinsights import log_event
+from functions_artifact_content import create_content, read_head, read_revision
+from functions_documents import delete_document_chunks, save_chunks
+from functions_map_artifact_jobs import REFRESH_BATCH, REFRESH_RETRY_MINUTES, _duplicate_scope
+from functions_map_artifacts import (
+    documents_container,
+    invalidate_record_cache,
+    patch_map_record as patch_artifact_record,
+    document_map_access as document_artifact_access,
+    record_scope,
+    save_new_map_record as save_new_artifact_record,
+    time_text,
+    utc_now,
+)
+from functions_message_block_revisions import ORIGIN_ORIGINAL
+from functions_saved_block_text import block_summary
+from functions_saved_blocks import (
+    BLOCK_ARTIFACT_TYPES,
+    TITLE_MAX,
+    build_block_record,
+    is_block_record,
+    is_pending_request,
+    read_block_record,
+)
+from functions_workspace_artifacts import ARTIFACT_DOCUMENT_KIND, ArtifactOperationError
+
+
+def refresh_block_record(record):
+    """Rebuild one item's search chunk from its current version."""
+    scope, document_id = record_scope(record), record["id"]
+    head = read_head(document_id)
+    revision = read_revision(document_id, head["current_revision_id"]) if head else None
+    if revision is None:
+        raise LookupError("The item has no current version.")
+    group_id = record.get("group_id")
+    save_chunks(
+        block_summary(head["block_kind"], record["title"], revision["source"]), 1, record["file_name"],
+        record.get("user_id"), document_id, group_id=group_id,
+    )
+    version = head["version"]
+    # The chunk counts only once it is saved, so a failure before this line is tried again.
+    if not patch_artifact_record(scope, document_id, {
+        "artifact_version": version, "artifact_indexed_version": version,
+    }, only_if=f"c.artifact_version <= {int(version)}"):
+        if read_block_record(document_id) is None:
+            # The item was deleted while its summary was being saved.
+            delete_document_chunks(document_id, group_id=group_id)
+            return
+        patch_artifact_record(scope, document_id, {"artifact_indexed_version": version})
+    invalidate_record_cache(record)
+
+
+def _due_records():
+    records = []
+    for kind in ("user", "group"):
+        records.extend(documents_container(kind).query_items(
+            query=(
+                f"SELECT TOP {REFRESH_BATCH} * FROM c WHERE c.document_kind = @document_kind "
+                "AND ARRAY_CONTAINS(@artifact_types, c.artifact_type) "
+                "AND c.artifact_version > c.artifact_indexed_version AND c.artifact_refresh_after <= @now "
+                "AND (NOT IS_DEFINED(c.generated_artifact_promotion_status) "
+                "OR c.generated_artifact_promotion_status = 'approved')"
+            ),
+            parameters=[
+                {"name": "@document_kind", "value": ARTIFACT_DOCUMENT_KIND},
+                {"name": "@artifact_types", "value": list(BLOCK_ARTIFACT_TYPES.values())},
+                {"name": "@now", "value": time_text(utc_now())},
+            ],
+            enable_cross_partition_query=True,
+        ))
+    return [record for record in records if is_block_record(record) and not is_pending_request(record)]
+
+
+def refresh_due_block_records():
+    """Rebuild the summaries of charts and diagrams that changed and have been quiet since."""
+    summary = {"due": 0, "refreshed": 0, "failed": 0}
+    due = _due_records()
+    summary["due"] = len(due)
+    for record in due:
+        try:
+            refresh_block_record(record)
+            summary["refreshed"] += 1
+        except Exception as error:
+            summary["failed"] += 1
+            log_event(
+                "[SAVED_BLOCKS] An item's search summary could not be rebuilt. It is tried again later.",
+                extra={"document_id": record["id"], "error_type": type(error).__name__}, level=logging.WARNING,
+            )
+            patch_artifact_record(record_scope(record), record["id"], {
+                "artifact_refresh_after": time_text(utc_now() + timedelta(minutes=REFRESH_RETRY_MINUTES)),
+            })
+    return summary
+
+
+def duplicate_block(user_id, document_id, workspace, *, display_name=""):
+    """A separate item holding only the current version of one the person can view. Returns its record."""
+    source = read_block_record(document_id, workspace)
+    access = document_artifact_access(user_id, source, workspace) if source else None
+    head = read_head(document_id) if access and not is_pending_request(source) else None
+    revision = read_revision(document_id, head["current_revision_id"]) if head else None
+    if revision is None:
+        raise ArtifactOperationError("Document not found or access denied.", status_code=404, code="not_found")
+    scope = _duplicate_scope(user_id, access)
+    copy_id = str(uuid.uuid4())
+    title = f"{source['title'][:TITLE_MAX - 7]} (copy)"
+    first = {
+        **{key: value for key, value in revision.items() if key != "made_in"},
+        "id": str(uuid.uuid4()), "origin": ORIGIN_ORIGINAL, "author_id": user_id, "author_name": display_name,
+        "note": "", "timestamp": utc_now().isoformat(), "made_in": {"view": "documents"},
+    }
+    new_head, _created = create_content(
+        copy_id, artifact_type=source["artifact_type"], block_kind=head["block_kind"], revisions=[first],
+        current_revision_id=first["id"],
+    )
+    record = build_block_record(
+        copy_id, scope, artifact_type=source["artifact_type"], title=title, version=new_head["version"],
+        user_id=user_id, derived_from={"document_id": source["id"], "artifact_version": head["version"]},
+    )
+    save_new_artifact_record(record)
+    return record

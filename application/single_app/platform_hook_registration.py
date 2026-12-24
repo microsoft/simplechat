@@ -32,6 +32,11 @@ def embedding_settings_write_guard(*args, **kwargs):
     return owner(*args, **kwargs)
 
 
+def generated_file_ready(*args, **kwargs):
+    from functions_workspace_saves import generated_file_ready as owner
+    return owner(*args, **kwargs)
+
+
 def get_all_global_agents(*args, **kwargs):
     from functions_global_agents import get_all_global_agents as owner
     return owner(*args, **kwargs)
@@ -67,6 +72,11 @@ def mark_key_vault_secret_reminder_disabled(*args, **kwargs):
     return owner(*args, **kwargs)
 
 
+def prepare_uploaded_raster(*args, **kwargs):
+    from functions_raster_layers import prepare_uploaded_raster as owner
+    return owner(*args, **kwargs)
+
+
 def resolve_application_identity_for_use(*args, **kwargs):
     from functions_model_endpoint_app_identity import resolve_application_identity_for_use as owner
     return owner(*args, **kwargs)
@@ -97,6 +107,7 @@ register_platform_hooks(
     authorize_orchestration_output_artifact=authorize_orchestration_output_artifact,
     authorize_workflow_saved_output_artifact=authorize_workflow_saved_output_artifact,
     embedding_settings_write_guard=embedding_settings_write_guard,
+    generated_file_ready=generated_file_ready,
     get_all_global_agents=get_all_global_agents,
     get_current_user_id=get_current_user_id,
     get_user_profile_image=get_user_profile_image,
@@ -104,6 +115,7 @@ register_platform_hooks(
     load_orchestration_artifact_binding=load_orchestration_artifact_binding,
     load_workflow_artifact_binding=load_workflow_artifact_binding,
     mark_key_vault_secret_reminder_disabled=mark_key_vault_secret_reminder_disabled,
+    prepare_uploaded_raster=prepare_uploaded_raster,
     resolve_application_identity_for_use=resolve_application_identity_for_use,
     resolve_key_vault_secret_reminder_config=resolve_key_vault_secret_reminder_config,
     upsert_key_vault_secret_reminder=upsert_key_vault_secret_reminder,

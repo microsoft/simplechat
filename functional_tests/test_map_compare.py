@@ -2,8 +2,8 @@
 # test_map_compare.py
 """
 Functional test for comparing two imagery layers of a map.
-Version: 1.0.429
-Implemented in: 1.0.429
+Version: 1.0.471
+Implemented in: 1.0.471
 
 This test ensures that an agent can open a comparison of two layers that are on the shared map and changes nothing by
 doing so, that a layer that isn't on the map is refused, that the admin switch withholds the function, and that a map in
@@ -18,7 +18,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from test_map_layer_functions import APP_DIR, inline, reference, world  # noqa: E402,F401
+from test_map_layer_functions import APP_DIR, inline, parcels_store, reference, world  # noqa: E402,F401
 from test_support.shared_map_harness import STATE  # noqa: E402
 
 import planetary_computer_settings as rules  # noqa: E402
@@ -40,11 +40,12 @@ def test_a_comparison_names_two_layers_and_changes_nothing(world):  # noqa: F811
     assert (result["shared_map"]["action"], result["shared_map"]["version"]) == ("compare_layers", before["version"])
     assert result["shared_map"]["labels"] == ["Before", "After"] and '"Before" on the left' in result["summary"]
     assert "layer_changes" not in result
-    assert world.action.get_map_summary() == before
+    after = world.action.get_map_summary()
+    assert after == before
 
 
 @pytest.mark.parametrize("left,right,error_type,said", [
-    ("L-0001", "L-0009", "layer_not_on_map", "L-0009. The map's layers are: L-0001, L-0002"),
+    ("L-0001", "L-0009", "layer_not_on_map", "L-0009. The map's imagery layers are: L-0001, L-0002"),
     ("", "L-0002", "layer_not_on_map", "(empty)"),
     ("L-0001", "L-0001", "same_layer", "two different layers"),
 ])
@@ -57,17 +58,37 @@ def test_only_layers_on_the_map_can_be_compared(world, left, right, error_type, 
 def test_a_removed_layer_is_no_longer_on_the_map(world):  # noqa: F811
     two_layers(world)
     world.action.remove_map_layer("L-0001", "Cloudy")
-    assert world.action.compare_map_layers("L-0001", "L-0002")["error_type"] == "layer_not_on_map"
+    result = world.action.compare_map_layers("L-0001", "L-0002")
+    assert result["error_type"] == "layer_not_on_map"
+
+
+def test_a_data_layer_cannot_be_compared(world, inline):  # noqa: F811
+    two_layers(world)
+    STATE["settings"].update({"enable_map_data_layers": True, "enable_enhanced_citations": True})
+    STATE["map_files"]["doc-1"] = (parcels_store(), "parcels.geojson", "group")
+    added = world.action.add_document_features_to_map("doc-1", layer="parcels")
+    assert added["success"] is True, added
+    refused = world.action.compare_map_layers("L-0001", "L-0003")
+    assert refused["error_type"] == "layer_not_on_map" and "Not an imagery layer" in refused["error"], refused
+
+    files = json.dumps([{"document_id": "doc-1", "layer": "parcels"}])
+    one = inline.plugin.create_map_visualization(
+        "Fire", layers_json=json.dumps([reference(world)]), data_layers_json=files, compare_json='{"left": 1, "right": 2}',
+    )
+    assert one["success"] is False and one["error_type"] == "validation", one
 
 
 def test_the_switch_is_on_until_an_admin_turns_it_off(world):  # noqa: F811
     two_layers(world)
     offered = world.modules.functions_shared_map_action.shared_map_functions
-    assert "compare_map_layers" in offered()
+    names = offered()
+    assert "compare_map_layers" in names
     for change in ({"enable_map_compare": False}, {"enable_map_compare": True, "enable_map_raster_layers": False}):
         STATE["settings"].update({"enable_map_raster_layers": True, **change})
-        assert "compare_map_layers" not in offered()
-        assert world.action.compare_map_layers("L-0001", "L-0002")["error_type"] == "compare_off"
+        names = offered()
+        assert "compare_map_layers" not in names
+        result = world.action.compare_map_layers("L-0001", "L-0002")
+        assert result["error_type"] == "compare_off"
     assert rules.is_map_compare_enabled({"enable_map_raster_layers": True})
     assert not rules.is_map_compare_enabled({}) and not rules.is_map_compare_enabled(None)
     assert "'enable_map_compare': True" in (APP_DIR / "functions_settings.py").read_text(encoding="utf-8")
@@ -78,7 +99,8 @@ def test_a_map_in_an_answer_opens_comparing_two_of_its_layers(world, inline):  #
     result = inline.plugin.create_map_visualization("Fire", layers_json=layers, compare_json='{"left": 2, "right": 1}')
     assert result["success"] is True, result
     assert result["map_payload"]["compare"] == {"left": "L-0002", "right": "L-0001"}
-    assert "compare" not in inline.plugin.create_map_visualization("Fire", layers_json=layers)["map_payload"]
+    plain = inline.plugin.create_map_visualization("Fire", layers_json=layers)
+    assert "compare" not in plain["map_payload"]
     assert "compare_map_layers" in inline.plugin.READ_ONLY_FUNCTIONS
 
     message = {"role": "assistant", "content": "", "agent_citations": [{"function_result": json.dumps(result)}]}

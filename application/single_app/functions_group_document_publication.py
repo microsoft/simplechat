@@ -28,7 +28,9 @@ from functions_group_document_policy import (
 from functions_group_document_projection_fence import group_collaboration_projection_context
 from functions_group_document_publication_view import _approval_available
 from functions_notifications import delete_notifications_by_metadata
+from functions_saved_blocks import decide_block_request, is_block_record
 from functions_settings import get_settings
+from functions_workspace_artifacts import ArtifactOperationError
 from utils_cache import invalidate_group_search_cache
 
 
@@ -37,6 +39,21 @@ PUBLICATION_ACTIONS = {
     "reject_artifact": "rejected",
     "cancel_artifact": "cancelled",
 }
+
+
+def _decide_saved_block(user_id, group_id, role, document, action):
+    """A waiting chart or diagram has no file or receipt: its record is the request."""
+    from functions_group_document_collaboration import GroupDocumentCollaborationError, _operation_receipt
+
+    if action != "cancel_artifact" and role not in GROUP_DOCUMENT_MANAGER_ROLES:
+        raise GroupDocumentCollaborationError("manager_required", "A destination document manager must make this decision.", 403)
+    choice = PUBLICATION_ACTIONS[action]
+    try:
+        decide_block_request(user_id, document, choice)
+    except ArtifactOperationError as error:
+        raise GroupDocumentCollaborationError(error.code, error.public_message, error.status_code) from error
+    invalidate_group_search_cache(group_id)
+    return _operation_receipt(group_id, document, action, None, "applied", choice, []), 200
 
 
 def decide_group_document_publication(user_id, group_id, document_id, action, payload):
@@ -65,6 +82,8 @@ def decide_group_document_publication(user_id, group_id, document_id, action, pa
     if document.get("group_id") != group_id:
         raise GroupDocumentCollaborationError("publication_forbidden", "Only the destination group can decide this request.", 403)
     _check_etag(document, payload["expected_etag"])
+    if is_block_record(document):
+        return _decide_saved_block(user_id, group_id, role, document, action)
     try:
         artifact, receipt, bound = publication.read_artifact_publication_request(document)
     except (LookupError, PermissionError, ValueError, KeyError) as error:

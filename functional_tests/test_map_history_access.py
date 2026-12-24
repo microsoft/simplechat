@@ -2,8 +2,8 @@
 # test_map_history_access.py
 """
 Functional test for who can restore a shared map and undo a change to it.
-Version: 1.0.384
-Implemented in: 1.0.384
+Version: 1.0.434
+Implemented in: 1.0.434
 
 This test ensures that a group's Owner and Admins, and the owner of a personal map, can restore a version and undo a
 change through the browser routes, that a Document Manager can change a group map but not roll it back, that members,

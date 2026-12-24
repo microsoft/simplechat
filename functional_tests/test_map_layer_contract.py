@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # test_map_layer_contract.py
 """
-Functional test for the raster layer contract.
+Functional test for the map layer contract.
 Version: 1.0.368
 Implemented in: 1.0.368
 
@@ -90,19 +90,31 @@ def test_defaults_and_stored_forms():
 
 
 def test_only_how_a_layer_is_shown_can_change():
-    assert contract.normalize_layer_changes({"opacity": 0.5, "visible": False}) == {"opacity": 0.5, "visible": False}
-    layer = CASES["accepted"][0]["layer"]
-    for name in contract.LAYER_FIELDS:
-        if name not in contract.CHANGEABLE_FIELDS:
+    layers = {case["layer"]["kind"]: case["layer"] for case in reversed(CASES["accepted"])}
+    assert set(layers) == set(contract.LAYER_KINDS)
+    for kind, layer in layers.items():
+        assert contract.normalize_layer_changes({"opacity": 0.5, "visible": False}, kind) == {"opacity": 0.5, "visible": False}
+        for name in contract.LAYER_FIELDS:
+            if name not in contract.CHANGEABLE_FIELDS[kind]:
+                with pytest.raises(contract.LayerContractError):
+                    contract.normalize_layer_changes({name: layer.get(name)}, kind)
+        for changes in ({}, None, {"opacity": 2}, {"title": ""}, {"order": None}):
             with pytest.raises(contract.LayerContractError):
-                contract.normalize_layer_changes({name: layer.get(name)})
-    for changes in ({}, None, {"opacity": 2}, {"title": ""}, {"order": None}):
-        with pytest.raises(contract.LayerContractError):
-            contract.normalize_layer_changes(changes)
+                contract.normalize_layer_changes(changes, kind)
+
+
+def test_a_data_layer_can_be_colored_and_labeled_again():
+    colored = next(case["layer"] for case in CASES["accepted"] if case["name"] == "data layer colored by number")
+    changes = {"style": colored["style"], "label_property": None}
+    assert contract.normalize_layer_changes(changes, "vector") == changes
+    # What the style leaves out has a stated default, so a stored style always names everything it draws.
+    assert contract.normalize_vector_style({"color": "#ABCDEF"}) == {
+        "color": "#abcdef", "fill_opacity": 0.25, "line_width": 2, "color_by": None,
+    }
 
 
 def test_no_source_value_can_hold_an_address():
-    for name in ("SOURCE_ID_PATTERN", "RENDER_PATTERN", "LAYER_ID_PATTERN"):
+    for name in ("SOURCE_ID_PATTERN", "RENDER_PATTERN", "LAYER_ID_PATTERN", "LAYER_KEY_PATTERN"):
         pattern = getattr(contract, name)
         for value in ("https://a.example", "//a.example", "a/b", "a:b", "a?b", "a#b", "a%2Fb", "..", "", "a\n", "a@b"):
             assert pattern.fullmatch(value) is None, (name, value)

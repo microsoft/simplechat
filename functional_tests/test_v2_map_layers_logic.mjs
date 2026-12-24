@@ -1,6 +1,6 @@
 // test_v2_map_layers_logic.mjs
-// Version: 1.0.407
-// Implemented in: 1.0.407
+// Version: 1.0.464
+// Implemented in: 1.0.464
 // Executes the real V2 layer helpers: the browser's reader accepts and refuses exactly what the server's does
 // (the shared case file), a map can't name an address for its tiles, dates and legends read as they should, a
 // reader's choices are kept per person and map and follow the map where they match it, and the imagery drawing
@@ -16,17 +16,18 @@ const inline = await import('../application/v2_ui/src/lib/inlineMaps.ts');
 
 const CASES = JSON.parse(readFileSync(new URL('./test_support/map_layer_contract_cases.json', import.meta.url), 'utf-8'));
 const TOKEN = 'gAAAAABsynthetic-token_for-tests==';
+const accepted = (name) => CASES.accepted.find((entry) => entry.name === name).layer;
 const [SCENE, MOSAIC] = CASES.accepted.map((entry) => entry.layer);
 const RAMP = CASES.accepted.find((entry) => entry.name === 'a ramp legend').layer.legend;
 const stored = (overrides = {}) => ({ ...SCENE, id: 'L-0001', status: 'active', created_version: 2, tile_token: TOKEN, ...overrides });
 
 const tests = {
     'the reader agrees with the server on every contract case'() {
-        for (const { name, layer } of CASES.accepted) assert.ok(layers.readRasterLayer(layer), `should accept ${name}`);
-        for (const { name, layer } of CASES.refused) assert.equal(layers.readRasterLayer(layer), null, `should refuse ${name}`);
+        for (const { name, layer } of CASES.accepted) assert.ok(layers.readLayer(layer), `should accept ${name}`);
+        for (const { name, layer } of CASES.refused) assert.equal(layers.readLayer(layer), null, `should refuse ${name}`);
     },
     'a date that does not exist is refused'() {
-        assert.equal(layers.readRasterLayer({ ...SCENE, acquired_at: '2026-02-30T00:00:00Z' }), null);
+        assert.equal(layers.readLayer({ ...SCENE, acquired_at: '2026-02-30T00:00:00Z' }), null);
     },
     'layers come from the bottom one up, each once, with only a plausible token'() {
         const read = layers.readMapLayers([
@@ -43,11 +44,12 @@ const tests = {
         const [layer] = layers.readMapLayers([stored({ url_template: 'https://example.com/{z}' })]);
         const template = layers.mapLayerTileTemplate(layer.tileToken);
         assert.ok(template.startsWith('/api/map-layers/tile?token='));
-        assert.ok(!JSON.stringify(layer).includes('example.com'));
+        // An address in the map leaves no trace on the layer that is drawn.
+        assert.deepEqual(layer, layers.readMapLayers([stored({})])[0]);
         assert.equal(layers.mapLayerTileToken(`https://api.test${template}`), TOKEN);
     },
     'dates are one day, a range, or none'() {
-        const read = (layer) => layers.layerDate(layers.readRasterLayer(layer));
+        const read = (layer) => layers.layerDate(layers.readLayer(layer));
         assert.equal(read(SCENE).label, '24 Aug 2026');
         assert.equal(read(MOSAIC).label, '20 Aug 2026 to 24 Aug 2026');
         assert.ok(read(MOSAIC).at > Date.parse(MOSAIC.acquired_from) && read(MOSAIC).at < Date.parse(MOSAIC.acquired_to));
@@ -55,7 +57,7 @@ const tests = {
         assert.equal(read(undated), null);
     },
     'layers with the same legend share it'() {
-        const read = (legend, title) => layers.readRasterLayer({ ...SCENE, title, legend });
+        const read = (legend, title) => layers.readLayer({ ...SCENE, title, legend });
         const [first, second] = [read(RAMP, 'May'), read(structuredClone(RAMP), 'June')];
         assert.ok(layers.sameLegend(first.legend, second.legend));
         assert.ok(!layers.sameLegend(null, null));
@@ -130,7 +132,7 @@ const tests = {
         class Tile { on() {} setVisible() {} setOpacity() {} setZIndex() {} }
         const ol = { source: { XYZ }, layer: { Tile }, proj: { fromLonLat: (point) => point } };
         const events = { expired: 0, problems: {} };
-        const imagery = createMapImagery(ol, { addLayer() {}, removeLayer() {} }, {
+        const imagery = createMapImagery(ol, { addLayer() {}, removeLayer() {}, on() {} }, {
             onExpired: () => { events.expired += 1; return true; },
             onProblem: (id, message) => { events.problems[id] = message; },
         });
@@ -169,6 +171,116 @@ const tests = {
         }
         assert.equal(sources.length, 1);
         imagery.dispose();
+    },
+    'a data layer is colored as its legend says'() {
+        const read = (name) => layers.readLayer(accepted(name)).style;
+        const byCategory = read('data layer colored by category');
+        const colors = (style, values) => values.map((value) => layers.featureColor(style, value === undefined ? {} : { [style.colorBy.property]: value }));
+        // Text, numbers and yes or no are different values, as they are in the file.
+        assert.deepEqual(colors(byCategory, ['High', 2, true, 1, '2', 'high', null, undefined]), [
+            '#a32d2d', '#ba7517', '#3b6d11', '#185fa5', '#888780', '#888780', '#888780', '#888780',
+        ]);
+        assert.deepEqual(layers.dataLegend(byCategory).classes.map((item) => item.name), ['High', '2', 'true', '1', 'Other or none']);
+        const byNumber = read('data layer colored by number');
+        assert.deepEqual(colors(byNumber, [0, 25, 50, 100, -5, 500, '50', undefined]), [
+            '#ffffcc', '#fec684', '#fd8d3c', '#800026', '#ffffcc', '#800026', '#888780', '#888780',
+        ]);
+        const legend = layers.dataLegend(byNumber);
+        assert.deepEqual([legend.type, legend.min, legend.max, legend.unit, legend.otherColor], ['ramp', 0, 100, 'points', '#888780']);
+        const plain = read('data layer in one color');
+        assert.equal(layers.dataLegend(plain), null);
+        assert.equal(layers.featureColor(plain, {}), '#185fa5');
+        const [entry] = layers.layerLegends([layers.readLayer(accepted('data layer colored by number'))]);
+        assert.deepEqual(entry.titles, ['Survey parcels: Risk score']);
+    },
+    'data and imagery share one order, and features come from one address'() {
+        const read = layers.readMapLayers([
+            { ...accepted('data layer in one color'), id: 'L-0002', order: 1, tile_token: TOKEN, added_by: 'Avery' }, stored({ order: 2 }),
+        ]);
+        assert.deepEqual(read.map((layer) => [layer.id, layer.kind]), [['L-0002', 'vector'], ['L-0001', 'raster']]);
+        assert.equal(layers.layerFacts(read[0]), `${(1840).toLocaleString()} features`);
+        assert.equal(layers.mapLayerFeaturesPath(TOKEN, [1, 2, 3, 4.12345678]),
+            `/api/map-layers/features?token=${encodeURIComponent(TOKEN)}&bbox=1.000000,2.000000,3.000000,4.123457`);
+        const [shown] = prefs.shownLayers([read[0]], prefs.chooseLayer(prefs.NO_CHOICES, read[0], { opacity: 0.4 }));
+        assert.equal(shown.shownOpacity, 0.4);
+    },
+    async 'a popup names a feature and lists what the file says as text'() {
+        const { dataFeatureDetails, boxOnEarth } = await import('../application/v2_ui/src/components/chat/mapDataLayers.ts');
+        const layer = { title: 'Parcels', labelProperty: 'name' };
+        const details = dataFeatureDetails(layer, { name: 'Lot <b>7</b>', acres: 2.5, empty: null, open: false, tags: ['a'] });
+        assert.deepEqual([details.label, details.description, details.featureId], ['Lot <b>7</b>', 'Parcels', undefined]);
+        assert.deepEqual(details.fields, [{ label: 'acres', value: '2.5' }, { label: 'open', value: 'false' }, { label: 'tags', value: '["a"]' }]);
+        const many = Object.fromEntries(Array.from({ length: 20 }, (_, index) => [`p${index}`, index]));
+        const listed = dataFeatureDetails({ ...layer, labelProperty: '' }, many, 3);
+        assert.equal(listed.label, 'Parcels');
+        assert.deepEqual([listed.fields.length, listed.fields.at(-1).value], [13, '11 more properties']);
+
+        assert.deepEqual(boxOnEarth([10, 10, 14, 12]), [9, 9.5, 15, 12.5]);
+        assert.deepEqual(boxOnEarth([370, 10, 374, 12]), [9, 9.5, 15, 12.5], 'the map goes round more than once');
+        assert.deepEqual(boxOnEarth([179, -89.9, 183, 89.9]), [-180, -90, 180, 90]);
+    },
+    async 'features are asked for again only when the reader leaves what was loaded'() {
+        globalThis.window ??= globalThis;
+        const { createMapDataLayers, ZOOM_IN_MESSAGE } = await import('../application/v2_ui/src/components/chat/mapDataLayers.ts');
+        let view = [10, 10, 14, 12];
+        let moved = () => {};
+        const added = [];
+        class Any { constructor(options) { Object.assign(this, options); } setStyle(style) { this.style = style; } setVisible(on) { this.on = on; } setOpacity() {} setZIndex(z) { this.z = z; } }
+        class Source { constructor() { this.held = []; } clear() { this.held = []; } addFeatures(items) { this.held.push(...items); } }
+        const ol = {
+            source: { Vector: Source }, layer: { Vector: Any }, Feature: Any, style: { Style: Any, Stroke: Any, Fill: Any, Circle: Any },
+            format: { GeoJSON: class { readGeometry(geometry) { return geometry; } } }, proj: { transformExtent: (extent) => extent },
+        };
+        const olMap = {
+            addLayer: (layer) => added.push(layer), removeLayer: (layer) => added.splice(added.indexOf(layer), 1),
+            on: (_type, listener) => { moved = listener; }, getSize: () => [400, 200], getView: () => ({ calculateExtent: () => view }),
+        };
+        const events = { expired: 0, problem: '' };
+        const data = createMapDataLayers(ol, olMap, { onExpired: () => { events.expired += 1; return true; }, onProblem: (_id, message) => { events.problem = message; } });
+        const asked = [];
+        let answer = { complete: false, features: [{ geometry: { type: 'Point', coordinates: [11, 11] }, properties: { details: 'mine', name: 'A' } }] };
+        let status = 200;
+        globalThis.fetch = async (url) => { asked.push(url); return { ok: status === 200, status, json: async () => answer }; };
+        const settle = (milliseconds = 5) => new Promise((done) => setTimeout(done, milliseconds));
+        const show = async (fields = {}, choices = prefs.NO_CHOICES) => {
+            const read = layers.readMapLayers([{ ...accepted('data layer in one color'), id: 'L-0001', tile_token: TOKEN, ...fields }]);
+            data.set(prefs.shownLayers(read, choices).map((layer) => ({ layer, zIndex: 3 })));
+            await settle();
+        };
+        const move = async (to) => { view = to; moved(); await settle(300); };
+
+        await show({ visible: false });
+        assert.equal(asked.length, 0, 'a layer that is off loads nothing');
+        await show();
+        assert.equal(asked.length, 1);
+        assert.deepEqual([added[0].on, added[0].z, added[0].source.held.length], [true, 3, 1]);
+        assert.equal(added[0].source.held[0].details.label, 'Survey parcels');
+        await move([10.5, 10.2, 14.5, 12.2]);
+        assert.equal(asked.length, 1, 'a small move stays inside what was loaded');
+        answer = { complete: false, features: [], reason: 'too_many' };
+        await move([0, 0, 40, 20]);
+        assert.deepEqual([asked.length, events.problem, added[0].source.held.length], [2, ZOOM_IN_MESSAGE, 0]);
+        answer = { complete: true, features: [] };
+        await move([10, 10, 12, 11]);
+        await move([100, 10, 120, 20]);
+        assert.deepEqual([asked.length, events.problem], [3, ''], 'a whole layer is never asked for again');
+
+        const recolored = { ...accepted('data layer in one color').style, color: '#000000' };
+        [status, answer] = [401, { error: 'x', error_code: 'token_expired' }];
+        await show({ style: recolored });
+        assert.deepEqual([asked.length, events.expired, added.length], [4, 1, 1], 'a new color loads again');
+        await show({ style: recolored });
+        assert.equal(asked.length, 4, 'the old token is not tried again');
+        await show({ style: recolored, tile_token: `${TOKEN}new` });
+        assert.deepEqual([asked.length, events.expired], [5, 1], 'a new token that never worked does not ask for another');
+        assert.match(events.problem, /Reload the page/);
+        [status, answer] = [404, { error: 'The file is gone.', error_code: 'layer_unavailable' }];
+        data.retry('L-0001');
+        await settle();
+        assert.equal(events.problem, 'The file is gone.');
+        await move([0, 0, 2, 2]);
+        assert.equal(asked.length, 6, 'moving the map does not repeat a failure');
+        data.dispose();
     },
 };
 

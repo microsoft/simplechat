@@ -466,8 +466,9 @@ Wired to the live APIs:
 - The conversation's workspace scope lock, shown as a badge beside the title and in the
   conversation details, and locked or unlocked from either; the document picker carries a
   notice that unlocks a locked conversation (`PATCH /api/conversations/<id>/scope_lock`)
-- **Add to workspace** and, for Markdown files, **Create PowerPoint** on a finished generated
-  file's card, beside Download and View (`POST /api/chat_artifacts/promote`)
+- **Save to workspace** and, for Markdown files, **Create PowerPoint** on a finished generated
+  file's card, beside Download and View (see
+  [Save Generated Files to a Workspace](SAVE_GENERATED_FILES_TO_WORKSPACE.md))
 - A guided Chat tour and Workspace tour, started from the page header and switched off in
   Preferences, all at once or one at a time
 

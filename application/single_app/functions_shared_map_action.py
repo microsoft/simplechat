@@ -13,7 +13,7 @@ data, so it stays small in the message's citations.
 
 import json
 import logging
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from flask import g, has_request_context
 from semantic_kernel.functions import kernel_function
@@ -22,6 +22,7 @@ from agent_execution_context import current_agent_execution
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info
 from functions_document_usage import USE_KIND_SHOWN
+from functions_map_data_layers import build_document_layer, resolve_layer_changes
 from functions_map_layer_builder import LAYERS_OFF_MESSAGE, layer_from_reference
 from functions_map_artifacts import (
     MapAccess,
@@ -43,6 +44,8 @@ from functions_shared_maps import (
     require_shared_map_server_config,
     resolve_map_actor,
 )
+from geospatial_settings import DATA_LAYERS_OFF_MESSAGE, is_map_data_layers_enabled, offers_map_data_layers
+from map_layer_contract import LAYER_KIND_NAMES, LAYER_KINDS, RASTER_KIND, VECTOR_KIND
 from planetary_computer_settings import is_map_compare_enabled, is_map_raster_layers_enabled
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
 
@@ -59,12 +62,12 @@ SHARED_MAP_FUNCTION_NAMES = (
     "add_map_layer",
     "update_map_layer",
     "remove_map_layer",
+    "add_document_features_to_map",
     "compare_map_layers",
 )
-# Offered only while an admin has imagery layers on.
-LAYER_FUNCTION_NAMES = frozenset({"add_map_layer", "update_map_layer", "remove_map_layer"})
 LAYER_SUMMARY_FIELDS = (
-    "id", "title", "acquired_at", "acquired_from", "acquired_to", "opacity", "visible", "order",
+    "id", "kind", "title", "acquired_at", "acquired_from", "acquired_to", "opacity", "visible", "order",
+    "feature_count", "label_property",
 )
 # The map server takes up to 40 features per call by default; larger sets are sent in parts.
 FEATURES_PER_CALL = 40
@@ -140,10 +143,21 @@ def invocation_context() -> Tuple[str, str, str]:
 def shared_map_functions() -> Tuple[str, ...]:
     """The shared map functions an agent is offered now."""
     settings = get_settings()
-    withheld = set() if is_map_raster_layers_enabled(settings) else set(LAYER_FUNCTION_NAMES)
-    if not is_map_compare_enabled(settings):
-        withheld.add("compare_map_layers")
-    return tuple(name for name in SHARED_MAP_FUNCTION_NAMES if name not in withheld)
+    imagery, data = is_map_raster_layers_enabled(settings), offers_map_data_layers(settings)
+    # Each is offered only while an admin has a kind of layer on that it works with.
+    offered = {
+        "add_map_layer": imagery, "add_document_features_to_map": data,
+        "compare_map_layers": is_map_compare_enabled(settings),
+        "update_map_layer": imagery or data, "remove_map_layer": imagery or data,
+    }
+    return tuple(name for name in SHARED_MAP_FUNCTION_NAMES if offered.get(name, True))
+
+
+def _layer_summary(layer: Dict[str, Any]) -> Dict[str, Any]:
+    """A layer as an agent reads it: which it is and how it is shown, without its source or colors."""
+    summary = {name: layer[name] for name in LAYER_SUMMARY_FIELDS if layer.get(name) is not None}
+    color_by = (layer.get("style") or {}).get("color_by")
+    return {**summary, "colored_by": color_by["property"]} if color_by else summary
 
 
 def _phase_view(phase: Any) -> Dict[str, Any]:
@@ -545,7 +559,7 @@ class SharedMapActionFunctions:
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
     @kernel_function(
         description=(
-            "Read the shared map's phases, counts, imagery layers and most recent changes, so you know what is already on it before "
+            "Read the shared map's phases, counts, layers and most recent changes, so you know what is already on it before "
             "adding more."
         )
     )
@@ -570,8 +584,7 @@ class SharedMapActionFunctions:
                 "phases": details.get("phases") or [],
                 "counts": details.get("counts") or {},
                 "layers": [
-                    {name: layer[name] for name in LAYER_SUMMARY_FIELDS if layer.get(name) is not None}
-                    for layer in layers or []
+                    _layer_summary(layer) for layer in layers or []
                 ],
                 "recent_changes": [
                     {key: change.get(key) for key in ("version", "action", "phase_id", "added", "updated", "retracted", "labels", "at")}
@@ -642,12 +655,12 @@ class SharedMapActionFunctions:
             layers = details.get("layers")
             if layers is None:
                 layers = (client.list_layers(access.actor, target) or {}).get("items")
-            titles = {layer.get("id"): str(layer.get("title") or "") for layer in layers or []}
+            titles = {layer.get("id"): str(layer.get("title") or "") for layer in layers or [] if layer.get("kind") == RASTER_KIND}
             missing = [layer_id or "(empty)" for layer_id in (left, right) if layer_id not in titles]
             if missing:
                 raise SharedMapError(
                     404, "layer_not_on_map",
-                    f"Not a layer on this map: {', '.join(missing)}. The map's layers are: {', '.join(titles) or 'none'}.",
+                    f"Not an imagery layer on this map: {', '.join(missing)}. The map's imagery layers are: {', '.join(titles) or 'none'}.",
                 )
             current = next(
                 (item for item in details.get("phases") or [] if item.get("id") == details.get("current_phase_id")), {},
@@ -663,12 +676,18 @@ class SharedMapActionFunctions:
 
         return self._run("compare_map_layers", run)
 
-    def _change_layer(self, operation: str, map_id: str, change: Callable[..., Tuple[Dict[str, Any], str, str]]) -> Dict[str, Any]:
-        """Run one change to a map's imagery. ``change`` returns the server's reply, what was done and the verb for it."""
+    def _change_layer(
+        self, operation: str, map_id: str, change: Callable[..., Tuple[Dict[str, Any], str, str]], *, kinds: Sequence[str] = LAYER_KINDS,
+    ) -> Dict[str, Any]:
+        """Run one change to a map's layers. ``change`` returns the server's reply, what was done and the verb for it.
+
+        ``kinds`` are the kinds of layer it can be about; one of them must be turned on.
+        """
         def run() -> Dict[str, Any]:
             settings = get_settings()
-            if not is_map_raster_layers_enabled(settings):
-                raise SharedMapError(403, "layers_off", LAYERS_OFF_MESSAGE)
+            turned_on = {RASTER_KIND: is_map_raster_layers_enabled(settings), VECTOR_KIND: is_map_data_layers_enabled(settings)}
+            if not any(turned_on[kind] for kind in kinds):
+                raise SharedMapError(403, "layers_off", DATA_LAYERS_OFF_MESSAGE if kinds == (VECTOR_KIND,) else LAYERS_OFF_MESSAGE)
             client = self._shared_map_client()
             client.require_layer_support()
             actor = self._shared_map_actor()
@@ -676,16 +695,16 @@ class SharedMapActionFunctions:
             result, kind, verb = change(client, actor, target, settings)
             title = (client.get_map(actor, target) or {}).get("title") or ""
             layer = result.get("layer") or {}
+            named = f"{LAYER_KIND_NAMES.get(layer.get('kind'), 'layer')} \"{layer.get('title')}\" on \"{title}\""
             unchanged = bool(result.get("unchanged"))
             return self._change_result(
                 actor, target, title, operation,
                 version=int(result.get("version") or 0), change_id=result.get("change_id"),
                 phase=result.get("phase") or {}, layers={} if unchanged else {kind: 1}, labels=[layer.get("title") or ""],
                 summary=(
-                    f"No change to the imagery layer \"{layer.get('title')}\" on \"{title}\"." if unchanged
-                    else f"{verb} the imagery layer \"{layer.get('title')}\" on \"{title}\"."
+                    f"No change to the {named}." if unchanged else f"{verb} the {named}."
                 ),
-                extra={"layer": {name: layer[name] for name in LAYER_SUMMARY_FIELDS if layer.get(name) is not None}},
+                extra={"layer": _layer_summary(layer)},
             )
 
         return self._run(operation, run)
@@ -694,7 +713,10 @@ class SharedMapActionFunctions:
     @kernel_function(
         description=(
             "Add imagery, such as a satellite scene or a vegetation index, to the shared map under its features. "
-            "layer_json is the layer that an imagery action's prepare_map_layer returned, unchanged. A map holds up to "
+            "layer_json is the layer that an imagery action's prepare_map_layer returned, unchanged. For an uploaded "
+            "GeoTIFF it is {\"document_id\": \"...\"} instead, with optional bands (one band number, or three for red, "
+            "green and blue), render (natural for three bands or class colors; grey, viridis, magma or terrain for one "
+            "band) and title. People who can't open that file don't see its layer. A map holds up to "
             "8 layers; adding one that is already there changes nothing. Each new layer goes on top."
         )
     )
@@ -710,19 +732,58 @@ class SharedMapActionFunctions:
                 raise SharedMapError(502, exc.error_type, exc.message) from exc
             return client.add_layer(actor, target, layer), "added", "Added"
 
-        return self._change_layer("add_layer", map_id, change)
+        return self._change_layer("add_layer", map_id, change, kinds=(RASTER_KIND,))
 
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
     @kernel_function(
         description=(
-            "Change how an imagery layer already on the shared map is shown. changes_json is a JSON object with any of "
-            "title, opacity (0 to 1), visible (true or false) and order (higher is on top). To show other imagery, add "
+            "Draw every feature of an uploaded map file (GeoJSON, KML, KMZ, GPX, a shapefile or a GeoPackage in a "
+            "workspace) on the shared map as a data layer, straight from the file. Use this instead of copying the "
+            "file's features into add_to_map. layer names one of the file's layers and is needed only when it has "
+            "several. style_json is a JSON object with any of color (#rrggbb), fill_opacity (0 to 1), line_width (1 to 8) "
+            "and color_by. color_by is a property's name, or an object with property, type (categories or range), "
+            "categories (a list of values, or of {value, color}, up to 12), ramp (yellow_red, blue, viridis or "
+            "purple_green), min, max, unit and other_color; what is left out comes from the values in the file, and the "
+            "map shows a legend. label_property is the property that names each feature. A map holds up to 8 data layers. "
+            "To color one that is already there differently, use update_map_layer."
+        )
+    )
+    def add_document_features_to_map(
+        self, document_id: str, layer: str = "", title: str = "", style_json: str = "", label_property: str = "", map_id: str = "",
+    ) -> dict:
+        def change(client: MapServerClient, actor: MapActor, target: str, settings: Dict[str, Any]):
+            client.require_data_layer_support()
+            try:
+                record = build_document_layer(
+                    actor.user_id, document_id, settings, layer=layer, title=title, style=style_json,
+                    label_property=label_property, conversation_id=actor.conversation_id,
+                )
+            except ValueError as exc:
+                raise SharedMapError(400, getattr(exc, "error_type", "invalid_layer"), str(exc)) from exc
+            return client.add_layer(actor, target, record), "added", "Added"
+
+        return self._change_layer("add_layer", map_id, change, kinds=(VECTOR_KIND,))
+
+    @plugin_function_logger("AzureMapsOpenLayersPlugin")
+    @kernel_function(
+        description=(
+            "Change how a layer already on the shared map is shown. changes_json is a JSON object with any of "
+            "title, opacity (0 to 1), visible (true or false) and order (higher is on top). A data layer also takes "
+            "style and label_property, as add_document_features_to_map does. To show other imagery or another file, add "
             "a new layer. get_map_summary lists the layer ids."
         )
     )
     def update_map_layer(self, layer_id: str, changes_json: str, map_id: str = "") -> dict:
         def change(client: MapServerClient, actor: MapActor, target: str, _settings: Dict[str, Any]):
             changes = _parse_json(changes_json, "changes_json", dict, {})
+            if {"style", "label_property"} & set(changes):
+                held = (client.list_layers(actor, target) or {}).get("items") or []
+                layer = next((item for item in held if item.get("id") == str(layer_id or "").strip()), None)
+                if layer and layer.get("kind") == VECTOR_KIND:
+                    try:
+                        changes = resolve_layer_changes(layer, changes, actor.user_id, conversation_id=actor.conversation_id)
+                    except ValueError as exc:
+                        raise SharedMapError(400, getattr(exc, "error_type", "invalid_layer"), str(exc)) from exc
             return client.update_layer(actor, target, str(layer_id or "").strip(), changes), "updated", "Updated"
 
         return self._change_layer("update_layer", map_id, change)
@@ -730,7 +791,7 @@ class SharedMapActionFunctions:
     @plugin_function_logger("AzureMapsOpenLayersPlugin")
     @kernel_function(
         description=(
-            "Take an imagery layer off the shared map, with the reason. Earlier versions of the map still show it."
+            "Take a layer off the shared map, with the reason. Earlier versions of the map still show it."
         )
     )
     def remove_map_layer(self, layer_id: str, reason: str, map_id: str = "") -> dict:

@@ -36,7 +36,10 @@ import {
     isDocumentOriginKind, originFallbackLabel, originSummaryText, uploadOriginText, usageEntryDetail,
 } from '../../lib/documentProvenance';
 import type { DocumentOperation } from '../../lib/documentOperations';
-import { canDuplicateMap, canViewMap, isArtifactDocument, isLockedTag, isMapDocument } from '../../lib/mapArtifacts';
+import { buildWorkspaceImagePreviewUrl } from '../../lib/imageReferences';
+import { artifactKind, canDuplicateArtifact, canViewArtifact, isArtifactDocument, isLockedTag } from '../../lib/mapArtifacts';
+import { rasterMapState } from '../../lib/rasterMaps';
+import { useBootstrapStore } from '../../stores/bootstrapStore';
 import { ScreeningStatusBadge } from '../screening/ScreeningStatusBadge';
 import {
     commonTags,
@@ -55,6 +58,7 @@ import {
 } from '../../lib/documentExplorer';
 import { GlassButton } from '../ui/primitives';
 import { errorMessage } from '../workspace/useSectionResource';
+import { CoordinateSystemSection } from './CoordinateSystemSection';
 import {
     ClassificationBadge,
     DocumentIcon,
@@ -82,16 +86,74 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
     );
 }
 
+const SAVED_BLOCK_KIND = 'A change made in any conversation that uses it shows here and in the others.';
+const ARTIFACT_WORDS = {
+    map: { name: 'Map', kind: 'Live map. It changes as the assistant adds to it.' },
+    chart: { name: 'Chart', kind: `Live chart. ${SAVED_BLOCK_KIND}` },
+    diagram: { name: 'Diagram', kind: `Live diagram. ${SAVED_BLOCK_KIND}` },
+} as const;
+
+/** A GeoTIFF's size, resolution, bands and extent, as its header states them. */
+function RasterFields({ document }: { document: WorkspaceDocument }) {
+    const pixel = document.raster_pixel_size;
+    const named = (document.raster_bands ?? []).filter((band) => band.description);
+    return (
+        <>
+            <Field label="Pixels">{document.raster_width} × {document.raster_height}</Field>
+            {pixel?.length === 2 ? (
+                <Field label="Pixel size">
+                    {Number(pixel[0].toPrecision(6))} × {Number(pixel[1].toPrecision(6))}
+                    {document.raster_pixel_unit ? ` ${document.raster_pixel_unit}` : ''}
+                </Field>
+            ) : null}
+            <Field label="Bands">
+                {document.raster_band_count} ({document.raster_dtype})
+                {named.length > 0 ? `: ${named.map((band) => band.description).join(', ')}` : ''}
+            </Field>
+            {document.raster_render_low?.length === 1 && document.raster_render_high?.length === 1 ? (
+                <Field label="Most values">
+                    {Number(document.raster_render_low[0].toPrecision(6))} to {Number(document.raster_render_high[0].toPrecision(6))}
+                </Field>
+            ) : null}
+            {document.raster_acquired_at ? <Field label="Acquired">{document.raster_acquired_at.replace('T', ' ')}</Field> : null}
+            <Field label="Extent">
+                {document.geo_bbox?.length === 4
+                    ? `West ${document.geo_bbox[0]}, south ${document.geo_bbox[1]}, east ${document.geo_bbox[2]}, north ${document.geo_bbox[3]}`
+                    : 'Position not known'}
+            </Field>
+        </>
+    );
+}
+
+/** Where an uploaded raster stands for maps, or null while maps don't draw imagery. */
+function useRasterMapState(document: WorkspaceDocument | null) {
+    const drawn = useBootstrapStore((state) => Boolean(state.data?.features?.enable_map_raster_layers));
+    return drawn && document ? rasterMapState(document) : null;
+}
+
 /** What a map file held and which coordinate system it came in. */
-function MapDataSection({ document }: { document: WorkspaceDocument }) {
+function MapDataSection({ document, scope }: { document: WorkspaceDocument; scope: DocumentReadAdapter['scope'] }) {
+    const onMaps = useRasterMapState(document);
     const layers = document.geo_layers ?? [];
     const unlisted = (document.geo_layer_count ?? layers.length) - layers.length;
     const accuracy = document.geo_transformation_accuracy_m;
     return (
         <Section title="Map data">
+            {document.raster_has_preview ? (
+                <img
+                    className="mb-2 max-h-64 w-full rounded-lg border border-edge bg-surface-2 object-contain"
+                    src={buildWorkspaceImagePreviewUrl(documentId(document), scope.kind, scope.kind === 'personal' ? null : scope.id)}
+                    alt={`Preview of ${document.file_name ?? 'the raster'}`}
+                    loading="lazy"
+                />
+            ) : null}
             <dl>
                 <Field label="Format">{document.geo_source_format}</Field>
-                <Field label="Features">{document.geo_feature_count ?? '—'}</Field>
+                {document.raster_width ? (
+                    <RasterFields document={document} />
+                ) : (
+                    <Field label="Features">{document.geo_feature_count ?? '—'}</Field>
+                )}
                 {document.geo_geometry_types?.length ? (
                     <Field label="Shapes">{document.geo_geometry_types.join(', ')}</Field>
                 ) : null}
@@ -114,6 +176,7 @@ function MapDataSection({ document }: { document: WorkspaceDocument }) {
                         </ul>
                     </Field>
                 ) : null}
+                {onMaps ? <Field label="On maps">{onMaps.text}</Field> : null}
             </dl>
         </Section>
     );
@@ -154,8 +217,11 @@ export interface DocumentPaneActions {
     onSelectTag: (tag: string) => void;
     onRemoveTag: (documents: WorkspaceDocument[], tag: string) => void;
     onReview?: (document: WorkspaceDocument) => void;
-    onViewMap: (document: WorkspaceDocument) => void;
+    onViewArtifact: (document: WorkspaceDocument) => void;
+    /** Open a new chat with an uploaded raster attached and a request to show it on a map. */
+    onShowOnMap: (document: WorkspaceDocument) => void;
     onDuplicate: (document: WorkspaceDocument) => void;
+    onCoordinateSystemChosen: () => void;
 }
 
 function ActionButtons({
@@ -174,9 +240,10 @@ function ActionButtons({
     selectionReason: (document: WorkspaceDocument) => string | null;
 }) {
     const single = documents.length === 1 ? documents[0] : null;
-    // A map has no file, so the controls that need one aren't shown for it at all.
+    // A map, chart or diagram has no file, so the controls that need one aren't shown for it at all.
     const onlyArtifacts = documents.every(isArtifactDocument);
-    const viewable = single && canViewMap(single);
+    const viewable = single && canViewArtifact(single);
+    const showable = useRasterMapState(single)?.showable;
     const review = single && actions.onReview && availability.canReview?.(single) ? (
         <GlassButton variant="subtle" size="sm" onClick={() => actions.onReview?.(single)}>
             <Share2 size={14} />Sharing and review
@@ -214,8 +281,8 @@ function ActionButtons({
         <div className="flex flex-wrap gap-1.5 px-3 py-2.5">
             {review}
             {viewable ? (
-                <GlassButton variant="primary" size="sm" disabled={disabled} onClick={() => actions.onViewMap(single)}>
-                    <MapIcon size={14} />
+                <GlassButton variant="primary" size="sm" disabled={disabled} onClick={() => actions.onViewArtifact(single)}>
+                    <DocumentIcon document={single} size={14} className="!text-current" />
                     View
                 </GlassButton>
             ) : null}
@@ -223,6 +290,12 @@ function ActionButtons({
                 <MessageSquare size={14} />
                 Chat
             </GlassButton>
+            {single && showable ? (
+                <GlassButton variant="subtle" size="sm" disabled={!availability.chat || Boolean(blockedReason)} onClick={() => actions.onShowOnMap(single)}>
+                    <MapIcon size={14} />
+                    Show on map
+                </GlassButton>
+            ) : null}
 
             {availability.downloads && !onlyArtifacts ? (
                 <GlassButton variant="subtle" size="sm" disabled={!availability.allows('download', documents)} onClick={() => actions.onDownload(documents)}>
@@ -261,9 +334,9 @@ function ActionButtons({
                 </GlassButton>
             ) : null}
 
-            {single && canDuplicateMap(scope, single) ? (
+            {single && canDuplicateArtifact(scope, single) ? (
                 <GlassButton variant="subtle" size="sm" disabled={disabled} onClick={() => actions.onDuplicate(single)}
-                    title="Copy this map into your own documents, or this group's, to change it">
+                    title="Copy this into your own documents, or this group's, to change it">
                     <Copy size={14} />
                     Duplicate
                 </GlassButton>
@@ -741,7 +814,7 @@ export function DocumentDetailsPane({
     }
 
     const document = documents[0];
-    const isMap = isMapDocument(document);
+    const artifact = artifactKind(document);
     const derivedFrom = String(document.derived_from?.document_id ?? '');
     const available = !documentSelectionReason(document, reader.scope);
     const { primary, secondary } = documentDisplayName(document);
@@ -824,7 +897,7 @@ export function DocumentDetailsPane({
                     )}
                 </Section>
 
-                <Section title={isMap ? 'Map' : 'File'}>
+                <Section title={artifact ? ARTIFACT_WORDS[artifact].name : 'File'}>
                     <dl>
                         {availability.classification && classification ? (
                             <Field label="Classification">
@@ -834,15 +907,15 @@ export function DocumentDetailsPane({
                                 />
                             </Field>
                         ) : null}
-                        {isMap ? (
-                            <Field label="Kind">Live map. It changes as the assistant adds to it.</Field>
+                        {artifact ? (
+                            <Field label="Kind">{ARTIFACT_WORDS[artifact].kind}</Field>
                         ) : <>
                             <Field label="Size">{formatFileSize(document.file_size)}</Field>
                             <Field label="Pages">{document.number_of_pages ?? '—'}</Field>
                             <Field label="Version">{document.version ?? '—'}</Field>
                             <Field label="Chunks">{document.num_chunks ?? '—'}</Field>
                         </>}
-                        <Field label={isMap ? 'Added' : 'Uploaded'}>
+                        <Field label={artifact ? 'Added' : 'Uploaded'}>
                             {formatAbsoluteDate(documentDate(document))}
                         </Field>
                         {currentExtraction ? (
@@ -853,7 +926,16 @@ export function DocumentDetailsPane({
                     </dl>
                 </Section>
 
-                {available && document.geo_source_format ? <MapDataSection document={document} /> : null}
+                {available ? <CoordinateSystemSection
+                    key={`crs:${documentId(document)}:${document.status ?? ''}`}
+                    document={document}
+                    scope={reader.scope}
+                    disabled={interactionDisabled || loading}
+                    onChosen={actions.onCoordinateSystemChosen}
+                /> : null}
+
+                {available && document.geo_source_format && document.geo_crs_state !== 'needed'
+                    ? <MapDataSection document={document} scope={reader.scope} /> : null}
 
                 {available && (authors.length > 0 || keywords.length > 0 || document.publication_date) ? (
                     <Section title="Metadata">
@@ -874,7 +956,7 @@ export function DocumentDetailsPane({
                 ) : null}
 
                 {abstract ? (
-                    <Section title={isMap ? 'What it shows' : 'Abstract'}>
+                    <Section title={artifact ? 'What it shows' : 'Abstract'}>
                         <p className="text-xs leading-relaxed text-text-2">{abstract}</p>
                     </Section>
                 ) : null}
@@ -908,9 +990,9 @@ export function DocumentDetailsPane({
                     ) : null}
                 </Section>
 
-                {isMap ? null : <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />}
+                {artifact ? null : <DocumentVersions key={documentId(document)} document={document} reader={reader} enabled={!interactionDisabled} />}
 
-                {availability.reprocess && !isMap ? <ReextractSection
+                {availability.reprocess && !artifact ? <ReextractSection
                     documents={[document]}
                     enhancedEnabled={availability.enhancedExtraction}
                     onReextract={actions.onReextract}

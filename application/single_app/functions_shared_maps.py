@@ -35,7 +35,13 @@ from functions_collaboration import (
 )
 from functions_group import find_group_by_id, get_user_role_in_group
 from functions_settings import get_settings
-from map_layer_contract import LAYER_ID_PATTERN, LayerContractError, normalize_layer, normalize_layer_changes
+from map_layer_contract import (
+    LAYER_ID_PATTERN,
+    SOURCE_UPLOADED_RASTER,
+    LayerContractError,
+    normalize_layer,
+    normalize_layer_changes,
+)
 from map_operations import normalize_operations
 from shared_map_settings import normalize_map_server_audience, normalize_map_server_url
 
@@ -52,12 +58,20 @@ VIA_SYSTEM = "system"
 # an actor field it doesn't know, so anything but the conversation path is held back from it.
 ARTIFACT_SERVER_VERSION = (0, 3, 0)
 LAYER_SERVER_VERSION = (0, 4, 0)
+# From here a map also holds data layers, which draw the features of an uploaded file.
+DATA_LAYER_SERVER_VERSION = (0, 11, 0)
 # The first map server that applies a list of operations as one change.
 OPERATIONS_SERVER_VERSION = (0, 5, 0)
 # The first map server that can restore a version and undo a change.
 RESTORE_SERVER_VERSION = (0, 6, 0)
 # The first map server that knows a request sent again, and reads features by id.
 ASK_AI_SERVER_VERSION = (0, 8, 0)
+# The first map server that writes a map as a file.
+EXPORT_SERVER_VERSION = (0, 9, 0)
+EXPORT_MEDIA_TYPES = {"geojson": "application/geo+json", "kml": "application/vnd.google-earth.kml+xml"}
+EXPORT_FILE_NAME_PATTERN = re.compile(r'filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"')
+# The first map server that keeps layers from uploaded rasters.
+UPLOADED_RASTER_SERVER_VERSION = (0, 12, 0)
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
@@ -273,7 +287,7 @@ class _ServerVersions:
         return known[0] if known and known[1] > time.time() else None
 
     def put(self, base_url: str, version: Tuple[int, ...]) -> None:
-        keep = SERVER_VERSION_CACHE_SECONDS if version >= ASK_AI_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
+        keep = SERVER_VERSION_CACHE_SECONDS if version >= UPLOADED_RASTER_SERVER_VERSION else SERVER_VERSION_RETRY_SECONDS
         with self._lock:
             self._versions[base_url] = (version, time.time() + keep)
 
@@ -327,6 +341,20 @@ class MapServerClient:
             raise SharedMapError(
                 503, "map_server_outdated",
                 "Imagery can't be added to maps until an admin updates the shared map server.",
+            )
+
+    def require_data_layer_support(self) -> None:
+        if self.server_version() < DATA_LAYER_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated",
+                "Files can't be drawn on shared maps until an admin updates the shared map server.",
+            )
+
+    def require_export_support(self) -> None:
+        """Refuse an export that an older map server has no route for."""
+        if self.server_version() < EXPORT_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated", "Maps can't be downloaded until an admin updates the shared map server.",
             )
 
     def _headers(self, actor: Optional[MapActor], *, write: bool, restore: bool = False) -> Dict[str, str]:
@@ -549,6 +577,11 @@ class MapServerClient:
             body = {"layer": normalize_layer(layer)}
         except LayerContractError as exc:
             raise SharedMapError(400, "invalid_layer", str(exc)) from exc
+        if body["layer"]["source"]["type"] == SOURCE_UPLOADED_RASTER and self.server_version() < UPLOADED_RASTER_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated",
+                "Uploaded GeoTIFF files can't be added to shared maps until an admin updates the shared map server.",
+            )
         return self.request("POST", f"/v1/maps/{self._map(map_id)}/layers", actor, write=True, body=body)
 
     def list_layers(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
@@ -582,6 +615,32 @@ class MapServerClient:
             "GET", f"/v1/maps/{self._map(map_id)}/snapshot", actor,
             params={"as_of_version": as_of_version, "phases": phases},
         )
+
+    def export(
+        self, actor: MapActor, map_id: str, file_format: str, *, as_of_version: Optional[int] = None, phases: str = "",
+        include_retracted: bool = False, title: str = "",
+    ) -> Tuple[str, bytes]:
+        """The map as a file in one of ``EXPORT_MEDIA_TYPES``, with the name the map server gives it."""
+        if file_format not in EXPORT_MEDIA_TYPES:
+            raise SharedMapError(400, "invalid_request", "format must be geojson or kml.")
+        self.require_export_support()
+        params = {
+            "format": file_format, "as_of_version": as_of_version, "phases": phases, "title": title,
+            "include_retracted": "true" if include_retracted else "",
+        }
+        try:
+            response = self._session.request(
+                "GET", self._url(f"/v1/maps/{self._map(map_id)}/export"),
+                headers=self._headers(actor, write=False),
+                params={key: value for key, value in params.items() if value not in (None, "")},
+                timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            raise SharedMapError(502, "map_server_unreachable", "The shared map server couldn't be reached.") from exc
+        if response.status_code >= 400:
+            raise self._error_from(response)
+        named = EXPORT_FILE_NAME_PATTERN.search(str(response.headers.get("Content-Disposition") or ""))
+        return (named[1] if named else "map") + f".{file_format}", response.content
 
     # --- Location lookups -------------------------------------------------------------------------
 

@@ -495,6 +495,7 @@ def chat(saved_chat, monkeypatch):
         "build_message_artifact_payload_map": lambda values: {},
         "hydrate_agent_citations_from_artifacts": lambda values, payloads: values,
         "sort_messages_by_thread": lambda values: values,
+        "hydrate_saved_blocks": lambda values: values,
         "resolve_block_sources_in_content": lambda message, content: content,
         "build_assistant_history_content_with_citations": lambda message, content: content,
         "assistant_history_citation_retention": lambda message: {},
@@ -589,6 +590,9 @@ def chat(saved_chat, monkeypatch):
         "merge_cited_documents_and_record_usage": lambda *args, **kwargs: None,
         "record_selected_sources": lambda *args, **kwargs: None,
         "attach_selected_maps": lambda *args, **kwargs: None,
+        "attach_selected_blocks": lambda *args, **kwargs: None,
+        "attached_block_context": lambda *args, **kwargs: "",
+        "reply_saved": lambda *args, **kwargs: None,
         # Chat text checks are off in this fixture; their real behavior has its own tests.
         "check_chat_content": lambda text, stage, **kwargs: SimpleNamespace(blocked=False),
         "attach_chat_check": lambda document, result: None,

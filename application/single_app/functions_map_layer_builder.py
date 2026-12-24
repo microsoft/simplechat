@@ -1,10 +1,12 @@
 # functions_map_layer_builder.py
-"""Makes a map layer from scenes in an imagery catalog. The one place a layer is made.
+"""Makes a map layer from scenes in an imagery catalog, or an uploaded GeoTIFF. The one place a layer is made.
 
 An imagery action answers with a *reference*: which action, which scenes and which view. An agent passes it
 to a map action, and the layer is built again here from what the catalog says, after checking that the
 person may use the imagery action. So a layer's dates, bounds, legend and source never come from a model,
 and a reference that was made up gets no further than one the person could have asked for.
+
+An uploaded GeoTIFF is named by its document id instead (``functions_raster_layers``).
 """
 
 import json
@@ -15,6 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from functions_action_catalog import _action_ref, resolve_action_manifest
 from functions_action_manifest import get_action_origin
 from functions_planetary_computer import CatalogClient, CatalogError, list_presets, require_id
+from functions_raster_layers import is_raster_reference, raster_layer
 from map_layer_contract import ATTRIBUTION_MAX, MAX_MOSAIC_ITEMS, normalize_layer
 from planetary_computer_settings import (
     CATALOG_OF_LAYER_SOURCE,
@@ -209,10 +212,13 @@ def layer_from_reference(
     if not is_map_raster_layers_enabled(settings):
         raise ValueError(LAYERS_OFF_MESSAGE)
     reference = _parse(reference, "layer_json", (dict,))
+    if is_raster_reference(reference):
+        return raster_layer(user_id, reference, settings)
     unknown = [str(name)[:40] for name in reference if name not in REFERENCE_FIELDS]
     if unknown or any(not reference.get(name) for name in REFERENCE_FIELDS[:4]):
         raise ValueError(
-            "layer_json must be the layer that an imagery action's prepare_map_layer returned, unchanged except for its title."
+            "layer_json must be the layer that an imagery action's prepare_map_layer returned, unchanged except for its "
+            "title, or the document_id of an uploaded GeoTIFF."
         )
     try:
         manifest = resolve_action_manifest(user_id, reference["action_ref"], settings=settings)

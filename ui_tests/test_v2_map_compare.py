@@ -1,8 +1,8 @@
 # test_v2_map_compare.py
 """
 Production-SPA coverage for comparing two imagery layers of a shared map.
-Version: 1.0.429
-Implemented in: 1.0.429
+Version: 1.0.471
+Implemented in: 1.0.471
 
 The real SPA and OpenLayers build run against closed synthetic APIs, with no live data. This test ensures that Compare
 draws each layer on its own side of the divider, that the divider works by drag, touch size and keyboard without moving
@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "ui_tests"))
 sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
-from ui_tests.fixtures.map_layers import CLASSES, RAMP, layer  # noqa: E402
+from ui_tests.fixtures.map_layers import CLASSES, RAMP, FeatureRoute, data_layer, layer, uploaded_raster  # noqa: E402
 from ui_tests.fixtures.workspace_authoring import connect_options  # noqa: E402,F401
-from ui_tests.test_v2_shared_map_layers_drawer import LayersFixture, open_map, until  # noqa: E402
+from ui_tests.test_v2_shared_map_layers import LayersFixture, layers_panel, open_map, until  # noqa: E402
 
 pytestmark = pytest.mark.ui
 SCREENSHOTS = os.environ.get("SIMPLECHAT_DOC_SCREENSHOTS", "")
@@ -38,6 +38,7 @@ JUNE, JULY, AUGUST = "2026-06-10T18:59:11Z", "2026-07-15T18:59:11Z", "2026-08-24
 class CompareFixture(LayersFixture):
     def __init__(self, page):
         super().__init__(page)
+        self.features = FeatureRoute()
         # The fixture's tiles have a color for each number: 1 is brown, 2 is blue and 3 is green.
         self.layers = lambda token: [
             layer(1, "Vegetation, August", token=token, legend=RAMP, acquired_at=AUGUST),
@@ -45,6 +46,13 @@ class CompareFixture(LayersFixture):
             layer(3, "Land cover, July", token=token, legend=CLASSES, acquired_at=JULY, visible=False),
             {name: value for name, value in layer(4, "Terrain", token=token, visible=False).items() if name != "acquired_at"},
         ]
+
+    def _dispatch(self, route, entry):
+        answer = self.features.answer(route.request.url)
+        if answer is None:
+            super()._dispatch(route, entry)
+        else:
+            self._json(route, answer[1], answer[0])
 
 
 @pytest.fixture
@@ -162,24 +170,24 @@ def test_the_strip_is_in_order_and_shows_a_date_alone(ui):
 
 def test_leaving_compare_brings_back_the_readers_layers(ui):
     dialog = open_map(ui)
-    dialog.get_by_role("button", name="Layers, 4 of imagery").click()
-    drawer = dialog.get_by_role("region", name="Layers", exact=True)
-    drawer.get_by_role("checkbox", name=re.compile("Vegetation, June")).uncheck()
-    drawer.get_by_role("checkbox", name=re.compile("Land cover")).check()
-    compare = drawer.get_by_role("button", name="Compare two layers")
+    dialog.get_by_role("tab", name="Layers, 4 on this map").click()
+    panel = layers_panel(dialog)
+    panel.get_by_role("checkbox", name=re.compile("Vegetation, June")).uncheck()
+    panel.get_by_role("checkbox", name=re.compile("Land cover")).check()
+    compare = panel.get_by_role("button", name="Compare two layers")
     compare.click()
-    expect(drawer.get_by_role("checkbox")).to_have_count(0)
-    expect(drawer.get_by_role("radio", name="Vegetation, June on the left")).to_be_checked()
+    expect(panel.get_by_role("checkbox")).to_have_count(0)
+    expect(panel.get_by_role("radio", name="Vegetation, June on the left")).to_be_checked()
     # A layer without a date can be compared, though it isn't in the strip.
-    drawer.get_by_role("radio", name="Terrain on the right").check()
+    panel.get_by_role("radio", name="Terrain on the right").check()
     expect(dialog.get_by_role("group", name="Right side")).to_contain_text("No date")
     if SCREENSHOTS:
         ui.page.wait_for_timeout(600)
-        drawer.screenshot(path=str(Path(SCREENSHOTS) / "compare-drawer.png"))
+        panel.screenshot(path=str(Path(SCREENSHOTS) / "compare-tab.png"))
     compare.click()
-    expect(drawer.get_by_role("checkbox", name=re.compile("Vegetation, June"))).not_to_be_checked()
-    expect(drawer.get_by_role("checkbox", name=re.compile("Land cover"))).to_be_checked()
-    expect(drawer.get_by_role("checkbox", name=re.compile("Terrain"))).not_to_be_checked()
+    expect(panel.get_by_role("checkbox", name=re.compile("Vegetation, June"))).not_to_be_checked()
+    expect(panel.get_by_role("checkbox", name=re.compile("Land cover"))).to_be_checked()
+    expect(panel.get_by_role("checkbox", name=re.compile("Terrain"))).not_to_be_checked()
     assert ui.map.writes == [], "nothing in compare changes the map"
 
 
@@ -191,7 +199,7 @@ def test_the_comparison_is_kept_in_the_browser_and_reset_clears_it(ui):
     dialog = open_map(ui)
     divider = dialog.get_by_role("slider", name="Compare divider")
     expect(divider).to_have_attribute("aria-valuetext", "0%, 10 Jun 2026 on the left, 15 Jul 2026 on the right")
-    dialog.get_by_role("button", name="Layers, 4 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 4 on this map").click()
     dialog.get_by_role("button", name="Reset to map defaults").click()
     expect(divider).to_have_count(0)
     assert ui.page.evaluate("Object.keys(localStorage).filter((key) => key.startsWith('simplechat.mapLayers.'))") == []
@@ -201,8 +209,29 @@ def test_one_layer_has_nothing_to_compare(ui):
     ui.layers = lambda token: [layer(1, "Vegetation, August", token=token, acquired_at=AUGUST)]
     dialog = open_map(ui)
     expect(strip(dialog)).to_have_count(0)
-    dialog.get_by_role("button", name="Layers, 1 of imagery").click()
+    dialog.get_by_role("tab", name="Layers, 1 on this map").click()
     expect(dialog.get_by_role("button", name="Compare two layers")).to_have_count(0)
+
+
+def test_data_layers_stay_over_both_sides(ui):
+    imagery = ui.layers
+    ui.layers = lambda token: [
+        *imagery(token)[:3], uploaded_raster(4, "Terrain file", token=token, visible=False), data_layer(5, "Parcels", token=token),
+    ]
+    dialog, divider = start(ui)
+    expect(divider).to_have_attribute("aria-valuetext", re.compile("10 Jun 2026 on the left, 24 Aug 2026 on the right"))
+    dialog.get_by_role("tab", name="Layers, 5 on this map").click()
+    panel = layers_panel(dialog)
+    # A data layer keeps its own switch and has no side. An uploaded file is imagery, so it has both.
+    parcels = panel.get_by_role("region", name="Data layers").get_by_role("checkbox", name=re.compile("Parcels"))
+    expect(parcels).to_be_checked()
+    expect(panel.get_by_role("radio", name=re.compile("^Parcels on the "))).to_have_count(0)
+    panel.get_by_role("radio", name="Terrain file on the right").check()
+    expect(divider).to_have_attribute("aria-valuetext", re.compile("10 Jun 2026 on the left, Terrain file on the right"))
+    strip(dialog).get_by_role("button", name="Compare", exact=True).click()
+    strip(dialog).get_by_role("button", name=re.compile("^15 Jul 2026, ")).click()
+    expect(panel.get_by_role("checkbox", name=re.compile("Vegetation, June"))).not_to_be_checked()
+    expect(parcels).to_be_checked()
 
 
 def test_compare_fits_a_phone(ui):

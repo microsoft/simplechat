@@ -18,7 +18,7 @@ import type {
     WorkspaceDocument,
 } from './types';
 import { isScreeningAvailable } from './contentScreening';
-import { isDocumentProcessingFailure } from './documentProcessingStatus';
+import { isDocumentProcessingFailure, isDocumentWaitingForInput } from './documentProcessingStatus';
 
 /* -------------------------------------------------------------------------- */
 /* Query state                                                                 */
@@ -337,7 +337,7 @@ export function commonTags(documents: readonly WorkspaceDocument[]): string[] {
 /* Document state                                                              */
 /* -------------------------------------------------------------------------- */
 
-export type DocumentState = 'ready' | 'processing' | 'error' | 'pending_approval';
+export type DocumentState = 'ready' | 'processing' | 'error' | 'pending_approval' | 'needs_input';
 
 export interface DocumentStatus {
     state: DocumentState;
@@ -379,6 +379,10 @@ export function documentStatus(document: WorkspaceDocument): DocumentStatus {
 
     if (document.shared_approval_status === 'not_approved') {
         return { state: 'pending_approval', percent: 100, label: 'Pending approval' };
+    }
+
+    if (isDocumentWaitingForInput(document.status)) {
+        return { state: 'needs_input', percent: 0, label: 'Coordinate system needed' };
     }
 
     const raw = document.percentage_complete;
@@ -649,7 +653,8 @@ export const EXTRACTION_MODE_IMAGE_EXTENSIONS = [
 
 export function supportsExtractionModeChange(document: WorkspaceDocument): boolean {
     const fileName = String(document.file_name ?? '').toLowerCase();
-    if (!fileName) {
+    // A GeoTIFF is indexed from its map data, so it has no text extraction to change.
+    if (!fileName || document.geo_source_format) {
         return false;
     }
     return (

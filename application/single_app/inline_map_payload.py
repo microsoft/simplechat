@@ -165,7 +165,7 @@ def _apply_one(payload: Dict[str, Any], operation: Mapping[str, Any], done: Dict
             raise _Refused("basemap", NOT_AVAILABLE, f"The basemap must be {' or '.join(INLINE_BASEMAPS)}.")
         payload["tileset_id"] = operation["basemap"]
     else:
-        raise _Refused("type", NOT_AVAILABLE, "A map in an answer has no phases or imagery layers.")
+        raise _Refused("type", NOT_AVAILABLE, "A map in an answer has no phases, and its imagery layers can't be changed.")
 
 
 def apply_operations(
@@ -183,8 +183,8 @@ def apply_operations(
     if done["added"]:
         # The answer may have asked for a fixed view. A new place outside it would never be seen.
         changed["view"] = {**(changed.get("view") or {}), "fit_to_features": True}
-    if not findings and not any(changed[name] for name, _ in SHAPES):
-        findings.append(finding(None, "", "operations", LIMIT, "A map in an answer needs at least one feature left on it."))
+    if not findings and not changed.get("layers") and not any(changed[name] for name, _ in SHAPES):
+        findings.append(finding(None, "", "operations", LIMIT, "A map in an answer needs at least one feature or imagery layer left on it."))
     if not findings and len(json.dumps(changed)) > MAX_PAYLOAD_LENGTH:
         findings.append(finding(None, "", "operations", LIMIT, "The map would be too large to keep in an answer."))
     return changed, done, findings

@@ -117,6 +117,9 @@ import {
 } from '../../lib/aiActivity';
 import { MessageMentionPills } from './MentionPills';
 import { readGeneratedArtifacts, suppressesAssistantText } from '../../lib/generatedArtifacts';
+import type { AttachedBlock } from '../../lib/savedBlocks';
+import { useAttachedBlockStore } from '../../stores/attachedBlockStore';
+import { AttachedBlockCard } from './SavedBlockView';
 import {
     isOrchestrationAttemptContinuing, isSupersededOrchestrationAttempt, normalizeOrchestrationAttempt,
     supersededOrchestrationRunIds,
@@ -1737,6 +1740,9 @@ function ResponseError({ message, detail, authUrl, agentCredentialRecovery }: {
     );
 }
 
+/** One empty list, so a conversation without any does not render again for a new one. */
+const NO_ATTACHED_BLOCKS: AttachedBlock[] = [];
+
 export function MessageList() {
     const {
         messages,
@@ -1758,6 +1764,20 @@ export function MessageList() {
 
     const retryIndex = retryPresentation ? messages.findIndex((message) => message.id === retryPresentation.userMessageId) : -1;
     const retryingEarlierTurn = retryIndex >= 0 && messages.some((message, index) => index > retryIndex && message.role === 'user');
+    // Charts and diagrams from Documents that this conversation shows. A turn can add one, so the
+    // list is read again when a reply is finished.
+    const attachedBlocks = useAttachedBlockStore((state) => (
+        state.conversationId === activeConversationId ? state.items : NO_ATTACHED_BLOCKS
+    ));
+    const reloadAttached = useCallback(() => {
+        if (activeConversationId) {
+            void useAttachedBlockStore.getState().load(activeConversationId, activeConversationKind === 'collaborative');
+        }
+    }, [activeConversationId, activeConversationKind]);
+    const hasMessages = messages.length > 0;
+    useEffect(() => {
+        if (hasMessages && !streaming && !messagesLoading) reloadAttached();
+    }, [hasMessages, streaming, messagesLoading, reloadAttached]);
     const isEmpty = useMemo(
         () => messages.length === 0 && !streaming && !messagesLoading,
         [messages.length, streaming, messagesLoading],
@@ -1888,6 +1908,10 @@ export function MessageList() {
                             return (
                                 <div key={message.id} data-scroll-message-id={message.id}>
                                     <MessageBubble message={message} proposalImages={proposalImagesByMessage.get(message.id)} />
+                                    {activeConversationId && attachedBlocks.filter((item) => item.message_id === message.id).map((item) => (
+                                        <AttachedBlockCard key={item.document_id} item={item} conversationId={activeConversationId}
+                                            shared={activeConversationKind === 'collaborative'} onChanged={reloadAttached} />
+                                    ))}
                                     {message.role === 'assistant' && message.metadata?.user_input_answers
                                         && typeof message.metadata.user_input_answers === 'object'
                                         && !Array.isArray(message.metadata.user_input_answers) ? (

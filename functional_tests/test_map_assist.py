@@ -2,8 +2,8 @@
 # test_map_assist.py
 """
 Functional test for Ask AI on shared maps.
-Version: 1.0.389
-Implemented in: 1.0.389
+Version: 1.0.438
+Implemented in: 1.0.438
 
 This test ensures that an instruction becomes one change made as the person who asked, that a position only ever comes
 from a lookup, something on the map or numbers the person typed, that what the model gets wrong goes back to it and

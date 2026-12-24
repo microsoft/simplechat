@@ -2,8 +2,8 @@
 # test_map_restore_and_undo.py
 """
 Functional test for restoring a shared map and undoing a change.
-Version: 1.0.384
-Implemented in: 1.0.384
+Version: 1.0.434
+Implemented in: 1.0.434
 
 This test ensures that a restore makes the map exactly what the snapshot of that version shows, features, layers and
 basemap alike, that an undo takes back one change and leaves alone what a later change touched, that both are new

@@ -1,6 +1,6 @@
 // test_v2_shared_map_history_logic.mjs
-// Version: 1.0.384
-// Implemented in: 1.0.384
+// Version: 1.0.434
+// Implemented in: 1.0.434
 // Executes the real V2 helpers behind a shared map's History tab: what each change says in words, that a
 // restore made of several versions is one entry, that text from the log stays text, which people are offered
 // restore and undo, what an undo reports it left alone, and that every address is one of SimpleChat's own.
@@ -33,8 +33,8 @@ check('each change says what it did', () => {
     const summary = (overrides) => read(change(2, { added: [], ...overrides }))[0].summary;
     assert.equal(summary({ added: ['F-0001', 'F-0002'], retracted: ['F-0003'] }), 'Added 2 features, removed 1 feature');
     assert.equal(summary({ updated: ['F-0001'], layers_added: ['L-0001'], layers_removed: ['L-0002', 'L-0003'] }),
-        'Changed 1 feature, added 1 imagery layer, removed 2 imagery layers');
-    assert.equal(summary({ reactivated: ['F-0001'], layers_reactivated: ['L-0001'] }), 'Brought back 1 feature, brought back 1 imagery layer');
+        'Changed 1 feature, added 1 layer, removed 2 layers');
+    assert.equal(summary({ reactivated: ['F-0001'], layers_reactivated: ['L-0001'] }), 'Brought back 1 feature, brought back 1 layer');
     assert.equal(summary({ action: 'apply_operations' }), 'Changed the map');
     assert.equal(summary({ action: 'create_map', note: 'Harbour' }), 'Made the map');
     assert.equal(summary({ action: 'start_phase', note: 'Recovery' }), 'Started the phase Recovery');

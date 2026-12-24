@@ -294,6 +294,32 @@
                     {% endif %}
                 </div>
 
+                <!-- Geospatial: the switch for the action type -->
+                <div class="card p-3 mb-4" id="geospatial-card">
+                    <h5 class="card-title">
+                        <i class="bi bi-rulers me-2"></i>Geospatial
+                    </h5>
+                    <p class="text-muted small">
+                        Lets agents compute distances, areas, buffers and overlaps, and convert coordinates between systems. The work is done inside SimpleChat and nothing is sent to another service. While this is off, the action type cannot be created and saved actions of the type do not run.
+                    </p>
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="enable_geospatial_action" name="enable_geospatial_action" {% if settings.enable_geospatial_action %}checked{% endif %}>
+                        <label class="form-check-label ms-2" for="enable_geospatial_action">Enable Geospatial Actions</label>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_vertices">Most vertices per geometry</label>
+                            <input class="form-control" type="number" id="geospatial_max_vertices" name="geospatial_max_vertices" min="100" max="100000" step="1" value="{{ settings.geospatial_max_vertices or 20000 }}">
+                            <div class="form-text">The largest shape an agent can pass to one calculation, from 100 to 100,000 vertices.</div>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label" for="geospatial_max_features_returned">Most features per answer</label>
+                            <input class="form-control" type="number" id="geospatial_max_features_returned" name="geospatial_max_features_returned" min="1" max="500" step="1" value="{{ settings.geospatial_max_features_returned or 500 }}">
+                            <div class="form-text">The most features of an uploaded map file one call can return. Reading a file's features needs Enhanced Citations.</div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Planetary Computer: the switch for the action type -->
                 <div class="card p-3 mb-4" id="planetary-computer-card">
                     <h5 class="card-title">
@@ -326,11 +352,6 @@
                     <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" role="switch" id="enable_map_raster_layers" name="enable_map_raster_layers" {% if settings.enable_map_raster_layers %}checked{% endif %}>
                         <label class="form-check-label ms-2" for="enable_map_raster_layers">Enable Imagery Layers on Maps</label>
-                    </div>
-                    <div class="form-check form-switch mb-3">
-                        <input class="form-check-input" type="checkbox" role="switch" id="enable_map_compare" name="enable_map_compare" aria-describedby="enable_map_compare_help" {% if settings.enable_map_compare is not defined or settings.enable_map_compare %}checked{% endif %}>
-                        <label class="form-check-label ms-2" for="enable_map_compare">Allow Comparing Imagery Layers</label>
-                        <div class="form-text" id="enable_map_compare_help">Lets people put two imagery layers of a map on either side of a divider. Agents can open a comparison too. Nothing on the map changes.</div>
                     </div>
                     <div class="row g-3">
                         <div class="col-md-5">

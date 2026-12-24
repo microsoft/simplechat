@@ -2,8 +2,8 @@
 # test_map_operations.py
 """
 Functional test for typed map operations.
-Version: 1.0.383
-Implemented in: 1.0.383
+Version: 1.0.431
+Implemented in: 1.0.431
 
 This test ensures that SimpleChat and the map server hold the same list of operations, that the list accepts and
 refuses the operations in the shared case file, and that the map server applies one instruction as one version of

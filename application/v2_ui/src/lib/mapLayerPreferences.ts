@@ -6,7 +6,7 @@
 // because people can share a browser, and for the most recently changed maps only.
 
 import { readCompareChoice, type CompareChoice, type ComparePair } from './mapCompare';
-import type { MapLayer } from './mapLayers';
+import type { MapLayer, RasterMapLayer, VectorMapLayer } from './mapLayers';
 
 export interface MapLayerChoices {
     /** The background chosen, or empty for the map's own. */
@@ -17,7 +17,14 @@ export interface MapLayerChoices {
 }
 
 /** A layer as this reader sees it. */
-export type ShownLayer = MapLayer & { shown: boolean; shownOpacity: number };
+interface AsShown {
+    shown: boolean;
+    shownOpacity: number;
+}
+
+export type ShownRasterLayer = RasterMapLayer & AsShown;
+export type ShownDataLayer = VectorMapLayer & AsShown;
+export type ShownLayer = ShownRasterLayer | ShownDataLayer;
 
 export const NO_CHOICES: MapLayerChoices = { basemap: '', layers: {} };
 export const MAX_REMEMBERED_MAPS = 50;
@@ -116,16 +123,18 @@ export function chooseBasemap(choices: MapLayerChoices, basemap: string, mapBase
     return { ...choices, basemap: basemap === mapBasemap ? '' : basemap };
 }
 
-/** The choices with one layer shown and the rest hidden. */
+/** The choices with one layer of imagery shown and the rest hidden. Data layers stay as they are. */
 export function chooseOnly(choices: MapLayerChoices, layers: readonly MapLayer[], id: string): MapLayerChoices {
-    return layers.reduce((next, layer) => chooseLayer(next, layer, { visible: layer.id === id }), choices);
+    return layers
+        .filter((layer) => layer.kind === 'raster')
+        .reduce((next, layer) => chooseLayer(next, layer, { visible: layer.id === id }), choices);
 }
 
-/** The layers as this reader sees them. While two are compared, only those two are shown. */
+/** The layers as this reader sees them. While two are compared, no other imagery is shown. */
 export function shownLayers(layers: readonly MapLayer[], choices: MapLayerChoices, pair: ComparePair | null = null): ShownLayer[] {
     return layers.map((layer) => ({
         ...layer,
-        shown: pair
+        shown: pair && layer.kind === 'raster'
             ? layer.id === pair.left || layer.id === pair.right
             : choices.layers[layer.id]?.visible ?? layer.visible,
         shownOpacity: choices.layers[layer.id]?.opacity ?? layer.opacity,

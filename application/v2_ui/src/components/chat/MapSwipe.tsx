@@ -10,13 +10,13 @@ import { clsx } from 'clsx';
 import { MoveHorizontal } from 'lucide-react';
 import { layerDate, sameLegend } from '../../lib/mapLayers';
 import { clampPosition, dividerAfterKey, type CompareSide } from '../../lib/mapCompare';
-import type { ShownLayer } from '../../lib/mapLayerPreferences';
-import { LegendKey } from './MapLayersDrawer';
+import type { ShownRasterLayer } from '../../lib/mapLayerPreferences';
+import { LegendKey } from './MapLayersPanel';
 
-/** Over the map there is less room than in the drawer, so a shorter list of classes starts closed. */
+/** Over the map there is less room than in the Layers tab, so a shorter list of classes starts closed. */
 const OPEN_CLASSES = 4;
 
-function SideLabel({ layer, side, legend }: { layer: ShownLayer; side: CompareSide; legend: boolean }) {
+function SideLabel({ layer, side, legend }: { layer: ShownRasterLayer; side: CompareSide; legend: boolean }) {
     return (
         <div
             role="group"
@@ -39,8 +39,8 @@ function SideLabel({ layer, side, legend }: { layer: ShownLayer; side: CompareSi
 }
 
 export function MapSwipe({ left, right, position, onMove, onChange }: {
-    left: ShownLayer;
-    right: ShownLayer;
+    left: ShownRasterLayer;
+    right: ShownRasterLayer;
     /** The divider's place across the map, from 0 to 1. */
     position: number;
     /** The divider moved, while it is being dragged as well. */
@@ -76,7 +76,7 @@ export function MapSwipe({ left, right, position, onMove, onChange }: {
             onChange(next);
         }
     };
-    const date = (layer: ShownLayer) => layerDate(layer)?.label ?? layer.title;
+    const date = (layer: ShownRasterLayer) => layerDate(layer)?.label ?? layer.title;
 
     return (
         <div ref={frameRef} className="pointer-events-none absolute inset-0 z-[1] overflow-hidden">
