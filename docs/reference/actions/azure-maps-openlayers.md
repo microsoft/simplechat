@@ -103,6 +103,7 @@ With the shared map server source, the agent has these functions instead of `cre
 | `update_map_feature`, `retract_map_feature` | Corrects or retracts one feature. A retracted feature stays in the map's history. |
 | `get_map_summary` | Phases, counts and recent changes, so the agent can see what's already there. |
 | `show_map` | Points the conversation at the map, optionally as it stood at an earlier version. |
+| `export_map` | Saves the map, or chosen phases of it, as a GeoJSON or KML file in the conversation. From 1.0.478. |
 | `set_basemap` | From 1.0.460. Sets the map's background: streets, satellite or none. Needs map server 0.4.0 or later. |
 | `add_map_layer`, `update_map_layer`, `remove_map_layer` | From 1.0.460. Add imagery that a [Planetary Computer action](planetary-computer.md) prepared, change its title, opacity, visibility or order, or take it off. From 1.0.468, a layer can also be an uploaded [GeoTIFF](../../explanation/features/GEOTIFF_SUPPORT.md), which needs map server 0.12.0. Offered only while **Imagery Layers on Maps** is on in Admin Settings. Only the V2 interface draws them. |
 | `add_document_features_to_map` | From 1.0.465. Draws every feature of an uploaded map file as a layer, in one color or colored by a property, with a legend. The file has to be in a workspace the person can read and uploaded while **Enhanced Citations** is on. Anyone who can open the map sees the layer. Needs map server 0.11.0 or later. `update_map_layer` and `remove_map_layer` work on these layers too. Only the V2 interface draws them. |
@@ -135,6 +136,9 @@ restore is itself a change in the history.
 From **1.0.449**, **Download** on the map saves its places, routes and areas as **GeoJSON**, for GIS tools, or **KML**, for
 Google Earth. The file holds the version and the phases on screen, so replay the timeline or hide a phase first to choose
 what goes in. It leaves out imagery, photos and the names of the people who added places, and it says what it left out.
+
+From **1.0.478**, you can also ask for the file: "Map the inspection sites and give me the map as KML". The agent saves the
+map as it stands then, and the file is listed under the answer. Someone who may only view the map can ask for it too.
 
 A map that belongs to one reply has **Download GeoJSON** below it, unless it shows only imagery.
 

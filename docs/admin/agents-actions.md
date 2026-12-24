@@ -348,7 +348,8 @@ nothing is sent to another service.
 
 Since **1.0.387**, they can also find, count and rank the features of a map file
 in a workspace. This needs **Enhanced Citations**, and works for files uploaded
-while it is on. See the
+while it is on. Since **1.0.478** they can save shapes as a GeoJSON file in the
+conversation. See the
 [action reference]({{ '/reference/actions/geospatial/' | relative_url }}) for what
 agents can do.
 

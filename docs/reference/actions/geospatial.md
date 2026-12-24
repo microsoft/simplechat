@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Geospatial"
-description: "Reference for the Geospatial SimpleChat action, which computes distances, areas and overlaps and searches map files."
+description: "Reference for the Geospatial SimpleChat action, which computes distances, areas and overlaps, searches map files and saves shapes as a file."
 section: "Reference"
 audience: user
 ---
@@ -14,6 +14,7 @@ audience: user
 
 Computes distances, areas, buffers and overlaps on the ground, and converts coordinates between systems. The numbers come
 from code, not from the model, and each one names its unit and how it was computed. Available from version **1.0.386**.
+From **1.0.478** it also saves points, lines and areas as a GeoJSON file.
 
 From version **1.0.387** it also finds, counts and ranks the features of an uploaded map file: GeoJSON, KML, KMZ, GPX,
 GeoPackage or a zipped shapefile.
@@ -58,6 +59,7 @@ Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 | `nearest_features` | The features of a file closest to a point, with the distance to each. |
 | `raster_values` | From 1.0.468. Each band's value in an uploaded GeoTIFF at up to 50 places, such as the elevation at a point. |
 | `raster_statistics` | From 1.0.468. The lowest, highest, mean and median value of one band of a GeoTIFF over an area, or the share of each class. A large area is sampled, and the answer says so. |
+| `create_geojson_file` | A GeoJSON file in the conversation, holding the features it is given with their properties. |
 
 Shapes are GeoJSON geometries in WGS 84, with longitude before latitude. Coordinate systems are named by code, such as
 `EPSG:32610`.
@@ -128,6 +130,17 @@ flowchart LR
 | Buffer, contains, intersects, touches | Planar, in a projection centred on the shapes. The result gives the centre and the largest scale error over their extent. |
 | Overlap area, length inside | The overlap is found in that projection, then measured geodesically. |
 
+## Save shapes as a file
+
+Ask for the file in the request, for example "Buffer each site by 500 m and give me the buffers as GeoJSON". The file is
+listed under the answer, where you can download it. It opens in GIS tools.
+
+In a planned answer, SimpleChat lists a file only when the action saved it. If you asked for a file and it was not saved,
+the answer says so.
+
+The file is kept with the conversation, like every other file an answer makes. This needs the storage account that holds
+generated chat files.
+
 ## Limits
 
 | Limit | Value |
@@ -140,6 +153,7 @@ flowchart LR
 | Features listed in one answer | 500. An admin can lower it. Counts and totals always cover every match. |
 | Coordinates in one answer | 2,000 vertices. A larger feature gives its extent and vertex count. |
 | Features tested against a place in one call | 2,000,000 vertices |
+| Features in one saved file | 2,000, in up to 512 KB of text |
 
 A polygon is taken as the smaller side of its ring, so a shape larger than half the Earth is not supported.
 
@@ -160,6 +174,8 @@ ask for a repair. The result then says what changed, and the answer should too.
 | This file was attached to the chat and not kept | Upload the file to a workspace. |
 | The file has no property named | Ask the agent which properties the file has. Names must match exactly. |
 | Must be a code such as EPSG:4326 | Name the coordinate system by its code. |
+| Names a coordinate system other than WGS 84 | Ask the agent to convert the positions before it saves the file. |
+| The file could not be saved | Ask an admin to check the storage account for generated chat files. |
 
 ## Privacy
 

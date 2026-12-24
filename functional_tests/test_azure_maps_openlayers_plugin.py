@@ -79,6 +79,7 @@ def _install_test_stubs():
     functions_settings_module.get_settings = lambda: {}
     sys.modules["functions_settings"] = functions_settings_module
     shared_map_action_module.SharedMapActionFunctions = type("SharedMapActionFunctions", (), {})
+    shared_map_action_module.MAP_EXPORT_FORMATS = ("geojson", "kml")
     sys.modules["functions_shared_map_action"] = shared_map_action_module
     # Location lookups have their own test (test_azure_maps_location_services.py). This action turned none on.
     lookup_action_module = types.ModuleType("functions_azure_maps_lookup_action")
@@ -103,6 +104,10 @@ def _install_test_stubs():
 
     base_plugin_module.BasePlugin = BasePlugin
     sys.modules["semantic_kernel_plugins.base_plugin"] = base_plugin_module
+
+    plugin_loader_module = types.ModuleType("semantic_kernel_plugins.plugin_loader")
+    plugin_loader_module.action_file_formats = lambda manifest: []
+    sys.modules["semantic_kernel_plugins.plugin_loader"] = plugin_loader_module
 
     plugin_invocation_logger_module = types.ModuleType("semantic_kernel_plugins.plugin_invocation_logger")
 

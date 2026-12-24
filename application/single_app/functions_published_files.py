@@ -1,0 +1,150 @@
+# functions_published_files.py
+"""Files an action's function saves in the conversation, and what a plan knows about them.
+
+Version: 1.0.478
+Implemented in: 1.0.478
+
+Some action functions make a file the person can download, such as ``export_map``. Which functions those
+are, and in which formats, is said once: by the plugin, in ``BasePlugin.PUBLISHED_FILE_FORMATS``. This
+module lists none of them. It holds what a saved file's record is and how the plan rules, the answer step
+and the end of a run read it. It imports nothing from the application.
+
+- No other function can save a file in an orchestrated step (functions_orchestration_execution_policy).
+- A plan can promise a file only from an action the catalog says makes that format (``publishing_action_refs``).
+- Whether one was made is read from the record the save itself wrote with the step, never from what a
+  model wrote (``published_by_step``).
+"""
+
+# What a saved file's card says made it. V2 and the saved history read it as any other generated file.
+PUBLISHED_FILE_CAPABILITY = 'action_file'
+
+CARD_FIELDS = (
+    'capability', 'artifact_message_id', 'conversation_id', 'storage_scope', 'file_name', 'output_format', 'summary',
+)
+# The key of a step's saved result, and of a publishing function's own result.
+PUBLISHED_FILES_KEY = 'published_files'
+GENERATED_FILE_KEY = 'generated_file'
+
+_STEP_CAPABILITIES = ('action_invoke', 'agent_invoke')
+_MESSAGES = {
+    'step_not_completed': 'The step that makes it did not finish.',
+    'no_file': 'The action did not save the file.',
+    'not_readable': 'The result of the step that makes it could not be read.',
+    'fewer_files': 'Only {made} of the {expected} planned files were saved.',
+}
+
+
+def published_file_card(message, conversation_id, summary=''):
+    """The card of a saved file, in the shape every generated file's card has."""
+    return {
+        'capability': PUBLISHED_FILE_CAPABILITY,
+        'artifact_message_id': message['id'],
+        'conversation_id': conversation_id,
+        'storage_scope': 'chat',
+        'file_name': message['file_name'],
+        'output_format': message['output_format'],
+        'summary': summary,
+    }
+
+
+def _card(value):
+    if not isinstance(value, dict) or value.get('capability') != PUBLISHED_FILE_CAPABILITY:
+        return None
+    card = {key: value.get(key) for key in CARD_FIELDS}
+    if not all(isinstance(item, str) for item in card.values()) or not card['artifact_message_id'] or not card['file_name']:
+        return None
+    return card
+
+
+def published_files(values, conversation_id=None):
+    """The cards in these saved step results, each file once. ``conversation_id`` leaves out any other's."""
+    found = {}
+    for value in values:
+        for entry in (value.get(PUBLISHED_FILES_KEY) if isinstance(value, dict) else None) or ():
+            card = _card(entry)
+            if card and (conversation_id is None or card['conversation_id'] == conversation_id):
+                found.setdefault(card['artifact_message_id'], card)
+    return list(found.values())
+
+
+def publishing_action_refs(actions):
+    """The actions that make each format, from the catalog the planner is shown: ``{format: [action_ref]}``."""
+    refs = {}
+    for action in actions or ():
+        if not isinstance(action, dict) or not isinstance(action.get('action_ref'), str):
+            continue
+        for file_format in action.get('file_formats') or ():
+            if isinstance(file_format, str):
+                refs.setdefault(file_format, []).append(action['action_ref'])
+    return refs
+
+
+def published_outputs(values):
+    """The files behind the results an answer step reads, for its check: ``[{'kind', 'description'}]``."""
+    return [
+        {'kind': 'file', 'description': f'{card["file_name"]} {card["output_format"]}'} for card in published_files(values)
+    ]
+
+
+def published_by_step(plan, task_results, read_value, conversation_id, failed):
+    """The files each action and agent step saved, by step id; None for a step whose result cannot be read.
+
+    Read from the step's saved result, so a step an earlier attempt finished counts the same, and a file
+    of an attempt whose result was not kept is not listed. ``read_value(reference)`` reads a retained
+    value through the owning authorization service, and ``failed(error)`` is told of one that could not be
+    read (it raises for a failure that must stop the ending). Such a step never hides another's files.
+    """
+    found = {}
+    for step in plan.get('steps') or ():
+        if not step.get('enabled', True) or step.get('capability_id') not in _STEP_CAPABILITIES:
+            continue
+        task = (task_results or {}).get(step['step_id'])
+        if getattr(task, 'status', None) not in ('complete', 'partial'):
+            continue
+        try:
+            cards = published_files([
+                read_value(reference) for reference in getattr(task, 'outputs', None) or ()
+                if reference.output_name == 'prepared'
+            ], conversation_id)
+        except Exception as error:
+            failed(error)
+            found[step['step_id']] = None
+            continue
+        if cards:
+            found[step['step_id']] = cards
+    return found
+
+
+def published_file_delivery(plan, statuses, made):
+    """Whether each file the plan promised from an action was saved.
+
+    Returns ``{'id', 'kind', 'state', 'message'}`` entries, the last only where it is not delivered.
+    ``made`` is ``published_by_step``'s result. Files that render steps make are not here.
+    """
+    states = []
+    for deliverable in plan.get('deliverables') or ():
+        if deliverable.get('kind') != 'file' or deliverable.get('status') != 'planned':
+            continue
+        producers = [
+            step for step in plan.get('steps') or ()
+            if step.get('enabled', True) and step.get('capability_id') == 'action_invoke'
+            and deliverable['id'] in (step.get('delivers') or ())
+        ]
+        if not producers:
+            continue
+        expected = max(len(producers), deliverable.get('quantity') or 1)
+        count = sum(
+            1 for step in producers for card in (made or {}).get(step['step_id']) or ()
+            if card['output_format'] == deliverable.get('format')
+        )
+        state = {'id': deliverable['id'], 'kind': 'file', 'state': 'delivered'}
+        if count < expected:
+            unfinished = any(statuses.get(step['step_id']) not in ('completed', 'partial') for step in producers)
+            unread = any((made or {}).get(step['step_id'], ()) is None for step in producers)
+            reason = (
+                'not_readable' if unread else 'fewer_files' if count else 'step_not_completed' if unfinished
+                else 'no_file'
+            )
+            state.update(state='not_delivered', message=_MESSAGES[reason].format(made=count, expected=expected))
+        states.append(state)
+    return states

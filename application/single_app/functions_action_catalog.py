@@ -26,6 +26,7 @@ from functions_orchestration_approval_items import ITEM_OF_FUNCTION
 from functions_orchestration_person_fields import planner_fields
 from geospatial_settings import geospatial_run_refusal
 from planetary_computer_settings import planetary_computer_run_refusal
+from semantic_kernel_plugins.plugin_loader import action_file_formats
 
 
 _SCOPES = frozenset({"personal", "group", "global"})
@@ -324,6 +325,10 @@ def _descriptor(action, scope_type, scope_id, scope_label):
         capabilities = [entry for entry in capabilities if entry["function_name"] in allowed]
     if capabilities:
         descriptor["operation_capabilities"] = capabilities
+    file_formats = action_file_formats(action)
+    if file_formats:
+        # The files a function of this action can save, as its plugin declares (from 1.0.478).
+        descriptor["file_formats"] = file_formats
     return descriptor
 
 
@@ -425,6 +430,8 @@ def build_action_planner_projection(actions):
                 if isinstance(capability, dict)
                 for person_fields in (planner_fields(capability.get("function_name")),)
             ]
+        if isinstance(action.get("file_formats"), list):
+            entry["file_formats"] = [item for item in action["file_formats"] if isinstance(item, str)]
         projection.append(entry)
     return projection
 

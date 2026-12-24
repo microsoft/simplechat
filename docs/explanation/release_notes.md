@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.478)**
+
+#### New Features
+
+*   **An Agent Can Give You a Map as a File**
+    *   Ask for a map as **GeoJSON** or **KML** and the agent saves it in the conversation, listed under the answer. The **Azure Maps** action does this with `export_map` when it uses the shared map server. It needs map server 0.7.0.
+    *   The **Geospatial** action saves computed shapes, such as buffers with their areas, as a GeoJSON file with `create_geojson_file`.
+    *   Both work in a direct chat, a planned answer and a workflow's agent. A planned answer lists a file only when it was saved, and says so when one you asked for was not.
+    *   In a planned answer, steps that gather or act still cannot save files in any other way. Only functions an action declares can, each in its own formats.
+    *   (Ref: `functions_published_files.py`, `functions_action_files.py`, `functions_orchestration_execution_policy.py`, `functions_orchestration_deliverables.py`, `geospatial_plugin.py`, `functions_shared_map_action.py`, `test_action_published_files.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
 ### **(v1.0.475)**
 
 #### New Features

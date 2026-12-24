@@ -40,7 +40,7 @@ from functions_map_layer_builder import layers_from_references
 from functions_map_layer_tokens import create_layer_tile_token
 from functions_planetary_computer import CatalogError
 from functions_settings import get_settings
-from functions_shared_map_action import SharedMapActionFunctions, invocation_context, shared_map_functions
+from functions_shared_map_action import MAP_EXPORT_FORMATS, SharedMapActionFunctions, invocation_context, shared_map_functions
 from map_layer_contract import LAYER_KIND_NAMES, RASTER_KIND
 from semantic_kernel_plugins.base_plugin import BasePlugin
 from semantic_kernel_plugins.plugin_invocation_logger import plugin_function_logger
@@ -66,6 +66,13 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         "create_map_visualization", "get_map_summary", "show_map", "compare_map_layers",
         "find_place", "describe_location", "search_nearby", "get_route", "get_reachable_area", "get_timezone",
     })
+    PUBLISHED_FILE_FORMATS = {"export_map": MAP_EXPORT_FORMATS}
+
+    @classmethod
+    def file_formats_for(cls, manifest: Dict[str, Any]) -> Dict[str, Any]:
+        """Only a map on the shared map server can be exported."""
+        shared = get_azure_maps_source(manifest) == AZURE_MAPS_SOURCE_SHARED_SERVER
+        return cls.PUBLISHED_FILE_FORMATS if shared else {}
 
     def __init__(self, manifest: Optional[Dict[str, Any]] = None):
         super().__init__(manifest)

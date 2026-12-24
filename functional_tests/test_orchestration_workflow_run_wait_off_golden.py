@@ -27,6 +27,9 @@ and a real ``True`` without Use Workflow Results In Chat, which the wait require
 
 The fixture was captured on the unmodified base, ``e1657efd9`` (before any wait change).
 
+Recaptured in 1.0.478 (map files an action saves). The only differences are two sentences of the
+planner prompt, on the files an action_invoke step may deliver.
+
 Recaptured in 1.0.325 (one check for every route that sends email or invites). The capture was
 diffed line by line against the fixture, and every difference is one deliberate change: the planner
 prompt tells an agent step that may send to state person_fields, and the person-field instructions

@@ -12,7 +12,9 @@ import uuid
 from action_usage_context import action_usage_identity, current_action_usage_identity
 from functions_orchestration_execution_policy import (
     current_orchestration_file_policy,
+    current_step_publications,
     orchestration_file_policy,
+    step_publications_scope,
 )
 from functions_orchestration_invocation_capture import (
     OrchestrationInvocationCapture,
@@ -170,6 +172,10 @@ class AgentExecutionFrame:
     orchestration_allow_generated_files: Optional[bool] = field(
         default_factory=current_orchestration_file_policy,
     )
+    # Which step's declared publishers may save a file (from 1.0.478). None forbids it, as the policy does.
+    orchestration_step_publications: Optional[object] = field(
+        default_factory=current_step_publications, repr=False, compare=False,
+    )
     invocation_capture: Optional[OrchestrationInvocationCapture] = field(default=None, repr=False, compare=False)
     invocation_settings: Optional[dict] = field(default=None, repr=False, compare=False)
 
@@ -243,7 +249,17 @@ def agent_execution(frame):
         )
         if isinstance(frame, AgentExecutionFrame) and not current_action_usage_identity() else nullcontext()
     )
-    with policy, source_policy, usage_scope:
+    # The policy clears the step's publications, so a frame that captured both restores both. Inside a
+    # scope that forbids files, only the step already running there may keep its own.
+    captured_publications = getattr(frame, 'orchestration_step_publications', None)
+    if captured_policy is None or (
+        current_orchestration_file_policy() is False and current_step_publications() is not captured_publications
+    ):
+        captured_publications = None
+    publications = (
+        step_publications_scope(captured_publications) if captured_publications is not None else nullcontext()
+    )
+    with policy, publications, source_policy, usage_scope:
         effective_policy = current_orchestration_file_policy()
         if isinstance(frame, AgentExecutionFrame) and captured_policy is not effective_policy:
             frame = replace(frame, orchestration_allow_generated_files=effective_policy)

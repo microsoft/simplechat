@@ -240,9 +240,13 @@ def bound_action_catalog(context):
     caller who holds the role, whatever the plan used. The gate itself is unchanged: a plan
     step naming an action its context does not list is rejected when the plan is validated
     for execution, before any step runs.
+
+    ``file_formats`` is left out (from 1.0.478): it only tells the planner what an action can save, and
+    a run that waited while the server was upgraded was bound to entries without it.
     """
     return [
-        action for action in (getattr(context, 'action_catalog', None) or [])
+        {key: value for key, value in action.items() if key != 'file_formats'}
+        for action in (getattr(context, 'action_catalog', None) or [])
         if not role_gated_action(action)
     ]
 

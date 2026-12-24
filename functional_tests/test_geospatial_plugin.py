@@ -2,7 +2,7 @@
 # test_geospatial_plugin.py
 """
 Functional test for the Geospatial action: its functions, its registration and its admin switch.
-Version: 1.0.387
+Version: 1.0.478
 Implemented in: 1.0.386
 
 This test ensures that an agent's call returns computed numbers with their unit and method, that a call
@@ -209,9 +209,40 @@ def test_coordinates_stay_out_of_the_logs(plugin, monkeypatch):
     assert plugin.logged and "122" not in repr(plugin.logged)
 
 
-def test_every_function_only_reads_and_is_described(plugin):
+def test_a_geojson_file_is_saved_in_the_calls_conversation(plugin, monkeypatch):
+    saved = []
+
+    def save(action, function, **options):
+        if options["conversation_id"] is None:
+            raise plugin.module.ActionFileError("A file can only be saved in a conversation.")
+        saved.append((function, options))
+        return {"file_name": options["file_name"], "artifact_message_id": "file-1"}
+
+    place = ["owner", "conversation-1", ""]
+    monkeypatch.setattr(plugin.module, "save_action_file", save)
+    monkeypatch.setitem(sys.modules, "functions_shared_map_action", types.SimpleNamespace(invocation_context=lambda: place))
+    result = plugin.action.create_geojson_file(json.dumps([{"type": "Feature", "geometry": json.loads(AREA)}]), "Survey: area")
+    assert result["success"] is True and result["feature_count"] == 1
+    assert result["file_name"] == "Survey area.geojson" and result["generated_file"]["artifact_message_id"] == "file-1"
+    function, options = saved[0]
+    assert function in plugin.action.PUBLISHED_FILE_FORMATS
+    assert (options["user_id"], options["conversation_id"]) == ("owner", "conversation-1")
+    assert json.loads(options["content"])["features"][0]["geometry"] == json.loads(AREA)
+
+    empty = plugin.action.create_geojson_file("[]")
+    assert empty["error_type"] == "validation"
+    place[1] = None
+    nowhere = plugin.action.create_geojson_file(SITE.join(['{"type": "Point", "coordinates": ', "}"]))
+    assert nowhere["error_type"] == "file_not_saved"
+    plugin.settings.update(OFF)
+    switched_off = plugin.action.create_geojson_file(AREA)
+    assert switched_off["error"] == rules.GEOSPATIAL_SWITCHED_OFF_MESSAGE
+    assert len(saved) == 1
+
+
+def test_only_the_file_function_changes_anything_and_every_function_is_described(plugin):
     action = plugin.action
-    assert set(action.get_functions()) == plugin.module.GeospatialPlugin.READ_ONLY_FUNCTIONS
+    assert set(action.get_functions()) - plugin.module.GeospatialPlugin.READ_ONLY_FUNCTIONS == {"create_geojson_file"}
     assert all(method["description"] for method in action.metadata["methods"])
     assert action.metadata["type"] == rules.GEOSPATIAL_PLUGIN_TYPE
 
