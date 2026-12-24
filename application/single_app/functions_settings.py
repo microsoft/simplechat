@@ -2492,6 +2492,8 @@ def get_settings(use_cosmos=False, include_source=False):
         # A legal workspace keeps its own copy of the conversations that use it. Only a copy: who can
         # read a conversation doesn't change.
         'enable_legal_case_records': False,
+        # Its Owner and Admins can read that copy, from after each member accepted that they can.
+        'enable_legal_case_conversation_reading': False,
 
         # Review center AI assist: suggested reviews for feedback and safety records, which a
         # reviewer applies or dismisses. The guidance is admin-authored and never sent to browsers.

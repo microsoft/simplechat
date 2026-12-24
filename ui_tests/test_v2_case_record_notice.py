@@ -107,6 +107,6 @@ def test_the_delete_question_and_the_workspace_page_say_only_what_is_true(page, 
     ui.open("/groups/group-a")
     page.get_by_role("button", name="What this means").click()
     notice = page.get_by_text("This is a legal workspace, and it is on legal hold.")
-    expect(notice).to_contain_text("Who can read your conversations has not changed.")
-    rule = "kept as part of its record" if keeps_record else "can\u2019t be deleted for now. Who can read"
+    expect(notice).to_contain_text("Your conversations are as private as they are in any other group.")
+    rule = "keeps a copy of the conversations" if keeps_record else "can\u2019t be deleted for now. Your conversations are"
     expect(notice).to_contain_text(rule)

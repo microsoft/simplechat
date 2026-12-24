@@ -435,6 +435,7 @@ export function GroupWorkspacePage() {
             ) : null}
             {ready && context.workspace.workspace_type === 'legal' ? (
                 <LegalWorkspaceBar key={context.scope.id} keepsRecord={context.workspace.keeps_case_record === true}
+                    teamReads={context.workspace.case_team_reads === true}
                     holdGroupId={section !== 'legal-hold' && resolved.some((entry) => entry.section.id === 'legal-hold' && entry.enabled)
                         ? context.scope.id : undefined} />
             ) : null}
@@ -494,7 +495,7 @@ export function GroupWorkspacePage() {
                                 <div><dt className="text-xs text-text-3">About this group</dt><dd className="break-words">{context.workspace.description || 'No description provided.'}</dd></div>
                                 <div><dt className="text-xs text-text-3">Owner</dt><dd className="break-words">{context.workspace.owner.display_name || 'Owner information unavailable'}{context.workspace.owner.email ? ` · ${context.workspace.owner.email}` : ''}</dd></div>
                             </dl>
-                            <WorkspaceConversationNotice scopeType="group" />
+                            <WorkspaceConversationNotice scopeType="group" caseTeamReads={context.workspace.case_team_reads === true} />
                             {monitoringOn ? <MonitoringOverviewLine groupId={context.scope.id} /> : null}
                             {context.agreement?.applies ? <AgreementOnOverview groupId={context.scope.id} ownerName={context.workspace.owner.display_name} /> : null}
                             <SharedWorkspaceOverview context={context} basePath={basePath} resolved={resolved} suspended={accessUnconfirmed}
@@ -605,7 +606,8 @@ export function GroupWorkspacePage() {
                                 ) : section === 'statistics' && !resourceId && groupSettingsAdapter ? (
                                     <GroupStatisticsSection adapter={groupSettingsAdapter} />
                                 ) : section === 'conversations' && !resourceId ? (
-                                    <ConversationsSection scopeType="group" scopeId={context.scope.id} />
+                                    <ConversationsSection scopeType="group" scopeId={context.scope.id}
+                                        caseName={context.workspace.case_team_reads ? context.workspace.name : undefined} />
                                 ) : section === 'legal-hold' && !resourceId ? (
                                     <LegalHoldPanel groupId={context.scope.id} disabled={accessUnconfirmed} />
                                 ) : section === 'links' && !resourceId ? (

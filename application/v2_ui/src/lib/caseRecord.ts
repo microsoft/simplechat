@@ -37,12 +37,31 @@ export function caseRecordWorkspaces(groups: readonly WorkspaceRef[] | undefined
     return keepers.filter((group) => inUse.has(group.id));
 }
 
+function listNames(workspaces: readonly WorkspaceRef[]): string {
+    const names = workspaces.map((workspace) => workspace.name);
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** The line once someone else can read a copy. Said without the conditions: what a person writes may always be read. */
+function readNotice(workspaces: readonly WorkspaceRef[], read: readonly WorkspaceRef[]): string {
+    const listed = listNames(workspaces);
+    if (workspaces.length === 1) {
+        return `${listed} keeps a copy of this conversation that its Owner and Admins can read. `
+            + 'The copy stays if you remove the conversation from your list.';
+    }
+    const kept = read.length === workspaces.length
+        ? `${listed} keep copies of this conversation that their Owners and Admins can read.`
+        : `${listed} keep copies of this conversation, and the Owner and Admins of ${listNames(read)} can read theirs.`;
+    return `${kept} The copies stay if you remove the conversation from your list.`;
+}
+
 /** The line above the message box, or null when no workspace keeps the conversation. */
 export function caseRecordNotice(workspaces: readonly WorkspaceRef[]): string | null {
     if (!workspaces.length) return null;
-    const names = workspaces.map((workspace) => workspace.name);
-    const listed = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    return names.length === 1
+    const read = workspaces.filter((workspace) => workspace.case_team_reads === true);
+    if (read.length) return readNotice(workspaces, read);
+    const listed = listNames(workspaces);
+    return workspaces.length === 1
         ? `This conversation is kept as part of ${listed}\u2019s record. It stays there if you remove it from your list.`
         : `This conversation is kept as part of the records of ${listed}. It stays there if you remove it from your list.`;
 }

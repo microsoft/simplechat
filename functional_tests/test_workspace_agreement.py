@@ -2,7 +2,7 @@
 # test_workspace_agreement.py
 """
 Functional test for workspace agreements.
-Version: 1.0.440
+Version: 1.0.479
 Implemented in: 1.0.440
 
 This test ensures that a member can't read, add to or chat with a group's documents before accepting
@@ -218,7 +218,9 @@ def test_a_legal_workspace_always_has_one(env):
     env.settings["enable_group_workspace_agreements"] = False
     shown = read(env, CASE)
     assert shown["required"] is True and shown["can_edit"] is True
-    assert (shown["agreement"]["version"], shown["agreement"]["text"]) == (1, policy.DEFAULT_LEGAL_AGREEMENT_TEXT)
+    assert (shown["agreement"]["version"], shown["agreement"]["text"]) == (
+        1, f"{policy.DEFAULT_LEGAL_AGREEMENT_TEXT}\n\n{policy.CASE_READING_SENTENCE}",
+    )
     assert shown["agreement"]["ask_on"] == list(policy.ASK_ON)
     with pytest.raises(PermissionError):
         check("member-1", "open", "case-1")
@@ -252,7 +254,7 @@ def test_an_owners_text_is_kept_when_the_default_changes(env, monkeypatch):
     for module in ("functions_workspace_agreement_policy", "functions_workspace_agreement_settings"):
         monkeypatch.setattr(sys.modules[module], "DEFAULT_LEGAL_AGREEMENT_TEXT", "A newer default.")
     shown = read(env, CASE)
-    assert shown["agreement"]["text"] == "For this case."
+    assert shown["agreement"]["text"] == f"For this case.\n\n{policy.CASE_READING_SENTENCE}"
     assert shown["editor"]["default"] == {"text": "A newer default.", "changed": True}
     taken = save(env, CASE, text="A newer default.").get_json()
     assert taken["agreement"]["version"] == 3 and taken["editor"]["default"]["changed"] is False
@@ -261,6 +263,7 @@ def test_an_owners_text_is_kept_when_the_default_changes(env, monkeypatch):
 def test_code_can_tell_whether_a_person_was_told_something(env, monkeypatch):
     agreement = sys.modules["functions_workspace_agreement"]
     code = policy.CASE_TEAM_READS_CONVERSATIONS
+    monkeypatch.setattr(policy, "CASE_READING_AVAILABLE", False)
     save(env, CASE, text="For this case.")
     env.as_user("member-1")
     accept(env, CASE)

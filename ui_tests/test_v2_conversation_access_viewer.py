@@ -242,9 +242,9 @@ def test_a_restricted_or_cut_conversation_says_so(access_ui):
     open_list(access_ui).get_by_role("button", name="Read Vendor payments").click()
     viewer = access_ui.page.get_by_test_id("granted-conversation")
     note = viewer.get_by_role("note")
-    expect(note).to_contain_text("3 other turns are left out")
-    expect(note).to_contain_text("Only its first part is shown")
-    expect(viewer.get_by_role("complementary").get_by_text("3 turns that did not use this group's documents")).to_be_visible()
+    expect(note).to_contain_text("3 other questions are hidden")
+    expect(note).to_contain_text("only the first part is shown")
+    expect(viewer.get_by_role("complementary").get_by_text("3 questions that didn\u2019t use this group's documents")).to_be_visible()
 
 
 def test_a_long_list_of_sources_opens_on_request(access_ui):

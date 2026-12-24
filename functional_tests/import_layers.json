@@ -130,6 +130,8 @@
     "functions_call_outcomes": "base",
     "functions_case_details": "services",
     "functions_case_details_policy": "base",
+    "functions_case_reading": "services",
+    "functions_case_reading_policy": "base",
     "functions_case_record_policy": "base",
     "functions_case_records": "services",
     "functions_chart_export": "base",

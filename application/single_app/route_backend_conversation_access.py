@@ -1,12 +1,13 @@
 # route_backend_conversation_access.py
-"""Read a conversation through an approved grant.
+"""Read a conversation through an approved grant, or a legal workspace's copy of one.
 
 - ``GET /api/workspaces/<scope_type>/<scope_id>/conversation-access/grants`` lists the caller's own
   grants in the workspace that still work.
 - ``GET /api/workspaces/<scope_type>/<scope_id>/conversation-access/conversations/<conversation_id>``
   returns one conversation.
 
-Only group workspaces have this. Every read goes through ``resolve_conversation_content_access`` and
+Only group workspaces have this. In a legal workspace with case reading on, its Owner and Admins need
+no grant for what ``functions_case_reading`` opens. Every read goes through ``resolve_conversation_content_access`` and
 is written to the activity log before it is returned; a read that can't be recorded is refused. A
 reader who has not accepted the group's current agreement is refused as everywhere else.
 There is no route here, and must be none, that changes a conversation.
@@ -19,7 +20,9 @@ from flask import jsonify, session
 from functions_activity_logging import log_conversation_access_event
 from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, login_required, user_required
+from functions_case_reading import read_case_conversation
 from functions_conversation_access import (
+    BASIS_CASE,
     ConversationAccessError,
     ConversationAccessUnavailableError,
     list_reader_grants,
@@ -52,9 +55,10 @@ def _answer(read, scope_id):
 def _read_conversation(scope_type, scope_id, conversation_id):
     user_id = get_current_user_id()
     access = resolve_conversation_content_access(user_id, scope_type, scope_id, conversation_id)
-    payload = read_granted_conversation(access)
+    by_case = access['basis'] == BASIS_CASE
+    payload = read_case_conversation(access) if by_case else read_granted_conversation(access)
     user = session.get('user', {})
-    grant = access['grant']
+    grant = access['grant'] or {}
     if not log_conversation_access_event(
         'conversation_content_viewed', user_id=user_id,
         user_email=user.get('preferred_username', user.get('email', '')), group_id=scope_id,
@@ -63,7 +67,9 @@ def _read_conversation(scope_type, scope_id, conversation_id):
             'case_number': grant.get('case_number'),
             'conversation_id': conversation_id, 'conversation_kind': payload['conversation']['kind'],
             'conversation_owner_id': payload['conversation']['owner']['id'],
-            'message_count': len(payload['messages']), 'content_scope': payload['content_scope'],
+            'message_count': payload['message_count'] if by_case else len(payload['messages']),
+            'content_scope': payload['content_scope'],
+            **({'basis': BASIS_CASE, 'closed_turn_count': payload['closed_turn_count']} if by_case else {}),
         },
     ):
         raise ConversationAccessUnavailableError()
@@ -91,5 +97,5 @@ def register_route_backend_conversation_access(bp):
     @login_required
     @user_required
     def api_workspace_conversation_access_read(scope_type, scope_id, conversation_id):
-        """Return one conversation the caller has an approved grant to read."""
+        """Return one conversation the caller has a grant to read, or a case's copy of it to its Owner or Admin."""
         return _answer(lambda: _read_conversation(scope_type, scope_id, conversation_id), scope_id)

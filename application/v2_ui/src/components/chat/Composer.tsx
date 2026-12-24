@@ -2168,6 +2168,11 @@ export function Composer({
         }
     };
 
+    const caseWorkspaces = caseRecordWorkspaces(bootstrap?.scope?.groups, {
+        searchAll: Boolean(options.documentSearch), contextItems, agentGroupId,
+        metadata: conversationMetadata?.conversation_id === activeConversationId ? conversationMetadata : null,
+    });
+
     return (
         <div className="chat-composer shrink-0 px-4 pb-2 md:pb-4">
             {largeRun && (
@@ -2195,15 +2200,13 @@ export function Composer({
                 {/* Above the input, matching the classic interface: the warning belongs
                     next to the message it is about, not below the send button. */}
                 <WebSearchNotice active={options.webSearch} />
-                <CaseRecordNotice workspaces={caseRecordWorkspaces(bootstrap?.scope?.groups, {
-                    searchAll: Boolean(options.documentSearch), contextItems, agentGroupId,
-                    metadata: conversationMetadata?.conversation_id === activeConversationId ? conversationMetadata : null,
-                })} />
+                <CaseRecordNotice workspaces={caseWorkspaces} />
                 <ChatConversationNotice
                     documents={Boolean(options.documentSearch || publicWorkspaceSelection || contextItems.length)}
                     group={Boolean(bootstrap?.scope?.active_group_id) || contextItems.some((item) => item.scope.kind === 'group')}
                     publicWorkspace={Boolean(publicWorkspaceSelection || bootstrap?.scope?.active_public_workspace_id)
                         || contextItems.some((item) => item.scope.kind === 'public')}
+                    caseTeamReads={caseWorkspaces.some((workspace) => workspace.case_team_reads === true)}
                 />
                 {!agentActive && !(orchestrating && autoModelRouting) && reasoningNotice?.key === reasoningKey &&
                     reasoningNotice.effectiveEffort === derivedReasoning && (

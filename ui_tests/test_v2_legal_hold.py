@@ -214,7 +214,7 @@ def test_the_legal_workspace_rules_link_to_the_section_for_people_who_have_it(pa
     meaning = page.get_by_role("group", name="What a legal workspace means")
     page.get_by_role("button", name="What this means").click()
     link = meaning.get_by_role("link", name="Open Legal hold")
-    expect(meaning).to_contain_text("The hold can\u2019t be released.")
+    expect(meaning).to_contain_text("always on legal hold")
     expect(link).to_have_count(1 if linked else 0)
     if linked:
         link.click()
