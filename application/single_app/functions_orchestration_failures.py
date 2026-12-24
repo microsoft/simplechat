@@ -98,6 +98,11 @@ _FAILURE_CLAUSES = {
         'the service that confirms the current setup of a source this step reads did not answer.'
     ),
     'execution_interrupted': 'this step stopped unexpectedly. The underlying cause was not recorded.',
+    # An answer that was held is given, and the attempt that was to go on from it never ran (from 1.0.413).
+    'steps_after_answer_not_run': (
+        'the answer was prepared, but the steps that follow it did not run. What they were to make, such '
+        'as a file, is missing. Ask for it again.'
+    ),
     'execution_expired': 'the execution lease expired before the worker recorded a final outcome.',
     'ownership_lost': 'this execution no longer owns the attempt and cannot publish further results.',
     'context_unavailable': 'the original context or access changed. Review the request and create a new plan.',

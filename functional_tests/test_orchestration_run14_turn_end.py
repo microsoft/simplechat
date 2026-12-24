@@ -2,7 +2,7 @@
 # test_orchestration_run14_turn_end.py
 """
 Functional test for the end of a turn the server stopped following.
-Version: 1.0.223
+Version: 1.0.413
 Implemented in: 0.261.554
 
 This test ensures that a failed attempt the server decided to follow and then could not
@@ -15,6 +15,7 @@ import sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from test_orchestration_harness_routes import modules  # noqa: E402,F401 (fixture)
+from test_support.orchestration_attempt_modules import attempt_source  # noqa: E402
 
 
 def test_a_turn_the_server_stopped_following_is_over_for_every_reader(modules, monkeypatch):
@@ -62,15 +63,11 @@ def test_the_end_of_a_turn_is_recorded_on_its_failed_attempt_once(modules, monke
 
 def test_a_preparation_that_lost_a_write_is_tried_again():
     print("Testing the server prepares the next attempt again after a concurrent write...")
-    with open(os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "..", "application", "single_app",
-        "route_backend_orchestration.py",
-    ), encoding="utf-8") as source_file:
-        source = source_file.read()
+    source = attempt_source()
     body = source[source.index("def _continue_failed_run("):source.index("def _mark_turn_not_continued(")]
     assert "for prepare_try in range(1, _PREPARE_NEXT_TRIES + 1):" in body
     assert "exc.code != 'recovery_changed' or prepare_try == _PREPARE_NEXT_TRIES" in body
-    assert "_mark_turn_not_continued(run_id, user_id, conversation_id)" in body
+    assert "_mark_turn_not_continued(run_id, user_id, conversation_id, reason)" in body
 
 
 def test_a_next_attempt_does_not_inherit_the_first_attempts_message_time():
