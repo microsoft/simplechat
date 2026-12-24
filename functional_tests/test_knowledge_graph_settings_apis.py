@@ -232,6 +232,13 @@ def test_an_owner_choice_survives_administrators_turning_the_feature_off(workspa
     assert workspace.scope.stored(workspace.env)["knowledge_graph"]["enabled"] is True
 
 
+def test_turning_the_graph_off_asks_for_its_files_to_be_cleared(workspace):
+    patch(workspace, {"enabled": True})
+    workspace.env.graph_queue.calls.clear()
+    patch(workspace, {"enabled": False})
+    assert [name for name, *_ in workspace.env.graph_queue.calls] == ["notify_scope_disabled"]
+
+
 # ---------------------------------------------------------------------------
 # The personal opt-in
 # ---------------------------------------------------------------------------
@@ -249,6 +256,7 @@ def personal_route(monkeypatch, *, allowed, stored):
     ))
     monkeypatch.setitem(sys.modules, "functions_knowledge_graph_queue", module_stub(
         "functions_knowledge_graph_queue", notify_scope_enabled=lambda *args: queued.append(args),
+        notify_scope_disabled=lambda *args: queued.append(("off", *args)),
         notify_sources_changed=lambda *args: queued.append(("sources", *args)),
     ))
     tree = ast.parse((APP_ROOT / "route_backend_users.py").read_text(encoding="utf-8"))
@@ -282,6 +290,12 @@ def test_a_user_opts_in_when_administrators_allow_it(monkeypatch):
     assert who == ["user-1", "personal", "user-1"] and before == {**after, "enabled": False}
     assert after["enabled"] and all(after.values()), "Every source is on until the user says otherwise."
     assert queued == [("personal", "user-1", "user-1")]
+
+
+def test_a_user_turns_the_graph_off(monkeypatch):
+    save, _saved, _logged, queued = personal_route(monkeypatch, allowed=False, stored={"knowledge_graph_enabled": True})
+    assert save(False)[0] == 200
+    assert queued == [("off", "personal", "user-1", "user-1")]
 
 
 def test_a_user_switches_a_source_off(monkeypatch):

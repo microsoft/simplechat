@@ -50,6 +50,8 @@ CLEAN = {
     "failed_users": 0,
     "refreshed_groups": 2,
     "failed_groups": 0,
+    "refreshed_public_workspaces": 3,
+    "failed_public_workspaces": 0,
     "refresh_timestamp": "2026-10-07T12:00:00+00:00",
 }
 
@@ -151,7 +153,7 @@ def test_refreshing_shows_progress_says_what_it_covered_and_reloads_the_section(
         lambda request: SUMMARY_PATH in request.url and "force_refresh=1" in request.url,
     ):
         ui.release()
-    expect(strip.get_by_role("status")).to_have_text("Data refreshed. Updated 5 users and 2 groups.")
+    expect(strip.get_by_role("status")).to_have_text("Data refreshed. Updated 5 users, 2 groups and 3 public workspaces.")
     expect(button).not_to_have_attribute("aria-busy", "true")
     expect(button).to_have_text("Refresh data")
     assert ui.refresh_calls == [{}], "The second click must not start a second run."
@@ -162,14 +164,15 @@ def test_refreshing_shows_progress_says_what_it_covered_and_reloads_the_section(
 
 def test_a_refresh_that_skipped_people_is_a_warning_that_stays(refresh_ui):
     ui = refresh_ui
-    ui.refresh_response = {**CLEAN, "failed_users": 1, "failed_groups": 3}
+    ui.refresh_response = {**CLEAN, "failed_users": 1, "failed_groups": 3, "failed_public_workspaces": 1}
     ui.open()
     strip = ui.strip()
 
     strip.get_by_role("button").click()
     message = strip.get_by_role("status")
     expect(message).to_have_text(
-        "Data refreshed with problems. Updated 5 users and 2 groups; 1 user and 3 groups could not be refreshed."
+        "Data refreshed with problems. Updated 5 users, 2 groups and 3 public workspaces; "
+        "1 user, 3 groups and 1 public workspace could not be refreshed."
     )
     expect(message.locator("p")).to_have_class(re.compile("text-warn"))
     # A problem stays until the next run; only a clean result clears itself.
@@ -196,7 +199,7 @@ def test_a_failed_refresh_is_reported_and_reloads_nothing(refresh_ui):
     ui.refresh_response = dict(CLEAN)
     strip.get_by_role("button").click()
     expect(strip.get_by_role("alert")).to_have_count(0)
-    expect(strip.get_by_role("status")).to_have_text("Data refreshed. Updated 5 users and 2 groups.")
+    expect(strip.get_by_role("status")).to_have_text("Data refreshed. Updated 5 users, 2 groups and 3 public workspaces.")
 
 
 def test_an_answer_that_does_not_say_it_finished_is_not_called_a_success(refresh_ui):
@@ -230,7 +233,7 @@ def test_other_sections_reload_too(refresh_ui):
 
     with page.expect_request(lambda request: urlsplit(request.url).path == ACTIVITY_PATH):
         ui.strip().get_by_role("button").click()
-    expect(ui.strip().get_by_role("status")).to_have_text("Data refreshed. Updated 5 users and 2 groups.")
+    expect(ui.strip().get_by_role("status")).to_have_text("Data refreshed. Updated 5 users, 2 groups and 3 public workspaces.")
     assert ui.activity_loads > before, "The activity log should be read again after a refresh"
 
 

@@ -108,7 +108,7 @@ def test_deleting_a_document_deletes_what_was_read_from_it(world, enabled):
 def test_a_storage_failure_never_reaches_the_document_operation(world):
     world.versions.fail_reads = True
     world.upload("d1", "text")
-    queue.notify_document_deleted({"id": "d1", "group_id": GROUP, "graph_status": "in_graph"})
+    queue.notify_document_deleted({"id": "d1", "group_id": GROUP, "graph_updated_at": "2026-12-23"})
     messages = [message for message, extra in world.logs if extra and extra.get("error_type") == "AzureError"]
     assert len(messages) == 2
 

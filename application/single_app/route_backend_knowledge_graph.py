@@ -1,5 +1,6 @@
 # route_backend_knowledge_graph.py
-"""Routes of a workspace's published knowledge graph, and of the single items it leaves out.
+"""Routes of a workspace's published knowledge graph, of the single items it leaves out, and to
+start it again after it failed.
 
 The workspace is always the one in the path. Access, filtering and payloads are decided in
 ``functions_knowledge_graph_reads``; the shapes are the "Read API" section of
@@ -26,6 +27,7 @@ from functions_knowledge_graph_reads import (
     read_graph_themes,
     read_graph_versions,
 )
+from functions_knowledge_graph_rebuild import rebuild_graph
 from functions_knowledge_graph_source_items import (
     REMOVABLE_SOURCE_TYPES,
     read_graph_source_items,
@@ -103,6 +105,15 @@ def register_route_backend_knowledge_graph(bp):
     def api_knowledge_graph_status(scope_type, scope_id):
         """Read whether the graph is on, its published version, its size and any build in progress."""
         return read_graph_status(get_current_user_id(), scope_type, scope_id)
+
+    @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/rebuild', methods=['POST'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_knowledge_graph_read_boundary
+    def api_knowledge_graph_rebuild(scope_type, scope_id):
+        """Read what failed again and build a new version, for the owner and admins. Returns the status."""
+        return rebuild_graph(get_current_user_id(), scope_type, scope_id)
 
     @bp.route('/api/knowledge-graph/<scope_type>/<scope_id>/schema', methods=['GET'])
     @swagger_route(security=get_auth_security())

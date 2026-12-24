@@ -2,7 +2,7 @@
 # test_knowledge_graph_store.py
 """
 Functional test for the knowledge graph storage layer.
-Version: 1.0.437
+Version: 1.0.454
 Implemented in: 1.0.350
 
 This test ensures that graph extractions, elements and versions are stored as the contract in
@@ -65,8 +65,9 @@ GROUPS = {
         lambda row, params: row["source_entity_type"] != "" and row["target_entity_type"] != "",
     "(c.source_entity_type = '' OR c.target_entity_type = '')":
         lambda row, params: row["source_entity_type"] == "" or row["target_entity_type"] == "",
-    "(c.item_type != 'job' OR c.job_type = @build_job)":
-        lambda row, params: row["item_type"] != "job" or row["job_type"] == params["@build_job"],
+    "(c.item_type != 'job' OR ARRAY_CONTAINS(@summary_jobs, c.job_type))":
+        lambda row, params: row["item_type"] != "job" or row["job_type"] in params["@summary_jobs"],
+    "ARRAY_CONTAINS(@source_types, c.source_type)": lambda row, params: row.get("source_type") in params["@source_types"],
     "ARRAY_CONTAINS(@job_types, c.job_type)": lambda row, params: row.get("job_type") in params["@job_types"],
     "ARRAY_CONTAINS(@statuses, c.status)": lambda row, params: row.get("status") in params["@statuses"],
     "ARRAY_CONTAINS(@ids, c.id)": lambda row, params: row["id"] in params["@ids"],

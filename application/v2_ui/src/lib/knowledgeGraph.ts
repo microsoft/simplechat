@@ -87,6 +87,34 @@ export interface KnowledgeGraphBuild {
     total_documents: number;
     completed_documents: number;
     failed_documents: number;
+    /** The step the build is at, and how far that step is where it can be counted. Null until the first one starts. */
+    phase: string | null;
+    phase_number: number | null;
+    phase_count: number | null;
+    phase_completed: number | null;
+    phase_total: number | null;
+}
+
+export interface KnowledgeGraphReadingCount {
+    total: number;
+    completed: number;
+    failed: number;
+}
+
+/** Files being read before a version can be built. */
+export interface KnowledgeGraphReading {
+    documents: KnowledgeGraphReadingCount;
+    /** Conversations, memories and generated files, for a personal workspace. */
+    other: KnowledgeGraphReadingCount | null;
+}
+
+export interface KnowledgeGraphFailure {
+    /** A stable code; `message` is what people read. */
+    code: string;
+    message: string;
+    failed_at: string | null;
+    /** When it is tried again without anyone doing anything, or null when it isn't. */
+    retry_at: string | null;
 }
 
 export interface KnowledgeGraphStatus {
@@ -99,6 +127,12 @@ export interface KnowledgeGraphStatus {
     size_bytes: number | null;
     updated_at: string | null;
     build: KnowledgeGraphBuild | null;
+    /** Null while nothing is being read. */
+    reading: KnowledgeGraphReading | null;
+    /** Why the last build failed, also while it waits to be tried again. */
+    failure: KnowledgeGraphFailure | null;
+    /** Whether the caller may start what failed again: a build, or files that couldn't be read. */
+    can_rebuild: boolean;
     /** Null while the graph is turned off. */
     status: KnowledgeGraphState | null;
     /** When the version in use was published. `updated_at` also moves when a build starts or fails. */
@@ -230,6 +264,8 @@ export interface KnowledgeGraphClient {
     edges: (query?: KnowledgeGraphEdgeQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphListedEdge>>;
     /** Managers only; the server refuses anyone else. */
     versions: (signal?: AbortSignal) => Promise<KnowledgeGraphVersion[]>;
+    /** Read what failed again and build a new version. For the owner and admins, while `can_rebuild`. */
+    rebuild: () => Promise<KnowledgeGraphStatus>;
     sourceItems: (query?: KnowledgeGraphSourceQuery, signal?: AbortSignal) => Promise<KnowledgeGraphPage<KnowledgeGraphSourceItem>>;
     /** Remove one item from the graph, or add it back. */
     setSourceIncluded: (sourceId: string, included: boolean) => Promise<void>;
@@ -346,10 +382,42 @@ function readBuild(value: unknown): KnowledgeGraphBuild | null {
     if (value === undefined || value === null) return null;
     if (!isRecord(value) || !isCount(value.total_documents) || !isCount(value.completed_documents)
         || !isCount(value.failed_documents)) throw invalid('build status');
+    const count = (item: unknown): number | null => {
+        if (item === undefined || item === null) return null;
+        if (!isCount(item)) throw invalid('build status');
+        return item;
+    };
     return {
         total_documents: value.total_documents,
         completed_documents: value.completed_documents,
         failed_documents: value.failed_documents,
+        phase: typeof value.phase === 'string' ? value.phase : null,
+        phase_number: count(value.phase_number),
+        phase_count: count(value.phase_count),
+        phase_completed: count(value.phase_completed),
+        phase_total: count(value.phase_total),
+    };
+}
+
+function readReadingCount(value: unknown): KnowledgeGraphReadingCount {
+    if (!isRecord(value) || !isCount(value.total) || !isCount(value.completed) || !isCount(value.failed)) {
+        throw invalid('reading status');
+    }
+    return { total: value.total, completed: value.completed, failed: value.failed };
+}
+
+function readReading(value: unknown): KnowledgeGraphReading | null {
+    if (value === undefined || value === null) return null;
+    if (!isRecord(value)) throw invalid('reading status');
+    return { documents: readReadingCount(value.documents), other: value.other === null ? null : readReadingCount(value.other) };
+}
+
+function readFailure(value: unknown): KnowledgeGraphFailure | null {
+    if (value === undefined || value === null) return null;
+    if (!isRecord(value) || !isIdentifier(value.code) || typeof value.message !== 'string') throw invalid('failure');
+    return {
+        code: value.code, message: value.message,
+        failed_at: readTimestamp(value.failed_at, 'failure'), retry_at: readTimestamp(value.retry_at, 'failure'),
     };
 }
 
@@ -408,6 +476,9 @@ export function readKnowledgeGraphStatus(value: unknown): KnowledgeGraphStatus {
         size_bytes: value.size_bytes,
         updated_at: readTimestamp(value.updated_at, 'status'),
         build: readBuild(value.build),
+        reading: readReading(value.reading),
+        failure: readFailure(value.failure),
+        can_rebuild: value.can_rebuild === true,
         status: value.status as KnowledgeGraphState | null,
         published_at: readTimestamp(value.published_at, 'status'),
         sources: readSourceCounts(value.sources),
@@ -563,6 +634,7 @@ export function createKnowledgeGraphClient(scope: KnowledgeGraphScope): Knowledg
             page_size: pageSize(query.pageSize),
         }), signal)),
         versions: async (signal) => readKnowledgeGraphVersions(await api.get<unknown>(`${base}/versions`, signal)),
+        rebuild: async () => readKnowledgeGraphStatus(await api.post<unknown>(`${base}/rebuild`, {})),
         sourceItems: async (query = {}, signal) => readKnowledgeGraphSourcePage(
             await api.get<unknown>(withQuery(`${base}/sources`, {
                 query: query.query?.trim(),
@@ -618,6 +690,57 @@ export function knowledgeGraphSourceSummary(sources: readonly KnowledgeGraphSour
 /** What a node is, in the words the lists and the graph share. */
 export function knowledgeGraphNodeType(node: Pick<KnowledgeGraphNode, 'node_kind' | 'entity_type'>): string {
     return node.entity_type || KNOWLEDGE_GRAPH_NODE_KIND_LABELS[node.node_kind];
+}
+
+const BUILD_PHASE_LABELS: Record<string, string> = {
+    embedding: 'preparing entities',
+    merging: 'joining entities that are the same',
+    themes: 'grouping entities into themes',
+    writing: 'storing the graph',
+    indexing: 'adding it to search',
+    publishing: 'publishing',
+};
+
+export interface KnowledgeGraphProgress {
+    /** Names the progress bar. */
+    label: string;
+    detail: string;
+    percent: number;
+}
+
+/** How far the graph is, in words and as a share of the stage it is in, or null when nothing can be counted. */
+export function knowledgeGraphProgress(
+    status: Pick<KnowledgeGraphStatus, 'building_version' | 'build' | 'reading'>,
+): KnowledgeGraphProgress | null {
+    const share = (done: number, total: number) => (total ? Math.min(1, done / total) : 0);
+    if (status.building_version !== null) {
+        const { build } = status;
+        const label = `Building version ${status.building_version}`;
+        if (!build?.phase_number || !build.phase_count) return { label, detail: `${label}.`, percent: 0 };
+        const counted = build.phase_completed !== null && build.phase_total
+            ? `, ${build.phase_completed.toLocaleString()} of ${build.phase_total.toLocaleString()}` : '';
+        // A step this version of the page doesn't know is still counted.
+        const name = build.phase && Object.prototype.hasOwnProperty.call(BUILD_PHASE_LABELS, build.phase)
+            ? `${BUILD_PHASE_LABELS[build.phase]}, ` : '';
+        return {
+            label,
+            detail: `${label}: ${name}step ${build.phase_number} of ${build.phase_count}${counted}.`,
+            percent: Math.round(100 * share(
+                build.phase_number - 1 + share(build.phase_completed ?? 0, build.phase_total ?? 0), build.phase_count,
+            )),
+        };
+    }
+    if (!status.reading) return null;
+    const { documents, other } = status.reading;
+    const total = documents.total + (other?.total ?? 0);
+    const failed = documents.failed + (other?.failed ?? 0);
+    const done = documents.completed + (other?.completed ?? 0) + failed;
+    const label = other ? 'Reading files and conversations' : 'Reading files';
+    return {
+        label,
+        detail: `${label}: ${done.toLocaleString()} of ${total.toLocaleString()} read${failed ? `, ${failed.toLocaleString()} failed` : ''}.`,
+        percent: Math.round(100 * share(done, total)),
+    };
 }
 
 export interface DocumentGraphStatusView {

@@ -70,7 +70,9 @@ def compose_theme_for_viewer(cluster, *, entity_count, sub_theme_count, top_memb
     summary = cluster.get('summary') if written_from and not set(written_from).intersection(
         denied_source_ids or ()
     ) else None
-    names = [member['name'] for member in top_members[:THEME_TITLE_MEMBERS] if member.get('name')]
+    # An email's addresses and subjects name a theme only when nothing else does.
+    named = sorted(top_members, key=lambda member: bool((member.get('attributes') or {}).get('structural')))
+    names = [member['name'] for member in named[:THEME_TITLE_MEMBERS] if member.get('name')]
     return {
         'id': cluster['id'], 'level': cluster.get('level') or 0, 'parent_id': cluster.get('parent_cluster_id'),
         # A title the model wrote belongs to its summary and is shown or withheld with it.

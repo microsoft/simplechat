@@ -11,6 +11,7 @@ workspaces, kept when it cannot be read, and shown with the graph's real state. 
 stand-ins and reads no Azure service.
 """
 
+import inspect
 import json
 import shutil
 import subprocess
@@ -63,13 +64,19 @@ class Container:
             )])
         if query.startswith("SELECT VALUE COUNT(1)") and "node_kind" in query:
             return iter([sum(row["item_type"] == "node" and row["node_kind"] == "entity" for row in rows)])
+        if query.startswith("SELECT VALUE COUNT(1)") and "@source_types" in query:
+            return iter([sum(
+                row["item_type"] == "job" and row["job_type"] == params["@job_type"]
+                and row["source_type"] in params["@source_types"] and row["status"] in params["@statuses"]
+                and row["updated_at"] >= params["@since"] for row in rows
+            )])
         if query.startswith("SELECT VALUE COUNT(1)") and "@job_types" in query:
             return iter([sum(
                 row["item_type"] == "job" and row["job_type"] in params["@job_types"]
                 and row["status"] in params["@statuses"] for row in rows
             )])
         assert query.startswith("SELECT c.item_type, c.version"), f"Unknown query: {query}"
-        return iter([dict(row) for row in rows if row["item_type"] != "job" or row["job_type"] == params["@build_job"]])
+        return iter([dict(row) for row in rows if row["item_type"] != "job" or row["job_type"] in params["@summary_jobs"]])
 
 
 class Blobs:
@@ -103,7 +110,7 @@ def version(number, status, size_bytes=0, ready=False, scope=SCOPE):
 
 def job(job_type, status, source_id=""):
     return {"id": f"job-{job_type}-{source_id}", "scope_key": SCOPE, "item_type": "job", "job_type": job_type,
-            "status": status}
+            "source_type": "document" if source_id else None, "status": status, "updated_at": "2026-12-23T10:00:00+00:00"}
 
 
 def node(graph_key, node_id, kind="entity"):
@@ -196,6 +203,24 @@ def test_status_is_the_same_live_and_when_measured(world, items, status, buildin
     assert store.measure_workspace_graph_storage(SCOPE)["summary"] == live
 
 
+def test_reading_and_failures_are_the_same_live_and_when_measured(world):
+    waiting = {**job("build_version", "queued"), "failure_code": "throttled", "error": "Busy.", "failed_at": "t1",
+               "not_before": "2026-12-23T14:00:00+00:00"}
+    world.versions.items = [
+        state(published_version=1), {**version(1, "published"), "started_at": "2026-12-23T09:00:00+00:00"}, waiting,
+        job("extract_source", "queued", "d1"), job("extract_source", "succeeded", "d2"), job("extract_source", "failed", "d3"),
+        {**job("extract_source", "succeeded", "d4"), "updated_at": "2026-12-20T10:00:00+00:00"},
+        {**job("extract_source", "queued", "conversation:c1"), "source_type": "conversation"},
+    ]
+    live = store.get_workspace_graph_summary(SCOPE)
+    assert live["reading"] == {"documents": {"total": 3, "completed": 1, "failed": 1}, "other": None}
+    assert live["failure"] == {
+        "code": "throttled", "message": "Busy.", "failed_at": "t1", "retry_at": "2026-12-23T14:00:00+00:00",
+    }
+    assert live["can_rebuild"] is True
+    assert store.measure_workspace_graph_storage(SCOPE)["summary"] == live
+
+
 def test_published_time_is_that_of_the_version_in_use(world):
     fill(world)
     assert store.get_workspace_graph_summary(SCOPE)["published_at"] == "2026-12-22T10:00:00+00:00"
@@ -265,9 +290,9 @@ def test_a_failed_read_keeps_the_last_figures(refresh):
 
 
 def test_public_workspace_refresh_uses_the_same_functions():
-    # The route module cannot be imported without the whole application, so its use is read.
+    body = inspect.getsource(metrics.enhance_public_workspace_with_activity)
+    # The route module cannot be imported without the whole application, so it is read.
     source = (ROOT / "application/single_app/route_backend_control_center.py").read_text(encoding="utf-8")
-    body = source[source.index("def enhance_public_workspace_with_activity"):source.index("def get_activity_trends_data")]
     assert "refresh_knowledge_graph_metrics(\n            enhanced['activity'], 'public', workspace_id" in body
     assert "apply_cached_knowledge_graph_metrics(enhanced['activity'], cached_metrics)" in body
     assert "'knowledge_graph': enhanced['activity']['knowledge_graph']," in body

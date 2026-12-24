@@ -117,6 +117,10 @@ class KnowledgeGraphVersionError(KnowledgeGraphStoreError):
     """The version does not exist or is not in a state that allows the operation."""
 
 
+class KnowledgeGraphVersionSupersededError(KnowledgeGraphVersionError):
+    """A newer version than the one being published is already published."""
+
+
 # --- Keys -------------------------------------------------------------------------------
 
 
@@ -317,7 +321,7 @@ def _split_extraction_part(base, part):
 def save_extraction_parts(source_type, source_id, source_revision, scope_key, parts):
     """Store the model output of one source revision, replacing an earlier save of it.
 
-    ``parts`` holds one or more ``{extraction_model, ontology_revision, entities,
+    ``parts`` holds one or more ``{extraction_model, ontology_revision, text_revision, entities,
     relationships, tables, token_usage}``. A part over the Cosmos item limit is split further.
     Returns the number of items stored.
     """
@@ -344,6 +348,7 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
             'save_id': save_id,
             'extraction_model': part.get('extraction_model'),
             'ontology_revision': part.get('ontology_revision'),
+            'text_revision': part.get('text_revision'),
             'token_usage': {field: int(usage.get(field) or 0) for field in TOKEN_FIELDS},
             'created_at': created_at,
         }
@@ -371,20 +376,8 @@ def save_extraction_parts(source_type, source_id, source_revision, scope_key, pa
     return len(items)
 
 
-def get_extraction(source_id, source_revision):
-    """Return one source revision's extraction as a single object, or None.
-
-    None also covers a save that did not finish: its parts are incomplete or come from
-    two different saves.
-    """
-    source_id, source_revision = str(source_id or '').strip(), str(source_revision or '').strip()
-    if not source_id or not source_revision:
-        return None
-    parts = [_clean(item) for item in _query(
-        cosmos_graph_extractions_container, source_id,
-        'SELECT * FROM c WHERE c.source_revision = @revision ORDER BY c.part',
-        (('@revision', source_revision),),
-    )]
+def _join_extraction_parts(parts):
+    """One extraction from its stored parts, or None when a save did not finish."""
     if not parts:
         return None
     first = parts[0]
@@ -402,6 +395,47 @@ def get_extraction(source_id, source_revision):
         field: sum(part['token_usage'][field] for part in parts) for field in TOKEN_FIELDS
     }
     return extraction
+
+
+def get_extraction(source_id, source_revision):
+    """Return one source revision's extraction as a single object, or None.
+
+    None also covers a save that did not finish: its parts are incomplete or come from
+    two different saves.
+    """
+    source_id, source_revision = str(source_id or '').strip(), str(source_revision or '').strip()
+    if not source_id or not source_revision:
+        return None
+    return _join_extraction_parts([_clean(item) for item in _query(
+        cosmos_graph_extractions_container, source_id,
+        'SELECT * FROM c WHERE c.source_revision = @revision ORDER BY c.part',
+        (('@revision', source_revision),),
+    )])
+
+
+def get_extraction_of_text(source_id, text_revision):
+    """Return the stored extraction for which the model read exactly this text, or None.
+
+    A source that is read from its file as well is stored under a revision that also names the
+    file and the reader. ``text_revision`` names the text alone, so what the model found in it
+    can be used again when only the reader changed. An extraction saved before the field existed
+    has the text's revision as its own.
+    """
+    source_id, text_revision = str(source_id or '').strip(), str(text_revision or '').strip()
+    if not source_id or not text_revision:
+        return None
+    by_revision = {}
+    for item in _query(
+        cosmos_graph_extractions_container, source_id,
+        'SELECT * FROM c WHERE c.text_revision = @text_revision ORDER BY c.part',
+        (('@text_revision', text_revision),),
+    ):
+        by_revision.setdefault(item['source_revision'], []).append(_clean(item))
+    for parts in by_revision.values():
+        extraction = _join_extraction_parts(parts)
+        if extraction is not None:
+            return extraction
+    return get_extraction(source_id, text_revision)
 
 
 # --- Graph elements ---------------------------------------------------------------------
@@ -939,48 +973,100 @@ def measure_graph_size_bytes(scope_key):
     return _measure_graph(graph_key)[0]['size_bytes'] if graph_key else 0
 
 
-def _summarize_workspace(records, sources_waiting):
+def _count_reading(scope_key, version, count_jobs):
+    """Return how far reading a workspace's files has come, or None when none is waiting to be read.
+
+    Counted from the jobs that read them. A file read since the build of the published version
+    began belongs to this round. ``other`` counts conversations and the like, for a personal
+    workspace only: a group's members cannot all open the same ones.
+    """
+    since = (version or {}).get('started_at') or ''
+
+    def progress(source_types):
+        waiting = count_jobs(source_types, (JOB_QUEUED, JOB_RUNNING), '')
+        completed = count_jobs(source_types, (JOB_SUCCEEDED,), since)
+        failed = count_jobs(source_types, (JOB_FAILED,), since)
+        return {'total': waiting + completed + failed, 'completed': completed, 'failed': failed}, waiting
+
+    documents, waiting = progress((SOURCE_DOCUMENT,))
+    other, other_waiting = progress(CONTENT_SOURCE_TYPES) if scope_key.startswith('personal:') else (None, 0)
+    if not waiting and not other_waiting:
+        return None
+    return {'documents': documents, 'other': other if other and other['total'] else None}
+
+
+def _describe_failure(jobs):
+    """Return why the workspace's last work failed, or None. ``retry_at`` is None when it gave up."""
+    for job_type in (JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE):
+        job = jobs.get(job_type) or {}
+        if job.get('status') == JOB_FAILED or (job.get('status') == JOB_QUEUED and job.get('failure_code')):
+            return {
+                'code': job.get('failure_code') or 'unexpected', 'message': job.get('error') or '',
+                'failed_at': job.get('failed_at') or job.get('updated_at'),
+                'retry_at': job.get('not_before') if job['status'] == JOB_QUEUED else None,
+            }
+    return None
+
+
+def _summarize_workspace(scope_key, records, sources_waiting, count_jobs):
     """Return the published version, the running build and one status from a workspace's records.
 
     ``sources_waiting`` says whether documents are still to be read; ``records`` may leave out
-    the jobs that read them.
+    the jobs that read them. ``count_jobs(source_types, statuses, since)`` counts those.
     """
     state = next((item for item in records if item['item_type'] == 'workspace_state'), {})
     published = state.get('published_version')
     versions = {item['version']: item for item in records if item['item_type'] == 'version'}
-    # A workspace has one build job, so its status is that of the last build.
-    last_build = next((
-        item['status'] for item in records
-        if item['item_type'] == 'job' and item['job_type'] == JOB_BUILD_VERSION
-    ), None)
-    build_unfinished = last_build in (JOB_QUEUED, JOB_RUNNING)
+    # A workspace has one job of each of these types, so its status is that of the last run.
+    jobs = {item['job_type']: item for item in records if item['item_type'] == 'job'}
+    build_unfinished = (jobs.get(JOB_BUILD_VERSION) or {}).get('status') in (JOB_QUEUED, JOB_RUNNING)
+    failure = _describe_failure(jobs)
     # A worker that stopped for good leaves building_version behind, so its job decides.
     building = bool(state.get('building_version')) and build_unfinished
     if building:
         status = WORKSPACE_BUILDING
     elif build_unfinished or sources_waiting:
         status = WORKSPACE_QUEUED
-    elif last_build == JOB_FAILED:
+    elif failure:
         status = WORKSPACE_FAILED
     else:
         status = WORKSPACE_READY if published else WORKSPACE_NOT_BUILT
+    working = build_unfinished or sources_waiting
     return {
         'status': status,
         'published_version': published,
         'published_at': versions.get(published, {}).get('published_at'),
         'building_version': state.get('building_version') if building else None,
         'build': state.get('build') if building else None,
+        'reading': _count_reading(scope_key, versions.get(published), count_jobs) if sources_waiting else None,
+        'failure': failure,
+        # Files that failed can be read again too, also after a build that published without them.
+        'can_rebuild': bool(failure) or (not working and count_jobs((SOURCE_DOCUMENT,), (JOB_FAILED,), '') > 0),
     }
 
 
 def get_workspace_graph_summary(scope_key):
-    """Return ``{status, published_version, published_at, building_version, build}`` of a workspace."""
-    return _summarize_workspace(list(_query(
-        cosmos_graph_versions_container, _require_scope_key(scope_key),
-        'SELECT c.item_type, c.version, c.published_at, c.published_version, c.building_version, c.build, '
-        "c.job_type, c.status FROM c WHERE (c.item_type != 'job' OR c.job_type = @build_job)",
-        (('@build_job', JOB_BUILD_VERSION),),
-    )), has_unfinished_source_jobs(scope_key))
+    """Return ``{status, published_version, published_at, building_version, build, reading, failure,
+    can_rebuild}`` of a workspace."""
+    _require_scope_key(scope_key)
+
+    def count_jobs(source_types, statuses, since):
+        return next(iter(_query(
+            cosmos_graph_versions_container, scope_key,
+            "SELECT VALUE COUNT(1) FROM c WHERE c.item_type = 'job' AND c.job_type = @job_type AND "
+            'ARRAY_CONTAINS(@source_types, c.source_type) AND ARRAY_CONTAINS(@statuses, c.status) AND '
+            'c.updated_at >= @since',
+            (('@job_type', JOB_EXTRACT_SOURCE), ('@source_types', list(source_types)),
+             ('@statuses', list(statuses)), ('@since', since)),
+        )), 0)
+
+    return _summarize_workspace(scope_key, list(_query(
+        cosmos_graph_versions_container, scope_key,
+        'SELECT c.item_type, c.version, c.started_at, c.published_at, c.published_version, c.building_version, '
+        'c.build, c.job_type, c.status, c.error, c.failure_code, c.failed_at, c.not_before, c.updated_at '
+        "FROM c WHERE (c.item_type != 'job' OR ARRAY_CONTAINS(@summary_jobs, c.job_type))",
+        (('@summary_jobs', [JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE]),),
+    )), has_unfinished_source_jobs(scope_key), count_jobs)
 
 
 def measure_workspace_graph_storage(scope_key):
@@ -994,14 +1080,20 @@ def measure_workspace_graph_storage(scope_key):
     records = [_clean(item) for item in _query(
         cosmos_graph_versions_container, _require_scope_key(scope_key), 'SELECT * FROM c',
     )]
+    jobs = [record for record in records if record['item_type'] == 'job']
+
+    def count_jobs(source_types, statuses, since):
+        return sum(
+            job['job_type'] == JOB_EXTRACT_SOURCE and job.get('source_type') in source_types
+            and job['status'] in statuses and (job.get('updated_at') or '') >= since for job in jobs
+        )
+
     measured = {
         'cosmos_bytes': sum(_stored_bytes(record) for record in records),
         'indexed_entity_count': 0,
-        'summary': _summarize_workspace(records, any(
-            record['item_type'] == 'job' and record['job_type'] in SOURCE_JOB_TYPES
-            and record['status'] in (JOB_QUEUED, JOB_RUNNING)
-            for record in records
-        )),
+        'summary': _summarize_workspace(scope_key, records, any(
+            job['job_type'] in SOURCE_JOB_TYPES and job['status'] in (JOB_QUEUED, JOB_RUNNING) for job in jobs
+        ), count_jobs),
     }
     if not records:
         return measured
@@ -1069,7 +1161,7 @@ def publish_version(scope_key, version, *, excluded_document_ids=None):
 
     def switch(state):
         if (state.get('published_version') or 0) > version:
-            raise KnowledgeGraphVersionError('A newer graph version is already published.')
+            raise KnowledgeGraphVersionSupersededError('A newer graph version is already published.')
         state.update(measured, published_version=version)
         if (state.get('building_version') or 0) <= version:
             state.update(building_version=None, build=None)
@@ -1238,8 +1330,10 @@ JOB_BUILD_VERSION = 'build_version'
 JOB_BACKFILL_SCOPE = 'backfill_scope'
 JOB_INDEX_VERSION = 'index_version'
 JOB_SCAN_SOURCES = 'scan_sources'
+JOB_RELEASE_SCOPE = 'release_scope'
 JOB_TYPES = frozenset({
     JOB_EXTRACT_SOURCE, JOB_BUILD_VERSION, JOB_BACKFILL_SCOPE, JOB_INDEX_VERSION, JOB_SCAN_SOURCES,
+    JOB_RELEASE_SCOPE,
 })
 # Jobs that feed a build. A build waits until its workspace has none of them left.
 SOURCE_JOB_TYPES = (JOB_EXTRACT_SOURCE, JOB_BACKFILL_SCOPE, JOB_SCAN_SOURCES)
@@ -1248,6 +1342,8 @@ JOB_QUEUED = 'queued'
 JOB_RUNNING = 'running'
 JOB_SUCCEEDED = 'succeeded'
 JOB_FAILED = 'failed'
+# What a job says of its failures until it is asked for again or succeeds.
+NO_FAILURE = {'failure_code': None, 'failures': 0, 'failed_at': None}
 
 SYSTEM_PARTITION = 'system'
 RECONCILE_STATE_ID = 'system:reconcile'
@@ -1298,14 +1394,14 @@ def queue_graph_job(
             job['not_before'] = min(job['not_before'], due_at)
         else:
             job['not_before'] = due_at
-        job.update(status=JOB_QUEUED, attempts=0, error=None, rerun=False)
+        job.update(status=JOB_QUEUED, attempts=0, error=None, rerun=False, **NO_FAILURE)
 
     now = _now_iso()
     return _update_item(cosmos_graph_versions_container, job_id, scope_key, change, default={
         'id': job_id, 'scope_key': scope_key, 'item_type': 'job', 'job_type': job_type,
         'status': None, 'source_type': source_type, 'source_id': source_id, 'source_revision': None,
         'version': None, 'outcome': None, 'attempts': 0, 'lease_owner': None, 'lease_expires_at': None,
-        'not_before': None, 'rerun': False, 'requested_by': None, 'error': None,
+        'not_before': None, 'rerun': False, 'requested_by': None, 'error': None, **NO_FAILURE,
         'created_at': now, 'updated_at': now,
     })
 
@@ -1342,6 +1438,28 @@ def has_unfinished_source_jobs(scope_key):
         'ARRAY_CONTAINS(@job_types, c.job_type) AND ARRAY_CONTAINS(@statuses, c.status)',
         (('@job_types', list(SOURCE_JOB_TYPES)), ('@statuses', [JOB_QUEUED, JOB_RUNNING])),
     )), 0))
+
+
+def has_running_graph_jobs(scope_key):
+    """Whether a worker is at work on the workspace, apart from clearing its files' status.
+
+    A job whose lease has passed does not count: its worker is gone, and while the graph is off
+    for the whole application nobody takes it over.
+    """
+    return bool(next(iter(_query(
+        cosmos_graph_versions_container, _require_scope_key(scope_key),
+        "SELECT VALUE COUNT(1) FROM c WHERE c.item_type = 'job' AND ARRAY_CONTAINS(@job_types, c.job_type) "
+        "AND c.status = 'running' AND c.lease_expires_at >= @now",
+        (('@job_types', sorted(JOB_TYPES - {JOB_RELEASE_SCOPE})), ('@now', _now_iso())),
+    )), 0))
+
+
+def list_failed_graph_jobs(scope_key):
+    """Return the workspace's jobs that failed and are not tried again by themselves."""
+    return [_clean(item) for item in _query(
+        cosmos_graph_versions_container, _require_scope_key(scope_key),
+        "SELECT * FROM c WHERE c.item_type = 'job' AND c.status = 'failed'",
+    )]
 
 
 def list_source_jobs(scope_key):
@@ -1389,19 +1507,25 @@ def renew_graph_job(job, lease_seconds):
     return _update_owned_job(job, lambda current: current.update(lease_expires_at=_later_iso(lease_seconds)))
 
 
-def finish_graph_job(job, *, status, error=None, retry_in_seconds=None, **results):
+def finish_graph_job(job, *, status, error=None, failure_code=None, retry_in_seconds=None, **results):
     """Record how a running job ended.
 
-    With ``retry_in_seconds`` it is queued again and keeps its attempts. A job that was asked
-    for again while it ran is queued as new work, whatever its result.
+    With ``retry_in_seconds`` it is queued again and keeps its attempts and the reason it failed.
+    A job that was asked for again while it ran is queued as new work, whatever its result.
     """
     if status not in (JOB_SUCCEEDED, JOB_FAILED):
         raise ValueError('A job finishes as "succeeded" or "failed".')
 
     def change(current):
-        current.update(results, status=status, error=error, lease_owner=None, lease_expires_at=None)
+        failures = int(current.get('failures') or 0) + 1
+        current.update(results, status=status, error=error, lease_owner=None, lease_expires_at=None, **(
+            NO_FAILURE if status == JOB_SUCCEEDED
+            else {'failure_code': failure_code, 'failures': failures, 'failed_at': _now_iso()}
+        ))
         if current.get('rerun'):
-            current.update(status=JOB_QUEUED, attempts=0, error=None, rerun=False, not_before=_now_iso())
+            current.update(
+                status=JOB_QUEUED, attempts=0, error=None, rerun=False, not_before=_now_iso(), **NO_FAILURE,
+            )
         elif retry_in_seconds is not None:
             current.update(status=JOB_QUEUED, not_before=_later_iso(retry_in_seconds))
 
@@ -1600,7 +1724,7 @@ def count_unfinished_graph_jobs(job_type):
 
 
 def set_build_progress(scope_key, progress):
-    """Record ``{total_documents, completed_documents, failed_documents}``, or None when no build runs."""
+    """Record how far the build is, in the contract's ``build`` fields, or None when no build runs."""
     def change(state):
         state['build'] = progress
 
