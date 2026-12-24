@@ -626,11 +626,11 @@ def _describe_conversation_access(record, facts):
     facts.add("Reader", _value(record, "conversation_access", "grantee", "email"))
     facts.add("Approved by", _value(record, "conversation_access", "approved_by", "email"))
     if viewed:
-        facts.add("Allowed by", "The case record" if access.get("basis") == "case_record" else "An approval")
+        facts.add("Access", "Owner or Admin of the case" if access.get("basis") == "case_record" else "Approved request")
     facts.add("Conversation ID", access.get("conversation_id"))
     facts.add("Conversation owner ID", access.get("conversation_owner_id"))
     facts.add("Messages shown", access.get("message_count"))
-    facts.add("Turns not shown", access.get("closed_turn_count"))
+    facts.add("Questions hidden", access.get("closed_turn_count"))
     facts.add("Conversations covered", access.get("conversation_count"))
     facts.add("Ends", access.get("expires_at"))
     facts.add("Case number", case_number)

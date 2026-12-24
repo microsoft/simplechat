@@ -92,7 +92,7 @@ def case_reading_setting_errors(updates, current_settings):
         return {}
     if case_records_enabled({**(current_settings or {}), **updates}):
         return {}
-    return {CASE_READING_ENABLED_SETTING: "Turn on keeping case conversations first."}
+    return {CASE_READING_ENABLED_SETTING: "Turn on \"Keep case conversations with the legal workspace\" first."}
 
 
 # ---------------------------------------------------------------------------

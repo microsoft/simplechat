@@ -492,8 +492,8 @@ its conversations without a request.
 
 1. Open **Conversations** in the workspace and choose one. On a wide screen it opens beside the list.
 2. Read it. You can't change, export or join it, and each one you open is recorded.
-3. If some turns aren't shown, choose **Ask to read**. A different person has to approve. The page
-   doesn't say why a turn isn't shown.
+3. If some questions are hidden, choose **Ask to read** to request access. Someone else reviews your
+   request.
 
 A conversation opens only if it began after everyone in it accepted the workspace agreement. From the
 point where it uses another private source, such as a member's own documents, nothing more opens. A conversation that a

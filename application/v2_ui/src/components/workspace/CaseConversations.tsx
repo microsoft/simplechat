@@ -39,7 +39,7 @@ function personOf(row: ConversationUsageRow): string {
 
 /** What a row is called. Without titles, a person's conversations are told apart by their dates. */
 function nameOf(row: ConversationUsageRow, titles: boolean): string {
-    return titles ? row.conversation_title || 'Untitled conversation' : `Conversation of ${personOf(row)}`;
+    return titles ? row.conversation_title || 'Untitled conversation' : `${personOf(row)}\u2019s conversation`;
 }
 
 function CaseRow({ row, titles, selected, onOpen }: {
@@ -53,11 +53,11 @@ function CaseRow({ row, titles, selected, onOpen }: {
                 {[titles ? personOf(row) : '', shortDate(row.last_used_at)].filter(Boolean).join(' \u00b7 ')}
             </span>
             <span className="mt-0.5 block text-xs text-text-3">
-                {readable ? describeConversationTurns(row) : 'A workflow run. It can\u2019t be read here.'}
+                {readable ? describeConversationTurns(row) : 'Workflow runs can\u2019t be opened here.'}
             </span>
             <span className="mt-1 flex flex-wrap gap-1 empty:hidden">
                 {row.conversation_kind === 'collaboration' ? <Pill>Shared conversation</Pill> : null}
-                {row.conversation_state !== 'active' ? <Pill tone="warn">Removed from the member's list, kept by the case</Pill> : null}
+                {row.conversation_state !== 'active' ? <Pill tone="warn">No longer in the member's own list</Pill> : null}
             </span>
         </>
     );
@@ -113,19 +113,18 @@ function CaseReader({ groupId, groupName, row, titles, request, onBack }: {
                 {value?.conversation.title || nameOf(row, titles)}
             </h3>
             <p className="mt-0.5 text-xs break-words text-text-2">
-                {[personOf(row), row.user.display_name ? row.user.email : '', `first used ${shortDate(row.first_used_at)}`].filter(Boolean).join(' \u00b7 ')}
+                {[personOf(row), row.user.display_name ? row.user.email : '', `in this case since ${shortDate(row.first_used_at)}`].filter(Boolean).join(' \u00b7 ')}
             </p>
             {error ? (
                 <div className="mt-3"><SectionError message={error} action={<GlassButton size="sm"
                     onClick={() => setAttempt((current) => current + 1)}>Retry</GlassButton>} /></div>
             ) : !value ? <div className="mt-3"><SectionSkeleton rows={4} /></div> : (
                 <div className="mt-3 space-y-4">
-                    <p role="note" aria-label="How you are reading this" className="flex gap-2 rounded-xl border border-edge bg-info-soft px-3 py-2 text-xs leading-relaxed text-text-2">
+                    <p role="note" aria-label="About this conversation" className="flex gap-2 rounded-xl border border-edge bg-info-soft px-3 py-2 text-xs leading-relaxed text-text-2">
                         <Lock size={14} className="mt-0.5 shrink-0 text-info" aria-hidden="true" />
                         <span>
-                            {byCase ? `You are reading the case record of ${groupName}.`
-                                : `You are reading this with approved access, until ${shortDate(value.access.expires_at)}.`}{' '}
-                            You can't change, export or join this conversation. Opening it was recorded in the activity log.
+                            {byCase ? `You\u2019re reading ${groupName}\u2019s copy of this conversation.`
+                                : `Your request was approved, so you can read this conversation until ${shortDate(value.access.expires_at)}.`}
                         </span>
                     </p>
                     {closed ? <ClosedTurnsSummary closed={closed} open={byCase?.message_count ?? 0}
@@ -296,7 +295,8 @@ export function CaseConversations({ groupId, groupName }: { groupId: string; gro
                     ) : loading ? <SectionSkeleton rows={4} /> : !result?.conversations.length ? (
                         <EmptyState icon={<MessagesSquare size={28} />}
                             title={query.filters.search || query.filters.user_id ? 'No matching conversations' : 'No conversations yet'}
-                            description={query.filters.search || query.filters.user_id ? 'Try a different title or person.'
+                            description={query.filters.search || query.filters.user_id
+                                ? (titles ? 'Try a different title or person.' : 'Try a different person.')
                                 : "Conversations appear here once they use this workspace's documents."} />
                     ) : (
                         <>
@@ -329,7 +329,7 @@ export function CaseConversations({ groupId, groupName }: { groupId: string; gro
                     ) : (
                         <GlassPanel elevation="flat">
                             <EmptyState icon={<MessagesSquare size={28} />} title="Choose a conversation to read"
-                                description="Each one you open is recorded in the activity log." />
+                                description="It opens here, next to the list." />
                         </GlassPanel>
                     )}
                 </div>

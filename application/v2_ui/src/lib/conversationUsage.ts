@@ -159,9 +159,9 @@ export function workspaceConversationNotice(
     features: Features, scopeType: 'group' | 'public', caseTeamReads = false,
 ): string | null {
     if (caseTeamReads) {
-        return "When a conversation uses this workspace's documents, it becomes part of the case record. The workspace's owner "
-            + 'and admins can see who had it, when, and which documents it used, and can read it if it began after everyone in it '
-            + 'accepted the workspace agreement and for as long as it uses no other private source.';
+        return 'This workspace keeps a copy of the conversations that use its documents. The owner and admins can see who had '
+            + 'them, when, and which documents they used. They can also read the ones that started after everyone in them accepted '
+            + 'the workspace agreement, up to the point where another private source is used.';
     }
     if (!conversationListVisible(features, scopeType)) return null;
     return `When a conversation uses this workspace's documents, the workspace's owner and admins can see ${WHAT_IS_LISTED}. `
@@ -186,5 +186,5 @@ export function chatConversationNotice(
     if (!audience.length) return null;
     return `If this conversation uses their documents, ${audience.join(' and ')} can see ${WHAT_IS_LISTED}. `
         + `Administrators can too.${scope.group ? readingNotice(features) : ''}`
-        + (scope.caseTeamReads ? ' The case record above is different: its Owner and Admins can read the conversation.' : '');
+        + (scope.caseTeamReads ? ' The Owner and Admins of a legal workspace named above can also read it.' : '');
 }

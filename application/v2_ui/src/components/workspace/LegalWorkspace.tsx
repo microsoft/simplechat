@@ -48,9 +48,9 @@ const RECORD_RULES = 'This is a legal workspace, and it is on legal hold. The ho
 
 export const LEGAL_WORKSPACE_RECORD_NOTICE = `${RECORD_RULES} Who can read your conversations has not changed.`;
 
-export const LEGAL_WORKSPACE_READING_NOTICE = `${RECORD_RULES} The workspace\u2019s Owner and Admins can read that copy if the `
-    + 'conversation began after everyone in it accepted the workspace agreement, and for as long as it uses no other private '
-    + 'source. Anything else in it needs a request that a different person approves.';
+export const LEGAL_WORKSPACE_READING_NOTICE = `${RECORD_RULES} The Owner and Admins can read conversations that started `
+    + 'after everyone in them accepted the workspace agreement. They need someone else\u2019s approval for older ones, and for '
+    + 'everything from the point where a conversation uses another private source, such as your own documents.';
 
 export function LegalWorkspaceBadge() {
     return (

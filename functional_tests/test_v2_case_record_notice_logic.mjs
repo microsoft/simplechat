@@ -50,9 +50,9 @@ assert.doesNotMatch(`${one} ${caseRecordNotice(groups.slice(0, 2))}`, /\bread\b|
 
 // Once the workspace's Owner and Admins can read its copy, the line says so, and only of those workspaces.
 const read = groups.slice(0, 2).map((group) => ({ ...group, case_team_reads: true }));
-assert.match(caseRecordNotice([read[0]]), /The workspace\u2019s Owner and Admins can read it\. It stays there/);
-assert.match(caseRecordNotice(read), /Their Owners and Admins can read it\./);
-assert.match(caseRecordNotice([read[0], groups[1]]), /The Owner and Admins of Case 12 can read it\./);
+assert.match(caseRecordNotice([read[0]]), /^Case 12 keeps a copy of this conversation that its Owner and Admins can read\. The copy stays if you remove/);
+assert.match(caseRecordNotice(read), /^Case 12 and Case 9 keep copies of this conversation that their Owners and Admins can read\./);
+assert.match(caseRecordNotice([read[0], groups[1]]), /, and the Owner and Admins of Case 12 can read theirs\./);
 
 assert.match(caseRecordDeleteNote(groups), /its copy stays\.$/);
 assert.equal(caseRecordDeleteNote([groups[2]]), '');

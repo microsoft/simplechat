@@ -7849,10 +7849,10 @@ ADMIN_SETTINGS_FIELDS = {
             "role": "capability",
             "label": "Owner and Admins can read case conversations",
             "help": (
-                "The Owner and Admins of a legal workspace can read its copy of a conversation without "
-                "asking for approval. Only conversations that began after everyone in them accepted the "
-                "workspace agreement open, and only while they use nothing but the case. Every "
-                "conversation opened is recorded."
+                "The Owner and Admins of a legal workspace can read its conversations without asking for "
+                "approval. This covers conversations that started after everyone in them accepted the "
+                "workspace agreement, up to the point where they use a private source from outside the "
+                "case. The activity log records each conversation they open."
             ),
             "default": False,
             "depends_on": {"key": "enable_legal_case_records", "equals": True},

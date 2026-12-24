@@ -41,6 +41,7 @@ class CaseFixture(UsageFixture):
         self.titles = titles
         self.conversation_reads, self.asked, self.waiting = [], [], []
         self.status = 200
+        self.requests_on = True
         self.answer = [message(1, "user", "Who paid?"), message(2, "assistant", "Acme paid."), {"closed_turns": 2}]
         self.groups["group-a"]["workspace"].update({
             "name": "Case 12", "workspace_type": "legal", "legal_since": "2026-12-01T09:00:00+00:00",
@@ -54,7 +55,7 @@ class CaseFixture(UsageFixture):
 
     def _bootstrap(self):
         payload = super()._bootstrap()
-        payload["features"]["enable_workspace_conversation_access_requests"] = True
+        payload["features"]["enable_workspace_conversation_access_requests"] = self.requests_on
         return payload
 
     def _route(self, route):
@@ -68,7 +69,7 @@ class CaseFixture(UsageFixture):
                 return
             route.fulfill(json={
                 "conversation": {"id": "conversation-1", "kind": "personal", "title": "", "owner": DANA},
-                "access": {"basis": "case_record", "grant_id": None, "expires_at": None, "can_ask": bool(closed)},
+                "access": {"basis": "case_record", "grant_id": None, "expires_at": None, "can_ask": self.requests_on},
                 "content_scope": "workspace_turns", "messages": self.answer, "message_count": len(shown),
                 "closed_turn_count": closed, "truncated": False,
             })
@@ -92,18 +93,20 @@ def test_an_owner_reads_the_case_record(page, theme, width, height):
     ui.open(PAGE, theme=theme, width=width, height=height)
     row = page.get_by_role("button", name=re.compile("^Vendor payments"))
     expect(row).to_be_visible()
-    expect(page.get_by_text("Removed from the member's list, kept by the case")).to_be_visible()
+    expect(page.get_by_text("No longer in the member's own list")).to_be_visible()
     expect(page.get_by_role("button", name=re.compile("^Nightly run"))).to_have_count(0)
     assert ui.conversation_reads == [], "nothing opens by itself: every read is recorded"
 
     row.click()
     reader = page.get_by_test_id("case-reader")
     expect(reader.get_by_text("Acme paid.")).to_be_visible()
-    expect(reader.get_by_role("note", name="How you are reading this")).to_contain_text("You are reading the case record of Case 12.")
+    expect(reader.get_by_role("note", name="About this conversation")).to_contain_text(
+        "You\u2019re reading Case 12\u2019s copy of this conversation.")
     # What is closed is counted, with the way to read it and no reason.
-    expect(reader.get_by_text("2 turns not shown")).to_be_visible()
-    expect(reader.get_by_role("note", name="Turns not shown")).to_contain_text("a different person")
-    assert not re.search(r"personal|private|source|agreement", reader.get_by_role("note", name="Turns not shown").inner_text())
+    expect(reader.get_by_text("2 questions hidden", exact=True)).to_be_visible()
+    note = reader.get_by_role("note", name="Hidden questions")
+    expect(note).to_contain_text("2 questions and their answers are hidden. You can request access, and someone else will review your request.")
+    assert not re.search(r"personal|private|source|agreement", note.inner_text())
     assert ui.conversation_reads == ["conversation-1"]
     SCREENSHOTS.mkdir(parents=True, exist_ok=True)
     page.screenshot(path=str(SCREENSHOTS / f"reading-{theme}-{width}.png"))
@@ -133,8 +136,8 @@ def test_closed_turns_can_be_asked_for(page):
     ui.answer = [{"closed_turns": 3}]
     ui.open(PAGE)
     page.get_by_role("button", name=re.compile("^Vendor payments")).click()
-    note = page.get_by_role("note", name="Turns not shown")
-    expect(note).to_contain_text("doesn\u2019t open this conversation")
+    note = page.get_by_role("note", name="Hidden questions")
+    expect(note).to_contain_text("This whole conversation is hidden. You can request access")
     note.get_by_role("button", name="Ask to read").click()
     request = page.get_by_role("region", name="Your request")
     expect(request.get_by_role("heading", name="Your request")).to_be_focused()
@@ -142,6 +145,17 @@ def test_closed_turns_can_be_asked_for(page):
     request.get_by_role("button", name="Ask to read 1").click()
     expect(page.get_by_text("Request sent.")).to_be_visible()
     assert ui.asked[0]["coverage"] == {"mode": "conversations", "conversation_ids": ["conversation-1"]}
+
+
+def test_one_hidden_question_and_no_way_to_ask_are_said_plainly(page):
+    ui = CaseFixture(page)
+    ui.answer = [message(1, "user", "Who paid?"), message(2, "assistant", "Acme paid."), {"closed_turns": 1}]
+    ui.requests_on = False
+    ui.open(PAGE)
+    page.get_by_role("button", name=re.compile("^Vendor payments")).click()
+    note = page.get_by_role("note", name="Hidden questions")
+    expect(note).to_have_text("1 question and its answer are hidden. Access requests aren\u2019t available for this conversation.")
+    expect(page.get_by_text("1 question hidden", exact=True)).to_be_visible()
 
 
 def test_a_waiting_request_links_to_its_approval(page):
@@ -154,8 +168,8 @@ def test_a_waiting_request_links_to_its_approval(page):
     }]
     ui.open(PAGE)
     page.get_by_role("button", name=re.compile("^Vendor payments")).click()
-    note = page.get_by_role("note", name="Turns not shown")
-    expect(note).to_contain_text("Your request is waiting for approval.")
+    note = page.get_by_role("note", name="Hidden questions")
+    expect(note).to_contain_text("Your request for access is waiting for approval.")
     expect(note.get_by_role("link", name="Open request")).to_have_attribute(
         "href", re.compile(r"/approvals/group/request-1\?group_id=group-a$"))
     expect(note.get_by_role("button", name="Ask to read")).to_have_count(0)
@@ -176,7 +190,7 @@ def test_a_read_that_fails_is_explained_and_can_be_tried_again(page):
 def test_without_titles_people_and_dates_name_the_conversations(page):
     ui = CaseFixture(page, titles=False)
     ui.open(PAGE)
-    expect(page.get_by_role("button", name=re.compile("^Conversation of Dana Whitfield"))).to_be_visible()
+    expect(page.get_by_role("button", name=re.compile("^Dana Whitfield\u2019s conversation"))).to_be_visible()
     expect(page.get_by_label("Title contains")).to_have_count(0)
     page.get_by_label("Person").select_option("dana")
     page.wait_for_timeout(300)
@@ -196,6 +210,6 @@ def test_the_workspace_page_says_who_can_read(page, reads):
     ui.open("/groups/group-a")
     page.get_by_role("button", name="What this means").click()
     rules = page.get_by_text("This is a legal workspace, and it is on legal hold.")
-    expect(rules).to_contain_text("Owner and Admins can read that copy" if reads else "Who can read your conversations has not changed.")
+    expect(rules).to_contain_text("The Owner and Admins can read conversations that started after" if reads else "Who can read your conversations has not changed.")
     approval = page.get_by_text("only if a different person approves")
     expect(approval).to_have_count(0 if reads else 1)

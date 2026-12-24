@@ -21,7 +21,7 @@ export function ConversationsSection({ scopeType, scopeId, caseName }: {
     return (
         <div className="space-y-4">
             <SectionIntro title="Conversations" description={caseName
-                ? 'This case\u2019s record of the conversations that used its documents. Each one you open is recorded in the activity log.'
+                ? 'Conversations that used this case\u2019s documents. Each one you open is recorded in the activity log.'
                 : DESCRIPTIONS[scopeType]} />
             {caseName ? <CaseConversations key={scopeId} groupId={scopeId} groupName={caseName} />
                 : <ConversationUsageList scopeType={scopeType} scopeId={scopeId} />}

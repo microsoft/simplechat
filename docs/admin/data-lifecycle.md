@@ -245,8 +245,8 @@ removed. See [Legal Case Records](https://github.com/microsoft/simplechat/blob/m
 **Owner and Admins can read case conversations** lets the Owner and Admins of a legal workspace read that
 copy without asking for approval. A conversation opens only if it began after everyone in it accepted the
 workspace agreement, and only up to the point where it uses another private source. That includes a
-member's own documents, other groups, Microsoft 365, agents and workflows. Turns that stay closed are counted, with no
-reason given. The approved requests above are still the way to read those. Each conversation opened is
+member's own documents, other groups, Microsoft 365, agents and workflows. The page shows how many
+questions are hidden, and readers can request access to them as described above. Each conversation opened is
 recorded in Activity Logs, and nothing is shown if that fails. Members accept the agreement again
 before anything opens, and the line in chat tells them who can read.
 
