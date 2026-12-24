@@ -17,6 +17,7 @@ import time
 from jsonschema import Draft202012Validator
 
 from functions_appinsights import log_event
+from functions_orchestration_model_failures import model_provider_failure
 from model_endpoint_clients import is_response_format_rejection
 
 
@@ -36,24 +37,38 @@ MAX_ONTOLOGY_TYPES = 40
 CODE_MODEL_UNAVAILABLE = "model_unavailable"
 CODE_STRUCTURED_OUTPUT_REJECTED = "structured_output_rejected"
 CODE_CALL_FAILED = "call_failed"
+CODE_CALL_REFUSED = "call_refused"
+CODE_THROTTLED = "throttled"
+CODE_TIMED_OUT = "timed_out"
+CODE_PROVIDER_UNAVAILABLE = "provider_unavailable"
 CODE_TRUNCATED = "truncated"
 CODE_INVALID_OUTPUT = "invalid_output"
 CODE_INVALID_ONTOLOGY = "invalid_ontology"
 CODE_NO_TEXT = "no_text"
 CODE_TABULAR_UNREADABLE = "tabular_unreadable"
+CODE_EMAIL_UNREADABLE = "email_unreadable"
 
 # Failures that every further call with the same model would repeat.
 MODEL_WIDE_FAILURE_CODES = frozenset({CODE_MODEL_UNAVAILABLE, CODE_STRUCTURED_OUTPUT_REJECTED})
+# The model gave no reply, as opposed to one that cannot be used.
+CALL_FAILURE_CODES = frozenset({
+    CODE_CALL_FAILED, CODE_CALL_REFUSED, CODE_THROTTLED, CODE_TIMED_OUT, CODE_PROVIDER_UNAVAILABLE,
+})
 
 FAILURE_MESSAGES = {
     CODE_MODEL_UNAVAILABLE: "The selected model is not available.",
     CODE_STRUCTURED_OUTPUT_REJECTED: "The selected model does not accept structured output.",
     CODE_CALL_FAILED: "The model call failed.",
+    CODE_CALL_REFUSED: "The model refused the request.",
+    CODE_THROTTLED: "The model service is receiving too many requests.",
+    CODE_TIMED_OUT: "The model service did not answer in time.",
+    CODE_PROVIDER_UNAVAILABLE: "The model service could not be reached.",
     CODE_TRUNCATED: "The model's reply was cut off before it was complete.",
     CODE_INVALID_OUTPUT: "The model's reply did not match the required structure.",
     CODE_INVALID_ONTOLOGY: "The ontology needs at least one entity type and one relationship type.",
     CODE_NO_TEXT: "There is no text to read.",
     CODE_TABULAR_UNREADABLE: "This spreadsheet is damaged, protected or larger than the reader supports.",
+    CODE_EMAIL_UNREADABLE: "The stored file of this email is damaged or is not an Outlook message.",
 }
 
 ONTOLOGY_INSTRUCTIONS = (
@@ -112,18 +127,22 @@ def load_document_text_units(document_id, *, scope_type, scope_id, user_id=None,
     if scope_type not in SCOPE_TYPES:
         raise ValueError("Unknown workspace type.")
     from functions_documents import get_ordered_document_chunks
-    from functions_knowledge_graph_sources import VIDEO_CHUNK_FIELDS, build_video_text_unit, is_video_file
+    from functions_knowledge_graph_sources import (
+        AUDIO_CHUNK_FIELDS, VIDEO_CHUNK_FIELDS, build_recording_text_unit, is_audio_file, is_video_file,
+    )
 
-    video = is_video_file(file_name)
+    fields = (
+        VIDEO_CHUNK_FIELDS if is_video_file(file_name) else AUDIO_CHUNK_FIELDS if is_audio_file(file_name) else ()
+    )
     chunks = get_ordered_document_chunks(
         document_id,
         scope_id if scope_type == "personal" else user_id,
         group_id=scope_id if scope_type == "group" else None,
         public_workspace_id=scope_id if scope_type == "public" else None,
-        **({"extra_fields": VIDEO_CHUNK_FIELDS} if video else {}),
+        **({"extra_fields": fields} if fields else {}),
     )
-    if video:
-        return [unit for unit in map(build_video_text_unit, chunks) if unit["text"]]
+    if fields:
+        return [unit for unit in map(build_recording_text_unit, chunks) if unit["text"]]
     return [
         {"chunk_id": chunk["id"], "page_number": chunk.get("page_number"), "text": chunk["chunk_text"]}
         for chunk in chunks
@@ -192,7 +211,24 @@ def _resolve_model(model_selection, settings, identity_context):
             extra={"error_type": type(error).__name__},
             level=logging.WARNING,
         )
-        raise KnowledgeGraphExtractionError(CODE_MODEL_UNAVAILABLE) from error
+        passes = model_provider_failure(error) is not None
+        raise KnowledgeGraphExtractionError(
+            CODE_PROVIDER_UNAVAILABLE if passes else CODE_MODEL_UNAVAILABLE,
+        ) from error
+
+
+def classify_model_error(error):
+    """Return the code of a model call that raised, from the error's type and HTTP status."""
+    failure = model_provider_failure(error)
+    if failure is not None:
+        return {
+            "provider_rate_limited": CODE_THROTTLED, "provider_quota_exceeded": CODE_THROTTLED,
+            "provider_timeout": CODE_TIMED_OUT,
+        }.get(failure["code"], CODE_PROVIDER_UNAVAILABLE)
+    status = getattr(error, "status_code", None)
+    if status in (401, 403, 404):
+        return CODE_MODEL_UNAVAILABLE
+    return CODE_CALL_REFUSED if status in (400, 413, 422) else CODE_CALL_FAILED
 
 
 def _declares_no_structured_output(client):
@@ -246,7 +282,7 @@ def _call_model(client, model, *, instructions, content, name, schema, purpose):
                         reply, record["code"] = None, CODE_INVALID_OUTPUT
     except Exception as error:
         record["code"] = (
-            CODE_STRUCTURED_OUTPUT_REJECTED if is_response_format_rejection(error) else CODE_CALL_FAILED
+            CODE_STRUCTURED_OUTPUT_REJECTED if is_response_format_rejection(error) else classify_model_error(error)
         )
         record["error_type"] = type(error).__name__
     record["elapsed_ms"] = int((time.monotonic() - started) * 1000)
@@ -787,7 +823,7 @@ def classify_table_columns(table_profiles, ontology, *, model_selection, setting
                     usage[key] += record["token_usage"][key]
                 if on_call is not None:
                     on_call(record)
-                if record["code"] in (CODE_CALL_FAILED, *MODEL_WIDE_FAILURE_CODES):
+                if record["code"] in CALL_FAILURE_CODES | MODEL_WIDE_FAILURE_CODES:
                     raise KnowledgeGraphExtractionError(record["code"], calls=calls, token_usage=usage)
                 problems = (
                     [{"code": record["code"]}] if record["code"] else _classification_problems(reply, len(names))

@@ -484,7 +484,8 @@ def _table_locations(node, rows):
     read = {row['document_id'] for row in rows}
     return [
         reference['locator'] for reference in node.get('source_refs') or []
-        if reference.get('locator') and reference.get('document_id') in read
+        # Records of a JSON, XML or YAML file have a place too, but no calculation can open them.
+        if (reference.get('locator') or {}).get('kind') == 'tabular' and reference.get('document_id') in read
     ][:MAX_TABLE_LOCATIONS]
 
 

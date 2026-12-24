@@ -1,8 +1,8 @@
 // controlCenterRefresh.ts
 // The decisions behind the Control Center's "Refresh data" strip.
 //
-// The Users and Groups views, and the figures on the Dashboard that come from them, read stored
-// snapshots of each user's and group's activity rather than counting live. A refresh
+// The Users, Groups and Public workspaces views, and the figures on the Dashboard that come from
+// them, read stored snapshots of each one's activity rather than counting live. A refresh
 // recalculates those snapshots for everyone. It runs by itself on a daily schedule and on
 // demand from the Control Center, and what an administrator needs to see is when it last
 // ran, when it runs next, and whether the run they just asked for covered everyone.
@@ -22,7 +22,7 @@ import {
     type StoredInstant,
 } from './adminOperations';
 
-/** `POST` recalculates every user's and group's stored figures. */
+/** `POST` recalculates every user's, group's and public workspace's stored figures. */
 export const CONTROL_CENTER_REFRESH_ENDPOINT = '/api/admin/control-center/refresh';
 
 /** `GET` reports the last refresh and the daily schedule. */
@@ -57,12 +57,14 @@ export function readRefreshStatus(payload: unknown): RefreshStatus | null {
     };
 }
 
-/** How many users and groups a refresh covered, and how many it could not. */
+/** How many users, groups and public workspaces a refresh covered, and how many it could not. */
 export interface RefreshOutcome {
     users: number;
     groups: number;
+    publicWorkspaces: number;
     failedUsers: number;
     failedGroups: number;
+    failedPublicWorkspaces: number;
 }
 
 function count(value: unknown): number {
@@ -87,9 +89,16 @@ export function readRefreshOutcome(payload: unknown): RefreshOutcome | null {
     return {
         users: count(source.refreshed_users),
         groups: count(source.refreshed_groups),
+        publicWorkspaces: count(source.refreshed_public_workspaces),
         failedUsers: count(source.failed_users),
         failedGroups: count(source.failed_groups),
+        failedPublicWorkspaces: count(source.failed_public_workspaces),
     };
+}
+
+/** "a", "a and b" or "a, b and c". */
+function joined(parts: string[]): string {
+    return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 function plural(amount: number, noun: string): string {
@@ -103,7 +112,9 @@ function plural(amount: number, noun: string): string {
  * as old as before, and a green message would send the administrator away believing otherwise.
  */
 export function describeRefreshOutcome(outcome: RefreshOutcome): { tone: 'success' | 'warning'; text: string } {
-    const updated = `${plural(outcome.users, 'user')} and ${plural(outcome.groups, 'group')}`;
+    const updated = joined([
+        plural(outcome.users, 'user'), plural(outcome.groups, 'group'), plural(outcome.publicWorkspaces, 'public workspace'),
+    ]);
     const failed: string[] = [];
     if (outcome.failedUsers) {
         failed.push(plural(outcome.failedUsers, 'user'));
@@ -111,12 +122,15 @@ export function describeRefreshOutcome(outcome: RefreshOutcome): { tone: 'succes
     if (outcome.failedGroups) {
         failed.push(plural(outcome.failedGroups, 'group'));
     }
+    if (outcome.failedPublicWorkspaces) {
+        failed.push(plural(outcome.failedPublicWorkspaces, 'public workspace'));
+    }
     if (!failed.length) {
         return { tone: 'success', text: `Data refreshed. Updated ${updated}.` };
     }
     return {
         tone: 'warning',
-        text: `Data refreshed with problems. Updated ${updated}; ${failed.join(' and ')} could not be refreshed.`,
+        text: `Data refreshed with problems. Updated ${updated}; ${joined(failed)} could not be refreshed.`,
     };
 }
 

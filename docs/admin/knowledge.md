@@ -587,6 +587,14 @@ the file, table and column of each. The four **Spreadsheets** settings limit how
 file can add. A column or relationship over its limit is listed without its values, never with
 some of them. Only people who can open a spreadsheet see where in it something was found.
 
+JSON, XML and YAML files are read the same way when their original file is stored: their lists of
+records become tables, and the **Spreadsheets** settings limit them too. The model reads only the
+passages with free text, not the whole file.
+
+Outlook emails (`.msg`) also give the graph their sender, recipients, thread and attachment names
+when their original file is stored, which needs enhanced citations at upload. Without it the graph
+reads only the email's text.
+
 Once a workspace has a published graph, there is nothing more to choose. Every search of that
 workspace also returns the passages the graph points at, in chat, agents and workflows, and
 people can ask how two things are connected. Only passages from documents a person can read
@@ -611,7 +619,11 @@ Three choices have to agree before a workspace has a graph:
    both in the new interface.
 
 If you stop allowing a workspace, its owner's choice is kept but has no effect until you
-allow it again.
+allow it again. Its files stop showing a graph status. The stored graph is kept too.
+
+When a graph cannot be built, the workspace's **Knowledge graph** page and its details in
+Control Center say why and when it is tried
+again. After you correct what the message names, select **Build again** in either place.
 
 Searching a graph needs its own search index. It is created and updated with the other
 indexes, under [Azure AI Search](#azure-ai-search-section), while the knowledge graph is on.

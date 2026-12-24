@@ -50,8 +50,8 @@ decides how current its figures are and who can open it.
 
 ### Automatic Data Refresh {#control-center-auto-refresh-section}
 
-Control Center figures are cached for each user and group, because working them out reads
-every user and group record. The daily refresh recalculates them at a quiet hour, so the
+Control Center figures are cached for each user, group and public workspace, because working
+them out reads every one of their records. The daily refresh recalculates them at a quiet hour, so the
 dashboard is current each morning without anyone refreshing it by hand. With it off, the
 figures change only when an administrator refreshes them from the Control Center.
 
@@ -80,7 +80,7 @@ quietly falls back to `02:00` and `America/New_York` instead.
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Daily Control Center Refresh | Recalculates the cached Control Center figures for every user and group once a day. Off leaves them as they were at the last manual refresh. | On | `control_center_auto_refresh_enabled` |
+| Enable Daily Control Center Refresh | Recalculates the cached Control Center figures for every user, group and public workspace once a day. Off leaves them as they were at the last manual refresh. | On | `control_center_auto_refresh_enabled` |
 | Refresh Time | The time of day the refresh starts, read in the timezone below. | 02:00 | `control_center_auto_refresh_time`; stored as 24-hour `HH:MM` |
 | Timezone | The IANA timezone the refresh time is read in, such as `Europe/London`. | America/New_York | `control_center_auto_refresh_timezone` |
 

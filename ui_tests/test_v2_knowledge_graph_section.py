@@ -304,12 +304,74 @@ def test_first_build_shows_progress_before_anything_is_published(make_ui):
     ui = make_ui("group")
     ui.graph["status"] = {
         **DISABLED_STATUS, "enabled": True, "status": "building", "building_version": 1,
-        "build": {"total_documents": 10, "completed_documents": 4, "failed_documents": 1},
+        "build": {
+            "total_documents": 10, "completed_documents": 9, "failed_documents": 1, "phase": "writing",
+            "phase_number": 4, "phase_count": 6, "phase_completed": 500, "phase_total": 1000,
+        },
     }
     open_graph(ui)
     expect(ui.page.get_by_text("Nothing published yet")).to_be_visible()
-    expect(ui.page.get_by_role("progressbar", name="Building version 1")).to_have_attribute("aria-valuenow", "50")
-    expect(ui.page.get_by_text("Building version 1: 5 of 10 files read, 1 failed.")).to_be_visible()
+    expect(ui.page.get_by_role("progressbar", name="Building version 1")).to_have_attribute("aria-valuenow", "58")
+    expect(ui.page.get_by_text(
+        "Building version 1: storing the graph, step 4 of 6, 500 of 1,000.")).to_be_visible()
+
+
+@pytest.mark.parametrize("completed,percent", [(0, "0"), (11, "30")])
+def test_reading_files_is_counted_from_nothing(make_ui, completed, percent):
+    ui = make_ui("group")
+    failed = 1 if completed else 0
+    ui.graph["status"] = {
+        **DISABLED_STATUS, "enabled": True, "status": "queued",
+        "reading": {"documents": {"total": 40, "completed": completed, "failed": failed}, "other": None},
+    }
+    open_graph(ui)
+    expect(ui.page.get_by_role("progressbar", name="Reading files")).to_have_attribute("aria-valuenow", percent)
+    expect(ui.page.get_by_text(f"Reading files: {completed + failed} of 40 read")).to_be_visible()
+
+
+def failed_status(**changes):
+    return {
+        **DISABLED_STATUS, "enabled": True, "status": "failed", "can_rebuild": True,
+        "failure": {"code": "embedding_unavailable", "message": "The embedding model is not available.",
+                    "failed_at": "2026-12-23T10:00:00Z", "retry_at": None}, **changes,
+    }
+
+
+def test_a_failed_build_says_why_and_can_be_started_again(make_ui):
+    ui = make_ui("group")
+    ui.graph["status"] = failed_status()
+    open_graph(ui)
+    problem = ui.page.get_by_role("status", name="Knowledge graph problem")
+    expect(problem).to_contain_text(
+        "The last build failed. The embedding model is not available. It isn't tried again by itself.")
+    ui.fail_graph_once("rebuild", status=409, error="Nothing in this knowledge graph failed.")
+    again = problem.get_by_role("button", name="Build again", exact=True)
+    again.click()
+    expect(problem.get_by_role("alert")).to_contain_text("Nothing in this knowledge graph failed.")
+    again.click()
+    expect(problem).to_have_count(0)
+    assert len(ui.rebuilds) == 2
+
+
+def test_a_waiting_build_says_when_it_is_tried_again_and_a_reader_gets_no_button(make_ui):
+    ui = make_ui("group", role="User")
+    ui.graph["status"] = failed_status(status="queued", can_rebuild=False)
+    ui.graph["status"]["failure"]["retry_at"] = "2026-12-23T14:00:00Z"
+    open_graph(ui)
+    problem = ui.page.get_by_role("status", name="Knowledge graph problem")
+    expect(problem).to_contain_text("It is tried again at Dec 23, 2026")
+    expect(problem.get_by_role("button")).to_have_count(0)
+
+
+def test_files_that_failed_can_be_read_again_after_a_build_that_went_through(make_ui):
+    ui = make_ui("group")
+    ui.graph["status"]["can_rebuild"] = True
+    open_graph(ui)
+    problem = ui.page.get_by_role("status", name="Knowledge graph problem")
+    expect(problem).to_contain_text("Some files couldn't be read")
+    problem.get_by_role("button", name="Try those files again", exact=True).click()
+    expect(problem).to_have_count(0)
+    assert len(ui.rebuilds) == 1
 
 
 @pytest.mark.parametrize("resource,retry", [

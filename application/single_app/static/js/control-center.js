@@ -4940,14 +4940,16 @@ async function refreshControlCenterData() {
         const result = await response.json();
         
         if (result.success) {
-            // Show success message with both users and groups
+            // Say how many users, groups and public workspaces were refreshed
             const usersMsg = `${result.refreshed_users} users`;
             const groupsMsg = `${result.refreshed_groups || 0} groups`;
-            showAlert(`Data refreshed successfully! Updated ${usersMsg} and ${groupsMsg}.`, 'success');
+            const workspacesMsg = `${result.refreshed_public_workspaces || 0} public workspaces`;
+            showAlert(`Data refreshed successfully! Updated ${usersMsg}, ${groupsMsg} and ${workspacesMsg}.`, 'success');
             
             console.log('🎉 Data refresh completed:', {
                 refreshed_users: result.refreshed_users,
                 refreshed_groups: result.refreshed_groups,
+                refreshed_public_workspaces: result.refreshed_public_workspaces,
                 timestamp: new Date().toISOString()
             });
             

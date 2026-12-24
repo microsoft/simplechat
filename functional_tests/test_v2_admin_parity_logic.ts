@@ -297,24 +297,27 @@ check('only an answer that says it succeeded counts as a refresh', () => {
     assert.equal(readRefreshOutcome(null), null);
     assert.equal(readRefreshOutcome({ success: false, error: 'x' }), null);
     assert.equal(readRefreshOutcome({ message: 'ok' }), null);
-    assert.deepEqual(readRefreshOutcome({ success: true, refreshed_users: '3', refreshed_groups: 2, failed_users: -1, failed_groups: 'x' }), {
-        users: 3, groups: 2, failedUsers: 0, failedGroups: 0,
+    assert.deepEqual(readRefreshOutcome({ success: true, refreshed_users: '3', refreshed_groups: 2, refreshed_public_workspaces: 4, failed_users: -1, failed_groups: 'x' }), {
+        users: 3, groups: 2, publicWorkspaces: 4, failedUsers: 0, failedGroups: 0, failedPublicWorkspaces: 0,
     });
-    assert.deepEqual(readRefreshOutcome({ success: true }), { users: 0, groups: 0, failedUsers: 0, failedGroups: 0 });
+    assert.deepEqual(readRefreshOutcome({ success: true }), {
+        users: 0, groups: 0, publicWorkspaces: 0, failedUsers: 0, failedGroups: 0, failedPublicWorkspaces: 0,
+    });
 });
 
 check('a refresh that skipped anyone is a warning, never a clean success', () => {
-    assert.deepEqual(describeRefreshOutcome({ users: 5, groups: 2, failedUsers: 0, failedGroups: 0 }), {
-        tone: 'success', text: 'Data refreshed. Updated 5 users and 2 groups.',
+    const none = { users: 0, groups: 0, publicWorkspaces: 0, failedUsers: 0, failedGroups: 0, failedPublicWorkspaces: 0 };
+    assert.deepEqual(describeRefreshOutcome({ ...none, users: 5, groups: 2, publicWorkspaces: 3 }), {
+        tone: 'success', text: 'Data refreshed. Updated 5 users, 2 groups and 3 public workspaces.',
     });
-    assert.deepEqual(describeRefreshOutcome({ users: 1, groups: 1, failedUsers: 0, failedGroups: 0 }), {
-        tone: 'success', text: 'Data refreshed. Updated 1 user and 1 group.',
+    assert.deepEqual(describeRefreshOutcome({ ...none, users: 1, groups: 1, publicWorkspaces: 1 }), {
+        tone: 'success', text: 'Data refreshed. Updated 1 user, 1 group and 1 public workspace.',
     });
-    assert.deepEqual(describeRefreshOutcome({ users: 5, groups: 2, failedUsers: 1, failedGroups: 3 }), {
+    assert.deepEqual(describeRefreshOutcome({ users: 5, groups: 2, publicWorkspaces: 0, failedUsers: 1, failedGroups: 3, failedPublicWorkspaces: 1 }), {
         tone: 'warning',
-        text: 'Data refreshed with problems. Updated 5 users and 2 groups; 1 user and 3 groups could not be refreshed.',
+        text: 'Data refreshed with problems. Updated 5 users, 2 groups and 0 public workspaces; 1 user, 3 groups and 1 public workspace could not be refreshed.',
     });
-    assert.equal(describeRefreshOutcome({ users: 4, groups: 0, failedUsers: 0, failedGroups: 2 }).tone, 'warning');
+    assert.equal(describeRefreshOutcome({ ...none, failedPublicWorkspaces: 2 }).tone, 'warning');
 });
 
 // ---------------------------------------------------------------------------------------

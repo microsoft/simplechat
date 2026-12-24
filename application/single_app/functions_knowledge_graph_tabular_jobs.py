@@ -10,13 +10,8 @@ of its tables, not its rows.
 from contextlib import contextmanager
 import hashlib
 import json
-import os
-import tempfile
 import threading
 
-from config import build_enhanced_citations_blob_service_client
-from functions_document_locations import get_document_blob_storage_info
-from functions_document_revisions import _has_persisted_blob_reference
 from functions_knowledge_graph_extraction import (
     CODE_TABULAR_UNREADABLE,
     KnowledgeGraphExtractionError,
@@ -24,6 +19,7 @@ from functions_knowledge_graph_extraction import (
 )
 from functions_knowledge_graph_queue import is_graph_tabular_type
 from functions_knowledge_graph_settings import get_knowledge_graph_tabular_settings
+from functions_knowledge_graph_stored_file import has_stored_file, local_copy, stored_file_identity
 from functions_knowledge_graph_tabular import (
     KnowledgeGraphTabularError,
     KnowledgeGraphTabularLimits,
@@ -48,41 +44,20 @@ def is_tabular_without_file(document):
     That is one uploaded while enhanced citations were off. No calculation can open it, so the
     graph would have nothing to point at.
     """
-    return is_graph_tabular_type(document.get("file_name")) and not _has_persisted_blob_reference(document)
+    return is_graph_tabular_type(document.get("file_name")) and not has_stored_file(document)
 
 
 def _limits(settings):
     return KnowledgeGraphTabularLimits(**get_knowledge_graph_tabular_settings(settings))
 
 
-def _blob_client(document, settings):
-    container_name, blob_path = get_document_blob_storage_info(document)
-    return build_enhanced_citations_blob_service_client(settings).get_blob_client(
-        container=container_name, blob=blob_path,
-    )
-
-
 def get_tabular_source_revision(document, text_units, settings):
     """Identify what would be read: the stored file, its summary, the limits and this reader."""
-    properties = _blob_client(document, settings).get_blob_properties()
     identity = [
-        READER_REVISION, properties.etag, properties.size, get_knowledge_graph_tabular_settings(settings),
+        READER_REVISION, *stored_file_identity(document, settings), get_knowledge_graph_tabular_settings(settings),
         [[unit["chunk_id"], unit["text"]] for unit in text_units[:1]],
     ]
     return hashlib.sha256(json.dumps(identity, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
-
-
-@contextmanager
-def _local_copy(document, settings):
-    suffix = os.path.splitext(document["file_name"])[1].lower()
-    descriptor, path = tempfile.mkstemp(suffix=suffix)
-    try:
-        with os.fdopen(descriptor, "wb") as stream:
-            for block in _blob_client(document, settings).download_blob().chunks():
-                stream.write(block)
-        yield path
-    finally:
-        os.remove(path)
 
 
 @contextmanager
@@ -110,7 +85,7 @@ def read_tabular_document(document, text_units, ontology, lease, usage, *, model
         return False
 
     try:
-        with _local_copy(document, settings) as path, KnowledgeGraphTabularSource(
+        with local_copy(document, settings) as path, KnowledgeGraphTabularSource(
             document["id"], document["file_name"], path,
         ) as source:
             with _reading(lease):
@@ -133,4 +108,4 @@ def read_tabular_document(document, text_units, ontology, lease, usage, *, model
         raise KnowledgeGraphExtractionError(CODE_TABULAR_UNREADABLE, token_usage=usage) from error
 
 
-__all__ = ["get_tabular_source_revision", "is_tabular_without_file", "read_tabular_document"]
+__all__ = ["READER_REVISION", "get_tabular_source_revision", "is_tabular_without_file", "read_tabular_document"]

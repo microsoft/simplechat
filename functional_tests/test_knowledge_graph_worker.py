@@ -24,6 +24,7 @@ for entry in (ROOT / "functional_tests", ROOT / "application" / "single_app"):
         sys.path.insert(0, str(entry))
 
 import functions_knowledge_graph_build as build
+import functions_knowledge_graph_failures as failures
 import functions_knowledge_graph_jobs as jobs
 import functions_knowledge_graph_queue as queue
 import functions_knowledge_graph_store as store
@@ -129,7 +130,7 @@ def test_a_failed_document_is_left_out_and_flagged(world):
     assert failed["graph_error"] and "Private" not in failed["graph_error"]
     version, = store.list_versions(SCOPE)
     assert version["excluded_document_ids"] == ["d2"]
-    assert world.job(EXTRACT, "d2")["attempts"] == jobs.MAX_ATTEMPTS
+    assert world.job(EXTRACT, "d2")["attempts"] == len(failures.RETRY_DELAYS_SECONDS) + 1
 
     world.model.failures.clear()
     queue.notify_scope_enabled("group", GROUP, USER)
@@ -308,7 +309,7 @@ def test_turning_the_graph_off_stops_queued_work(world):
     world.enabled = False
     world.run()
     assert world.job(EXTRACT, "d1") is None and not world.model.calls
-    assert world.document("d1")["graph_status"] == "not_included"
+    assert world.document("d1")["graph_status"] is None
 
 
 def test_a_job_that_keeps_taking_its_process_down_ends(world):
@@ -318,7 +319,7 @@ def test_a_job_that_keeps_taking_its_process_down_ends(world):
         jobs.claim_due_jobs(1)
         world.job(EXTRACT, "d1")["lease_expires_at"] = ""
     world.run()
-    assert world.document("d1")["graph_error"] == jobs.INTERRUPTED_MESSAGE and not world.model.calls
+    assert world.document("d1")["graph_error"] == failures.FILE_INTERRUPTED_MESSAGE and not world.model.calls
 
 
 @pytest.mark.parametrize("missing", ["index", "storage"])
