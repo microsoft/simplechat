@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Upgrade Paths"
+title: "Upgrade paths"
 permalink: /guides/upgrade-paths/
-menubar: docs_menu
-accent: emerald
-eyebrow: "How-To Guide"
 description: "Choose the right upgrade method based on whether your deployment is native Python App Service or one of the repo's container-based deployment paths."
-hero_icons:
-  - bi-arrow-repeat
-  - bi-box-seam
-  - bi-cloud-arrow-up
-hero_pills:
-  - Deployment model first
-  - Container and native paths differ
-  - Validate before closing the release
-hero_links:
-  - label: "Deployment reference"
-    url: /reference/deploy/
-    style: primary
-  - label: "Manual deployment notes"
-    url: /reference/deploy/manual_deploy/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/upgrade_paths/
@@ -170,14 +152,12 @@ If your App Service is already configured to pull its image from Azure Container
 
 For the Azure CLI deployer specifically, the repo now includes `deployers/azurecli/upgrade-simplechat.ps1` for that path. It performs the code-only rollout in PowerShell by building the image in ACR and updating the existing App Service container configuration.
 
-The repo already contains an image publish workflow:
-
-- [.github/workflows/docker_image_publish.yml](https://github.com/microsoft/simplechat/blob/main/.github/workflows/docker_image_publish.yml)
-
-That workflow publishes:
+If you build the image in your own pipeline instead, publish two tags:
 
 1. A timestamped image tag for rollback-friendly releases.
 2. A `latest` tag for the current build.
+
+The repo's [.github/workflows/docker_image_publish_dev.yml](https://github.com/microsoft/simplechat/blob/main/.github/workflows/docker_image_publish_dev.yml) is an example of building and tagging the image this way. It runs for the project's own Development and Staging branches. No image is published from `main`.
 
 Use this path when your operations model is:
 

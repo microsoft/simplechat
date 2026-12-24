@@ -1,7 +1,7 @@
 # test_analysis_answer_and_export_data.py
 """
 Functional tests for readable Analyze answers and authoritative export values.
-Version: 1.0.236
+Version: 1.0.332
 Implemented in: 0.261.109
 
 Display text is not the data handoff, and intermediate notes cannot replace
@@ -360,7 +360,6 @@ def test_chat_structured_export_uses_final_values_not_envelope_or_raw_fallback(o
         return {"message": {"id": "artifact", "file_name": kwargs["file_name"]}}
 
     namespace = {
-        "get_tabular_generated_output_format": lambda prompt: output_format,
         "_has_generated_file_output": lambda *args: False,
         "_assistant_content_disclaims_complete_file": forbidden,
         "_build_structured_artifact_rows_payload": forbidden,
@@ -377,7 +376,7 @@ def test_chat_structured_export_uses_final_values_not_envelope_or_raw_fallback(o
     artifact = namespace["maybe_create_assistant_file_generated_output"](
         f"Export as {output_format}.",
         json.dumps(result["analysis_result"]["authoritative_result"]["value"]),
-        "conversation-1", analysis_result=result,
+        "conversation-1", analysis_result=result, output_format=output_format,
     )
     assert artifact["artifact_message_id"] == "artifact"
     content = uploads[0]["file_content"]

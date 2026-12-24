@@ -2,7 +2,7 @@
 # test_orchestration_run13_findings.py
 """
 Functional test for the findings of the ninth test run (build 0.261.552).
-Version: 1.0.259
+Version: 1.0.413
 Implemented in: 0.261.553; the image wording under the claim check in 1.0.8; the telemetry
 instance refusal retired in 1.0.48
 
@@ -28,6 +28,7 @@ import pytest
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import APP_ROOT  # noqa: E402
 
 sys.path.insert(0, str(APP_ROOT))
@@ -374,9 +375,10 @@ def test_an_action_call_is_recorded_and_never_changes_its_result(runtime, monkey
         )
 
     call({"success": True, "rows": []})
+    # Errors as a plugin returns them, typed as failed calls (from 1.0.329).
     call({"success": False, "error": "x", "error_type": "invalid_argument", "argument": "parameter",
-          "code": "parameter_name_not_qualified"})
-    call({"success": False, "error": "x", "error_type": "Not A Token"}, name="Some Model Text")
+          "code": "parameter_name_not_qualified", "outcome": "failed"})
+    call({"success": False, "error": "x", "error_type": "Not A Token", "outcome": "failed"}, name="Some Model Text")
     assert [extra["function_outcome"] for _, extra in logged] == ["returned", "error", "error"]
     assert logged[0][1]["function_name"] == "list_parameter_history" and logged[0][1]["plugin_type"] == "yamcs"
     assert logged[2][1]["function_name"] is None and logged[2][1]["action_error_type"] is None
@@ -459,7 +461,7 @@ def test_a_revised_plan_is_told_what_its_earlier_results_are(runtime):
     assert described == [("run-1", ["memo"])]
     editing = _read("application", "single_app", "functions_orchestration_plan_editing.py")
     assert "planner_context['retained_result_details'] = facts.get('details') or {}" in editing
-    route = _read("application", "single_app", "route_backend_orchestration.py")
+    route = attempt_source()
     # The plan revision after a failed attempt (_revise_failed_plan), the person's revision of a
     # plan (orchestration_revise_plan) and, from 1.0.145, the planner's decision about a gap an
     # answer states (_decide_gap), and from 1.0.177 the check of that revised plan
@@ -559,8 +561,11 @@ def test_a_step_whose_every_call_returned_an_error_fails(runtime):
     def failed(value):
         return actions._function_result_outcome(value) == "failed"
 
-    assert failed({"success": False, "error": "x"}) and failed({"error": "blocked"})
-    assert failed('{"success": false, "error": "x"}')
+    # An error a plugin returns is typed a failed call (from 1.0.329); a result no plugin typed is
+    # the service's own data, whatever its keys.
+    assert failed({"success": False, "error": "x", "outcome": "failed"}) and failed({"error": "blocked", "outcome": "failed"})
+    assert failed('{"success": false, "error": "x", "outcome": "failed"}')
+    assert not failed({"success": False, "error": "x"})
     assert not failed({"success": True, "rows": []}) and not failed({"rows": []})
     assert not failed("plain text") and not failed(None) and not failed(["x"])
     source = _read("application", "single_app", "functions_orchestration_actions.py")

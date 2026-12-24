@@ -45,6 +45,7 @@ TARGET_FUNCTIONS = {
     "_build_document_citation_history_lines",
     "_build_web_citation_history_lines",
     "build_assistant_history_content_with_citations",
+    "assistant_history_citation_retention",
     "build_conversation_history_segments",
 }
 

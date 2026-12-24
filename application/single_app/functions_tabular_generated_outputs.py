@@ -63,6 +63,8 @@ from functions_message_artifacts import (
     make_json_serializable,
 )
 from functions_mixed_source_orchestration import (
+    EVIDENCE_STATUS_FAILED,
+    EVIDENCE_STATUS_PENDING,
     MixedSourceCancellationError,
     raise_if_mixed_source_cancelled,
     build_tabular_file_contexts_from_manifest,
@@ -90,6 +92,7 @@ from functions_tabular_csv_query import validate_tabular_csv_query_expression
 from functions_tabular_generated_exports import (
     _normalize_generated_batch_entries,
     _prepare_tabular_source_rows,
+    _resolve_tabular_source_batch_capacity,
     build_background_tabular_generated_output_metadata,
     build_tabular_generated_output_row_batches,
     cancel_tabular_generated_output_run,
@@ -140,6 +143,7 @@ from functions_tabular_sk_analysis import (
     is_tabular_entity_lookup_question,
     is_tabular_schema_summary_question,
     question_requests_tabular_exhaustive_results,
+    bounded_earlier_turns,
     run_tabular_analysis_with_thought_tracking,
     split_tabular_analysis_invocations,
     summarize_tabular_invocation_errors,
@@ -560,6 +564,23 @@ def _build_tabular_generated_output_query_descriptor(
     return descriptor
 
 
+def _tabular_analysis_answered_in_turn(task_type, action_mode, row_count, batch_count, settings):
+    """Whether the turn's own reply answers an analysis, so no background run starts.
+
+    An analysis with no file asked for is the reply itself. Up to the inline limits the table
+    is read with the tools and the reply is written from it, whatever the request read called
+    it: a 3-row table asked about in full is answered now, not by a job. The limits are the
+    ones the job system and orchestration's table step already use. An Analyze document action
+    follows its run to the end, and a run that writes a requested file is not an answer, so
+    neither is decided here.
+    """
+    return (
+        task_type == TABULAR_RUN_TASK_HIERARCHICAL_ANALYSIS
+        and str(action_mode or '').strip().lower() != 'analyze'
+        and not should_queue_tabular_generated_output_background(row_count, batch_count, settings)
+    )
+
+
 def _build_direct_tabular_generated_output_source(
     user_question,
     file_contexts,
@@ -741,6 +762,12 @@ def _build_direct_tabular_generated_output_source(
         or 'md'
     )
     queued_output_format = 'md' if analysis_only_requested else output_format
+    # Wide rows fill a batch by size before they fill it by count, as when the run is queued.
+    batch_row_capacity = _resolve_tabular_source_batch_capacity(
+        batch_budget['max_rows'],
+        batch_budget['max_chars'],
+        source_descriptor['estimated_serialized_row_chars'],
+    )
     return {
         'file_context': file_context,
         'source_candidate': {
@@ -774,7 +801,7 @@ def _build_direct_tabular_generated_output_source(
         'analysis_objective': user_question if analysis_only_requested or combined_requested else None,
         'output_format': queued_output_format,
         'row_count': row_count,
-        'batch_count_estimate': max(1, math.ceil(row_count / max(batch_budget['max_rows'], 1))),
+        'batch_count_estimate': max(1, math.ceil(row_count / batch_row_capacity)),
         'analysis_only_requested': analysis_only_requested,
         'combined_requested': combined_requested,
         'exhaustive_row_output_requested': exhaustive_row_output_requested,
@@ -843,6 +870,24 @@ def maybe_queue_direct_tabular_generated_output(
                 'durable_preflight_declined',
                 metrics={'source_count': len(file_contexts or [])},
                 dimensions={'reason_code': 'no_direct_source'},
+            )
+            return None
+
+        if _tabular_analysis_answered_in_turn(
+            direct_source.get('task_type'),
+            planner_action_mode,
+            direct_source['row_count'],
+            direct_source['batch_count_estimate'],
+            settings,
+        ):
+            emit_direct_parity_event(
+                'durable_preflight_declined',
+                metrics={
+                    'source_count': len(file_contexts or []),
+                    'row_count': direct_source['row_count'],
+                    'batch_count_estimate': direct_source['batch_count_estimate'],
+                },
+                dimensions={'reason_code': 'within_inline_limits'},
             )
             return None
 
@@ -1558,6 +1603,15 @@ async def maybe_create_tabular_generated_output(
         threshold_batch_count,
         settings,
     )
+    if _tabular_analysis_answered_in_turn(
+        durable_task_type, mode, expected_row_count, threshold_batch_count, settings,
+    ):
+        emit_fallback_parity_event(
+            'post_tool_generated_output_fallback_suppressed',
+            metrics={'invocation_count': len(invocations or []), 'row_count': expected_row_count},
+            dimensions={'reason_code': 'within_inline_limits'},
+        )
+        return None
     should_queue_materialized_pages = bool(
         user_id
         and conversation_id
@@ -2351,7 +2405,7 @@ def _format_tabular_background_handoff_row_phrase(row_count):
 def _build_tabular_background_handoff_content(output_metadata):
     """Build the user-facing status for an accepted background tabular run.
 
-    The text is saved as the reply for the turn, so it is worded as an application status.
+    The text is saved at the end of the turn's reply, so it is worded as an application status.
     Worded as the assistant agreeing, it reads in later turns as something the model promised.
     """
     if not _is_active_tabular_background_handoff(output_metadata):
@@ -2423,9 +2477,10 @@ def _build_tabular_generated_output_system_message(output_metadata):
     background_handoff = _build_tabular_background_handoff_content(output_metadata)
     if background_handoff:
         return (
-            'Use this exact concise response for the accepted background tabular work. '
-            'Do not add limitation language, internal identifiers, storage locations, internal progress details, tool names, '
-            'duplicate CSV blocks, or follow-up offers.\n\n'
+            'The application started background work on this table and adds the status below to the end of your reply. '
+            'Do not repeat or reword it. Write the answer the other evidence and your own actions support. '
+            'The background result is not available to you: do not describe its findings or say it is finished. '
+            'Leave out internal identifiers, storage locations and duplicate CSV blocks.\n\n'
             f'{background_handoff}'
         )
 
@@ -2737,6 +2792,7 @@ def _build_tabular_sk_citations_from_invocations(plugin_invocations):
             'duration_ms': inv.duration_ms,
             'timestamp': timestamp_str,
             'success': inv.success,
+            'outcome': getattr(inv, 'outcome', None),
             'error_message': make_json_serializable(inv.error_message),
             'user_id': inv.user_id,
             'sheet_name': sheet_name,
@@ -2860,8 +2916,16 @@ def _execute_mixed_source_tabular_evidence(
     cancel_requested=None,
     request_correlation_id=None,
     suppress_generated_output=False,
+    earlier_turns=None,
 ):
-    """Run the existing tabular engine once per manifest source with terminal coverage."""
+    """Run the existing tabular engine once per manifest source with terminal coverage.
+
+    ``earlier_turns`` are the conversation's earlier messages, read before the question so a
+    follow-up is analysed as one. Each computed envelope's coverage says what it was computed for
+    (``computed_for``): the current message, with how many earlier messages.
+    """
+    table_step_turns = bounded_earlier_turns(earlier_turns)
+    computed_for = {'question': 'current_message', 'earlier_turns_included': len(table_step_turns)}
     if is_excel_native_inspection_question(
         user_question, file_names=[source.get('file_name') for source in tabular_sources],
     ):
@@ -2989,10 +3053,16 @@ def _execute_mixed_source_tabular_evidence(
                 'role': 'system',
                 'content': _build_tabular_generated_output_system_message(direct_generated_output),
             })
+            run_failed = str(direct_generated_output.get('status') or '').strip().lower() == 'failed'
             return {
+                # A queued run has read nothing for this answer, and one that could not start never
+                # will. Saved as a completed read, it let a later turn treat the table as read.
+                'status': EVIDENCE_STATUS_FAILED if run_failed else EVIDENCE_STATUS_PENDING,
                 'summary': (
-                    'Queued a durable exhaustive tabular generated-output run from the authorized tabular source. '
-                    'The final artifact will be published after checkpointed background processing completes.'
+                    'The background run over this table could not be started. The table was not read for this answer.'
+                    if run_failed else
+                    'The application started a background run over this whole table, and states that itself at the '
+                    'end of the reply. The table has not been read for this answer.'
                 ),
                 'evidence': [],
                 'citations': [],
@@ -3029,6 +3099,7 @@ def _execute_mixed_source_tabular_evidence(
                 live_thought_callback=live_thought_callback,
                 model_context=model_context,
                 token_usage_callback=record_token_usage,
+                earlier_turns=table_step_turns,
             )
         )
         if not str(tabular_analysis or '').strip():
@@ -3141,6 +3212,7 @@ def _execute_mixed_source_tabular_evidence(
             'coverage': {
                 'tool_call_count': len(source_invocations),
                 'execution_mode': execution_mode,
+                'computed_for': dict(computed_for),
             },
         }
 

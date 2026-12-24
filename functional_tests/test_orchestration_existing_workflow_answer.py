@@ -152,9 +152,8 @@ def test_compose_names_saved_workflows_by_their_catalog_handles(registry):
     assert rule["type"] == "array" and rule["uniqueItems"] is True and rule["minItems"] == 1
     assert rule["items"] == {"type": "string", "pattern": registry.WORKFLOW_HANDLE_PATTERN}
     assert rule["maxItems"] == registry.COMPOSE_WORKFLOWS_MAX
-    # The bound is the most workflows the planner's catalog lists.
-    context = importlib.import_module("functions_orchestration_workflow_context")
-    assert registry.COMPOSE_WORKFLOWS_MAX == context.CATALOG_MAX_WORKFLOWS
+    # The bound is the number of workflows the planner's catalog describes in full.
+    assert registry.COMPOSE_WORKFLOWS_MAX == 20
 
 
 def test_the_argument_is_shown_only_with_a_catalog_that_lists_a_workflow(registry, wf):
@@ -169,6 +168,8 @@ def test_the_argument_is_shown_only_with_a_catalog_that_lists_a_workflow(registr
         # Everything else about compose, and every other capability, is unchanged.
         expected = deepcopy(_compose_inputs(before))
         expected["properties"].pop("workflows")
+        # The other saved workflow argument needs a waitable workflow as well (from 1.0.331).
+        expected["properties"].pop("saved_run_result")
         assert inputs == expected
         assert narrowed[1] == before[1]
     assert projection == before
@@ -176,7 +177,9 @@ def test_the_argument_is_shown_only_with_a_catalog_that_lists_a_workflow(registr
     listed = wf.workflow_planner_projection(_build(wf, []))
     assert listed["catalog"]["workflows"]
     shown = registry.planner_capabilities_for_workflows(projection, listed)
-    assert _compose_inputs(shown) == _compose_inputs(before)
+    expected = deepcopy(_compose_inputs(before))
+    expected["properties"].pop("saved_run_result")
+    assert _compose_inputs(shown) == expected
     assert projection == before
 
 

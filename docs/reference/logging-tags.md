@@ -1,4 +1,8 @@
-# SimpleChat Logging Tags
+---
+layout: page
+title: "Logging tags"
+description: "The bracketed tags in SimpleChat's Python logs, by component, and the rules for adding or renaming one."
+---
 
 This reference lists the bracketed logging tags currently used in Python logging-style calls under `application/single_app` and `application/external_apps/map_server`.
 
@@ -94,6 +98,15 @@ credentials are not recorded. The existing correction allowance is unchanged.
 `[ORCHESTRATION_ADAPTERS] Document action read checkpoint.` distinguishes a known
 request rejected before source reading from a failed read. One format correction
 uses the existing call budget; a read/access failure is not silently retried.
+
+`[ORCHESTRATION_RUNS] The scheduler selected a run it could not continue.` records
+`deferral_state` (`owned_or_not_due`, `session_required`, `waiting_outputs` or
+`workflow_replay`), `stage: scheduler` and the run and conversation hashes, once
+for each run a scheduler pass selects and leaves as it was. It is a harness
+summary record, sent whether or not Orchestration Harness Telemetry Logging is
+on. From 1.0.324 runs that only their person can move are not selected before
+their deadline, so the record should be rare
+([ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md](https://github.com/microsoft/simplechat/blob/main/docs/explanation/fixes/ORCHESTRATION_SCHEDULER_PERSON_WAITS_FIX.md)).
 
 `[ORCHESTRATION_RUNS] A retained result alias could not be admitted.` records
 `result_alias_hash`, producer/consumer run hashes, stage, result kind and the

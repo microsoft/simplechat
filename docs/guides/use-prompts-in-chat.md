@@ -13,8 +13,6 @@ A V2 prompt is an attachment to the message you are writing, not a wall of text
 pasted into your question. Its fields help adapt reusable instructions to a
 particular customer, document, or task.
 
-{% include media.html id="slide-saved-prompts" %}
-
 The variable picker, knowledge fill, and persistent sent-message card were
 implemented in version **0.261.096**, recorded in
 `application/single_app/config.py`. The classic chat interface is unchanged.

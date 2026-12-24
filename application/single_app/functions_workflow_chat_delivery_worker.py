@@ -32,7 +32,10 @@ from azure.core import MatchConditions
 
 from functions_rate_limit import LIMIT_CODES, build_rate_limit_message
 from functions_workflow_chat_delivery import (
+    AS_WRITTEN_CUT_FOLLOW_UP,
+    AS_WRITTEN_FOLLOW_UP,
     CHAT_DELIVERY_KEY,
+    FAILURE_REASON_CODES,
     COMPOSE_MAX_TOKENS,
     COMPOSE_TEMPERATURE,
     DEFER_MAX_SECONDS,
@@ -179,6 +182,7 @@ class WorkflowChatDeliveryServices:
     runtime_conflict_error: type
     runtime_unavailable_error: type
     read_workflow_result: Callable
+    final_output_text: Callable
     result_unavailable_error: type
     workflow_result_context: Callable
     format_run_time: Callable
@@ -293,6 +297,7 @@ def default_workflow_chat_delivery_services(*, acquire_lock=None, release_lock=N
         format_workflow_result_disclosure,
         format_workflow_run_time,
         read_workflow_result,
+        final_output_text,
         workflow_result_context,
     )
     from functions_workflow_runtime_store import RuntimeUnavailable, WorkflowRuntimeConflict
@@ -315,6 +320,7 @@ def default_workflow_chat_delivery_services(*, acquire_lock=None, release_lock=N
         runtime_conflict_error=WorkflowRuntimeConflict,
         runtime_unavailable_error=RuntimeUnavailable,
         read_workflow_result=read_workflow_result,
+        final_output_text=final_output_text,
         result_unavailable_error=WorkflowResultUnavailable,
         workflow_result_context=workflow_result_context,
         format_run_time=format_workflow_run_time,
@@ -911,13 +917,13 @@ def _note(delivery, label, kind, *, reason=None, reason_code=None, descriptor=No
     return _Content(kind, assemble_delivery_content(label, body), reason=reason, descriptor=descriptor, contexts=contexts)
 
 
-def _read_result(delivery, budget, *, expected_sha256=None):
+def _read_result(delivery, budget, *, expected_sha256=None, **options):
     """Read the run's result at one excerpt budget, mapping the reader's closed reasons (D10)."""
     services = delivery.services
     try:
         return services.read_workflow_result(
             delivery.user_id, delivery.workflow_id, delivery.run_id,
-            expected_sha256=expected_sha256, include_excerpts=True, excerpt_budget_bytes=budget,
+            expected_sha256=expected_sha256, include_excerpts=True, excerpt_budget_bytes=budget, **options,
         )
     except services.result_unavailable_error as exc:
         code = getattr(exc, 'code', None)
@@ -1193,6 +1199,51 @@ def _checked(delivery, label, content):
     return content
 
 
+def _clip_markdown(text, limit):
+    """The start of ``text`` up to a line end outside any code block, so a cut never leaves one open."""
+    end = offset = 0
+    fence = None
+    for line in text.splitlines(keepends=True):
+        offset += len(line)
+        if offset > limit:
+            break
+        marker = re.match(r' {0,3}(`{3,}|~{3,})(.*)', line)
+        if marker and fence is None:
+            fence = marker.group(1)
+        elif marker and marker.group(1).startswith(fence) and not marker.group(2).strip():
+            fence = None
+        if fence is None:
+            end = offset
+    return text[:end].rstrip()
+
+
+def _as_written_content(delivery, label, descriptor, contexts, time_zone):
+    """A saved-analysis run's final text, posted as the workflow wrote it with no model call.
+
+    Most agent and model tasks save an analysis, so this is most runs. The result is read again,
+    bound to the digest first read, as excerpts. Returns None when the final output isn't text.
+    """
+    result = _read_result(
+        delivery, EXCERPT_BUDGET_BYTES, expected_sha256=descriptor.get('result_sha256'), analysis_as_excerpts=True,
+    )
+    final = delivery.services.final_output_text(result)
+    if final is None:
+        return None
+    text, cut = final
+    text = text.strip()
+    if cut or len(text) > REPLY_MAX_CHARS:
+        cut = True
+        text = _clip_markdown(text, REPLY_MAX_CHARS) or _fenced(text[:TRIMMED_FALLBACK_CHARS])
+    # Other tasks' excerpts are not posted, so only a cut of the final text is disclosed.
+    disclosure = _disclosure(
+        delivery, {'descriptor': descriptor, 'partial': result.get('partial')}, time_zone, truncated=cut,
+    )
+    body = f'{text}\n\n{AS_WRITTEN_CUT_FOLLOW_UP if cut else AS_WRITTEN_FOLLOW_UP}'
+    return _Content(
+        KIND_ANALYSIS, assemble_delivery_content(label, body, disclosure), descriptor=descriptor, contexts=contexts,
+    )
+
+
 def _closed_result(delivery, label, code):
     """A result the reader closed: the status note, or no post at all when the run is gone."""
     if code == _RESULT_MISSING_CODE:
@@ -1214,7 +1265,10 @@ def _result_content(delivery, label, time_zone):
         descriptor = dict(result.get('descriptor') or {})
         contexts = [services.workflow_result_context(descriptor)]
         if result.get('saved_inputs'):
-            return _note(delivery, label, KIND_ANALYSIS, descriptor=descriptor, contexts=contexts)
+            content = _as_written_content(delivery, label, descriptor, contexts, time_zone)
+            if content is None:
+                return _note(delivery, label, KIND_ANALYSIS, descriptor=descriptor, contexts=contexts)
+            return _checked(delivery, label, content)
         if not _first_excerpt_text(result):
             return _note(delivery, label, KIND_STATUS, reason=REASON_RESULT_UNAVAILABLE)
         excerpt = _Excerpt(delivery, result)
@@ -1244,14 +1298,14 @@ def _result_content(delivery, label, time_zone):
 
 
 def _failure_code(delivery):
-    """The closed reason code for a failed run: the runtime's gate reason, else its state."""
+    """The closed reason code for a failed run: the runtime's gate reason, its own code, else its state."""
     try:
         summary = _read_control_summary(delivery.services, delivery.user_id, delivery.run)
     except _Transient:
         summary = {}
     run_error_code = delivery.run.get('error_code') if isinstance(delivery.run, Mapping) else None
-    limit = run_error_code if run_error_code in LIMIT_CODES else None
-    return summary.get('gate_reason_code') or limit or delivery.record.get('run_status')
+    stated = run_error_code if run_error_code in FAILURE_REASON_CODES else None
+    return summary.get('gate_reason_code') or stated or delivery.record.get('run_status')
 
 
 def _content(delivery, label, time_zone):

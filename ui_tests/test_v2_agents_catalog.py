@@ -3,6 +3,9 @@
 Browser coverage for the native V2 Agents catalogue (Refs #1722, row 1).
 Version: 0.261.305
 Implemented in: 0.261.305
+Updated for the current chat send path: 1.0.336 (an agent send first reads the
+action-recovery CSRF context and checks action health, so the fixture answers both).
+The Last 30 days order is waited for, not read once: 1.0.336
 
 Load the real production SPA and local assets using the shared Azure-capable
 workspace fixture. Only API responses are synthetic. Cover browsing, Popular
@@ -120,6 +123,14 @@ class AgentCatalogFixture(WorkspaceAuthoringFixture):
         if entry.method == "GET" and entry.path == CATALOG_ENDPOINT:
             self._json(route, copy.deepcopy(self.catalog))
             return
+        # Sending with an agent first fetches the action-recovery CSRF context.
+        if entry.method == "GET" and entry.path == "/api/action-recovery/context":
+            self._json(route, {"csrf_token": "catalog-fixture-csrf"})
+            return
+        # ...and checks the agent's actions are ready before streaming.
+        if entry.method == "POST" and entry.path == "/api/chat/action-health":
+            self._json(route, {"state": "ready"})
+            return
         super()._dispatch(route, entry)
 
     def screenshots(self, name):
@@ -184,9 +195,9 @@ def test_catalogue_browsing_and_details_fit_both_themes(catalog_ui, theme, width
     ui.screenshots(f"catalogue-{theme}-{width}")
 
     page.get_by_role("button", name="Last 30 days", exact=True).click()
-    assert _rows(page).locator("h3").all_text_contents() == [
+    expect(_rows(page).locator("h3")).to_have_text([
         "Knowledge guide", "Research helper", "Operations helper", "Policy reviewer",
-    ]
+    ])
     _categories(page).get_by_role("button", name="Personal", exact=True).click()
     expect(_rows(page)).to_have_count(2)
     expect(page.get_by_role("link", name="New agent", exact=True)).to_have_attribute(

@@ -2,7 +2,7 @@
 # test_orchestration_automatic_continuation.py
 """
 Functional test for automatic continuation of a failed orchestration attempt.
-Version: 1.0.223
+Version: 1.0.413
 Implemented in: 0.261.458
 The delivery of a held answer is a kind of the decision: 1.0.223
 
@@ -18,6 +18,8 @@ import os
 import sys
 
 import pytest
+
+from test_support.orchestration_attempt_modules import attempt_source
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
@@ -198,27 +200,27 @@ def test_the_server_starts_the_next_attempt_and_the_page_only_follows_it():
     assert 'void reconcileOrchestrationRun(conversationId, nextRunId);' in helper
     # Following is tracked whatever is on screen; only showing its plan needs the conversation open.
     assert helper.index('activeConversationId === conversationId') < helper.index('.beginRun({')
-    route = _read('single_app', 'route_backend_orchestration.py')
+    route = attempt_source()
     # A read of the run records the offer under its own path (from 1.0.19).
     assert "log_continuation_offer(decision, reason, record, public.get('recovery'), path=OFFER_PATH_RUN_READ)" in route
-    assert '_continue_failed_run(run_id, conversation_id or record[' in route
+    assert 'followed = _continue_failed_run(run_id, conversation_id, user_id, driver)' in route
     stream = route[route.index('def _stream_execution('):route.index('def _prepare_execution_stream(')]
     # After the run is closed and its stream ended, on the worker, with or without a browser.
     assert stream.index('emit(finished)') < stream.index('after()')
     follow = route[route.index('def _continue_failed_run('):route.index('def _validate_retry_context(')]
     assert 'prepare_retry(' in follow and '_validate_retry_context(current, user_id, settings, preparing=True)' in follow
-    assert "run_plan({" in follow and 'reactive_loop_enabled(settings)' in follow
+    assert "_start_next_attempt(child, conversation_id, user_id, driver)" in follow and 'reactive_loop_enabled(settings)' in follow
 
 
 def test_the_route_decides_and_a_click_is_not_held_to_the_rule():
-    route = _read('single_app', 'route_backend_orchestration.py')
+    route = attempt_source()
     # The flag is removed before the request reaches the shared retry preparation, so a
     # clicked retry and an automatic one are prepared by the same fenced code.
     assert "data = {key: value for key, value in data.items() if key != 'automatic'}" in route
     assert "if type(data['automatic']) is not bool:" in route
     assert "code='automatic_continuation_unavailable'" in route
     assert "public['recovery'] = {**public['recovery'], 'auto_continue': {'kind': decision['kind']}}" in route
-    retry = route[route.index('def orchestration_retry(run_id):'):route.index('def _run_saved_plan(data, *, chained=False):')]
+    retry = route[route.index('def orchestration_retry(run_id):'):route.index('def _run_saved_plan(data):')]
     assert retry.index('if automatic:') < retry.index('_validate_retry_context(record, user_id, settings, preparing=True)')
     recovery = _read('single_app', 'functions_orchestration_recovery.py')
     assert "'automatic'" not in recovery

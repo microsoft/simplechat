@@ -1,7 +1,7 @@
 # test_orchestration_deep_research.py
 """
 Functional tests for bounded multi-query research in orchestration.
-Version: 1.0.93
+Version: 1.0.414
 Implemented in: 0.261.099
 Single orchestration contract updated in: 0.261.139
 A failed search keeps the other searches' results in: 1.0.19
@@ -471,7 +471,7 @@ class DeepResearchTests(unittest.TestCase):
             }],
         })
         notes = '\n'.join(result['notes'])
-        self.assertIn('Research search 2 of 3 returned no results', notes)
+        self.assertIn('Research search 2 of 3 was not completed', notes)
         self.assertNotIn('PRIVATE_PROVIDER_ERROR', str(result))
         self.assertEqual(len(self.review_calls), 1)
         # One observation for the turn's ledger, and one log line per failed search, as codes.
@@ -483,7 +483,7 @@ class DeepResearchTests(unittest.TestCase):
         )
         (logged,) = [
             call for call in self.adapter_log.call_args_list
-            if call.args[0].endswith('A research search returned no results.')
+            if call.args[0].endswith('A research search was not completed.')
         ]
         extra = logged.kwargs['extra']
         self.assertEqual(

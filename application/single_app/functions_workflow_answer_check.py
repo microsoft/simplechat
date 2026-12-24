@@ -15,11 +15,15 @@ incomplete with its answer withheld:
   run's record and the turn's context. A workflow gave neither, so none could ever hold. Here
   the run's clock (``run_clock_piece``) and record (``task_run_record``) are built.
 
-Version: 1.0.273
+Version: 1.0.414
 Implemented in: 1.0.273
+Run-level count of answers delivered with points to confirm: 1.0.320
 """
 
-from functions_answer_delivery import answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt
+from functions_answer_delivery import (
+    absence_reports, answer_check_notes, last_attempt_delivers, local_time_piece, mark_last_attempt,
+)
+from functions_orchestration_run_record import record_step, run_record
 from functions_task_completeness import answer_deliverable_with_gaps
 
 # The run's start and time zone on a run's prepared workflow copy. Never part of a definition.
@@ -57,18 +61,14 @@ def task_run_record(task, earlier=(), reads=()):
     the answer is read after the run has ended, when a state of "not run" would be wrong.
     """
     def entry(value, state, **more):
-        name = value.get("name")
-        return {
-            "step_id": str(value.get("id") or ""),
-            **({"title": name} if isinstance(name, str) and name else {}), "state": state, **more,
-        }
+        return record_step(str(value.get("id") or ""), state, title=value.get("name"), **more)
 
     steps = [
         entry(item["task"], "completed" if item["completed"] else "failed")
         for item in earlier if str(item["task"].get("id") or "") != str(task.get("id") or "")
     ]
     steps.append(entry(task, "this_step", **({"reads": list(reads)} if reads else {})))
-    return {"record": _RUN_RECORD_TEXT, "steps": steps, "files": []}
+    return run_record(_RUN_RECORD_TEXT, steps)
 
 
 def mark_delivered(state, report):
@@ -99,5 +99,40 @@ def task_answer_note(result):
     later task and a file made from the output are given the answer alone.
     """
     summary = result.get("workflow_result") if isinstance(result, dict) else None
+    if not isinstance(summary, dict):
+        return ""
+    report = summary.get("task_completeness")
+    report = report if isinstance(report, dict) else {}
+    # The task's chat run left this finding to the task. Said here when the task's own check does not.
+    from_chat = [] if absence_reports([report]) else summary.get("absence_reports") or []
+    checked = summary.get("coverage_note")
+    return "\n\n".join([
+        *answer_check_notes([report, *from_chat], person_heading=PERSON_ONLY_HEADING),
+        # What was searched and returned nothing, what was not checked, and the sources' dates.
+        *([checked] if isinstance(checked, str) and checked else ()),
+    ])
+
+
+def delivered_with_points_to_confirm(summary):
+    """Whether a task's saved result summary holds an answer delivered with points to confirm.
+
+    ``summary`` is a task's ``workflow_result``. Its check report did not pass and its answer was
+    delivered by chat's rule (``mark_delivered``), with notes saying what was not confirmed.
+    """
     report = summary.get("task_completeness") if isinstance(summary, dict) else None
-    return "\n\n".join(answer_check_notes([report], person_heading=PERSON_ONLY_HEADING)) if isinstance(report, dict) else ""
+    return isinstance(report, dict) and report.get("status") == "incomplete" and report.get("delivered_with_gaps") is True
+
+
+def run_points_to_confirm(task_results):
+    """How many of a run's task answers were delivered with points to confirm (from 1.0.320).
+
+    The run's status stays what its tasks make it: such an answer is a result, as in chat. Before,
+    the run carried nothing that said so, and a run whose only claim no evidence supported read as
+    a plain success in its list, its alert and what chat read of it (run 26, WF-09).
+    """
+    return sum(
+        1 for item in task_results or ()
+        if isinstance(item, dict) and delivered_with_points_to_confirm(
+            item.get("workflow_result") or (item.get("result") or {}).get("workflow_result")
+        )
+    )

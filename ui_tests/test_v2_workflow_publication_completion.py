@@ -4,6 +4,7 @@ UI coverage for publication completion authoring and exact run inspection.
 Version: 1.0.296
 Implemented in: 0.261.118
 The Workflows workbench and the routed editor page replace the list rows and the editor dialog: 0.261.271
+Updated for the current workflow editor: the publication fields are the Publish artifact step's settings in the task builder (1.0.284): 1.0.336
 
 The production SPA uses a closed API fixture with serialized public publication
 status. Tests never publish a document, invoke a model, or contact a live service.
@@ -31,11 +32,13 @@ from ui_tests.fixtures.workflow_publication_completion import (
     publication_status,
     publication_ui,  # noqa: F401
 )
+from ui_tests.fixtures import workflow_task_builder as steps  # noqa: E402
 from ui_tests.fixtures.workflow_workbench import (  # noqa: E402
     edit_workflow,
     open_workflow_runs,
     workflow_editor,
     workflow_editor_path,
+    workflows_path,
 )
 
 
@@ -64,9 +67,8 @@ def open_editor(ui, scope="user", **viewport):
 
 
 def publication_fields(page):
-    block = page.get_by_role("region", name="Publish artifact block", exact=True)
-    block.get_by_text("Runner, inputs, references and outputs", exact=True).click()
-    return block
+    """The Publish artifact step's settings in the task builder, with its details unfolded."""
+    return steps.step(page, "Publish artifact").open()
 
 
 def policy_field(block):
@@ -74,14 +76,18 @@ def policy_field(block):
 
 
 def save_editor(ui):
-    ui.page.get_by_role("button", name="Save workflow", exact=True).click()
+    steps.save_workflow(ui.page)
     expect(workflow_editor(ui.page)).to_have_count(0)
     return ui.workflow_writes[-1]
 
 
 def open_run(ui, scope="user", **viewport):
     record = saved_workflow(ui, scope)
-    if scope == "group":
+    if scope == "group" and viewport.get("width", 1280) < 768:
+        # A phone folds the workspace sections away (0.261.323), so the group's Workflows
+        # section is opened at its address.
+        ui.open(workflows_path(GROUP_ID), **viewport)
+    elif scope == "group":
         ui.open("/groups", **viewport)
         ui.select_group(GROUP_ID)
     else:
@@ -448,6 +454,7 @@ def test_mobile_keyboard_policy_selection_preserves_task_and_flow_identity(publi
     expect(policy).to_have_value("approved")
     expect(block.get_by_text("Personal workspace approval is not required.", exact=False)).to_be_visible()
     ui.assert_no_overflow()
+    steps.close_builder(page)
     save = page.get_by_role("button", name="Save workflow", exact=True)
     save.focus()
     save.press("Enter")

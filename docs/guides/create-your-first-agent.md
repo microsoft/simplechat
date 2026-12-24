@@ -1,33 +1,15 @@
 ---
 layout: showcase-page
-title: "Create Your First Agent"
+title: "Create your first agent"
 permalink: /guides/create-your-first-agent/
-menubar: docs_menu
-accent: violet
-eyebrow: "Tutorial 2"
 description: "Create a focused agent, connect it to the right knowledge scope, and test whether its behavior matches the role you intended."
-hero_icons:
-  - bi-person-badge
-  - bi-lightning-charge
-  - bi-chat-dots
-hero_pills:
-  - Define the role clearly
-  - Scope the knowledge correctly
-  - Test and refine behavior
-hero_links:
-  - label: Tutorial index
-    url: /guides/
-    style: primary
-  - label: Review admin configuration
-    url: /admin_configuration/
-    style: secondary
 show_nav: true
 nav_links:
    prev:
-      title: Getting Started with Simple Chat
+      title: "Getting started with SimpleChat"
       url: /guides/getting-started/
    next:
-      title: Uploading and Managing Documents
+      title: "Upload and manage documents"
       url: /guides/upload-and-manage-documents/
 section: "Guides"
 redirect_from:
@@ -66,7 +48,7 @@ Think of agents as different "experts" you can consult - like having a financial
 
 ## Step 1: Access Agent Management
 
-1. **Navigate to the Agents section** in Simple Chat
+1. **Navigate to the Agents section** in SimpleChat
 2. **Click "Create New Agent"** or the "+" button
 3. You'll see the agent creation interface
 

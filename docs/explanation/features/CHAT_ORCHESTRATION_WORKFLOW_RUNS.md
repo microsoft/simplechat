@@ -89,7 +89,7 @@ flowchart TD
     B -- yes --> C{Private conversation and personal workflows allowed?}
     C -- no --> U[workflow_run unavailable with one closed reason]
     C -- yes --> D[Workflow planning context: handles ranked for runs, stored with the turn]
-    D --> E[Planner: one workflow_run step per workflow the user asked to run]
+    D --> E[Planner: one workflow_run step per workflow the user asked to run, run before the answer]
     E --> F{Passes plan checks?}
     F -- after one repair, no --> G[Drop the step and its bindings; workflow_run_notes record why]
     F -- yes --> H[Approval floor: the plan waits for the user]
@@ -99,7 +99,12 @@ flowchart TD
     J -- no --> L[Queue the durable run once]
     K --> M[Server-only sidecar + small run result]
     L --> M
-    M --> N[Answer note + V2 Started workflows links]
+    M --> R[started_workflows fact: saved, enabled, started, where the result is]
+    R --> S[Compose steps write the answer from the facts]
+    R --> O[The same fact is the step's outcome on the run's record]
+    S --> Q[The answer check asks statements about the run of that record]
+    O --> Q
+    Q --> N[Answer note + V2 Started workflows links]
 ```
 
 ### When runs are offered
@@ -161,8 +166,15 @@ allowlist without `workflow_propose` and proposals off.
 `build_workflow_planning_context` builds the context once per turn, as it does
 for proposals, and it's stored with the turn. Phase 4 already lists each
 workflow with its handle, name, description, trigger summary, `enabled` and
-`durable`, leaves out workflows being deleted, and keeps the 20 most recently
-changed from a scan of at most 500.
+`durable`, and leaves out workflows being deleted. From 1.0.377 it lists every
+saved workflow from a scan of at most 500. The list has a budget of its own,
+24,000 characters, and that alone decides what is left out: descriptions first,
+from the end, and then the last entries. An entry without its description has a
+handle like any other, so it can be started. `workflow_counts` says how many are
+listed of the total, for example `{"listed": 29, "total": 29}`. When some aren't
+listed, the server states it, to the planner in `workflow_counts.message` and to
+the step that writes the answer: "110 of 400 saved workflows are listed for this
+request. The others were not checked."
 
 - **With proposals on and ready**, the same context gains a
   `workflow_runs: {ready: true}` marker.
@@ -171,16 +183,35 @@ changed from a scan of at most 500.
   says "The workflows could not be read; starting a workflow is unavailable for
   this turn."
 
-Only the listed workflows can be started, so with runs on the list is ranked
-for runs first:
+Only the listed workflows can be started. The list has one order, whichever
+workflow capability is on:
 
 1. Workflows the request names come first. A workflow counts as named when its
    whole name appears in the user's message or effective request, on word
    boundaries, after NFKC normalization, casefolding and collapsing whitespace.
    Names shorter than three characters never match, so "Go" doesn't match every
    "go".
-2. Then workflows with durable execution on.
-3. Within each group, the newest first.
+2. Then workflows a proposal in this conversation saved (from 1.0.313).
+3. Within each group, the newest created first (from 1.0.377). Before, it was
+   the most recently updated first, with durable ones ahead when runs were on, so
+   a run of one workflow could push another out of the list.
+
+The first 20 listed workflows, and every other one that keeps its description, are
+checked for whether chat can wait for them. That takes one query for whole
+definitions, which leaves out workflows without durable execution and one-time
+hand-off workflows, because those can never be waited for. A workflow the request
+names is first in the list, so it is always checked. See
+[What the wait check reads](../fixes/WORKFLOW_LIMIT_AND_LIST_FIX.md#what-the-wait-check-reads).
+
+From 1.0.313 a catalog entry also has `"saved_in_this_conversation": true`
+when a proposal in this conversation saved the workflow. The catalog query
+reads `origin.conversation_id` for it; the planner sees only the flag, never
+the id, and an entry without it is unchanged. When any entry has the flag, the
+planner is told that "run it", "the workflow" or "that workflow" names the one
+entry saved here, and that what the user adds about the run is said in the
+answer rather than replacing the run with steps of its own. Before 1.0.313,
+"Run it now. I know there's no earlier week yet." right after saving was
+planned as an agent call, and the saved workflow never ran (run 26, WF-07).
 
 When the catalog block must be trimmed to its 12,000-character budget, workflows
 go first but at least five stay, and the lowest-ranked ones are dropped first.
@@ -369,6 +400,66 @@ prepared on the user's signed-in request, the same condition the external
 session reader uses for web and agent access. A continuation has no session
 roles, so the role check never runs against an empty role list.
 
+### What the answer is told
+
+From 1.0.313 the plan runs its `workflow_run` steps right after its workflow
+proposals and before every other step, and each `compose` step is given
+`started_workflows`, one entry per run step (`workflow_run_answer_fact`):
+
+| Field | Value |
+| --- | --- |
+| `workflow` | The saved name. |
+| `saved`, `enabled`, `schedule` | From the turn's catalog: the workflow exists, whether it's on, and its schedule. |
+| `started` | `true` when this request started the run, or found it already started; `false` when it didn't; `null` when that can't be confirmed. |
+| `result` | `in_this_answer`, `not_given_to_this_step`, `posted_to_this_chat`, `posted_to_this_chat_when_it_finishes`, `on_its_run_page_in_workflows`, `run_failed`, `run_cancelled`, `unknown` or `none`. |
+| `not_started` | When it didn't start, the application-owned reason. |
+| `not_confirmed` | When `started` is `null`, application-owned text saying so. |
+
+`started` comes from what the step recorded about its run, never from the
+step's status. A waited run that failed or was cancelled fails its step, but it
+was started, and the executor keeps the run on the failed or stopped step so
+the answer, the reply's note and the run link agree. A step that ran and
+recorded nothing, for example because storage failed after the run was queued,
+gives `null`. A skipped step, or one stopped at the sign-in check, started
+nothing.
+
+`in_this_answer` is decided per `compose` step: only a step that reads the run,
+or an answer written from it, gets it. Any other step, and a step written while
+the plan still waits, gets `not_given_to_this_step`: the result is reported
+separately, so the step neither states it nor calls it missing.
+
+No id or handle is included. The answer states the workflow's status only from
+there and never says a listed workflow is only proposed or not yet created, or
+that a result posted to the chat is missing. The answer's claim check reads
+the same facts as a source, and from 1.0.391 as the run step's outcome on the
+run's record, which is where a statement about the run's own work is checked.
+Before that, a correct "is saved and enabled" was shown as not confirmed.
+Before 1.0.313 an answer that couldn't read the
+run was told nothing of it, and wrote from the conversation that the workflow
+"remains proposed" or that its status was "not established" (run 26, WF-02 and
+WF-05).
+
+The planner is told the same rule from the other side: a plan that starts a
+saved workflow never also does that workflow's own work. When the run can't be
+read in this plan, the answer says it started and where its result appears,
+and the result reaches the chat when the run finishes.
+
+#### When the only search the answer read failed
+
+From 1.0.328 a plan that started a workflow still answers when every search
+its answer read stayed unavailable. The searches are left out, and the answer is
+written from `started_workflows` and told which planned steps weren't available.
+The workflow isn't started again.
+
+| The search | What follows |
+| --- | --- |
+| Was unavailable, such as a timeout or a rate limit | The plan is tried once more. If the same search is unavailable again, the answer is written without it. |
+| Was refused by the provider | The answer is written without it straight away, because the same search would be refused again. |
+
+This needs a completed `workflow_run` step. In any other plan, an answer left
+with nothing to read isn't written this way, and a refused search goes back to
+the planner.
+
 ### The answer's note
 
 `workflow_run_note` adds a deterministic note to the reply, after the answer,
@@ -499,8 +590,8 @@ either setting is off. See
 ### Limits
 
 - At most three run steps per plan, each starting a different workflow.
-- Only the 20 workflows in the planning context can be started from one
-  request, ranked as described above.
+- Only the workflows listed in the planning context can be started from one
+  request. That is every saved workflow unless the list is over its budget.
 
 ### Microsoft 365
 

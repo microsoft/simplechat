@@ -76,9 +76,12 @@ from functions_orchestration_output_wait import (
 from functions_orchestration_final_attempt import attempt_is_final
 from functions_gap_loop import gathered_evidence
 from functions_orchestration_approval_items import approval_functions
-from functions_orchestration_person_fields import asked_points, execution_order, states_person_fields
+from functions_orchestration_person_fields import REMOTE_UNCHECKED, asked_points, execution_order, states_person_fields
 from functions_orchestration_progress import (
     ProgressLedger, gather_again_decision,
+)
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_NOT_ASKED, REQUEST_LABELS, request_coverage, request_record,
 )
 from functions_orchestration_turn_ledger import bind_ledger_scope, ledger_of
 from functions_orchestration_shown_outputs import step_shown_outputs
@@ -149,13 +152,17 @@ from functions_orchestration_checkpoints import (
 )
 from functions_orchestration_checkpoint_errors import CheckpointError
 from functions_orchestration_usage import (
-    begin_step_observations, end_step_observations, step_context_fill,
+    begin_step_observations, carried_answer_context_fill, end_step_observations,
+    step_answer_context_fill, step_context_fill,
 )
 from functions_orchestration_timing import (
     OrchestrationExecutionControl, OrchestrationExecutionStopped,
     initial_execution_deadline, step_timeout_seconds,
 )
-from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless
+from functions_orchestration_workflow_run_outcomes import WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+from functions_orchestration_workflow_run_wait import (
+    SAVED_WORKFLOW_RUN_WAIT_KIND, plan_runs_headless, waited_run_file_sources,
+)
 from functions_orchestration_workflow_step_preparers import build_workflow_step_preparers
 
 _LOG_PREFIX = '[ORCHESTRATION_EXECUTOR]'
@@ -762,6 +769,9 @@ class RunContext:
         # What became of each workflow proposal, by its step id, once that step ended
         # (``workflow_proposal_outcome``). The answer that reports a proposal is given it.
         self.workflow_proposal_outcomes = {}
+        # What became of each workflow_run step, by its step id (``workflow_run_answer_fact``).
+        # Every answer step of the plan is given them (run 26).
+        self.workflow_run_outcomes = {}
         self.step_token_usage = {}
 
         # Documents any step produced evidence for, in first-seen order.
@@ -966,6 +976,43 @@ def _recorded_observation_codes():
     )
 
 
+# The gather capabilities whose completed step states no record of what it asked: each reads the one
+# thing its plan names, so it completes only with that read, and a failed one is recorded here.
+# A new gather capability states a record or is placed here with its reason.
+GATHERS_WITHOUT_RECORD = {
+    'document_inspect': 'Reads the structure of a document the plan names.',
+    'tabular_inspect': 'Reads the sheets and columns of a file the plan names.',
+    'conversation_read': 'Reads messages of the conversations the person named.',
+    'workflow_results': 'Reads the saved result of a run the plan names, and its own note says what was read.',
+    'workflow_run': 'Runs a saved workflow, whose reply carries its own lines about what was checked.',
+}
+
+
+def _step_coverage(step, status, result):
+    """What a gather step covered: its own record, or one failed request for a step that failed.
+
+    A step that ended before it could state its requests was not checked, whatever stopped it, so
+    no producer has to remember to say so (from 1.0.414). A completed step with no record is left
+    without one, which is never read as unchecked: ``GATHERS_WITHOUT_RECORD`` says why each such
+    capability needs none.
+    """
+    if step['role'] != 'gather' or not isinstance(result, dict):
+        return None
+    if isinstance(result.get('request_coverage'), dict):
+        return result['request_coverage']
+    failure = result.get('failure')
+    if status not in (STEP_STATUS_FAILED, STEP_STATUS_SKIPPED) or not isinstance(failure, dict):
+        return None
+    skipped = failure.get('code') == 'dependency_unavailable'
+    return request_coverage([request_record(
+        CALL_NOT_ASKED if skipped else CALL_FAILED,
+        label=REQUEST_LABELS.get(step['capability_id']) or (get_capability(step['capability_id']) or {}).get('label'),
+        capability_id=step['capability_id'],
+        code=failure.get('code'), message=failure.get('message'),
+        reads_only=(step.get('arguments') or {}).get('execution_intent') != 'operate',
+    )])
+
+
 def _step_record(context, step, index, status, result, started_at, completed_at, duration_ms):
     result = result if isinstance(result, dict) else {}
     record = {
@@ -1000,20 +1047,33 @@ def _step_record(context, step, index, status, result, started_at, completed_at,
         # digest of each one's identity (from 1.0.145). Server-only: public_step_record does not
         # name it.
         record['gathered'] = deepcopy(result['gathered'])
+    if isinstance(result.get('request_coverage'), dict):
+        # What the step's searches and calls covered (from 1.0.414): the reply's lines about what
+        # was checked are written from it. Server-only: public_step_record does not name it.
+        record['request_coverage'] = deepcopy(result['request_coverage'])
     if result.get('person_fields_not_made'):
         # The emails and invites this step did not make, by closed reason (from 1.0.268). The reply
         # states each. Server-only: public_step_record does not name it.
         record['person_fields_not_made'] = deepcopy(result['person_fields_not_made'])
-    if result.get('person_fields_left_out'):
-        # Whom an agent's email or invite went without (from 1.0.269). Server-only, as above.
-        record['person_fields_left_out'] = deepcopy(result['person_fields_left_out'])
+    if result.get(REMOTE_UNCHECKED) is True:
+        # A remote agent's step: what it sent or changed was not checked (from 1.0.325). The reply
+        # says so. Server-only, as above.
+        record[REMOTE_UNCHECKED] = True
     if result.get('model_binding'):
         record['model_binding'] = deepcopy(result['model_binding'])
     if result.get('task_completeness'):
         record['task_completeness'] = deepcopy(result['task_completeness'])
+    if isinstance(result.get('held_result'), dict):
+        # The answer this step holds, as it was retained, for whoever ends the hold (from 1.0.413).
+        # Server-only: public_step_record does not name it.
+        record['held_result'] = deepcopy(result['held_result'])
     if type(result.get('charts_left_out')) is int and result['charts_left_out'] > 0:
         # How many charts the step wrote with no values in them; they are not in its content.
         record['charts_left_out'] = result['charts_left_out']
+    if result.get('delivered_as_written') is True:
+        # The answer is a waited run's own final text; the reply's note says so (from 1.0.331).
+        # Server-only: public_step_record does not name it.
+        record['delivered_as_written'] = True
     observation = result.get('observation')
     if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
         # Which of a research step's searches returned nothing, by position and the provider's
@@ -1676,6 +1736,15 @@ def _log_output_wait_started(context, output_id, *, settings, user_id):
         log_output_wait(STAGE_WAIT_STARTED, facts)
 
 
+def _waits_without_result(step, plan, context):
+    """Whether a file step's text is an answer about a waited run whose result the plan never got."""
+    outcomes = getattr(context, 'workflow_run_outcomes', None) or {}
+    return any(
+        (outcomes.get(source) or {}).get('result') != WORKFLOW_RUN_RESULT_IN_THIS_ANSWER
+        for source in waited_run_file_sources(plan, step)
+    )
+
+
 def _render_dependency_step(
     step, context, *, settings, user_id, emit=None, cancel_requested=None, saved_result=None,
 ):
@@ -2020,6 +2089,15 @@ def _execute_dependency_plan(
         row['step_id']: deepcopy(row['gathered']) for row in (getattr(checkpoints, 'records', None) or ())
         if isinstance(row, dict) and isinstance(row.get('step_id'), str) and isinstance(row.get('gathered'), dict)
     })
+    # What each gather step's searches and calls covered, by step ID (from 1.0.414;
+    # functions_call_outcomes): the answer's check and the lines under the answer read it. A step
+    # this attempt reuses keeps what its saved record states.
+    context.request_coverage = {
+        row['step_id']: deepcopy(row['request_coverage'])
+        for row in (getattr(checkpoints, 'records', None) or ())
+        if isinstance(row, dict) and isinstance(row.get('step_id'), str)
+        and isinstance(row.get('request_coverage'), dict)
+    }
     # Whether no attempt follows this one by itself: its answer is then delivered with what its
     # check found stated, never lost to the check alone (from 1.0.85).
     context.final_attempt = attempt_is_final(settings, attempt_index=getattr(context, 'attempt_index', 1))
@@ -2053,6 +2131,7 @@ def _execute_dependency_plan(
     # Steps that ran an action whose functions only read, added by the action adapter.
     context.read_only_action_steps = set()
     context.workflow_proposal_outcomes = {}
+    context.workflow_run_outcomes = {}
     # Where this context's ledger entries belong: this run and, below, the running step.
     ledger_place = bind_ledger_scope(ledger_of(context), run_id=context.run_id)
     context.ledger_place = ledger_place
@@ -2076,6 +2155,8 @@ def _execute_dependency_plan(
         ledger_place.update(step_id=step_id, capability_id=step['capability_id'])
         context.step_token_usage = {}
         context.step_model_usage = []
+        # The answer request this step made in this execution, when it made one.
+        answer_fill = None
         started_at, completed_at, elapsed = None, None, 0
         reused = None
         # Whether an adapter produced this step's result in this execution, fresh or resumed
@@ -2102,6 +2183,11 @@ def _execute_dependency_plan(
                 status=STEP_STATUS_SKIPPED, failure=build_failure('dependency_unavailable'),
                 summary=build_failure('dependency_unavailable')['message'],
             )
+        elif _waits_without_result(step, plan, context):
+            # The wait ended without the run's result, so the answer only says where it will
+            # appear, and a file of that answer would hold nothing of the workflow (run 26).
+            failure = build_failure('workflow_run_file_not_made', repeats_on_retry=True)
+            result = build_step_result(status=STEP_STATUS_SKIPPED, failure=failure, summary=failure['message'])
         else:
             resolve_elicitation_references(
                 context.elicitation_references, user_id, context.conversation_id, settings=settings,
@@ -2129,12 +2215,17 @@ def _execute_dependency_plan(
                     raise CheckpointError('result_not_ready')
                 restore_context(context, reused)
                 ran = True
+                resumed_before = begin_step_observations(getattr(context, 'model_observations', None))
                 try:
                     result = resume_waiting_dependency_step(
                         step, context, settings=settings, user_id=user_id,
                         input_fingerprint=reused['input_fingerprint'], emit=emit, cancel_requested=cancel_probe,
                         saved_result=reused['result'],
                     )
+                    # A step continued after its wait can write the answer then.
+                    answer_fill = step_answer_context_fill(end_step_observations(
+                        resumed_before, getattr(context, 'model_observations', None),
+                    ))
                 except (
                     ResultContractError, ResultUnavailableError, PermissionError, ScreeningError,
                     WorkflowResultIntegrityError, WorkflowResultStorageUnavailableError,
@@ -2352,6 +2443,7 @@ def _execute_dependency_plan(
                 context.step_model_usage = end_step_observations(
                     observations_before, getattr(context, 'model_observations', None),
                 )
+                answer_fill = step_answer_context_fill(context.step_model_usage)
                 elapsed = int((time.monotonic() - started) * 1000)
                 completed_at = None if result['status'] == STEP_STATUS_WAITING else _now_iso()
                 task = result.get('task_result')
@@ -2375,7 +2467,12 @@ def _execute_dependency_plan(
             context.pending_results.pop(step_id, None)
         if status in (STEP_STATUS_FAILED, STEP_STATUS_CANCELLED) or result.get('failure'):
             completeness = result.get('task_completeness')
+            held_result = result.get('held_result')
             observation = result.get('observation')
+            covered = result.get('request_coverage')
+            # A waited run that failed, was cancelled or was left running when the user stopped the
+            # plan was started: its step keeps saying so, for the answer's facts and the reply's note.
+            run_sidecar = result.get('workflow_run') if step['capability_id'] == CAPABILITY_WORKFLOW_RUN else None
             delivery = {
                 field: deepcopy(result[field]) for field in ('outputs', 'output_error')
                 if step['role'] == 'render' and field in result
@@ -2390,13 +2487,19 @@ def _execute_dependency_plan(
                 replan_hint=result.get('replan_hint'),
             )
             result.update(delivery)
+            if isinstance(run_sidecar, dict):
+                result['workflow_run'] = deepcopy(run_sidecar)
             if completeness:
                 result['task_completeness'] = completeness
+            if isinstance(held_result, dict):
+                result['held_result'] = held_result
             if isinstance(observation, dict) and observation.get('code') in _recorded_observation_codes():
                 # A step that failed on what it observed keeps the observation, so its step
                 # record carries it to the plan revision (from 1.0.58: a filter whose values
                 # lie outside the data, with each column's range).
                 result['observation'] = deepcopy(observation)
+            if isinstance(covered, dict):
+                result['request_coverage'] = covered
             context.failures.append(failure)
         if result.get('replan_hint') and len(hints) < hint_limit:
             hints.append({'step_id': step_id, 'capability_id': step['capability_id'], 'hint': result['replan_hint']})
@@ -2413,6 +2516,16 @@ def _execute_dependency_plan(
 
             context.workflow_proposal_outcomes[step_id] = workflow_proposal_outcome(step, status, result)
         result = _restore_workflow_run(step, context, status, result, user_id=user_id)
+        if step['capability_id'] == CAPABILITY_WORKFLOW_RUN:
+            # Run steps run before every answer step, so each answer is told what became of them. An
+            # answer that doesn't read a run the plan still waits for runs now, and is told as well.
+            from functions_orchestration_workflow_runs import workflow_run_answer_fact
+
+            fact = workflow_run_answer_fact(
+                step, status, result, getattr(context, 'workflow_planning', None),
+            )
+            if fact is not None:
+                context.workflow_run_outcomes[step_id] = fact
         result = _restore_workflow_results(step, context, status, result, user_id=user_id)
         result = _restore_workflow_handoff(step, context, status, result, settings=settings, user_id=user_id)
         context.step_budget_paused = None
@@ -2422,6 +2535,12 @@ def _execute_dependency_plan(
             # record keeps it, so an attempt continued after a wait or a restart still has it.
             context.gather_evidence[step_id] = gathered_evidence(result.get('citations'))
             result['gathered'] = deepcopy(context.gather_evidence[step_id])
+        coverage = _step_coverage(step, status, result)
+        if coverage is not None:
+            context.request_coverage[step_id] = deepcopy(coverage)
+            result['request_coverage'] = coverage
+        elif status not in (STEP_STATUS_COMPLETED, STEP_STATUS_PARTIAL):
+            context.request_coverage.pop(step_id, None)
         record = _step_record(context, step, index, status, result, started_at, completed_at, elapsed)
         record.update({
             'checkpoint_available': checkpoints is not None
@@ -2431,6 +2550,13 @@ def _execute_dependency_plan(
             'model_usage': [] if reused else deepcopy(getattr(context, 'step_model_usage', None) or []),
             # The step's fullest single request against its model's limit, for the Plan tab.
             'context_fill': None if reused else step_context_fill(getattr(context, 'step_model_usage', None)),
+            # The request that wrote an answer in this step, which the reply's context ring
+            # reads. A step that made none this time keeps the one its saved result came from
+            # (from 1.0.334).
+            'answer_context_fill': answer_fill or carried_answer_context_fill(
+                step_id, getattr(checkpoints, 'records', None),
+                getattr(context, 'inherited_answer_context_fills', None),
+            ),
             'reused': bool(reused),
             'reused_from_run_id': (reused.get('provenance') or {}).get('run_id') if reused else None,
             'effects_uncertain': step['capability_id'] in _EFFECT_CAPABILITIES

@@ -4,6 +4,7 @@
 Browser coverage for the V2 Control Center section rail after Data health was removed.
 Version: 0.261.292
 Implemented in: 0.261.292
+Updated for the current Control Center rail: 1.0.336 (Chat Links section added).
 
 Validates that the rail offers no Data health section even to maintenance-capable
 administrators, that an old data-health bookmark opens the Dashboard without calling the
@@ -35,7 +36,8 @@ ALL_CAPABILITIES = {
     "can_view_activity_logs": True,
     "can_run_maintenance": True,
 }
-SECTION_LABELS = ["Dashboard", "Users", "Groups", "Public Workspaces", "Activity Logs"]
+# Chat Links (workspace chat deep links) sits before Activity Logs for user managers.
+SECTION_LABELS = ["Dashboard", "Users", "Groups", "Public Workspaces", "Chat Links", "Activity Logs"]
 
 
 def metric(value):

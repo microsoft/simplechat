@@ -27,6 +27,7 @@ from hashlib import sha256
 from threading import RLock
 
 from cosmos_document_utils import normalize_cosmos_document
+from functions_call_outcomes import source_value, value_for_reader
 from functions_operation_journal_context import OPERATION_JOURNAL, current_step_calls
 from functions_orchestration_result_contracts import ResultContractError, canonical_bytes
 
@@ -75,7 +76,7 @@ def integration_inputs(step, context):
 
     try:
         readers = resolve_step_inputs(step, context)
-        values = {name: read_complete_input(reader) for name, reader in readers.items()}
+        values = {name: value_for_reader(read_complete_input(reader)) for name, reader in readers.items()}
         if len(canonical_bytes(values)) > MAX_INTEGRATION_INPUT_BYTES:
             raise ResultContractError('result_requires_streaming')
         for reader in readers.values():
@@ -197,7 +198,8 @@ def operation_step_scope(step, context, user_id, named_inputs, person_gate=None)
         cosmos_orchestration_run_steps_container, root_id, step['step_id'], user_id, conversation_id,
         fingerprint=sha256(canonical_bytes({
             'capability_id': step['capability_id'], 'arguments': step['arguments'],
-            'named_inputs': named_inputs,
+            # What the inputs hold. The record of what was asked for them is not part of the operation.
+            'named_inputs': {name: source_value(value) for name, value in named_inputs.items()},
             **({'person_fields': person_gate.fingerprint_value()} if person_gate is not None else {}),
         })).hexdigest(),
         authorize=authorize,
@@ -238,16 +240,22 @@ def named_arguments(arguments):
 
 
 def _service_refused(value):
-    """Whether a generic tool's result says the service refused the call (HTTP 4xx), so nothing was done."""
+    """Whether a generic tool's result says nothing was done, so a retry may make the call again.
+
+    The service refused the call (HTTP 4xx), or answered a read that what it asked for is not
+    there (from 1.0.316, typed by its plugin; before, that answer was an HTTP 404 error).
+    """
+    from functions_call_outcomes import is_not_found_result
+
     if isinstance(value, str):
         try:
             value = json.loads(value)
         except ValueError:
             return False
-    return (
-        isinstance(value, dict) and value.get('error_type') == 'http_status'
+    return isinstance(value, dict) and (is_not_found_result(value) or (
+        value.get('error_type') == 'http_status'
         and type(value.get('status_code')) is int and 400 <= value['status_code'] <= 499
-    )
+    ))
 
 
 class OperationJournal:
@@ -451,11 +459,11 @@ class OperationJournal:
 
         transport = plugin._transport_for_operation(name)
         calls = current_step_calls()
-        gate, refusal, left_out = getattr(calls, 'gate', None) or self.person_gate, None, ()
+        gate, refusal = getattr(calls, 'gate', None) or self.person_gate, None
         if getattr(calls, 'gate', None) is not None:
             # Also stops here for what only the person can give, so the call is not claimed yet.
             asked = parameters
-            parameters, refusal, left_out = calls.check_person_fields(plugin, name, parameters)
+            parameters, refusal = calls.check_person_fields(plugin, name, parameters)
             if parameters is not asked:
                 make = invoke
                 invoke = lambda: make(parameters)
@@ -464,7 +472,6 @@ class OperationJournal:
         if refusal is not None:
             # Checked before the call is claimed or anything leaves: nothing was done.
             return refusal
-        made = {'left_out': left_out} if left_out else {}
         if name in {'send_mail', 'create_calendar_invite'}:
             context = require_m365_execution_context()
             capture_workflow_delivery(
@@ -476,7 +483,7 @@ class OperationJournal:
         if cached is not _NO_RECEIPT:
             self._receive(key, f'{transport.action_id}:{name}', cached)
             if gate is not None and not (isinstance(cached, dict) and cached.get('error')):
-                gate.made(name, parameters, **made)
+                gate.made(name, parameters)
             return cached
         remote_started = False
         previous_callback = transport.before_request
@@ -508,7 +515,7 @@ class OperationJournal:
         else:
             self.finish(key, result)
             if gate is not None:
-                gate.made(name, parameters, **made)
+                gate.made(name, parameters)
         return result
 
     async def function_filter(self, invocation, next):

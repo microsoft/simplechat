@@ -1,9 +1,11 @@
 # Gather Again When the Answer States a Gap
 
-Version: 1.0.253
+Version: 1.0.413
 Implemented in: 0.261.555
 The hold ends with its answer when the attempts after it end without one: 1.0.223
 The planner is given the earlier rounds, every statement and how each input was read: 1.0.253
+A round revises the held answer from its saved check, and each call is timed: 1.0.321
+Every driver of a run asks the planner, not only a chat request: 1.0.413
 
 ## Overview
 
@@ -47,7 +49,7 @@ revision of a plan (`enable_chat_orchestration_plan_revision`) and the answer ch
 | Hold point | The step that writes the turn's answer may be delivered as it stands, and a requirement is `stated_gap`. It may be delivered when its check passed or, from 1.0.83, when its check left only what an answer is delivered with: something missing, a claim no source supports, or a difference, each stated in the note. An answer the check withholds is not held: it fails as before. Only a gap a source could fill (`information_missing`) goes further (from 1.0.132), and only in an admitted attempt (below). | `functions_orchestration_composition.py`, `functions_orchestration_progress.py` |
 | Ask | From 1.0.145 the answer step asks the planner while it waits (`context.gap_decider`). The planner is asked through the same planning call, checks and bounded correction as every revision of a plan, and is given the plan, how each step ended, what each completed step returned, and `plan_revision.gap`: the requirements met only by a stated gap, the check's reason for each, and the reasons it may give for `cannot_be_filled`. From 1.0.253 it is also given every statement of what was not found, how each input was read and the turn's earlier rounds (below). Before 1.0.145 the planner was asked only after the attempt ended. | `functions_orchestration_composition.py`, `route_backend_orchestration.py`, `functions_orchestration_plan_successor.py`, `functions_orchestration_planner.py` |
 | Decide | The planner replies with a plan that gathers again, or `{"kind": "cannot_be_filled", "reason": ...}`. A plan must run a step of role gather that is not a completed step again: its capability, arguments and inputs differ from every step the attempt completed (from 1.0.96). Another query, another source or a deeper read is new. A plan without one is a finding the planner is given back within its correction allowance (`no_new_gather_step`). | `functions_gap_loop.py`, `functions_orchestration_plan_successor.py` |
-| Gather | An accepted plan is saved on the attempt with the round of the loop it begins, and the step ends with `answer_states_gap`: the answer is held. The answer and its check stay saved with the step. The next attempt keeps every completed step, runs the new gather steps and writes the answer again. The plan passes the check every plan that follows an attempt passes: nothing that acts outside the conversation, and a plan that adds a capability or a source to the approved plan waits for the person's approval (from 1.0.3). | `route_backend_orchestration.py`, `functions_orchestration_recovery.py` |
+| Gather | An accepted plan is saved on the attempt with the round of the loop it begins, and the step ends with `answer_states_gap`: the answer is held. The answer and its check stay saved with the step. The next attempt keeps every completed step, runs the new gather steps and, from 1.0.321, revises the held answer from its saved check (below); before, it wrote and checked a whole answer again. The plan passes the check every plan that follows an attempt passes: nothing that acts outside the conversation, and a plan that adds a capability or a source to the approved plan waits for the person's approval (from 1.0.3). | `route_backend_orchestration.py`, `functions_orchestration_recovery.py` |
 | Deliver | `cannot_be_filled`, a planner that gives no plan the server accepts, a spent call budget, or a decision that cannot be made: the answer is delivered at once by the attempt that prepared it, with the gap stated. When a held answer's plan cannot run (the turn's model calls are spent), the approved plan is run again from the answer step, which reads its saved check and delivers the held answer with no model call. From 1.0.223, when the attempts that gathered again end without an answer, the server delivers the held answer by one more attempt (below). | `functions_orchestration_composition.py`, `functions_orchestration_recovery.py` |
 | End of the hold | From 1.0.223 a held answer is the turn's answer unless a later attempt completes. When the attempts after the hold end with nothing to follow them (`HOLD_ENDING_REASONS`: not eligible, the round limit, stalled, a repeat, the call budget, an effect or confirmation the server does not repeat), the server's decision is `held_answer`: an attempt that follows the last one, runs the holder's plan from the holder's saved steps and saved check (`hold_delivery`), makes no model call, and adds the note "Another search was started for what this answer could not find. It did not finish." Nothing is delivered for the person's cancel, a turn still running or waiting on the person, a plan waiting for approval, or with the setting off. See [the fix](../fixes/HELD_ANSWER_DELIVERED_FIX.md). | `functions_orchestration_progress.py`, `functions_orchestration_recovery.py`, `route_backend_orchestration.py` |
 
@@ -64,7 +66,7 @@ held, and they are read in this order:
 | Code | Condition not met |
 | --- | --- |
 | `setting_off` | The setting, the reactive loop or the planner's revision is off. |
-| `not_followed` | Nothing follows the attempt when it ends. |
+| `not_followed` | Nothing follows the attempt when it ends. From 1.0.413: recovery is off, or whoever runs the attempt does not hold what a next one needs. |
 | `not_first_attempt` | It is not the turn's first attempt, and from 1.0.145 it runs no round of the gap loop. |
 | `no_rounds` | No further attempt is allowed: the attempt that would follow is past the round limit. |
 | `acting_step` | A step acts outside the conversation or runs only when the person starts it. |
@@ -77,8 +79,12 @@ In more detail:
   attempt is allowed (`chat_orchestration_max_recovery_rounds`).
 - It is the turn's first attempt, or from 1.0.145 an attempt that runs a round of the gap loop
   (below).
-- The request's worker follows the attempt when it ends. An attempt the scheduler resumed is
-  followed by nobody, so it delivers its answer as before.
+- Whoever runs the attempt follows it when it ends, and holds what a next attempt of its plan
+  needs. From 1.0.413 that is a chat request, a form's answer, a workflow's task or the
+  scheduler. The scheduler has no roles, so a plan that reads a web search, for example, is not
+  held there ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)).
+- Whoever runs the attempt can start the plan it is held for. A plan that needs approval holds the
+  answer only for a chat request or a form's answer, where a person can give it (from 1.0.413).
 - The plan has a step that gathers.
 - No step of the plan acts outside the conversation or runs only when the person starts it.
   The server never runs such a step again by itself.
@@ -128,9 +134,12 @@ flowchart TD
     G -- plan that gathers again --> I[Plan saved with its round, answer held]
     I --> J{Adds a capability or a source?}
     J -- yes --> K[Waits for the person's approval]
-    J -- no --> L[Next attempt: keeps completed steps, gathers, answers again]
+    J -- no --> L[Next attempt: keeps completed steps, gathers]
     K -- approved --> L
-    L --> M[Record whether each gap closed, and the round with the earlier ones] --> B
+    L --> R[Loads the held answer's saved check]
+    R --> S[Revises the held answer, given each statement of what was not found and the new inputs]
+    S --> T[Checks the revision: the held items, and every verdict whose claim and pieces are unchanged]
+    T --> M[Record whether each gap closed, and the round with the earlier ones] --> B
 ```
 
 `functions_gap_loop.py` holds the rules. The answer step asks, and the route makes the
@@ -150,6 +159,32 @@ decision (`_decide_gap`):
 every source the turn's gathers returned). If its answer still states an information gap, the
 planner is asked again only when the round's gather steps returned a source no earlier gather
 did, and only within the round limit (`chat_orchestration_max_recovery_rounds`).
+
+**A round revises the held answer (from 1.0.321).** The round's answer step is a new step of
+the revised plan (`_v2`), because its inputs changed. Before, it wrote the whole answer from its
+inputs and its check started with nothing: the items were listed again, every part labeled
+again and every claim asked of every input again, and findings that had nothing to do with the
+gap were found and corrected again. In run 25 (OWEB-09) each round took 360 to 442 seconds, of
+which the search it ran for was 26 to 28. Now:
+
+| Part | What happens | Where |
+| --- | --- | --- |
+| The round names its answer | The saved round has `held`: the answer step whose answer it set out to fill. | `functions_gap_loop.gap_round_facts`, `functions_orchestration_attempt_follow._decide_gap` |
+| The held check is loaded | The attempt that runs the round reads that step's saved check from the held attempt's own store, under the binding that attempt ran with, and only when the step is held there (`answer_states_gap`). | `functions_orchestration_recovery._gap_held_check` |
+| One write from the held answer | The turn's answer step writes once from the held answer, as a correction does (`previous_answer` and `findings`). It is given a `stated_gap` finding for each statement of what was not found, with `new_inputs`, the inputs bound to the round's gather steps, and every finding the held check left. The rest of the held answer is kept as written. | `functions_orchestration_composition.held_answer` |
+| The check goes on from the held check | The revision's check is given the held check's record as the earlier check: the items it listed, while the request, the deliverables and the delivered outputs are the same by digest, and the verdict of every claim whose wording is the same, for every earlier call whose pieces are all unchanged by digest (the claim check, version 12). A claim is asked only of the pieces none of its kept verdicts held. | `functions_task_completeness.check_and_correct`, `functions_claim_check.carried_verdicts` |
+
+It applies only to the turn's answer step, to an answer of the same declared outputs (by digest),
+and never to an answer written to a native audit contract or a document transformation, which
+are written from their whole inputs. In any other case, and for a held check saved before this
+version, the round's answer step writes from its inputs as before. A contradiction the revision's
+check finds is delivered in the note, as every contradiction is.
+
+What a verdict is kept by is in [the claim check](ORCHESTRATION_CLAIM_CHECK.md). In short: when a
+round adds a document or a table, unchanged claims are asked only of it. When it adds a page of
+the public web, an unchanged claim is asked of every piece again, because another piece may be
+the one that links the page to what the claim names, and only a call that holds both can say so.
+All pieces usually go in one call, so that costs input, not calls.
 
 **What the planner is given of the gap (from 1.0.253).** `plan_revision.gap` holds facts only:
 
@@ -261,6 +296,17 @@ took 30 to 40 seconds, and before this line the step showed nothing new for that
 - From 1.0.145 an answer delivered after the planner's decision has the decision's outcome
   as its reason: `cannot_be_filled`, `no_plan_accepted`, `turn_call_budget`,
   `decision_unavailable` or `no_new_evidence`.
+- From 1.0.321:
+  - the saved round has `held`, the answer step whose answer it revises;
+  - a revision's answer-check report has `continued_from_step_id`, the held step;
+  - every answer-check report has `timing`: the calls the answer step and its check made, and
+    their milliseconds, by stage (`write`, `gather`, `items`, `labels`, `evidence`,
+    `conclusion`, `correction`). The turn's ledger route returns it with `answer_check`, so a
+    run can be timed through the application with the detailed log off;
+  - `[ORCHESTRATION_EXECUTOR] Answer check measured.` adds each stage's milliseconds
+    (`items_call_ms`, `evidence_call_ms` and so on, `check_call_ms`, `answer_write_ms`,
+    `gather_call_ms`), `continued_held_answer`, and what the check kept
+    (`partly_carried_claim_count`, `carried_verdict_set_count`, `reused_item_count`).
 - From 1.0.223 the end of a hold: the server's decision on the last failed attempt has kind
   `held_answer` with `held_run_id` (its continuation records have recovery
   `deliver_held_answer`), the attempt that delivers the answer has `hold_delivery` and
@@ -283,6 +329,8 @@ took 30 to 40 seconds, and before this line the step showed nothing new for that
 - `application/single_app/route_backend_orchestration.py`
 - `application/single_app/functions_settings.py`, `admin_settings_fields.py`,
   `route_frontend_admin_settings.py`, `templates/admin/_panes/chat-orchestration.html`
+- `application/single_app/functions_answer_gathering.py` (the `stated_gap` finding the answer
+  step is told of, from 1.0.321)
 
 ## Usage
 
@@ -311,6 +359,19 @@ saved attempts of one turn of test run 25, reduced to step ids, codes, counts an
 - Every statement reaches the planner with the inputs that show it, and how each was read.
 - The second and third decisions hold the rounds before them.
 - The route gives the planner the rounds and saves them with the next.
+
+`functional_tests/test_orchestration_gap_round_speed.py` (12 tests, from 1.0.321):
+
+- The check keeps a verdict by the pieces its call held: a round that adds a piece asks unchanged
+  claims only of it, a new piece that states otherwise is a difference, a changed piece keeps
+  nothing of its call, a renamed piece is found by its digest, and a claim a web page may link is
+  asked of every piece.
+- The revision's check starts from the held check, every call is counted and timed by stage, and
+  a contradiction in a revision is delivered in the note.
+- With the real services, an answer held, its round saved with `held`, and the next attempt given
+  the held answer's saved check and every statement of what was not found.
+- On the saved attempts of run 25 (OWEB-09): each round keeps every earlier input (the one the
+  planner renamed found by its digest), and its revision is given one finding for each statement.
 
 `functional_tests/test_orchestration_gather_again.py` (10 tests):
 
@@ -375,11 +436,15 @@ test run 19):
 - Before 1.0.223, if the revised attempt failed and its own retries failed, the turn ended
   without an answer although the first attempt had prepared one (run 24, OWEB-08). The held
   answer is now delivered by the server ([fix](../fixes/HELD_ANSWER_DELIVERED_FIX.md)). It is
-  delivered by the worker that follows the failed attempt; an attempt closed by another worker
-  (the scheduler) is not followed by anything, as for every continuation, so its held answer is
-  not delivered.
-- A hold whose own gather plan waits for the person's approval ends with no answer shown until
-  they approve or retry. Whether to deliver the held answer there is an open decision.
+  delivered by the worker that follows the failed attempt. From 1.0.413 that includes the
+  scheduler and a workflow's task ([fix](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md)). An attempt closed by a
+  cancellation is not followed, so its held answer is not delivered. From 1.0.413 the answer is also saved
+  as it would be delivered when it is held, and is given when the attempt that should deliver it cannot.
+  From 1.0.417 the scheduler comes back to a turn whose answer could not be saved
+  ([details](../fixes/ORCHESTRATION_ONE_FOLLOWER_FIX.md#when-what-follows-cannot-be-saved)).
+- In a chat request, a hold whose own gather plan waits for the person's approval ends with no answer
+  shown until they approve or retry. Whether to deliver the held answer there is an open decision.
+  The scheduler and a workflow's task deliver the answer instead (from 1.0.413).
 - If the request's worker is lost between the held attempt and the next one, the held attempt
   stays as a failed attempt. From 1.0.175 only the reply names a next step; the step's own
   failure states the gap, and a page watching the turn does not show the held attempt's reply

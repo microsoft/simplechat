@@ -6,6 +6,8 @@ Implemented in: 0.241.153
 
 This test ensures DOM-based chat toast messages can render a clickable Review
 invite button while untrusted conversation title text remains inert.
+Updated for the current toast code: 1.0.336 (chat-toast.js now delegates to the
+global window.showToast from static/js/toast.js, so both are loaded as shipped).
 """
 
 from pathlib import Path
@@ -16,17 +18,19 @@ from playwright.sync_api import expect
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CHAT_TOAST_JS = REPO_ROOT / "application" / "single_app" / "static" / "js" / "chat" / "chat-toast.js"
+GLOBAL_TOAST_JS = REPO_ROOT / "application" / "single_app" / "static" / "js" / "toast.js"
 
 
 @pytest.mark.ui
 def test_chat_collaboration_invite_toast_button_renders_safely(page):
     """Validate the chat toast helper renders DOM action content without executing title HTML."""
-    toast_source = CHAT_TOAST_JS.read_text(encoding="utf-8")
-    toast_source = toast_source.replace(
-        "export function showToast(message, variant = \"danger\") {",
-        "window.showToast = function showToast(message, variant = \"danger\") {",
+    # chat-toast.js is an ES module wrapper around the global toast utility.
+    chat_toast_source = CHAT_TOAST_JS.read_text(encoding="utf-8")
+    chat_toast_source = chat_toast_source.replace(
+        "export function showToast(",
+        "window.__chatShowToast = function showToast(",
     )
-    assert "window.showToast = function showToast" in toast_source
+    assert "window.__chatShowToast = function showToast(" in chat_toast_source
 
     page.set_content(
         """
@@ -56,7 +60,8 @@ def test_chat_collaboration_invite_toast_button_renders_safely(page):
 </html>
 """.strip()
     )
-    page.add_script_tag(content=toast_source)
+    page.add_script_tag(content=GLOBAL_TOAST_JS.read_text(encoding="utf-8"))
+    page.add_script_tag(content=chat_toast_source)
 
     page.evaluate(
         """
@@ -81,7 +86,7 @@ def test_chat_collaboration_invite_toast_button_renders_safely(page):
             });
             fragment.appendChild(actionButton);
 
-            window.showToast(fragment, 'warning');
+            window.__chatShowToast(fragment, 'warning');
         }
         """
     )

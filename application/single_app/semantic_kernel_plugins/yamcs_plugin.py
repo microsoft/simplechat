@@ -16,6 +16,7 @@ from action_credential_contracts import (
 )
 
 from functions_appinsights import log_event
+from functions_call_outcomes import failed_result
 from functions_argument_refusal import argument_refusal
 from functions_debug import debug_print
 from functions_outbound_destinations import normalize_outbound_url
@@ -475,13 +476,13 @@ class YamcsPlugin(BasePlugin, SafeCredentialPause):
         return sanitized[:500] or fallback
 
     def _error_response(self, message: str, error_type: str = "validation", **extra: Any) -> Dict[str, Any]:
-        payload = {
+        # An error this plugin returns is a failed call, in every route (from 1.0.329).
+        return failed_result({
             "success": False,
             "error": message,
             "error_type": error_type,
-        }
-        payload.update(extra)
-        return payload
+            **extra,
+        })
 
     # Qualified names a refused name's answer carries (from 1.0.90): one bounded page of the
     # instance's parameters, read as list_parameters reads them.

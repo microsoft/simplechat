@@ -18,7 +18,7 @@ import uuid
 import asyncio
 from contextlib import contextmanager
 from contextvars import ContextVar
-from agent_execution_context import called_plugin_name, current_agent_execution
+from agent_execution_context import called_plugin_name, current_agent_execution, running_plugin_name
 from typing import Any, Dict, List, Optional, Callable
 from datetime import datetime
 from dataclasses import dataclass, asdict
@@ -29,7 +29,10 @@ from functions_authentication import get_current_user_id
 from functions_debug import debug_print
 from functions_m365_citations import captured_m365_records
 from functions_native_audit import sanitize_native_audit_transport
-from action_usage import report_action_usage_failure
+from action_usage import current_action_origin, report_action_usage_failure
+from functions_call_outcomes import (
+    call_action_key, call_outcome, is_failed_result, is_refused_result, result_object,
+)
 
 
 REDACTED_INVOCATION_VALUE = "***REDACTED***"
@@ -112,7 +115,8 @@ def report_plugin_invocation_failure(error_message: str) -> None:
     """Report a connector-declared failure without changing its returned value or raising.
 
     Only the current decorated invocation is affected. Direct helper callers without a
-    logger scope retain their existing behavior; result dictionaries are never classified.
+    logger scope retain their existing behavior. A plugin that returns an error result states
+    the same with ``functions_call_outcomes.failed_result``, which the logger reads (1.0.329).
     """
     if not isinstance(error_message, str) or not error_message.strip():
         raise ValueError("A plugin failure requires an error message.")
@@ -120,6 +124,15 @@ def report_plugin_invocation_failure(error_message: str) -> None:
     outcome = _plugin_invocation_outcome.get()
     if outcome is not None and outcome.error_message is None:
         outcome.error_message = error_message
+
+
+def _failed_result_text(result: Any) -> str:
+    """The error a failed result states, in its own typed parts: its error, type or code."""
+    value = result_object(result)
+    for name in ("error", "error_type", "error_code"):
+        if isinstance(value.get(name), str) and value[name].strip():
+            return value[name]
+    return "The function returned an error."
 
 
 def _validate_numeric_plugin_result(value: Any) -> None:
@@ -291,6 +304,13 @@ class PluginInvocation:
     # The plugin name the function was called under on the agent's kernel (the action's name),
     # beside plugin_name, the plugin's class label. None for a call no agent kernel made.
     called_plugin_name: Optional[str] = None
+    # What the call came to: returned, not_found or failed (functions_call_outcomes). Set once,
+    # by log_plugin_invocation, and copied by every record of the call (from 1.0.330).
+    outcome: Optional[str] = None
+    # Which action the call went to, as one opaque key (functions_call_outcomes.call_action_key,
+    # from 1.0.414): plugin_name is a class label that two actions of one type share. None for a
+    # call the application made to its own plugin, outside any action.
+    action_key: Optional[str] = None
     
     def to_dict(self) -> Dict[str, Any]:
         """Convert to dictionary for logging."""
@@ -598,7 +618,7 @@ class PluginInvocationLogger:
                     invocation.error_message,
                     max_string_length=500,
                 )
-                log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.ERROR)
+                log_event("[PLUGIN] Plugin function failed", extra={"plugin_name": invocation.plugin_name, "operation_name": invocation.function_name, "duration_ms": round(invocation.duration_ms, 2), "error": str(safe_error_message)}, level=logging.WARNING if is_refused_result(invocation.result) else logging.ERROR)
         except Exception as e:
             self.logger.error(f"Failed to log plugin invocation to standard logging: {e}")
     
@@ -852,6 +872,11 @@ def log_plugin_invocation(plugin_name: str, function_name: str,
         provenance=provenance or _execution_provenance(),
         m365_items=_capture_m365_items(result) if success else None,
         called_plugin_name=called_plugin_name(function_name),
+        outcome=call_outcome(result, reported_failure=not success),
+        action_key=call_action_key(
+            origin=current_action_origin(), delegation_action_id=(provenance or {}).get("action_id"),
+            kernel_name=running_plugin_name(),
+        ),
     )
     
     _plugin_logger.log_invocation(invocation)
@@ -883,6 +908,8 @@ def plugin_function_logger(plugin_name: str):
         # Only skip the first positional argument when the wrapped callable
         # explicitly declares a conventional instance/class receiver.
         skip_first_positional_arg = False
+        # The names of the parameters a positional argument can fill, in order.
+        positional_names = []
         try:
             signature = inspect.signature(unwrapped_func)
             parameters = list(signature.parameters.values())
@@ -896,6 +923,10 @@ def plugin_function_logger(plugin_name: str):
                     and first_parameter.name in {"self", "cls"}
                 ):
                     skip_first_positional_arg = True
+            positional_names = [
+                parameter.name for parameter in parameters[1 if skip_first_positional_arg else 0:]
+                if parameter.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
         except (TypeError, ValueError):
             # Keep all args if the callable cannot be introspected.
             skip_first_positional_arg = False
@@ -903,10 +934,20 @@ def plugin_function_logger(plugin_name: str):
         is_async_callable = inspect.iscoroutinefunction(unwrapped_func)
         
         def _build_parameters(args, kwargs):
+            """The call's arguments by the function's own parameter names, however they were given.
+
+            A record names its arguments the same way for a call through the kernel and for one a
+            plugin makes of its own function (from 1.0.414). Before, a positional argument was
+            ``arg_0``, so the record of an MCP tool's own function did not say which tool it ran.
+            Only what no parameter names keeps its position.
+            """
             parameters = {}
             if args:
                 positional_args = args[1:] if skip_first_positional_arg else args
-                parameters.update({f"arg_{i}": arg for i, arg in enumerate(positional_args)})
+                parameters.update({
+                    positional_names[i] if i < len(positional_names) else f"arg_{i}": arg
+                    for i, arg in enumerate(positional_args)
+                })
             parameters.update(kwargs)
             return parameters
 
@@ -954,7 +995,7 @@ def plugin_function_logger(plugin_name: str):
                 level=logging.INFO
             )
 
-        def _log_failure(function_name: str, error: Any, duration_ms: float):
+        def _log_failure(function_name: str, error: Any, duration_ms: float, refused: bool = False):
             log_event(
                 f"[PLUGIN_FUNCTION_LOGGER] Function failed with error",
                 extra={
@@ -964,7 +1005,8 @@ def plugin_function_logger(plugin_name: str):
                     "error_message": sanitize_plugin_invocation_value(str(error), max_string_length=500),
                     "full_function_name": f"{plugin_name}.{function_name}"
                 },
-                level=logging.ERROR
+                # A call refused for what it asked did nothing and may be asked again.
+                level=logging.WARNING if refused else logging.ERROR
             )
 
         def _resolve_function_name(wrapper_func: Callable) -> str:
@@ -979,10 +1021,18 @@ def plugin_function_logger(plugin_name: str):
             end_time = time.time()
             duration_ms = (end_time - start_time) * 1000
             error_message = sanitize_plugin_invocation_value(outcome.error_message)
+            refused = False
+            if error_message is None and is_failed_result(result):
+                # The plugin returned an error typed as a failed call (functions_call_outcomes,
+                # from 1.0.329). Its record says so, as for one the plugin reported: every route
+                # reads this record. Before, only reported calls were failed here.
+                error_message = sanitize_plugin_invocation_value(_failed_result_text(result))
+                refused = is_refused_result(result)
+                report_action_usage_failure()
             if error_message is None:
                 _log_success(function_name, result, duration_ms)
             else:
-                _log_failure(function_name, error_message, duration_ms)
+                _log_failure(function_name, error_message, duration_ms, refused=refused)
             log_plugin_invocation(
                 plugin_name=plugin_name,
                 function_name=function_name,

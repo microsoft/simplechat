@@ -2,8 +2,9 @@
 # test_agent_paths_run18.py
 """
 Functional test for the run 18 agent-path fixes.
-Version: 1.0.160
+Version: 1.0.332
 Implemented in: 1.0.90
+The owed-file outcome holds one entry per owed file from: 1.0.332
 The knowledge_not_consulted finding replaced by the agent's own document search: 1.0.160
 
 This test ensures that:
@@ -347,6 +348,12 @@ def test_the_turn_gives_its_agent_the_web_result_count_and_the_owed_file(monkeyp
         agent, descriptor = run(owed_file_format=" CSV ")
         assert agent is built and descriptor["owed_file_format"] == "csv" and "web_result_count" not in descriptor
         assert "web_result_count" not in run(web_result_count="3")[1]
+        # A Word document owed is a file owed too (from 1.0.332): the record's first file, and the
+        # record itself, kept for the form's continuation.
+        record = {"contract_version": "request-intent-v2", "files": [{"format": "docx", "format_named": True}]}
+        agent, descriptor = run(owed_file_format="docx", request_intent=record)
+        assert agent is built and descriptor["owed_file_format"] == "docx"
+        assert descriptor["request_intent"] == record and descriptor["request_intent"] is not record
         # The document results the chat's search gave the agent, zero included.
         assert run(knowledge_result_count=0)[1]["knowledge_result_count"] == 0
         assert "knowledge_result_count" not in run(knowledge_result_count="2")[1]
@@ -400,7 +407,7 @@ def test_an_agent_names_its_action_result_as_the_file_rows(input_runtime, monkey
         asyncio.run(env.invoke())
     assert "GeneratedFile" in env.kernel.plugins
     assert '"error_code": "function_not_called", "selected": false' in env.runtime.requests[1]
-    assert ('"nameable_results": [{"function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin", '
+    assert ('"nameable_results": [{"turn": 0, "function_name": "filter_rows", "plugin_name": "TabularProcessingPlugin", '
             '"call_count": 1, "row_count": 5, "columns": ["Requirement", "Status"], "calls_differ_by": []}]'
             ) in env.runtime.requests[1]
     assert ('{"selected": true, "row_count": 5, "columns": ["Requirement", "Status"], "column_count": 2, '
@@ -425,11 +432,11 @@ def _owed_file_helpers(withheld=False):
     tree = ast.parse(CHAT_ROUTE_FILE.read_text(encoding="utf-8"), filename=str(CHAT_ROUTE_FILE))
     nodes = [node for node in tree.body if (
         isinstance(node, ast.FunctionDef) and node.name in {
-            "resolve_owed_file_outcome", "note_owed_file_not_made",
+            "resolve_owed_file_outcome", "note_owed_file_not_made", "owed_files_not_made",
             "_generated_output_failed", "_generated_output_attached", "_generated_output_pending",
         }
     ) or (isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "OWED_FILE_NOTE_FORMATS" for target in node.targets))]
-    assert len(nodes) == 6
+    assert len(nodes) == 7
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(CHAT_ROUTE_FILE), "exec"), namespace)
     return namespace["resolve_owed_file_outcome"], namespace["note_owed_file_not_made"]
 
@@ -438,22 +445,23 @@ def test_a_reply_that_owed_a_file_and_got_none_says_so():
     """NASA-02 turn 3: the reply said its CSV was attached, and none was made."""
     resolve, note = _owed_file_helpers()
     claim = "The filtered exceptions are attached as a CSV."
-    outcome = resolve("csv", [], "Put the exceptions in a CSV.", "c1")
+    outcome = resolve(["csv"], [])
     assert outcome == {"owed_file_format": "csv", "file_created": False, "file_pending": False,
-                       "file_failure_reported": False, "file_export_withheld": False}
+                       "file_failure_reported": False,
+                       "files": [{"format": "csv", "file_created": False, "file_pending": False,
+                                  "file_failure_reported": False}]}
     assert note(claim, outcome) == f"{claim}\n\n{REPLY_NO_FILE_NOTE.format(output_format='CSV')}"
-    # Made, failed visibly, withheld, not owed, or empty: the reply is left as it is.
-    made = resolve("csv", [{"output_format": "csv", "file_name": "exceptions.csv",
-                            "artifact_message_id": "c1_generated_file_1"}], "m", "c1")
+    # Made, failed visibly, not owed, or empty: the reply is left as it is. A file the turn's
+    # record does not owe (from 1.0.332) is never passed in, so there is no withheld case.
+    made = resolve(["csv"], [{"output_format": "csv", "file_name": "exceptions.csv",
+                              "artifact_message_id": "c1_generated_file_1"}])
     assert made["file_created"] is True and note(claim, made) == claim
-    failed = resolve("csv", [{"output_format": "csv", "status": "failed"}], "m", "c1")
+    failed = resolve(["csv"], [{"output_format": "csv", "status": "failed"}])
     assert failed["file_failure_reported"] is True and failed["file_created"] is False and note(claim, failed) == claim
-    withheld_resolve, _note = _owed_file_helpers(withheld=True)
-    assert note(claim, withheld_resolve("csv", [], "m", "c1")) == claim
-    assert resolve("md", [], "m", "c1")["owed_file_format"] is None and note(claim, resolve("", [], "m", "c1")) == claim
+    assert resolve(["md"], [])["owed_file_format"] is None and note(claim, resolve([], [])) == claim
     assert note("  ", outcome) == "  "
     # A JSON file made for a CSV request is not the CSV it owed.
-    assert resolve("csv", [{"output_format": "json"}], "m", "c1")["file_created"] is False
+    assert resolve(["csv"], [{"output_format": "json"}])["file_created"] is False
 
 
 def test_both_routes_save_the_owed_file_outcome():

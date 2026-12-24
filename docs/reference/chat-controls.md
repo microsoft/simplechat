@@ -124,8 +124,6 @@ See [Inspect Excel workbooks]({{ '/guides/inspect-excel-workbooks/' | relative_u
 
 ### Conversation details
 
-{% include media.html id="slide-conversation-details" %}
-
 Open the conversation's **Details** to inspect its recorded scope and state,
 associated documents, model or agent attribution, and any available summary.
 These are conversation-level facts: a linked document does not establish that
@@ -412,7 +410,7 @@ custom input avoid forcing an answer into an unsuitable empty field.
 | Use these answers | Submits the full set once and continues the saved request. | Resume planning or local-agent work; not approve outgoing operations. |
 | Continue without answers / Cancel | Declines without forwarding draft content, or abandons the request. Completed actions are not undone. | Make refusal explicit rather than hiding a pending decision. |
 | Minimize / Show questions | Hides or restores a local-agent interview without answering it. | Keep conversation context visible while deciding. |
-| Continue saved work / Refresh saved status | Continues already accepted answers, or checks an existing continuation rather than replaying it. | Recover after a connection loss. |
+| Continue saved work / Refresh saved status | Continues already accepted answers, or checks an existing continuation rather than replaying it. Once an orchestrated run is working on your answers again, this card leaves the screen and the run's plan card shows the progress (from 1.0.314). | Recover after a connection loss. |
 | Stop / Stop saved work | Targets the active saved standalone request, including while its provider is waiting. Orchestration keeps its run-level Stop control. | Stop remaining work without repeating or undoing completed operations. |
 
 See [Answer an agent's follow-up questions]({{ '/guides/answer-agent-questions/' | relative_url }}).
@@ -581,8 +579,6 @@ for that reply, separately from what the assistant says in its answer. Tool and
 web evidence is available as soon as the stream finishes, without reopening the
 conversation. Ordinary and orchestrated answers use the same evidence handoff.
 
-{% include media.html id="slide-message-details" %}
-
 Message-level details describe the selected reply rather than the whole
 conversation. Read recorded attribution, capability use, source references,
 and limitations together. **Show reasoning** exposes recorded processing
@@ -595,16 +591,40 @@ conclusions are complete or correct.
 | Tool-call disclosure in Sources | Recorded operation label, arguments, result when available, execution outcome, and error when recorded. A failure without a result still shows its arguments and error. | Distinguish an executed operation's result from a failed request or the assistant's description of what it intended to do. |
 | Show reasoning | The reply's recorded reasoning activities, including failed tool activity when execution recorded a failure. | Understand the progression of work without treating reasoning text as proof of a tool result. |
 
-The tool disclosure says **Tool call failed**, **Tool call succeeded**, or
-**Outcome not recorded** according to the recorded execution outcome.
-OpenAPI HTTP/request/parse error returns are now recorded as failed invocations,
-even when the connector returns an error object instead of raising an exception.
-A successful response can contain business fields named `error`, `status_code`,
+The tool disclosure says **Tool call succeeded**, **Searched: nothing
+returned**, **Tool call failed**, or **Outcome not recorded** according to the recorded execution outcome.
+**Searched: nothing returned** means the call worked and the service answered that what was asked
+for was not found: a search that matched nothing, or a file or record that isn't there.
+A wrong address can get the same answer from a service, so check the arguments when
+you expected a result.
+
+{% include media.html src="reference/chat-controls-tool-call-outcomes.png" alt="The Tool calls list in Sources with three calls: one marked Tool call succeeded, one marked Searched: nothing returned with the line The call worked, and one marked Tool call failed with its error." title="Tool call outcomes" capture="Capture the Tool calls list in Sources with a call that succeeded, one that found nothing and one that failed. Use synthetic tool names and arguments." %}
+
+An answer can end with **What was checked for this answer**, since **1.0.414**. The
+application writes these lines from its own records, in chat and in a workflow's reply:
+
+| Line | What it means |
+| --- | --- |
+| **Searched: nothing returned** | The search or read worked and the source had nothing for it. |
+| **Not checked**, with a reason | The search was not made or did not finish, so the answer cannot say what is there. Ask again, or check that source yourself. |
+| The source states the date | The date a page gives in its own published details. |
+| The search service answered without naming a source | The answer was given the service's text, with no page to check it against. |
+| The source did not say how current its data is | Nothing came back, and the source gave no date, so newer items may be missing. |
+
+An error any action returns is recorded as a failed invocation, even when the
+action returns an error object instead of raising an exception. A read that the
+service answered with "not found" is not a failure and keeps its result. A
+successful response can contain business fields named `error`, `status_code`,
 or `success`; those field names alone do not classify the execution.
 
 Opening Sources does not rerun a tool. Missing citations are not reconstructed
 from model prose, and blocked/safety replies do not expose suppressed evidence.
-Previously recorded incorrect success values are not rewritten by this fix.
+Previously recorded incorrect success values are not rewritten by this fix, and a
+"not found" call saved before 1.0.330 still says **Tool call succeeded**.
+
+An exported conversation gives the same outcome for each tool call: the words in
+Markdown and PDF, and an `outcome` value of `returned`, `not_found` or `failed` in
+JSON. In the classic interface, select a tool under a reply to see its outcome.
 See [Message details and sources]({{ '/features/message-details/' | relative_url }}).
 
 ## Microsoft 365 citations and Open online
@@ -780,8 +800,6 @@ Orchestrate keeps its own model choice; see
 | `document-comparison-edit-btn` | Reopens comparison setup for source/target document selections. The child label `document-comparison-edit-btn-label` supplies the visible text. | Use it when the wrong source or target document was selected for Compare. | Always available |
 
 ### Inspect a cited source
-
-{% include media.html id="slide-citations" %}
 
 A citation connects a claim to recorded source material; it is not proof that
 the answer reviewed an entire file or found every relevant fact. Standard
@@ -1308,7 +1326,22 @@ the answer's files, and nothing is created until you choose. See
 | Try again | Reloads the proposals after a failed read. | Recover the card after a network or server error. | The proposals couldn't be loaded |
 
 From **1.0.179**, a proposal that a later proposal in the same conversation
-replaced reads **Replaced** and offers no actions. When chat needs the schedule,
+replaced reads **Replaced** and offers no actions.
+
+From **1.0.326**, when you ask to change a workflow the same conversation created,
+and nobody has edited it in the workflow editor since, a **Proposed changes** card
+follows the answer instead:
+
+| Control | What it does | Why you would use it | Enabled by |
+| --- | --- | --- | --- |
+| New or changed | Marks each task that the change adds or alters. The card also says how many tasks are removed and whether the schedule changes. | See exactly what applying would change. | Same as Instructions |
+| Apply changes | Saves the changes to the workflow. It stays on or paused as it was. The card then reads **Changes applied**. | Change the workflow without leaving chat. | Same as Instructions, while the changes wait for a decision and the workflow is unchanged since they were proposed |
+| Edit in workflow editor | Opens the saved workflow in Workflows. | Make the change yourself instead. | The workflow exists |
+| Deny | Declines the changes after you confirm. The workflow stays as it is. | Keep the workflow as it is. | Same as Apply changes |
+
+If the workflow was edited or deleted after the changes were proposed, the card
+says so and offers no Apply. Ask again in chat, or edit it in the workflow editor.
+While the workflow is running, Apply asks you to wait for the run to finish. When chat needs the schedule,
 it asks with a question card whose fields come from the workflow schedule:
 choose how often, and the card then shows only the fields that choice needs, such
 as a time picker for the time of day.
@@ -1317,6 +1350,11 @@ While a proposal is being created, the card checks its status every few seconds
 for up to two minutes, and waits while the browser tab is hidden. When
 Microsoft 365 isn't connected for workflows, the card links to the connection in
 your profile, and while a run waits for Run as approval, it links to Approvals.
+
+From **1.0.320**, each task lists what the agent or the default model can use,
+for example "The default model can use: Web search" or "Reading linked pages"
+for a task that reads links you gave. When web search or reading linked pages
+isn't available to workflows, the card says the proposal can't be created.
 
 Since **0.261.251**, a created card reads the workflow and its recent runs once
 to show **Next run** and **Last run**. It doesn't keep checking, so open the

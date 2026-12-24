@@ -3,9 +3,11 @@
 
 import hashlib
 import json
+import time
 from copy import deepcopy
 
 from functions_claim_check import (
+    ABSENCE_NOT_CHECKED_FIELDS,
     ACTOR_ANSWER,
     AWAITED_CLAIM,
     AWAITED_ITEM,
@@ -110,6 +112,9 @@ CORRECTION_EMPTIED = "completeness_correction_emptied"
 _CLAIM_COUNT_FIELDS = (
     "unit_count", "item_count", "claim_count", "part_count", "placed_count", "continuation_count",
     "label_call_count", "carried_claim_count", "asked_claim_count", "rests_on_dropped_count",
+    # Claims asked only of the pieces their kept verdicts did not hold, the kept verdict sets, and
+    # the items an earlier check of the same request scope listed (gap round speed).
+    "partly_carried_claim_count", "carried_verdict_set_count", "reused_item_count",
     "item_unreferenced_count", "divided_piece_count",
     "source_claim_count", "absence_claim_count", "conclusion_claim_count", "context_claim_count",
     "general_claim_count", "proposal_claim_count", "work_claim_count", "delivered_count", "delivered_item_count",
@@ -202,7 +207,7 @@ in the answer and, for a claim the evidence contradicts, what the evidence says.
 finding: state what the evidence supports, or say precisely what it does not establish. Keep
 everything in the answer that no finding names. Never invent facts, call tools, expand the
 task's scope or relax the output contract. Return ONLY the complete answer in the required
-format, without commentary or a report of the changes."""
+format, without commentary or a report of the changes. A finding has a kind. """ + ABSENCE_NOT_CHECKED_FIELDS
 
 
 class CompletenessError(ValueError):
@@ -236,8 +241,9 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     if type(allow_semantic_error_skip) is not bool or (allow_semantic_error_skip and scope != "chat_orchestration"):
         raise CompletenessError("completeness_policy_invalid")
     policy = {"enabled": enabled, "max_corrections": limit, CLAIM_CHECK_POLICY_KEY: True}
-    if scope == "chat_orchestration" and settings.get(STATED_GAPS_SETTING) is True:
-        # Present only while the setting is on, so every other check is exactly as it was.
+    if scope == "workflow" or settings.get(STATED_GAPS_SETTING) is True:
+        # In a chat, present only while the setting is on. A workflow task's report always names
+        # the gaps its answer states (from 1.0.414); before, only a requirement's prose did.
         policy[STATED_GAPS_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False
@@ -667,6 +673,35 @@ def ask_for_candidate(messages, ask, *, before_again=None):
     return candidate_from_reply(ask(again))
 
 
+# The answer step's own calls, which the step times and the check does not make (gap round
+# speed): writing the answer, and gathering statements from inputs that do not fit one call.
+ANSWER_CALL_STAGES = (("write", "answer_write"), ("gather", "answer_gather"))
+
+
+def answer_timing(state):
+    """The calls an answer's step and check made, and their milliseconds, by stage (gap round speed).
+
+    ``{stage: {"calls", "ms"}}`` for each stage with a call: the check's (``call_counts`` and
+    ``call_ms``) and the answer step's own (``answer_calls``, set by the step). Counts and
+    milliseconds only. The run's record keeps it, so a run can be timed through the application
+    with the detailed log off.
+    """
+    if not isinstance(state, dict):
+        return {}
+    calls = state.get("call_counts") if isinstance(state.get("call_counts"), dict) else {}
+    spent = state.get("call_ms") if isinstance(state.get("call_ms"), dict) else {}
+    own = state.get("answer_calls") if isinstance(state.get("answer_calls"), dict) else {}
+    timing = {}
+    for name, stage in (*CHECK_CALL_STAGES, *CORRECTION_CALL_STAGES):
+        if type(calls.get(stage)) is int and calls[stage] > 0:
+            timing[name] = {"calls": calls[stage], "ms": spent.get(stage, 0) if type(spent.get(stage)) is int else 0}
+    for name, key in ANSWER_CALL_STAGES:
+        entry = own.get(key) if isinstance(own.get(key), dict) else {}
+        if type(entry.get("calls")) is int and entry["calls"] > 0:
+            timing[name] = {"calls": entry["calls"], "ms": entry.get("ms", 0) if type(entry.get("ms")) is int else 0}
+    return timing
+
+
 def public_completeness_report(state):
     """Allowlist only inert explanation metadata, never candidates, prompts or evidence."""
     if not isinstance(state, dict) or state.get("version") not in (1, REPORT_VERSION):
@@ -708,7 +743,7 @@ def public_completeness_report(state):
             {
                 key: item[key]
                 for key in (
-                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences",
+                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "absence_shown", "differences",
                     # What would fill each gap an answer states, and what the reply's note asks
                     # the person for a gap only they can fill (from 1.0.132).
                     "gap_kinds", "gap_deliverables", "person_only_shown",
@@ -727,6 +762,13 @@ def public_completeness_report(state):
         return {key: report[key] for key in (
             "version", "status", "corrections", "max_corrections", "checks", "reason_code", "requirements",
         )}
+    timing = answer_timing(state)
+    if timing:
+        report["timing"] = timing
+    if state.get("continued_from_step_id"):
+        # The answer revises the held answer of this step, which a round of the gap loop set out
+        # to fill (gap round speed).
+        report["continued_from_step_id"] = state["continued_from_step_id"]
     if state.get("evidence_basis") in _EVIDENCE_BASIS_LABELS:
         report["evidence_basis"] = state["evidence_basis"]
     if semantic_status == "skipped" and state.get("semantic_skip_reason") in _OPTIONAL_CHECKER_ERRORS:
@@ -736,6 +778,24 @@ def public_completeness_report(state):
 
 
 _FINISHED_STATUSES = ("complete", "incomplete", "verification_unavailable")
+
+
+def _continued_from(continued):
+    """What a new check of a held answer's revision keeps of the held check (gap round speed).
+
+    Its claim record, the earlier check the claim check keeps items and verdicts from, when it
+    was saved by this version of the claim check, and the step whose answer it revised. Nothing
+    else: the revision is a new answer, checked whole.
+    """
+    if not isinstance(continued, dict):
+        return {}
+    record = continued.get("claim_check")
+    if not isinstance(record, dict) or record.get("version") != CLAIM_CHECK_VERSION:
+        return {}
+    return {
+        "claim_check": deepcopy(record),
+        "continued_from_step_id": continued.get("owner_step_id") if isinstance(continued.get("owner_step_id"), str) else "",
+    }
 
 
 def _saved_check(saved_state, candidate):
@@ -765,8 +825,16 @@ def check_and_correct(
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
     delivered=(), run_record=None, results=(), public_results=(), cancel_requested=None, citation_markers=(),
+    continued=None, gathered=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
+
+    ``continued`` is the saved check of the held answer a round of the gap loop revised (gap round
+    speed; functions_orchestration_composition.held_answer). A new check of the revision starts
+    from its claim record, as the check of a corrected answer starts from the last: it keeps the
+    items listed for the same request scope and every verdict whose claim and pieces did not
+    change (functions_claim_check, check version 12). Every call is timed, by stage
+    (``call_ms``), beside the count of each (``call_counts``).
 
     Each model call of the check and its corrections waits for the model service under the
     policy every model call shares (``call_after_provider_wait``; from 1.0.128, before which a
@@ -795,6 +863,10 @@ def check_and_correct(
     wrote into the answer's inputs, each exactly as written: where the answer carries one it is
     taken out of the parts the claim check labels and checks, and it is not a structure a
     correction may leave empty (from 1.0.132).
+
+    ``gathered`` are the results the answer was to read, with what each covered (from 1.0.414;
+    functions_call_outcomes.answer_inputs): "nothing was found" is a finding when they show that
+    nothing was checked.
 
     A contradiction that remains after the corrections is delivered with the answer, stated in
     the note (``answer_deliverable_with_gaps``; from 1.0.83).
@@ -836,6 +908,8 @@ def check_and_correct(
         "check_kind": "deterministic", "deterministic_status": "pending", "semantic_status": "pending",
         "owner_step_id": owner_step_id,
         "candidate_revision": 0,
+        # The held answer's claim record, which the first check of its revision starts from.
+        **(_continued_from(continued) if not saved_state else {}),
     }
     if saved_state and state.get("identity") != identity and type(legacy_evidence) is dict:
         # This upgrade adds an explicit copy of source text already bound in the approved request.
@@ -914,14 +988,19 @@ def check_and_correct(
                     diagnostic["validation_rule"] = rule
             on_diagnostic(diagnostic)
 
-    def count_call(stage):
+    def count_call(stage, started):
         counts = state.setdefault("call_counts", {})
         counts[stage] = counts.get(stage, 0) + 1
+        # How long the calls of each stage took, waits for the model service included (gap
+        # round speed). Before, no record held the time of a call or a stage.
+        spent = state.setdefault("call_ms", {})
+        spent[stage] = spent.get(stage, 0) + int((time.monotonic() - started) * 1000)
 
     def call(messages, stage, **options):
-        # Every model call of the check and its corrections, counted by stage for the run's
-        # log (section 6.6). A call refused before it was sent, because its input did not
+        # Every model call of the check and its corrections, counted and timed by stage for the
+        # run's log (section 6.6). A call refused before it was sent, because its input did not
         # fit the model, is not a call.
+        started = time.monotonic()
         try:
             reply = call_after_provider_wait(
                 lambda: invoke(messages, stage, **options), stage=stage,
@@ -929,9 +1008,9 @@ def check_and_correct(
             )
         except Exception as error:
             if not budget_refused(error):
-                count_call(stage)
+                count_call(stage, started)
             raise
-        count_call(stage)
+        count_call(stage, started)
         return reply
 
     call.reply_copies = getattr(invoke, "reply_copies", False) is True
@@ -1021,7 +1100,7 @@ def check_and_correct(
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
                         delivered=delivered, run_record=run_record, results=results,
-                        public=public_results, markers=citation_markers,
+                        public=public_results, markers=citation_markers, gathered=gathered,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the
@@ -1231,9 +1310,15 @@ def check_measures(state):
         "semantic_check_count": state.get("semantic_checks", 0) if type(state.get("semantic_checks")) is int else 0,
         "correction_count": state.get("corrections", 0) if type(state.get("corrections")) is int else 0,
     }
+    spent = state.get("call_ms") if isinstance(state.get("call_ms"), dict) else {}
     for name, stage in (*CHECK_CALL_STAGES, *CORRECTION_CALL_STAGES):
         measures[f"{name}_call_count"] = calls.get(stage, 0) if type(calls.get(stage)) is int else 0
+        # Milliseconds the calls of each stage took (gap round speed).
+        measures[f"{name}_call_ms"] = spent.get(stage, 0) if type(spent.get(stage)) is int else 0
     measures["check_call_count"] = sum(measures[f"{name}_call_count"] for name, _stage in CHECK_CALL_STAGES)
+    measures["check_call_ms"] = sum(measures[f"{name}_call_ms"] for name, _stage in CHECK_CALL_STAGES)
+    # Whether the check started from the held answer a round of the gap loop revised.
+    measures["continued_held_answer"] = bool(state.get("continued_from_step_id"))
     actors = state.get("correction_actors") if isinstance(state.get("correction_actors"), list) else []
     for actor in CORRECTION_ACTORS:
         measures[f"{actor}_correction_count"] = actors.count(actor)

@@ -10,16 +10,9 @@ audience: user
 
 The Profile page combines account information, usage statistics, and personal preferences. This guide opens settings and saves changes that affect only your SimpleChat experience.
 
-{% include media.html id="slide-memory-and-preferences" %}
-
 Keep memories specific and editable, and do not store secrets in them.
 Personal instructions, voice choices, and interface preferences do not
 override organization policy, source permissions, or deployment capabilities.
-
-{% include media.html type="video"
-                      title="Update profile preferences walkthrough"
-                      poster="video-posters/guide-update-profile-preferences.png"
-                      capture="Recording planned. Show update profile preferences end to end and explain why this task helps a user." %}
 
 ## Why you would use this
 
@@ -139,6 +132,17 @@ recalled only when it is relevant to what you ask. The list beside the editor le
 search and filter your memories; select one to change its wording or type, or to delete
 it. If your administrator has turned fact memory off, the card says so: you can still tidy
 your memories, but they are not used until it is turned back on.
+
+Under **Memory and data**, **Suggestions after each answer** has two switches. **Suggest follow-up questions**
+shows up to four questions you might ask next under the latest answer; select one to
+send it. **Suggest things to remember** lets the assistant offer to save something you mentioned,
+such as your role or a project, as a line under the answer with **Save**, **Edit** and
+**Not now**. Nothing is saved until you choose **Save**. When you ask the assistant to
+remember, change or forget something, it does so whatever this switch says, and the line
+under the answer offers **Undo**. You can also turn either one off from the chat, with
+**Turn off suggestions** beside the questions or **Don't suggest memories** beside an offer;
+these switches turn it back on. In the classic interface the same switches are on
+**Profile > Chat Suggestions**.
 
 **Retention** sets how long your own conversations and
 documents are kept. You can follow your organization's default, keep them indefinitely, or

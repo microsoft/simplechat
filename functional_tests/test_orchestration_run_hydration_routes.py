@@ -1,7 +1,7 @@
 # test_orchestration_run_hydration_routes.py
 """
 Functional test for the orchestration run hydration endpoints and their projections.
-Version: 1.0.194
+Version: 1.0.413
 Implemented in: 0.261.099
 Content-review projection helpers included in: 0.261.131
 Single plan contract projections: 0.261.139
@@ -38,6 +38,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 from test_support.orchestration_research import _definitions  # noqa: E402
 from test_support.app_stubs import stubbed_config  # noqa: E402
 from test_support.orchestration_revisions import AtomicMemoryContainer  # noqa: E402
+from test_support.orchestration_attempt_modules import attempt_source  # noqa: E402
 from functions_person_wait import build_person_wait  # noqa: E402
 
 
@@ -94,13 +95,13 @@ def _load_projections():
     which these projection tests do not require. The file service is a fixed stub here; the
     real service and HTTP projections are covered by test_orchestration_harness_routes.py.
     """
-    source = ROUTE_FILE.read_text(encoding="utf-8")
+    source = attempt_source()
     tree = ast.parse(source)
     wanted = {
         "_text", "_coerce_int", "_run_summary_row", "_run_detail_row",
         "_run_response_removed", "_hide_removed_step_summaries", "_run_waiting_on", "_run_person_wait",
     }
-    constants = {"_PERSON_WAIT_KINDS"}
+    constants = set()
     picked = [
         node
         for node in tree.body
@@ -122,6 +123,7 @@ def _load_projections():
     ):
         from functions_orchestration_recovery import public_execution_fields
         from functions_orchestration_schema import is_legacy_plan, plan_contract_version, safe_failure
+        from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
 
     completed = [
         {"output_id": output_id, "state": "completed", "available": True}
@@ -156,6 +158,7 @@ def _load_projections():
         "CosmosResourceNotFoundError": CosmosResourceNotFoundError,
         "reply_is_retracted": lambda message: False,
         "build_person_wait": build_person_wait,
+        "RUN_PERSON_WAIT_KINDS": RUN_PERSON_WAIT_KINDS,
         # No run here waits on a form of its own (from 1.0.268).
         "form_choices": lambda record, request_id: None,
     }

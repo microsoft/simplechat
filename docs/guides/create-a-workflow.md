@@ -11,13 +11,6 @@ version: "0.261.382"
 
 A workflow saves repeatable work with a selected model or agent, using an ordered task list or explicitly structured branches and loops. This guide creates a workflow with runner, trigger, tasks, reliability choices, and review.
 
-{% include media.html id="slide-workflows" %}
-
-{% include media.html type="video"
-                      title="Create a workflow walkthrough"
-                      poster="video-posters/guide-create-a-workflow.png"
-                      capture="Recording planned. Show create a workflow end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use workflows for repeatable work where sequence matters: weekly document checks, multi-stage summaries, or group processes that should run the same way each time. It replaces copying a checklist into chat; it is not ideal for exploratory conversations that need a human decision after every answer.
@@ -37,6 +30,9 @@ completes, and a note below the answer lists the points to confirm. Its details 
 **Delivered with points to confirm**. If the check could not finish, the answer is delivered and
 its note says that. Chat answers follow the same rules. A run still ends **Incomplete** when the
 answer is in the wrong format. If an earlier run ended **Incomplete** only because of the check, choose **Resume run** to get the answer it had already written.
+From **1.0.320**, such a run also shows **Points to confirm** next to its status in the run
+list, its alert says "Delivered with points to confirm", and when you ask about the run in chat,
+the answer knows those points weren't confirmed.
 See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 
 ## Before you start
@@ -45,11 +41,11 @@ See [Workflow settings]({{ '/admin/workflow/' | relative_url }}).
 - Admins may require `require_member_of_workflow_user` before users can create workflows.
 - If tasks use documents, upload them or configure File Sync first.
 
-## Create or edit in V2
+## Create or edit in the Modern interface
 
 Starting in **0.261.108**, open `/v2/workspace/workflows` for personal workflows,
 or select a group under `/v2/groups`. Choose **Create workflow** or edit an
-existing workflow in the native V2 editor. A workflow with one task is edited on
+existing workflow in the Modern interface editor. A workflow with one task is edited on
 the page. From **1.0.284**, a workflow with more is shown as a drawing in its
 **Tasks** card and edited in the [task builder](#build-with-the-task-builder).
 
@@ -63,9 +59,9 @@ sit beside its name. To find one in a long list, search, or narrow the list by
 last run failed, was cancelled or completed with task errors, or by **Trigger**.
 
 {% include media.html src="guides/create-a-workflow-workbench.png"
-                      alt="The V2 Workflows section with a list of workflows on the left, each showing its status and trigger, one selected, and its detail on the right showing Run, Edit and Delete beside its name and the Overview tab listing when it last ran, its runner, trigger, File Sync, execution, references, tasks and alerts."
+                      alt="The Modern interface Workflows section with a list of workflows on the left, each showing its status and trigger, one selected, and its detail on the right showing Run, Edit and Delete beside its name and the Overview tab listing when it last ran, its runner, trigger, File Sync, execution, references, tasks and alerts."
                       title="Choosing a workflow"
-                      capture="Open V2 My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data." %}
+                      capture="In the Modern interface, open My workspace > Workflows at a wide window size with four or five sample workflows, one of them failed, and select a manual workflow so its Overview shows. Use sample data." %}
 
 **Create workflow** and **Edit** open the editor as a page of its own. The
 workflow is laid out in sections: **Basics**, **Trigger and schedule**, **File
@@ -100,7 +96,7 @@ validate returned data; they do not prove factual correctness or undo an
 agent's earlier tool actions.
 
 Legacy single-prompt instructions and existing settings are retained when
-opened in V2. Advanced definitions cannot be saved through the classic editor
+opened in the Modern interface. Advanced definitions cannot be saved through the classic editor
 because it cannot represent their data-flow fields. A stale edit retains its
 draft instead of overwriting another editor's changes.
 
@@ -109,7 +105,7 @@ From version **0.261.149**, a refused save names the rule that failed, such as
 the same rules before you save. If someone deletes the workflow while you have
 it open, saving is refused with "This workflow was deleted after it was opened,
 so your changes were not saved." The draft stays open so you can copy anything
-you need; saving in V2 never brings a deleted workflow back.
+you need; saving in the Modern interface never brings a deleted workflow back.
 
 See [Workflows]({{ '/features/workflows/' | relative_url }})
 for an overview of reusable tasks, declared inputs, and retained results.
@@ -136,6 +132,14 @@ override replaces the workflow selection. **Off** uses the existing plain-model
 path where supported. Existing saved workflows keep their former behavior
 until you change their selection; a saved, frozen chat plan keeps its separate
 replay rules.
+
+From version **1.0.318**, a task with a CSV or Excel file under **Shared
+references** reads every row of it with spreadsheet analysis, as chat does,
+even when its chat capabilities are inherited or not set. The task gets the
+file's columns and first rows as a preview and analyzes the full file. Such a
+task needs chat orchestration and spreadsheet analysis enabled by your
+administrator; if its chat capabilities are set to **Off**, the run stops at
+that task and asks you to turn chat execution on.
 
 Ask AI can change the workflow default, a task override, or restore inheritance.
 For example: "Search the web for current Washington, DC events every Friday,
@@ -173,7 +177,7 @@ from a selected saved run.
 
 ## Create a workflow from chat
 
-Starting in **0.261.207**, the V2 chat can propose a personal workflow when you
+Starting in **0.261.207**, the Modern interface chat can propose a personal workflow when you
 ask for work that repeats, such as "Every Monday at 8, read my email and tell me
 what I should focus on this week." Chat answers for the current period once, as
 a preview, and a **Proposed workflow** card follows the answer. Nothing is
@@ -207,6 +211,19 @@ adds a document it found by searching, even one that helped answer your question
 To have the workflow read other documents, choose **Edit** and add them to the
 task.
 
+From **1.0.315**, a selected document that a proposed task reads counts as used.
+The card lists it under that task, and the answer doesn't list it among the
+selected sources it did not use. Selected documents that no task reads are
+still listed after the answer.
+
+From **1.0.320**, a proposed task can read the public web on each run. When the
+task needs to look something up online, it uses **Web search**; when you gave
+links in your request, it can read those pages (**Reading linked pages**). The
+card lists what the task uses, for example "The default model can use: Web
+search". A task that reads linked pages reads only the links you gave in that
+request. If web search isn't available to workflows, the card says the
+proposal can't be created.
+
 Then choose one of these:
 
 - **Create & start** creates the workflow and turns it on.
@@ -237,8 +254,18 @@ workflow** proposes one as described above.
 
 To change a proposal you haven't decided on yet, ask in the same conversation,
 for example "make it the 15th instead". The new card replaces the old one, which
-then reads **Replaced** and can't be created. A workflow you already created is
-changed in the workflow editor, not by a new proposal.
+then reads **Replaced** and can't be created.
+
+From **1.0.326**, you can also ask in the same conversation to change a workflow
+that conversation created, for example "add a first step that reads the current
+readings". A **Proposed changes** card shows the workflow as it would be and marks
+each task that's new or changed. Nothing changes until you choose **Apply
+changes**; the workflow keeps whether it's on or paused, and its run history and
+alerts stay with the tasks you kept. **Edit in workflow editor** opens the saved
+workflow instead, and **Deny** leaves it as it is. Once you or anyone else edits
+that workflow in the workflow editor, chat no longer changes it: ask, and chat
+points you to the editor. Workflows created elsewhere, or in another
+conversation, are changed in the workflow editor.
 
 Use **Edit**, then **Ask AI**, to change the schedule. Review the AI changes and
 choose **Confirm and save**. If the interval is below policy, the error names the
@@ -250,8 +277,11 @@ Once it's created, **Open workflow** opens it in Workflows. If you delete it
 later, **Create again** creates it again, paused. A proposal expires 14 days
 after chat made it; after that, ask in chat again.
 
-A workflow created from chat can't turn on URL Access. Create it first, then
-turn on URL Access in the workflow editor. A task that uses Microsoft 365 needs
+A workflow created from chat can't turn on URL Access through the editor's
+switch. From **1.0.320**, when a proposed task reads linked pages, creating it
+gives the workflow URL Access from your own roles, as saving it in the
+workflow editor would. Otherwise create it first, then turn on URL Access in the
+workflow editor. A task that uses Microsoft 365 needs
 a connected Run as account. Saving a revision as that account's owner counts
 as reviewing it; a revision someone else saved needs that person's approval,
 as described under [Microsoft 365 Run as](#microsoft-365-run-as).
@@ -316,7 +346,7 @@ The saved steps can't be changed. In the workflow editor, the **Saved chat
 plan** section lists them read-only; you can still change the name,
 description, schedule, alerts and whether the workflow is on. To change the
 steps, ask again in chat and save the new plan. The Classic workflow page sends
-you to V2 to edit it.
+you to the Modern interface to edit it.
 
 The workflow starts with one alert rule, **Run failed**. When a run fails or
 finishes with task errors, it sends a high-severity notification to your bell,
@@ -347,7 +377,7 @@ the workflow's alerts.
 
 From version **0.261.193**, a scheduled workflow can run at a local time rather
 than at a fixed interval, for example every Monday at 08:00 in New York. This
-works in personal and group workflows, and you set it in the V2 editor:
+works in personal and group workflows, and you set it in the Modern interface editor:
 
 1. Set **Trigger** to **Schedule**. A group workflow that watches File Sync can
    use **Monitor File Sync changes** instead.
@@ -392,10 +422,10 @@ including to a calendar schedule, is a material change that needs renewed
 approval.
 
 The classic editor can't edit calendar schedules. Opening one there shows
-"This workflow uses a calendar schedule. Open V2 to edit it without losing its
+"This workflow uses a calendar schedule. Open the Modern interface to edit it without losing its
 configuration. Run and Cancel remain available here."
 
-From version **0.261.202**, the V2 editor also opens a workflow read-only when
+From version **0.261.202**, the Modern interface editor also opens a workflow read-only when
 it can't show the workflow's schedule exactly, such as a kind of schedule or a
 **Repeats** frequency saved by a newer version of SimpleChat, or an interval
 unit or value it doesn't recognize. The editor says so, and the schedule stays
@@ -412,7 +442,7 @@ for deployment-wide scheduling limits.
 
 ## Run a workflow when File Sync finds changes
 
-From version **0.261.141**, the V2 editor for group workflows can author File
+From version **0.261.141**, the Modern interface editor for group workflows can author File
 Sync, and from version **0.261.207** so can the editor for personal workflows.
 Owners, Admins, and other workflow managers of a group, and anyone editing
 their own personal workflow, see these choices when there are File Sync
@@ -532,7 +562,7 @@ retried, because the same merge would fail the same way.
 ## Set up alerts
 
 From version **0.261.144**, personal and group workflows are given alerts in the
-V2 editor, under **Alerts** after the tasks. The alert settings are:
+Modern interface editor, under **Alerts** after the tasks. The alert settings are:
 
 - **When to alert:** **Never notify me**, **On every run** (choose a **Pop-up
   alert priority**), or **Only when a condition is met**.
@@ -544,6 +574,7 @@ V2 editor, under **Alerts** after the tasks. The alert settings are:
   - a File Sync result;
   - the run produced no output;
   - a model judges a condition you describe;
+  - a record value passes a threshold;
   - the agent raised an alert.
 
   A rule that reads output (task status, output text, no output, or a model's
@@ -553,9 +584,40 @@ V2 editor, under **Alerts** after the tasks. The alert settings are:
   notification bell, and medium and above open the pop-up alert, unless you
   choose the delivery yourself. A new rule is named after its condition until you
   give it a name.
-- **If a model evaluated condition cannot be judged** appears when a rule asks a
-  model to judge. It either skips the rule silently, or alerts anyway so a
-  failure isn't missed.
+- **If a condition cannot be checked** appears when a rule asks a model to judge
+  or compares a record value. It either skips the rule, or alerts anyway so a failure isn't
+  missed. Either way the run's activity page names the rule and says why.
+
+A rule reads the whole of the output it looks at: the whole final output, or the
+whole output of each task in its scope. A model judges a condition on that whole
+output or not at all. If the output is longer than the workflow's model can read
+in one request, the rule is not judged, and the setting above decides whether you
+are alerted. To keep a long run's rule small, point it at the one task whose
+output it needs. An output text pattern (regex) searches up to 200,000 characters
+of each output; a longer output is not searched, and the rule is reported as not
+checked.
+
+### Alert when a calculated number passes a threshold
+
+Use **A record value passes a threshold** when the condition is about a figure a
+task calculates from a spreadsheet, such as "any shelter is over 90% full". The
+numbers themselves are compared, exactly, and no model is asked.
+
+1. Give the workflow a task that reads the spreadsheets as shared references and
+   calculates one record for each item, for example one per shelter.
+2. In that task's instructions, name the field to calculate, for example "Give
+   every shelter an `occupancy_percentage`, from 0 to 100".
+3. Add an alert rule with the condition **A record value passes a threshold**.
+   For **Record field**, enter the same name, then choose the comparison and the
+   number. A field that is true or false can be compared with **Is equal to** or
+   **Is not equal to**.
+4. Choose the task that calculates the records.
+5. Set **If a condition cannot be checked** to alert if you want to hear about a
+   run whose records don't have the field.
+
+The rule matches when any record meets the comparison. A record with no value in
+the field never matches. Write the number in the field's own units: 90 for a
+percentage from 0 to 100, or 0.9 for a share from 0 to 1.
 
 When several rules match one run, the highest severity wins and every matched
 rule is listed. Rules you keep while alerts are off, or on every run, are still
@@ -566,7 +628,7 @@ won't save until you choose another task or remove the rule. A problem with the
 alert settings is shown with the rule's number.
 
 Members who can't manage the workflow see a read-only summary. A workflow saved
-in V2 can no longer be opened by the classic editor.
+in the Modern interface can no longer be opened by the classic editor.
 
 ### Make an alert hard to miss
 
@@ -608,7 +670,7 @@ The classic workflow editor has the same options.
 
 ## Choose the Microsoft 365 Run as account
 
-Native V2 **Run as** authoring is implemented in version **0.261.122**. Use
+The Modern interface **Run as** authoring is implemented in version **0.261.122**. Use
 **Microsoft 365 Run as** in the editor when a workflow needs someone's Microsoft
 365 account for manual or scheduled actions. Personal workflows offer your
 account; group workflows load eligible choices for the selected group.
@@ -624,7 +686,7 @@ them. A change to the conversation audience never asks again. See
 
 Save the workflow to persist your choice. To explicitly remove it, choose **No
 Microsoft 365 account selected** and save. If the list cannot load or a saved
-account is absent from it, V2 retains the current selection rather than silently
+account is absent from it, the Modern interface retains the current selection rather than silently
 clearing it or choosing someone else. Retry the account list or review the
 unavailable selection before running; unrelated edits can still be saved without
 changing that account, subject to the usual workflow permissions and validation.
@@ -638,10 +700,8 @@ People who can't manage the workflow see only whether an account is selected
 
 ## Choose branches and optional work
 
-{% include media.html id="slide-workflow-logic" %}
-
-Use the illustration to reason about paths and named results, then configure
-the actual steps in the [task builder](#build-with-the-task-builder). A human checkpoint approves
+Work out the paths and the named results each one needs first, then configure
+the steps in the [task builder](#build-with-the-task-builder). A human checkpoint approves
 specific work; it does not repair missing evidence or grant new source access.
 
 To take one path or another, add a **Decision** after the task whose result it
@@ -764,7 +824,7 @@ Undo does not reverse it.
 
 ## Review your changes
 
-Starting in **0.261.203**, the V2 editor tracks what changed since you opened
+Starting in **0.261.203**, the Modern interface editor tracks what changed since you opened
 the workflow. You can check a long editing session before you save, and take
 back one change without undoing everything you did after it. This works for
 personal and group workflows, in every format.
@@ -785,9 +845,9 @@ are framed in blue and labeled **AI assist** instead. From **0.261.213**,
 - Moving tasks around is one **Task order** change, not a change to every task.
 
 {% include media.html src="guides/create-a-workflow-review-changes.png"
-                      alt="The V2 workflow editor with a renamed workflow and an edited task instruction each framed and labeled Edited, and the Changes panel beside the editor listing the unsaved changes with Jump and Revert buttons."
+                      alt="The Modern interface workflow editor with a renamed workflow and an edited task instruction each framed and labeled Edited, and the Changes panel beside the editor listing the unsaved changes with Jump and Revert buttons."
                       title="Reviewing unsaved workflow changes"
-                      capture="Open a saved workflow in the V2 editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data." %}
+                      capture="Open a saved workflow in the Modern interface editor at a wide window size, rename it, edit one task's instructions, remove another task, then choose Changes. Use sample data." %}
 
 ### Use the Changes panel
 
@@ -922,7 +982,7 @@ selection and document processing. Frozen chat-plan replay remains unchanged.
 
 ## Ask AI to create or change a workflow
 
-Starting in **0.261.213**, the V2 editor's **Ask AI** tab changes a personal
+Starting in **0.261.213**, the Modern interface editor's **Ask AI** tab changes a personal
 workflow from a plain-language request, such as "run this at 7 AM on weekdays
 and only alert me when something is urgent". Use it when you know what you want
 the workflow to do but not which fields hold it, or to make the same kind of
@@ -977,7 +1037,7 @@ available workflow scope and you can edit that workflow.
 
 ### Ask for a change
 
-1. Open a personal or authorized group workflow in the V2 editor, or choose **Edit** on a workflow
+1. Open a personal or authorized group workflow in the Modern interface editor, or choose **Edit** on a workflow
    proposal in chat.
 2. Choose **Ask AI** at the top of the editor page, or in the footer when the
    editor opens from a chat proposal. To ask about one task, choose
@@ -993,9 +1053,9 @@ browser's time zone is one the schedule editor offers, Ask AI sends it, so
 "7 AM" means 7 AM where you are.
 
 {% include media.html src="guides/create-a-workflow-ask-ai.png"
-                      alt="The V2 workflow editor with the Ask AI tab open beside it, showing a request to run the workflow at 7 AM on weekdays, the assistant's reply, and a card listing the schedule changes with Jump to and Undo this change, while the changed schedule fields are framed in blue and labeled AI assist."
+                      alt="The Modern interface workflow editor with the Ask AI tab open beside it, showing a request to run the workflow at 7 AM on weekdays, the assistant's reply, and a card listing the schedule changes with Jump to and Undo this change, while the changed schedule fields are framed in blue and labeled AI assist."
                       title="Asking AI to change a workflow"
-                      capture="Open a saved personal workflow in the V2 editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data." %}
+                      capture="Open a saved personal workflow in the Modern interface editor at a wide window size, choose Ask AI, and send 'Run this at 7 AM on weekdays'. Capture the answered turn with its card and the highlighted schedule fields. Use sample data." %}
 
 ### Point it at a document
 
@@ -1181,12 +1241,10 @@ for retained state, frozen limits, and manual continuation.
 
 ## Durable execution and task approval
 
-Starting in **0.261.111**, new V2 workflows enable **Durable execution**.
+Starting in **0.261.111**, new Modern interface workflows enable **Durable execution**.
 Existing workflows keep their previous setting until you opt in. The run saves
 its definition, completed task results, and decisions so closing the browser or
 restarting a worker does not discard progress.
-
-{% include media.html id="slide-durable-workflows" %}
 
 Saved progress, result delivery, and alerts are separate choices. Configure
 the destinations and alerts you need, and inspect the saved run before
@@ -1218,7 +1276,7 @@ for approval, recovery, and cancellation limits.
 
 4. In **General**, enter a name, description, and default runner.
 5. In **Trigger**, choose manual execution or a scheduled interval. Calendar
-   schedules, such as weekdays at 08:00, are set in the V2 editor.
+   schedules, such as weekdays at 08:00, are set in the Modern interface editor.
 6. In **Tasks**, write the first task instructions and add more tasks with **Add Task**.
 7. For each task, decide whether it inherits the runner or uses a specific **Direct Model** or **Agent**.
 8. Optionally set a document action such as **Search**, **Analyze**, or **Compare**.
@@ -1228,7 +1286,14 @@ for approval, recovery, and cancellation limits.
                       title="Create a workflow step 8"
                       capture="Capture the create a workflow task at this step in SimpleChat with realistic sample data and redact secrets." %}
 
-9. In **Reliability**, choose retry and failure behavior, then review and save.
+9. In **Reliability**, choose retry and failure behavior, then review and save. For a task that
+   uses chat capabilities, each retry plans and runs the task again from the start (from
+   **1.0.413**). A retry isn't made when the task needs your answer or sign-in. If the task may
+   already have acted, such as sending an email, the workflow asks you to check first, or ends.
+
+   A high retry count can make a failing task run for a long time. With the default settings, one
+   try can take up to an hour. A run that can be resumed stops after three tries and asks you. Any
+   other run can make six, which is up to six hours. Cancel the run to stop it sooner.
 
 ## Microsoft 365 Run as
 
@@ -1253,7 +1318,7 @@ for the controls introduced in **0.261.029**.
 
 ## Verify it worked
 
-The workflow appears in the Workflows table with **Name**, **Runner**, **Trigger**, **Last Run**, and **Actions** columns. In V2, it appears in the Workflows list, selected, and its **Overview** shows the runner, trigger and tasks you saved.
+The workflow appears in the Workflows table with **Name**, **Runner**, **Trigger**, **Last Run**, and **Actions** columns. In the Modern interface, it appears in the Workflows list, selected, and its **Overview** shows the runner, trigger and tasks you saved.
 
 ## How task results are passed
 
@@ -1271,7 +1336,7 @@ coverage, accepted findings, and validation.
 
 ## Publish an existing analysis artifact
 
-In the V2 editor, enable **Publish a workflow file** on a later task and
+In the Modern interface editor, enable **Publish a workflow file** on a later task and
 choose **Existing Analyze file** as its **Publication source**. Servers without
 the new source options retain **Publish an existing analysis artifact**.
 Choose an **Existing artifact format** and **Destination scope**. A group or
@@ -1357,7 +1422,7 @@ for destination holds.
 ## Find documents a workflow saved
 
 Starting in **0.261.194**, a document that a workflow publishes to a workspace
-records which workflow and run created it. In the V2 workspace, its document
+records which workflow and run created it. In the Modern interface workspace, its document
 details show **Created by *workflow name* · run *date and time*** under
 **Origin**. Select it to open this Workflows section with that run drawn in
 **Runs**. If the run isn't among the 10 most recent runs, the history says
@@ -1403,8 +1468,8 @@ The Results section can create a separate conversation without an agent; use
 | Save is blocked after moving or removing a block | A retained reference is now missing or out of scope | Use the affected-selector diagnostics to repair each consumer explicitly. |
 | Save is refused with "This schedule runs more often than the administrator allows." | The new or changed interval is shorter than the administrator's minimum | Choose the interval the message names or longer, or use a calendar schedule. |
 | A calendar schedule's time zone isn't accepted | The name isn't an exact IANA time zone that the server offers; names are case-sensitive | Choose a zone from the **Time zone** list, such as `America/New_York`. |
-| The classic editor won't open a workflow | It uses a calendar schedule, advanced data flow, or a **Merge files** task, which the classic editor can't represent | Edit it in V2. Run and Cancel still work in the classic workspace. |
-| The V2 editor has no **Ask AI** tab | The assistant is turned off, the workflow scope is unavailable, or the editor can't change the workflow, for example because it's running or you can only view it | Ask an admin to check **Enable AI Workflow Assistant** and scope access, or open a workflow you can edit. |
+| The classic editor won't open a workflow | It uses a calendar schedule, advanced data flow, or a **Merge files** task, which the classic editor can't represent | Edit it in the Modern interface. Run and Cancel still work in the classic workspace. |
+| The Modern interface editor has no **Ask AI** tab | The assistant is turned off, the workflow scope is unavailable, or the editor can't change the workflow, for example because it's running or you can only view it | Ask an admin to check **Enable AI Workflow Assistant** and scope access, or open a workflow you can edit. |
 | Ask AI says the saved workflow changed | Someone saved the workflow after you opened it | Choose **Reload workflow**. Reloading discards your unsaved changes, so copy anything you need first. |
 
 ## Related

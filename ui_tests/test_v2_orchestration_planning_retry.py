@@ -4,6 +4,8 @@ Browser regressions for failed, unpersisted orchestration planning turns.
 Version: 1.0.257
 Implemented in: 0.261.115
 Leaving a planning turn for a new chat also releases its Thinking state and Stop: 0.261.226
+The navigation's state is read once the mounted chat has rendered, and the file card's bounds
+once the navigation has closed: 1.0.336
 
 The production controller, stores, SSE reader, message actions, and composer run
 with production CSS. Only HTTP responses are deterministic. No live model,
@@ -404,14 +406,17 @@ def test_analysis_shell_responsive_navigation_does_not_widen_the_page(planning_u
         CONVERSATION,
     )
     expand = page.get_by_role("button", name="Open navigation" if width < 768 else "Expand navigation", exact=True)
-    if expand.is_visible():
-        expand.click()
     close_name = "Close navigation" if width < 768 else "Collapse navigation"
     close = page.get_by_role("navigation", name="Primary").get_by_role("button", name=close_name, exact=True)
+    # One of the two is shown once the mounted chat renders; only then is the choice read.
+    expect(expand.or_(close).first).to_be_visible()
+    if expand.is_visible():
+        expand.click()
     expect(close).to_be_visible()
     dimensions = page.evaluate("({viewport: innerWidth, document: document.documentElement.scrollWidth})")
     assert dimensions["document"] <= width + 1, dimensions
     close.click()
+    expect(close).to_be_hidden()
     button = page.get_by_role("button", name="Download CSV", exact=True)
     button.scroll_into_view_if_needed()
     box = button.bounding_box()

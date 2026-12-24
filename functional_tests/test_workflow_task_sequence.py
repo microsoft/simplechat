@@ -161,6 +161,7 @@ def load_runner_helpers(dispatch, personal_runner_normalizer=None, group_runner_
             "_execute_workflow_task_sequence",
             "_check_workflow_completeness",
             "_workflow_task_effect_free",
+            "_chat_task_tries_used",
         },
         namespace,
     )
