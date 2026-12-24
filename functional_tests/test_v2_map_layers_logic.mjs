@@ -1,6 +1,6 @@
 // test_v2_map_layers_logic.mjs
-// Version: 1.0.407
-// Implemented in: 1.0.407
+// Version: 1.0.464
+// Implemented in: 1.0.464
 // Executes the real V2 layer helpers: the browser's reader accepts and refuses exactly what the server's does
 // (the shared case file), a map can't name an address for its tiles, dates and legends read as they should, a
 // reader's choices are kept per person and map and follow the map where they match it, and the imagery drawing

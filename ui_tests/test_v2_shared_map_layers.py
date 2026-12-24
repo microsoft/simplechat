@@ -1,8 +1,8 @@
 # test_v2_shared_map_layers.py
 """
 Production-SPA coverage for the Layers tab of a shared map.
-Version: 1.0.407
-Implemented in: 1.0.407
+Version: 1.0.464
+Implemented in: 1.0.464
 
 The real SPA runs against closed synthetic APIs, with no live data. This test ensures that the tab lists a map's
 imagery with its dates and legends, that hiding a layer, its opacity and the background are the reader's own and are

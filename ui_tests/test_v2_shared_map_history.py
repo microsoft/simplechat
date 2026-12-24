@@ -1,8 +1,8 @@
 # test_v2_shared_map_history.py
 """
 Production-SPA coverage for a shared map's History tab.
-Version: 1.0.407
-Implemented in: 1.0.384
+Version: 1.0.464
+Implemented in: 1.0.434
 
 The real SPA runs against closed synthetic APIs, with no live data. This test ensures that everyone who can open a map
 sees its history and can look at an earlier version, that undo and restore ask first and appear as new entries, that a

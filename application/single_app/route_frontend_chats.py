@@ -18,6 +18,7 @@ from functions_document_intake import (
     queue_personal_workspace_upload_from_temp_file,
 )
 from functions_office_media import extract_docx_comments, format_word_comments_section
+from functions_settings import is_geotiff_processing_enabled
 from config import *
 import fitz
 import random
@@ -71,7 +72,8 @@ from functions_group import (
     get_user_role_in_group,
     require_active_group,
 )
-from functions_image_formats import to_browser_image
+from functions_geotiff import GEOTIFF_SOURCE_FORMAT, PREVIEW_FILE_NAME, build_geotiff_summary, read_geotiff, render_preview
+from functions_image_formats import ImageFormatError, to_browser_image
 from functions_image_messages import build_image_message_documents
 from functions_prompts import list_all_prompts_for_scope
 from functions_public_workspaces import (
@@ -1121,7 +1123,7 @@ def register_route_frontend_chats(bp):
         
         file.seek(0, os.SEEK_END)
         file_length = file.tell()
-        size_refusal = upload_size_refusal(file.filename, file_length, settings)
+        size_refusal = upload_size_refusal(file.filename, file_length, settings, georeferenced=False)
         if size_refusal:
             return jsonify({'error': size_refusal}), 413
         file.seek(0)
@@ -1457,18 +1459,35 @@ def register_route_frontend_chats(bp):
             # Check if this is an image file
             is_image_file = file_ext_nodot in IMAGE_EXTENSIONS
             
+            geotiff_details = geotiff_preview = None
+            if file_ext_nodot in {'tif', 'tiff'} and is_geotiff_processing_enabled(settings):
+                try:
+                    geotiff_details = read_geotiff(temp_file_path)
+                except PublicValueError as e:
+                    log_route_exception('upload_file', e)
+                    reason = public_error_message(e, 'The file could not be read.', context='upload_file')
+                    return jsonify({'error': f"{filename} can't be used. {reason}"}), 400
+                if geotiff_details is not None:
+                    geotiff_preview = render_preview(temp_file_path)
+
             if file_ext_nodot in (DOCUMENT_EXTENSIONS | {'html'}) or is_image_file:
                 extraction_mode = 'read'
                 if file_ext == '.pdf' or is_image_file:
                     extraction_mode = get_effective_document_intelligence_pdf_image_extraction_mode(settings)
                     if extraction_mode == 'auto':
                         extraction_mode = 'layout' if is_image_file else 'read'
-                extracted_content_raw, _extraction_engine_used, _extraction_engine_fallback = extract_content_with_extraction_engine(
-                    temp_file_path,
-                    extraction_mode=extraction_mode,
-                    settings=settings,
-                    is_image=is_image_file,
-                )
+                if geotiff_details is not None:
+                    # Text extraction returns little from map imagery and is charged by the page.
+                    extracted_content_raw = build_geotiff_summary(
+                        geotiff_details, filename, os.path.getsize(temp_file_path), geotiff_preview,
+                    )
+                else:
+                    extracted_content_raw, _extraction_engine_used, _extraction_engine_fallback = extract_content_with_extraction_engine(
+                        temp_file_path,
+                        extraction_mode=extraction_mode,
+                        settings=settings,
+                        is_image=is_image_file,
+                    )
                 
                 # Convert pages_data list to string
                 if isinstance(extracted_content_raw, list):
@@ -1493,8 +1512,11 @@ def register_route_frontend_chats(bp):
                 if is_image_file:
                     try:
                         image_mime_type = mimetypes.guess_type(filename)[0] or 'image/png'
-                        with open(temp_file_path, 'rb') as img_file:
-                            image_bytes = img_file.read()
+                        if geotiff_preview is not None:
+                            image_bytes = geotiff_preview.png
+                        else:
+                            with open(temp_file_path, 'rb') as img_file:
+                                image_bytes = img_file.read()
                         image_display_filename = filename
 
                         if file_ext_nodot in {'tif', 'tiff'}:
@@ -1556,12 +1578,18 @@ def register_route_frontend_chats(bp):
                     try:
                         from functions_documents import analyze_image_with_vision_model
                         
-                        vision_analysis = analyze_image_with_vision_model(
-                            temp_file_path,
-                            user_id,
-                            f"chat_upload_{int(time.time())}",
-                            settings
-                        )
+                        with tempfile.TemporaryDirectory() as vision_directory:
+                            vision_path = temp_file_path
+                            if geotiff_preview is not None:
+                                vision_path = os.path.join(vision_directory, PREVIEW_FILE_NAME)
+                                with open(vision_path, 'wb') as preview_file:
+                                    preview_file.write(geotiff_preview.png)
+                            vision_analysis = analyze_image_with_vision_model(
+                                vision_path,
+                                user_id,
+                                f"chat_upload_{int(time.time())}",
+                                settings
+                            )
                         
                         if vision_analysis:
                             # Combine DI OCR with vision analysis
@@ -2074,6 +2102,12 @@ def register_route_frontend_chats(bp):
 
         if "content_screening" in raw_doc:
             return build_available_document_response(raw_doc, user_id=user_id, purpose="preview")
+
+        if raw_doc.get("geo_source_format") == GEOTIFF_SOURCE_FORMAT:
+            try:
+                return build_available_document_response(raw_doc, user_id=user_id, purpose="preview")
+            except ImageFormatError as error:
+                return jsonify({"error": error.public_message}), error.status_code
 
         download_location = tempfile.gettempdir()
         # Ensure download location exists (good practice, especially if using mount)

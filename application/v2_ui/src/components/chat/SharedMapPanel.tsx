@@ -26,6 +26,7 @@ import {
     readSharedMapSnapshot,
     sharedMapCategories,
     sharedMapEventsPath,
+    sharedMapExportPath,
     sharedMapEventVersion,
     sharedMapFeaturesChangedSince,
     sharedMapSnapshotPath,
@@ -45,6 +46,7 @@ import { useChatStore } from '../../stores/chatStore';
 import { useSharedMapStore } from '../../stores/sharedMapStore';
 import { ImageLightbox } from './ImageLightbox';
 import { MapAssistPanel, type MapAssistSubject } from './MapAssistPanel';
+import { MapDownloadMenu } from './MapDownloadMenu';
 import { MapHistoryPanel, MapRestoringNotice } from './MapHistoryPanel';
 import { createMapImagery, layerCredits, layerExtent, type MapImagery } from './mapImagery';
 import { MapLayersPanel } from './MapLayersPanel';
@@ -593,6 +595,8 @@ export function SharedMapView({
     }, [fullScreen, opened, onFullScreenChange]);
 
     const credits = layerCredits(imagery.shown);
+    const [downloadError, setDownloadError] = useState<string | null>(null);
+    const shownPhases = (snapshot?.phases ?? []).map((phase) => phase.id).filter((phaseId) => !hiddenPhases.has(phaseId));
     const timelineValue = draftVersion ?? snapshot?.asOfVersion ?? 1;
     const openedSource = opened ? resolveImageSource(opened.url) : null;
     const otherMaps = maps.filter((item) => item.mapId !== mapId);
@@ -644,6 +648,18 @@ export function SharedMapView({
                     <Radio size={11} aria-hidden="true" />
                     {notice ? 'No longer updated' : !live ? 'Replay' : liveState === 'live' ? 'Live' : liveState === 'reconnecting' ? 'Reconnecting' : 'Connecting'}
                 </span>
+                {snapshot && (
+                    <MapDownloadMenu
+                        // Every phase shown is the whole map, so the file names none.
+                        exportPath={(format) => sharedMapExportPath(
+                            mapId, access, format, snapshot.asOfVersion,
+                            shownPhases.length === snapshot.phases.length ? [] : shownPhases,
+                        )}
+                        disabled={shownPhases.length === 0}
+                        disabledReason="Show a phase to download the map"
+                        onError={setDownloadError}
+                    />
+                )}
                 {onFullScreenChange && <button
                     type="button"
                     onClick={() => onFullScreenChange(!fullScreen)}
@@ -663,6 +679,10 @@ export function SharedMapView({
                     <X size={16} />
                 </button>}
             </header>
+
+            {downloadError && (
+                <p role="alert" className="border-b border-edge bg-danger-soft px-3 py-1.5 text-xs text-danger">{downloadError}</p>
+            )}
 
             {notice && (
                 <p role="status" className="border-b border-edge bg-surface-2 px-3 py-1.5 text-xs text-text-2">{notice}</p>

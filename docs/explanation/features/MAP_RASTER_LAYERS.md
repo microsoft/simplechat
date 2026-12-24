@@ -1,7 +1,7 @@
 # Map raster layers
 
-Implemented in version: **1.0.368** (the layer contract and the shared map server's part) **1.0.378** (tiles),
-**1.0.385** (agent functions) and **1.0.407** (layers on maps and the Layers tab in V2).
+Implemented in version: **1.0.368** (the layer contract and the shared map server's part), **1.0.417** (tiles),
+**1.0.460** (agent functions) and **1.0.464** (layers on maps and the Layers tab in V2).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -17,9 +17,9 @@ basemap and its features. The feature is built in steps:
 | Part | State |
 |---|---|
 | The layer contract, and layers in the shared map server's versions | Built in 1.0.368 |
-| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.378 |
-| Agent functions that add, change and remove layers | Built in 1.0.385 |
-| Layers on maps, and the Layers tab, in V2 | Built in 1.0.407 |
+| The tile route, and the token that lets a browser load a layer's tiles | Built in 1.0.417 |
+| Agent functions that add, change and remove layers | Built in 1.0.460 |
+| Layers on maps, and the Layers tab, in V2 | Built in 1.0.464 |
 
 **Layers are drawn in the V2 interface only.** The classic interface isn't supported: people who use it see the map
 without its imagery.
@@ -140,7 +140,7 @@ map.
 |---|---|
 | Background | Road, Satellite or None: the basemaps the map server offers, and the map's own. |
 | Imagery | The layers, top one first, each with its date or range. Show or hide one, set its opacity, or zoom to it. |
-| Phases | A shared map's phases, to show or hide. Before 1.0.407 these were in the **Map** tab. |
+| Phases | A shared map's phases, to show or hide. Before 1.0.464 these were in the **Map** tab. |
 | Legend | The color ramp or classes of each layer that's shown, then the feature categories. Layers with the same legend share one entry. |
 
 ![A map in an answer with its layers open under it](../../images/map-layers/inline-map-layers.png)

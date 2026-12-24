@@ -379,6 +379,11 @@ export const NATIVE_ACTION_TYPES: Record<string, ActionNativeDefinition> = {
         testPath: '/api/plugins/test-azure-maps-connection',
         help: 'Render maps in chat. With Azure Maps, each answer gets its own map and the action signs in with an Azure Maps key or managed identity. With the shared map server, each conversation gets one live map the agent adds to over time.',
     },
+    geospatial: {
+        fields: [], internal: true,
+        defaults: { endpoint: 'internal://geospatial', auth: { type: 'NoAuth' } },
+        help: 'Compute distances, areas, buffers and overlaps, and convert coordinates between systems. The work is done inside SimpleChat, so there is nothing to configure and no sign-in.',
+    },
     planetary_computer: {
         fields: [
             choice('catalog_source', 'Catalog source', [

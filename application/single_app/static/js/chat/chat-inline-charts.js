@@ -605,7 +605,7 @@ function buildPlaceholderHtml(block, index) {
     const colorPanelId = buildSafeChartDomId('chart-color-panel', block.spec.chartId, fallbackIdSource);
 
     return `
-        <section class="sc-inline-chart card border-0 shadow-sm my-3" data-chart-hydrated="false" data-chart-spec="${encodedSpec}" aria-label="Inline chart ${index + 1}">
+        <section class="sc-inline-chart card border-0 shadow-sm my-3" data-block-kind="simplechart" data-block-index="${index}" data-source-hash="${escapeHtml(block.sourceHash || '')}" data-chart-hydrated="false" data-chart-spec="${encodedSpec}" aria-label="Inline chart ${index + 1}">
             <div class="card-body p-3">
                 <div class="sc-inline-chart-header d-flex align-items-start justify-content-between gap-2 mb-2">
                     <div class="sc-inline-chart-heading min-w-0 d-flex flex-column gap-1">

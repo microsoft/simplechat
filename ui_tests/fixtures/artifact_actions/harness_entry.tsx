@@ -4,17 +4,19 @@
 //
 // Mounts the real generated-artifact card -- the one MessageList draws under a reply -- with the
 // toaster beside it as the app shell draws it. Nothing in application/v2_ui/src is replaced: the
-// card, its actions, the promotion dialog, the stores and the export machinery all run as they do
+// card, its actions, the save control, the workspace dialog, the stores and the export machinery all run as they do
 // in the application. The test answers HTTP and seeds the stores that tell the card which
 // conversation it is in.
 
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 
 import * as bootstrapStore from '../../../application/v2_ui/src/stores/bootstrapStore';
 import * as chatStore from '../../../application/v2_ui/src/stores/chatStore';
-import * as actionStore from '../../../application/v2_ui/src/stores/generatedArtifactActionStore';
 import * as toastStore from '../../../application/v2_ui/src/stores/toastStore';
+import * as settingsStore from '../../../application/v2_ui/src/stores/userSettingsStore';
+import * as saveStore from '../../../application/v2_ui/src/stores/workspaceSaveStore';
 import { GeneratedArtifactCard } from '../../../application/v2_ui/src/components/chat/GeneratedArtifactCard';
 import { Toaster } from '../../../application/v2_ui/src/components/ui/Toaster';
 import type { GeneratedArtifact } from '../../../application/v2_ui/src/lib/generatedArtifacts';
@@ -55,7 +57,9 @@ function mount(cards: CardProps[]): void {
     root = createRoot(container);
     root.render(
         <StrictMode>
-            <Frame cards={cards} />
+            <MemoryRouter>
+                <Frame cards={cards} />
+            </MemoryRouter>
         </StrictMode>,
     );
 }
@@ -72,7 +76,8 @@ window.ArtifactHarness = {
     stores: {
         bootstrap: bootstrapStore,
         chat: chatStore,
-        actions: actionStore,
+        saves: saveStore,
+        settings: settingsStore,
         toast: toastStore,
     },
 };

@@ -1,8 +1,8 @@
 # test_shared_map_viewer_history.py
 """
 UI test for History in the classic shared map viewer.
-Version: 1.0.384
-Implemented in: 1.0.384
+Version: 1.0.434
+Implemented in: 1.0.434
 
 The real page template, script and styles run on a page served from the repository, against a synthetic map. This test
 ensures that the viewer lists every change, shows an earlier version, asks before it undoes or restores, and offers

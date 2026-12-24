@@ -443,6 +443,8 @@ locals {
     orchestration_run_steps            = { partition_key_path = "/run_id", default_ttl = null }
     document_access_index              = { partition_key_path = "/scope_key", default_ttl = null }
     document_usage                     = { partition_key_path = "/document_id", default_ttl = null }
+    workspace_artifact_content         = { partition_key_path = "/artifact_id", default_ttl = null }
+    upload_sessions                    = { partition_key_path = "/user_id", default_ttl = -1 }
     content_screening                  = { partition_key_path = "/partition_key", default_ttl = null }
     key_vault_secret_reminders         = { partition_key_path = "/scope_key", default_ttl = null }
     bitbucket_connections              = { partition_key_path = "/user_id", default_ttl = -1 }

@@ -1,7 +1,7 @@
 # test_v2_map_artifacts.py
 """
 Production-SPA coverage for maps in Documents.
-Version: 1.0.407
+Version: 1.0.464
 Implemented in: 1.0.367
 
 The real SPA runs against closed synthetic document and shared map APIs, with no live data. This test

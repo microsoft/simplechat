@@ -58,6 +58,10 @@ OPERATIONS_SERVER_VERSION = (0, 5, 0)
 RESTORE_SERVER_VERSION = (0, 6, 0)
 # The first map server that knows a request sent again, and reads features by id.
 ASK_AI_SERVER_VERSION = (0, 8, 0)
+# The first map server that writes a map as a file.
+EXPORT_SERVER_VERSION = (0, 9, 0)
+EXPORT_MEDIA_TYPES = {"geojson": "application/geo+json", "kml": "application/vnd.google-earth.kml+xml"}
+EXPORT_FILE_NAME_PATTERN = re.compile(r'filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"')
 SERVER_VERSION_CACHE_SECONDS = 300
 SERVER_VERSION_RETRY_SECONDS = 30
 
@@ -329,6 +333,13 @@ class MapServerClient:
                 "Imagery can't be added to maps until an admin updates the shared map server.",
             )
 
+    def require_export_support(self) -> None:
+        """Refuse an export that an older map server has no route for."""
+        if self.server_version() < EXPORT_SERVER_VERSION:
+            raise SharedMapError(
+                503, "map_server_outdated", "Maps can't be downloaded until an admin updates the shared map server.",
+            )
+
     def _headers(self, actor: Optional[MapActor], *, write: bool, restore: bool = False) -> Dict[str, str]:
         if actor is not None and actor.via != VIA_CONVERSATION:
             self.require_artifact_support()
@@ -582,6 +593,32 @@ class MapServerClient:
             "GET", f"/v1/maps/{self._map(map_id)}/snapshot", actor,
             params={"as_of_version": as_of_version, "phases": phases},
         )
+
+    def export(
+        self, actor: MapActor, map_id: str, file_format: str, *, as_of_version: Optional[int] = None, phases: str = "",
+        include_retracted: bool = False, title: str = "",
+    ) -> Tuple[str, bytes]:
+        """The map as a file in one of ``EXPORT_MEDIA_TYPES``, with the name the map server gives it."""
+        if file_format not in EXPORT_MEDIA_TYPES:
+            raise SharedMapError(400, "invalid_request", "format must be geojson or kml.")
+        self.require_export_support()
+        params = {
+            "format": file_format, "as_of_version": as_of_version, "phases": phases, "title": title,
+            "include_retracted": "true" if include_retracted else "",
+        }
+        try:
+            response = self._session.request(
+                "GET", self._url(f"/v1/maps/{self._map(map_id)}/export"),
+                headers=self._headers(actor, write=False),
+                params={key: value for key, value in params.items() if value not in (None, "")},
+                timeout=REQUEST_TIMEOUT_SECONDS, allow_redirects=False,
+            )
+        except requests.RequestException as exc:
+            raise SharedMapError(502, "map_server_unreachable", "The shared map server couldn't be reached.") from exc
+        if response.status_code >= 400:
+            raise self._error_from(response)
+        named = EXPORT_FILE_NAME_PATTERN.search(str(response.headers.get("Content-Disposition") or ""))
+        return (named[1] if named else "map") + f".{file_format}", response.content
 
     # --- Location lookups -------------------------------------------------------------------------
 

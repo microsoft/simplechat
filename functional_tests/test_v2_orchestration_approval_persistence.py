@@ -75,6 +75,8 @@ def settings_api():
     namespace = {
         "APPROVAL_MODES": _approval_modes(),
         "AI_NOTICE_USER_SETTINGS_KEY": "aiNoticeDismissal",
+        "ARTIFACT_SAVE_MODE_SETTING": "artifactSaveMode",
+        "is_artifact_save_mode": lambda value: value in ("always", "ask", "never"),
         "LATEST_FEATURES_HIDDEN_VERSION_SETTING": "latestFeaturesHiddenVersion",
         "get_current_user_id": lambda: state["actor"],
         "get_user_settings": lambda user_id: copy.deepcopy(state["documents"][user_id]),

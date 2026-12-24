@@ -212,6 +212,7 @@ import { isCollaborative } from '../lib/types';
 import { fetchConversationKind, fetchConversationMetadata } from '../lib/endpoints';
 import type { ConversationKind } from '../lib/endpoints';
 import { randomUuid } from '../lib/randomUuid';
+import { readSavedBlockConflict, type SavedBlockConflict } from '../lib/savedBlocks';
 
 const FEED_PAGE_SIZE = 30;
 
@@ -773,6 +774,10 @@ interface BlockRevisionRequest {
      * rather than silently overwriting the first. Omitted when there is no history yet.
      */
     expectedRevisionCount?: number;
+    /** For a saved item: the version the change was made on. */
+    expectedVersion?: number;
+    /** Called instead of reporting an error when someone else changed a saved item meanwhile. */
+    onConflict?: (conflict: SavedBlockConflict) => void;
 }
 
 /** Whether a block revision write belongs to the collaboration API. */
@@ -811,7 +816,7 @@ export interface AssistRequestOutcome {
     earlierApplied?: boolean;
 }
 
-function isAbortError(error: unknown): boolean {
+export function isAbortError(error: unknown): boolean {
     return Boolean(error) && typeof error === 'object' && (error as { name?: unknown }).name === 'AbortError';
 }
 
@@ -863,10 +868,14 @@ function isSubmissionConflict(error: unknown): boolean {
  * A 409 is the interesting one: it is not a fault, it means someone else edited the same
  * diagram, and saying so is more useful than repeating whatever the server called it.
  */
+function conflictMessage(conflict: SavedBlockConflict): string {
+    return `${conflict.changedBy} changed this while you were editing.`;
+}
+
 function describeBlockRevisionError(error: unknown, fallback: string): string {
     if (error instanceof ApiError) {
         if (error.status === 403) {
-            return 'You can only edit diagrams in conversations you take part in.';
+            return error.message || 'You can only edit diagrams in conversations you take part in.';
         }
         if (isSubmissionConflict(error)) {
             return error.message;
@@ -5150,6 +5159,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         blockKind,
         blockIndex,
         sourceHash,
+        expectedVersion,
+        onConflict,
         source,
         originalSource,
         origin,
@@ -5165,6 +5176,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             block_kind: blockKind,
             block_index: blockIndex,
             source_hash: sourceHash,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             source,
             original_source: originalSource,
             origin,
@@ -5184,6 +5196,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             get().mergeBlockRevisions(messageId, result.block_revisions);
             return null;
         } catch (error) {
+            const conflict = readSavedBlockConflict(revisionConflictPayload(error), blockKind, blockIndex);
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return conflictMessage(conflict);
+            }
             return describeBlockRevisionError(error, 'That change could not be saved.');
         }
     },
@@ -5195,6 +5212,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         blockKind,
         blockIndex,
         sourceHash,
+        expectedVersion,
+        onConflict,
         revisionId,
     }) => {
         const shared = isSharedBlockRevision(get(), conversationId, conversationKind);
@@ -5202,6 +5221,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             block_kind: blockKind,
             block_index: blockIndex,
             source_hash: sourceHash,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             revision_id: revisionId,
         };
 
@@ -5215,6 +5235,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             get().mergeBlockRevisions(messageId, result.block_revisions);
             return null;
         } catch (error) {
+            const conflict = readSavedBlockConflict(revisionConflictPayload(error), blockKind, blockIndex);
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return conflictMessage(conflict);
+            }
             return describeBlockRevisionError(error, 'That version could not be restored.');
         }
     },
@@ -5226,6 +5251,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
         blockKind,
         blockIndex,
         sourceHash,
+        expectedVersion,
+        onConflict,
         instruction,
         originalSource,
         expectedRevisionCount,
@@ -5238,6 +5265,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             block_kind: blockKind,
             block_index: blockIndex,
             source_hash: sourceHash,
+            ...(expectedVersion === undefined ? {} : { expected_version: expectedVersion }),
             instruction,
             original_source: originalSource,
             ...(expectedRevisionCount === undefined
@@ -5275,6 +5303,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
             if (stored && chatHoldsSubmission(storedChat, earlierSubmissionIds)) {
                 get().mergeBlockRevisions(messageId, stored as MessageBlockRevisions);
                 return { error: null, earlierApplied: true };
+            }
+            const conflict = readSavedBlockConflict(revisionConflictPayload(error), blockKind, blockIndex);
+            if (conflict && onConflict) {
+                onConflict(conflict);
+                return { error: conflictMessage(conflict) };
             }
             const blockNoun = blockKind === 'simplechart' ? 'chart' : 'diagram';
             return { error: describeBlockRevisionError(error, `The ${blockNoun} could not be updated.`) };

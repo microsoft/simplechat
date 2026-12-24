@@ -1,8 +1,8 @@
 # map_layers.py
 """
 Synthetic imagery layers for browser tests of the Layers tab.
-Version: 1.0.407
-Implemented in: 1.0.407
+Version: 1.0.464
+Implemented in: 1.0.464
 
 Layers as SimpleChat answers with them, and tiles as its tile route does. Nothing here is a real scene.
 """

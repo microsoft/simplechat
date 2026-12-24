@@ -34,6 +34,7 @@ from ui_tests.fixtures.group_documents import (
 )
 from ui_tests.fixtures.group_screening import SCREENING_PREFIX, GroupScreeningModel
 from ui_tests.fixtures.group_workspace import connect_options, group_context  # noqa: F401
+from ui_tests.fixtures.v2_pending_action_stubs import is_group_save_requests
 from ui_tests.fixtures.workspace_authoring import ORIGIN, WorkspaceAuthoringFixture
 
 
@@ -441,6 +442,8 @@ class GroupDocumentManagementFixture(GroupScreeningModel, GroupDocumentsFixture)
     def _request_failed(self, request):
         path = unquote(urlsplit(request.url).path)
         is_download = request.method in ("GET", "POST") and path.endswith("/download")
+        if is_group_save_requests(request.method, path):
+            return
         if not is_download and re.fullmatch(r"/api/groups/[^/]+/documents/.+", path):
             self.failed_operations.append((request.method, request.url, request.failure))
 

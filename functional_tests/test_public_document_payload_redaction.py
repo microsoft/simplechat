@@ -10,6 +10,7 @@ carries a content screening marker, so a deployment with screening disabled
 cannot return blob paths, SAS URLs, provenance, or Cosmos internals.
 """
 
+import ast
 import sys
 from pathlib import Path
 
@@ -42,6 +43,10 @@ SECRET_FIELDS = {
     "source_ref": "canonical/doc-1",
     "canonical_ref": "canonical/doc-1/units",
     "original_blob_path": "group-a/original/q4.pdf",
+    "raster_preview_blob_path": "group-a/geo-rasters/doc-1/preview.png",
+    "geo_features_blob_path": "group-a/geo-features/doc-1/0123/features.ndjson",
+    "geo_features_index_path": "group-a/geo-features/doc-1/0123/features.index.json.gz",
+    "geo_features_version": 1,
     "screening_provenance": {"scan_id": "internal-scan"},
     "group_document_projection_writer": {"operation_id": "op-1"},
     "group_document_collaboration_operation": {"operation_id": "op-1"},
@@ -116,6 +121,27 @@ def test_every_private_field_is_rejected_by_the_shared_predicate():
     assert not is_public_document_field("_ts")
     assert not is_public_document_field("screening_provenance")
     assert is_public_document_field("file_name")
+
+
+def test_every_stored_file_a_document_delete_removes_has_a_private_path():
+    """A record that gains a stored file names its path twice: to delete it, and here.
+
+    The delete list is where every stored file of a document has to be named, so a
+    new one cannot be added there without its path being redacted from responses.
+    """
+    tree = ast.parse((APP_DIR / "functions_documents.py").read_text(encoding="utf-8"))
+    [targets] = [
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "get_document_blob_delete_targets"
+    ]
+    fields = {
+        node.args[0].value for node in ast.walk(targets)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
+        and node.args and isinstance(node.args[0], ast.Constant)
+    }
+
+    assert {"archived_blob_path", "geo_features_blob_path", "geo_features_index_path"} <= fields
+    assert sorted(fields - PRIVATE_DOCUMENT_FIELDS) == []
 
 
 def test_collaboration_state_is_never_serialized_into_a_document_payload():
