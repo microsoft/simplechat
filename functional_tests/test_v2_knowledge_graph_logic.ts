@@ -110,14 +110,14 @@ check('progress counts the files that were read, then the steps of the build', (
     const building = (phase: string | null, number: number | null, completed: number | null = null, total: number | null = null) =>
         knowledgeGraphProgress({
             building_version: 5, reading: null,
-            build: { ...files, phase, phase_number: number, phase_count: number && 5, phase_completed: completed, phase_total: total },
+            build: { ...files, phase, phase_number: number, phase_count: number && 6, phase_completed: completed, phase_total: total },
         })!;
     assert.equal(building(null, null).percent, 0);
-    assert.deepEqual(building('writing', 3, 500, 1000), {
-        label: 'Building version 5', detail: 'Building version 5: storing the graph, step 3 of 5, 500 of 1,000.', percent: 50,
+    assert.deepEqual(building('writing', 4, 500, 1000), {
+        label: 'Building version 5', detail: 'Building version 5: storing the graph, step 4 of 6, 500 of 1,000.', percent: 58,
     });
-    assert.equal(building('a_later_step', 4).detail, 'Building version 5: step 4 of 5.');
-    assert.equal(building('publishing', 5).percent, 80, 'It is not done before it is published.');
+    assert.equal(building('a_later_step', 5).detail, 'Building version 5: step 5 of 6.');
+    assert.equal(building('publishing', 6).percent, 83, 'It is not done before it is published.');
     assert.equal(knowledgeGraphProgress({ building_version: null, build: null, reading: null }), null);
 });
 

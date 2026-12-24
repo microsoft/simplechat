@@ -695,6 +695,7 @@ export function knowledgeGraphNodeType(node: Pick<KnowledgeGraphNode, 'node_kind
 const BUILD_PHASE_LABELS: Record<string, string> = {
     embedding: 'preparing entities',
     merging: 'joining entities that are the same',
+    themes: 'grouping entities into themes',
     writing: 'storing the graph',
     indexing: 'adding it to search',
     publishing: 'publishing',

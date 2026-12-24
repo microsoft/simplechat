@@ -150,6 +150,34 @@ def test_a_failure_that_cannot_pass_is_not_tried_again(world, monkeypatch):
     assert (world.job(BUILD)["attempts"], summary()["failure"]["code"]) == (1, "element_too_large")
 
 
+@pytest.mark.parametrize("step, error, code, attempts", [
+    ("list_node_clusters", ServiceRequestError("Private outage"), "storage_unavailable", 6),
+    ("list_node_clusters", HttpResponseError("Private", response=SimpleNamespace(status_code=403, reason="")),
+     "storage_refused", 1),
+    ("detect_themes", KeyError("Private name"), "unexpected", 6),
+])
+def test_a_failure_while_grouping_themes_follows_the_same_rules(world, monkeypatch, step, error, code, attempts):
+    world.upload("d1", ADA)
+    world.run()
+    published = summary()["published_version"]
+    working = getattr(jobs, step)
+
+    def fail(*args):
+        raise error
+
+    monkeypatch.setattr(jobs, step, fail)
+    world.upload("d2", CONTOSO)
+    world.run()
+    failure = summary()["failure"]
+    assert (failure["code"], world.job(BUILD)["attempts"]) == (code, attempts)
+    assert "Private" not in str(failure)
+    assert summary()["published_version"] == published, "The version people use stays."
+    monkeypatch.setattr(jobs, step, working)
+    queue.queue_graph_build(SCOPE)
+    world.run()
+    assert (summary()["status"], summary()["failure"]) == ("ready", None)
+
+
 def test_a_build_that_succeeds_after_a_failure_forgets_it(world, monkeypatch):
     world.upload("d1", ADA)
     fail_builds(monkeypatch, ServiceRequestError("Private outage"), times=2)

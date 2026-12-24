@@ -483,6 +483,15 @@ def _prepare_element(graph_key, scope_key, version, source):
             item[f'{end}_node_name_normalized'] = _normalize_name(item[f'{end}_node_name'])
             item[f'{end}_entity_type'] = item.get(f'{end}_entity_type') or ''
         item.setdefault('weight', 0)
+    else:
+        for field in ('level', 'node_count'):
+            if not isinstance(item.get(field), int) or isinstance(item[field], bool) or item[field] < 0:
+                raise ValueError(f'A graph cluster needs {field}.')
+        item.setdefault('parent_cluster_id', None)
+        item.setdefault('sub_theme_count', 0)
+        item.setdefault('top_node_ids', [])
+        for field in ('title', 'summary', 'summary_generated_at'):
+            item.setdefault(field, None)
     size = _wire_bytes(item)
     if size > MAX_ITEM_BYTES:
         raise KnowledgeGraphItemTooLargeError(
@@ -597,11 +606,12 @@ def _query_page(graph_key, conditions, parameters, order, page, page_size):
 
 def query_nodes(
     graph_key, *, query=None, entity_type=None, node_kind=None, sort='name', page=1, page_size=50,
-    denied_document_ids=None,
+    denied_document_ids=None, cluster_id=None,
 ):
     """Return a page of nodes. ``query`` matches names and aliases.
 
-    ``sort`` is ``name``, or ``degree`` for the most connected first.
+    ``sort`` is ``name``, or ``degree`` for the most connected first. ``cluster_id`` keeps the
+    members of one theme or sub-theme.
     """
     if sort not in NODE_SORTS:
         raise ValueError('The sort must be "name" or "degree".')
@@ -620,6 +630,9 @@ def query_nodes(
     if node_kind:
         conditions.append('c.node_kind = @node_kind')
         parameters.append(('@node_kind', node_kind))
+    if cluster_id:
+        conditions.append('ARRAY_CONTAINS(c.cluster_ids, @cluster_id)')
+        parameters.append(('@cluster_id', cluster_id))
     return _query_page(graph_key, conditions, parameters, NODE_SORTS[sort], page, page_size)
 
 
@@ -678,6 +691,78 @@ def get_node(graph_key, node_id, *, denied_document_ids=None):
         ):
             return None
     return _clean(item)
+
+
+def get_nodes(graph_key, node_ids, *, denied_document_ids=None):
+    """Return ``{node id: node}`` for the given ids, leaving out what is not there or is denied."""
+    node_ids = [node_id for node_id in dict.fromkeys(node_ids) if node_id]
+    if not graph_key or not node_ids:
+        return {}
+    return _nodes_by_id(graph_key, node_ids, denied_document_ids)
+
+
+# --- Themes -----------------------------------------------------------------------------
+#
+# A theme is a ``cluster`` element. Its members are the nodes that list it in ``cluster_ids``,
+# so who sees which member is decided by the node reads above, never by the cluster.
+
+
+def query_clusters(graph_key, *, level=0, parent_cluster_id=None, page=1, page_size=50):
+    """Return a page of a version's themes of one level, the largest first.
+
+    Nothing is filtered for a reader here. ``count_cluster_members`` says what one reader has of each.
+    """
+    conditions, parameters = ["c.item_type = 'cluster'", 'c.level = @level'], [('@level', int(level))]
+    if parent_cluster_id:
+        conditions.append('c.parent_cluster_id = @parent_cluster_id')
+        parameters.append(('@parent_cluster_id', parent_cluster_id))
+    return _query_page(graph_key, conditions, parameters, 'node_count DESC', page, page_size)
+
+
+def list_clusters(graph_key):
+    """Return every theme and sub-theme of a version."""
+    if not graph_key:
+        return []
+    return [_clean(item) for item in _query(
+        cosmos_graph_elements_container, graph_key, "SELECT * FROM c WHERE c.item_type = 'cluster'",
+    )]
+
+
+def get_cluster(graph_key, cluster_id):
+    """Return one theme or sub-theme, or None."""
+    if not graph_key or not cluster_id or INVALID_ID_CHARACTERS.intersection(cluster_id):
+        return None
+    item = _read_item(cosmos_graph_elements_container, cluster_id, graph_key)
+    return _clean(item) if item is not None and item.get('item_type') == 'cluster' else None
+
+
+def count_cluster_members(graph_key, denied_document_ids):
+    """Return ``{cluster id: members}`` counting only the nodes one reader may see.
+
+    It reads the theme list of every node the reader has, so callers use it only when the
+    reader is denied something that can change a count; otherwise a cluster's ``node_count`` holds.
+    """
+    if not graph_key:
+        return {}
+    conditions, parameters = _readable_conditions(denied_document_ids)
+    where = ' AND '.join(["c.item_type = 'node'", 'ARRAY_LENGTH(c.cluster_ids) > 0', *conditions])
+    counts = {}
+    for cluster_ids in _query(
+        cosmos_graph_elements_container, graph_key, f'SELECT VALUE c.cluster_ids FROM c WHERE {where}', parameters,
+    ):
+        for cluster_id in cluster_ids:
+            counts[cluster_id] = counts.get(cluster_id, 0) + 1
+    return counts
+
+
+def list_node_clusters(graph_key):
+    """Return ``{node id: cluster_ids}`` of a version's entities that are in a theme, for the next build."""
+    if not graph_key:
+        return {}
+    return {item['id']: item['cluster_ids'] for item in _query(
+        cosmos_graph_elements_container, graph_key,
+        "SELECT c.id, c.cluster_ids FROM c WHERE c.item_type = 'node' AND ARRAY_LENGTH(c.cluster_ids) > 0",
+    )}
 
 
 def _batches(values, size):

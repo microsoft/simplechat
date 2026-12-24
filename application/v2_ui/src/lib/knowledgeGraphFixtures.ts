@@ -211,7 +211,7 @@ export function buildKnowledgeGraphFixture(options: KnowledgeGraphFixtureOptions
             build: options.building
                 ? {
                     total_documents: documents.length + 6, completed_documents: documents.length + 5, failed_documents: 1,
-                    phase: 'writing', phase_number: 3, phase_count: 5, phase_completed: 500, phase_total: 1000,
+                    phase: 'writing', phase_number: 4, phase_count: 6, phase_completed: 500, phase_total: 1000,
                 } : null,
             reading: null, failure: null, can_rebuild: false,
             sources: [{ source_type: 'conversation', included: true, count: 12 }, { source_type: 'prompt', included: true, count: 1 }],

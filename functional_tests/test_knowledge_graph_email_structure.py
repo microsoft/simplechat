@@ -432,6 +432,37 @@ def test_a_new_reader_has_every_workspace_read_again(world, monkeypatch):
     assert jobs._settings_fingerprint(world.settings) != before
 
 
+def test_themes_hold_what_an_email_says_and_name_it_by_people(world, monkeypatch):
+    first = FIRST_TEXT + '\nNorthwind | Company | Asks\nOslo | Company | Sells\n' \
+        'Ada Vale > works_for > Northwind\nNorthwind > owns > Oslo'
+    second = REPLY_TEXT + '\nNorthwind | Company | Asks\nTailspin | Company | Buys\n' \
+        'Grace Moor > works_for > Northwind\nNorthwind > owns > Tailspin'
+    world.upload_email('e1', first, streams=FIRST)
+    world.upload_email('e2', second, streams=REPLY)
+    world.run()
+    graph_key = store.get_published_graph_key(SCOPE)
+    texts = {ADA[0], GRACE[0], 'Northwind', 'Oslo', 'Tailspin'}
+
+    def seen_by(readable):
+        denied = store.get_denied_document_ids(graph_key, {key: {} for key in readable})
+        monkeypatch.setattr(reads, 'open_published_graph', lambda *_: SimpleNamespace(
+            scope_key=SCOPE, graph_key=graph_key, denied_document_ids=denied, readable_ids=set(readable),
+        ))
+        listed = reads.read_graph_themes(USER, 'group', GROUP)['items']
+        return [reads.read_graph_theme(USER, 'group', GROUP, theme['id']) for theme in listed]
+
+    everything = seen_by(['e1', 'e2'])
+    members = {node['name'] for found in everything for node in found['nodes']['items']}
+    assert texts <= members
+    for found in everything:
+        assert set(found['theme']['title'].split(', ')) <= texts, 'Addresses and subjects do not name a theme.'
+
+    shown = json.dumps(seen_by(['e2']))
+    assert 'Tailspin' in shown and GRACE[0] in shown
+    assert not any(hidden in shown for hidden in ('Oslo', 'Budget 2026.xlsx', '"e1"'))
+    assert seen_by([]) == []
+
+
 def test_nothing_of_an_email_is_shown_to_someone_who_cannot_open_it(world):
     world.upload('memo', 'Ada Vale | Person | Leads finance')
     world.upload_email('e1', FIRST_TEXT, streams=FIRST)

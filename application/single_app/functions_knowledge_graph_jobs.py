@@ -165,6 +165,7 @@ from functions_knowledge_graph_store import (
     list_due_graph_jobs,
     list_entity_index_nodes,
     list_entity_nodes,
+    list_node_clusters,
     list_published_versions,
     list_source_jobs,
     list_versions,
@@ -184,6 +185,7 @@ from functions_knowledge_graph_tabular_jobs import (
     is_tabular_without_file,
     read_tabular_document,
 )
+from functions_knowledge_graph_themes import LEVEL_THEME, detect_themes
 from functions_settings import get_settings
 from functions_simplechat_operations import (
     assert_generated_chat_artifact_is_published_for_user,
@@ -215,10 +217,13 @@ WRITE_BATCH = 500
 # The steps of a build after its files were read, in order. A step that is added goes in here.
 PHASE_EMBEDDING = "embedding"
 PHASE_MERGING = "merging"
+PHASE_THEMES = "themes"
 PHASE_WRITING = "writing"
 PHASE_INDEXING = "indexing"
 PHASE_PUBLISHING = "publishing"
-BUILD_PHASES = (PHASE_EMBEDDING, PHASE_MERGING, PHASE_WRITING, PHASE_INDEXING, PHASE_PUBLISHING)
+BUILD_PHASES = (
+    PHASE_EMBEDDING, PHASE_MERGING, PHASE_THEMES, PHASE_WRITING, PHASE_INDEXING, PHASE_PUBLISHING,
+)
 PROGRESS_WRITE_SECONDS = 15
 # Files whose graph status is cleared between two looks at whether the job is still wanted.
 RELEASE_BATCH = 50
@@ -1060,7 +1065,10 @@ def _run_build_version(job, scope, settings, lease):
         usage = _merge_entities(scope, draft, keys, vectors, settings, lease) if keys else empty_token_usage()
 
         nodes, edges, entity_keys = draft.build()
-        elements = [*nodes, *edges]
+        progress.report(PHASE_THEMES)
+        clusters = detect_themes(nodes, edges, list_node_clusters(published_key))
+        lease.keep()
+        elements = [*nodes, *edges, *clusters]
         for start in range(0, len(elements), WRITE_BATCH):
             progress.report(PHASE_WRITING, start, len(elements))
             write_graph_elements(graph_key, elements[start:start + WRITE_BATCH])
@@ -1073,18 +1081,19 @@ def _run_build_version(job, scope, settings, lease):
         progress.report(PHASE_PUBLISHING)
         snapshot_path = _save_snapshot(files, scope, version, {
             "scope_key": scope.key, "version": version, "ontology": get_ontology(scope.key),
-            "excluded_document_ids": list(failed), "nodes": nodes, "edges": edges,
+            "excluded_document_ids": list(failed), "nodes": nodes, "edges": edges, "clusters": clusters,
         })
         details = {
             "version": version, "document_count": len(included), "excluded_document_count": len(failed),
             "source_counts": dict(Counter(source.source_type for source, _cited in draft.sources)),
             "node_count": len(nodes), "edge_count": len(edges), "entity_index_ready": indexed,
             "merge_pending_count": len(draft.merge_pending),
+            "theme_count": sum(cluster["level"] == LEVEL_THEME for cluster in clusters),
         }
         record_version_details(
             graph_key, snapshot_path=snapshot_path,
             **{name: details[name] for name in (
-                "document_count", "source_counts", "entity_index_ready", "merge_pending_count",
+                "document_count", "source_counts", "entity_index_ready", "merge_pending_count", "theme_count",
             )},
         )
         # Totals of a version that holds conversations tell of those a reader of the activity cannot open.

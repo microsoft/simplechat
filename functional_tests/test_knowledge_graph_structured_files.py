@@ -300,6 +300,23 @@ def test_records_join_the_entities_of_other_documents(world):
     assert graph_query._table_locations(cedar, [{'document_id': 'orders'}]) == [], 'No calculation opens a JSON file.'
 
 
+def test_records_join_a_theme_and_make_none(world):
+    vendors = [{'name': name, 'contact': contact} for name, contact in (('Cedar Supply', 'Ada'), ('Elm', 'Bo'), ('Oak', 'Cy'))]
+    world.upload_file('vendors', vendors)
+    world.run()
+    nodes, edges = world.graph()
+    assert ('Ada', 'works_for', 'Cedar Supply') in edges
+    assert not any(node['cluster_ids'] for node in nodes.values()), 'Values of records are no theme by themselves.'
+
+    world.upload('contract', 'Cedar Supply | Company | Party\nJuniper | Company | Party\nMaple | Company | Bank\n'
+                             'Cedar Supply > owns > Juniper\nJuniper > owns > Maple\nCedar Supply > owns > Maple')
+    world.run()
+    nodes, _edges = world.graph()
+    theme = nodes['Cedar Supply']['cluster_ids']
+    assert theme and theme == nodes['Juniper']['cluster_ids'] == nodes['Maple']['cluster_ids'] == nodes['Ada']['cluster_ids']
+    assert not nodes['Elm']['cluster_ids'] and not nodes['vendors.json' if 'vendors.json' in nodes else 'Title vendors']['cluster_ids']
+
+
 def test_the_model_reads_only_the_passages_with_prose(world):
     orders = {'orders': [
         {'id': f'O-{number}', 'customer': {'name': f'Company {number}'}, 'filler': 'x' * 200,

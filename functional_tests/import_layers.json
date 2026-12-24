@@ -344,6 +344,7 @@
     "functions_knowledge_graph_stored_file": "services",
     "functions_knowledge_graph_tabular": "base",
     "functions_knowledge_graph_tabular_jobs": "services",
+    "functions_knowledge_graph_themes": "services",
     "functions_knowledge_graph_viewer": "base",
     "functions_landing_layout": "base",
     "functions_latest_features_nav": "base",

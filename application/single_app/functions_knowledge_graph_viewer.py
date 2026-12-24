@@ -11,6 +11,11 @@ the text of such a source apart, on the element:
 - ``viewer_links``, on a node: ``{source_ids, count}``, the edges seen only by someone who can open
   one of those sources.
 
+A theme (a ``cluster`` element) names its members and may hold a summary written from documents.
+``compose_theme_for_viewer`` is the only way one is shown: it takes the members the viewer was
+given by the filtered node reads, and gives the summary only to someone who can read every
+document it was written from.
+
 The element's own name, description, aliases, weight and degree come from the sources every
 viewer of the graph has. ``compose_for_viewer`` adds the parts of the sources one viewer can open
 and drops the rest. Everything that shows an element to a person goes through it.
@@ -19,6 +24,8 @@ and drops the rest. Everything that shows an element to a person goes through it
 VIEWER_FIELDS = ('viewer_text', 'viewer_links')
 # How the build tracks merges. They name other spellings, whoever they came from.
 BUILD_ATTRIBUTES = ('merged_from', 'merged_by_alias', 'merge_pending')
+# How many of a viewer's members name a theme that has no written title.
+THEME_TITLE_MEMBERS = 3
 
 
 def separate_source_ids(element):
@@ -52,4 +59,31 @@ def compose_for_viewer(element, can_open):
     return shown
 
 
-__all__ = ['compose_for_viewer', 'separate_source_ids']
+def compose_theme_for_viewer(cluster, *, entity_count, sub_theme_count, top_members, denied_source_ids):
+    """Return a theme as a viewer sees it.
+
+    ``top_members`` are the viewer's own most connected members, already composed for them, and
+    the counts are theirs too. ``denied_source_ids`` are the sources of the version the viewer
+    cannot read. Nothing the cluster stores about its members is passed on.
+    """
+    written_from = cluster.get('summary_source_ids') or []
+    summary = cluster.get('summary') if written_from and not set(written_from).intersection(
+        denied_source_ids or ()
+    ) else None
+    # An email's addresses and subjects name a theme only when nothing else does.
+    named = sorted(top_members, key=lambda member: bool((member.get('attributes') or {}).get('structural')))
+    names = [member['name'] for member in named[:THEME_TITLE_MEMBERS] if member.get('name')]
+    return {
+        'id': cluster['id'], 'level': cluster.get('level') or 0, 'parent_id': cluster.get('parent_cluster_id'),
+        # A title the model wrote belongs to its summary and is shown or withheld with it.
+        'title': (cluster.get('title') if summary else None) or ', '.join(names),
+        'entity_count': entity_count, 'sub_theme_count': sub_theme_count,
+        'summary': summary or None, 'summary_generated_at': cluster.get('summary_generated_at') if summary else None,
+        'top_entities': [
+            {'id': member['id'], 'name': member.get('name'), 'entity_type': member.get('entity_type')}
+            for member in top_members
+        ],
+    }
+
+
+__all__ = ['compose_for_viewer', 'compose_theme_for_viewer', 'separate_source_ids']

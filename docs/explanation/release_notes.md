@@ -2,6 +2,17 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.454)**
+
+#### New Features
+
+*   **Themes in the Knowledge Graph**
+    *   Each version of a knowledge graph now groups its related entities into themes, and splits large themes into sub-themes. No model call is made for it. Themes that did not change keep their identity from version to version.
+    *   Themes are available through the read API: the list, one theme with its members and sub-themes, and the entities of a theme. The graph view and chat do not use them yet, and written summaries follow separately.
+    *   Only what documents say forms a theme. Members, counts and titles are those the reader can open, so a conversation never shows through a theme and a deleted document leaves it at once.
+    *   Graphs built before this version get themes at their next build.
+    *   (Ref: microsoft/simplechat#2245, `functions_knowledge_graph_themes.py`, `functions_knowledge_graph_viewer.py`, `functions_knowledge_graph_store.py`, `functions_knowledge_graph_reads.py`, `functions_knowledge_graph_jobs.py`, `route_backend_knowledge_graph.py`, `test_knowledge_graph_themes.py`, `KNOWLEDGE_GRAPH.md`)
+
 ### **(v1.0.452)**
 
 #### New Features

@@ -307,7 +307,7 @@ def test_the_v2_client_accepts_a_graph_the_jobs_built(world, monkeypatch):
     assert status["published_version"] is None and status["building_version"] == 1
     assert status["build"] == {
         "total_documents": 3, "completed_documents": 2, "failed_documents": 1,
-        "phase": "merging", "phase_number": 2, "phase_count": 5, "phase_completed": None, "phase_total": None,
+        "phase": "merging", "phase_number": 2, "phase_count": 6, "phase_completed": None, "phase_total": None,
     }
 
     ada = next(item for item in world.get("group/g-1/nodes?query=ada")["items"] if item["node_kind"] == "entity")
@@ -478,7 +478,7 @@ def test_reads_stay_on_the_published_version_while_the_next_one_builds(world):
     store.write_graph_elements(build["id"], [node("new")])
     progress = {
         "total_documents": 4, "completed_documents": 1, "failed_documents": 0,
-        "phase": "writing", "phase_number": 3, "phase_count": 5, "phase_completed": 500, "phase_total": 1200,
+        "phase": "writing", "phase_number": 4, "phase_count": 6, "phase_completed": 500, "phase_total": 1200,
     }
     store._update_workspace_state("group:g-1", lambda state: state.update(build={**progress, "note": "internal"}))
     status = world.get("group/g-1/status", user=MEMBER)

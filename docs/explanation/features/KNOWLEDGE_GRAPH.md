@@ -1,6 +1,6 @@
 # Knowledge Graph
 
-Version: 1.0.452 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, the read API, retrieval, the V2 interface and Control Center)
+Version: 1.0.454 (settings, enablement, storage layer, extraction, the measurement run, building and publishing, spreadsheets, emails, JSON, XML and YAML, images, audio, video and XML schemas, conversations, memories, generated files, prompts and agents, themes, the read API, retrieval, the V2 interface and Control Center)
 
 Tracking issue: microsoft/simplechat#2238. Sub-issues: #2239 measure, #2240 foundation, #2241 retrieval, #2242 user interface, #2243 remaining file types, #2244 tabular, #2245 conversations and theme summaries.
 
@@ -99,8 +99,11 @@ edge:    id, graph_key, scope_key, version, item_type,
          source_document_ids: [], source_refs: [], attributes: {},
          required_source_ids: []                       # only on a link that names two sources
 cluster: id, graph_key, scope_key, version, item_type,
-         level, parent_cluster_id, node_count, title,
-         summary, summary_generated_at          # null until a theme summary is built
+         level, parent_cluster_id,             # 0 a theme, 1 a sub-theme of parent_cluster_id
+         node_count, sub_theme_count,
+         top_node_ids: [],                     # up to 10 members, the most connected first
+         title, summary, summary_generated_at, # null until a theme summary is written
+         summary_source_ids: []                # every document the summary was written from
 ```
 
 Every node and edge carries `source_document_ids`, with at least one document. Readers filter on it against current document access. The version build must:
@@ -114,6 +117,7 @@ Every node and edge carries `source_document_ids`, with at least one document. R
 - **Reserved relationship types:** `mentioned_in` (entity to document), `tagged` (document to tag) and `classified_as` (document to classification). They are added without a model call and have weight 1. The links of the other sources are under [Conversations and other content](#conversations-and-other-content).
 - **Text of a group's conversations** is kept apart in `viewer_text` and `viewer_links`; see [Conversations and other content](#conversations-and-other-content). Whatever shows an element to a person passes it through `compose_for_viewer` first.
 - **Edge ends:** the names and entity types of an edge's two nodes, with an empty type for a node that is not an entity. Each of an edge's `source_document_ids` is on both of its nodes too.
+- **`cluster_ids`** on an entity is `[theme id]`, `[theme id, sub-theme id]` or `[]`. A theme's members are the nodes that list it. A cluster never decides who sees what: it is stored for the whole workspace, and whatever shows one to a person passes it through `compose_theme_for_viewer`. See [Themes](#themes).
 - **Entity `attributes`:** `merged_from` lists the `[type, normalized name]` pairs that became this node, when there is more than one. `merge_pending` is true when the model could not be asked whether the entity is the same as another.
 - **Document `attributes`:** `file_name`, `title`, `authors`, `keywords`, `publication_date` and `organization`, those that are set. The abstract is the node's description.
 
@@ -130,7 +134,7 @@ version:         id = graph_key, version,
                  document_ids: [],             # every document its nodes and edges come from
                  started_at, published_at,
                  document_count, source_counts: {<source type>: n}, entity_index_ready, merge_pending_count,
-                 snapshot_path
+                 theme_count, snapshot_path
 job:             id, job_type: "extract_source" | "build_version" | "backfill_scope" | "index_version" | "scan_sources"
                            | "release_scope",
                  status: "queued" | "running" | "succeeded" | "failed",
@@ -182,8 +186,12 @@ get_extraction_of_text(source_id, text_revision)              # what the model f
 write_graph_elements(graph_key, items)
 get_denied_document_ids(graph_key, readable_document_ids)     # what the reads below take
 query_nodes(graph_key, *, query=None, entity_type=None, node_kind=None, sort="name", page=1, page_size=50,
-            denied_document_ids=None)
+            denied_document_ids=None, cluster_id=None)
 get_node(graph_key, node_id, *, denied_document_ids=None)
+get_nodes(graph_key, node_ids, *, denied_document_ids=None)   # {node_id: node}
+query_clusters(graph_key, *, level=0, parent_cluster_id=None, page=1, page_size=50)   # not filtered for a reader
+list_clusters(graph_key) / get_cluster(graph_key, cluster_id)                         # not filtered for a reader
+count_cluster_members(graph_key, denied_document_ids)         # {cluster_id: members the reader may see}
 get_neighborhood(graph_key, node_id, *, depth=1, limit=200, denied_document_ids=None, edge_kind=None,
                  relationship_type=None)
 query_edges(graph_key, *, query=None, relationship_type=None, node_id=None, page=1, page_size=50,
@@ -200,7 +208,7 @@ search_graph_entities(graph_key, *, search_text=None, vector=None, top=20, denie
 delete_graph_index_entries(graph_key, node_ids=None)         # delete_version calls it without node_ids
 ```
 
-For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `has_running_graph_jobs`, `list_failed_graph_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `list_entity_index_nodes`, `list_published_versions`, `count_unfinished_graph_jobs`, `set_build_progress` and `record_version_details`.
+For the job system only: `queue_graph_job`, `list_due_graph_jobs`, `claim_graph_job`, `renew_graph_job`, `finish_graph_job`, `delete_graph_job`, `list_source_jobs`, `has_unfinished_source_jobs`, `has_running_graph_jobs`, `list_failed_graph_jobs`, `delete_source_extractions`, `create_proposed_ontology`, `list_entity_nodes`, `list_entity_index_nodes`, `list_node_clusters`, `list_published_versions`, `count_unfinished_graph_jobs`, `set_build_progress` and `record_version_details`.
 
 ### Queue interface
 
@@ -241,10 +249,12 @@ All under `/api/knowledge-graph/<scope_type>/<scope_id>`, with the same access r
 | `GET /status` | `{enabled, published_version, building_version, node_count, edge_count, size_bytes, updated_at, build, reading, failure, can_rebuild, status, published_at, sources}` |
 | `POST /rebuild` | The new `/status`, for the workspace's owner and admins only. 409 when nothing failed |
 | `GET /schema` | `{revision, entity_types, relationship_types, origin}` |
-| `GET /nodes?query=&entity_type=&node_kind=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
+| `GET /nodes?query=&entity_type=&node_kind=&cluster_id=&sort=&page=&page_size=` | `{items: [node], page, page_size, total}` |
 | `GET /nodes/<node_id>` | `{node, source_documents: [{id, file_name, title}], sources: [{id, source_type, name}]}` |
 | `GET /nodes/<node_id>/neighborhood?depth=&limit=` | `{center_node_id, nodes: [node], edges: [edge], truncated}` |
 | `GET /edges?query=&relationship_type=&node_id=&page=&page_size=` | `{items: [edge with end labels], page, page_size, total}` |
+| `GET /themes?level=&parent=&page=&page_size=` | `{items: [theme], page, page_size, total}`, the largest first. `level` is `0` (default) or `1`; `parent` keeps the sub-themes of one theme |
+| `GET /themes/<theme_id>` | `{theme, sub_themes: [theme], nodes: {items: [node], page, page_size, total}}`: the first 50 members, the most connected first. `/nodes?cluster_id=` has the rest |
 | `GET /versions` | `{items: [version]}` (the workspace's owner and admins only) |
 | `GET /sources?source_type=&query=&page=&page_size=` | `{items: [{id, source_type, name, updated_at, removed, in_graph, can_change}], page, page_size, total}`: conversations, memories and generated files, the newest first |
 | `PATCH /sources/<source_id>` | Body `{included: bool}`. `{id, removed}`. 404 for an item that may not be in this graph, 403 for someone who may not change it |
@@ -264,13 +274,14 @@ Details the user interface relies on:
 - **`published_at`** is when the version in use was published. `updated_at` also changes when a build starts or fails.
 - **`sources`** on `/status` is `[{source_type, included, count}]`, one entry for each kind of source this workspace can hold beside documents: whether it is switched on, and how many the caller can see in the published version. It is empty while the graph is off.
 - **`reading`** is `null` when no file is waiting to be read. Otherwise it is `{documents, other}`, each `{total, completed, failed}`, counted from the jobs that read them: those waiting, and those that ended since the build of the published version began. `other` counts conversations, memories and generated files of a personal workspace. A group's are not counted for anyone, because its members cannot all open the same ones.
-- **`build`** is `null` when nothing is building. Otherwise it is the progress of `building_version`, so every member can see it, not only managers. By then every file has been read, so its three document counts are final. `phase` is the step the build is at (`embedding`, `merging`, `writing`, `indexing`, `publishing`), `phase_number` of `phase_count`, with `phase_completed` of `phase_total` where the step can be counted. A client must accept a phase it does not know.
+- **`build`** is `null` when nothing is building. Otherwise it is the progress of `building_version`, so every member can see it, not only managers. By then every file has been read, so its three document counts are final. `phase` is the step the build is at (`embedding`, `merging`, `themes`, `writing`, `indexing`, `publishing`), `phase_number` of `phase_count`, with `phase_completed` of `phase_total` where the step can be counted. A client must accept a phase it does not know.
 - **`failure`** is `null`, or `{code, message, failed_at, retry_at}` of the last build, or of the job that collects the workspace's files. `retry_at` is the next automatic try, while `status` is `queued`; it is `null` once the job gave up and `status` is `failed`. `message` is for people and holds nothing private.
 - **`can_rebuild`** says that something failed, a build or files that could not be read, and that the caller may start it again.
 - **`sort`** on `/nodes` is `name` (default) or `degree` (highest first). The graph view opens on the most connected node.
 - **`/nodes/<node_id>`** lists only the source documents the caller can read. `title` may be an empty string.
 - **`/neighborhood`** includes the center node in `nodes`, and every edge's two ends are in `nodes`. `truncated` is true when `limit` left connected nodes out; the most connected nodes are kept.
 - **Edges in `/edges`** carry four more fields than a stored edge: `source_node_name`, `source_entity_type`, `target_node_name` and `target_entity_type`. `query` matches either end's name; `node_id` keeps the edges that touch that node.
+- **A `theme`** is `{id, level, parent_id, title, entity_count, sub_theme_count, summary, summary_generated_at, top_entities: [{id, name, entity_type}]}`. Counts, title and top entities are the caller's own. `title` is up to three member names while there is no written title the caller may read. `summary` is `null` until one is written, and for a caller who cannot read all of its documents. A theme of which the caller can see no member is not listed and is a 404.
 - **Types in `/schema`** carry an optional `count`: the nodes of that entity type, or the edges of that relationship type, in the published version.
 - **`page_size`** is at most 200 and `limit` at most 500. `depth` is 1 or 2.
 
@@ -523,6 +534,7 @@ Pieces not listed here are completed by the pull requests that build them.
 | `functions_knowledge_graph_failures.py` | Why a job failed, whether it is tried again and when, and what people are told |
 | `functions_knowledge_graph_rebuild.py` | Starting a failed graph again, for owners and administrators |
 | `functions_knowledge_graph_build.py` | Merging extractions into nodes and edges |
+| `functions_knowledge_graph_themes.py` | Grouping entities into themes |
 | `functions_knowledge_graph_files.py` | Blob snapshots and stored embeddings |
 | `route_backend_knowledge_graph_index.py` | How many published graphs are in the search index, and queueing the others |
 | `run_knowledge_graph_job_loop` in `background_tasks.py` | The loop, in the main app and in the standalone scheduler |
@@ -645,6 +657,41 @@ An entity is asked about once, at its first build. When the model cannot be aske
 - A build holds the merged graph of one workspace in memory. The size a plan can hold has not been measured.
 - A workspace that receives new documents without a pause gets no new version until there is one.
 - The facts of a deleted document stay in the retained earlier version until later versions replace it. Readers leave them out, because the document can no longer be read. While a graph is off, they also stay in the published version.
+
+### Themes
+
+A theme is a group of entities that are more connected to each other than to the rest of the graph. Every version build finds the themes of its graph and stores them as `cluster` elements. It takes no model call. Written summaries are not built yet, so `summary` is always `null`; nothing in chat uses themes yet.
+
+```mermaid
+flowchart LR
+    merged[Merged entities and relationships] --> documents[What documents say]
+    documents --> louvain[Louvain grouping]
+    earlier[(Themes of the version before)] --> louvain
+    louvain --> themes[Themes, level 0]
+    themes -->|more than 40 entities| parts[Sub-themes, level 1]
+    themes --> stored[(graph_elements)]
+    parts --> stored
+```
+
+**What ties two entities.** A relationship that a document states counts its weight. Being named in the same passage of a document counts 0.5, unless the passage names more than 12 entities. Links to documents, tags, tables and other items do not count.
+
+**How they are grouped.** Louvain modularity, in the app's own code, so no library was added. It is not random: the same graph gives the same themes. It starts from the themes of the version before, and a theme that shares more than half of its entities with an earlier one keeps that one's id. So the themes of a part of the graph that did not change stay the same.
+
+- A group of fewer than 3 entities joins the group it has the strongest ties with.
+- A theme has at least 3 entities that a document's text names. Entities known only from the cells of a spreadsheet, the values of a JSON, XML or YAML record, an XML schema or an email's addresses, thread and attachments can join a theme but never make one.
+- What is read from an email's or a schema's structure is tied by its relationships only, not by the passage it cites: all of an email's structure cites the passage with its header. It is listed after a theme's other entities and names a theme only when nothing else does.
+- A theme of more than 40 entities is split once into sub-themes, when it has at least two.
+- An entity can be in no theme. The numbers above are constants in `functions_knowledge_graph_themes.py`, set before any measurement.
+
+**Access.** Nobody gets anything from a source they cannot open:
+
+- **Grouping.** Only what documents say takes part. Conversations, memories and generated files tie nothing together, and an entity known only from them is in no theme. So the themes are the same as in a graph that never held them, for every reader, and a theme cannot hint at a conversation.
+- **Members, counts and title** are those of the nodes the caller can read, from the same filtered reads as everywhere else. When a document is deleted, what came only from it leaves the themes at once.
+- **A summary** is shown only to someone who can read every document in `summary_source_ids`, with the title that was written with it. Without that list it is not shown to anyone.
+
+**When it fails.** Grouping is a step of the build, `themes`. An error in it fails the build with the same codes, waits and messages as any other step, and the published version stays.
+
+**Cost.** Grouping 30,000 entities with 120,000 relationships took 3 seconds on one Windows machine, over made-up data. Listing themes reads one page of them, except while the caller cannot read one of the version's documents: then it reads the theme list of every node they can see, to count for them. A new version ends that.
 
 ### Conversations and other content
 
@@ -1058,6 +1105,12 @@ Jobs, build and publish:
 - `functional_tests/test_knowledge_graph_worker.py`: reading, caching, merging, failed documents, interrupted builds, deletion during a job, retention, and publishing without the index or storage.
 - `functional_tests/test_knowledge_graph_media_and_schemas.py`: images, audio, video and XML schemas through the real job, cache, build and publish path, the times of recordings, schemas that refer to each other, no model call for a schema, and the reason on every file that is left out.
 - `functional_tests/test_audio_transcript_times.py`: the times of an uploaded recording through both ways of transcribing, across the pieces it is sent in.
+
+Themes:
+
+- `functional_tests/test_knowledge_graph_themes.py`: grouping and its limits, themes that stay the same between versions, emails and records in themes, a failure while grouping, and the routes. A conversation that ties two themes together changes neither for anyone; a deleted document takes its members, counts and names out at once; a summary is withheld from anyone who cannot read all of its documents.
+
+Whether the themes of a real workspace make sense has not been looked at. The new queries have not been run against live Azure services.
 
 Conversations and other content:
 

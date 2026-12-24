@@ -306,14 +306,14 @@ def test_first_build_shows_progress_before_anything_is_published(make_ui):
         **DISABLED_STATUS, "enabled": True, "status": "building", "building_version": 1,
         "build": {
             "total_documents": 10, "completed_documents": 9, "failed_documents": 1, "phase": "writing",
-            "phase_number": 3, "phase_count": 5, "phase_completed": 500, "phase_total": 1000,
+            "phase_number": 4, "phase_count": 6, "phase_completed": 500, "phase_total": 1000,
         },
     }
     open_graph(ui)
     expect(ui.page.get_by_text("Nothing published yet")).to_be_visible()
-    expect(ui.page.get_by_role("progressbar", name="Building version 1")).to_have_attribute("aria-valuenow", "50")
+    expect(ui.page.get_by_role("progressbar", name="Building version 1")).to_have_attribute("aria-valuenow", "58")
     expect(ui.page.get_by_text(
-        "Building version 1: storing the graph, step 3 of 5, 500 of 1,000.")).to_be_visible()
+        "Building version 1: storing the graph, step 4 of 6, 500 of 1,000.")).to_be_visible()
 
 
 @pytest.mark.parametrize("completed,percent", [(0, "0"), (11, "30")])
