@@ -344,6 +344,9 @@ export interface WorkspaceDocument {
     raster_render_low?: number[] | null;
     raster_render_high?: number[] | null;
     raster_has_preview?: boolean;
+    /** Whether map tiles can be cut from the file yet, and why not when they never can. */
+    raster_map_status?: string;
+    raster_map_reason?: string;
     _ts?: number;
     [key: string]: unknown;
 }

@@ -450,6 +450,9 @@ Azure Maps account they answer 404 `lookups_unavailable`. See
 From map server `0.11.0` (SimpleChat **1.0.465**) a layer can also be the features of an uploaded map file. The map server
 stores a record of the file and its colors, never its features. See [Map data layers](MAP_DATA_LAYERS.md).
 
+From map server `0.12.0` (SimpleChat **1.0.468**) an imagery layer can be an uploaded GeoTIFF. The map server stores which
+file and how to draw it, never the file. See [GeoTIFF support](GEOTIFF_SUPPORT.md#on-a-map).
+
 Imagery was built in map server `0.4.0` (SimpleChat **1.0.368**). A map can hold imagery layers, each a versioned record beside its
 features. The map server never fetches the imagery. The contract and the rules are in [Map raster layers](MAP_RASTER_LAYERS.md).
 

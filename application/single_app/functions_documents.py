@@ -200,6 +200,7 @@ from functions_debug import *
 # After the star imports: functions_search passes on functions_content's get_settings wrapper.
 from functions_settings import get_max_file_size_bytes, get_settings, is_geotiff_processing_enabled
 from functions_upload_limits import effective_upload_limit, upload_size_refusal
+from platform_hooks import platform_hook
 from public_errors import PublicValueError
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
@@ -1443,7 +1444,7 @@ def get_document_blob_delete_targets(document_item, user_id=None, group_id=None,
     for blob_path in [
         primary_blob_path, document_item.get("archived_blob_path"),
         document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
-        document_item.get("raster_preview_blob_path"),
+        document_item.get("raster_preview_blob_path"), document_item.get("raster_map_blob_path"),
     ]:
         if not container_name or not blob_path:
             continue
@@ -6049,7 +6050,7 @@ def delete_from_blob_storage(
                 path for path in (
                     document_item.get("blob_path"), document_item.get("archived_blob_path"),
                     document_item.get("geo_features_blob_path"), document_item.get("geo_features_index_path"),
-                    document_item.get("raster_preview_blob_path"),
+                    document_item.get("raster_preview_blob_path"), document_item.get("raster_map_blob_path"),
                 )
                 if isinstance(path, str) and path
             }
@@ -13527,6 +13528,8 @@ def _process_document_upload_background_impl(
         if final_document_metadata and final_document_metadata.get(PUBLICATION_BINDING):
             finish_publication_processing(final_document_metadata, indexed_chunks=total_chunks_saved)
         sync_chat_upload_workspace_attachment_status(final_document_metadata)
+        if geotiff_details is not None:
+            platform_hook("prepare_uploaded_raster")(document_id, user_id, group_id, public_workspace_id)
 
         print(f"Document {document_id} ({original_filename}) processed successfully with {total_chunks_saved} chunks saved and {total_embedding_tokens} embedding tokens used.")
 

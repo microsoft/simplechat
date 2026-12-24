@@ -393,6 +393,12 @@ scene, to maps. It reads them from the catalogs your Planetary Computer actions
 use. People's browsers never contact a catalog. Anyone who can open a map sees
 its layers while the action that added them is on.
 
+From **1.0.468**, an uploaded [GeoTIFF](../explanation/features/GEOTIFF_SUPPORT.md)
+can be a layer too. Each person sees it only if they can open that file. It needs
+Enhanced Citations, and for shared maps map server 0.12.0 or later: run its deploy
+script again first. A file that isn't cloud-optimized is copied once in the
+background, on the application's temporary disk.
+
 With it on, agents can also add imagery layers to maps (since **1.0.460**).
 The V2 interface draws them (since **1.0.464**). People set how they see them in a
 shared map's **Layers** tab, or with the **Layers** button on a map in an answer. The classic interface isn't supported.
@@ -401,9 +407,10 @@ shared map's **Layers** tab, or with the **Layers** button on a map in an answer
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Enable Imagery Layers on Maps | Serves the layers' map tiles. | Off | `enable_map_raster_layers`. Planetary Computer actions must be on too. |
+| Enable Imagery Layers on Maps | Serves the layers' map tiles. | Off | `enable_map_raster_layers`. Catalog imagery also needs Planetary Computer actions on. |
 | Tiles per person | How many map tiles SimpleChat fetches from a catalog for one person in the window. A screen of imagery is about 20 tiles. | 600 | `map_layer_tile_limit_per_user`; 10–100000. Each worker process counts separately. |
 | Limit window (seconds) | The length of time the limit covers. | 300 | `map_layer_tile_limit_window_seconds`; 60–86400. |
+| Largest GeoTIFF prepared for maps (MB) | The largest GeoTIFF, unpacked, that a copy is written for. 10240 is 10 GB, which takes about 25 minutes and up to 15 GB of temporary disk. A cloud-optimized GeoTIFF needs no copy. | 10240 | `geotiff_map_copy_max_mb`; 0–102400. 0 writes none. |
 
 ### Shared Map Server {#shared-map-server-card}
 

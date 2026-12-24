@@ -1,11 +1,11 @@
 # test_v2_map_document_details.py
 """
 Production-SPA coverage for the Map data section of the V2 document details pane.
-Version: 1.0.453
+Version: 1.0.468
 Implemented in: 1.0.366
 
 The section shows a map file's source format, coordinate system, conversion and layers, and a
-GeoTIFF's size, resolution, bands and extent. A
+GeoTIFF's size, resolution, bands and extent, whether it can be drawn on a map and the action that asks for one. A
 document that is not a map file has no such section. Closed synthetic APIs, no live data.
 """
 
@@ -89,3 +89,51 @@ def test_map_data_section(provenance_ui):  # noqa: F811
 
     show_details(provenance_ui, "Manual upload")
     expect(section).to_have_count(0)
+
+
+def raster(identifier, title, **fields):
+    return personal_document(
+        identifier, title, file_name=f"{identifier}.tif", geo_source_format="GeoTIFF", geo_source_crs="WGS 84 (EPSG:4326)",
+        geo_bbox=[-111.1, 40.6, -111.0, 40.7], raster_width=100, raster_height=100, raster_band_count=1, raster_dtype="uint8", **fields,
+    )
+
+
+def test_a_raster_is_shown_on_a_map_from_its_details(provenance_ui):  # noqa: F811
+    bootstrap = provenance_ui._bootstrap
+
+    def with_layers():
+        payload = bootstrap()
+        payload["features"]["enable_map_raster_layers"] = True
+        return payload
+
+    provenance_ui._bootstrap = with_layers
+    provenance_ui.workspace_documents["dem"] = raster("dem", "Elevation", raster_map_status="ready")
+    provenance_ui.workspace_documents["polar"] = raster(
+        "polar", "Polar", raster_map_status="unavailable", raster_map_reason="It crosses the <b>180° line</b>.")
+    provenance_ui.workspace_documents["new"] = raster("new", "New one")
+    page = provenance_ui.page
+    open_documents(provenance_ui)
+    section = details_pane(provenance_ui).locator("section", has=page.get_by_role("heading", name="Map data"))
+
+    show_details(provenance_ui, "Polar")
+    expect(section).to_contain_text("Can't be drawn. It crosses the <b>180° line</b>.")
+    expect(details_pane(provenance_ui).get_by_role("button", name="Show on map")).to_have_count(0)
+    show_details(provenance_ui, "New one")
+    expect(section).to_contain_text("Prepared the first time it is shown")
+
+    show_details(provenance_ui, "Elevation")
+    expect(section).to_contain_text("Ready")
+    details_pane(provenance_ui).get_by_role("button", name="Show on map").click()
+    expect(page.get_by_role("textbox", name="Message", exact=True)).to_have_value("Show dem.tif on a map.")
+    expect(page.get_by_text("Elevation").first).to_be_visible()
+
+
+def test_nothing_about_maps_is_offered_while_imagery_layers_are_off(provenance_ui):  # noqa: F811
+    provenance_ui.workspace_documents["dem"] = raster("dem", "Elevation", raster_map_status="ready")
+    open_documents(provenance_ui)
+    section = details_pane(provenance_ui).locator(
+        "section", has=provenance_ui.page.get_by_role("heading", name="Map data"))
+    show_details(provenance_ui, "Elevation")
+    expect(section).to_contain_text("100 × 100")
+    expect(section).not_to_contain_text("On maps")
+    expect(details_pane(provenance_ui).get_by_role("button", name="Show on map")).to_have_count(0)

@@ -21,6 +21,7 @@ from azure.cosmos.exceptions import (
 )
 
 from test_support import map_server_harness as harness
+from test_support.raster_layer_stub import raster_layers_stub
 
 APP_DIR = harness.REPO_ROOT / "application" / "single_app"
 MAP_SERVER_URL = "http://localhost"
@@ -332,6 +333,7 @@ def shared_map_modules():
         "functions_outbound_http": _stub("functions_outbound_http", guarded_probe_request=None, create_guarded_session=None),
         "utils_cache": _stub("utils_cache", invalidate_document_cache=lambda *args, **kwargs: None),
         "functions_settings": _stub("functions_settings", get_settings=lambda: STATE["settings"]),
+        "functions_raster_layers": raster_layers_stub(),
         "functions_authentication": _stub(
             "functions_authentication", get_current_user_id=lambda: None, get_current_user_info=lambda: {},
         ),

@@ -1,7 +1,7 @@
 # map_layers.py
 """
 Synthetic imagery and data layers for browser tests of the Layers tab.
-Version: 1.0.465
+Version: 1.0.468
 Implemented in: 1.0.464
 
 Layers as SimpleChat answers with them, and tiles and features as its two routes do. Nothing here is a real
@@ -18,6 +18,10 @@ BOUNDS = [-122.42, 47.56, -122.27, 47.66]
 RAMP = {
     "type": "ramp", "min": -0.2, "max": 0.8, "unit": "NDVI",
     "stops": [{"value": -0.2, "color": "#a50026"}, {"value": 0.3, "color": "#ffffbf"}, {"value": 0.8, "color": "#006837"}],
+}
+ELEVATION = {
+    "type": "ramp", "min": 12.5, "max": 4392, "unit": "",
+    "stops": [{"value": 12.5, "color": "#1a6b3c"}, {"value": 4392, "color": "#ffffff"}],
 }
 CLASSES = {
     "type": "classes",
@@ -56,6 +60,16 @@ def data_layer(number, title, *, token="first", color_by=None, label_property=No
     }
 
 
+def uploaded_raster(number, title, *, token="first", legend=ELEVATION, **fields):
+    """A GeoTIFF from a workspace, which has no scene and may have no date."""
+    made = layer(number, title, token=token, legend=legend, attribution="Uploaded file", **fields)
+    made["source"] = {
+        "type": "uploaded_raster", "document_id": f"doc-{number}", "document_scope": "group", "render": "terrain", "bands": [1],
+    }
+    made.pop("acquired_at")
+    return made
+
+
 def tile_token(number, name):
     return f"synthetic-tile-token-{number}-{name}"
 
@@ -75,12 +89,13 @@ def _tile(number, z, x, y):
 
 
 class TileRoute:
-    """The tile route: which tokens work, which have run out, and which layers the catalog can't draw."""
+    """The tile route: which tokens work, which have run out, which layers can't be drawn, and which files are closed."""
 
     def __init__(self):
         self.asked = []
         self.expired = set()
         self.broken = set()
+        self.closed = set()
 
     def answer(self, url):
         parts = urlsplit(url)
@@ -93,6 +108,8 @@ class TileRoute:
             return 401, {"error": "This imagery link has expired. Reload the map to continue.", "error_code": "token_expired"}
         if number in self.broken:
             return 502, {"error": "The imagery catalog couldn't draw this tile.", "error_code": "catalog_failed"}
+        if number in self.closed:
+            return 404, {"error": "This file isn't available to you.", "error_code": "layer_unavailable"}
         return 200, _tile(number, int(query["z"]), int(query["x"]), int(query["y"]))
 
     def tokens(self):

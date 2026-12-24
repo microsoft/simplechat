@@ -2,6 +2,20 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.468)**
+
+#### New Features
+
+*   **Uploaded GeoTIFF Files on Maps**
+    *   A GeoTIFF in a workspace can be an imagery layer on a shared map or a map in an answer. In the V2 interface, choose **Show on map** in its details, or ask an agent that has an Azure Maps action. Three bands are drawn in color and one band with a grey, viridis, magma or terrain ramp and its legend. Land cover keeps its class colors.
+    *   It is listed under **Imagery** in the **Layers** tab, with a switch, opacity and zoom.
+    *   Each person sees the layer only if they can open the file. Sharing a map does not share the file.
+    *   A file that is not cloud-optimized is copied once in the background so its tiles load quickly. The document's details say whether it is ready, being prepared, or can't be drawn and why.
+    *   The Geospatial action can read a GeoTIFF: `raster_values` gives the value at a place, such as an elevation, and `raster_statistics` the lowest, highest and average over an area, or the share of each class.
+    *   It uses **Imagery Layers on Maps**, which is off by default, and needs Enhanced Citations. A new setting in the V2 **Admin Settings > Actions**, **Largest GeoTIFF Prepared for Maps (MB)**, limits the copies to 10 GB unpacked.
+    *   Shared maps need map server 0.12.0. Deploy it before you upgrade SimpleChat.
+    *   (Ref: `functions_raster_layers.py`, `functions_raster_tiles.py`, `functions_map_layers.py`, `functions_map_layer_builder.py`, `map_layer_contract.py`, `geospatial_plugin.py`, `rasterMaps.ts`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `MAP_RASTER_LAYERS.md`, `test_geotiff_map_layers.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
+
 ### **(v1.0.465)**
 
 #### New Features

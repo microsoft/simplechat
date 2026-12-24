@@ -72,6 +72,11 @@ def mark_key_vault_secret_reminder_disabled(*args, **kwargs):
     return owner(*args, **kwargs)
 
 
+def prepare_uploaded_raster(*args, **kwargs):
+    from functions_raster_layers import prepare_uploaded_raster as owner
+    return owner(*args, **kwargs)
+
+
 def resolve_application_identity_for_use(*args, **kwargs):
     from functions_model_endpoint_app_identity import resolve_application_identity_for_use as owner
     return owner(*args, **kwargs)
@@ -110,6 +115,7 @@ register_platform_hooks(
     load_orchestration_artifact_binding=load_orchestration_artifact_binding,
     load_workflow_artifact_binding=load_workflow_artifact_binding,
     mark_key_vault_secret_reminder_disabled=mark_key_vault_secret_reminder_disabled,
+    prepare_uploaded_raster=prepare_uploaded_raster,
     resolve_application_identity_for_use=resolve_application_identity_for_use,
     resolve_key_vault_secret_reminder_config=resolve_key_vault_secret_reminder_config,
     upsert_key_vault_secret_reminder=upsert_key_vault_secret_reminder,

@@ -667,7 +667,10 @@ class SharedMapActionFunctions:
     @kernel_function(
         description=(
             "Add imagery, such as a satellite scene or a vegetation index, to the shared map under its features. "
-            "layer_json is the layer that an imagery action's prepare_map_layer returned, unchanged. A map holds up to "
+            "layer_json is the layer that an imagery action's prepare_map_layer returned, unchanged. For an uploaded "
+            "GeoTIFF it is {\"document_id\": \"...\"} instead, with optional bands (one band number, or three for red, "
+            "green and blue), render (natural for three bands or class colors; grey, viridis, magma or terrain for one "
+            "band) and title. People who can't open that file don't see its layer. A map holds up to "
             "8 layers; adding one that is already there changes nothing. Each new layer goes on top."
         )
     )

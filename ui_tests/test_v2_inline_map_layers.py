@@ -1,7 +1,7 @@
 # test_v2_inline_map_layers.py
 """
 UI test for imagery and data layers on a map inside an answer in the V2 chat.
-Version: 1.0.465
+Version: 1.0.468
 Data layers in: 1.0.465
 Implemented in: 1.0.464
 
@@ -23,7 +23,7 @@ from playwright.sync_api import expect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fixtures.map_layers import BOUNDS, RAMP, FeatureRoute, TileRoute, data_layer, layer, tile_token  # noqa: E402
+from fixtures.map_layers import BOUNDS, RAMP, FeatureRoute, TileRoute, data_layer, layer, tile_token, uploaded_raster  # noqa: E402
 from fixtures.shared_map_history import TILE as PALE_TILE  # noqa: E402
 from test_v2_inline_maps import (  # noqa: E402,F401
     CONVERSATION,
@@ -128,6 +128,23 @@ def test_imagery_alone_is_a_map_with_its_layers(chat):
     section.press("Escape")
     expect(section).to_have_count(0)
     expect(card.get_by_role("button", name="Layers, 1 on this map")).to_be_focused()
+
+
+def test_a_map_of_one_geotiff_draws_it_and_offers_no_feature_file(chat):
+    page, api = chat
+    citation = imagery_map("first")
+    shown = uploaded_raster(1, "Elevation.tif")
+    citation["function_result"]["map_payload"]["layers"] = [
+        {name: value for name, value in shown.items() if name not in OUTPUT_ONLY},
+    ]
+    mount_messages(page, api, [assistant("reply-1", [citation])])
+    card = map_card(page, "Harbor vegetation")
+    expect(card).to_contain_text("1 imagery layer")
+    expect(card).to_contain_text("Uploaded file")
+    expect(card.get_by_role("button", name="Download GeoJSON")).to_have_count(0)
+    until(page, lambda: api.layer_tiles.tokens() == {tile_token(1, "first")}, "the raster's tiles load")
+    card.get_by_role("button", name="Layers, 1 on this map").click()
+    expect(card.get_by_role("region", name="Imagery")).to_contain_text("Elevation.tif")
 
 
 def test_an_uploaded_file_is_drawn_over_the_imagery(chat):

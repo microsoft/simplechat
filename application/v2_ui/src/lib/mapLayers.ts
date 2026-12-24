@@ -3,9 +3,10 @@
 //
 // `readLayer` is the browser's copy of the layer contract in map_layer_contract.py, and both are checked
 // against functional_tests/test_support/map_layer_contract_cases.json. An imagery layer names an action, a
-// collection, a scene and a preset, and a data layer names an uploaded file and how to draw its features.
-// Neither ever holds an address: tiles and features are asked for only at SimpleChat's own two routes, with
-// the token SimpleChat made for this reader. A layer that breaks the contract isn't drawn.
+// collection, a scene and a preset, or an uploaded GeoTIFF and how to draw it. A data layer names an uploaded
+// file and how to draw its features. Neither ever holds an address: tiles and features are asked for only at
+// SimpleChat's own two routes, with the token SimpleChat made for this reader. A layer that breaks the
+// contract isn't drawn.
 //
 // Nothing here touches the DOM, so it can be tested directly.
 
@@ -34,6 +35,8 @@ const SOURCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const RENDER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/;
 const LAYER_KEY_PATTERN = /^l[0-9]{1,6}$/;
 const COLOR_CATEGORIES = [1, 12] as const;
+const RASTER_RENDERS = ['natural', 'grey', 'viridis', 'magma', 'terrain'];
+const MAX_RASTER_BAND = 1024;
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const TOKEN_PATTERN = /^[A-Za-z0-9_=-]{20,4096}$/;
 const MOMENT_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -48,7 +51,7 @@ const VECTOR_FIELDS = [
     'opacity', 'visible', 'order',
 ];
 
-export interface LayerSource {
+export interface CatalogSource {
     type: 'planetary_computer' | 'geocatalog';
     actionId: string;
     actionScope: 'global' | 'group' | 'personal';
@@ -58,6 +61,17 @@ export interface LayerSource {
     items: string[];
     render: string;
 }
+
+/** An uploaded GeoTIFF: one band drawn with a ramp or its own class colors, or three as red, green and blue. */
+export interface UploadedRasterSource {
+    type: 'uploaded_raster';
+    documentId: string;
+    documentScope: 'personal' | 'group' | 'public';
+    render: string;
+    bands: number[];
+}
+
+export type LayerSource = CatalogSource | UploadedRasterSource;
 
 export interface RampLegend {
     type: 'ramp';
@@ -219,7 +233,24 @@ function moment(value: unknown): string {
     return `${new Date(at).toISOString().slice(0, 19)}Z`;
 }
 
+function readUploadedRaster(raw: UnknownRecord): UploadedRasterSource {
+    const source = object(raw, ['type', 'document_id', 'document_scope', 'render', 'bands']);
+    const render = choice(source.render, RASTER_RENDERS);
+    const { bands } = source;
+    if (!Array.isArray(bands) || !(bands.length === 1 || (bands.length === 3 && render === 'natural'))) refuse();
+    return {
+        type: 'uploaded_raster',
+        documentId: matching(source.document_id, SOURCE_ID_PATTERN),
+        documentScope: choice(source.document_scope, ['personal', 'group', 'public']),
+        render,
+        bands: bands.map((band) => integer(band, 1, MAX_RASTER_BAND)),
+    };
+}
+
 function readSource(raw: unknown): LayerSource {
+    if (isRecord(raw) && raw.type === 'uploaded_raster') {
+        return readUploadedRaster(raw);
+    }
     const source = object(
         raw, ['type', 'action_id', 'action_scope', 'collection', 'render'], ['action_owner_id', 'item', 'items'],
     );
@@ -242,6 +273,11 @@ function readSource(raw: unknown): LayerSource {
         items,
         render: matching(source.render, RENDER_PATTERN),
     };
+}
+
+/** How many catalog scenes make up a layer. An uploaded raster is one picture. */
+function sceneCount(source: LayerSource): number {
+    return source.type === 'uploaded_raster' ? 1 : source.items.length;
 }
 
 function readBounds(raw: unknown): LayerBasics['bounds'] {
@@ -352,7 +388,7 @@ function readRaster(raw: unknown): RasterLayer {
     const source = readSource(layer.source);
     const [acquiredAt, acquiredFrom, acquiredTo] = DATE_FIELDS
         .map((name) => ((layer[name] ?? null) === null ? '' : moment(layer[name])));
-    const mosaic = source.items.length > 1;
+    const mosaic = sceneCount(source) > 1;
     if ((acquiredAt && (mosaic || acquiredFrom || acquiredTo)) || Boolean(acquiredFrom) !== Boolean(acquiredTo)
         || acquiredFrom > acquiredTo) {
         refuse();
@@ -458,7 +494,8 @@ export function layerFacts(layer: RasterLayer | VectorLayer): string {
     if (layer.kind === 'vector') {
         return `${layer.featureCount.toLocaleString()} ${layer.featureCount === 1 ? 'feature' : 'features'}`;
     }
-    const scenes = layer.source.items.length > 1 ? ` · ${layer.source.items.length} scenes` : '';
+    const count = sceneCount(layer.source);
+    const scenes = count > 1 ? ` · ${count} scenes` : '';
     return `${layerDate(layer)?.label ?? 'No date'}${scenes}`;
 }
 

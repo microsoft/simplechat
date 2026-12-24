@@ -56,6 +56,8 @@ Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 | `summarize_features` | How many features an uploaded map file has and their total area and length, for the whole file or a part of it, and by the values of a property. It also lists the file's layers and properties. |
 | `find_features` | The features of a file inside an area, crossing a shape or within a distance of one, and with given property values. |
 | `nearest_features` | The features of a file closest to a point, with the distance to each. |
+| `raster_values` | From 1.0.468. Each band's value in an uploaded GeoTIFF at up to 50 places, such as the elevation at a point. |
+| `raster_statistics` | From 1.0.468. The lowest, highest, mean and median value of one band of a GeoTIFF over an area, or the share of each class. A large area is sampled, and the answer says so. |
 
 Shapes are GeoJSON geometries in WGS 84, with longitude before latitude. Coordinate systems are named by code, such as
 `EPSG:32610`.

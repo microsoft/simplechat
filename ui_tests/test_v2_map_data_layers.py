@@ -1,7 +1,7 @@
 # test_v2_map_data_layers.py
 """
 Production-SPA coverage for uploaded map files drawn as data layers on a shared map.
-Version: 1.0.465
+Version: 1.0.468
 Implemented in: 1.0.465
 
 The real SPA runs against closed synthetic APIs, with no live data. This test ensures that the Layers tab lists a map's
@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "ui_tests"))
 sys.path.insert(0, str(ROOT / "ui_tests" / "fixtures"))
 
-from ui_tests.fixtures.map_layers import FeatureRoute, data_layer, layer, tile_token  # noqa: E402
+from ui_tests.fixtures.map_layers import FeatureRoute, data_layer, layer, tile_token, uploaded_raster  # noqa: E402
 from ui_tests.fixtures.workspace_authoring import connect_options  # noqa: E402,F401
 from ui_tests.test_v2_shared_map_layers import LayersFixture, layers_panel, open_map, until  # noqa: E402
 
@@ -162,6 +162,31 @@ def test_a_layer_whose_file_is_gone_says_so_and_the_rest_stays(ui):
     ui.features.gone = set()
     parcels.get_by_role("button", name="Try loading Survey parcels again").click()
     expect(parcels).not_to_contain_text("Try again")
+
+
+def test_an_uploaded_geotiff_is_listed_with_the_imagery_beside_data_layers(ui):
+    catalog_and_files = ui.layers
+    ui.layers = lambda token: [*catalog_and_files(token), uploaded_raster(5, "Elevation.tif", token=token)]
+    dialog, panel = open_layers(ui)
+    imagery = panel.get_by_role("region", name="Imagery")
+    expect(imagery.get_by_role("listitem")).to_have_count(2)
+    expect(row(imagery, "Elevation.tif")).to_contain_text("No date")
+    expect(panel.get_by_role("region", name="Data layers").get_by_role("listitem")).to_have_count(3)
+    expect(panel.get_by_role("region", name="Legend").get_by_role("img", name="Colors from 12.5 to 4392")).to_be_visible()
+    until(ui, lambda: tile_token(5, "first") in ui.tiles.tokens(), "the raster's tiles load")
+    if SCREENSHOTS:
+        ui.page.wait_for_timeout(900)
+        dialog.screenshot(path=str(Path(SCREENSHOTS) / "geotiff-layer.png"))
+
+
+def test_a_reader_who_cannot_open_the_geotiff_sees_the_rest_of_the_map(ui):
+    catalog_and_files = ui.layers
+    ui.layers = lambda token: [*catalog_and_files(token), uploaded_raster(5, "Elevation.tif", token=token)]
+    ui.tiles.closed = {5}
+    _, panel = open_layers(ui)
+    expect(row(panel, "Elevation.tif")).to_contain_text("This file isn't available to you.")
+    expect(row(panel, "Natural color")).not_to_contain_text("Try again")
+    expect(row(panel, "Survey parcels")).not_to_contain_text("Try again")
 
 
 def test_layers_with_no_token_are_listed_and_not_drawn(ui):

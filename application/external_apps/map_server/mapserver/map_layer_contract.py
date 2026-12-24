@@ -6,12 +6,13 @@ This file exists twice with the same bytes, in SimpleChat (``application/single_
 ``functional_tests/test_map_layer_contract.py`` fails when they differ. The readers in the browser are checked
 against the same case file as this one.
 
-There are two kinds. A ``raster`` layer is imagery from a catalog. A ``vector`` layer, called a data layer, is the
-features of an uploaded map file: it holds which file and how to draw it, and never the features themselves.
+There are two kinds. A ``raster`` layer is imagery from a catalog, or an uploaded GeoTIFF. A ``vector`` layer, called
+a data layer, is the features of an uploaded map file: it holds which file and how to draw it, and never the features
+themselves.
 
-A layer never holds an address. A raster ``source`` names an action, a collection, a scene and a render preset, and
-a vector one a document and a layer in it, each as an id that cannot hold ``:`` or ``/``. Whoever draws the layer
-builds the address in code from those ids.
+A layer never holds an address. A raster ``source`` names an action, a collection, a scene and a render preset, or a
+document and how to draw it. A vector one names a document and a layer in it. Each is an id that cannot hold ``:`` or
+``/``. Whoever draws the layer builds the address in code from those ids.
 Keys are closed: a layer with a key this contract does not know is refused, not trimmed.
 """
 
@@ -27,11 +28,13 @@ LAYER_KINDS = (RASTER_KIND, VECTOR_KIND)
 LAYER_KIND_NAMES = {RASTER_KIND: "imagery layer", VECTOR_KIND: "data layer"}
 SOURCE_PLANETARY_COMPUTER = "planetary_computer"
 SOURCE_GEOCATALOG = "geocatalog"
-# ``uploaded_raster`` is reserved for uploaded GeoTIFFs. It is refused until something can draw it.
+SOURCE_UPLOADED_RASTER = "uploaded_raster"
 CATALOG_SOURCE_TYPES = (SOURCE_PLANETARY_COMPUTER, SOURCE_GEOCATALOG)
 ACTION_SCOPES = ("global", "group", "personal")
 SOURCE_UPLOADED_VECTOR = "uploaded_vector"
 DOCUMENT_SCOPES = ("personal", "group", "public")
+RASTER_RENDERS = ("natural", "grey", "viridis", "magma", "terrain")
+MAX_RASTER_BAND = 1024
 
 LAYER_TITLE_MAX = 160
 ATTRIBUTION_MAX = 200
@@ -153,6 +156,23 @@ def _choice(value: Any, where: str, choices: Sequence[str]) -> str:
     return value
 
 
+def _uploaded_raster_source(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """An uploaded GeoTIFF: the document, which kind of workspace holds it, and the bands and colors to draw."""
+    source = _object(raw, "source", ("type", "document_id", "document_scope", "render", "bands"))
+    scope = _choice(source["document_scope"], "source.document_scope", DOCUMENT_SCOPES)
+    render, bands = _choice(source["render"], "source.render", RASTER_RENDERS), source["bands"]
+    # Three bands are red, green and blue. One is drawn with a ramp, or with the colors the file gives its classes.
+    if not isinstance(bands, list) or len(bands) not in ((1, 3) if render == "natural" else (1,)):
+        raise LayerContractError("source.bands must list one band, or three for natural.")
+    return {
+        "type": SOURCE_UPLOADED_RASTER,
+        "document_id": _source_id(source["document_id"], "source.document_id"),
+        "document_scope": scope,
+        "render": render,
+        "bands": [_integer(band, "source.bands", 1, MAX_RASTER_BAND) for band in bands],
+    }
+
+
 def is_vector_source(source: Any) -> bool:
     return isinstance(source, dict) and source.get("type") == SOURCE_UPLOADED_VECTOR
 
@@ -171,10 +191,15 @@ def normalize_vector_source(raw: Any) -> Dict[str, Any]:
 
 
 def normalize_layer_source(raw: Any) -> Dict[str, Any]:
-    """Where a layer's pictures come from: an action, a collection, a scene or a set of scenes, and a preset."""
+    """Where a layer's pictures come from: an action, a collection, a scene or a set of scenes, and a preset.
+
+    Or an uploaded raster, which has fields of its own.
+    """
     source_type = raw.get("type") if isinstance(raw, dict) else None
+    if source_type == SOURCE_UPLOADED_RASTER:
+        return _uploaded_raster_source(raw)
     if source_type not in CATALOG_SOURCE_TYPES:
-        raise LayerContractError(f"source.type must be one of {', '.join(CATALOG_SOURCE_TYPES)}.")
+        raise LayerContractError(f"source.type must be one of {', '.join((*CATALOG_SOURCE_TYPES, SOURCE_UPLOADED_RASTER))}.")
     source = _object(
         raw, "source",
         ("type", "action_id", "action_scope", "collection", "render"),
