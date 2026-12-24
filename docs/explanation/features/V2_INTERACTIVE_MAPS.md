@@ -52,7 +52,7 @@ that received a workflow's reply.
 - `readInlineMap(citation)` reads one agent citation. The tool result may be an object or JSON
   text, or the payload itself when it was fetched from an artifact. A result is a map only when
   it succeeded, has `render_type: 'azure_maps_openlayers'`, a tile template that passes
-  `safeTileTemplate`, and at least one marker, path or area.
+  `safeTileTemplate`, and at least one marker, path, area or imagery layer.
 - `safeTileTemplate(value)` accepts only a root-relative template on `/api/azure-maps/tile?` that
   has `{z}`, `{x}` and `{y}` placeholders and no whitespace, quotes or angle brackets. Tiles are
   requested with the user's session, so a template naming another path or host is refused.
@@ -179,6 +179,12 @@ To give points photos and facts, have the agent pass them in `locations_json`, f
 From version **1.0.439**, a map in an answer has an **Edit** button when an admin allows Ask AI on maps. A change is described
 in words and kept as a new version of that map. See [Map Ask AI and history](MAP_ASK_AI_AND_HISTORY.md).
 
+## Imagery and background
+
+From version **1.0.464**, a map in an answer draws its imagery layers under its features, and a map can be imagery alone. The
+**Layers** button in its header opens the background, each layer's opacity and the legends under the map. See
+[Map raster layers](MAP_RASTER_LAYERS.md).
+
 ## Testing and Validation
 
 - `functional_tests/test_v2_inline_maps.py`: OpenLayers vendored byte-identical to the published
@@ -209,7 +215,7 @@ in words and kept as a new version of that map. See [Map Ask AI and history](MAP
 - A photo must be served over `https`. A host that refuses requests without a referrer, or that
   needs the user's own sign-in, will not show its photos.
 - A map is drawn only in the chat. Exported conversations do not include a map image. From 1.0.449, **Download GeoJSON** on
-  the card saves what the map shows.
+  the card saves the places, routes and areas it shows. A map that is only imagery has no download.
 - A tile token issued when the conversation was opened lasts 240 minutes; reopen the conversation
   to reissue it.
 - Maps stored before 0.261.224 have a redacted tile token that cannot be reissued, so they show

@@ -64,6 +64,8 @@ def panel(page):
 def open_panel(ui):
     open_map_details(ui).get_by_role("button", name="View", exact=True).click()
     dialog = ui.page.get_by_role("dialog", name=TITLE)
+    # Phases are shown and hidden in the Layers tab.
+    dialog.get_by_role("tab", name="Layers").click()
     expect(dialog.get_by_text("Follow-up")).to_be_visible()
     return dialog
 

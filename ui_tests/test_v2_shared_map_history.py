@@ -1,7 +1,7 @@
 # test_v2_shared_map_history.py
 """
 Production-SPA coverage for a shared map's History tab.
-Version: 1.0.434
+Version: 1.0.464
 Implemented in: 1.0.434
 
 The real SPA runs against closed synthetic APIs, with no live data. This test ensures that everyone who can open a map
@@ -93,8 +93,10 @@ def test_history_lists_every_change_and_shows_an_earlier_version(ui):
 
     # The tabs work from the keyboard.
     dialog.get_by_role("tab", name="History").press("ArrowLeft")
+    expect(dialog.get_by_role("tab", name="Layers")).to_be_focused()
+    dialog.get_by_role("tab", name="Layers").press("ArrowLeft")
     expect(dialog.get_by_role("tab", name="Map")).to_be_focused()
-    expect(dialog.get_by_role("region", name="Phases")).to_be_visible()
+    expect(dialog.get_by_role("region", name="Timeline")).to_be_visible()
 
 
 def test_undo_asks_first_and_becomes_a_new_entry(ui):

@@ -96,7 +96,7 @@ off by default, because what is on the map goes to a model. Finding places by na
 
 ## History
 
-A shared map's side panel has two tabs, **Map** and **History**. History lists every change, newest first: what it did in
+A shared map's side panel has a **History** tab. It lists every change, newest first: what it did in
 words, who made it, when, in which phase, and whether it came from an agent, a workflow or Ask AI. **Show** puts the map as
 it was after that change on screen. Everyone who can open the map sees this, in the chat's map panel, in the View dialog in
 Documents, and in the classic viewer.

@@ -147,6 +147,10 @@ export interface OlMapBrowserEvent {
 
 export interface OlMap {
     on(type: 'click' | 'pointermove', listener: (event: OlMapBrowserEvent) => void): unknown;
+    /** The reader stopped moving the map, or it finished moving by itself. */
+    on(type: 'moveend', listener: () => void): unknown;
+    addLayer(layer: unknown): void;
+    removeLayer(layer: unknown): void;
     forEachFeatureAtPixel<T>(pixel: number[], callback: (feature: OlFeature) => T): T | undefined;
     addInteraction(interaction: unknown): void;
     addControl(control: unknown): void;
@@ -157,7 +161,29 @@ export interface OlMap {
 }
 
 export interface OlView {
+    getZoom(): number | undefined;
     fit(extent: number[], options?: { padding?: number[]; maxZoom?: number; duration?: number }): void;
+}
+
+export interface OlTileLayer {
+    setSource(source: OlXyzSource | null): void;
+    setVisible(visible: boolean): void;
+    setOpacity(opacity: number): void;
+    setZIndex(zIndex: number): void;
+}
+
+export interface OlXyzSource {
+    /** Ask another address for the tiles, dropping the ones already loaded. */
+    setUrl(url: string): void;
+    /** Load every tile again, those that failed included. */
+    refresh(): void;
+}
+
+/** A tile handed to a source's `tileLoadFunction`, which has to fill its image or say it failed. */
+export interface OlImageTile {
+    /** Null once OpenLayers has dropped the tile. */
+    getImage(): HTMLImageElement | null;
+    setState(state: number): void;
 }
 
 export interface OlVectorSource {
@@ -182,8 +208,8 @@ export interface OpenLayersStatic {
     View: OlConstructor<OlView>;
     Feature: OlConstructor<OlFeature>;
     Overlay: OlConstructor<OlOverlay>;
-    layer: { Tile: OlConstructor; Vector: OlConstructor };
-    source: { XYZ: OlConstructor; Vector: new (options?: OlOptions) => OlVectorSource };
+    layer: { Tile: OlConstructor<OlTileLayer>; Vector: OlConstructor };
+    source: { XYZ: OlConstructor<OlXyzSource>; Vector: new (options?: OlOptions) => OlVectorSource };
     geom: {
         Point: new (coordinate: OlCoordinate) => unknown;
         LineString: new (coordinates: OlCoordinate[]) => unknown;

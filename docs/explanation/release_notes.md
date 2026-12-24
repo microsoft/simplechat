@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.464)**
+
+#### New Features
+
+*   **Imagery and a Layers Tab on Maps**
+    *   Maps in the V2 interface now draw the satellite imagery agents add to them, both shared maps and maps inside an answer. The classic interface isn't supported.
+    *   A shared map's side panel has a **Layers** tab, and a map in an answer has a **Layers** button that opens the same controls under it. Neither covers the map. Switch the background between road, satellite and none, show or hide each imagery layer, set its opacity, zoom to it, and read its date and legend.
+    *   What you change there is only how you see the map. On a shared map your browser remembers it, and **Reset to map defaults** clears it.
+    *   A shared map's phases and legend moved from the **Map** tab into the **Layers** tab.
+    *   If a layer can't be loaded, the list says why and offers **Try again**. The rest of the map stays.
+    *   An admin turns imagery on with **Imagery Layers on Maps** in **Admin Settings > Actions**. The background, phases and legend work without it.
+    *   (Ref: `MapLayersPanel.tsx`, `mapImagery.ts`, `useMapLayers.ts`, `mapLayers.ts`, `mapLayerPreferences.ts`, `SharedMapPanel.tsx`, `InlineMapCard.tsx`, `test_v2_shared_map_layers.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
 ### **(v1.0.460)**
 
 #### New Features

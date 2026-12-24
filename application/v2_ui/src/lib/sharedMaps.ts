@@ -23,6 +23,7 @@ import {
     type MapPath,
     type MapView,
 } from './inlineMaps';
+import { basemapName, basemapOptions, NO_BASEMAP, readMapLayers, type MapLayer } from './mapLayers';
 
 export const SHARED_MAP_CHANGE_RENDER_TYPE = 'shared_map_change';
 
@@ -89,10 +90,15 @@ export type SharedMapChangeAction =
     | 'add_features'
     | 'update_feature'
     | 'retract_feature'
+    | 'add_layer'
+    | 'update_layer'
+    | 'remove_layer'
+    | 'update_map'
     | 'show';
 
 const CHANGE_ACTIONS = new Set<SharedMapChangeAction>([
-    'create_map', 'start_phase', 'add_features', 'update_feature', 'retract_feature', 'show',
+    'create_map', 'start_phase', 'add_features', 'update_feature', 'retract_feature',
+    'add_layer', 'update_layer', 'remove_layer', 'update_map', 'show',
 ]);
 
 /** What one call of the action did to a shared map, as the change card under a reply shows it. */
@@ -107,6 +113,10 @@ export interface SharedMapChange {
     updated: number;
     retracted: number;
     skipped: number;
+    /** How many imagery layers the change added, changed and removed. */
+    layers: { added: number; updated: number; removed: number };
+    /** The background the change set, or empty. */
+    basemap: string;
     labels: string[];
     summary: string;
     conversationId: string;
@@ -128,6 +138,7 @@ export function readSharedMapChange(citation: unknown): SharedMapChange | null {
     if (!CHANGE_ACTIONS.has(action) || version < 1) {
         return null;
     }
+    const layers = isRecord(result.layer_changes) ? result.layer_changes : {};
     const labels = Array.isArray(change.labels)
         ? change.labels.map((label) => text(label)).filter(Boolean).slice(0, LABEL_LIMIT)
         : [];
@@ -141,6 +152,8 @@ export function readSharedMapChange(citation: unknown): SharedMapChange | null {
         updated: count(change.updated),
         retracted: count(change.retracted),
         skipped: count(change.skipped),
+        layers: { added: count(layers.added), updated: count(layers.updated), removed: count(layers.removed) },
+        basemap: text(result.basemap),
         labels,
         summary: text(result.summary),
         conversationId: text(change.conversation_id),
@@ -180,6 +193,14 @@ export function describeSharedMapChange(change: SharedMapChange): string {
             return 'Updated a feature';
         case 'retract_feature':
             return 'Retracted a feature';
+        case 'add_layer':
+            return change.layers.added ? 'Added an imagery layer' : 'That imagery was already on the map';
+        case 'update_layer':
+            return change.layers.updated ? 'Changed an imagery layer' : 'No change to the imagery';
+        case 'remove_layer':
+            return change.layers.removed ? 'Removed an imagery layer' : 'No change to the imagery';
+        case 'update_map':
+            return change.basemap ? `Set the background to ${basemapName(change.basemap)}` : 'No change to the background';
         case 'show':
             return 'Showed the shared map';
         default: {
@@ -313,7 +334,14 @@ export interface SharedMapSnapshot {
     mapId: string;
     title: string;
     summary: string;
+    /** The map's own background, or `none`. */
+    basemap: string;
+    /** The backgrounds a reader can choose. */
+    basemaps: Array<{ id: string; label: string }>;
+    /** Where the map's own background comes from, or empty when it has none. */
     tileUrlTemplate: string;
+    /** Imagery, from the bottom one up. */
+    layers: MapLayer[];
     attribution: string;
     backgroundColor: string;
     /** The map's latest version. */
@@ -343,10 +371,10 @@ function featureMeta(raw: UnknownRecord): FeatureMeta | null {
     };
 }
 
-/** The tile template for a tileset, or null when the tileset name is not a plain identifier. */
+/** The tile template for a tileset, or null when it is no background or not a plain identifier. */
 export function sharedMapTileTemplate(tileset: unknown): string | null {
     const name = text(tileset, DEFAULT_TILESET);
-    return TILESET_PATTERN.test(name) ? `${SHARED_MAP_TILE_PATH}/${name}/{z}/{x}/{y}` : null;
+    return name !== NO_BASEMAP && TILESET_PATTERN.test(name) ? `${SHARED_MAP_TILE_PATH}/${name}/{z}/{x}/{y}` : null;
 }
 
 /** A snapshot from the map server, or null when it is not a usable map. */
@@ -354,9 +382,10 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
     if (!isRecord(raw) || !isSharedMapId(raw.map_id)) {
         return null;
     }
-    const tileUrlTemplate = sharedMapTileTemplate(raw.tileset_id);
+    const basemap = text(raw.tileset_id, DEFAULT_TILESET);
+    const tileUrlTemplate = basemap === NO_BASEMAP ? '' : sharedMapTileTemplate(basemap);
     const version = count(raw.version);
-    if (!tileUrlTemplate || version < 1) {
+    if (tileUrlTemplate === null || version < 1) {
         return null;
     }
     const features: SharedMapFeature[] = [];
@@ -397,7 +426,10 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
         mapId: raw.map_id,
         title: text(raw.title, 'Shared map'),
         summary: text(raw.summary),
+        basemap,
+        basemaps: basemapOptions(raw.basemaps, basemap),
         tileUrlTemplate,
+        layers: readMapLayers(raw.layers),
         attribution: text(raw.tile_attribution),
         backgroundColor: COLOR_PATTERN.test(text(raw.background_color)) ? text(raw.background_color) : '#000000',
         version,

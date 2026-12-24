@@ -104,7 +104,7 @@ With the shared map server source, the agent has these functions instead of `cre
 | `get_map_summary` | Phases, counts and recent changes, so the agent can see what's already there. |
 | `show_map` | Points the conversation at the map, optionally as it stood at an earlier version. |
 | `set_basemap` | From 1.0.460. Sets the map's background: streets, satellite or none. Needs map server 0.4.0 or later. |
-| `add_map_layer`, `update_map_layer`, `remove_map_layer` | From 1.0.460. Add imagery that a [Planetary Computer action](planetary-computer.md) prepared, change its title, opacity, visibility or order, or take it off. Offered only while **Imagery Layers on Maps** is on in Admin Settings. Maps don't draw these layers yet. |
+| `add_map_layer`, `update_map_layer`, `remove_map_layer` | From 1.0.460. Add imagery that a [Planetary Computer action](planetary-computer.md) prepared, change its title, opacity, visibility or order, or take it off. Offered only while **Imagery Layers on Maps** is on in Admin Settings. Only the V2 interface draws them. |
 
 A map belongs to the conversation's scope: the person's own, or the group's in a group conversation, where Owners,
 Admins and Document Managers can change it and other members can view it.
@@ -134,7 +134,7 @@ From **1.0.449**, **Download** on the map saves its places, routes and areas as 
 Google Earth. The file holds the version and the phases on screen, so replay the timeline or hide a phase first to choose
 what goes in. It leaves out imagery, photos and the names of the people who added places, and it says what it left out.
 
-A map that belongs to one reply has **Download GeoJSON** below it.
+A map that belongs to one reply has **Download GeoJSON** below it, unless it shows only imagery.
 
 ## Location lookups
 
