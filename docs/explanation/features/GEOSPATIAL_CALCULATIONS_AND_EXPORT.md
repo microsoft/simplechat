@@ -152,7 +152,7 @@ flowchart LR
 | --- | --- |
 | Places, routes and areas, with label, category, description, time observed, phase, status, source and labelled fields | Yes |
 | Colours | KML only |
-| Imagery layers, basemap | No. The file names the layers it leaves out. |
+| Imagery layers, basemap | No. The file says how many layers it leaves out. |
 | Marker photos | No. The file says how many it leaves out. |
 | Retracted features | Only with `include_retracted=true` on the route. The menus do not offer it. |
 | Who added or changed a feature, and the change log | No |

@@ -22,6 +22,7 @@ APP_DIR = ROOT / "application" / "single_app"
 
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 IMPLEMENTED_IN = "0.261.050"
@@ -64,6 +65,7 @@ def _load_modules():
         APP_DIR / "functions_azure_maps.py",
         config=_stub("config", SECRET_KEY="functional-test-secret"),
         functions_appinsights=_stub("functions_appinsights", log_event=no_op),
+        functions_raster_layers=raster_layers_stub(),
     )
     logger = _load(
         "plugin_invocation_logger_under_test",

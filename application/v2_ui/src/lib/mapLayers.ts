@@ -452,6 +452,22 @@ export function readMapLayers(raw: unknown): MapLayer[] {
     return layers.sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
 }
 
+/** How many of a map's layers this reader may not see. The server left them out and says nothing else about them. */
+export function readHiddenLayerCount(raw: unknown): number {
+    return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : 0;
+}
+
+/** Tells a reader that the map has layers they don't see, or an empty string. `shown` is how many they do see. */
+export function hiddenLayersText(hidden: number, shown: number): string {
+    return hidden ? `${hidden} ${shown ? 'more ' : ''}${hidden === 1 ? 'layer' : 'layers'} you don't have permission to see` : '';
+}
+
+/** The accessible name of what opens a map's layers. */
+export function layersLabel(shown: number, hidden: number): string {
+    const parts = ['Layers', shown ? `${shown} on this map` : '', hiddenLayersText(hidden, shown)];
+    return parts.filter(Boolean).join(', ');
+}
+
 /** The tile address OpenLayers fills in. The token is the only thing in it that came from a map. */
 export function mapLayerTileTemplate(tileToken: string): string {
     return `${MAP_LAYER_TILE_PATH}?token=${encodeURIComponent(tileToken)}&z={z}&x={x}&y={y}`;

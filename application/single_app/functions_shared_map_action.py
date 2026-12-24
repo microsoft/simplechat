@@ -23,6 +23,7 @@ from functions_appinsights import log_event
 from functions_authentication import get_current_user_id, get_current_user_info
 from functions_document_usage import USE_KIND_SHOWN
 from functions_map_data_layers import build_document_layer, resolve_layer_changes
+from functions_map_layer_access import HIDDEN_COUNT, may_see_layer, split_layers, visible_changes
 from functions_map_layer_builder import LAYERS_OFF_MESSAGE, layer_from_reference
 from functions_map_artifacts import (
     MapAccess,
@@ -573,9 +574,11 @@ class SharedMapActionFunctions:
             layers = details.get("layers")
             if layers is None and client.supports_layers():
                 layers = (client.list_layers(access.actor, target) or {}).get("items")
+            layers, hidden = split_layers(layers, access.actor.user_id)
             changes = client.list_changes(
                 access.actor, target, since_version=max(0, version - SUMMARY_RECENT_CHANGES), limit=SUMMARY_RECENT_CHANGES,
             )
+            recent = visible_changes(client, access.actor, target, (changes or {}).get("items") or [])
             return {
                 "map_id": target,
                 "title": details.get("title"),
@@ -584,11 +587,12 @@ class SharedMapActionFunctions:
                 "phases": details.get("phases") or [],
                 "counts": details.get("counts") or {},
                 "layers": [
-                    _layer_summary(layer) for layer in layers or []
+                    _layer_summary(layer) for layer in layers
                 ],
+                **({HIDDEN_COUNT: hidden} if hidden else {}),
                 "recent_changes": [
                     {key: change.get(key) for key in ("version", "action", "phase_id", "added", "updated", "retracted", "labels", "at")}
-                    for change in (changes or {}).get("items") or []
+                    for change in recent
                     if int(change.get("version") or 0) <= version
                 ],
                 "read_only": not access.can_write or access.owner_scope != actor.scope,
@@ -655,7 +659,8 @@ class SharedMapActionFunctions:
             layers = details.get("layers")
             if layers is None:
                 layers = (client.list_layers(access.actor, target) or {}).get("items")
-            titles = {layer.get("id"): str(layer.get("title") or "") for layer in layers or [] if layer.get("kind") == RASTER_KIND}
+            shown, _hidden = split_layers(layers, access.actor.user_id)
+            titles = {layer.get("id"): str(layer.get("title") or "") for layer in shown if layer.get("kind") == RASTER_KIND}
             missing = [layer_id or "(empty)" for layer_id in (left, right) if layer_id not in titles]
             if missing:
                 raise SharedMapError(
@@ -675,6 +680,15 @@ class SharedMapActionFunctions:
             return result
 
         return self._run("compare_map_layers", run)
+
+    @staticmethod
+    def _layer_to_change(client: MapServerClient, actor: MapActor, map_id: str, layer_id: str) -> Optional[Dict[str, Any]]:
+        """The layer with this ID, refused when this person may not see it. None when the map has no such layer now."""
+        held = (client.list_layers(actor, map_id) or {}).get("items") or []
+        layer = next((item for item in held if item.get("id") == str(layer_id or "").strip()), None)
+        if layer is not None and not may_see_layer(layer, actor.user_id):
+            raise SharedMapError(403, "layer_not_visible", "This person can't open the file behind that layer, so they can't change it.")
+        return layer
 
     def _change_layer(
         self, operation: str, map_id: str, change: Callable[..., Tuple[Dict[str, Any], str, str]], *, kinds: Sequence[str] = LAYER_KINDS,
@@ -776,9 +790,8 @@ class SharedMapActionFunctions:
     def update_map_layer(self, layer_id: str, changes_json: str, map_id: str = "") -> dict:
         def change(client: MapServerClient, actor: MapActor, target: str, _settings: Dict[str, Any]):
             changes = _parse_json(changes_json, "changes_json", dict, {})
+            layer = self._layer_to_change(client, actor, target, layer_id)
             if {"style", "label_property"} & set(changes):
-                held = (client.list_layers(actor, target) or {}).get("items") or []
-                layer = next((item for item in held if item.get("id") == str(layer_id or "").strip()), None)
                 if layer and layer.get("kind") == VECTOR_KIND:
                     try:
                         changes = resolve_layer_changes(layer, changes, actor.user_id, conversation_id=actor.conversation_id)
@@ -796,6 +809,7 @@ class SharedMapActionFunctions:
     )
     def remove_map_layer(self, layer_id: str, reason: str, map_id: str = "") -> dict:
         def change(client: MapServerClient, actor: MapActor, target: str, _settings: Dict[str, Any]):
+            self._layer_to_change(client, actor, target, layer_id)
             result = client.remove_layer(actor, target, str(layer_id or "").strip(), str(reason or "").strip())
             return result, "removed", "Removed"
 

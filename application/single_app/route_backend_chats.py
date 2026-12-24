@@ -589,6 +589,7 @@ from flask import current_app
 from swagger_wrapper import swagger_route, get_auth_security
 from azure.identity import ClientSecretCredential, DefaultAzureCredential, get_bearer_token_provider
 from functions_keyvault import SecretReturnType, keyvault_model_endpoint_get_helper
+from functions_map_layer_access import hide_layers_in_messages
 from functions_message_artifacts import (
     build_agent_citation_tool_label,
     build_agent_citation_artifact_documents,
@@ -21773,6 +21774,8 @@ def build_conversation_history_segments(
     artifact_payload_map = build_message_artifact_payload_map(all_messages or [])
     filtered_messages = filter_assistant_artifact_items(all_messages or [])
     filtered_messages = hydrate_agent_citations_from_artifacts(filtered_messages, artifact_payload_map)
+    # The person asking may not see every layer of a map someone else in the conversation made.
+    filtered_messages = hide_layers_in_messages(filtered_messages, get_current_user_id() if has_request_context() else "")
     ordered_messages = order_retry_messages(filtered_messages) if retry_history else sort_messages_by_thread(filtered_messages)
     # Dropped after ordering, so the surviving messages keep the order the thread chain gives
     # them. A deleted message must not reach the summary or the recent window, nor take a slot

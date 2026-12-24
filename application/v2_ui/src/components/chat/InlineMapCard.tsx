@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Download, Layers, MapPin, Pencil, Route, Square } from 'lucide-react';
+import { Download, Layers, Lock, MapPin, Pencil, Route, Square } from 'lucide-react';
 import { apiUrl, CREDENTIALS_MODE } from '../../lib/apiClient';
 import { fetchAgentCitation } from '../../lib/endpoints';
 import { resolveImageSource } from '../../lib/images';
@@ -31,7 +31,7 @@ import {
 import { comparableLayers, type ComparePair } from '../../lib/mapCompare';
 import { inlineMapFileName, inlineMapGeoJson, saveMapFile } from '../../lib/mapDownload';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
-import { layerFacts, NO_BASEMAP } from '../../lib/mapLayers';
+import { hiddenLayersText, layerFacts, NO_BASEMAP } from '../../lib/mapLayers';
 import { createMapImagery, layerCredits, layerExtent } from './mapImagery';
 import { InlineMapLayers, MapLayersButton } from './MapLayersPanel';
 import { MapSwipe } from './MapSwipe';
@@ -251,6 +251,9 @@ function MapContentsList({ map, onOpenImage }: { map: InlineMap; onOpenImage: Op
         ...[...map.layers].reverse().map((layer) => ({
             icon: Layers, label: layer.title, description: layerFacts(layer), image: null, fields: [],
         })),
+        ...(map.hiddenLayers ? [{
+            icon: Lock, label: hiddenLayersText(map.hiddenLayers, map.layers.length), description: '', image: null, fields: [],
+        }] : []),
     ];
 
     return (
@@ -383,6 +386,7 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                     open={layersOpen}
                     controls={`${fieldId}-layers`}
                     count={map.layers.length}
+                    hidden={map.hiddenLayers}
                     onClick={() => setLayersOpen((open) => !open)}
                 />
                 {onEdit && (
@@ -434,6 +438,7 @@ export function InlineMapFigure({ map, onEdit, onReadAgain }: { map: InlineMap; 
                     basemap={imagery.basemap}
                     onBasemap={imagery.onBasemap}
                     layers={imagery.shown}
+                    hiddenLayers={map.hiddenLayers}
                     problems={imagery.problems}
                     zoom={zoom}
                     compare={imagery.canCompare ? { pair, onCompare: imagery.onCompare, onSide: imagery.onSide } : undefined}

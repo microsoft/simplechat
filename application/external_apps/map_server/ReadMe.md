@@ -10,6 +10,7 @@ actions that turn them on. From `0.4.0` a map can also hold imagery layers and a
 [MAP_RASTER_LAYERS.md](../../../docs/explanation/features/MAP_RASTER_LAYERS.md). From `0.11.0` it can also hold data layers, which
 draw uploaded map files; see [MAP_DATA_LAYERS.md](../../../docs/explanation/features/MAP_DATA_LAYERS.md). From `0.12.0`
 an imagery layer can be an uploaded GeoTIFF; see [GEOTIFF_SUPPORT.md](../../../docs/explanation/features/GEOTIFF_SUPPORT.md).
+From `0.13.0` live events and exported files name no layer, because not everyone who can open a map may see each one.
 SimpleChat is its only caller.
 
 The full design, API and configuration are in

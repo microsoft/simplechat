@@ -185,13 +185,13 @@ def test_text_from_an_agent_stays_text_and_a_file_opens_nothing(server):
     assert mark.findtext("k:Style/k:BalloonStyle/k:text", namespaces=KML) == "$[description]"
 
 
-def test_a_file_names_the_layers_it_leaves_out(server):
+def test_a_file_counts_the_layers_it_leaves_out(server):
     about = {
         "title": "T", "version": 3, "exported_at": "2026-12-22T00:00:00Z", "phases": [], "includes_retracted": True,
-        "left_out_layers": ["Sentinel-2, 24 Aug 2026"], "left_out_photos": 0,
+        "left_out_layers": 2, "left_out_photos": 0,
     }
     note = export.about_text(about)
-    assert "Layers left out: Sentinel-2, 24 Aug 2026." in note and "Retracted features are included" in note
+    assert "Layers left out: 2." in note and "Retracted features are included" in note
     assert note.replace(" ", "")[:10] in export.to_kml([], about).decode("utf-8").replace(" ", "")
 
 

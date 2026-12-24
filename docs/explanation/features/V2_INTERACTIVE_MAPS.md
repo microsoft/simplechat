@@ -189,6 +189,9 @@ From version **1.0.465** it can also draw uploaded map files: see [Map data laye
 From version **1.0.471**, a map with two layers of different dates opens comparing them, with a divider to drag. See
 [Comparing two layers](MAP_RASTER_LAYERS.md#comparing-two-layers).
 
+From version **1.0.477**, a map says how many of its layers the reader may not see, and is shown even when it holds nothing else.
+See [Layers a person may not see](MAP_RASTER_LAYERS.md#layers-a-person-may-not-see).
+
 ## Testing and Validation
 
 - `functional_tests/test_v2_inline_maps.py`: OpenLayers vendored byte-identical to the published

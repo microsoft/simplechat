@@ -24,7 +24,7 @@ import {
     type MapView,
 } from './inlineMaps';
 import { readComparePair, type ComparePair } from './mapCompare';
-import { basemapName, basemapOptions, NO_BASEMAP, readMapLayers, type MapLayer } from './mapLayers';
+import { basemapName, basemapOptions, NO_BASEMAP, readHiddenLayerCount, readMapLayers, type MapLayer } from './mapLayers';
 
 export const SHARED_MAP_CHANGE_RENDER_TYPE = 'shared_map_change';
 
@@ -350,6 +350,8 @@ export interface SharedMapSnapshot {
     tileUrlTemplate: string;
     /** Imagery, from the bottom one up. */
     layers: MapLayer[];
+    /** How many more layers the map has that this reader may not see. */
+    hiddenLayers: number;
     attribution: string;
     backgroundColor: string;
     /** The map's latest version. */
@@ -438,6 +440,7 @@ export function readSharedMapSnapshot(raw: unknown): SharedMapSnapshot | null {
         basemaps: basemapOptions(raw.basemaps, basemap),
         tileUrlTemplate,
         layers: readMapLayers(raw.layers),
+        hiddenLayers: readHiddenLayerCount(raw.hidden_layer_count),
         attribution: text(raw.tile_attribution),
         backgroundColor: COLOR_PATTERN.test(text(raw.background_color)) ? text(raw.background_color) : '#000000',
         version,

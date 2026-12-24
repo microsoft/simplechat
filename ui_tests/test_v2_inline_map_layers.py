@@ -130,6 +130,29 @@ def test_imagery_alone_is_a_map_with_its_layers(chat):
     expect(card.get_by_role("button", name="Layers, 1 on this map")).to_be_focused()
 
 
+def test_a_map_in_an_answer_says_how_many_layers_are_hidden(chat):
+    page, api = chat
+    citation = imagery_map("first")
+    citation["function_result"]["map_payload"]["hidden_layer_count"] = 1
+    mount_messages(page, api, [assistant("reply-1", [citation])])
+    card = map_card(page, "Harbor vegetation")
+    card.get_by_role("button", name="Layers, 1 on this map, 1 more layer you don't have permission to see").click()
+    section = card.get_by_role("region", name="Layers", exact=True)
+    expect(section.get_by_role("region", name="Hidden from you")).to_contain_text("1 more layer you don't have permission to see")
+
+
+def test_a_map_in_an_answer_with_only_hidden_layers_is_shown(chat):
+    page, api = chat
+    citation = imagery_map("first")
+    drawn = citation["function_result"]["map_payload"]
+    drawn.update(layers=[], hidden_layer_count=1)
+    drawn.pop("view")
+    mount_messages(page, api, [assistant("reply-1", [citation])])
+    card = map_card(page, "Harbor vegetation")
+    expect(card).to_contain_text("1 layer you don't have permission to see")
+    expect(card.get_by_role("button", name="Layers, 1 layer you don't have permission to see")).to_be_visible()
+
+
 def test_a_map_of_one_geotiff_draws_it_and_offers_no_feature_file(chat):
     page, api = chat
     citation = imagery_map("first")

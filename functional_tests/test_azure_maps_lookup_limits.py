@@ -18,6 +18,9 @@ import pytest
 
 APP_DIR = Path(__file__).resolve().parents[1] / "application" / "single_app"
 sys.path.insert(0, str(APP_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 
 
 @pytest.fixture()
@@ -30,9 +33,10 @@ def limits(monkeypatch):
         module = types.ModuleType(name)
         module.__dict__.update(attributes)
         monkeypatch.setitem(sys.modules, name, module)
+    monkeypatch.setitem(sys.modules, "functions_raster_layers", raster_layers_stub())
     for name in (
         "functions_azure_maps", "functions_azure_maps_services", "functions_workflow_assist_limits",
-        "functions_azure_maps_lookup_limits",
+        "functions_azure_maps_lookup_limits", "functions_map_layer_access",
     ):
         monkeypatch.delitem(sys.modules, name, raising=False)
     import functions_azure_maps_lookup_limits as module

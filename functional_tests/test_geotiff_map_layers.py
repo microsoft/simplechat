@@ -485,6 +485,9 @@ def test_a_person_without_the_file_gets_nothing_from_it(world):
     with pytest.raises(world.tokens.LayerTileError) as refused:
         world.layers.open_layer_raster(source_of(layer), OTHER)
     assert refused.value.status == 404
+    # The layer list asks the same question, so a layer that isn't served isn't listed either.
+    assert world.layers.may_read_layer_file(source_of(layer), OWNER) is True
+    assert world.layers.may_read_layer_file(source_of(layer), OTHER) is False
     for ask in (
         lambda: world.layers.raster_layer(OTHER, {"document_id": "doc-1"}, world.settings),
         lambda: world.layers.raster_values("doc-1", OTHER, [[-111.0, 40.7]]),
@@ -508,9 +511,18 @@ def test_access_is_asked_again_within_a_minute(world, monkeypatch):
         world.layers.open_layer_raster(source_of(layer), OWNER)
 
 
+def test_a_reader_still_sees_a_layer_that_cannot_be_drawn_just_now(world):
+    layer = world.layers.raster_layer(OWNER, {"document_id": "doc-1"}, world.settings)
+    world.document["raster_map_status"] = "failed"
+    assert world.layers.may_read_layer_file(source_of(layer), OWNER) is True
+    with pytest.raises(world.tokens.LayerTileError):
+        world.layers.open_layer_raster(source_of(layer), OWNER)
+
+
 def test_a_file_held_for_review_is_not_drawn_or_read(world):
     layer = world.layers.raster_layer(OWNER, {"document_id": "doc-1"}, world.settings)
     world.held = True
+    assert world.layers.may_read_layer_file(source_of(layer), OWNER) is False
     with pytest.raises(world.tokens.LayerTileError):
         world.layers.open_layer_raster(source_of(layer), OWNER)
     for ask in (

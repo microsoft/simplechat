@@ -41,6 +41,7 @@ from functions_block_revision_assist import (
     resolve_assist_model,
 )
 from functions_map_artifacts import MapAccess, note_map_changed
+from functions_map_layer_access import split_layers, visible_changes
 from functions_model_connection_requests import (
     bound_model_capabilities,
     describe_model_connection,
@@ -56,7 +57,7 @@ from map_assist_geometry import (
     geometry_points,
     points_bounds,
 )
-from map_operations import INVALID_VALUE, UNKNOWN_FIELD, finding, normalize_operations
+from map_operations import INVALID_VALUE, NOT_ON_MAP, UNKNOWN_FIELD, finding, normalize_operations
 
 MAX_MODEL_CALLS = 6
 MAX_CORRECTIONS = 2
@@ -226,9 +227,15 @@ class MapAssist:
         view = self._client.get_map(actor, self._map_id)
         page = self._client.list_features(actor, self._map_id, limit=MAX_LISTED_FEATURES)
         self._keep(page["items"])
-        self._map_layers = {layer["id"]: layer for layer in self._client.list_layers(actor, self._map_id)["items"]}
+        held = self._client.list_layers(actor, self._map_id)["items"]
+        shown, hidden = split_layers(held, actor.user_id)
+        self._map_layers = {layer["id"]: layer for layer in shown}
+        # Every layer from the bottom one up, so that one this person can't see keeps its place when they reorder the rest.
+        self._layer_order = [layer["id"] for layer in sorted(held, key=lambda layer: layer.get("order") or 0)]
+        self._hidden_layer_ids = set(self._layer_order) - set(self._map_layers)
         since = max(0, int(view["version"]) - RECENT_CHANGES)
-        self._recent = self._client.list_changes(actor, self._map_id, since_version=since, limit=RECENT_CHANGES)["items"]
+        recent = self._client.list_changes(actor, self._map_id, since_version=since, limit=RECENT_CHANGES)["items"]
+        self._recent = visible_changes(self._client, actor, self._map_id, recent)
         described: Dict[str, Any] = {
             "now": datetime.now(timezone.utc).isoformat(timespec="minutes"),
             "title": view["title"], "description": view["description"],
@@ -241,6 +248,7 @@ class MapAssist:
                 ) if name in layer}
                 for layer in self._map_layers.values()
             ],
+            **({"layers_this_person_cannot_see": hidden} if hidden else {}),
             "recent_changes": [
                 {
                     "at": change["at"], "action": change["action"], "note": change["note"],
@@ -351,6 +359,14 @@ class MapAssist:
             return raw, finding(index, kind, "position", exc.code, str(exc))
         return (placed if kind == "add_feature" else {**raw, "changes": placed}), None
 
+    def _whole_order(self, order: List[str]) -> List[str]:
+        """An order of the layers this person can see, with the others where they already are."""
+        whole = list(order)
+        for place, layer_id in enumerate(self._layer_order):
+            if layer_id in self._hidden_layer_ids:
+                whole.insert(place, layer_id)
+        return whole
+
     def _prepare(self, raw: Any) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         if not isinstance(raw, list):
             return [], [finding(None, "", "operations", INVALID_VALUE, "operations must be a list.")]
@@ -358,7 +374,15 @@ class MapAssist:
             return [], [finding(None, "", "operations", READ_ONLY, "This person can't change the map.")]
         filled = [self._fill(index, item) for index, item in enumerate(raw)]
         problems = [problem for _, problem in filled if problem]
+        problems.extend(
+            finding(index, item.get("type"), "layer_id", NOT_ON_MAP, "This person can't see that layer, so they can't change it.")
+            for index, item in enumerate(raw)
+            if isinstance(item, dict) and str(item.get("layer_id")) in self._hidden_layer_ids
+        )
         operations, refused = normalize_operations([item for item, _ in filled])
+        operations = [
+            {**item, "order": self._whole_order(item["order"])} if item["type"] == "reorder_layers" else item for item in operations
+        ]
         known = {problem["index"] for problem in problems}
         problems.extend(problem for problem in refused if problem["index"] not in known)
         return operations, sorted(problems, key=lambda problem: -1 if problem["index"] is None else problem["index"])

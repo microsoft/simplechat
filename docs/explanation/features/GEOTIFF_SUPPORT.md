@@ -2,7 +2,7 @@
 
 Implemented in version: **1.0.393**
 
-Previews and image analysis: version **1.0.453**. On maps, and reading values: version **1.0.468**
+Previews and image analysis: version **1.0.453**. On maps, and reading values: version **1.0.468**. Hidden layers counted: version **1.0.477**
 
 Tracking issues: [#2269](https://github.com/microsoft/simplechat/issues/2269), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264)
@@ -104,9 +104,11 @@ flowchart TB
 #### Who sees it
 
 A tile needs the person to be able to open the file itself, now. That is stricter than a catalog's scene, which anyone
-who can open the map sees, because an uploaded file is private to its workspace. Someone without access sees the map
-without that layer, and the **Layers** tab says the file isn't available to them. Access is checked again at most a
+who can open the map sees, because an uploaded file is private to its workspace. Access is checked again at most a
 minute after the last time. An agent can only add a file that the person it works for can open.
+
+Someone without access sees the map without that layer. From 1.0.477 the **Layers** tab tells them how many layers they
+don't see, and nothing else about them. See [Layers a person may not see](MAP_RASTER_LAYERS.md#layers-a-person-may-not-see).
 
 ### Reading values
 
@@ -200,6 +202,7 @@ map with the terrain colours." To read from it: "How high is this address in the
 - `functional_tests/test_geotiff_map_layers.py`: where tiles land, in five coordinate systems and at five zooms; missing
   data and class colours; how much of a file is read; the copy's states, failures and deletion; access for each person;
   the tile route; and values and statistics against the file.
+- `functional_tests/test_map_hidden_layers.py`: what someone who can't open the file is told about its layer.
 - `ui_tests/test_v2_map_document_details.py`: the document details.
 - Memory: reading the header of a 200,000 by 200,000 float raster (160 GB of values) grows the process by less
   than 40 MB. The test runs it in a process of its own.

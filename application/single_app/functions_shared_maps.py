@@ -584,8 +584,11 @@ class MapServerClient:
             )
         return self.request("POST", f"/v1/maps/{self._map(map_id)}/layers", actor, write=True, body=body)
 
-    def list_layers(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
-        return self.request("GET", f"/v1/maps/{self._map(map_id)}/layers", actor)
+    def list_layers(self, actor: MapActor, map_id: str, *, include_removed: bool = False) -> Dict[str, Any]:
+        """The map's layers. A map server before 0.13.0 leaves out removed ones even when they are asked for."""
+        return self.request(
+            "GET", f"/v1/maps/{self._map(map_id)}/layers", actor, params={"include_removed": "true"} if include_removed else None,
+        )
 
     def update_layer(self, actor: MapActor, map_id: str, layer_id: str, changes: Dict[str, Any]) -> Dict[str, Any]:
         try:

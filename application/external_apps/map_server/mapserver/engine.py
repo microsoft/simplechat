@@ -761,10 +761,11 @@ class MapEngine:
 
         return await self._write(actor, map_id, "remove_layer", build)
 
-    async def list_layers(self, actor: Actor, map_id: str) -> Dict[str, Any]:
-        """The layers on the map now, from the bottom one up."""
+    async def list_layers(self, actor: Actor, map_id: str, *, include_removed: bool = False) -> Dict[str, Any]:
+        """The layers on the map now, from the bottom one up, and on request the ones taken off it."""
         map_doc, _ = await self._load(actor, map_id)
-        layers = sorted(await self._active_layers(map_id), key=lambda layer: (layer["order"], layer["id"]))
+        held = await self._guard(self._store.query_layers(map_id)) if include_removed else await self._active_layers(map_id)
+        layers = sorted(held, key=lambda layer: (layer["order"], layer["id"]))
         return {"items": [self._public_layer(layer) for layer in layers], "version": map_doc["version"]}
 
     async def _features_at(self, map_id: str, version: int, features: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1315,7 +1316,8 @@ class MapEngine:
             "feature_count": len(rows),
             "phases": sorted(wanted),
             "includes_retracted": include_retracted,
-            "left_out_layers": [layer["title"] for layer in await self._layers_at(map_id, target)],
+            # A count: whoever opens the file may not be allowed to know of every layer.
+            "left_out_layers": len(await self._layers_at(map_id, target)),
             "left_out_photos": sum(1 for feature in features if (feature.get("media") or {}).get("image_url")),
         }
         content = await asyncio.to_thread(write_export, file_format, rows, about)

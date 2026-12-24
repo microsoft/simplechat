@@ -394,8 +394,9 @@ use. People's browsers never contact a catalog. Anyone who can open a map sees
 its layers while the action that added them is on.
 
 From **1.0.468**, an uploaded [GeoTIFF](../explanation/features/GEOTIFF_SUPPORT.md)
-can be a layer too. Each person sees it only if they can open that file. It needs
-Enhanced Citations, and for shared maps map server 0.12.0 or later: run its deploy
+can be a layer too. Each person sees it only if they can open that file. From
+**1.0.477**, everyone else is told how many layers they don't see. It needs
+Enhanced Citations, and for shared maps map server 0.13.0 or later: run its deploy
 script again first. A file that isn't cloud-optimized is copied once in the
 background, on the application's temporary disk.
 

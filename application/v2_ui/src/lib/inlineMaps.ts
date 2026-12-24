@@ -13,7 +13,7 @@
 // marker's photo must be an absolute https link.
 
 import { datedLayers, readComparePair, type ComparePair } from './mapCompare';
-import { basemapOptions, readMapLayers, type MapLayer } from './mapLayers';
+import { basemapOptions, hiddenLayersText, readHiddenLayerCount, readMapLayers, type MapLayer } from './mapLayers';
 
 export const AZURE_MAPS_RENDER_TYPE = 'azure_maps_openlayers';
 
@@ -95,6 +95,8 @@ export interface InlineMap {
     areas: MapArea[];
     /** Imagery under the features, from the bottom one up. */
     layers: MapLayer[];
+    /** How many more layers the map has that this reader may not see. */
+    hiddenLayers: number;
     /** The two layers the map opens comparing, or null. */
     compare: ComparePair | null;
     view: MapView;
@@ -347,12 +349,12 @@ export function readView(raw: unknown, markers: MapMarker[], paths: MapPath[], a
 }
 
 /** The layers a map in an answer opens comparing: the pair the action named, or its only two when they are of different dates. */
-function inlineComparePair(raw: unknown, layers: readonly MapLayer[]): ComparePair | null {
+function inlineComparePair(raw: unknown, layers: readonly MapLayer[], hiddenLayers: number): ComparePair | null {
     const named = readComparePair(raw);
     if (named) {
         return [named.left, named.right].every((id) => layers.some((layer) => layer.id === id)) ? named : null;
     }
-    const dated = layers.length === 2 ? datedLayers(layers) : [];
+    const dated = layers.length === 2 && !hiddenLayers ? datedLayers(layers) : [];
     return dated.length === 2 && dated[0].at !== dated[1].at ? { left: dated[0].layer.id, right: dated[1].layer.id } : null;
 }
 
@@ -360,7 +362,8 @@ function inlineComparePair(raw: unknown, layers: readonly MapLayer[]): ComparePa
  * The map in one agent citation, or null when the citation is not a usable map.
  *
  * A map needs a tile template that points at the tile proxy and at least one marker, path,
- * area or layer, matching the classic client, which draws nothing for an empty map.
+ * area or layer, matching the classic client, which draws nothing for an empty map. A map whose only
+ * layers are ones this reader may not see is still shown, to say so.
  */
 export function readInlineMap(citation: unknown): InlineMap | null {
     const result = citationResult(citation);
@@ -379,7 +382,8 @@ export function readInlineMap(citation: unknown): InlineMap | null {
     const paths = readPaths(payload.paths);
     const areas = readAreas(payload.areas);
     const layers = readMapLayers(payload.layers);
-    if (markers.length === 0 && paths.length === 0 && areas.length === 0 && layers.length === 0) {
+    const hiddenLayers = readHiddenLayerCount(payload.hidden_layer_count);
+    if (markers.length === 0 && paths.length === 0 && areas.length === 0 && layers.length === 0 && !hiddenLayers) {
         return null;
     }
     return {
@@ -393,7 +397,8 @@ export function readInlineMap(citation: unknown): InlineMap | null {
         paths,
         areas,
         layers,
-        compare: inlineComparePair(payload.compare, layers),
+        hiddenLayers,
+        compare: inlineComparePair(payload.compare, layers, hiddenLayers),
         view: readView(payload.view, markers, paths, areas),
     };
 }
@@ -488,9 +493,11 @@ export function describeMapContents(map: InlineMap): string[] {
         [map.layers.filter((layer) => layer.kind === 'vector').length, 'data layer', 'data layers'],
         [map.layers.filter((layer) => layer.kind === 'raster').length, 'imagery layer', 'imagery layers'],
     ];
-    return counts
+    const contents = counts
         .filter(([count]) => count > 0)
         .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`);
+    // With nothing else on it the map looks empty, so the caption says why without opening Layers.
+    return contents.length || !map.hiddenLayers ? contents : [hiddenLayersText(map.hiddenLayers, 0)];
 }
 
 /** The prefix of a legacy map block (`AZURE_MAPS_INLINE_BLOCK_PREFIX` in functions_azure_maps.py). */

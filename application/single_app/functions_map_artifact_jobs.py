@@ -48,6 +48,7 @@ from functions_map_artifacts import (
 )
 from functions_group import find_group_by_id
 from functions_notifications import create_notification
+from functions_map_layer_access import split_layers
 from functions_shared_maps import (
     ARTIFACT_SERVER_VERSION,
     VIA_DOCUMENT,
@@ -139,7 +140,9 @@ def build_map_summary(details: Mapping, features: List[Mapping], total: int) -> 
     bounds = _bounds_text(features)
     if bounds:
         lines.append(bounds)
-    layers = [text for text in (_layer_text(layer) for layer in details.get("layers") or [] if isinstance(layer, Mapping)) if text]
+    # Everyone who can find the map reads the same text, so it names only the layers that everyone may see.
+    shown, _hidden = split_layers(details.get("layers"), "")
+    layers = [text for text in (_layer_text(layer) for layer in shown if isinstance(layer, Mapping)) if text]
     if layers:
         lines.extend(["Imagery layers:", *layers])
 
