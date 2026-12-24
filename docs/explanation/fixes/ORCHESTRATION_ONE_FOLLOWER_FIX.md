@@ -410,6 +410,9 @@ The tests of the moved code read it where it is now. What they check is the same
 - A held answer is not given while storage stays unreadable or unwritable through every look. The
   last attempt that ran then has its retry again. If that attempt ran another plan and failed for a
   reason that its retry would repeat, its own reply says what the person can do instead.
+- A turn whose retry cannot be given back stays open, with no limit on the number of looks. They are at
+  most 16 minutes apart. They end when the write succeeds, or when the person can no longer open the
+  conversation or its runs.
 - A look whose worker is lost is not counted. The attempt is looked at again when that worker's claim
   ends, after ten minutes, and a new question waits until then. If every look is lost, there is no
   upper limit.
