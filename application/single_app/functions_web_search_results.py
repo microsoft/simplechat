@@ -15,6 +15,11 @@ import asyncio
 import json
 import re
 
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_NOT_ASKED, CALL_RETURNED, REQUEST_LABELS, as_of, coverage_note, request_record,
+    search_outcome,
+)
+
 
 # Foundry agent annotation placeholders, e.g. 【3:1†source】. Bounded so ordinary text using
 # the same brackets is not consumed.
@@ -133,8 +138,104 @@ def describe_web_search_exception(exc):
     }
 
 
-# What a web search run's status is when no search was asked of the provider at all.
-_NOT_SEARCHED_STATUSES = frozenset({'disabled', 'empty_query'})
+# Why no search was asked of the provider at all, by a run's status (functions_call_outcomes).
+_NOT_ASKED_CODES = {'disabled': 'search_disabled', 'empty_query': 'empty_query', 'cancelled': 'cancelled'}
+WEB_SEARCH_LABEL = REQUEST_LABELS['web_search']
+
+
+def search_request_record(run, query, *, count=None, result_type=None):
+    """What one web search covered, from its run record's typed facts (from 1.0.414).
+
+    ``query`` is the text as sent and ``count`` how many sources came back. A search answered with
+    text that named no source returned something, and says that no source was named. A failed run
+    states its typed cause. No date is stated: what a provider says of a source, such as when it last
+    saw the source change, is not the source's own date.
+    """
+    run = run if isinstance(run, dict) else {}
+    cause = run.get('cause') if isinstance(run.get('cause'), dict) else {}
+    not_asked = _NOT_ASKED_CODES.get(run.get('status'))
+    no_source = count == 0 and bool(run.get('result_message_length'))
+    outcome = (
+        CALL_NOT_ASKED if not_asked else CALL_FAILED if run.get('success') is False
+        else CALL_RETURNED if no_source else search_outcome(count)
+    )
+    return request_record(
+        outcome, label=WEB_SEARCH_LABEL, capability_id='web_search',
+        request={
+            'query': str(query or '').strip(), **({'result_type': result_type} if result_type else {}),
+        },
+        count=count, no_source=no_source, current=as_of(retrieved_at=run.get('completed_at')),
+        code=not_asked or run.get('failure_code'), message=cause.get('message'),
+        provider_signal=run.get('provider_signal'),
+    )
+
+
+PAGE_LABEL = REQUEST_LABELS['url_fetch']
+RESEARCH_PAGES_LABEL = 'Pages read in research'
+PAGE_NOT_READ = 'The page could not be read.'
+
+
+def page_request_records(review, *, capability_id):
+    """What reading each linked page came to, from a source review's typed facts (from 1.0.414).
+
+    A page's date is the one its own metadata states (``stated_date``), never one found in its text.
+    """
+    review = review if isinstance(review, dict) else {}
+    pages = [page for page in review.get('pages') or () if isinstance(page, dict) and page.get('url')]
+    skipped = [page for page in review.get('skipped') or () if isinstance(page, dict) and page.get('url')]
+    return [
+        *(request_record(
+            CALL_RETURNED, label=PAGE_LABEL, capability_id=capability_id, request={'url': page['url']},
+            current=as_of(stated=[page.get('stated_date')], retrieved_at=page.get('retrieved_at')),
+        ) for page in pages),
+        *(request_record(
+            CALL_FAILED, label=PAGE_LABEL, capability_id=capability_id, request={'url': page['url']},
+            code=page.get('skip_reason') or 'unreadable', message=PAGE_NOT_READ,
+        ) for page in skipped),
+    ]
+
+
+def review_request_records(review, *, research, links_given=False):
+    """The records of a turn's page reads: each page the person linked, or a research step's pages.
+
+    The one rule of a chat, an orchestrated step and a workflow's task. Links that were given and
+    none of which was opened or listed as skipped are unread, whatever kept them so.
+    ``links_given`` is the caller's knowledge of it; otherwise the review's own counts say it.
+    """
+    capability_id = 'deep_research' if research else 'url_fetch'
+    if not research:
+        records = page_request_records(review, capability_id=capability_id)
+        review = review if isinstance(review, dict) else {}
+        counts = review.get('coverage') if isinstance(review.get('coverage'), dict) else {}
+        given = links_given or counts.get('direct_user_url_count') or counts.get('assigned_seed_url_count')
+        return records or ([request_record(
+            CALL_FAILED, label=PAGE_LABEL, capability_id=capability_id, code='unreadable', message=PAGE_NOT_READ,
+        )] if given else [])
+    record = research_pages_record(review, capability_id=capability_id)
+    return [record] if record else []
+
+
+def research_pages_record(review, *, capability_id):
+    """One record for the pages a research step read; None when it opened none.
+
+    A research step chooses its own pages, so one it could not open is not something the person
+    asked for: only a step that read none of those it tried has a failed record.
+    """
+    records = page_request_records(review, capability_id=capability_id)
+    read = [record for record in records if record['outcome'] == CALL_RETURNED]
+    if not records:
+        return None
+    if not read:
+        return request_record(
+            CALL_FAILED, label=RESEARCH_PAGES_LABEL, capability_id=capability_id,
+            code='unreadable', message='None of the pages found could be read.',
+        )
+    return request_record(
+        CALL_RETURNED, label=RESEARCH_PAGES_LABEL, capability_id=capability_id, count=len(read),
+        current=as_of(stated=[
+            page.get('stated_date') for page in review.get('pages') or () if isinstance(page, dict)
+        ]),
+    )
 
 
 def web_search_unavailable_message(cause, *, attempts=1, waited_seconds=0):
@@ -155,41 +256,24 @@ def web_search_unavailable_message(cause, *, attempts=1, waited_seconds=0):
         'content': (
             '[WEB_SEARCH_UNAVAILABLE]\n'
             f'{json.dumps(fact)}\n'
-            f"This web search returned no results. {cause['message']} The reply already shows "
+            f"This web search was not completed. {cause['message']} The reply already shows "
             'the user that notice. Answer only from what you were given, and do not present '
             'current information as if it had been searched.'
         ),
     }
 
 
-def web_search_unavailable_note(runs):
-    """The note a reply carries when web searches of its turn gave up, or None.
+def note_web_searches(content, runs, call_records=()):
+    """``content`` with what the server records of the turn's searches and calls appended.
 
-    Written by the server from the runs' typed causes (``cause``, set when each search gave
-    up), so the person is told the cause whatever the reply model wrote: how many of the
-    turn's searches returned nothing, and the first such search's cause.
+    From 1.0.162 a search that gave up is stated by its typed cause. From 1.0.414 every search and
+    read is stated in the lines an orchestrated answer and a workflow's reply have
+    (``functions_call_outcomes.coverage_note``). ``call_records`` are the turn's other reads.
     """
-    searched = [
-        run for run in runs or ()
-        if isinstance(run, dict) and run.get('status') not in _NOT_SEARCHED_STATUSES
+    records = [
+        run['request_coverage'] for run in runs or ()
+        if isinstance(run, dict) and isinstance(run.get('request_coverage'), dict)
     ]
-    failed = [
-        run for run in searched
-        if run.get('success') is False and isinstance(run.get('cause'), dict)
-        and isinstance(run['cause'].get('message'), str)
-    ]
-    if not failed:
-        return None
-    message = failed[0]['cause']['message']
-    if len(failed) == len(searched):
-        return f'**Web search returned no results for this reply.** {message}'
-    return f'**{len(failed)} of {len(searched)} web searches returned no results.** {message}'
-
-
-def note_web_search_unavailable(content, runs):
-    """``content`` with the turn's web search note appended, when a search gave up."""
-    note = web_search_unavailable_note(runs)
     text = str(content or '').rstrip()
-    if not note or not text or note in text:
-        return content
-    return f'{text}\n\n{note}'
+    note = coverage_note([*records, *call_records])
+    return f'{text}\n\n{note}' if text and note and note not in text else content

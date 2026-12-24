@@ -378,8 +378,16 @@ class DataManagementSettingsValidationError(ValueError):
     """Raised when Data Management settings fail admin-safe validation."""
 
 
-class DataManagementGroupBeingArchivedError(DataManagementSettingsValidationError):
+class DataManagementArchivingGroupsError(DataManagementSettingsValidationError):
+    """Raised when a restore or migration has to stop because of the archiving of groups."""
+
+
+class DataManagementGroupBeingArchivedError(DataManagementArchivingGroupsError):
     """Raised when a restore or migration would write into a group that is being archived."""
+
+
+class DataManagementArchivingGroupsUnknownError(DataManagementArchivingGroupsError):
+    """Raised when it can't be read whether a group is being archived."""
 
 
 class DataManagementCosmosEditorError(ValueError):
@@ -1565,6 +1573,11 @@ def _groups_being_archived_guard(settings, group_ids=None):
             ))
         except (CosmosResourceNotFoundError, ResourceNotFoundError):
             archiving = []  # The destination has no groups yet.
+        except Exception as exc:
+            raise DataManagementArchivingGroupsUnknownError(
+                "Whether a group is being archived could not be checked. "
+                "Nothing can be written until the check works. Try again."
+            ) from exc
         blocked = [group for group in archiving if group_ids is None or group.get("id") in group_ids]
         if blocked:
             names = ", ".join(_safe_text(group.get("name")) or _safe_text(group.get("id")) for group in blocked[:3])
@@ -8732,6 +8745,11 @@ def _target_search_index_has_documents(search_client):
         return False
 
 
+def _restore_writes_anything(restore_plan):
+    """Whether a restore includes a part that is written to the destination."""
+    return any(restore_plan.get(part) for part in ("include_cosmos", "include_ai_search", "include_source_blobs"))
+
+
 def _run_data_management_restore_preflight(settings, restore_plan, backup_job, manifest):
     checks = []
     blockers = []
@@ -8740,27 +8758,24 @@ def _run_data_management_restore_preflight(settings, restore_plan, backup_job, m
     overwrite = policy == DATA_MANAGEMENT_RESTORE_POLICY_OVERWRITE
     failed_resources = list(manifest.get("failed_resource_names") or [])
 
-    try:
-        _groups_being_archived_guard(settings)()
-        checks.append(_build_restore_check(
-            "groups_being_archived",
-            "Groups being archived",
-            "pass",
-            "No group at the destination is being archived.",
-        ))
-    except Exception as exc:
-        message = (
-            str(exc) if isinstance(exc, DataManagementGroupBeingArchivedError)
-            else "Whether a group is being archived could not be checked."
-        )
-        blockers.append(message)
-        checks.append(_build_restore_check(
-            "groups_being_archived",
-            "Groups being archived",
-            "block",
-            message,
-            {"error_type": type(exc).__name__},
-        ))
+    if _restore_writes_anything(restore_plan):
+        try:
+            _groups_being_archived_guard(settings)()
+            checks.append(_build_restore_check(
+                "groups_being_archived",
+                "Groups being archived",
+                "pass",
+                "No group at the destination is being archived.",
+            ))
+        except DataManagementArchivingGroupsError as exc:
+            blockers.append(str(exc))
+            checks.append(_build_restore_check(
+                "groups_being_archived",
+                "Groups being archived",
+                "block",
+                str(exc),
+                {"error_type": type(exc.__cause__ or exc).__name__},
+            ))
 
     if failed_resources:
         blockers.append("Backup has failed resources that must be retried before restore.")
@@ -18116,7 +18131,7 @@ def _execute_restore_cosmos_resources(job, state, settings, restore_plan, contai
             )
         except (
             DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError,
-            DataManagementGroupBeingArchivedError,
+            DataManagementArchivingGroupsError,
         ):
             raise
         except Exception as exc:
@@ -18246,7 +18261,7 @@ def _execute_restore_search_resources(job, state, settings, restore_plan, contai
             )
         except (
             DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError,
-            DataManagementGroupBeingArchivedError,
+            DataManagementArchivingGroupsError,
         ):
             raise
         except Exception as exc:
@@ -18394,7 +18409,7 @@ def _execute_restore_source_blob_resources(job, state, settings, restore_plan, c
             )
         except (
             DataManagementRestoreCanceledError, DataManagementRestoreLeaseLostError,
-            DataManagementGroupBeingArchivedError,
+            DataManagementArchivingGroupsError,
         ):
             raise
         except Exception as exc:
@@ -18476,7 +18491,8 @@ def execute_restore_job(job, settings):
         "completed_at": _now_iso(),
     }
     if not preflight.get("ready"):
-        _groups_being_archived_guard(settings)()
+        if _restore_writes_anything(restore_plan):
+            _groups_being_archived_guard(settings)()
         raise DataManagementSettingsValidationError("Restore preflight has blockers.")
 
     total_steps = 5
