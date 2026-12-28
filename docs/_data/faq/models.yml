@@ -1,0 +1,13 @@
+# Questions about models and endpoints.
+- id: change-models
+  q: How do I change the chat, embeddings, or image models SimpleChat uses?
+  a: >-
+    In Admin Settings, not in code. Open the model settings, fetch the
+    deployments from the configured endpoint, choose the one you want, and
+    save. You don't need to redeploy the app when the endpoint stays the same.
+  links:
+    - { title: "AI models settings", url: /admin/ai-models/ }
+    - { title: "Configure AI connections", url: /guides/configure-ai-connections/ }
+  pages:
+    - /admin/ai-models/
+    - /guides/configure-ai-connections/

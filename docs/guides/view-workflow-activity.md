@@ -11,7 +11,7 @@ version: "0.261.448"
 
 The **Workflow activity** page shows one workflow run as a timeline of what it did, in order: the run itself, each tool it called, and any Microsoft 365 email or invitation it saved for you to review. While the run is going the page keeps itself current, and from it you can cancel the run or send or cancel a saved email.
 
-This guide describes the page in the V2 interface. The classic interface has the same page at `/workflow-activity`, and every link to it opens the V2 page when you use V2.
+This guide describes the page in the Modern interface. The classic interface has the same page at `/workflow-activity`, and every link to it opens the Modern interface page when you use the Modern interface.
 
 ## Why you would use this
 
@@ -40,7 +40,7 @@ A run's result tells you how it ended. The timeline tells you how it got there: 
 2. Read the header. It names the workflow, shows the run's status and says how it started and what ran it, for example "manual run completed using Weekly digest agent." The four figures give the run's short id, how many activities it recorded, how many were tool calls, and when it started.
    Below them, when the workflow has alerts, **Alerts** says what its alert rules decided for this run. A rule that could not be checked on the run's whole output is named there with the reason, for example when the output is longer than the alert model can read in one request.
 3. Choose **Show response preview** to see what the run answered, or **Show run error** when it failed. It starts closed so the timeline keeps the room. If a task saved an answer check, its result is in the same panel.
-4. Read the timeline. Each card is one activity, with its status, lane and duration. Each tool the run called sits in a lane of its own, further to the right on a wide screen, and the workflow itself stays in the main lane. A tool call marked **Nothing found** worked: the service answered that what was asked for was not found.
+4. Read the timeline. Each card is one activity, with its status, lane and duration. Each tool the run called sits in a lane of its own, further to the right on a wide screen, and the workflow itself stays in the main lane. A tool call marked **Searched: nothing returned** worked: the service answered that what was asked for was not found.
 5. Select a card to see its details: what it did, **Technical Detail**, and the **Event History** of everything it recorded.
 6. Use **Open workflow** to go to the workflow's conversation, **Open run** to see the run in the Workflows run history, and **Refresh** to read the run again.
 

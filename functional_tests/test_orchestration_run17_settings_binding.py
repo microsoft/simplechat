@@ -2,7 +2,7 @@
 # test_orchestration_run17_settings_binding.py
 """
 Functional test for the run 17 settings binding, next-attempt and SDK logging fixes.
-Version: 1.0.201
+Version: 1.0.413
 Implemented in: 1.0.61
 
 This test ensures that:
@@ -39,6 +39,7 @@ from test_orchestration_server_continuation_approval import (  # noqa: E402
     CONVERSATION, _attempts, _run, _wait_for,
 )
 from test_orchestration_server_continuation import _check_unavailable  # noqa: E402
+from test_support.orchestration_attempt_modules import attempt_source
 from test_support.app_stubs import import_app_module  # noqa: E402
 from test_support.orchestration_harness_execution import compose_step, input_binding  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
@@ -214,7 +215,7 @@ def test_a_refusal_that_can_pass_later_still_goes_back_to_the_person(real_http_h
 
 
 def test_the_admission_refusal_names_its_checkpoint_reason():
-    route = (APP / "route_backend_orchestration.py").read_text(encoding="utf-8")
+    route = attempt_source()
     assert "'reason_code': exc.code," in route
     assert "ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({('recovery_unavailable', 'recovery_changed')})" in route
     assert "An attempt the server could not start was ended." in route

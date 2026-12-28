@@ -451,7 +451,7 @@ def normalize_workflow_definition(payload, existing, tasks, *, user_id, group_id
             "model_binding_summary", "created_at", "created_by", "modified_at", "modified_by",
             "updated_at", "status", "last_run_started_at", "last_run_at", "last_run_status",
             "last_run_error", "last_run_response_preview", "last_run_trigger_source", "run_count",
-            "active_run_id", "active_runtime_version", "last_run_id", "next_run_at",
+            "active_run_id", "active_runtime_version", "runtime_not_before", "last_run_id", "next_run_at",
             "cancellation_requested_at", "cancellation_requested_by", "result_access", "origin",
             "one_time_status",
         }

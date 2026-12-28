@@ -180,6 +180,8 @@ export interface WorkflowProposal {
     kind: WorkflowProposalKind;
     state: WorkflowProposalState;
     reason: string | null;
+    /** The server's sentence for the reason, with its numbers, when it has one (from 1.0.377). */
+    reason_text: string | null;
     created_at: string | null;
     expires_at: string | null;
     actions: WorkflowProposalActions;
@@ -408,6 +410,7 @@ function proposalOf(value: unknown): WorkflowProposal {
         kind,
         state,
         reason: optionalText(value.reason),
+        reason_text: optionalText(value.reason_text),
         created_at: optionalText(value.created_at),
         expires_at: optionalText(value.expires_at),
         actions: actionsOf(value.actions),

@@ -372,7 +372,8 @@ def test_the_proposal_cap_does_not_make_starting_a_workflow_unavailable(registry
         )
     ]
     assert planning["quota_reached"] is True
-    assert ids == [WORKFLOW_RUN] and unavailable == {"workflow_propose": "workflow_quota_reached"}
+    # From 1.0.377 the cap refuses a new workflow in the plan check, not the capability.
+    assert sorted(ids) == sorted(["workflow_propose", WORKFLOW_RUN]) and unavailable == {}
 
 
 def test_the_workflow_user_role_and_an_allowlist_that_names_it_admit_the_capability(registry, planning):
@@ -679,7 +680,9 @@ def test_the_planner_is_offered_the_capability_and_only_the_workflows_catalog(mo
     payload = json.loads(user)
     assert planner.WORKFLOW_RUN_INSTRUCTIONS in system
     assert planner.WORKFLOW_PROPOSAL_INSTRUCTIONS not in system
-    assert payload["workflow_planning"] == {"catalog": {"workflows": planning["catalog"]["workflows"]}}
+    assert payload["workflow_planning"] == {
+        "catalog": {"workflows": planning["catalog"]["workflows"]}, "workflow_counts": planning["workflow_counts"],
+    }
     assert not UUID_PATTERN.search(system) and not UUID_PATTERN.search(user)
     assert "workflow_run starts one of the user's saved workflows" in user
     _assert_logs_carry_codes_only(record.logs, planning)

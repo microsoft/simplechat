@@ -30,10 +30,13 @@ from test_m365_lifecycle_and_approvals import (
     approval,
     initialize_chat,
     load_workflow_activity,
-    m365_browser,  # noqa: F401 - pytest fixture used by the tests below
+    m365_browser,
     start_chat_stream,
     ui,
 )
+
+# Tests take ui by name, and ui takes m365_browser by name.
+IMPORTED_FIXTURES = (m365_browser, ui)
 
 
 pytestmark = pytest.mark.ui

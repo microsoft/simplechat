@@ -1,11 +1,11 @@
 # test_v2_stream_citation_delivery.py
 """
 UI regressions for live tool/web evidence and recorded tool outcomes.
-Version: 0.261.472
+Version: 1.0.414
 Implemented in: 0.261.365
 Word comment inspection fixed in: 0.261.422
 Stream timing integration covered in: 0.261.472
-"Nothing found" tool outcome covered in: 1.0.330
+"Searched: nothing returned" tool outcome covered in: 1.0.330
 
 Drives the real send/SSE/store/message inspector locally with synthetic HTTP boundaries.
 The existing Azure Playwright-compatible fixture also supports local browsers. No live
@@ -428,7 +428,7 @@ def test_a_call_that_found_nothing_has_its_own_state_live_and_reopened(citation_
     for _ in range(2):
         outcome = details.get_by_test_id("v2-tool-call-outcome")
         expect(outcome).to_have_attribute("data-outcome", "not_found")
-        expect(outcome).to_contain_text("Nothing found")
+        expect(outcome).to_contain_text("Searched: nothing returned")
         expect(outcome).to_contain_text(NOTHING_FOUND_TEXT)
         expect(outcome.locator("svg")).to_have_attribute("aria-hidden", "true")
         expect(details).not_to_contain_text("Tool call succeeded")
@@ -443,7 +443,7 @@ def test_a_call_saved_before_the_outcome_field_is_shown_from_its_success(citatio
 
 
 @pytest.mark.parametrize("outcome, label, description", [
-    ("returned", "Tool call succeeded", ""), ("not_found", "Nothing found", NOTHING_FOUND_TEXT),
+    ("returned", "Tool call succeeded", ""), ("not_found", "Searched: nothing returned", NOTHING_FOUND_TEXT),
     ("failed", "Tool call failed", ""), (None, None, None),
 ])
 def test_the_classic_tool_window_shows_the_recorded_outcome(page, outcome, label, description):

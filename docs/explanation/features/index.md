@@ -48,6 +48,7 @@ category: Version History
 ## Collaborative Conversation Features
 
 - [Shared Conversation File Approvals](SHARED_CONVERSATION_FILE_APPROVALS.md)
+- [Suggested Follow-ups and Memory Suggestions](SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md)
 
 ## Workspace Branding Features
 

@@ -25,6 +25,10 @@ from datetime import datetime, timezone
 from itertools import islice
 from typing import TYPE_CHECKING
 
+from functions_orchestration_waits import (
+    HOLDS_NOTHING, HOLDS_WORKFLOW_PRINCIPAL, WAIT_END_CODES, can_continue, publication_pending,
+)
+
 if TYPE_CHECKING:
     from functions_orchestration_artifacts import OrchestrationOutputCleanupService
     from functions_orchestration_services import OrchestrationServices
@@ -35,6 +39,10 @@ SCHEDULER_DEFERRED_RECORD = "[ORCHESTRATION_RUNS] The scheduler selected a run i
 _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}\Z")
 _CODE = re.compile(r"[a-z][a-z0-9_]{0,79}\Z")
 _STATES = frozenset({"running", "waiting", "completed", "failed", "cancelled"})
+# The selected run is a next attempt this scheduler prepared and nothing has started yet.
+PREPARED_NEXT = "prepared_next"
+# What follows the selected failed run was asked and never decided (functions_orchestration_runs).
+FOLLOW_LEFT_OPEN = "follow_left_open"
 
 
 def _utc_now():
@@ -67,7 +75,11 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         f"SELECT TOP {limit} c.id, c.user_id, c.conversation_id FROM c WHERE "
         '(c.record_type = "run" OR c.record_type = "orchestration_run") '
         "AND c.planner_contract_version = 2 AND c.plan.planner_contract_version = 2 "
-        "AND IS_DEFINED(c.started_at) AND NOT IS_NULL(c.started_at) "
+        "AND ((IS_DEFINED(c.started_at) AND NOT IS_NULL(c.started_at)) "
+        # The next attempt this scheduler prepared for a run it ended, not started yet (from 1.0.413).
+        "OR (c.scheduler_starts = true AND c.server_continuation = true) "
+        # One that never started may be the attempt a decision was left open on (from 1.0.417).
+        'OR (c.status = "failed" AND IS_STRING(c.follow_claimed_until))) '
         "AND (NOT IS_DEFINED(c.checkpoints_deleted) OR c.checkpoints_deleted != true) "
         "AND (NOT IS_DEFINED(c.outputs_deleted) OR c.outputs_deleted != true) "
         "AND (NOT IS_DEFINED(c.superseded_by_run_id) OR IS_NULL(c.superseded_by_run_id)) "
@@ -87,7 +99,12 @@ def enumerate_due_runs(container, *, now=None, limit=64):
         "OR c.scheduler_not_before <= @now OR (IS_DEFINED(c.cancellation_requested_at) "
         "AND NOT IS_NULL(c.cancellation_requested_at))) "
         'AND (c.status IN ("waiting", "running") OR '
-        '(c.status IN ("completed", "failed", "cancelled") AND c.finalization_status = "pending")) '
+        '(c.status = "approved" AND c.scheduler_starts = true) OR '
+        '(c.status IN ("completed", "failed", "cancelled") AND c.finalization_status = "pending") OR '
+        # What follows a failed run was asked and never decided: its worker was lost, or could not
+        # save it (follow_left_open; from 1.0.417). A decided run names its next attempt or its end.
+        '(c.status = "failed" AND IS_STRING(c.follow_claimed_until) AND c.follow_claimed_until <= @now '
+        "AND (NOT IS_DEFINED(c.server_continuation_ended_at) OR IS_NULL(c.server_continuation_ended_at)))) "
         "ORDER BY c.updated_at ASC"
     )
     rows = container.query_items(
@@ -222,9 +239,17 @@ def _error_facts(error):
 
 
 class _Tick:
-    def __init__(self, resources, *, workflow_owned=False):
+    def __init__(self, resources, *, workflow_owned=False, stop_code=None, driver=None):
         self.resources = resources
         self.workflow_owned = workflow_owned
+        # What this tick holds for a run it continues: a workflow's worker runs under that
+        # workflow's own principal, the chat scheduler under none (from 1.0.381).
+        self.holder = HOLDS_WORKFLOW_PRINCIPAL if workflow_owned else HOLDS_NOTHING
+        # Who follows a run this tick ends (functions_orchestration_attempt_follow; from 1.0.413).
+        # A workflow gives its own driver and follows its task's run itself.
+        self.driver = driver
+        # The code a workflow ends its own run with, when its wait is over unmet.
+        self.stop_code = stop_code
         self.now = _aware_time(resources.clock())
         self.result = {
             "ok": True, "runs": [], "outputs": [], "cleanup_enrollments": [], "errors": [],
@@ -320,6 +345,7 @@ class _Tick:
                 self.failure("lease_release", exc, selector)
 
     def published(self, selector, action):
+        """Report how the run stands after this pass. Returns whether it has ended with its reply saved."""
         record = self.read_run(selector)
         state = record.get("status")
         saved = record.get("message_saved") is True and record.get("finalization_status") == "saved"
@@ -353,12 +379,15 @@ class _Tick:
             from functions_orchestration_execution import HarnessExecutionError
 
             self.failure("publication", HarnessExecutionError("message_not_saved"), selector)
+        return saved and state in {"completed", "failed"}
 
     def terminal_condition(self, record):
         if record.get("cancellation_requested_at") or record.get("status") == "cancelled":
             return "user_cancelled"
         if record.get("status") in {"completed", "failed"}:
             return None
+        if self.stop_code is not None:
+            return self.stop_code
         # Tick callers have initialized the application-owned checkpoint boundary.
         from functions_orchestration_checkpoint_errors import CheckpointError
 
@@ -378,6 +407,67 @@ class _Tick:
         ):
             return "run_timeout"
         return None
+
+    def may_continue(self, record):
+        """Whether this tick holds what the paused run needs (functions_orchestration_waits)."""
+        # The form owner reaches the question store; tick callers have initialized it.
+        from functions_orchestration_field_requests import run_needs
+
+        return can_continue(self.holder, run_needs(record))
+
+    def attempt_driver(self):
+        # The follower reaches the planner and the run store; tick callers have initialized them.
+        from functions_orchestration_attempt_follow import scheduler_driver
+
+        if self.driver is None:
+            self.driver = scheduler_driver(self.resources.settings)
+        return self.driver
+
+    def follow(self, selector):
+        """Ask the follower about a run that has ended, as the request that started it would have.
+
+        From 1.0.413. Before, a failure here was the turn's last word: nobody else was there to see
+        it. The follower reads from the run whether anything follows it and whether that was
+        decided already. What follows is left to a later selection of this scheduler.
+        """
+        if self.workflow_owned:
+            return
+        from functions_orchestration_attempt_follow import follow_ended_attempt
+
+        follow_ended_attempt(
+            selector["run_id"], selector["conversation_id"], selector["user_id"], self.attempt_driver(),
+        )
+
+    def follow_open(self, selector):
+        """Decide what follows a failed run whose decision was left open (from 1.0.417)."""
+        from functions_orchestration_attempt_follow import follow_open_attempt
+
+        try:
+            follow_open_attempt(
+                selector["run_id"], selector["conversation_id"], selector["user_id"], self.attempt_driver(),
+            )
+            state = self.read_run(selector).get("status")
+            self.result["runs"].append({
+                **selector, "action": "follow", "state": state if state in _STATES else "unconfirmed",
+            })
+        except Exception as exc:
+            self.failure("run", exc, selector)
+
+    def start_next(self, selector):
+        """Start the attempt this scheduler prepared at an earlier look, and follow it."""
+        from functions_orchestration_attempt_follow import start_prepared_attempt
+
+        try:
+            self.result["counts"]["runs_executed"] += 1
+            start_prepared_attempt(
+                self.read_run(selector), selector["conversation_id"], selector["user_id"], self.attempt_driver(),
+            )
+            state = self.read_run(selector).get("status")
+            self.result["runs"].append({
+                **selector, "action": "start", "state": state if state in _STATES else "unconfirmed",
+            })
+        except Exception as exc:
+            self.failure("run", exc, selector)
 
     def refresh(self, record, lease, services):
         from functions_orchestration_execution import finalize_harness_failure, refresh_harness_delivery
@@ -431,6 +521,7 @@ class _Tick:
         selector = {key: selectors[0][key] for key in ("run_id", "user_id", "conversation_id")}
         lease = None
         handled = False
+        ended = False
         try:
             cleanup = self.resources.build_cleanup_service(selector["user_id"], selector["conversation_id"])
             remaining = []
@@ -464,10 +555,14 @@ class _Tick:
                     self.failure("output_read", exc, selected)
             if not active:
                 return False
-            if current_run.get("continuation_requires_session") is True:
-                # These files are built from results that are authorized against the user's
-                # session, which this scheduler does not have: an attempt made here could only
-                # fail the file for want of a sign-in. The run that owns them makes the attempt.
+            if not self.may_continue(current_run):
+                if self.terminal_condition(current_run) is not None:
+                    # Nobody came for it before its time was over: the run itself is closed
+                    # below, and its files with it (from 1.0.381).
+                    return False
+                # These files are built from results that are authorized against roles or a
+                # session this tick does not have: an attempt made here could only fail the
+                # file for want of them. The run that owns them makes the attempt.
                 self.deferred(selector, "session_required")
                 return True
             owned = self.claim(selector, "outputs")
@@ -497,26 +592,36 @@ class _Tick:
                     self.failure(f"output_{action}", exc, selected)
             record = reconcile_run_outputs(lease.read(), services=services, lease=lease)
             self.refresh(record, lease, services)
-            self.published(selector, "outputs")
+            ended = self.published(selector, "outputs")
         except Exception as exc:
             self.failure("output_run", exc, selector)
         finally:
             self.close(lease, selector)
+        if ended:
+            self.follow(selector)
         return handled
 
     def process_run(self, selector):
         from content_screening.access import strict_source_authority
 
         with strict_source_authority():
-            self._process_run(selector)
+            ended = self._process_run(selector)
+        if ended == PREPARED_NEXT:
+            self.start_next(selector)
+        elif ended == FOLLOW_LEFT_OPEN:
+            self.follow_open(selector)
+        elif ended:
+            self.follow(selector)
 
     def _process_run(self, selector):
+        """Work on one run. Returns whether it has ended, for the follower to look at, or what else is due."""
         from functions_orchestration_continuation import (
             ContinuationCheckpoints,
             ContinuationExecutionLease,
             reconcile_run_outputs,
         )
         from functions_orchestration_execution import finalize_harness_failure, prepare_harness_execution
+        from functions_orchestration_runs import follow_left_open
 
         lease = None
         try:
@@ -526,7 +631,14 @@ class _Tick:
             ):
                 # The owning workflow run drives, cancels and fences its plan replay.
                 self.deferred(selector, "workflow_replay")
-                return
+                return False
+            if (
+                not record.get("started_at") and record.get("scheduler_starts") is True
+                and record.get("server_continuation") is True
+            ):
+                return PREPARED_NEXT
+            if follow_left_open(record, self.resources.clock()) and not publication_pending(record):
+                return FOLLOW_LEFT_OPEN
             states = {row["step_id"]: row["status"] for row in record.get("execution_steps") or []}
             execution_work = any(
                 step.get("enabled", True) and step["role"] != "render"
@@ -539,23 +651,23 @@ class _Tick:
                 and record.get("finalization_status") == "saved"
             ):
                 self.deferred(selector, "waiting_outputs")
-                return
+                return False
             if (
                 record["status"] == "waiting" and terminal is None
-                and record.get("continuation_requires_session") is True
+                and not self.may_continue(record)
             ):
-                # Its retained results are authorized against the user's session, which this
-                # scheduler does not have: claiming it could only fail it, and that holds for
-                # a run with only files left as much as for one with steps left. The request
-                # that started it continues it. Its deadline is still enforced here (terminal).
+                # It needs roles or a session this tick does not hold: claiming it could only
+                # fail it, and that holds for a run with only files left as much as for one
+                # with steps left. The request that started it continues it. Its deadline is
+                # still enforced here (terminal).
                 self.deferred(selector, "session_required")
-                return
+                return False
             publication_only = record["status"] in {"completed", "failed", "cancelled"}
             mode = "execute" if execution_work and terminal is None and not publication_only else "delivery"
             owned = self.claim(selector, mode)
             if owned is None:
                 self.deferred(selector, "owned_or_not_due")
-                return
+                return False
             record, lease = owned
             if (
                 isinstance(lease, ContinuationExecutionLease)
@@ -568,8 +680,16 @@ class _Tick:
                     checkpoint_factory=ContinuationCheckpoints,
                 )
                 self.result["counts"]["runs_executed"] += 1
+                from functions_orchestration_attempt_follow import _follow_attempt
+                from functions_orchestration_progress import reactive_loop_enabled
+
+                _follow_attempt(
+                    execution, run_id=selector["run_id"], conversation_id=selector["conversation_id"],
+                    user_id=selector["user_id"], settings=self.resources.settings,
+                    followed=reactive_loop_enabled(self.resources.settings), driver=self.attempt_driver(),
+                )
                 execution.execute()
-                self.published(selector, "execute")
+                return self.published(selector, "execute")
             else:
                 lease.start()
                 services = self.services(selector)
@@ -584,19 +704,25 @@ class _Tick:
                     )
                 else:
                     self.refresh(record, lease, services)
-                self.published(selector, "delivery")
+                return self.published(selector, "delivery")
         except Exception as exc:
             self.failure("run", exc, selector)
         finally:
             self.close(lease, selector)
+        return False
 
 
-def continue_workflow_orchestration_once(record, *, resources, authorize):
+def continue_workflow_orchestration_once(record, *, resources, authorize, stop_code=None, driver=None):
     """Drive one workflow-owned child with the existing continuation/output runtime.
 
     The workflow worker supplies its current lease/actor authorization. General
     chat scheduler scans cannot execute these children without that boundary.
+    ``stop_code`` closes the child with that code instead of continuing it: a wait of its
+    workflow that ended unmet (from 1.0.381). ``driver`` is the workflow's own
+    (``workflow_driver``): the attempt is told by it who follows, and the workflow follows it.
     """
+    if stop_code is not None and stop_code not in WAIT_END_CODES:
+        raise ValueError("The code of an ended wait is required.")
     if (
         not isinstance(resources, OrchestrationSchedulerResources) or not callable(authorize)
         or type(record) is not dict or not isinstance(record.get("workflow_execution"), dict)
@@ -604,13 +730,13 @@ def continue_workflow_orchestration_once(record, *, resources, authorize):
         raise ValueError("An authorized workflow orchestration is required.")
     authorize()
     selector = _selector(record)
-    tick = _Tick(resources, workflow_owned=True)
+    tick = _Tick(resources, workflow_owned=True, stop_code=stop_code, driver=driver)
     outputs = [
         {**selector, "output_id": output["output_id"]}
         for output in record.get("outputs") or []
         if output.get("state") not in {"completed", "failed", "cancelled"}
     ]
-    handled = tick.process_outputs(outputs) if outputs else False
+    handled = tick.process_outputs(outputs) if outputs and stop_code is None else False
     authorize()
     if not handled:
         tick.process_run(selector)

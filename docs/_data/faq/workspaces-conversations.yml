@@ -1,0 +1,89 @@
+# Questions about group workspaces, membership, and earlier conversations.
+- id: share-with-team
+  q: How do I share documents with my team?
+  a: |-
+    Put them in a group workspace. Create a group from **Group Workspaces**, **Browse all
+    groups**, **Create group**, or ask to join your team's group from the same directory. Add
+    teammates under **Members** with a role: Document managers add files, Members read and chat.
+    Then upload the files to the group's **Documents**, and anyone in the group can ask
+    questions that cite them.
+  links:
+    - { title: "Share documents with your team and chat over them", url: /guides/share-documents-with-your-team/ }
+  pages:
+    - /guides/share-documents-with-your-team/
+    - /guides/manage-group-workspaces/
+
+- id: teammate-cannot-see-group
+  q: Why can't a teammate see our group workspace?
+  a: |-
+    Usually they aren't a member yet. Add them under **Members**, or have them select **Request
+    to join** in the group directory and approve the request. If they are a member, the group
+    may be `inactive`, which hides it from everyone except administrators.
+  links:
+    - { title: "Help someone who can't sign in or can't see a workspace", url: /guides/admin-help-with-access/ }
+  pages:
+    - /guides/share-documents-with-your-team/
+    - /guides/admin-help-with-access/
+    - /guides/admin-set-up-a-team-workspace/
+
+- id: cannot-create-group
+  q: Why is there no Create group button?
+  a: |-
+    Your admin decides who may create groups. Creation may be turned off, or limited to people
+    with the `CreateGroups` app role. Ask your admin to create the group for you, or to assign
+    you the role.
+  links:
+    - { title: "Set up a group workspace for a new team", url: /guides/admin-set-up-a-team-workspace/ }
+  pages:
+    - /guides/share-documents-with-your-team/
+    - /guides/admin-set-up-a-team-workspace/
+
+- id: group-owner-left
+  q: The owner of our group has left. Who can take it over?
+  a: |-
+    An administrator can, from **Control Center**, **Groups**, on the group's **Ownership**
+    tab: choose a member under **Transfer to a member**, or request to take ownership. The
+    change waits for approval from the Owner or another administrator. While the Owner is still around,
+    they can select **Make owner** on any member's row themselves.
+  links:
+    - { title: "Set up a group workspace for a new team", url: /guides/admin-set-up-a-team-workspace/ }
+  pages:
+    - /guides/admin-set-up-a-team-workspace/
+    - /guides/manage-group-workspaces/
+
+- id: find-old-conversation
+  q: How do I find a conversation when I don't remember its title?
+  a: |-
+    **Search chats** matches titles only. To search what was said, start a new chat, type `~`,
+    and select **Search message content** in the list that opens. It finds your own private
+    conversations by their text.
+  links:
+    - { title: "Pick up an earlier conversation", url: /guides/pick-up-an-earlier-conversation/ }
+  pages:
+    - /guides/pick-up-an-earlier-conversation/
+    - /guides/reference-and-send-conversations/
+
+- id: continue-or-start-new
+  q: Should I continue an old conversation or start a new one?
+  a: |-
+    Continue it when your next question depends on its earlier answers. Start a new chat when
+    it has grown long or drifted, and bring the old one in with **Use in this chat** or `~`. To
+    try a different direction without changing the original, use **Fork conversation from
+    here** on an answer.
+  links:
+    - { title: "Pick up an earlier conversation", url: /guides/pick-up-an-earlier-conversation/ }
+    - { title: "Fork a conversation", url: /guides/fork-a-conversation/ }
+  pages:
+    - /guides/pick-up-an-earlier-conversation/
+    - /guides/fork-a-conversation/
+
+- id: hidden-conversation
+  q: I hid a conversation. How do I get it back?
+  a: |-
+    The Modern interface can't show hidden conversations again. If your organization still
+    offers the classic interface, its conversation list has an eye icon that shows hidden
+    conversations, and **Unhide** brings one back.
+  links:
+    - { title: "Pick up an earlier conversation", url: /guides/pick-up-an-earlier-conversation/ }
+  pages:
+    - /guides/pick-up-an-earlier-conversation/

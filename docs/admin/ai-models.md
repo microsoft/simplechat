@@ -1,15 +1,12 @@
 ---
 layout: page
-title: "AI Models settings"
+title: "AI models settings"
 description: "Configure shared chat, image, and embedding connections, independent task defaults, APIM, and model request identity."
 section: "Administration"
 audience: admin
 admin_tab: ai-models
 version: "0.261.428"
 ---
-
-
-# AI Models settings
 
 ## What this group controls
 
@@ -20,8 +17,6 @@ AI Models configures chat, embeddings, image generation, APIM, multi-endpoint ro
 Model endpoints are production dependencies for every generated answer, embedding, and image. Keep provider model names, Azure deployment names, API contracts, and authentication aligned with the services operators support.
 
 {% include media.html src="admin-settings/ai-models.png" alt="Screenshot of the AI Models group in Admin Settings." title="AI Models settings" %}
-
-{% include media.html type="video" title="AI Models settings walkthrough" poster="video-posters/admin-ai-models.png" capture="Recording planned. Walk through each tab in the AI Models group and explain when to change each setting." %}
 
 ## Before you change anything
 

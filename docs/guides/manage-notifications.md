@@ -12,11 +12,6 @@ The Notifications page lists your app notifications, filters them by read and un
 
 In the V2 interface, a bell in the navigation rail shows how many notifications are unread and opens the same notifications in a panel, where you can follow, read, and dismiss them without leaving the page you are on. V2 also has its own Notifications page, whose filter and search cover your whole list rather than only the page on screen. Workflow alerts that need attention now also pop up in V2, from the bell.
 
-{% include media.html type="video"
-                      title="Manage notifications walkthrough"
-                      poster="video-posters/guide-manage-notifications.png"
-                      capture="Recording planned. Show manage notifications end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use notifications to catch workflow activity, shared conversation events, approvals, or other in-app updates without scanning every workspace. They complement browser pop-ups, but they are not a permanent audit log.

@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "ServiceNow Agent Guides"
+title: "ServiceNow agent guides"
 permalink: /guides/servicenow/
-menubar: docs_menu
-accent: slate
-eyebrow: "How-To Guide"
-description: "Use these guides to connect Simple Chat agents and actions to ServiceNow for incident handling, knowledge workflows, OAuth authentication, and asset management."
-hero_icons: ["bi-plug", "bi-life-preserver", "bi-database-gear"]
-hero_pills: ["Incident and KB integrations", "OAuth 2.0 authentication", "Single-agent and multi-agent patterns"]
-hero_links: [{ label: "Create agents", url: "/guides/create-agents/", style: "primary" }, { label: "How-to index", url: "/guides/", style: "secondary" }]
+description: "Use these guides to connect SimpleChat agents and actions to ServiceNow for incident handling, knowledge workflows, OAuth authentication, and asset management."
 section: "Guides"
 redirect_from:
   - /how-to/agents/ServiceNow/

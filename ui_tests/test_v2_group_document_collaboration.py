@@ -37,6 +37,9 @@ from ui_tests.fixtures.group_document_collaboration import (
 )
 from ui_tests.fixtures.workspace_authoring import ORIGIN
 
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
+
 
 pytestmark = pytest.mark.ui
 

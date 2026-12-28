@@ -31,7 +31,7 @@ run it came from, so you always know which result it describes.
 
 ## Before you start
 
-- Use the V2 interface. Classic chat has no **Ask in chat** or **Ask about
+- Use the Modern interface. Classic chat has no **Ask in chat** or **Ask about
   this** button.
 - Your administrator must turn on **Enable Personal Workflows** and **Use
   Workflow Results In Chat**. When **Require WorkflowUser App Role** is on, you
@@ -42,7 +42,7 @@ run it came from, so you always know which result it describes.
 
 ## Ask about a run from its history
 
-1. In V2, open **My Workspace** and choose **Workflows**.
+1. In the Modern interface, open **My Workspace** and choose **Workflows**.
 2. On the workflow's row, select the arrow, **Show run history**. It lists the
    workflow's 10 most recent runs.
 3. On a run that completed, choose **Ask in chat**. Runs that completed
@@ -59,9 +59,9 @@ run it came from, so you always know which result it describes.
    need a decision?".
 
 {% include media.html src="guides/ask-about-workflow-results-notice.png"
-                      alt="A new V2 chat with the workflow result notice in the composer naming the Weekly digest run, its remove button, and the Ask about the workflow results placeholder."
+                      alt="A new Modern interface chat with the workflow result notice in the composer naming the Weekly digest run, its remove button, and the Ask about the workflow results placeholder."
                       title="A workflow run selected in the composer"
-                      capture="Capture a new V2 chat opened with Ask in chat, showing the notice that names the run and the Ask about the workflow results placeholder. Use realistic sample workflow names." %}
+                      capture="Capture a new Modern interface chat opened with Ask in chat, showing the notice that names the run and the Ask about the workflow results placeholder. Use realistic sample workflow names." %}
 
 ## Ask about a run from a workflow alert
 
@@ -117,7 +117,7 @@ another chat. Your next question is then an ordinary chat question.
 ## Understand unavailable answers
 
 The run's result is checked again every time you ask about it, and every time a
-chat that used it is opened in V2.
+chat that used it is opened in the Modern interface.
 
 - **The result changed.** If the run's stored result is different from the one
   you selected, you're told "This workflow run's result has changed since it was
@@ -253,7 +253,7 @@ new request.
 - **Classic chat** has no buttons for this, and it doesn't hide an answer whose
   result is no longer available: when you open the chat in classic, you still
   see it. A few other reads that only you can reach work the same way, such as a
-  chat summary you generate for the chat. Open the chat in V2 to see which
+  chat summary you generate for the chat. Open the chat in the Modern interface to see which
   answers are still available.
 
 ## Troubleshooting

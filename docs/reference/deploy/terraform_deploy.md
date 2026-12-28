@@ -1,32 +1,14 @@
 ---
 layout: showcase-page
-title: "Terraform Deployment"
+title: "Terraform deployment"
 permalink: /reference/deploy/terraform_deploy/
-menubar: docs_menu
-accent: slate
-eyebrow: "Deployment Reference"
-description: "Use the Terraform deployer when your environment standardizes on Terraform state and you want to keep Simple Chat in the repo's container-based runtime model."
-hero_icons:
-  - bi-boxes
-  - bi-box-seam
-  - bi-tag
-hero_pills:
-  - Terraform-managed infrastructure
-  - Container image first
-  - Native Python only if you switch models
-hero_links:
-  - label: "Deployment reference"
-    url: /reference/deploy/
-    style: primary
-  - label: "Upgrade paths"
-    url: /guides/upgrade-paths/
-    style: secondary
+description: "Use the Terraform deployer when your environment standardizes on Terraform state and you want to keep SimpleChat in the repo's container-based runtime model."
 nav_links:
   prev:
-    title: "Bicep Deployment"
+    title: "Bicep deployment"
     url: /reference/deploy/bicep_deploy/
   next:
-    title: "Manual Deployment Notes"
+    title: "Manual deployment notes"
     url: /reference/deploy/manual_deploy/
 show_nav: true
 ---

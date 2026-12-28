@@ -18,7 +18,7 @@ export interface ToolCallOutcomeView {
 
 export const NOTHING_FOUND_VIEW: ToolCallOutcomeView = {
     outcome: 'not_found',
-    label: 'Nothing found',
+    label: 'Searched: nothing returned',
     description: 'The call worked. The service answered that what was asked for was not found.',
     tone: 'neutral',
 };
