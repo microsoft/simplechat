@@ -212,11 +212,18 @@ def escape_liquid(text: str) -> str:
 
 
 def page_body_for_releases(
-    heading: str,
     releases: tuple[ReleaseSection, ...],
     include_back_link: bool = True,
+    heading: str | None = None,
 ) -> str:
-    body_parts = [f"# {heading}"]
+    """
+    Return the Markdown body for a run of releases.
+
+    The docs layout draws each page's title from its front matter, so a body
+    never starts with a top-level heading of its own. Pass heading to put the
+    releases under a section heading inside a longer page.
+    """
+    body_parts = [f"## {heading}"] if heading else []
     if include_back_link:
         body_parts.append("[Back to release notes index]({{ '/explanation/release_notes/' | relative_url }})")
     body_parts.extend(escape_liquid(release.content) for release in releases)
@@ -234,7 +241,7 @@ def estimate_archive_page_size(releases: tuple[ReleaseSection, ...]) -> int:
             make_page_content(
                 title,
                 description,
-                page_body_for_releases(title, releases),
+                page_body_for_releases(releases),
             ).encode("utf-8")
         )
         for title, description in (
@@ -292,7 +299,7 @@ def build_archive_pages(archive_releases: list[ReleaseSection]) -> list[Generate
                 filename = f"v{series}-part-{chunk_index}.md"
                 title = f"Release notes {range_label}"
             description = f"SimpleChat release notes for {range_label}."
-            body = page_body_for_releases(title, chunk)
+            body = page_body_for_releases(chunk)
             pages.append(
                 GeneratedPage(
                     filename=filename,
@@ -308,7 +315,7 @@ def build_archive_pages(archive_releases: list[ReleaseSection]) -> list[Generate
         range_label = make_range_label(earlier_chunk)
         title = "Earlier releases"
         description = f"SimpleChat release notes for earlier versions: {range_label}."
-        body = page_body_for_releases(title, earlier_chunk)
+        body = page_body_for_releases(earlier_chunk)
         pages.append(
             GeneratedPage(
                 filename="earlier-releases.md",
@@ -382,12 +389,14 @@ def build_pages(source_text: str) -> list[GeneratedPage]:
 
     title = "Release notes"
     description = "SimpleChat release notes index with latest updates and links to archived release pages."
-    latest_body = page_body_for_releases("Latest release notes", latest_releases, include_back_link=False)
-    latest_body = latest_body.replace("# Latest release notes", "## Latest release notes", 1)
+    latest_body = page_body_for_releases(
+        latest_releases,
+        include_back_link=False,
+        heading="Latest release notes",
+    )
     toc = "\n".join(build_toc_rows(version_to_page, page_titles))
     index_body = "\n\n".join(
         [
-            "# Release notes",
             intro,
             (
                 "This page includes the latest release notes inline. "

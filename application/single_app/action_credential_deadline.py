@@ -5,18 +5,18 @@ from datetime import datetime, timedelta, timezone
 from collections.abc import Mapping
 import math
 
+from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS
+
 
 MAX_HUMAN_WAIT_SECONDS = 86400
 OUTCOME_PENDING = "pending"
-# The waits only the person can end: an answer to a question, or credentials for an action.
-PERSON_WAIT_KINDS = frozenset({"action_credentials", "user_input"})
 
 
 def person_waits(record):
     """Whether this run waits on its person for anything: an agent's question, a form, credentials."""
     getter = record.get if isinstance(record, Mapping) else lambda key, default=None: getattr(record, key, default)
     return any(
-        isinstance(wait, Mapping) and wait.get("kind") in PERSON_WAIT_KINDS
+        isinstance(wait, Mapping) and wait.get("kind") in RUN_PERSON_WAIT_KINDS
         for wait in (getter("pending_results", None) or {}).values()
     )
 
@@ -37,7 +37,7 @@ def run_form_waits(record, *, waiting_only=True):
         return list(entries.values())
     asked = [
         wait.get("request_id") for wait in (getter("pending_results", None) or {}).values()
-        if wait.get("kind") in {"action_credentials", "user_input"}
+        if wait.get("kind") in RUN_PERSON_WAIT_KINDS
     ]
     if not asked or any(request_id not in entries for request_id in asked):
         return []
@@ -56,7 +56,7 @@ def form_waits_over(record, *, now=None):
     }
     asked = [
         wait.get("request_id") for wait in (record.get("pending_results") or {}).values()
-        if wait.get("kind") in {"action_credentials", "user_input"}
+        if wait.get("kind") in RUN_PERSON_WAIT_KINDS
     ]
     moment = (now or datetime.now(timezone.utc)).timestamp()
     return bool(asked) and all(
@@ -77,7 +77,7 @@ def execution_deadline(value, *, now=None):
     started = getter("credential_wait_started_at")
     if started and getter("status") == "waiting":
         waits = getter("pending_results", {}) or {}
-        if any(wait.get("kind") in {"action_credentials", "user_input"} for wait in waits.values()):
+        if any(wait.get("kind") in RUN_PERSON_WAIT_KINDS for wait in waits.values()):
             moment = datetime.fromisoformat(started)
             if moment.tzinfo is None:
                 raise ValueError("An aware credential wait timestamp is required.")

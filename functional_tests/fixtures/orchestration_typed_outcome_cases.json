@@ -1,0 +1,67 @@
+{
+  "about": "What seven turns of test run 27 saved, with ids and the names of people, programs, devices and workflows replaced. The statements keep the wording the answers had, and the plans keep their steps, inputs and order.",
+  "started": [
+    {
+      "case": "WF-01", "schedule": "Every day at 07:00 (America/New_York)",
+      "statement": "The Daily Unit-1 Status Check is saved and enabled for daily 07:00 America/New_York runs.",
+      "workflow": "Daily Unit-1 Status Check",
+      "saved_requirement": {"id": "supported_claims", "status": "unsupported"}
+    },
+    {
+      "case": "WF-07", "schedule": "Every Friday at 09:00 (America/New_York)",
+      "statement": "The Weekly Device Event Comparison workflow is saved and enabled, with a Friday 09:00 America/New_York schedule.",
+      "workflow": "Weekly Device Event Comparison",
+      "saved_requirement": {"id": "supported_claims", "status": "unsupported"}
+    },
+    {
+      "case": "WF-06", "schedule": "Manual",
+      "statement": "The Manual Site Action Review workflow is saved, enabled, and manual.",
+      "workflow": "Manual Site Action Review",
+      "saved_requirement": {"id": "supported_claims", "status": "unsupported"}
+    }
+  ],
+  "proposed": {
+    "case": "WF-05 turn 1",
+    "step_title": "Propose post-contact review workflow",
+    "statement": "Nothing is created or scheduled until you approve the workflow proposal on the card.",
+    "saved_requirement": {
+      "id": "supported_claims", "status": "conflicting",
+      "differences": ["The answer says \"Nothing is created or scheduled until you approve the workflow proposal on the card.\"; this run's record shows the step \"Propose post-contact review workflow\" completed."]
+    }
+  },
+  "limit": {
+    "case": "Monthly variance workflow, turn 1",
+    "step_title": "Propose monthly variance workflow",
+    "statement": "This workflow cannot be created as planned because the limit on workflows created from chat has been reached.",
+    "saved_requirement": {"id": "supported_claims", "status": "unsupported"}
+  },
+  "guard": {
+    "case": "Monthly variance workflow, its own table turn",
+    "saved_status": "complete",
+    "answer_step": "compose_report",
+    "plan": [
+      {"step_id": "prepare_context", "capability_id": "tabular_analyze", "role": "reason", "title": "Prepare ledger and budget calculation context", "enabled": true, "inputs": {}},
+      {"step_id": "calculate_variances", "capability_id": "tabular_analyze", "role": "reason", "title": "Calculate latest-period program variances", "enabled": true,
+       "inputs": {"preparation": {"binding": {"step_id": "prepare_context", "output_name": "context"}}}},
+      {"step_id": "compose_report", "capability_id": "compose", "role": "reason", "title": "Prepare spending and budget variance report", "enabled": true,
+       "inputs": {"calculation_records": {"binding": {"step_id": "calculate_variances", "output_name": "records"}},
+                  "calculation_coverage": {"binding": {"step_id": "calculate_variances", "output_name": "coverage"}}}}
+    ],
+    "statement": "Calculate latest-period program variances ran before this report.",
+    "finding": "Program A is 12 percent over plan.",
+    "records": "Program A | variance 12 percent over plan"
+  },
+  "file": {
+    "case": "Shelter utilization workflow, its own table turn",
+    "plan": [
+      {"step_id": "prepare_context", "capability_id": "tabular_analyze", "role": "reason", "title": "Prepare complete calculation context", "enabled": true, "inputs": {}},
+      {"step_id": "calculate_records", "capability_id": "tabular_analyze", "role": "reason", "title": "Calculate complete utilization records", "enabled": true,
+       "inputs": {"preparation": {"binding": {"step_id": "prepare_context", "output_name": "context"}}}},
+      {"step_id": "render_csv", "capability_id": "render_file", "role": "render", "title": "Export capacity CSV", "enabled": true,
+       "arguments": {"file_name": "capacity_utilization.csv", "output_format": "csv"},
+       "inputs": {"source": {"binding": {"step_id": "calculate_records", "output_name": "records"}}}},
+      {"step_id": "answer", "capability_id": "compose", "role": "reason", "title": "Explain the file", "enabled": true, "depends_on": ["render_csv"]}
+    ],
+    "files": [{"file_name": "capacity_utilization.csv", "output_format": "csv", "row_count": 4}]
+  }
+}

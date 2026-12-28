@@ -52,6 +52,10 @@ export type WorkflowWaitingReason = typeof WORKFLOW_WAITING_REASONS[number];
 export const WORKFLOW_WAITING_ACTIONS = ['approve', 'reconnect', 'open_run', 'decide'] as const;
 export type WorkflowWaitingAction = typeof WORKFLOW_WAITING_ACTIONS[number];
 
+// What a running run waits for when the work is its own, so nobody has to act (from 1.0.381).
+export const WORKFLOW_WAITING_ON = ['calculation', 'file', 'run', 'publication'] as const;
+export type WorkflowWaitingOn = typeof WORKFLOW_WAITING_ON[number];
+
 export const WORKFLOW_RETRY_BLOCKED_CODES = [
     'retry_unavailable', 'workflow_deleted', 'not_resumable', 'deadline_exceeded',
     'workflow_definition_changed', 'workflow_already_running',
@@ -129,6 +133,8 @@ export interface WorkflowRunStatusRow extends WorkflowRunRowIdentity {
     completed_at: string | null;
     elapsed_seconds: number | null;
     waiting: WorkflowRunWaiting | null;
+    /** What a running run waits for, when it waits on its own work (from 1.0.381). */
+    waiting_on: WorkflowWaitingOn | null;
     delivery: WorkflowRunDelivery;
     error: string | null;
     error_code: WorkflowFailureCode | null;
@@ -330,6 +336,11 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
     if (files === undefined) {
         return null;
     }
+    // A server before 1.0.381 does not say what a running run waits for.
+    const waitingOn = value.waiting_on ?? null;
+    if (waitingOn !== null && !oneOf(WORKFLOW_WAITING_ON, waitingOn)) {
+        return null;
+    }
     // What the card has to say for each phase must be there to say.
     if (phase === 'needs_you' && waiting === null) {
         return null;
@@ -348,6 +359,7 @@ function statusOf(value: Record<string, unknown>): Omit<WorkflowRunStatusRow, ke
         completed_at: completedAt,
         elapsed_seconds: elapsed,
         waiting,
+        waiting_on: waitingOn,
         delivery,
         error,
         error_code: errorCode,
@@ -495,9 +507,17 @@ export const WORKFLOW_RUN_STATUS_UNAVAILABLE = 'Status unavailable';
 /** A run whose failed task waits on the person's decision says so (from 1.0.194). */
 export const WORKFLOW_NEEDS_DECISION_LABEL = 'Needs your decision';
 
+const WAITING_ON_LABELS: Record<WorkflowWaitingOn, string> = {
+    calculation: 'Running: waiting on a calculation',
+    file: 'Running: waiting on a file',
+    run: 'Running: waiting on another run',
+    publication: 'Running: waiting on a publication',
+};
+
 export function workflowRunStatusLabel(row: WorkflowRunRow): string {
     if (row.kind !== 'status') return WORKFLOW_RUN_STATUS_UNAVAILABLE;
     if (row.status === 'waiting' && row.waiting?.action === 'decide') return WORKFLOW_NEEDS_DECISION_LABEL;
+    if (row.status === 'running' && row.waiting_on !== null) return WAITING_ON_LABELS[row.waiting_on];
     return STATUS_LABELS[row.status];
 }
 

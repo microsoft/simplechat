@@ -10,9 +10,6 @@ redirect_from:
   - /admin/latest-features/
 ---
 
-
-# Help settings
-
 ## What this group controls
 
 Help is where you give your users a supported way to ask for help and learn what changed. It also gives you a direct line to the SimpleChat product team. It covers four things:
@@ -27,8 +24,6 @@ Help is where you give your users a supported way to ask for help and learn what
 Users who cannot find help ask in the wrong place, or not at all. A Support menu with a working feedback address and a curated set of announcements routes requests to the people who own them. It also cuts down "what changed?" questions after an upgrade.
 
 {% include media.html src="admin-settings/send-feedback.png" alt="Screenshot of the Help group in Admin Settings." title="Help settings" %}
-
-{% include media.html type="video" title="Help settings walkthrough" poster="video-posters/admin-help.png" capture="Recording planned. Walk through each tab in the Help group and explain when to change each setting." %}
 
 ## Before you change anything
 
@@ -98,7 +93,7 @@ This tab decides which release announcements users see on the Support menu's Lat
 
 | Setting | What it does | Default | Notes |
 | --- | --- | --- | --- |
-| Show Simple Chat Documentation Guide Links | Adds public documentation guide buttons to the cards, alongside the in-app shortcuts. | Off | `enable_support_latest_feature_documentation_links` |
+| Show SimpleChat Documentation Guide Links | Adds public documentation guide buttons to the cards, alongside the in-app shortcuts. | Off | `enable_support_latest_feature_documentation_links` |
 | Announcements shared with users | Which announcements appear on the user page. | All but Deployment and Redis | `support_latest_features_visibility`; one entry per announcement |
 
 In V2, each announcement has a share checkbox and a **Preview**. The preview shows the details, the steps users are given, the screenshots, and the shortcuts users would see with your current, unsaved choices. For example, the documentation guide buttons appear as soon as you turn that switch on. **Share all** and **Hide all** act on one release at a time. Your choices are saved with the rest of the page.

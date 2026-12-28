@@ -8465,8 +8465,21 @@ def resume_tabular_generated_output_run(user_id, run_id):
     }
 
 
-def cancel_tabular_generated_output_run(user_id, run_id):
-    """Cancel a queued, running, retryable, or failed generated-output run."""
+CANCELED_BY_USER = 'user'
+CANCELED_BY_RUN_END = 'run_ended'
+# What a cancelled run says of why, by who stopped it.
+_CANCELED_MESSAGES = {
+    CANCELED_BY_USER: 'Background structured export canceled by the user',
+    CANCELED_BY_RUN_END: 'Background work stopped because the run that waited for it ended',
+}
+
+
+def cancel_tabular_generated_output_run(user_id, run_id, *, canceled_by=CANCELED_BY_USER):
+    """Cancel a queued, running, retryable, or failed generated-output run.
+
+    ``canceled_by`` says who stopped it, and the run's record keeps it (from 1.0.381).
+    """
+    message = _CANCELED_MESSAGES[canceled_by]
     normalized_user_id = str(user_id or '').strip()
     normalized_run_id = str(run_id or '').strip()
     if not normalized_user_id or not normalized_run_id:
@@ -8510,9 +8523,10 @@ def cancel_tabular_generated_output_run(user_id, run_id):
         'lease_holder_id': None,
         'lease_expires_at': None,
         'next_attempt_at': None,
-        'last_message': 'Background structured export canceled by the user',
+        'last_message': message,
         'last_error': None,
         'canceled_at': now,
+        'canceled_by': canceled_by,
     })
     try:
         run = _replace_run(run)

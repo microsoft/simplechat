@@ -1,26 +1,8 @@
 ---
 layout: showcase-page
-title: "Add Documents"
+title: "Add documents"
 permalink: /guides/add-documents/
-menubar: docs_menu
-accent: blue
-eyebrow: "How-To Guide"
 description: "Use this guide when you need a practical, repeatable workflow for adding files to personal, group, or public workspaces and making them searchable."
-hero_icons:
-  - bi-file-earmark-arrow-up
-  - bi-folder2-open
-  - bi-search
-hero_pills:
-  - Personal, group, and public scopes
-  - Searchable after processing completes
-  - Classification and citations supported
-hero_links:
-  - label: "Document tutorial"
-    url: /guides/upload-and-manage-documents/
-    style: primary
-  - label: "Admin overview"
-    url: /admin_configuration/
-    style: secondary
 section: "Guides"
 redirect_from:
   - /how-to/add_documents/
@@ -168,5 +150,5 @@ A file attached to a chat without a workspace copy has to name its system.
 
 - [Uploading and Managing Documents]({{ '/guides/upload-and-manage-documents/' | relative_url }})
 - [Document Classification Tutorial]({{ '/guides/classify-documents/' | relative_url }})
-- [Application Workflows]({{ '/reference/application-workflows/' | relative_url }})
+- [Application workflows]({{ '/reference/application-workflows/' | relative_url }})
 - [Troubleshooting]({{ '/troubleshooting/' | relative_url }})

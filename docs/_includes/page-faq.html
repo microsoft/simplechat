@@ -1,0 +1,24 @@
+{%- comment -%}
+page-faq.html: the FAQ questions whose `pages` list names this page, shown
+at the end of the page under "Questions about this". Renders nothing when no
+question names the page, or on the FAQ page itself.
+{%- endcomment -%}
+{%- if page.url != '/start/faqs/' -%}
+{%- capture page_faq_items -%}
+    {%- for topic in site.data.faq_topics -%}
+        {%- for item in site.data.faq[topic.id] -%}
+            {%- if item.pages contains page.url -%}
+                {%- include faq-item.html item=item fold=true -%}
+            {%- endif -%}
+        {%- endfor -%}
+    {%- endfor -%}
+{%- endcapture -%}
+{%- assign page_faq_items = page_faq_items | strip -%}
+{%- if page_faq_items != '' -%}
+<section class="docs-page-faq" aria-labelledby="questions-about-this">
+    <h2 id="questions-about-this">Questions about this</h2>
+    {{ page_faq_items }}
+    <p class="docs-page-faq-more"><a href="{{ '/start/faqs/' | relative_url }}">All frequently asked questions</a></p>
+</section>
+{%- endif -%}
+{%- endif -%}

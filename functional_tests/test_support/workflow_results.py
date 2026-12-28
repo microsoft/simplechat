@@ -53,6 +53,8 @@ from functions_workflow_bindings import (
     resolve_workflow_task_inputs,
 )
 from functions_workflow_alerts import describe_required_record_fields
+import functions_call_outcomes
+from functions_web_search_results import review_request_records
 import functions_workflow_answer_check
 from functions_claim_check import TURN_PIECE
 from functions_workflow_validation import (
@@ -64,6 +66,7 @@ from functions_workflow_validation import (
 from functions_saved_analysis import SavedAnalysisInput, explain_saved_analysis
 from functions_workflow_execution import (
     WorkflowSuspended,
+    WorkflowWaitEnded,
     assert_workflow_execution_owned,
     current_workflow_execution,
     workflow_checkpoint_scope_guard,
@@ -77,7 +80,8 @@ from functions_workflow_readiness import (
 )
 from functions_workflow_runtime_store import WorkflowRuntimeConflict
 from functions_workflow_policy_errors import (
-    WORKFLOW_FAILURE_FIELDS, WorkflowTaskPolicyError, safe_workflow_failure_summary, workflow_policy_failure,
+    WORKFLOW_FAILURE_FIELDS, WorkflowStatedFailure, WorkflowTaskPolicyError, safe_workflow_failure_summary,
+    workflow_policy_failure, workflow_task_failure,
     workflow_run_error_text,
 )
 from functions_task_completeness import (
@@ -127,6 +131,10 @@ def workflow_result_helpers():
         "WorkflowResultTooLargeError": WorkflowResultTooLargeError,
         "WorkflowContextBudgetError": WorkflowContextBudgetError,
         "WorkflowTaskPolicyError": WorkflowTaskPolicyError,
+        # A task's stated failure, an ended wait among them, passes the save handler (from 1.0.381).
+        "WorkflowStatedFailure": WorkflowStatedFailure,
+        "WorkflowWaitEnded": WorkflowWaitEnded,
+        "workflow_task_failure": workflow_task_failure,
         "workflow_policy_failure": workflow_policy_failure,
         "workflow_run_error_text": workflow_run_error_text,
         "WORKFLOW_FAILURE_FIELDS": WORKFLOW_FAILURE_FIELDS,
@@ -169,6 +177,11 @@ def workflow_result_helpers():
             "RUN_CLOCK_FIELD", "RUN_CLOCK_POLICY_KEY", "check_withholds", "mark_delivered",
             "run_clock_piece", "run_points_to_confirm", "task_answer_note", "task_run_record",
         )},
+        # What each search, read and page of a task came to (from 1.0.414).
+        **{name: getattr(functions_call_outcomes, name) for name in (
+            "NOT_CHECKED", "answer_input", "answer_reads", "request_coverage",
+        )},
+        "review_request_records": review_request_records,
         "TURN_PIECE": TURN_PIECE,
         "workflow_output_contract_instruction": workflow_output_contract_instruction,
         "workflow_run_outcome": workflow_run_outcome,

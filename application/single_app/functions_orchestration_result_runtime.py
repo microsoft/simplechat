@@ -1179,7 +1179,9 @@ def _complete(count, limitations=(), *, partial=False):
     )
 
 
-def retain_document_search_result(step, context, results, *, source_manifest, citations, search_scope):
+def retain_document_search_result(
+    step, context, results, *, source_manifest, citations, search_scope, request_coverage=None,
+):
     """Commit returned hits before any presentation envelope can shorten them.
 
     Completion covers the returned response and its discovered identities, not every
@@ -1248,6 +1250,9 @@ def retain_document_search_result(step, context, results, *, source_manifest, ci
             'whole_document_coverage': False, 'exhaustive_corpus_coverage': False,
         },
     }
+    if request_coverage:
+        # What the search covered (functions_call_outcomes, from 1.0.414).
+        prepared['request_coverage'] = deepcopy(request_coverage)
     if native_coverage:
         prepared['content_scope'] = (
             'native_excel_annotations' if all(
@@ -1360,6 +1365,10 @@ def retain_gather_result(step, context, result, *, source_manifest):
         # The files the step's functions saved, kept with its result so that an attempt that uses the
         # result again still lists them (from 1.0.478).
         prepared[PUBLISHED_FILES_KEY] = deepcopy(result[PUBLISHED_FILES_KEY])
+    if isinstance(result.get('request_coverage'), dict):
+        # What each search or call covered, kept with what it returned (from 1.0.414): an empty
+        # result says whether its source was asked, and a later turn's answer reads the same.
+        prepared['request_coverage'] = deepcopy(result['request_coverage'])
     readers = getattr(context, 'integration_input_readers', {})
     for reader in readers.values():
         reader.recheck()

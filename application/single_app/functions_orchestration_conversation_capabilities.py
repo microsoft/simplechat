@@ -1,13 +1,14 @@
 # functions_orchestration_conversation_capabilities.py
 """Private, typed conversation capabilities and exact approved send boundaries.
 
-Version: 0.261.381
+Version: 1.0.414
 Runtime owners are imported at operation boundaries, after application bootstrap.
 """
 
 import hashlib
 import json
 
+from functions_call_outcomes import REQUEST_LABELS, request_coverage, request_record, search_outcome
 from functions_conversation_reference_runtime import resolve_conversation_snapshot
 from functions_conversation_references import ConversationReferenceError, normalize_conversation_references
 from functions_conversation_send_contract import conversation_request_allowed, normalize_conversation_send
@@ -51,7 +52,15 @@ def run_conversation_capability(step, context, *, settings, user_id, emit=None, 
             user_id, arguments.get('query', ''), offset=arguments.get('offset', 0), limit=arguments.get('limit', 10),
             search_content=arguments.get('search_content', False), exclude_conversation_id=context.conversation_id,
         )
-        return _retain_result(step, context, value, 'Searched eligible private conversations; coverage may be partial.')
+        result = _retain_result(step, context, value, 'Searched eligible private conversations; coverage may be partial.')
+        found = value.get('conversations') if isinstance(value, dict) else None
+        count = len(found) if isinstance(found, list) else None
+        # What the search came to (functions_call_outcomes, from 1.0.414).
+        result['request_coverage'] = request_coverage([request_record(
+            search_outcome(count), label=REQUEST_LABELS[capability], capability_id=capability,
+            request={'query': arguments.get('query', '')}, count=count,
+        )])
+        return result
     if capability == 'conversation_read':
         references = normalize_conversation_references(arguments.get('conversation_references'))
         cache = getattr(context, 'conversation_reference_snapshots', None)

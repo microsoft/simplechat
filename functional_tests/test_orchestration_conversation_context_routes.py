@@ -1,7 +1,7 @@
 # test_orchestration_conversation_context_routes.py
 """
 Functional tests for conversation context across current orchestration HTTP/SSE routes.
-Version: 1.0.257
+Version: 1.0.413
 Implemented in: 0.261.096
 Prompt attachment integration: 0.261.097
 Direct action integration: 0.261.098
@@ -34,6 +34,7 @@ from werkzeug.wrappers import Response
 from test_orchestration_conversation_context import LATEST, RESOLVED, fake_module, load_modules, message, winery_history
 from test_orchestration_model_selection import TERRA_SELECTION, endpoint_runtime, model_endpoint
 from test_orchestration_harness_routes import modules, real_http_harness  # noqa: F401
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.app_stubs import stubbed_config
 from test_support.documents_ready import documents_ready_settings
 from test_support.orchestration_harness_execution import compose_step, input_binding
@@ -236,7 +237,7 @@ class ConversationRouteTests(unittest.TestCase):
         with stubbed_config(**config):
             self.modules = load_modules()
             with patch.dict(sys.modules, dependencies):
-                import route_backend_orchestration as route
+                route = attempt_modules()
                 import functions_orchestration_runs as store
                 import functions_orchestration_plan_editing as editing
                 import functions_orchestration_recovery as recovery
@@ -1028,7 +1029,7 @@ def test_clarification_uses_saved_schema_and_rejects_mismatches(real_http_harnes
     events = _plan(runtime, revision=1, elicitation=forged, elicitation_response={
         "action": "accept", "content": {"clarification": 123},
     })
-    pending = modules.route.get_pending_turn_context("conversation-1", "owner", "turn-1")
+    pending = modules.runs.get_pending_turn_context("conversation-1", "owner", "turn-1")
     assert not any(event.get("error") for event in events)
     assert pending["answered_questions"][0]["question"] == "Which location do you mean?"
     response = runtime.client.post("/api/v2/orchestration/plan", json={

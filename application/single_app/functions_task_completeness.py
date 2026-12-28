@@ -7,6 +7,7 @@ import time
 from copy import deepcopy
 
 from functions_claim_check import (
+    ABSENCE_NOT_CHECKED_FIELDS,
     ACTOR_ANSWER,
     AWAITED_CLAIM,
     AWAITED_ITEM,
@@ -206,7 +207,7 @@ in the answer and, for a claim the evidence contradicts, what the evidence says.
 finding: state what the evidence supports, or say precisely what it does not establish. Keep
 everything in the answer that no finding names. Never invent facts, call tools, expand the
 task's scope or relax the output contract. Return ONLY the complete answer in the required
-format, without commentary or a report of the changes."""
+format, without commentary or a report of the changes. A finding has a kind. """ + ABSENCE_NOT_CHECKED_FIELDS
 
 
 class CompletenessError(ValueError):
@@ -240,8 +241,9 @@ def completeness_policy(settings, scope, *, semantic_review="auto", allow_semant
     if type(allow_semantic_error_skip) is not bool or (allow_semantic_error_skip and scope != "chat_orchestration"):
         raise CompletenessError("completeness_policy_invalid")
     policy = {"enabled": enabled, "max_corrections": limit, CLAIM_CHECK_POLICY_KEY: True}
-    if scope == "chat_orchestration" and settings.get(STATED_GAPS_SETTING) is True:
-        # Present only while the setting is on, so every other check is exactly as it was.
+    if scope == "workflow" or settings.get(STATED_GAPS_SETTING) is True:
+        # In a chat, present only while the setting is on. A workflow task's report always names
+        # the gaps its answer states (from 1.0.414); before, only a requirement's prose did.
         policy[STATED_GAPS_POLICY_KEY] = True
     if semantic_review == "off":
         policy["semantic_enabled"] = False
@@ -741,7 +743,7 @@ def public_completeness_report(state):
             {
                 key: item[key]
                 for key in (
-                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "differences",
+                    "id", "requirement", "status", "reason", "met_by", "aspect", "shown", "absence_shown", "differences",
                     # What would fill each gap an answer states, and what the reply's note asks
                     # the person for a gap only they can fill (from 1.0.132).
                     "gap_kinds", "gap_deliverables", "person_only_shown",
@@ -823,7 +825,7 @@ def check_and_correct(
     checkpoint=None, saved_state=None, recheck=None, on_error=None, owner_step_id=None,
     evidence_basis=None, legacy_evidence=None, on_diagnostic=None, answer_again=None, server_owned=(),
     delivered=(), run_record=None, results=(), public_results=(), cancel_requested=None, citation_markers=(),
-    continued=None,
+    continued=None, gathered=(),
 ):
     """Check every candidate, with one persisted allowance shared by all validators.
 
@@ -861,6 +863,10 @@ def check_and_correct(
     wrote into the answer's inputs, each exactly as written: where the answer carries one it is
     taken out of the parts the claim check labels and checks, and it is not a structure a
     correction may leave empty (from 1.0.132).
+
+    ``gathered`` are the results the answer was to read, with what each covered (from 1.0.414;
+    functions_call_outcomes.answer_inputs): "nothing was found" is a finding when they show that
+    nothing was checked.
 
     A contradiction that remains after the corrections is delivered with the answer, stated in
     the note (``answer_deliverable_with_gaps``; from 1.0.83).
@@ -1094,7 +1100,7 @@ def check_and_correct(
                         stated_gaps=report_gaps, max_payload_bytes=MAX_PAYLOAD_BYTES,
                         items=state.get("claim_items"), server_owned=server_owned,
                         delivered=delivered, run_record=run_record, results=results,
-                        public=public_results, markers=citation_markers,
+                        public=public_results, markers=citation_markers, gathered=gathered,
                     )
                 except ClaimCheckError as error:
                     # The call that failed is asked again; the ones that finished stand in the

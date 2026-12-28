@@ -759,8 +759,15 @@ def test_quota_exceeded_counts_only_live_orchestration_workflows(harness):
     # Checked before the schema, so the user is not asked to repair a blueprint that cannot be created.
     assert result["errors"] == [{
         "code": "quota_exceeded",
-        "message": "You already have 1 workflow created from chat, the most allowed. Delete one before adding another.",
+        "message": (
+            "The limit on workflows created from chat is reached: 1 of 1 used. Delete one in Workflows to make "
+            "room, or ask an administrator to raise the limit. Saved workflows can still be changed and run."
+        ),
         "path": "",
+        "finding": {
+            "kind": "workflow_operation", "operation": "create", "code": "workflow_quota_reached",
+            "facts": {"quota_used": 1, "quota_limit": 1}, "remedies": ["delete_workflow", "ask_admin"],
+        },
     }]
     assert harness.dry_run(EMAIL_DIGEST, EMAIL_HANDLES, check_quota=False)["ok"] is True
 
@@ -771,7 +778,7 @@ def test_quota_exceeded_counts_only_live_orchestration_workflows(harness):
             "id": "chat-2", "user_id": OWNER_ID, "origin": {"source": "orchestration"},
         }
         error = harness.drafts.check_orchestration_workflow_quota(OWNER_ID, harness.settings)
-    assert error["message"].startswith("You already have 2 workflows created from chat")
+    assert "2 of 2 used" in error["message"] and error["finding"]["facts"] == {"quota_used": 2, "quota_limit": 2}
 
 
 def test_a_failed_orchestration_count_fails_closed_wherever_the_cap_is_checked(harness, monkeypatch):

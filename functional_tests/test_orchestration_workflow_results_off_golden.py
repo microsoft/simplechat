@@ -21,6 +21,14 @@ the ``workflow_results`` capability existed. It compares, against a committed go
 
 The fixture was captured on the unmodified base (0.261.215, before any workflow results change).
 
+Recaptured in 1.0.485 (Development 1.0.419 merged). The only differences from Development's capture
+are the two sentences of 1.0.478 below.
+
+Recaptured in 1.0.377 (the workflow limit per operation, and every saved workflow listed, run 27).
+Every difference is one of these: every saved workflow is listed, newest created first,
+with workflow_counts and its instructions; a user at the limit gets the whole planning context, the
+proposal capability and the typed limit finding with its numbers; and the limit's sentence.
+
 Recaptured in 1.0.478 (map files an action saves). The only differences are two sentences of the
 planner prompt, on the files an action_invoke step may deliver.
 
@@ -464,10 +472,12 @@ def test_the_fixture_covers_the_cases_that_matter():
     contexts = golden["contexts"]
     ready = contexts["ready"]["context"]
     assert ready["workflow_runs"] == {"ready": True}
-    # Ranking for runs puts the workflow the request names first.
+    # The workflow the request names comes first.
     assert ready["catalog"]["workflows"][0]["name"] == "Manual one"
     assert contexts["quota_reached"]["context"]["workflow_runs"] == {"ready": True}
-    assert "time_zone" not in contexts["quota_reached"]["context"]
+    # From 1.0.377 a user at the limit gets the whole context.
+    assert contexts["quota_reached"]["context"]["quota_reached"] is True
+    assert "time_zone" in contexts["quota_reached"]["context"]
     assert "time_zone" not in contexts["proposals_off"]["context"]
     for case_name in ("shared_conversation", "role_missing", "propose_not_allowlisted"):
         assert contexts[case_name]["reads"] == [], case_name

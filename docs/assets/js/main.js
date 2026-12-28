@@ -1,6 +1,6 @@
 // main.js
 /**
- * Main JavaScript for the Simple Chat documentation site.
+ * Main JavaScript for the SimpleChat documentation site.
  */
 
 (function() {
@@ -228,6 +228,39 @@
         });
     }
 
+    // The architecture diagram is drawn at a fixed 1000 px width. Scale it down
+    // to fit its figure, but not below half size: narrower than that, the figure
+    // scrolls sideways instead, which is also what happens without script.
+    function fitDiagrams() {
+        const frames = Array.from(document.querySelectorAll("[data-docs-diagram-fit='true']"));
+        if (frames.length === 0) {
+            return;
+        }
+
+        function fit() {
+            frames.forEach(function(frame) {
+                const diagram = frame.querySelector(".arch");
+                const wires = diagram ? diagram.querySelector("svg") : null;
+                if (!diagram || !wires) {
+                    return;
+                }
+                const naturalWidth = Number(wires.getAttribute("width")) || 1000;
+                const scale = Math.max(0.5, Math.min(1, frame.clientWidth / naturalWidth));
+                diagram.style.zoom = scale < 1 ? String(Math.floor(scale * 1000) / 1000) : "";
+            });
+        }
+
+        fit();
+        if ("ResizeObserver" in window) {
+            const observer = new ResizeObserver(fit);
+            frames.forEach(function(frame) {
+                observer.observe(frame);
+            });
+        } else {
+            window.addEventListener("resize", fit);
+        }
+    }
+
     function init() {
         initTooltips();
         initPopovers();
@@ -235,6 +268,7 @@
         addHeadingAnchors();
         addCopyButtonsToCodeBlocks();
         buildOnThisPage();
+        fitDiagrams();
 
         document.addEventListener("themeChanged", function() {
             setTimeout(function() {

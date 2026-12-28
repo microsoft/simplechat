@@ -4,140 +4,173 @@
 
 // docs-search.scss
 //
-// Styles for the search results page, result filters, and the pieces of the
-// search UI that are not part of the site shell. The mobile search sheet
-// container, top bar search box, and mobile toggle are styled in main.scss.
-//
-// Colors use Bootstrap 5.3 theme variables so light and dark mode both work
-// without duplicate rule sets.
+// The search box in the top bar and on the home page, its results list, the
+// full-screen search on small screens, and the search page. Uses the tokens
+// defined in main.scss.
 
 $bp-md: 768px;
-$docs-search-radius: 0.5rem;
 
 // ---------------------------------------------------------------------------
-// Results page
+// Search boxes
 // ---------------------------------------------------------------------------
 
-.docs-search-page {
-    max-width: 48rem;
-}
-
-.docs-search-page-field {
+.docs-search {
     position: relative;
-    display: flex;
+}
+
+.docs-topbar-search {
+    display: none;
     align-items: center;
+    gap: 8px;
+    flex: 0 1 260px;
+    min-width: 170px;
+    height: 38px;
+    padding: 0 8px 0 12px;
+    border-radius: 12px;
+    background: var(--surface-strong);
+    border: 1px solid var(--edge-strong);
+    color: var(--ink-3);
 }
 
-.docs-search-page-field .bi-search {
+.docs-topbar-search:focus-within {
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.docs-topbar-search > .bi-search {
+    flex: none;
+    font-size: 14px;
+}
+
+.docs-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0 !important;
+    background: transparent;
+    color: var(--ink);
+    font: 14px/1.2 var(--font);
+}
+
+.docs-search-input::placeholder {
+    color: var(--ink-3);
+}
+
+.docs-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.docs-mobile-search-toggle {
+    display: inline-grid;
+}
+
+// ---------------------------------------------------------------------------
+// Results list
+// ---------------------------------------------------------------------------
+
+.docs-search-results {
     position: absolute;
-    left: 0.9rem;
-    color: var(--bs-secondary-color, #6c757d);
-    pointer-events: none;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 1060;
+    width: min(480px, calc(100vw - 32px));
+    max-height: min(70vh, 560px);
+    overflow-y: auto;
+    padding: 6px;
+    border-radius: var(--r-card);
+    background: var(--surface-solid);
+    border: 1px solid var(--edge-strong);
+    box-shadow: var(--shadow-lift);
+    text-align: left;
 }
 
-.docs-search-page-input {
-    width: 100%;
-    min-height: 2.75rem;
-    padding: 0.6rem 0.9rem 0.6rem 2.4rem;
-    border: 1px solid var(--bs-border-color, #dee2e6);
-    border-radius: $docs-search-radius;
-    background: var(--bs-body-bg, #fff);
-    color: var(--bs-body-color, #212529);
-    font-size: 1rem;
+.docs-shell .docs-search-result {
+    display: block;
+    padding: 10px 12px;
+    border-radius: var(--r-control);
+    color: var(--ink);
 }
 
-.docs-search-page-input:focus {
-    outline: 2px solid var(--bs-primary, #0d6efd);
-    outline-offset: 1px;
-    border-color: var(--bs-primary, #0d6efd);
-}
-
-.docs-search-page-status {
-    margin: 1rem 0 0.5rem;
-    font-size: 0.9rem;
-    color: var(--bs-secondary-color, #6c757d);
-}
-
-.docs-search-page-results {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-}
-
-.docs-search-page-results .docs-search-result {
-    padding: 0.9rem 1rem;
-    border: 1px solid var(--bs-border-color, #dee2e6);
-    border-radius: $docs-search-radius;
-    background: var(--bs-body-bg, #fff);
-}
-
-// ---------------------------------------------------------------------------
-// Section filters
-// ---------------------------------------------------------------------------
-
-.docs-search-page-filters {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin-top: 1rem;
-}
-
-.docs-search-filter {
-    min-height: 2.25rem;
-    padding: 0.35rem 0.75rem;
-    border: 1px solid var(--bs-border-color, #dee2e6);
-    border-radius: 999px;
-    background: var(--bs-body-bg, #fff);
-    color: var(--bs-body-color, #212529);
-    font-size: 0.8125rem;
-    line-height: 1.3;
-}
-
-.docs-search-filter:hover {
-    border-color: var(--bs-primary, #0d6efd);
-}
-
-.docs-search-filter.is-active {
-    border-color: var(--bs-primary, #0d6efd);
-    background: var(--bs-primary, #0d6efd);
-    color: #fff;
-}
-
-.docs-search-filter:focus-visible {
-    outline: 2px solid var(--bs-primary, #0d6efd);
-    outline-offset: 2px;
-}
-
-// ---------------------------------------------------------------------------
-// Shared result presentation
-// ---------------------------------------------------------------------------
-
+.docs-shell .docs-search-result:hover,
 .docs-search-result.is-active {
-    background: var(--bs-secondary-bg, #e9ecef);
-    outline: 2px solid var(--bs-primary, #0d6efd);
-    outline-offset: -2px;
+    background: var(--accent-soft);
+    text-decoration: none;
+}
+
+.docs-search-result-title {
+    display: block;
+    font-weight: 600;
+    font-size: 14.5px;
+    line-height: 1.35;
+    color: var(--ink);
+}
+
+.docs-search-result-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+}
+
+.docs-search-result-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 3px;
+    font-size: 13.5px;
+    line-height: 1.45;
+    color: var(--ink-2);
 }
 
 .docs-search-result mark {
     padding: 0 0.1em;
-    border-radius: 0.15rem;
-    background: var(--bs-warning-bg-subtle, #fff3cd);
+    border-radius: 3px;
+    background: var(--accent-soft);
     color: inherit;
+    font-weight: 600;
 }
 
-.docs-search-view-all {
+.docs-search-empty {
+    margin: 0;
+    padding: 14px 12px;
+    font-size: 14px;
+    color: var(--ink-2);
+}
+
+.docs-shell .docs-search-view-all {
     display: block;
-    padding: 0.65rem 1rem;
-    border-top: 1px solid var(--bs-border-color, #dee2e6);
-    font-size: 0.8125rem;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--edge-strong);
+    font-size: 13.5px;
     font-weight: 600;
     text-align: center;
-    text-decoration: none;
 }
 
 // ---------------------------------------------------------------------------
-// Search sheet field wrapper
+// Full-screen search on small screens
 // ---------------------------------------------------------------------------
+
+.docs-search-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 1070;
+    display: flex;
+    flex-direction: column;
+    background: var(--backdrop);
+}
+
+.docs-search-sheet-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--edge-strong);
+    background: var(--topbar-bg);
+}
 
 .docs-search-sheet-field {
     position: relative;
@@ -148,30 +181,143 @@ $docs-search-radius: 0.5rem;
 
 .docs-search-sheet-field .bi-search {
     position: absolute;
-    left: 0.85rem;
-    color: var(--bs-secondary-color, #6c757d);
+    left: 14px;
+    color: var(--ink-3);
     pointer-events: none;
 }
 
-.docs-search-sheet-field .docs-search-sheet-input {
-    padding-left: 2.35rem;
+.docs-search-sheet-input {
+    width: 100%;
+    height: 44px;
+    padding: 0 14px 0 40px;
+    border-radius: 12px;
+    border: 1px solid var(--edge-strong);
+    background: var(--surface-solid);
+    color: var(--ink);
+    font: 16px/1.2 var(--font);
 }
 
-// Prevent background scrolling while the sheet is open.
-body.docs-search-sheet-open {
-    overflow: hidden;
+.docs-search-sheet-close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: var(--r-control);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 18px;
 }
 
-// The mobile trigger is only relevant below the md breakpoint; the inline top
-// bar search takes over at and above it.
+.docs-search-sheet-results {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+// ---------------------------------------------------------------------------
+// Search page
+// ---------------------------------------------------------------------------
+
+.docs-search-page {
+    max-width: 780px;
+}
+
+.docs-search-page-field {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.docs-search-page-field .bi-search {
+    position: absolute;
+    left: 16px;
+    color: var(--ink-3);
+    pointer-events: none;
+}
+
+.docs-search-page-input {
+    width: 100%;
+    height: 52px;
+    padding: 0 16px 0 44px;
+    border-radius: 14px;
+    border: 1px solid var(--edge-strong);
+    background: var(--surface-strong);
+    color: var(--ink);
+    font: 17px/1.2 var(--font);
+    box-shadow: var(--shadow-tile);
+}
+
+.docs-search-page-input:focus {
+    outline: 0;
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.docs-search-page-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+}
+
+.docs-search-filter {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--edge-strong);
+    background: var(--surface-strong);
+    color: var(--ink-2);
+    font: 500 13.5px/1.3 var(--font);
+    cursor: pointer;
+}
+
+.docs-search-filter:hover {
+    border-color: var(--accent-line);
+    color: var(--ink);
+}
+
+.docs-search-filter.is-active {
+    border-color: var(--accent-fill);
+    background: var(--accent-fill);
+    color: var(--on-accent);
+}
+
+.docs-search-page-status {
+    margin: 16px 0 8px;
+    font-size: 14px;
+    color: var(--ink-2);
+}
+
+.docs-search-page-results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.docs-shell .docs-search-page-results .docs-search-result {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--surface-strong);
+    border: 1px solid var(--edge-strong);
+}
+
+.docs-shell .docs-search-page-results .docs-search-result:hover,
+.docs-search-page-results .docs-search-result.is-active {
+    border-color: var(--accent-line);
+    background: var(--surface-solid);
+}
+
 @media (min-width: $bp-md) {
-    .docs-mobile-search-toggle {
-        display: none;
+    .docs-topbar-search {
+        display: flex;
     }
-}
 
-@media (max-width: ($bp-md - 0.02px)) {
-    .docs-search-page {
-        max-width: 100%;
+    .docs-mobile-search-toggle {
+        display: none !important;
+    }
+
+    .docs-search-sheet {
+        display: none !important;
     }
 }

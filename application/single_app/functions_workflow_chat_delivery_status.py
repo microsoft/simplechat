@@ -19,8 +19,8 @@ from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from functions_m365_workflow_binding import M365_WAITING_STATES
-from functions_person_wait import workflow_person_wait
-from functions_rate_limit import LIMIT_CODES
+from functions_orchestration_waits import WAITS_ON
+from functions_person_wait import output_needs_review, workflow_person_wait
 from functions_workflow_alert_safety import sanitize_workflow_alert_record
 from functions_workflow_chat_delivery import (
     CHAT_TRIGGER_SOURCE,
@@ -45,6 +45,7 @@ from functions_workflow_chat_delivery import (
     RUNTIME_ACTIVE_STATES,
     RUNTIME_RESUMABLE_STATES,
     RUNTIME_TERMINAL_STATES,
+    RUN_FAILURE_REASON_CODES,
     RUNTIME_WAITING_STATES,
     STATUS_DELIVERED,
     STATUS_EXPIRED,
@@ -149,6 +150,8 @@ _PROJECTION = ', '.join((
     'c.runtime.limits.deadline_at AS projection_deadline_at',
     'c.runtime.gate.id AS projection_gate_id',
     'c.runtime.gate.reason_code AS projection_gate_reason_code',
+    'c.runtime.gate.wait.waits_on AS projection_gate_waits_on',
+    'c.runtime.gate.publication.state AS projection_gate_publication_state',
     'c.chat_delivery.status AS delivery_status',
     'c.chat_delivery.generation AS delivery_generation',
     'c.chat_delivery.message_id AS delivery_message_id',
@@ -364,7 +367,7 @@ class _RequestReads:
 
 
 def _view(*, version, state, phase, progress, can_resume, deleted, deadline_at, gate_id, gate_reason_code,
-          gate_choices=None):
+          gate_waits_on=None, gate_publication_state=None, gate_choices=None):
     return {
         'version': _count(version),
         'state': _known_state(state),
@@ -375,6 +378,9 @@ def _view(*, version, state, phase, progress, can_resume, deleted, deadline_at, 
         'deadline_at': deadline_at,
         'gate_id': _identifier(gate_id),
         'gate_reason_code': _code(gate_reason_code),
+        # What a wait on the run's own work is on, and how far a publication it waits on is.
+        'gate_waits_on': gate_waits_on if gate_waits_on in WAITS_ON else None,
+        'gate_publication': {'state': _code(gate_publication_state)},
         # The gate's own choices, read live; a stored row has none and takes its kind's.
         'gate_choices': [
             choice for choice in gate_choices if isinstance(choice, str)
@@ -393,12 +399,16 @@ def _stored_view(item):
         deadline_at=item.get('projection_deadline_at'),
         gate_id=item.get('projection_gate_id'),
         gate_reason_code=item.get('projection_gate_reason_code'),
+        gate_waits_on=item.get('projection_gate_waits_on'),
+        gate_publication_state=item.get('projection_gate_publication_state'),
     )
 
 
 def _live_view(projection):
     limits = projection.get('limits') if isinstance(projection.get('limits'), Mapping) else {}
     gate = projection.get('gate') if isinstance(projection.get('gate'), Mapping) else {}
+    wait = gate.get('wait') if isinstance(gate.get('wait'), Mapping) else {}
+    publication = gate.get('publication') if isinstance(gate.get('publication'), Mapping) else {}
     return _view(
         version=projection.get('version'),
         state=projection.get('state'),
@@ -409,6 +419,8 @@ def _live_view(projection):
         deadline_at=limits.get('deadline_at'),
         gate_id=gate.get('id'),
         gate_reason_code=gate.get('reason_code'),
+        gate_waits_on=wait.get('waits_on'),
+        gate_publication_state=publication.get('state'),
         gate_choices=gate.get('choices'),
     )
 
@@ -417,11 +429,18 @@ def _deadline_paused(state, view):
     return state == 'paused' and REASON_DEADLINE_EXCEEDED in (view['gate_reason_code'], view['phase'])
 
 
-def _status_and_phase(state, *, expired):
+def _waits_on_its_own_work(state, view):
+    """A run waiting for work it started itself is running: the person has nothing to do (from 1.0.381)."""
+    return state == 'waiting_output' and not output_needs_review({'publication': view['gate_publication']})
+
+
+def _status_and_phase(state, view, *, expired):
     if expired:
         return 'expired', 'failed'
     if state in ('queued', 'running'):
         return state, 'running'
+    if _waits_on_its_own_work(state, view):
+        return 'running', 'running'
     if state in RESULT_RUN_STATES:
         return state, 'finished'
     if state in FAILED_RUN_STATES or state == 'skipped':
@@ -437,6 +456,8 @@ def _status_and_phase(state, *, expired):
 
 
 def _waiting(state, view, run_id):
+    if _waits_on_its_own_work(state, view):
+        return None
     if state == 'waiting_approval':
         reason, action = 'approval', WAITING_ACTION_APPROVE
     elif state == 'awaiting_sign_in':
@@ -454,7 +475,9 @@ def _waiting(state, view, run_id):
         return None
     # The typed wait's choices: what the person can do about it (from 1.0.194).
     waiting = workflow_person_wait(
-        state, run_id=run_id, gate={'id': view['gate_id'], 'choices': view.get('gate_choices')},
+        state, run_id=run_id, gate={
+            'id': view['gate_id'], 'choices': view.get('gate_choices'), 'publication': view['gate_publication'],
+        },
     )
     return {
         'reason': reason, 'action': action, 'gate_id': view['gate_id'],
@@ -519,13 +542,14 @@ def _failure(status, state, view, run_error_code=None):
     if status == 'expired':
         code = REASON_DEADLINE_EXCEEDED
     elif status == 'failed':
-        limit = run_error_code if run_error_code in LIMIT_CODES else None
-        candidate = view['gate_reason_code'] or limit or state
+        stated = run_error_code if run_error_code in FAILURE_REASON_CODES else None
+        candidate = view['gate_reason_code'] or stated or state
         code = candidate if candidate in FAILURE_REASON_CODES else 'failed'
     else:
         return None, None
     text = failure_reason_text(code)
-    return text[:1].upper() + text[1:] + '.', code
+    # The sentence states the cause. The code stays one that every open page knows.
+    return text[:1].upper() + text[1:] + '.', code if code in RUN_FAILURE_REASON_CODES else 'failed'
 
 
 def _retry_blocked(view, runtime_version, item, workflow_read, run_id, delivery_status, now):
@@ -597,7 +621,7 @@ def _status_row(item, reads, now):
     delivery = _delivery(item)
     raw_delivery_status = item.get('delivery_status')
     expired = not terminal and (raw_delivery_status == STATUS_EXPIRED or _deadline_paused(state, view))
-    status, phase = _status_and_phase(state, expired=expired)
+    status, phase = _status_and_phase(state, view, expired=expired)
     waiting = _waiting(state, view, run_id)
     error, error_code = _failure(status, state, view, item.get('run_error_code'))
 
@@ -629,6 +653,8 @@ def _status_row(item, reads, now):
             parse_delivery_timestamp(completed_at) if terminal else now,
         ),
         'waiting': waiting,
+        # What a running run waits for: a calculation, a file, another run or a publication.
+        'waiting_on': view['gate_waits_on'] if status == 'running' and _waits_on_its_own_work(state, view) else None,
         'delivery': delivery,
         'error': error,
         'error_code': error_code,

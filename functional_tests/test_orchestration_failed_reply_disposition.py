@@ -286,12 +286,12 @@ def test_the_attempt_the_server_follows_is_given_its_decision(modules, monkeypat
         lambda record, recovery, user_id, settings: (seen.append((record, recovery, user_id)) or RUN23_DECISION, None),
     )
     followed = Execution()
-    route._follow_attempt(followed, run_id="run-1", conversation_id="c", user_id="owner", settings={}, followed=True)
+    route._follow_attempt(followed, run_id="run-1", conversation_id="c", user_id="owner", settings={}, followed=True, driver=route.request_driver())
     assert followed.continuation_decider({"id": "run-1"}, {"eligible": True}) == RUN23_DECISION
     assert seen == [({"id": "run-1"}, {"eligible": True}, "owner")]
     alone = Execution()
     alone.continuation_decider = object()
-    route._follow_attempt(alone, run_id="run-1", conversation_id="c", user_id="owner", settings={}, followed=False)
+    route._follow_attempt(alone, run_id="run-1", conversation_id="c", user_id="owner", settings={}, followed=False, driver=route.request_driver())
     assert alone.continuation_decider is None
 
 

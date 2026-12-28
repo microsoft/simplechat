@@ -884,6 +884,7 @@ def build_plan_edit_outcome(
             revision=int(record.get('revision') or 0) + 1, planner_model=planner_model,
             contract_version=contract_version, existing_results=existing_results,
             composition_profiles=composition_profiles, export_catalog=admitted_catalog,
+            on_workflow_limit=lambda counted: context['workflow_planning'].update(counted),
         )
     except ModelCatalogError as exc:
         # Auto binds every revised step again; an unreachable inventory keeps the plan as it was.

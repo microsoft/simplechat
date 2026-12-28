@@ -9,7 +9,7 @@ version: "0.261.303"
 
 <!-- action-slug: m365-onedrive -->
 
-## What this action does
+## What it does
 
 Microsoft 365 OneDrive searches accessible work or school OneDrive content and
 retrieves evidence for an agent's answer. It does not copy files into a
@@ -18,6 +18,26 @@ SimpleChat workspace or build another Azure AI Search index.
 Use it when a file is already maintained in Microsoft 365 and the question
 needs its content, not just a filename listing. A request can identify a
 folder or file; action configuration does not impose separate folder allowlists.
+
+## When to use it
+
+- **Choose it when** a file people keep in OneDrive should ground an answer, and syncing it into a workspace isn't wanted.
+- **Choose something else when** the files should be searchable by a whole group every day: sync them into a group workspace with File Sync.
+
+## Example request
+
+> Find my latest budget spreadsheet in OneDrive and tell me which line items are over plan.
+
+## What an admin sets up
+
+- Microsoft 365 turned on under Admin Settings > Enterprise Connections, with OneDrive allowed and its delegated permissions granted.
+- A model with published token limits for the agent, so file content can be sized to fit.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+- **Workflows** with a Microsoft 365 **Run as** account, which run as that person after they approve.
 
 ## Retrieval and larger files
 
@@ -47,8 +67,7 @@ downloaded from the card.
 Cited files, and every file whose content was captured or read for an answer,
 are listed under **SharePoint & OneDrive** in the conversation's **Documents**
 pane with **Open online**. A list of files uses one line per file:
-"**File name** — OneDrive, modified Sep 1, 2026", followed by its chip. See
-[Microsoft 365 Source Citations](https://github.com/microsoft/simplechat/blob/13db876626a043e2c7b30f054354f07c9a1633b9/docs/explanation/features/M365_SOURCE_CITATIONS.md).
+"**File name** — OneDrive, modified Sep 1, 2026", followed by its chip.
 
 ## What sharing means
 
@@ -61,13 +80,13 @@ Evidence is labeled with source and capture information and follows conversation
 retention. Disconnecting Microsoft 365 does not retract an already-published copy.
 
 
-## V2 action configuration
+## Modern interface action configuration
 
-The V2 editor registers this as a native Microsoft 365 action instead of relying on the legacy Microsoft Graph action. Capability switches come from the action catalogue and are stored under `additionalFields.m365_capabilities`, so owners can expose only the calendar, email, file, or site operations this action needs.
+The Modern interface editor registers this as a native Microsoft 365 action instead of relying on the legacy Microsoft Graph action. Capability switches come from the action catalogue and are stored under `additionalFields.m365_capabilities`, so owners can expose only the calendar, email, file, or site operations this action needs.
 
 The Microsoft Graph endpoint is read-only and derived from the deployment cloud: commercial deployments use `graph.microsoft.com`, and US Government deployments use `graph.microsoft.us`. Custom cloud endpoint behavior follows the deployment's configured Microsoft 365 runtime instead of being edited per action.
 
-Connection testing appears in **Authentication**, after the delegated or workflow identity choice. The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
+Connection testing appears in **Authentication**, after the delegated or workflow identity choice. The Modern interface editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 ## Related
 

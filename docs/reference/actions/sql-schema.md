@@ -10,13 +10,29 @@ audience: user
 
 {% include media.html src="reference/actions-sql-schema-configuration.png" alt="SQL Schema action configuration UI." title="SQL Schema configuration" capture="Capture the SQL Database Configuration panel with Schema Plugin selected. Redact connection strings and credentials." %}
 
-## What this action does
+## What it does
 
 SQL Schema inspects a configured relational database and returns database schema, table lists, table details, and foreign-key relationships. It is the discovery companion for SQL Query.
 
-## Why and when to use it
+## When to use it
+
+- **Choose it when** an agent must learn a database's structure before it writes queries.
+- **Choose something else when** you want rows of data: use SQL Database, which now includes schema discovery.
 
 Use SQL Schema when an agent must understand table names, column names, types, and relationships before creating SQL. It is safer than pasting schema into prompts and reduces invalid queries. Do not use it to retrieve business rows; use SQL Query for data retrieval. The create-action UI hides the separate `sql_schema` type, but the combined SQL configuration panel includes **Schema Plugin**.
+
+## Example request
+
+> What tables hold customer orders, and how do they join to the customers table?
+
+## What an admin sets up
+
+- Created through the SQL Database setup by choosing the schema option; it isn't offered as a separate type.
+- An account that can read the database's metadata.
+
+## Where it's used
+
+- **Agents** that already have it attached, in chat and in workflows that run those agents.
 
 ## Before you start
 
@@ -40,7 +56,7 @@ For existing actions:
 6. Use **Table Filter** to narrow discovery, for example `user_*` or `*_log`.
 7. Use the connection check in **Authentication** before saving.
 
-The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
+The Modern interface editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 ### Managed identity compatibility
 
@@ -74,7 +90,7 @@ the separate database-access prerequisites.
 Since **0.261.351**, SQL Schema uses the same credential-safe connection diagnostics as SQL Database. A connection failure in `get_database_schema` includes an application-owned `error_code`; the table-list, table-detail, and relationship methods raise the same safe connection exception. This does not change metadata permissions or the handling of errors after a connection succeeds.
 
 Since **0.261.356**, connection-check failures also show a diagnostic reference
-in V2. An administrator can correlate it with the server's effective connection
+in the Modern interface. An administrator can correlate it with the server's effective connection
 context and failure stage using the
 [SQL logging runbook]({{ '/reference/logging-tags/' | relative_url }}#connection-context-and-diagnostic-references).
 SQL Schema runtime connection creation records the same safe context server-side.

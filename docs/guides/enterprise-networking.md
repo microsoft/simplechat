@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "Enterprise Networking"
+title: "Enterprise networking"
 permalink: /guides/enterprise-networking/
-menubar: docs_menu
-accent: teal
-eyebrow: "How-To Guide"
-description: "Use private endpoints, VNets, and private DNS to move Simple Chat into an enterprise network boundary without losing deployment or service connectivity."
-hero_icons: ["bi-diagram-3", "bi-shield-lock", "bi-hdd-network"]
-hero_pills: ["Private endpoints across services", "DNS and route-all matter", "Deployment runner connectivity first"]
-hero_links: [{ label: "Special setup scenarios", url: "/deploy/special-scenarios/", style: "primary" }, { label: "Managed identity guide", url: "/guides/use-managed-identity/", style: "secondary" }]
+description: "Use private endpoints, VNets, and private DNS to move SimpleChat into an enterprise network boundary without losing deployment or service connectivity."
 section: "Guides"
 redirect_from:
   - /how-to/enterprise_networking/
@@ -46,13 +40,11 @@ Enterprise networking changes the deployment story as much as the runtime story.
 
 ## Overview
 
-Enterprise networking for Simple Chat involves:
+Enterprise networking for SimpleChat involves:
 - **Private Endpoints**: Secure connections to Azure services
 - **Virtual Networks (VNets)**: Isolated network environments  
 - **Subnets**: Segmented network spaces for different components
 - **Private DNS Zones**: Internal name resolution
-
-{% include media.html id="slide-networking" %}
 
 This is a **configured reference pattern**, not the default topology or a
 promise that every optional service and external connection has a private
@@ -132,7 +124,7 @@ Endpoint entries assume private networking and the corresponding optional resour
 ## Prerequisites
 
 - Azure subscription with network administrator permissions
-- Simple Chat already deployed (can be reconfigured for private networking)
+- SimpleChat already deployed (can be reconfigured for private networking)
 - Understanding of Azure networking concepts
 - Planning for IP address ranges and network topology
 
@@ -278,7 +270,7 @@ Outbound Rules:
 
 ## Step 4: Create Private Endpoints
 
-Create Private Endpoints for each Azure service Simple Chat uses.
+Create Private Endpoints for each Azure service SimpleChat uses.
 
 ### Azure Cosmos DB Private Endpoint
 
@@ -621,4 +613,4 @@ Solution:
 - [ ] Document network configuration
 - [ ] Train operations team on troubleshooting
 
-This enterprise networking setup provides the foundation for a secure, compliant Simple Chat deployment that meets the strictest enterprise security requirements.
+This enterprise networking setup provides the foundation for a secure, compliant SimpleChat deployment that meets the strictest enterprise security requirements.

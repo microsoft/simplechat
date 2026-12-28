@@ -7,8 +7,6 @@ audience: user
 version: "0.261.137"
 ---
 
-# Choose models for orchestration
-
 Implemented in version: **0.261.126**.
 
 ## When Auto is useful
@@ -18,8 +16,6 @@ reasoning. In React V2's **Orchestrate** mode, **Auto - choose per step** lets t
 server choose a connected model for each model-backed step rather than forcing
 the whole plan through one model. The administrator must enable orchestration
 and publish usable connections with suitable catalog profiles.
-
-{% include media.html id="slide-model-routing" %}
 
 This is not the **Auto** approval preference: approval controls whether a plan
 runs automatically; model Auto controls which model each step uses.
