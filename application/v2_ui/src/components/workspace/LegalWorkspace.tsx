@@ -10,20 +10,20 @@ import { groupWorkspacePath } from '../../lib/groupWorkspaceNavigation';
 import { ActionPopover } from '../ui/ActionPopover';
 import { Pill } from './primitives';
 
-const DELETE_RULE = 'Deleting a document, prompt or agent memory needs a second person. The workspace itself, and the '
-    + 'conversations that use its documents, can\u2019t be deleted for now.';
+const DELETE_RULE = 'Deleting a document, prompt or agent memory needs approval from a second person. The workspace itself '
+    + 'and the conversations that use its documents can\u2019t be deleted for now.';
 
 /** Before the workspace exists, nobody can say yet whether it will keep its own copies. This is true either way. */
-const CREATE_DELETE_RULE = 'Deleting a document, prompt or agent memory needs a second person. The workspace itself can\u2019t '
-    + 'be deleted for now, and the conversations that use its documents are kept.';
+const CREATE_DELETE_RULE = 'Deleting a document, prompt or agent memory needs approval from a second person. The workspace '
+    + 'itself can\u2019t be deleted for now, and the conversations that use its documents are kept.';
 
-export const LEGAL_WORKSPACE_NOTICE = 'This is a legal workspace, and it is on legal hold. The hold can\u2019t be '
-    + `released. ${DELETE_RULE} Who can read your conversations has not changed.`;
+export const LEGAL_WORKSPACE_NOTICE = `This is a legal workspace, so it is always on legal hold. ${DELETE_RULE} `
+    + 'Your conversations are as private as they are in any other group.';
 
 const RULES: { icon: LucideIcon; title: string; text: string }[] = [
-    { icon: Lock, title: 'On legal hold from the start', text: 'The hold can\u2019t be released.' },
+    { icon: Lock, title: 'Always on legal hold', text: 'The hold starts when you create the workspace and can\u2019t be released.' },
     { icon: UserCheck, title: 'Deleting is restricted', text: CREATE_DELETE_RULE },
-    { icon: Scale, title: 'The type is permanent', text: 'You can\u2019t change it later.' },
+    { icon: Scale, title: 'This choice is permanent', text: 'You can\u2019t change the workspace type later.' },
 ];
 
 /** What choosing a legal workspace means, for the person about to create one. */
@@ -41,12 +41,12 @@ export function LegalWorkspaceRules({ id }: { id: string }) {
 }
 
 /** Once the workspace keeps its own copy, a member can clear their list without the case losing anything. */
-const RECORD_RULES = 'This is a legal workspace, and it is on legal hold. The hold can\u2019t be '
-    + 'released. Deleting a document, prompt or agent memory needs a second person. The workspace itself can\u2019t be '
-    + 'deleted for now. Conversations that use its documents are kept as part of its record. You can remove one without '
-    + 'files or saved results from your own list, and the record keeps its copy.';
+const RECORD_RULES = 'This is a legal workspace, so it is always on legal hold. Deleting a document, prompt or agent memory '
+    + 'needs approval from a second person, and the workspace itself can\u2019t be deleted for now. It also keeps a copy of '
+    + 'the conversations that use its documents. You can still remove a conversation from your own list if it has no files '
+    + 'or saved results.';
 
-export const LEGAL_WORKSPACE_RECORD_NOTICE = `${RECORD_RULES} Who can read your conversations has not changed.`;
+export const LEGAL_WORKSPACE_RECORD_NOTICE = `${RECORD_RULES} Your conversations are as private as they are in any other group.`;
 
 export const LEGAL_WORKSPACE_READING_NOTICE = `${RECORD_RULES} The Owner and Admins can read conversations that started `
     + 'after everyone in them accepted the workspace agreement. They need someone else\u2019s approval for older ones, and for '
@@ -80,7 +80,7 @@ export function LegalWorkspaceBar({ keepsRecord, teamReads, holdGroupId }: {
             className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-edge bg-info-soft px-4 py-1.5 text-xs text-text-1">
             <Scale size={14} className="shrink-0 text-info" aria-hidden="true" />
             <strong className="font-semibold">Legal workspace, on hold.</strong>
-            <span>Deleting a document, prompt or memory needs a second person.</span>
+            <span>Deleting a document, prompt or memory needs approval from a second person.</span>
             <button ref={anchor} type="button" aria-expanded={open} aria-controls={open ? 'legal-workspace-meaning' : undefined}
                 className="text-accent underline focus-visible:outline-2 focus-visible:outline-accent" onClick={() => setOpen((value) => !value)}>
                 What this means

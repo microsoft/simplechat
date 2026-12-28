@@ -74,7 +74,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
             setState(dialog === 'place'
                 ? await placeLegalHold(source, reason.trim(), caseNumber.trim())
                 : await askToReleaseLegalHold(source, reason.trim()));
-            toast.success(dialog === 'place' ? 'Legal hold placed.' : 'Release requested. A different person has to approve it.');
+            toast.success(dialog === 'place' ? 'Legal hold placed.' : 'Release requested. Someone else needs to approve it.');
             setDialog(null);
         } catch (cause) {
             const message = errorMessage(cause, 'The request could not be completed.');
@@ -103,8 +103,8 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                     {state ? <Pill tone={hold ? 'warn' : 'neutral'}>{hold ? 'On hold' : 'Not on hold'}</Pill> : null}
                 </div>
                 <p className="mt-0.5 max-w-2xl text-sm text-text-3">
-                    {hold ? 'Nothing kept here can be deleted by one person, and retention doesn\u2019t remove it.'
-                        : 'Keep everything in this group until two people agree to release it.'}
+                    {hold ? 'Deleting anything in this group needs approval from a second person, and retention policies are paused.'
+                        : 'Protect everything in this group from being deleted.'}
                 </p>
             </div>
             {loading ? (
@@ -120,8 +120,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
             ) : null}
             {state && !state.past_conversations_read ? (
                 <p role="note" className="rounded-lg bg-warn-soft p-3 text-xs leading-relaxed text-text-1">
-                    Past conversations haven&apos;t all been read yet, so a hold may not cover every earlier conversation that used
-                    this group&apos;s documents. An administrator can check progress in Admin Settings.
+                    We&apos;re still checking older conversations, so the hold may miss some that used this group&apos;s documents. An administrator can see the progress in Admin Settings.
                 </p>
             ) : null}
             {state ? (
@@ -135,7 +134,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                                 <div className="sm:col-span-2"><dt className="text-xs text-text-3">Reason</dt><dd className="whitespace-pre-wrap break-words">{hold.reason}</dd></div>
                             </dl>
                         ) : (
-                            <p className="text-sm text-text-2">It takes effect right away. Releasing it later needs two people.</p>
+                            <p className="text-sm text-text-2">The hold starts right away. Releasing it later will need approval from a second person.</p>
                         )}
                         {!hold ? (
                             <GlassButton size="sm" variant="primary" disabled={disabled || loading} onClick={() => open('place')}>Place on legal hold</GlassButton>
@@ -146,7 +145,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                         ) : null}
                     </GlassPanel>
                     <GlassPanel className="space-y-3 p-4">
-                        <h3 className="text-sm font-semibold text-text-1">{hold ? 'What is kept' : 'What a hold keeps'}</h3>
+                        <h3 className="text-sm font-semibold text-text-1">{hold ? "What's on hold" : 'What a hold covers'}</h3>
                         <ul className="space-y-1.5 text-sm text-text-2">
                             {KEPT_ITEMS.filter((item) => (item !== FOLLOW_UPS_LABEL || followUps) && (item !== MONITORING_ITEM || monitoring)).map((item) => (
                                 <li key={item} className="flex items-center gap-2">
@@ -163,7 +162,7 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                     <div role="status" className="min-w-0 flex-1">
                         <p className="font-medium text-text-1">Release requested by {request.requested_by || 'someone'}</p>
                         <p className="break-words">{request.reason}</p>
-                        <p className="text-xs text-text-3">A different person has to approve it by {when(request.expires_at)}. The hold stays until then.</p>
+                        <p className="text-xs text-text-3">Someone else needs to approve this by {when(request.expires_at)}.</p>
                     </div>
                     <OpenRequestLink requestId={request.id} groupId={groupId} />
                 </GlassPanel>
@@ -173,8 +172,8 @@ export function LegalHoldPanel({ groupId, controlCenter = false, disabled = fals
                 <ConfirmDialog
                     title={dialog === 'place' ? 'Place this group on legal hold?' : 'Ask to release this hold?'}
                     description={dialog === 'place'
-                        ? 'It takes effect right away. Releasing it later needs two people.'
-                        : 'The hold stays in place until a different person approves.'}
+                        ? 'The hold starts right away. Releasing it later will need approval from a second person.'
+                        : 'The hold will be released after someone else approves your request.'}
                     confirmLabel={dialog === 'place' ? 'Place hold' : 'Send request'}
                     tone="primary" busy={busy} confirmDisabled={!reason.trim()}
                     onClose={() => { if (!busy) setDialog(null); }} onConfirm={() => void submit()}>

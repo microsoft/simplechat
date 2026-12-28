@@ -35,11 +35,11 @@ export function ArchiveGapReview({ state, disabled, backLabel, error, onBack, on
             <GlassButton size="sm" onClick={onBack}><ArrowLeft size={14} aria-hidden="true" />{backLabel}</GlassButton>
             <div>
                 <h2 ref={heading} tabIndex={-1} className="text-base font-semibold text-text-1 focus:outline-none">
-                    {canAccept ? 'Read what is missing from the package' : 'What is missing from the package'}
+                    {canAccept ? 'Review what is missing from the package' : 'What is missing from the package'}
                 </h2>
                 <p className="mt-0.5 text-sm text-text-3">
                     {(work?.gap_count ?? 0).toLocaleString()}{total ? ` of ${total.toLocaleString()}` : ''} items are missing or can&apos;t be confirmed.
-                    {canAccept ? ' Tick each reason once you have read it.' : ''}
+                    {canAccept ? ' Check off each reason after you review it.' : ''}
                 </p>
             </div>
             <ul className="space-y-3">
@@ -72,9 +72,9 @@ export function ArchiveGapReview({ state, disabled, backLabel, error, onBack, on
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="min-w-0 flex-1 basis-60 text-sm text-text-2">
                         {canAccept ? <>
-                            <Pill tone={readCount === reasons.length ? 'ok' : 'neutral'}>{readCount} of {reasons.length} reasons read</Pill>{' '}
-                            You are recorded as the person who accepted these gaps, with the list as you see it now.
-                        </> : 'You asked for this archive, so someone else has to accept what is missing from it.'}
+                            <Pill tone={readCount === reasons.length ? 'ok' : 'neutral'}>{readCount} of {reasons.length} reasons reviewed</Pill>{' '}
+                            Your name and this list will be saved with the archive.
+                        </> : 'Because you asked for this archive, someone else needs to review the missing items.'}
                     </p>
                     <div className="ml-auto flex flex-wrap items-center gap-2">
                         <GlassButton size="sm" disabled={disabled} onClick={onStop}>Stop the archive</GlassButton>

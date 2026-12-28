@@ -48,7 +48,7 @@ const personalOn = { ...index, enable_personal_workspace_conversation_visibility
 const inGroup = { documents: true, group: true, public: false };
 assert.equal(workspaceConversationNotice(index, 'group'), null);
 assert.equal(workspaceConversationNotice({ enable_group_workspace_conversation_visibility: true }, 'group'), null);
-assert.match(workspaceConversationNotice(groupOn, 'group'), /owner and admins can see .*not what was said/);
+assert.match(workspaceConversationNotice(groupOn, 'group'), /owner and admins can see .*but not the messages/);
 assert.equal(workspaceConversationNotice(groupOn, 'public'), null);
 assert.equal(chatConversationNotice(index, inGroup), null);
 assert.equal(chatConversationNotice(groupOn, { ...inGroup, documents: false }), null);

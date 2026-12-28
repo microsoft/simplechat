@@ -337,9 +337,9 @@ def _log_archived(job, person=None):
 
 
 MESSAGES = {
-    STATE_ARCHIVED: ('Group archived', '{name} is archived. Its package was checked.'),
-    STATE_GAPS: ('Archive has gaps', 'The package for {name} was checked and has gaps. Someone other than the requester has to accept them.'),
-    'failed': ('Archive not finished', 'The package for {name} could not be finished. The group stays read-only until someone retries or stops it.'),
+    STATE_ARCHIVED: ('Group archived', '{name} is archived, and its package passed every check.'),
+    STATE_GAPS: ('Archive needs review', 'Some items are missing from the archive of {name}. Someone other than the person who asked for it needs to review them.'),
+    'failed': ('Archive not finished', 'The archive of {name} could not be finished. The group is read-only until someone retries or stops the archive.'),
 }
 
 

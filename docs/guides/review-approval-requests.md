@@ -84,7 +84,7 @@ access lasts, what the reader can and can't do, and the conversations.
   the conversations would get is shown, and it doesn't name the reader. An administrator can decide
   this for every request instead, and then the page says which it is.
 - Choose **Approve reading**, or enter a comment and deny the request.
-- Approving gives read-only access that ends by itself. To end it sooner, open the request again and
+- Approving gives read-only access that ends automatically. To end it sooner, open the request again and
   choose **End access**.
 
 ## Support conversation data requests

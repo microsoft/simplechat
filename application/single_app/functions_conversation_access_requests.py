@@ -195,7 +195,7 @@ def _people_notice(approval, expires_at):
         'title': 'Your conversation can be read',
         'message': (
             f'An Owner or Admin of {group_name} was approved to read {which} used the group\'s documents. '
-            f'They can only read, and only until {expires_at[:10]}.'
+            f'Their access is read-only and ends on {expires_at[:10]}.'
         ),
     }
 
@@ -244,7 +244,7 @@ def carry_out_access_request(approval):
         days=_days_given(approval, settings),
         case_number=metadata.get('case_number'), owner_notified=tell, subject_user_ids=people,
     )
-    message = 'Access was given. It is read-only and ends by itself.'
+    message = 'Access approved. It is read-only and ends automatically.'
     to_tell = [person for person in people if person != approval.get('requester_id')]
     if tell and to_tell and not _tell_people(approval, grant, to_tell):
         log_event(

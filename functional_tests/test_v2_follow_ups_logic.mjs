@@ -1,14 +1,14 @@
 // test_v2_follow_ups_logic.mjs
-// Version: 1.0.467
+// Version: 1.0.482
 // Implemented in: 1.0.467
 // Follow-ups in the browser: what each list asks for, that a due date is a calendar day in every
-// time zone, that an edit sends only what changed, how the history reads, and that the section is
-// left out until the server reports it.
+// time zone, that an edit sends only what changed, how the history reads, that the section is left
+// out until the server reports it, and whether monitoring searches the web for a follow-up.
 
 import assert from 'node:assert/strict';
 import './test_support/tsResolve.mjs';
 
-const { changedFields, describeHistoryEntry, earlierDetail, followUpDraft, followUpListPath } =
+const { changedFields, changesWording, describeHistoryEntry, earlierDetail, followUpDraft, followUpListPath, searchesWeb, tidyDraft } =
     await import('../application/v2_ui/src/lib/followUps.ts');
 const { isPastDue, workspaceDateLabel } = await import('../application/v2_ui/src/lib/followUpDates.ts');
 const { withoutUnreportedSections } = await import('../application/v2_ui/src/lib/workspaceSections.ts');
@@ -33,9 +33,17 @@ for (const zone of ['Pacific/Honolulu', 'UTC', 'Pacific/Kiritimati']) {
 }
 
 // Saving after someone else's edit must not put back the fields this person never touched.
-const opened = followUpDraft({ title: 'A', detail: 'B', due_on: null, tags: ['x'], assigned_to: null });
+const opened = followUpDraft({ title: 'A', detail: 'B', due_on: null, tags: ['x'], assigned_to: null, look_outside: null, search_text: ['a b'] });
 assert.deepEqual(changedFields(opened, { ...opened, tags: ['x'] }), {});
 assert.deepEqual(changedFields(opened, { ...opened, title: 'C', due_on: '2027-01-09' }), { title: 'C', due_on: '2027-01-09' });
+
+// The web search: a follow-up's own choice comes first, and only a real change to the wording counts.
+assert.deepEqual([[null, 'chosen'], [null, 'all'], [false, 'all'], [true, 'chosen']].map(([own, setup]) => searchesWeb(own, setup)),
+    [false, true, false, true]);
+assert.deepEqual(changedFields(opened, tidyDraft({ ...opened, title: ' A ', search_text: [' a  b ', '', 'a b'] })), {});
+assert.deepEqual(changedFields(opened, tidyDraft({ ...opened, search_text: ['a b', 'c'] })), { search_text: ['a b', 'c'] });
+assert.deepEqual(changedFields(opened, { ...opened, look_outside: false }), { look_outside: false });
+assert.deepEqual([{ title: 'C' }, { detail: '' }, { search_text: [] }, { look_outside: true, tags: [] }].map(changesWording), [true, true, true, false]);
 
 const entry = (values) => ({ id: '1', kind: 'edited', text: '', reason: '', changes: [], by: {}, at: '', ...values });
 const uma = { user_id: 'uma', display_name: 'Uma User' };
@@ -49,9 +57,15 @@ const edited = entry({ changes: [
     { field: 'assigned_to', before: uma, after: null }, { field: 'due_on', before: '2027-01-09', after: null },
     { field: 'tags', before: ['x'], after: ['x', 'y'] },
 ] });
-assert.equal(describeHistoryEntry(edited), 'Changed the title from "Old" to "New". Changed the detail. '
-    + "Took it off Uma User's list. Removed the due date. Changed the tags to x, y.");
+assert.equal(describeHistoryEntry(edited), 'Changed the title from "Old" to "New". Changed the details. '
+    + "Unassigned it from Uma User. Removed the due date. Changed the tags to x, y.");
 assert.equal(earlierDetail(edited), 'Earlier words');
+const change = (field, after) => describeHistoryEntry(entry({ changes: [{ field, before: null, after }] }));
+assert.deepEqual([true, false, null].map((value) => change('look_outside', value)),
+    ['Turned on the web search.', 'Turned off the web search.', 'Set the web search to follow the monitoring setup.']);
+assert.equal(change('search_text', ['final rule', 'rule date']), 'Changed the search terms to "final rule", "rule date".');
+assert.equal(change('search_text', []), 'Removed the search terms.');
+assert.equal(change('outside_round', 1), 'Asked monitoring to review previous web results again.');
 
 const descriptors = [{ id: 'prompts', group: 'knowledge' }, { id: 'follow-ups', group: 'knowledge' }];
 const ids = (availability) => withoutUnreportedSections(descriptors, availability).map((section) => section.id);

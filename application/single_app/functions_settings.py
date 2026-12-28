@@ -2470,6 +2470,8 @@ def get_settings(use_cosmos=False, include_source=False):
         'workspace_monitoring_max_tokens_per_run': 1000000,
         'workspace_monitoring_max_documents_per_run': 25,
         'workspace_monitoring_max_run_minutes': 30,
+        'enable_workspace_monitoring_outside_sources': False,
+        'workspace_monitoring_max_outside_checks_per_run': 25,
 
         # Reading a conversation that used a group's documents, after a second person approved it.
         # Needs the group conversation list above, which is where conversations are found.

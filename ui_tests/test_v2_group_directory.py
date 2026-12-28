@@ -352,18 +352,18 @@ def test_creating_a_legal_workspace_sends_the_type_and_tells_the_owner(group_dir
     dialog.get_by_role("radio", name=re.compile("^Legal")).check()
     rules = dialog.get_by_role("listitem")
     expect(rules).to_have_count(3)
-    expect(rules.nth(1)).to_contain_text("needs a second person")
+    expect(rules.nth(1)).to_contain_text("needs approval from a second person")
     dialog.get_by_role("button", name="Create legal workspace", exact=True).click()
     expect(page).to_have_url(re.compile(r"/v2/groups/dir-created-1(?:[/?#]|$)"))
     sent = [entry.body for entry in ui.requests
             if entry.path == "/api/groups/directory" and entry.method == "POST"]
     assert sent == [{"name": "Case 12", "description": "", "workspace_type": "legal"}]
     bar = page.get_by_role("note", name="Legal workspace")
-    expect(bar).to_contain_text("Deleting a document, prompt or memory needs a second person.")
+    expect(bar).to_contain_text("Deleting a document, prompt or memory needs approval from a second person.")
     meaning = page.get_by_role("group", name="What a legal workspace means")
     expect(meaning).to_have_count(0)
     bar.get_by_role("button", name="What this means").click()
-    expect(meaning).to_contain_text("The hold can\u2019t be released.")
+    expect(meaning).to_contain_text("always on legal hold")
     page.keyboard.press("Escape")
     expect(meaning).to_have_count(0)
     expect(bar.get_by_role("button", name="What this means")).to_be_focused()

@@ -128,7 +128,7 @@ def test_an_owner_places_a_hold_and_asks_for_its_release(page, theme, width, hei
     ui = with_hold(GroupSettingsFixture)(page, server)
     ui.open("/groups/group-a/legal-hold", theme=theme, width=width, height=height)
     expect(panel(page).get_by_text("Not on hold")).to_be_visible()
-    expect(panel(page).get_by_role("note")).to_contain_text("haven't all been read")
+    expect(panel(page).get_by_role("note")).to_contain_text("still checking older conversations")
 
     panel(page).get_by_role("button", name="Place on legal hold").click()
     dialog = page.get_by_role("dialog", name="Place this group on legal hold?")
@@ -214,7 +214,7 @@ def test_the_legal_workspace_rules_link_to_the_section_for_people_who_have_it(pa
     meaning = page.get_by_role("group", name="What a legal workspace means")
     page.get_by_role("button", name="What this means").click()
     link = meaning.get_by_role("link", name="Open Legal hold")
-    expect(meaning).to_contain_text("The hold can\u2019t be released.")
+    expect(meaning).to_contain_text("always on legal hold")
     expect(link).to_have_count(1 if linked else 0)
     if linked:
         link.click()
@@ -253,10 +253,10 @@ def test_the_history_shows_what_happened_to_each_request(page):
     rows = page.get_by_test_id("legal-hold-history").get_by_role("listitem")
     expect(rows).to_have_count(6)
     for index, texts in enumerate([
-        ("Release of the hold requested by Olive Owner", "Waiting for a different person"),
+        ("Hold release requested by Olive Owner", "Waiting for approval until"),
         ("Deleted \u201cledger <b>2026</b>.pdf\u201d", "Asked by Olive Owner, approved by Adam Admin"),
         ("denied", "denied by Adam Admin"), ("not approved in time", "Asked by Olive Owner"),
-        ("Release of the hold approved but not carried out", "Reason 2"), ("Hold placed by Olive Owner", "Reason 1"),
+        ("Hold release approved but not carried out", "Reason 2"), ("Hold placed by Olive Owner", "Reason 1"),
     ]):
         for text in texts:
             expect(rows.nth(index)).to_contain_text(text)

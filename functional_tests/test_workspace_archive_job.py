@@ -301,6 +301,9 @@ def fill(world):
         {"id": "monitor", "group_id": "g1", "record_type": "monitor", "state": "off"},
         {"id": "f_1", "group_id": "g1", "record_type": "finding", "state": "new", "found_at": "2026-12-01"},
         {"id": "f_3", "group_id": "g2", "record_type": "finding", "state": "new", "found_at": "2026-12-01"},
+        {"id": "w_1", "group_id": "g1", "record_type": "outside_search", "text": "final rule", "state": "answered"},
+        {"id": "s_1", "group_id": "g1", "record_type": "seen_result", "address": "https://agency.example/rule"},
+        {"id": "c_1", "group_id": "g1", "record_type": "outside_check", "follow_up_id": "w1"},
     )
     cosmos["cosmos_conversations_container"].add(
         {"id": "mine", "user_id": "uma"}, {"id": "hidden", "user_id": "uma"}, {"id": "unrelated", "user_id": "uma"},
@@ -385,6 +388,9 @@ def test_a_package_holds_everything_the_group_has_and_nothing_else(world):
     # Every finding is included, whatever was decided about it, with the setup that found it.
     assert json.loads(files["monitoring/monitor.json"]) == {"id": "monitor", "group_id": "g1", "record_type": "monitor", "state": "off"}
     assert [row["id"] for row in rows(files["monitoring/findings.jsonl"])] == ["f_1", "f_2"]
+    # So is each text that was sent to a web search, and what came of it.
+    assert rows(files["monitoring/web_searches.jsonl"])[0]["text"] == "final rule"
+    assert [rows(files[f"monitoring/{name}.jsonl"])[0]["id"] for name in ("web_results", "web_checks")] == ["s_1", "c_1"]
     # A deleted message is part of the record.
     assert [row["id"] for row in rows(files["conversations/mine/conversations/messages.jsonl"])] == ["m1", "m2"]
     assert rows(files["conversations/mine/thoughts.jsonl"])[0]["id"] == "t1"

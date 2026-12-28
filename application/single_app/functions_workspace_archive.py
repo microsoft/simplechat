@@ -51,7 +51,9 @@ from functions_workspace_archive_package import (
     SEALABLE_OUTCOMES, SEAL_PATH, WORKSPACE_ARCHIVE_OPERATION, build_manifest, count_outcomes, file_entry, hash_chunks,
     json_bytes, json_line, safe_segment, seal_line, stored_file_name, verify_package,
 )
-from functions_workspace_monitoring_policy import RECORD_FINDING, RECORD_MONITOR
+from functions_workspace_monitoring_policy import (
+    RECORD_FINDING, RECORD_MONITOR, RECORD_OUTSIDE_CHECK, RECORD_OUTSIDE_SEARCH, RECORD_SEEN_RESULT,
+)
 from functions_workspace_archive_state import workspace_archive_enabled
 from functions_workspace_conversation_usage import (
     USAGE_KIND_WORKFLOW_RUN, USAGE_STATE_ACTIVE, USAGE_STATE_DELETED,
@@ -388,7 +390,7 @@ def _group_follow_ups(plan):
 
 
 def _group_monitoring(plan):
-    """The group's monitoring setup and every finding."""
+    """The group's monitoring setup, every finding, and what it looked up on the web."""
     return list(_container('cosmos_group_monitoring_records_container').query_items(
         query='SELECT * FROM c WHERE c.group_id = @group_id',
         parameters=[{'name': '@group_id', 'value': plan['group_id']}], partition_key=plan['group_id'],
@@ -559,6 +561,13 @@ def _write_monitoring(item, plan, files, _source_blobs):
     item['index'] = {'count': len(findings)}
     files.json('monitoring/monitor.json', next((row for row in records if row['record_type'] == RECORD_MONITOR), None))
     files.lines('monitoring/findings.jsonl', findings)
+    # Only a group whose monitoring searched the web has these.
+    for record_type, name in (
+        (RECORD_OUTSIDE_SEARCH, 'web_searches'), (RECORD_SEEN_RESULT, 'web_results'), (RECORD_OUTSIDE_CHECK, 'web_checks'),
+    ):
+        rows = sorted((row for row in records if row['record_type'] == record_type), key=lambda row: row['id'])
+        if rows:
+            files.lines(f'monitoring/{name}.jsonl', rows)
     return _written_unless_changed(item, _state_of(stored))
 
 

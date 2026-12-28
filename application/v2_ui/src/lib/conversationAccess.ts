@@ -269,7 +269,7 @@ export function listWithheld(value: GrantedConversation): string[] {
         files ? `Content of ${counted(files, 'attached file', 'attached files')}` : '',
         images ? counted(images, 'image', 'images') : '',
         value.content_scope === 'workspace_turns' && value.hidden_turn_count
-            ? `${counted(value.hidden_turn_count, 'turn that did', 'turns that did')} not use this group's documents` : '',
+            ? `${counted(value.hidden_turn_count, 'question that didn\u2019t', 'questions that didn\u2019t')} use this group's documents` : '',
         value.truncated ? 'The rest of this very long conversation' : '',
     ].filter(Boolean);
 }

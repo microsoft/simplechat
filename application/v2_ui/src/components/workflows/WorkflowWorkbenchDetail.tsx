@@ -161,7 +161,7 @@ export function WorkflowWorkbenchDetail({
                 ) : null}
                 {managed && scope.type === 'group' ? (
                     <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm text-text-2">
-                        Monitoring keeps this workflow. It is set up, run and turned off on the group&apos;s Monitoring page.
+                        Monitoring manages this workflow. To change, run or turn it off, go to the group&apos;s Monitoring page.
                         {monitoringOn ? <> <Link to={`/groups/${encodeURIComponent(scope.groupId)}/monitoring`}
                             className="text-accent underline underline-offset-2">Open Monitoring</Link></> : null}
                     </p>

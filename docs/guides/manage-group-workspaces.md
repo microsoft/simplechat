@@ -134,7 +134,7 @@ run, and they get a notification with a link to the group.
 
 As the Owner, write the agreement under **Settings**, **Workspace agreement**. You can use
 Markdown. In a group that isn't legal, also choose whether to ask before opening the group,
-uploading or chatting. **Check the changes** shows what changes and who has to accept before
+uploading or chatting. **Review changes** shows what changes and who has to accept before
 you save. A new text asks everyone again, you included, and members' scheduled workflows and
 File Sync stop until each person accepts.
 
@@ -472,7 +472,7 @@ read conversations in the list. A different person has to approve.
 2. In **Your request**, enter a reason and, if you have one, a case number. Choose
    how long you need, then choose the **Ask to read** button.
 3. The conversations show **Waiting for approval**. The request expires after three
-   days if nobody decides. To cancel it, choose **Open request** and deny it.
+   days if nobody reviews it. To cancel it, choose **Open request** and deny it.
 4. Once it's approved, choose **Read** on a conversation. It opens in place of the
    list, with your reason, who approved it and the time left in **Your access**.
    Choose **Back to conversations** to return.
