@@ -2,7 +2,7 @@
 # test_geospatial_plugin.py
 """
 Functional test for the Geospatial action: its functions, its registration and its admin switch.
-Version: 1.0.478
+Version: 1.0.486
 Implemented in: 1.0.386
 
 This test ensures that an agent's call returns computed numbers with their unit and method, that a call
@@ -224,6 +224,7 @@ def test_a_geojson_file_is_saved_in_the_calls_conversation(plugin, monkeypatch):
     result = plugin.action.create_geojson_file(json.dumps([{"type": "Feature", "geometry": json.loads(AREA)}]), "Survey: area")
     assert result["success"] is True and result["feature_count"] == 1
     assert result["file_name"] == "Survey area.geojson" and result["generated_file"]["artifact_message_id"] == "file-1"
+    assert result["file_id"] == "file-1", "A map action draws the file by this id."
     function, options = saved[0]
     assert function in plugin.action.PUBLISHED_FILE_FORMATS
     assert (options["user_id"], options["conversation_id"]) == ("owner", "conversation-1")

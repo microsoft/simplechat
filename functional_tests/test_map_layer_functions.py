@@ -351,8 +351,38 @@ def test_a_map_in_a_reply_draws_an_uploaded_file_above_its_imagery(world, inline
     assert inline.tokens.read_layer_tile_token(renewed, "colleague")["properties"] == ["priority"]
     alone = inline.plugin.create_map_visualization("Parcels", data_layers_json=json.dumps([{"document_id": "doc-1", "layer": "parcels"}]))
     assert alone["success"] is True and -122.1 < alone["map_payload"]["view"]["center"][0] < -121.8
-    for wrong in ([{"layer": "parcels"}], [{"document_id": "doc-1", "url": "https://evil.example"}], [{"document_id": "doc-2"}], ["doc-1"]):
+    for wrong in ([{"layer": "parcels"}], [{"document_id": "doc-1", "file_id": "file-1"}], [{"file_id": "file-1"}], [{"document_id": "doc-1", "url": "https://evil.example"}], [{"document_id": "doc-2"}], ["doc-1"]):
         assert inline.plugin.create_map_visualization("Parcels", data_layers_json=json.dumps(wrong))["success"] is False
+
+
+def test_a_map_in_a_reply_draws_a_file_the_agent_saved(world, inline):
+    STATE["settings"].update({"enable_map_data_layers": True, "enable_enhanced_citations": True})
+    user, conversation = STATE["identity"][:2]
+    cells = {"type": "FeatureCollection", "features": [
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-122, 47]}, "properties": {"risk": 3}},
+        {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-121, 48]}, "properties": {"risk": 9}},
+    ]}
+    STATE["blobs"]["cells"] = json.dumps(cells).encode("utf-8")
+    STATE["file_readers"][conversation] = {user}
+    STATE["saved_files"]["file-1"] = {
+        "id": "file-1", "conversation_id": conversation, "role": "file", "filename": "Risk.geojson",
+        "file_content_source": "blob", "blob_container": "chat", "blob_path": "cells",
+        "metadata": {
+            "is_generated_chat_artifact": True, "generated_artifact_capability": "action_file",
+            "generated_artifact_output_format": "geojson",
+        },
+    }
+    result = inline.plugin.create_map_visualization(
+        "Risk", data_layers_json=json.dumps([{"file_id": "file-1", "style": {"color_by": "risk"}}]),
+    )
+    assert result["success"] is True, result
+    layer = result["map_payload"]["layers"][0]
+    assert (layer["title"], layer["feature_count"]) == ("Risk", 2)
+    allowed = inline.tokens.read_layer_tile_token(layer["tile_token"], user)
+    assert allowed["source"] == {
+        "type": "generated_vector", "conversation_id": conversation, "file_id": "file-1", "layer_key": "l0",
+    }
+    assert allowed["properties"] == ["risk"]
 
 
 def test_a_saved_map_gets_new_tokens_for_whoever_reads_it(world, inline):

@@ -15,6 +15,7 @@ import sys
 import types
 from types import SimpleNamespace
 
+from azure.core.exceptions import ResourceNotFoundError
 from azure.cosmos._cosmos_responses import CosmosDict
 from azure.cosmos.exceptions import (
     CosmosAccessConditionFailedError, CosmosResourceExistsError, CosmosResourceNotFoundError,
@@ -28,7 +29,7 @@ MAP_SERVER_URL = "http://localhost"
 PERSONAL_CONVERSATION = "conv-personal"
 GROUP_CONVERSATION = "conv-group"
 LOADED_MODULES = (
-    "map_layer_contract", "map_operations", "functions_map_layer_tokens", "functions_map_layer_access", "functions_map_data_layers", "shared_map_settings", "functions_workspace_artifacts", "functions_artifact_search", "functions_shared_maps", "functions_map_artifacts",
+    "map_layer_contract", "map_operations", "functions_map_layer_tokens", "functions_map_layer_access", "functions_saved_map_files", "functions_map_data_layers", "shared_map_settings", "functions_workspace_artifacts", "functions_artifact_search", "functions_shared_maps", "functions_map_artifacts",
     "functions_map_history", "functions_map_artifact_jobs", "functions_shared_map_action",
     "map_assist_geometry", "functions_model_connection_requests", "functions_block_revision_assist", "functions_assist_submissions",
     "functions_azure_maps_services", "functions_map_assist",
@@ -56,6 +57,10 @@ def reset_state():
         },
         # Document id -> (store, file name, scope), or the error opening it raises.
         map_files={},
+        saved_files={},
+        file_readers={},
+        blobs={},
+        blob_reads=[],
         uses=[], notifications=[], chunks={}, chunk_saves=0, logs=[], lookups=[],
         conversations={
             PERSONAL_CONVERSATION: {"id": PERSONAL_CONVERSATION, "user_id": "user-1", "access": {}},
@@ -267,6 +272,45 @@ def _open_map_document(document, user_id, *, resolver=None):
     return _open_map_file(document["id"], user_id)[:2]
 
 
+class _Messages:
+    """The file messages in STATE["saved_files"], by their conversation and id."""
+
+    def read_item(self, item, partition_key):
+        message = STATE["saved_files"].get(item)
+        if message is None or message["conversation_id"] != partition_key:
+            raise _cosmos_not_found()
+        return CosmosDict(copy.deepcopy(message), response_headers={})
+
+
+class _Blobs:
+    def get_blob_client(self, *, container, blob):
+        def download_blob():
+            STATE["blob_reads"].append((container, blob))
+            if blob not in STATE["blobs"]:
+                raise ResourceNotFoundError("gone")
+            content = STATE["blobs"][blob]
+            return SimpleNamespace(size=len(content), readall=lambda: content)
+
+        return SimpleNamespace(download_blob=download_blob)
+
+
+def _authorized_file_message(user_id, conversation_id, message_id):
+    """What the download route's check answers: the message, for someone in its conversation."""
+    if user_id not in STATE["file_readers"].get(conversation_id, ()):
+        raise PermissionError("Forbidden")
+    try:
+        message = _Messages().read_item(message_id, conversation_id)
+    except CosmosResourceNotFoundError as exc:
+        raise LookupError("Chat artifact not found") from exc
+    _assert_released(user_id, message)
+    return message
+
+
+def _assert_released(_user_id, message):
+    if message["metadata"].get("generated_artifact_approval_state") == "pending":
+        raise PermissionError("This file is waiting for owner approval")
+
+
 class LookupCounter:
     """Counts lookups in STATE, in place of the limiter's Cosmos counters."""
 
@@ -296,9 +340,16 @@ def shared_map_modules():
             "config", cosmos_conversations_container=_Conversations(), SECRET_KEY="functional-test-secret",
             ALLOWED_EXTENSIONS={"pdf", "geojson", "docx"}, cosmos_user_documents_container=DOCUMENTS["user"],
             cosmos_group_documents_container=DOCUMENTS["group"], cosmos_public_documents_container=DOCUMENTS["public"],
+            cosmos_messages_container=_Messages(), CLIENTS={"storage_account_office_docs_client": _Blobs()},
         ),
         "functions_geospatial_features": _stub(
             "functions_geospatial_features", open_feature_context=_open_map_file, open_document_store=_open_map_document,
+        ),
+        "functions_chat_artifact_access": _stub(
+            "functions_chat_artifact_access", _get_authorized_chat_artifact_message=_authorized_file_message,
+        ),
+        "functions_generated_file_approvals": _stub(
+            "functions_generated_file_approvals", assert_generated_file_approval_allows_download=_assert_released,
         ),
         "functions_appinsights": _stub("functions_appinsights", log_event=lambda message, **kwargs: STATE["logs"].append((message, kwargs))),
         "functions_collaboration": _stub(

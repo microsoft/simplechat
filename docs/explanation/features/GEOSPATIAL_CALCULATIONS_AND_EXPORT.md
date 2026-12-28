@@ -174,6 +174,8 @@ flowchart LR
 
 ## Files an agent saves
 
+From 1.0.486 a GeoJSON file saved here can be [drawn on a map as a colored layer](MAP_DATA_LAYERS.md#results-an-agent-computed).
+
 From 1.0.478 an agent can save a map file itself: `create_geojson_file` on a Geospatial action, and `export_map` on an Azure
 Maps action that uses the shared map server.
 
@@ -237,7 +239,6 @@ never has to copy a buffer's coordinates from one call into the next.
 
 ### Known limitations
 
-- A file an agent saved cannot be drawn on a map as a data layer yet.
 - The map server keeps a polygon's outer ring only, so an exported area has no holes.
 - A ring is taken as its smaller side, so a shape larger than half the Earth is measured wrongly.
 - Datum changes use the best transformation that needs no grid file. Its accuracy is stated when PROJ states one.

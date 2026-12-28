@@ -1,6 +1,6 @@
 # Map data layers
 
-Implemented in version: **1.0.465**, with map server `0.11.0`.
+Implemented in version: **1.0.465**, with map server `0.11.0`. Files an agent saved: **1.0.486**, with map server `0.14.0`.
 
 GitHub issues: [#2273](https://github.com/microsoft/simplechat/issues/2273), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -8,13 +8,16 @@ GitHub issues: [#2273](https://github.com/microsoft/simplechat/issues/2273), par
 Dependencies: **Enhanced Citations**, which keeps the features of an uploaded map file
 ([Geospatial calculations](GEOSPATIAL_CALCULATIONS_AND_EXPORT.md)), an
 [Azure Maps action](https://github.com/microsoft/simplechat/blob/main/docs/reference/actions/azure-maps-openlayers.md), and, for shared maps, the
-[shared map server](SHARED_MAP_SERVER_DESIGN.md) `0.11.0` or later.
+[shared map server](SHARED_MAP_SERVER_DESIGN.md) `0.11.0` or later (`0.14.0` for files an agent saved).
 
 ## Overview
 
 A data layer draws every feature of an uploaded map file on a map, as it is in the file, colored by a property and with a
 legend. The agent names the file and how to color it. The coordinates go from the file to the browser and never through a
 model, so a file of thousands of parcels is drawn whole and nothing is copied wrongly.
+
+The file can also be one an agent saved in the conversation from what it computed, such as a grid of cells with a risk score.
+See [Results an agent computed](#results-an-agent-computed).
 
 ![A shared map with a layer of parcels colored by priority, trails, imagery and a legend](../../images/map-layers/data-layers-tab.png)
 
@@ -34,7 +37,7 @@ flowchart LR
 
 | | Map features | Data layer |
 |---|---|---|
-| Comes from | What the agent wrote | The uploaded file |
+| Comes from | What the agent wrote | A file, uploaded or saved in the conversation |
 | Holds coordinates in the map | Yes | No, only which file and layer |
 | Limit | 10,000 on a map | 100,000 in a layer, 8 data layers on a map |
 | Changed one by one | Yes | No, only the layer's title, colors, labels, opacity and place in the order |
@@ -81,6 +84,29 @@ A style can be as little as `{"color_by": "priority"}`. SimpleChat looks at what
 
 ![A layer colored by a number, with its ramp in the legend](../../images/map-layers/data-layers-by-number.png)
 
+## Results an agent computed
+
+From 1.0.486 an agent can save shapes it computed as a GeoJSON file and draw that file as a data layer, colored by one of its
+properties.
+
+```mermaid
+flowchart LR
+    C["Computed cells<br/>shape, score"] --> G["create_geojson_file<br/>Geospatial action"]
+    G --> F["GeoJSON file in the<br/>conversation, under the answer"]
+    G -- "file_id" --> D["add_document_features_to_map<br/>file_id, color by score"]
+    D --> L["Data layer<br/>with a legend"]
+    F -- "features, when the<br/>map is opened" --> L
+```
+
+- `create_geojson_file` returns a `file_id`. `add_document_features_to_map` and `data_layers_json` take it in place of
+  `document_id`, and everything else about the layer is the same.
+- The agent needs a **Geospatial** action and an **Azure Maps** action.
+- The file is found only in the conversation the agent is working in, and only if the person it works for can open it there.
+  Anyone who can open the map then sees the layer.
+- Only GeoJSON files saved by an action can be drawn this way, up to 16 MB. A new file holds up to 2,000 features.
+- When the file or its conversation is deleted, the layer stays in the list and says the file is no longer available. For a
+  map that should outlast the conversation, save the file to a workspace and draw it from there.
+
 ## In the Layers tab
 
 **Data layers** is a section of its own above **Imagery** in the
@@ -117,8 +143,8 @@ sequenceDiagram
 
 - **Who sees a layer.** Anyone who can open the map. The person who adds the layer must be able to read the file, and that's
   checked when it's added and when its colors or labels change. A person's own file added to a shared conversation's map is
-  therefore shown to everyone in that conversation.
-- **When it stops.** At once when the file is deleted or held by content screening, or when an admin turns data layers off.
+  therefore shown to everyone in that conversation. A file an agent saved is shown the same way wherever the map is opened.
+- **When it stops.** At once when the file is deleted, held by content screening or not yet approved, or when an admin turns data layers off.
   Turning **Enhanced Citations** off stops new layers, and layers already on maps keep drawing.
 - **The token** is the kind [imagery layers](MAP_RASTER_LAYERS.md#tiles) use: encrypted, for one person, 30 minutes. It names the
   file, the layer and the properties to send first.
@@ -168,6 +194,8 @@ it holds ids and no address.
 }
 ```
 
+For a file an agent saved, `source` is `{"type": "generated_vector", "conversation_id": "...", "file_id": "...", "layer_key": "l0"}`.
+
 After it's added, `title`, `style`, `label_property`, `opacity`, `visible` and `order` can change. Adding the same layer of the
 same file again returns the one that's there. The legend isn't stored: it's read from the style, so the two can't disagree.
 
@@ -188,6 +216,7 @@ An older map server isn't sent a data layer. The agent is told that the map serv
 | `map_layer_contract.py` (SimpleChat and map server) | The contract, both kinds. |
 | `application/single_app/map_layer_styles.py` | Turns what an agent asked for into colors, from what the file holds. |
 | `application/single_app/functions_map_data_layers.py` | Makes a layer from a file, and reads its features for the route. |
+| `application/single_app/functions_saved_map_files.py` | Reads the features of a file an agent saved, after checking who may open it. |
 | `application/single_app/route_backend_map_layers.py` | `GET /api/map-layers/features`. |
 | `functions_shared_map_action.py`, `azure_maps_openlayers_plugin.py` | The agent functions. |
 | `application/v2_ui/src/lib/mapLayers.ts` | The browser's reader, colors and legends. |
@@ -196,7 +225,7 @@ An older map server isn't sent a data layer. The agent is told that the map serv
 ## Testing and validation
 
 - `functional_tests/test_map_vector_layers.py`: colors, adding and changing a layer, access, versions, undo, limits, and what is
-  served and refused.
+  served and refused, for uploaded files and for files an agent saved.
 - `functional_tests/test_map_layer_contract.py` and `test_v2_map_layers_logic.mjs`: the same list of layers accepted and refused
   by both servers and the browser, and that a feature's color is the one in its legend.
 - `functional_tests/test_map_layer_functions.py`: a file drawn on a map in a reply.
@@ -209,4 +238,4 @@ An older map server isn't sent a data layer. The agent is told that the map serv
 - A file attached only to a chat can't be a layer. It has to be in a workspace.
 - A layer that crosses the 180° line covers the whole width of the map when it's zoomed to.
 - Property names and values are shown as they are in the file. Values longer than 500 characters are cut.
-- Agents can't yet save shapes they computed as a file to draw as a layer.
+- The distance, area and lookup functions of the Geospatial action read uploaded files only, not files an agent saved.

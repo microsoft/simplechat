@@ -56,7 +56,8 @@ UNSAFE_URL_CHARACTERS = re.compile(r"[\s\"'<>\\]")
 
 DIRECT_FUNCTION_NAMES = ("create_map_visualization",)
 MAX_INLINE_LAYERS = 8
-DATA_LAYER_PARTS = frozenset({"document_id", "layer", "title", "style", "label_property"})
+DATA_LAYER_FILES = frozenset({"document_id", "file_id"})
+DATA_LAYER_PARTS = frozenset({*DATA_LAYER_FILES, "layer", "title", "style", "label_property"})
 
 
 class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctions, BasePlugin):
@@ -528,10 +529,13 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
         if len(wanted) > MAX_INLINE_LAYERS:
             raise ValueError(f"A map holds up to {MAX_INLINE_LAYERS} data layers.")
         for item in wanted:
-            if not isinstance(item, dict) or not item.get("document_id") or set(item) - DATA_LAYER_PARTS:
-                raise ValueError(f"Each of data_layers_json must be an object with document_id and any of {', '.join(sorted(DATA_LAYER_PARTS - {'document_id'}))}.")
+            if not isinstance(item, dict) or not any(item.get(name) for name in DATA_LAYER_FILES) or set(item) - DATA_LAYER_PARTS:
+                raise ValueError(
+                    "Each of data_layers_json must be an object with document_id or file_id, and any of "
+                    f"{', '.join(sorted(DATA_LAYER_PARTS - DATA_LAYER_FILES))}."
+                )
             order = len(layers) + 1
-            layer = build_document_layer(user_id, settings=settings, conversation_id=conversation_id, **item)
+            layer = build_document_layer(user_id, settings=settings, conversation_id=conversation_id, **{"document_id": "", **item})
             layers.append({**layer, "id": f"L-{order:04d}", "order": order})
         return [{**layer, "tile_token": create_layer_tile_token(layer, user_id)} for layer in layers]
 
@@ -565,7 +569,8 @@ class AzureMapsOpenLayersPlugin(SharedMapActionFunctions, AzureMapsLookupFunctio
             "compare_json, such as {\"left\": 1, \"right\": 2}, "
             "opens the map with a divider between two of the layers in layers_json, the earlier one on the left. "
             "data_layers_json draws every feature of uploaded map files, straight from the file, with a legend: a JSON "
-            "array of up to 8 objects with document_id and any of layer (needed only when the file has several), title, "
+            "array of up to 8 objects with document_id, or the file_id of a GeoJSON file that create_geojson_file saved in this "
+            "conversation, and any of layer (needed only when the file has several), title, "
             "label_property and style. style is an object with any of color (#rrggbb), fill_opacity, line_width and "
             "color_by. color_by is a property's name, or an object with property, type (categories or range), categories "
             "(up to 12 values, or {value, color}), ramp (yellow_red, blue, viridis or purple_green), min, max, unit and "

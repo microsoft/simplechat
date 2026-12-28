@@ -7,12 +7,12 @@ This file exists twice with the same bytes, in SimpleChat (``application/single_
 against the same case file as this one.
 
 There are two kinds. A ``raster`` layer is imagery from a catalog, or an uploaded GeoTIFF. A ``vector`` layer, called
-a data layer, is the features of an uploaded map file: it holds which file and how to draw it, and never the features
-themselves.
+a data layer, is the features of a map file, uploaded or saved in a conversation: it holds which file and how to draw
+it, and never the features themselves.
 
 A layer never holds an address. A raster ``source`` names an action, a collection, a scene and a render preset, or a
-document and how to draw it. A vector one names a document and a layer in it. Each is an id that cannot hold ``:`` or
-``/``. Whoever draws the layer builds the address in code from those ids.
+document and how to draw it. A vector one names a document, or a file and its conversation, and a layer in it. Each is
+an id that cannot hold ``:`` or ``/``. Whoever draws the layer builds the address in code from those ids.
 Keys are closed: a layer with a key this contract does not know is refused, not trimmed.
 """
 
@@ -32,6 +32,8 @@ SOURCE_UPLOADED_RASTER = "uploaded_raster"
 CATALOG_SOURCE_TYPES = (SOURCE_PLANETARY_COMPUTER, SOURCE_GEOCATALOG)
 ACTION_SCOPES = ("global", "group", "personal")
 SOURCE_UPLOADED_VECTOR = "uploaded_vector"
+SOURCE_GENERATED_VECTOR = "generated_vector"
+VECTOR_SOURCE_TYPES = (SOURCE_UPLOADED_VECTOR, SOURCE_GENERATED_VECTOR)
 DOCUMENT_SCOPES = ("personal", "group", "public")
 RASTER_RENDERS = ("natural", "grey", "viridis", "magma", "terrain")
 MAX_RASTER_BAND = 1024
@@ -174,14 +176,26 @@ def _uploaded_raster_source(raw: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def is_vector_source(source: Any) -> bool:
-    return isinstance(source, dict) and source.get("type") == SOURCE_UPLOADED_VECTOR
+    return isinstance(source, dict) and source.get("type") in VECTOR_SOURCE_TYPES
 
 
 def normalize_vector_source(raw: Any) -> Dict[str, Any]:
-    """Where a data layer's features come from: a document, which kind of workspace holds it, and a layer in it."""
+    """Where a data layer's features come from, and a layer in it.
+
+    Either a document and which kind of workspace holds it, or a file an action saved and the conversation it is in.
+    """
+    source_type = raw.get("type") if isinstance(raw, dict) else None
+    if source_type == SOURCE_GENERATED_VECTOR:
+        source = _object(raw, "source", ("type", "conversation_id", "file_id", "layer_key"))
+        return {
+            "type": SOURCE_GENERATED_VECTOR,
+            "conversation_id": _source_id(source["conversation_id"], "source.conversation_id"),
+            "file_id": _source_id(source["file_id"], "source.file_id"),
+            "layer_key": _source_id(source["layer_key"], "source.layer_key", LAYER_KEY_PATTERN),
+        }
+    if source_type != SOURCE_UPLOADED_VECTOR:
+        raise LayerContractError(f"source.type must be one of {', '.join(VECTOR_SOURCE_TYPES)} for a data layer.")
     source = _object(raw, "source", ("type", "document_id", "document_scope", "layer_key"))
-    if source["type"] != SOURCE_UPLOADED_VECTOR:
-        raise LayerContractError(f"source.type must be {SOURCE_UPLOADED_VECTOR} for a data layer.")
     return {
         "type": SOURCE_UPLOADED_VECTOR,
         "document_id": _source_id(source["document_id"], "source.document_id"),

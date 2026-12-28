@@ -6622,10 +6622,10 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "afa28b5201101b0638e55c9eb00bedcbd942cdc2b1a1f622fab7c752bd2573c9"
+        "imports_sha256": "cfba9147a8f2630cb64d6c32300a76423842c140670b4d65d46bb3ec5e88426d"
       },
       "classification": "sdk-default",
-      "contract": "Point responses are the installed SDK's CosmosDict; query rows stay plain dictionaries. Conflict, not found and failed conditions raise the SDK's errors with their status codes, and an unknown condition fails the test. Re-review at 1.0.475: the maintenance query also answers the search setting's conditions; copies on read and the conditional writes are unchanged.",
+      "contract": "Point responses are the installed SDK's CosmosDict; query rows stay plain dictionaries. Conflict, not found and failed conditions raise the SDK's errors with their status codes, and an unknown condition fails the test. Re-review at 1.0.475: the maintenance query also answers the search setting's conditions; copies on read and the conditional writes are unchanged. Re-review at 1.0.486: only the harness's imports changed; this double is unchanged.",
       "tests": [
         "functional_tests/test_map_artifacts.py"
       ]
@@ -6639,12 +6639,28 @@
         ],
         "kind": "class",
         "inherited_bases": [],
-        "imports_sha256": "afa28b5201101b0638e55c9eb00bedcbd942cdc2b1a1f622fab7c752bd2573c9"
+        "imports_sha256": "cfba9147a8f2630cb64d6c32300a76423842c140670b4d65d46bb3ec5e88426d"
       },
       "classification": "sdk-default",
-      "contract": "read_item answers the installed SDK's CosmosDict and a missing conversation raises the SDK's not-found error. No caller reads the patch response, so it answers nothing.",
+      "contract": "read_item answers the installed SDK's CosmosDict and a missing conversation raises the SDK's not-found error. No caller reads the patch response, so it answers nothing. Re-review at 1.0.486: only the harness's imports changed; this double is unchanged.",
       "tests": [
         "functional_tests/test_map_artifacts.py"
+      ]
+    },
+    "functional_tests/test_support/shared_map_harness.py::_Messages": {
+      "boundary": {
+        "sha256": "5cf0077a6dfe890342379618cfefa14ab9e91c89f2921b6ee06d7f01c4186ac6",
+        "methods": [
+          "read_item"
+        ],
+        "kind": "class",
+        "inherited_bases": [],
+        "imports_sha256": "cfba9147a8f2630cb64d6c32300a76423842c140670b4d65d46bb3ec5e88426d"
+      },
+      "classification": "sdk-default",
+      "contract": "read_item answers the installed SDK's CosmosDict, only for the message's own conversation, and a missing message raises the SDK's not-found error.",
+      "tests": [
+        "functional_tests/test_map_vector_layers.py"
       ]
     },
     "functional_tests/test_support/shared_secret_responses.py::SharedContainer": {
@@ -21459,7 +21475,7 @@
     },
     "application/single_app/functions_map_data_layers.py::_open_layer": {
       "boundary": {
-        "sha256": "1d8214e9ab2d85934debbe2b95801018645451cc68f4c1f38ba5796a3e08938b",
+        "sha256": "2703a46b34e60fd8f8fa34306d42c942308eb8ade9ae90076450d7737b5b412b",
         "points": [
           {
             "method": "read_item",
@@ -21469,10 +21485,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "82c307c331be43750f55685227058cbb7aa38565c46ae3a2b8e279989c9d0fba"
+        "module_sha256": "04b35e5783e5baf05f6909b1d44ddcbe9287774117b42536174e3e5010091c62"
       },
       "classification": "sdk-compatible",
-      "contract": "Reads the document a data layer names, by the scope the map recorded, as the SDK mapping. It is passed only to open_document_store, which checks the document's screening state and blob location with mapping access, and is never serialized or returned to the browser. Not found answers 404 layer_unavailable.",
+      "contract": "Reads the document a data layer names, by the scope the map recorded, as the SDK mapping. It is passed only to open_document_store, which checks the document's screening state and blob location with mapping access, and is never serialized or returned to the browser. Not found answers 404 layer_unavailable. Re-review at 1.0.486: a layer of a saved file is opened by functions_saved_map_files instead; the document read is unchanged.",
       "tests": [
         "functional_tests/test_map_vector_layers.py::test_features_are_only_for_the_person_and_while_the_file_may_be_read",
         "functional_tests/test_map_vector_layers.py::test_a_small_layer_is_sent_whole_with_plain_properties"
@@ -27062,6 +27078,28 @@
         "functional_tests/test_saved_block_artifacts.py::test_a_waiting_item_is_not_searchable_and_members_cannot_open_it"
       ]
     },
+    "application/single_app/functions_saved_map_files.py::open_saved_file_on_map": {
+      "boundary": {
+        "sha256": "ba4dcffaed825e0be1f3ff3c041216d47fe6185e4bcc4b41d41362710e639645",
+        "points": [
+          {
+            "method": "read_item",
+            "receiver": "cosmos_messages_container",
+            "response": "consumed"
+          }
+        ],
+        "queries": [],
+        "batches": [],
+        "module_sha256": "bfa991e912be382fb440cec6590110638bb5854aecc74858aa270401cf140b7e"
+      },
+      "classification": "sdk-compatible",
+      "contract": "Reads the message of a saved file a map layer names, by its conversation, as the SDK mapping. It is read only with mapping access: its kind, deletion and approval state are checked, then its blob location and digest are used to read the file. It is never serialized or returned to the browser. Not found answers 404 layer_unavailable.",
+      "tests": [
+        "functional_tests/test_map_vector_layers.py::test_computed_cells_become_a_colored_layer",
+        "functional_tests/test_map_vector_layers.py::test_a_saved_file_stops_drawing_when_it_is_deleted_or_not_released"
+      ],
+      "evidence_scope": "owner-runtime"
+    },
     "application/single_app/functions_search_service.py::_authorize_chat_upload_conversation": {
       "boundary": {
         "sha256": "3c3492a4d44ec21724c0682922e0f6fbd3dc68894ec4bdacf20d82294159d42e",
@@ -27474,10 +27512,10 @@
         ],
         "queries": [],
         "batches": [],
-        "module_sha256": "cf900dc3ded234aa807ea0168628a42c0143fc696199e6d5aa99b690af13e4fd"
+        "module_sha256": "8a086e2923760e348d65541be2e0fa0004b651a268d648f7947857d76b31d465"
       },
       "classification": "sdk-compatible",
-      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.434: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.438: the boundary's own code is unchanged; only other definitions in its module changed. Re-review at 1.0.449: the module now also exports a map as a file; this owner is unchanged. Re-review at 1.0.465: the module now also knows data layers; this owner is unchanged. Re-review at 1.0.480: only the module around this owner changed (hidden map layers); this owner is unchanged.",
+      "contract": "Returns the conversation point read as the SDK mapping. resolve_map_actor reads it only with mapping access to decide access and scope, and passes it to the collaboration helpers that already take SDK documents; it is never serialized or returned to the browser. Not found becomes a 404 SharedMapError. Re-review at 1.0.434: the boundary's own code is unchanged; only its module's imports and other definitions changed. Re-review at 1.0.438: the boundary's own code is unchanged; only other definitions in its module changed. Re-review at 1.0.449: the module now also exports a map as a file; this owner is unchanged. Re-review at 1.0.465: the module now also knows data layers; this owner is unchanged. Re-review at 1.0.480: only the module around this owner changed (hidden map layers); this owner is unchanged. Re-review at 1.0.486: the module now also knows layers of saved files; this owner is unchanged.",
       "tests": [
         "functional_tests/test_shared_map_server_integration.py::test_map_scope_follows_the_conversation",
         "functional_tests/test_shared_map_server_integration.py::test_group_members_without_a_writing_role_only_read",
