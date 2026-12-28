@@ -2,6 +2,26 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.483)**
+
+#### New Features
+
+*   **More Ways To Choose A Workflow Task's Documents**
+    *   A task can read matching documents from any time, between two dates, or since its last successful run, as well as in the last few minutes, hours, days or weeks.
+    *   Tags can be required or left out with **Any of**, **All of** and **None of**, and **Only documents with no tags** finds documents nobody has tagged yet.
+    *   For a scheduled workflow, **Since the last successful run** reads each new document once. If nothing is new, the run can end without a message.
+    *   **Ask AI** can set a time in the last minutes, hours, days or weeks. The other date choices are set in the dialog.
+    *   (Ref: `functions_workflow_document_selection.py`, `route_backend_workflows.py`, `WORKFLOW_DOCUMENT_SELECTION.md`)
+
+#### User Interface Enhancements
+
+*   **A Dialog For Choosing Documents**
+    *   A task now shows one sentence that describes its documents and how many match right now. **Change documents** opens a dialog with the workspaces, tags, dates and matching documents side by side.
+    *   The matches update as you make changes, and the task changes only when you choose **Use this selection**.
+    *   If more documents match than the task can read, the message says how many match, what the limit is and what to narrow.
+    *   The document source **Recent documents by criteria** is now called **Documents that match when the task runs**.
+    *   (Ref: `WorkflowDocumentSelection.tsx`, `WorkflowDocumentDialog.tsx`, `WorkflowDocumentFilters.tsx`, `WorkflowDocumentMatches.tsx`)
+
 ### **(v1.0.482)**
 
 #### New Features
