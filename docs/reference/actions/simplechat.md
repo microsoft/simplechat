@@ -10,13 +10,28 @@ audience: user
 
 {% include media.html src="reference/actions-simplechat-configuration.png" alt="The SimpleChat configuration pane noting the action needs no URL or external credentials, above capability toggles for creating groups, adding users, creating conversations and workflows, and uploading Markdown documents." title="SimpleChat action configuration" capture="Capture the SimpleChat action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Lets agents create groups, conversations, workflows, alerts, messages, and generated documents using SimpleChat APIs.
 
-## Why and when to use it
+## When to use it
 
-Use it for in-app automation. Do not enable capabilities beyond what the agent should do for users.
+- **Choose it when** an agent should set things up in SimpleChat for the person, such as a group conversation or a weekly workflow.
+- **Choose something else when** the agent shouldn't change anything: turn on only the capabilities it needs.
+
+## Example request
+
+> Create a group conversation called Q1 planning and invite Ada and Grace to it.
+
+## What an admin sets up
+
+- No credentials: it acts with the signed-in person's own permissions. Choose which capabilities to turn on.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
+- **Workflow alerts**: an agent in a workflow run can raise an alert with it, and the workflow's own alert rules decide whether anyone is notified.
 
 ## Before you start
 

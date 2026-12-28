@@ -1,0 +1,26 @@
+# Security: how SimpleChat is secured, and what each organization configures.
+# The networking pages live in deploy.yml; the Security landing page links to them.
+groups:
+  - title: Overview
+    summary: The security model, layer by layer, and who is responsible for what.
+    links:
+      - title: Security at a glance
+        url: /security/
+      - title: Data flow and privacy
+        url: /security/data-flow/
+
+  - title: Identity and access
+    summary: Sign-in, app roles, and how SimpleChat authenticates to Azure services.
+    links:
+      - title: Identity and access
+        url: /security/identity-and-access/
+      - title: Managed identity and roles
+        url: /security/managed-identity-and-roles/
+
+  - title: Harden and troubleshoot
+    summary: App Service settings to tighten, and the problems security controls cause most often.
+    links:
+      - title: App Service hardening
+        url: /security/app-service-hardening/
+      - title: Security troubleshooting
+        url: /security/troubleshooting/

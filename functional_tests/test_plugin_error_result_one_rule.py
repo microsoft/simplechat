@@ -2,7 +2,7 @@
 # test_plugin_error_result_one_rule.py
 """
 Functional test for one rule for the error results plugins return.
-Version: 1.0.329
+Version: 1.0.414
 Implemented in: 1.0.329
 
 This test ensures that an error result a plugin returns without reporting the call as failed is a
@@ -164,7 +164,9 @@ def test_an_error_result_is_a_failed_call_in_every_route(app, monkeypatch, name)
     # A saved workflow's task.
     assert app.workflow_validation.failed_workflow_tool_citation_count([citation(invocation)]) == 1
     # An orchestration agent step: listed as failed beside the agent's reply.
-    observation = app.adapters._agent_calls_observation(SimpleNamespace(), budget.invocations(), set(), budget.root_id)
+    observation = app.adapters._agent_calls_observation(
+        SimpleNamespace(), app.adapters._agent_call_records(budget.invocations(), set(), budget.root_id),
+    )
     assert [call["outcome"] for call in observation["calls"]] == ["failed"]
     # The orchestration action step.
     manifest = {"type": "msgraph"} if name.startswith("m365") else None
@@ -178,7 +180,9 @@ def test_a_result_that_came_back_with_data_is_returned_in_every_route(app, monke
     invocation, budget = logged_call(app, monkeypatch, body)
     assert invocation.success is True and invocation.error_message is None
     assert app.workflow_validation.failed_workflow_tool_citation_count([citation(invocation)]) == 0
-    assert app.adapters._agent_calls_observation(SimpleNamespace(), budget.invocations(), set(), budget.root_id) is None
+    assert app.adapters._agent_calls_observation(
+        SimpleNamespace(), app.adapters._agent_call_records(budget.invocations(), set(), budget.root_id),
+    ) is None
     assert app.actions._function_result_outcome(body, "probe") == "returned"
 
 
@@ -241,7 +245,9 @@ def test_an_agent_step_marks_a_corrected_refusal(app, monkeypatch):
     refused = app.refusal.argument_refusal("limit must be a number", code="limit_not_a_number", argument="limit")
     first, budget = logged_call(app, monkeypatch, refused, arguments={"limit": "ten"})
     second, _ = logged_call(app, monkeypatch, {"rows": [1]}, arguments={"limit": 10})
-    observation = app.adapters._agent_calls_observation(SimpleNamespace(), [first, second], set(), None)
+    observation = app.adapters._agent_calls_observation(
+        SimpleNamespace(), app.adapters._agent_call_records([first, second], set(), None),
+    )
     assert observation["calls"][0]["outcome"] == "failed" and observation["calls"][0].get("corrected") is True
 
 

@@ -60,6 +60,11 @@ from copy import deepcopy
 
 from agent_interaction_contracts import UserInputRequired
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
+from functions_call_outcomes import (
+    CALL_FAILED, CALL_NOT_ASKED, CALL_NOT_FOUND, CALL_RETURNED, NO_SOURCE_NAMED, NOT_CHECKED, REQUEST_LABELS,
+    SEARCHED_NOTHING_RETURNED, call_outcome, call_request_record, coverage_outcome, is_refused_result, made_good,
+    refused_operation_name, request_coverage, request_record, result_object, returned_count, search_outcome,
+)
 from functions_m365_pending_review import iana_time_zone
 from functions_orchestration_context import (
     build_current_message_search_text,
@@ -146,6 +151,9 @@ from functions_orchestration_schema import (
     transient_retry_wait_seconds,
 )
 from functions_provider_conditions import provider_condition_of_run, provider_run_condition_of
+from functions_web_search_results import (
+    PAGE_LABEL, WEB_SEARCH_LABEL, review_request_records,
+)
 from functions_orchestration_visuals import (
     agent_visual_note,
     image_proposals_available,
@@ -453,6 +461,25 @@ def _failure_site(error):
     return exception_log_fields(error).get('error_site')
 
 
+DOCUMENT_SEARCH_LABEL = REQUEST_LABELS[CAPABILITY_DOCUMENT_SEARCH]
+DOCUMENT_COMMENTS_LABEL = 'Document comments'
+
+
+def _with_coverage(result, records):
+    """``result`` with what its searches and calls covered (functions_call_outcomes, from 1.0.414)."""
+    coverage = request_coverage(records)
+    if coverage is not None:
+        result['request_coverage'] = coverage
+    return result
+
+
+def _run_coverage(runs):
+    return [
+        run['request_coverage'] for run in runs or ()
+        if isinstance(run, dict) and isinstance(run.get('request_coverage'), dict)
+    ]
+
+
 def _failed_result(summary, error, replan_hint=None):
     # A failed provider run says why in its own record, as a code the error carries beside
     # its sentence: a request limit or a refused request is typed by the one
@@ -750,7 +777,12 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
             level=logging.ERROR,
             exceptionTraceback=True,
         )
-        return _failed_result('Document search failed.', exc)
+        failed = _failed_result('Document search failed.', exc)
+        failure = failed.get('failure') or {}
+        return _with_coverage(failed, [request_record(
+            CALL_FAILED, label=DOCUMENT_SEARCH_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
+            request={'query': query}, code=failure.get('code'), message=failure.get('message'),
+        )])
 
     results = list(results or [])
     document_ids = []
@@ -760,6 +792,10 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
             document_ids.append(document_id)
 
     citations = _citations_from_search_results(results)
+    coverage = request_coverage([request_record(
+        search_outcome(len(results)), label=DOCUMENT_SEARCH_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
+        request={'query': query, 'document_ids': requested_ids, 'top_n': top_n}, count=len(results),
+    )])
     task_result = None
     if _ctx(context, 'result_service') is not None:
         raise_if_mixed_source_cancelled(cancel_requested, 'orchestration_search_retention')
@@ -773,6 +809,7 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
                 'top_n_per_scope': top_n, 'tags_filter': _ctx(context, 'tags', None) or [],
                 'document_filter_mode': _ctx(context, 'document_filter_mode', 'intersection'),
             },
+            request_coverage=coverage,
         )
     narrative_sources = [{'document_id': document_id} for document_id in document_ids]
     envelopes = build_narrative_evidence_envelopes(
@@ -783,13 +820,13 @@ def run_document_search(step, context, *, settings, user_id, emit, cancel_reques
         if results
         else 'No matching document excerpts were found.'
     )
-    return build_step_result(
+    return _with_coverage(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=summary,
         evidence=envelopes,
         citations=citations,
         task_result=task_result,
-    )
+    ), coverage['requests'])
 
 
 # --------------------------------------------------------------------------------------
@@ -898,15 +935,21 @@ def _run_native_comments(step, context, *, settings, user_id, emit, cancel_reque
         ] != [tuple(source.get(key) for key in identity_fields) for source in manifest]:
             raise PermissionError('The selected document changed during inspection.')
         failure_rule = 'native_result_retention'
+        # One result of each document says what was inspected; the rest are its comments.
+        comments = len(results) - len(manifest)
+        inspected = request_coverage([request_record(
+            search_outcome(comments), label=DOCUMENT_COMMENTS_LABEL, capability_id=CAPABILITY_DOCUMENT_SEARCH,
+            request={'files': [_text(source.get('file_name')) for source in manifest]}, count=comments,
+        )])
         task = retain_document_search_result(
             step, context, results, source_manifest=manifest, citations=citations,
-            search_scope={'native_inspection': coverage},
+            search_scope={'native_inspection': coverage}, request_coverage=inspected,
         )
-        return build_step_result(
+        return _with_coverage(build_step_result(
             status=STEP_STATUS_PARTIAL if task.status == 'partial' else STEP_STATUS_COMPLETED,
             summary=f'Retained native annotation evidence from {len(manifest)} document(s).',
             task_result=task, citations=citations,
-        )
+        ), inspected['requests'])
     except MixedSourceCancellationError:
         return _cancelled_result('Native comment inspection was cancelled.')
     except Exception as exc:
@@ -1661,9 +1704,9 @@ def _failed_research_search(query_result):
 
 
 def _research_search_note(failed, total):
-    """What the answer and its check are told about one search that returned nothing."""
+    """What the answer and its check are told about one search that was not completed."""
     return (
-        f"Research search {failed['position']} of {total} returned no results: "
+        f"Research search {failed['position']} of {total} was not completed: "
         f"{failed['failure']['message']} What that search would have found is missing from "
         'this research.'
     )
@@ -1707,7 +1750,7 @@ def _record_failed_searches(step, context, failed_searches, total, *, kept):
     )
     for failed in failed_searches:
         log_event(
-            f'{_LOG_PREFIX} A research search returned no results.',
+            f'{_LOG_PREFIX} A research search was not completed.',
             extra={
                 **correlation, 'capability_id': CAPABILITY_DEEP_RESEARCH,
                 'search_position': failed['position'], 'search_count': total,
@@ -1736,7 +1779,12 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before web search.')
     if not query:
-        return _failed_result('No web search query was available.', 'web_search requires a query.')
+        return _with_coverage(
+            _failed_result('No web search query was available.', 'web_search requires a query.'),
+            [request_record(
+                CALL_NOT_ASKED, label=WEB_SEARCH_LABEL, capability_id=CAPABILITY_WEB_SEARCH, code='empty_query',
+            )],
+        )
 
     active_group_ids = _ctx(context, 'active_group_ids', None) or []
     active_group_id = active_group_ids[0] if active_group_ids else _ctx(context, 'active_group_id', None)
@@ -1804,10 +1852,10 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
             # The provider failed before anything was acquired, so nothing could be attested.
             # Report that provider failure; a retry starts a fresh capture.
             failure = _web_search_failure(run)
-            return build_step_result(
+            return _with_coverage(build_step_result(
                 status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'],
                 failure=failure,
-            )
+            ), _run_coverage(web_runs))
         return _failed_result('Web search configuration could not be attested.', exc)
     except Exception as exc:
         log_event(
@@ -1828,25 +1876,30 @@ def run_web_search(step, context, *, settings, user_id, emit, cancel_requested):
         # perform_web_search returns False only for a genuine failure/misconfiguration. Its
         # explanatory note carries provider text, so only its structured facts are used.
         failure = _web_search_failure(web_runs[-1] if web_runs else None)
-        return build_step_result(
+        return _with_coverage(build_step_result(
             status=STEP_STATUS_FAILED,
             summary=failure['message'],
             citations=web_citations,
             error=failure['message'],
             failure=failure,
-        )
+        ), _run_coverage(web_runs))
 
-    summary = (
-        f'Web search returned {len(web_citations)} source(s).'
-        if web_citations
-        else 'Web search returned no results.'
-    )
-    return build_step_result(
+    summary = f'Web search returned {len(web_citations)} source(s).'
+    if not web_citations:
+        # Said as the reply's lines say it, from the search's own record (from 1.0.414).
+        asked = _run_coverage(web_runs)
+        outcome = coverage_outcome(request_coverage(asked))
+        summary = (
+            f'{NOT_CHECKED}. {asked[0].get("message") or ""}'.strip() if outcome == CALL_NOT_ASKED
+            else NO_SOURCE_NAMED if any(record.get('no_source') for record in asked)
+            else f'{SEARCHED_NOTHING_RETURNED}.'
+        )
+    return _with_coverage(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=summary,
         notes=notes,
         citations=web_citations,
-    )
+    ), _run_coverage(web_runs))
 
 
 # --------------------------------------------------------------------------------------
@@ -1934,6 +1987,9 @@ def _finalize_source_review(
 
     pages = [page for page in (result.get('pages') or ()) if isinstance(page, dict)]
     notes = _notes_from_source_review(result)
+    research = capability_id == CAPABILITY_DEEP_RESEARCH
+    # A read-links step is made only for links the person gave.
+    records = review_request_records(result, research=research, links_given=not research)
     citations = _citations_from_source_review(result)
 
     if pages:
@@ -1948,12 +2004,12 @@ def _finalize_source_review(
             inspected_sum = sum(item[0] for item in pdf_totals)
             total_sum = sum(item[1] for item in pdf_totals)
             summary = f'{summary[:-1] if summary.endswith(".") else summary} ({inspected_sum} of {total_sum} PDF page(s) inspected).'
-        return build_step_result(
+        return _with_coverage(build_step_result(
             status=STEP_STATUS_COMPLETED,
             summary=summary,
             notes=notes,
             citations=citations,
-        )
+        ), records)
 
     if capability_id == CAPABILITY_URL_FETCH and not notes:
         skipped_entries = []
@@ -1975,13 +2031,13 @@ def _finalize_source_review(
                 'No linked pages could be read for this request. Explain that the provided link could not be read and do not invent content.'
             ]
 
-    return build_step_result(
+    return _with_coverage(build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=empty_summary,
         notes=notes,
         citations=citations,
         replan_hint=empty_replan_hint,
-    )
+    ), records)
 
 
 def run_url_fetch(step, context, *, settings, user_id, emit, cancel_requested):
@@ -2018,11 +2074,13 @@ def run_url_fetch(step, context, *, settings, user_id, emit, cancel_requested):
             normalized_requested.extend(extract_urls_from_text(candidate))
         additional_seed_urls = [url for url in normalized_requested if url in message_urls]
     if not additional_seed_urls:
-        return build_step_result(
+        return _with_coverage(build_step_result(
             status=STEP_STATUS_COMPLETED,
             summary='No requested links were present in the user-provided conversation context.',
             replan_hint='Ask the user to provide the URL; never invent a link to read.',
-        )
+        ), [request_record(
+            CALL_NOT_ASKED, label=PAGE_LABEL, capability_id=CAPABILITY_URL_FETCH, code='no_link',
+        )])
 
     try:
         settings = _capture_external_execution_settings(
@@ -2155,6 +2213,10 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
     search_citations = []
     query_results = []
     failed_searches = []
+    # What each search covered, and that none was made when web search is turned off.
+    searches = [] if settings.get('enable_web_search') else [request_record(
+        CALL_NOT_ASKED, label=WEB_SEARCH_LABEL, capability_id=CAPABILITY_DEEP_RESEARCH, code='search_disabled',
+    )]
     if settings.get('enable_web_search'):
         from functions_chat_web_search import build_web_search_query_text, perform_research_web_searches
 
@@ -2221,14 +2283,15 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 # One of the step's searches failed at the provider. The step reports what
                 # the provider said, as a web search step does, so a limit is waited for.
                 failure = _web_search_failure(run)
-                return build_step_result(
+                return _with_coverage(build_step_result(
                     status=STEP_STATUS_FAILED, summary=failure['message'], error=failure['message'],
                     failure=failure,
-                )
+                ), _run_coverage([run]))
             return _failed_result('Deep research configuration could not be attested.', exc)
 
         query_results = search_result['query_results']
         for query_result in query_results:
+            searches.extend(query_result.get('requests') or ())
             if not query_result['success']:
                 # A failed search's messages hold the provider's error text: never evidence.
                 failed_searches.append(_failed_research_search(query_result))
@@ -2279,7 +2342,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
                 ],
             )
             failed_result['observation'] = observation
-            return failed_result
+            return _with_coverage(failed_result, searches)
 
     if _is_cancelled(cancel_requested):
         return _cancelled_result('Cancelled before reviewing research sources.')
@@ -2350,6 +2413,7 @@ def run_deep_research(step, context, *, settings, user_id, emit, cancel_requeste
             finalized['observation'] = observation
         return finalized
 
+    _with_coverage(finalized, [*searches, *((finalized.get('request_coverage') or {}).get('requests') or ())])
     citations_by_url = {citation['url']: citation for citation in search_citations}
     for citation in finalized['citations']:
         citations_by_url[citation['url']] = {**citation, **citations_by_url.get(citation['url'], {})}
@@ -2473,6 +2537,7 @@ def _agent_citations(plugin_logger, user_id, conversation_id, seen_before, root_
             'error_message': build_failure()['message'] if getattr(inv, 'success', None) is False else None,
             'user_id': getattr(inv, 'user_id', None),
             'delegation': getattr(inv, 'provenance', None),
+            'action_key': getattr(inv, 'action_key', None),
         })
         called_plugin_name = getattr(inv, 'called_plugin_name', None)
         if called_plugin_name:
@@ -2809,6 +2874,9 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
         if isinstance(getattr(exc, 'orchestration_observation', None), dict):
             # Which calls failed and the status each was answered with, for the plan revision.
             failed_result['observation'] = exc.orchestration_observation
+        _with_coverage(failed_result, _call_coverage(
+            getattr(exc, 'orchestration_calls', None), display_name, CAPABILITY_ACTION_INVOKE,
+        ))
         return _with_person_outcomes(failed_result, calls, person_gate)
     citations = _agent_citations(
         None, user_id, _ctx(context, 'conversation_id'), set(),
@@ -2851,7 +2919,22 @@ def run_action_invoke(step, context, *, settings, user_id, emit, cancel_requeste
     )
     if observation:
         completed['observation'] = observation
+    _with_coverage(completed, _call_coverage(result.get('call_records'), display_name, CAPABILITY_ACTION_INVOKE))
     return _with_person_outcomes(completed, calls, person_gate)
+
+
+def _call_coverage(calls, label, capability_id):
+    """What each call an action or an agent made covered, with its arguments' secrets removed."""
+    if not calls:
+        return []
+    from semantic_kernel_plugins.plugin_invocation_logger import sanitize_plugin_invocation_value
+
+    return [
+        call_request_record(
+            {**call, 'arguments': sanitize_plugin_invocation_value(call.get('arguments') or {})},
+            label=label, capability_id=capability_id,
+        ) for call in calls
+    ]
 
 
 def _action_call_notes(display_name, observation, kind='action'):
@@ -2861,7 +2944,7 @@ def _action_call_notes(display_name, observation, kind='action'):
     it as a fact whatever the action's model wrote (from 1.0.249). ``kind`` names what made the
     calls: an action, or from 1.0.316 an agent.
     """
-    from functions_orchestration_failures import CALL_NOT_FOUND, CALL_OUTCOME_UNKNOWN, CALL_RETURNED
+    from functions_orchestration_failures import CALL_OUTCOME_UNKNOWN
 
     if not isinstance(observation, dict):
         return []
@@ -3106,7 +3189,8 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
         root_id=budget.root_id, scoped_invocations=budget.invocations(),
     ))
     agent_display_name = agent_cfg.get("display_name") or agent_name
-    observation = _agent_calls_observation(context, budget.invocations(), seen_before, budget.root_id)
+    call_records = _agent_call_records(budget.invocations(), seen_before, budget.root_id)
+    observation = _agent_calls_observation(context, call_records)
     completed = build_step_result(
         status=STEP_STATUS_COMPLETED,
         summary=(
@@ -3125,6 +3209,7 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
     )
     if observation:
         completed['observation'] = observation
+    _with_coverage(completed, _call_coverage(call_records, agent_display_name, CAPABILITY_AGENT_INVOKE))
     completed = _with_person_outcomes(completed, calls)
     if not local and intent == 'operate':
         # What a remote agent sent or changed happened on its own service, unseen here (from 1.0.325).
@@ -3132,8 +3217,8 @@ def run_agent_invoke(step, context, *, settings, user_id, emit, cancel_requested
     return completed
 
 
-def _agent_calls_observation(context, invocations, seen_before, root_id):
-    """What the calls an agent step made came to, from their records, or None (from 1.0.316).
+def _agent_call_records(invocations, seen_before, root_id):
+    """Each call an agent step made and what it came to, from the plugin logger's records.
 
     The same typed observation an action step keeps (``action_call_outcomes``), so the answer
     step is told which call found nothing or failed, with its status and arguments, whatever
@@ -3143,9 +3228,6 @@ def _agent_calls_observation(context, invocations, seen_before, root_id):
     returned. Run 26 (OAGT-05): an agent's two openFDA searches answered "not found" reached
     the answer as two calls that "could not complete", with no note of what happened.
     """
-    from functions_call_outcomes import (
-        CALL_NOT_FOUND, CALL_RETURNED, call_outcome, is_refused_result, made_good, result_object,
-    )
     from functions_orchestration_operations import named_arguments
 
     records = []
@@ -3158,17 +3240,29 @@ def _agent_calls_observation(context, invocations, seen_before, root_id):
         outcome = call_outcome(value, reported_failure=getattr(inv, 'success', None) is False)
         parameters = getattr(inv, 'parameters', None)
         record = {
+            'action': getattr(inv, 'action_key', None), 'plugin': getattr(inv, 'plugin_name', None),
             'function': getattr(inv, 'function_name', None), 'outcome': outcome,
             'arguments': named_arguments(parameters if isinstance(parameters, dict) else {}),
         }
         if outcome != CALL_RETURNED:
             record.update({name: value.get(name) for name in ('error_type', 'status_code', 'method')})
             record['refused'] = is_refused_result(value)
+            record['name_refused'] = refused_operation_name(record['function'], value)
+            # Known to have only read when the service answered "not there", or when the plugin
+            # stated a method that only reads. An agent's other calls are not known to.
+            record['reads_only'] = outcome == CALL_NOT_FOUND or value.get('method') in ('GET', 'HEAD')
+        else:
+            record['count'] = returned_count(getattr(inv, 'result', None))
         records.append(record)
     for position, record in enumerate(records):
         # A later call that answered made it good, by the rule the action step reads (1.0.329).
         if made_good(records, position):
             record['corrected'] = True
+    return records
+
+
+def _agent_calls_observation(context, records):
+    """What the calls an agent step made came to, or None when each returned data (from 1.0.316)."""
     if all(record['outcome'] == CALL_RETURNED for record in records):
         return None  # Every call answered with data: nothing to state.
     from functions_orchestration_failures import action_calls_observation

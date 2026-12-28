@@ -10,17 +10,10 @@ audience: user
 
 Workspace scope lock keeps a conversation associated with the workspace scope used for grounded chat. The chat header shows **Scope locked** (classic) or a padlock beside the title (V2) when locked scope metadata exists.
 
-{% include media.html id="slide-workspace-scope-lock" %}
-
 The lock binds workspace context, not a frozen copy of its files. Documents
 can change, current permissions still apply, and configured web, Microsoft 365,
 or other actions have their own access and governance rules. It is not
 immutable storage or a universal external-tool isolation boundary.
-
-{% include media.html type="video"
-                      title="Lock workspace scope in chat walkthrough"
-                      poster="video-posters/guide-lock-workspace-scope.png"
-                      capture="Recording planned. Show lock workspace scope in chat end to end and explain why this task helps a user." %}
 
 ## Why you would use this
 

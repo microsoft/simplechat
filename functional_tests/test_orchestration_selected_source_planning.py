@@ -820,7 +820,7 @@ def test_clarification_adds_an_authorized_source_without_duplicate_turns(
     repeated = frames(runtime.client.post("/api/v2/orchestration/plan", json=continuation, buffered=True))
     assert any(frame.get("elicitation") for frame in repeated), repeated
     assert len(harness.model_calls) == calls
-    pending = modules.route.get_pending_turn_context("conversation-1", "owner", "add-source")
+    pending = modules.runs.get_pending_turn_context("conversation-1", "owner", "add-source")
     assert pending["turn_context"]["seeds"]["document_ids"] == ["narrative-doc", "tabular-doc"]
     assert len(pending["answered_questions"]) == 1
     assert pending["user_message"] == request

@@ -52,6 +52,7 @@ CHAT_PANES = {
         "chat-file-uploads-section",
         "conversation-contents-drawer-section",
         "context-usage-section",
+        "follow-ups-section",
         "chat-links-section",
         "workspace-scope-lock-section",
         "conversation-history-section",

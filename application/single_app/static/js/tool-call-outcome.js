@@ -10,7 +10,7 @@ const VIEWS = {
     returned: { outcome: 'returned', label: 'Tool call succeeded', description: '', iconClass: 'bi-check-circle text-success' },
     not_found: {
         outcome: 'not_found',
-        label: 'Nothing found',
+        label: 'Searched: nothing returned',
         description: 'The call worked. The service answered that what was asked for was not found.',
         iconClass: 'bi-search text-secondary',
     },

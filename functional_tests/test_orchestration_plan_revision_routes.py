@@ -289,6 +289,23 @@ class PlanRevisionRouteTests(unittest.TestCase):
         self.assertNotIn('ann@example.test', original)
         self.assertNotEqual(original, rewritten)
 
+    def test_a_workflow_limit_counted_again_during_an_edit_is_stored_with_the_new_revision(self):
+        """Version 1.0.377: the next edit, or a recovery, is checked against the latest count."""
+        editor = self.open_editor()
+        record = self.runs.read_item(editor['plan']['run_id'], 'conv1')
+        record['workflow_planning'] = {'limits': {'quota_used': 19, 'quota_limit': 20}, 'quota_reached': False}
+        self.runs.upsert_item(record)
+        real = self.route.build_plan_edit_outcome.__globals__['plan_request']
+
+        def planner(*args, **kwargs):
+            kwargs['on_workflow_limit']({'limits': {'quota_used': 20, 'quota_limit': 20}, 'quota_reached': True})
+            return real(*args, **kwargs)
+
+        with patch.dict(self.route.build_plan_edit_outcome.__globals__, {'plan_request': planner}):
+            revised, _body = self.revise(editor, revised_plan())
+        stored = self.runs.read_item(revised['plan']['run_id'], 'conv1')['workflow_planning']
+        self.assertEqual(stored, {'limits': {'quota_used': 20, 'quota_limit': 20}, 'quota_reached': True})
+
     def test_revoked_model_does_not_replace_the_plan_and_releases_its_edit_claim(self):
         self.use_modern_models()
         editor = self.open_editor()

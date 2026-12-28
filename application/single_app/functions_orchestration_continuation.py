@@ -17,13 +17,13 @@ import threading
 import uuid
 from copy import deepcopy
 from datetime import datetime, timezone
-from types import MappingProxyType, SimpleNamespace
+from types import SimpleNamespace
 
 from azure.core import MatchConditions
 from azure.core.exceptions import AzureError
 from azure.cosmos import exceptions
 
-from action_credential_deadline import form_waits_over
+from action_credential_deadline import execution_deadline, form_waits_over
 from content_screening.access import assert_current_request_sources_available, strict_source_authority
 from functions_appinsights import log_event
 from functions_orchestration_checkpoints import (
@@ -58,7 +58,7 @@ from functions_orchestration_result_runtime import decode_step_result, validate_
 from functions_orchestration_schema import (
     LEGACY_PLAN_CODE, PLAN_HARD_MAX_STEPS, build_failure, build_step_result, is_legacy_plan, safe_failure,
 )
-from functions_orchestration_workflow_run_wait import SAVED_WORKFLOW_RUN_WAIT_KIND
+from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS, SCHEDULED_WAIT_KINDS
 
 
 CONTINUATION_VERSION = "orchestration-continuation-v1"
@@ -66,13 +66,7 @@ _MODES = frozenset({"execute", "outputs", "delivery"})
 _TERMINAL = frozenset({"completed", "failed", "cancelled"})
 _COMPLETE = frozenset({"completed", "partial"})
 _TRANSIENT = (AzureError, TimeoutError, ConnectionError)
-# The waits the scheduler claims a continuation for, by wait kind, with the capability whose step
-# may declare it. 6c adds the quick saved-workflow run; a native compute waits as before.
-_SCHEDULED_WAIT_KINDS = MappingProxyType({
-    "native_tabular_compute": "tabular_analyze",
-    SAVED_WORKFLOW_RUN_WAIT_KIND: "workflow_run",
-})
-_SCHEDULED_WAIT_CAPABILITIES = frozenset(_SCHEDULED_WAIT_KINDS.values())
+_SCHEDULED_WAIT_CAPABILITIES = frozenset(SCHEDULED_WAIT_KINDS.values())
 
 
 def _now():
@@ -140,7 +134,8 @@ def _scheduled_wait_claimable(record, authorize):
     """Whether a required step waits on work the scheduler checks back on: a native compute or, 6c, a quick run."""
     if (
         record.get("cancellation_requested_at") or not record.get("execution_binding")
-        or _timestamp(record["execution_deadline_at"]) <= _now()
+        # With the time already credited for waiting on the person (from 1.0.381).
+        or execution_deadline(record) <= _now()
         or any(row.get("status") == "running" for row in record.get("execution_steps") or [])
     ):
         return False
@@ -156,7 +151,7 @@ def _scheduled_wait_claimable(record, authorize):
             continue
         payload = store.load(row["step_id"], waiting=True)
         kind = (payload.get("result", {}).get("wait") or {}).get("kind")
-        if _SCHEDULED_WAIT_KINDS.get(kind) == step["capability_id"]:
+        if SCHEDULED_WAIT_KINDS.get(kind) == step["capability_id"]:
             return True
     return False
 
@@ -204,7 +199,7 @@ def claim_run_continuation(
     record = _read_owned(run_id, user_id, conversation_id, authorize)
     credential_waits = [
         row for row in record.get("execution_steps") or []
-        if row.get("status") == "waiting" and (row.get("wait") or {}).get("kind") in {"action_credentials", "user_input"}
+        if row.get("status") == "waiting" and (row.get("wait") or {}).get("kind") in RUN_PERSON_WAIT_KINDS
     ]
     if credential_waits and mode == "execute":
         # Scheduler/recovery reads never consume an interactive credential wait.

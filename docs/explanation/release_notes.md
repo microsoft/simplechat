@@ -2,7 +2,7 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
-### **(v1.0.484)**
+### **(v1.0.486)**
 
 #### New Features
 
@@ -215,6 +215,15 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The map server is now version 0.5.0. Existing maps keep working, and an older map server keeps working with this version of SimpleChat.
     *   (Ref: `map_operations.py`, `mapserver/draft.py`, `mapserver/engine.py`, `functions_shared_maps.py`, `test_map_operations.py`, `MAP_ASK_AI_AND_HISTORY.md`, [#2276](https://github.com/microsoft/simplechat/issues/2276))
 
+### **(v1.0.419)**
+
+#### Bug Fixes
+
+*   **A Workflow Task's Failed Agent Call Stays Failed After An Upgrade**
+    *   When a workflow started before 1.0.414 continued after the upgrade, a chat task that had failed because one agent call failed could end as succeeded if the agent had also called another agent that answered. The task now stays failed.
+    *   Two functional tests no longer import a name they do not use.
+    *   (Ref: `functions_call_outcomes.py`, `test_call_identity_by_action.py`, `test_orchestration_continuation_offer_paths.py`, `test_orchestration_run25_offer_lineage.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
 ### **(v1.0.417)**
 
 #### New Features
@@ -224,6 +233,103 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   This is more groundwork. Agents can't add layers yet and maps don't draw them; both come in later versions.
     *   A new section in Admin Settings, **Actions**, **Imagery Layers on Maps**, turns it on and limits how many tiles one person can load. It is off by default.
     *   (Ref: `functions_map_layers.py`, `route_backend_map_layers.py`, `functions_planetary_computer.py`, `test_map_layer_tiles.py`, `MAP_RASTER_LAYERS.md`, [#2268](https://github.com/microsoft/simplechat/issues/2268))
+
+#### Bug Fixes
+
+*   **A Prepared Answer Isn't Lost When Storage Fails**
+    *   If storage failed while a prepared answer was being given, a chat turn could end with no answer and no retry. The answer is now saved in one step, and the server tries again for about half an hour.
+    *   If the answer still can't be saved, you can retry it from the reply.
+    *   A reply no longer keeps saying that the next attempt follows on its own when the server couldn't update it the first time.
+    *   A workflow task no longer fails without a decision when another worker lets go of its chat run at that moment.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_recovery.py`, `functions_orchestration_runs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_follow_without_a_person.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
+### **(v1.0.415)**
+
+#### Bug Fixes
+
+*   **The Last Of The Seven CodeQL Notes Is Cleared**
+    *   The Microsoft 365 pending action browser tests now also reference their imported `ui` fixture in `IMPORTED_FIXTURES`. No behavior changes.
+    *   (Ref: `ui_tests/test_m365_pending_action_cards.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
+### **(v1.0.414)**
+
+#### Bug Fixes
+
+*   **"Nothing Found" Says Whether Anything Was Searched**
+    *   A search that worked and returned nothing, one that failed and one that was never made could look the same in an answer. Each search, page read and action call now keeps one record of what it came to, and the reply lists them under **What was checked for this answer**: **Searched: nothing returned**, or **Not checked** with the reason.
+    *   An answer that says something was not found, when no search, read or call made for it completed, is now delivered with a note that says so.
+    *   When a page states a date in its own published details, the reply shows it. When nothing came back and the source gave no date, the reply says that too.
+    *   Tool calls that worked and returned nothing are labeled **Searched: nothing returned**, in place of **Nothing found**. A classic chat reply uses the same lines, so a failed web search says **Not checked** with its reason instead of "returned no results".
+    *   This covers chat, orchestrated answers and saved workflow tasks. A task's lines are in the workflow's reply, never in the output a later task or file uses. A workflow's answer check also names the gaps its answer states.
+    *   A change that a service refused is no longer counted as done because another call to the same action worked afterward. Only the same operation of the same action, called again and completed, counts.
+    *   When an agent has two actions of one type, or can call two other agents, a failed call to one is no longer hidden by a call to the other that worked. A workflow task now ends as failed in that case.
+    *   A workflow task no longer fails, and an agent's answer no longer lists a failed call, for a tool call that was refused for its arguments and then corrected.
+    *   (Ref: `functions_call_outcomes.py`, `functions_web_search_results.py`, `functions_orchestration_adapters.py`, `functions_claim_check.py`, `functions_answer_delivery.py`, `functions_workflow_validation.py`, `functions_workflow_answer_check.py`, `test_request_coverage_absence_rule.py`, `test_workflow_request_coverage.py`, `test_request_coverage_full_turn.py`, `test_request_coverage_is_not_source_content.py`, `test_call_identity_by_action.py`, `plugin_invocation_logger.py`, `test_mcp_call_correction_agent_calls.py`, `SEARCH_AND_READ_COVERAGE_FIX.md`)
+
+### **(v1.0.413)**
+
+#### Bug Fixes
+
+*   **Workflows and Background Runs Recover as Chat Does**
+    *   When a step fails in a workflow task that uses chat capabilities, the task now gets the same next attempts as a chat reply. Before, the task failed at once.
+    *   When a task's answer says that something wasn't found, the task can search another way before it answers.
+    *   A chat reply that finished in the background, or after you answered a form or connected an account, is also followed when it fails.
+    *   An answer that was prepared is kept. If the next search needs an approval and nobody is there to give it, or it can't start, you get the answer with what it couldn't find.
+    *   A next attempt that the server can't start within 10 minutes, or that you have moved on from with a new question, no longer starts late. You can retry it from its reply.
+    *   A workflow task whose answer was ready but couldn't be saved to the conversation no longer fails for good. The answer is saved when the workflow continues.
+    *   A workflow's **Retry count** now plans and runs the task again. Before, a retry of a failed chat task read the same failure again.
+    *   With **Retry count** 0, a failed chat task isn't run again when its workflow resumes, for example after an approval of a later task.
+    *   A task that may already have acted, such as sending an email, isn't tried again by itself. The workflow asks you to check first, or ends with the failure if its run can't be resumed.
+    *   A task that needs your answer or sign-in still stops and says so, and isn't retried.
+    *   These tasks can take longer, because they try again before they end.
+    *   (Ref: `functions_orchestration_attempt_follow.py`, `functions_orchestration_attempt_inputs.py`, `functions_orchestration_scheduler.py`, `functions_workflow_chat_execution.py`, `test_orchestration_attempt_follow_drivers.py`, `test_orchestration_follow_without_a_person.py`, `test_workflow_policy_failures.py`, `ORCHESTRATION_ONE_FOLLOWER_FIX.md`)
+
+### **(v1.0.412)**
+
+#### Bug Fixes
+
+*   **Seven CodeQL Notes On Development Are Cleared**
+    *   Two application modules no longer import a name they do not use, a third imports it from the module that defines it, and one functional test no longer assigns a variable it never reads.
+    *   Four browser tests keep the pytest fixture they import and now reference it in `IMPORTED_FIXTURES`, the form other browser tests use.
+    *   Two tests no longer expect admin troubleshooting rows about releases before 0.261.x, which the documentation removed on purpose.
+    *   No behavior changes.
+    *   (Ref: `functions_workflow_runner.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_workflows.py`, `test_orchestration_existing_workflow_answer.py`, `ui_tests/`, `test_orchestration_agent_document_type_fix.py`, `test_orchestration_seeded_agent_preference_fix.py`, `DEVELOPMENT_CODEQL_UNUSED_NAMES_FIX.md`)
+
+### **(v1.0.410)**
+
+#### New Features
+
+*   **Scenarios Start From A Goal And Walk Through It**
+    *   Twelve scenario pages answer "I want to get this done; how?": cited answers from your own documents, a team library, HR, IT and service desk answers, numbers from spreadsheets, research with the web, an assistant for one job, database questions, email and calendar, a finished file, a weekly briefing, a pilot rollout, and content checks.
+    *   Each page says what you end up with, what an admin sets up and what you do, the steps with links to the guides, and prompts to try. A diagram drawn in the site's own style shows how the parts connect, left to right on a wide screen and top to bottom on a phone.
+    *   The Scenarios page lists 18 goals in three groups: find answers, get work done, and run SimpleChat. The sample database and procedure pages now list their files and link to the scenario that uses them.
+    *   (Ref: `docs/scenarios/`, `docs/scenarios/_map.html`, `docs/_data/scenarios.yml`, `docs/_data/nav/scenarios.yml`, `docs/explanation/scenarios/`)
+
+*   **FAQ Answers What SimpleChat Can Do And Who Sets It Up**
+    *   A new FAQ topic, "What SimpleChat can do for you", has ten questions about goals, each pointing to its scenario. Five new rollout questions cover what works right after deployment, who sets up what, piloting with app roles, who can build agents, and what a public workspace is.
+    *   The questions also appear on the scenario and guide pages they are about. Twelve video spots and six screenshots for the scenarios are listed on the media status page.
+    *   (Ref: `docs/_data/faq/goals.yml`, `docs/_data/faq/rollout.yml`, `docs/_data/faq_topics.yml`, `docs/start/faqs.md`, `docs/_data/video_slots.yml`)
+
+*   **Documentation Adds Six End-To-End Guides For Users And Admins**
+    *   Three guides for users: research across documents and the web, share documents with your team, and pick up an earlier conversation.
+    *   Three guides for admins: set up a team workspace, pilot a capability with a small group, and help someone who can't get in.
+    *   Each guide says who it is for and what you need, follows one task from start to finish, and ends with a table of what can go wrong. The pilot guide covers the Orchestrate and Microsoft 365 app roles.
+    *   The FAQ gains questions on access, uploads and search, and workspaces and conversations, shown on the pages they are about.
+    *   (Ref: `docs/guides/research-across-documents-and-web.md`, `docs/guides/share-documents-with-your-team.md`, `docs/guides/pick-up-an-earlier-conversation.md`, `docs/guides/admin-set-up-a-team-workspace.md`, `docs/guides/admin-pilot-a-capability.md`, `docs/guides/admin-help-with-access.md`, `docs/_data/faq/`, `docs/_data/nav/use.yml`, `docs/_data/nav/administer.yml`)
+
+*   **Documentation: An Actions Catalog, And How Orchestrate And Workflows Work**
+    *   The actions reference is now a catalog grouped by purpose, with one line for each action saying what it does and when to choose it. Every action page has the same parts: what it does, when to use it and when not, an example request, what an admin sets up, and where it's used. A new page covers the built-in agent tools.
+    *   New guides, How Orchestrate works and How workflows work, follow one orchestrated turn and one workflow run from start to result, each with a drawn diagram. They cover the plan and its approval, the sources a plan may read, questions during a run, the answer check, files and limits, and for workflows the triggers, the task builder's steps, waits for a person and where results go.
+    *   The Orchestration and Workflow admin pages map each step of a turn or run to the settings that shape it, and list the answer-check and recovery settings with their defaults and ranges.
+    *   New FAQ topics for agents and actions, Orchestrate, and workflows, with navigation entries and planned video spots.
+    *   (Ref: `docs/reference/actions/index.md`, `docs/reference/actions/built-in-agent-tools.md`, `docs/guides/how-orchestrate-works.md`, `docs/guides/how-workflows-work.md`, `docs/_includes/orchestrate-turn-diagram.html`, `docs/_includes/workflow-run-diagram.html`, `docs/admin/orchestration.md`, `docs/admin/workflow.md`, `docs/_data/faq/`)
+
+#### Bug Fixes
+
+*   **Documentation Links To Feature And Fix Write-Ups No Longer Lead To Missing Pages**
+    *   Seventeen links on eleven pages pointed at feature and fix write-ups that the site does not publish. They now open the file on GitHub.
+    *   An internal assessment plan is no longer published as a page.
+    *   (Ref: `docs/_config.yml`, `docs/admin/appearance.md`, `docs/admin/orchestration.md`, `docs/admin/workflow.md`, `docs/guides/`, `test_docs_published_references.py`)
 
 ### **(v1.0.408)**
 
@@ -239,6 +345,49 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   New admin setting **Versions Kept Per Saved Item**, from 20 to 50, 30 by default. A new Cosmos DB container, `workspace_artifact_content`, is created at start-up. Existing charts and diagrams stay as they are until someone saves them.
     *   Charts and diagrams can't be saved to a public workspace. Editing one from the classic interface opens the modern one.
     *   (Ref: `functions_saved_blocks.py`, `functions_artifact_content.py`, `functions_saved_block_jobs.py`, `route_backend_saved_blocks.py`, `SaveBlockControl.tsx`, `SavedBlockView.tsx`, `chat-workspace-save.js`, `test_saved_block_artifacts.py`, `test_artifact_content_store.py`, `WORKSPACE_ARTIFACTS.md`, [#2277](https://github.com/microsoft/simplechat/issues/2277))
+
+### **(v1.0.407)**
+
+#### New Features
+
+*   **Documentation Adds A Security Section And A Networking Guide**
+    *   A new Security section explains how SimpleChat is secured, layer by layer, and what your organization owns. It covers sign-in and app roles, the roles the deployment gives the managed identity, App Service hardening, where data goes and what leaves your environment, and a troubleshooting table of symptoms security and network controls cause.
+    *   A Networking group in Deploy and operate covers choosing a network design, deploying on private endpoints, DNS for private deployments, publishing through Azure Front Door with a web application firewall, and a checklist for every proxy, gateway and firewall in front of the app.
+    *   Six new FAQ questions cover private endpoints, existing virtual networks, when Front Door is needed, nested groups and the app registration secret.
+    *   (Ref: `docs/security/`, `docs/deploy/networking/`, `docs/_data/nav/security.yml`, `docs/_data/nav_sections.yml`, `docs/_data/faq/security.yml`)
+
+#### User Interface Enhancements
+
+*   **Security And Network Pages Have Diagrams That Fit Phones**
+    *   Twelve diagrams show the network designs, sign-in, app roles and nested groups, the data boundary, the managed identity's roles, the private network, DNS resolution, the Front Door lock-down, the network edge, client certificates, and a troubleshooting decision tree.
+    *   They are drawn in HTML and CSS, so they stack on phones and follow the dark theme. Path diagrams come from one data file, so a new one needs no new markup.
+    *   The top bar fits all eight sections between 1200 and 1400 pixels wide.
+    *   (Ref: `docs/_includes/flow.html`, `docs/_data/diagrams.yml`, `docs/_includes/diagrams/`, `docs/assets/css/main.scss`)
+
+### **(v1.0.406)**
+
+#### New Features
+
+*   **Documentation Site Rebuilt Around Seven Sections, With Scenarios, An FAQ And Community Calls**
+    *   The site now has seven sections: Get started, Use, Scenarios, Administer, Deploy and operate, Reference, and Community. They are defined once, and the top bar, sidebar, breadcrumbs and search all read the same data. The sidebar opens on the current page's section.
+    *   Every page has the same shell: a breadcrumb, one title, a short summary, the page's videos under the title, and "Questions about this" at the end.
+    *   Scenarios lists seven outcomes in the reader's words, who has to set each one up, and the page that walks through it. The FAQ's 13 questions also appear on the pages they are about. Community collects the community calls and overview videos, and the architecture page has a drawn diagram.
+    *   Old URLs redirect to their new pages.
+    *   (Ref: `docs/_data/nav_sections.yml`, `docs/_data/nav/`, `docs/_data/faq/`, `docs/_data/scenarios.yml`, `docs/_includes/topbar.html`, `docs/_includes/sidenav.html`, `DOCUMENTATION_SITE_1_0_REDESIGN.md`, `test_docs_redesign_media_and_nav.py`)
+
+*   **Documentation Videos Show As Cards, And Reader Pages Show No Placeholders**
+    *   Ten YouTube videos (seven community calls, two overviews and one how-to) show as cards drawn by the docs. Nothing loads from YouTube until a reader opens one.
+    *   Pages no longer show placeholder cards for missing screenshots or videos. The 44 planned video spots and 66 missing screenshots are listed on the maintainers' media status page, with where each one goes and what it should show. `scripts/build_docs_media_worklist.py` rebuilds that list.
+    *   Every screenshot uses one frame and the same click-to-enlarge viewer. Presentation slides no longer appear on doc pages.
+    *   (Ref: `docs/_data/videos.yml`, `docs/_data/video_slots.yml`, `docs/_data/media_worklist.yml`, `docs/_includes/video-card.html`, `docs/contributing/media-status.md`, `scripts/build_docs_media_worklist.py`)
+
+#### User Interface Enhancements
+
+*   **Documentation Pages Fit Phones And Keep Hidden Links Out Of Reach**
+    *   61 pages no longer show their title twice.
+    *   On phones the closed menu is hidden as well as moved off-screen, so keyboard and screen reader users no longer land on links they cannot see.
+    *   Long URLs, file names and setting names wrap instead of widening the page. All 442 reader pages fit at 390 and 360 pixels wide.
+    *   (Ref: `docs/assets/css/main.scss`, `docs/_layouts/page.html`, `test_docs_showcase_pages.py`, `test_docs_site_responsive.js`)
 
 ### **(v1.0.401)**
 
@@ -273,6 +422,16 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   New dependencies: `rasterio` 1.5.2 and `affine` 3.0.1. The container image grows by about 119 MB.
     *   (Ref: `functions_geotiff.py`, `functions_documents.py`, `functions_upload_limits.py`, `functions_settings.py`, `DocumentDetailsPane.tsx`, `GEOTIFF_SUPPORT.md`, `test_geotiff_support.py`, [#2269](https://github.com/microsoft/simplechat/issues/2269))
 
+### **(v1.0.391)**
+
+#### Bug Fixes
+
+*   **Correct Statements About Workflows Are No Longer Marked Unconfirmed**
+    *   After a saved workflow was started from chat, the reply could say that "is saved and enabled" could not be confirmed, although it was true. The answer check now sees whether the workflow is saved, on, scheduled and started.
+    *   A reply that said nothing is created until you approve the proposal was shown as differing from the run's record. The check now sees that a proposal is waiting for approval, or why it cannot be created.
+    *   The check also knows how many rows an exported table has, what the run could not provide and why, and what you decided on earlier workflow proposals. A statement that really differs is still shown, with what the application recorded.
+    *   (Ref: `functions_orchestration_run_record.py`, `functions_claim_check.py`, `functions_orchestration_composition.py`, `test_orchestration_typed_outcome_checks.py`, `ORCHESTRATION_TYPED_OUTCOME_CHECKS_FIX.md`)
+
 ### **(v1.0.387)**
 
 #### New Features
@@ -297,6 +456,37 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   New dependency: `shapely` 2.2.0.
     *   (Ref: `functions_geospatial_operations.py`, `geospatial_settings.py`, `geospatial_plugin.py`, `route_backend_plugins.py`, `plugin_modal_stepper.js`, `workspaceActionRegistry.ts`, `test_geospatial_operations.py`, `test_geospatial_plugin.py`, `GEOSPATIAL_CALCULATIONS_AND_EXPORT.md`)
 
+### **(v1.0.381)**
+
+#### Bug Fixes
+
+*   **Workflows Wait on Their Own Work Without Asking You**
+    *   A workflow whose task waits on a background calculation now continues when the calculation ends. Before, it could restart itself every few seconds until its time limit and then fail.
+    *   While it waits, the run shows what it is waiting on, such as **Running: waiting on a calculation**. It no longer sends a notice for each check, and its status no longer switches back and forth.
+    *   A wait on the workflow's own work now has an end: the limit of what it waits on, or 24 hours. Approvals, decisions and sign-ins keep waiting for you as before.
+    *   A failed run says why in the task, the run and the chat, instead of "the run stopped before it finished". A task that would need your answer or sign-in says so.
+    *   A workflow whose background output failed or can no longer be read now fails and says so. Before, it paused, and the only choice was to cancel.
+    *   A reply written after the workflow it started has ended says that it ended. A calculation still running when its run ends is cancelled.
+    *   Queued workflows are no longer held back by waiting ones.
+    *   (Ref: `functions_orchestration_waits.py`, `functions_workflow_runtime_worker.py`, `functions_workflow_readiness.py`, `functions_workflow_chat_execution.py`, `workflowRunStatus.ts`, `test_workflow_child_run_wait.py`, `test_orchestration_waits.py`, `WORKFLOW_CHAT_RUN_WAIT_FIX.md`)
+
+### **(v1.0.377)**
+
+#### Bug Fixes
+
+*   **The Workflow Limit Stops Only New Workflows**
+    *   A person at the limit on workflows created from chat can again change a workflow made in that conversation, and can run and read the results of the ones they have. Only creating another is refused.
+    *   The refusal now says how many are used of how many allowed, and what to do: delete one, or ask an administrator to raise the limit. The answer, the proposal card and a refused save say the same thing.
+    *   Chat no longer asks for a schedule, or whether to create a workflow, when the limit was reached while it was planning.
+    *   (Ref: `functions_orchestration_workflow_availability.py`, `functions_orchestration_workflow_context.py`, `functions_orchestration_planner.py`, `functions_orchestration_workflows.py`, `WorkflowProposalCard.tsx`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
+*   **Chat Sees Every Saved Workflow**
+    *   Chat was shown only the 20 most recently updated workflows, so it could say an older one did not exist. It is now given all of them, up to a size limit, and is told how many are listed of the total.
+    *   Running one workflow no longer pushes another out of the list.
+    *   Chat can wait for the result of quick workflows past the first 20 in the list, while their descriptions fit the size limit.
+    *   A card that proposes changes to a workflow now shows the new name when the change renames it.
+    *   (Ref: `functions_orchestration_workflow_context.py`, `test_workflow_operation_limit_and_catalog.py`, `WORKFLOW_LIMIT_AND_LIST_FIX.md`)
+
 ### **(v1.0.372)**
 
 #### New Features
@@ -314,6 +504,17 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   An Owner, Admin or Document Manager saves a generated file to their group directly. Before, their own files waited for approval too. Other members' files still wait.
     *   The group's documents page lists waiting files grouped by conversation, with **Approve all** and **Reject all**. The group gets one unread notification per conversation, not one per file.
     *   (Ref: `functions_artifact_publication.py`, `functions_group_save_requests.py`, `GroupSaveRequestsPanel.tsx`, `group-save-requests.js`)
+
+### **(v1.0.371)**
+
+#### Bug Fixes
+
+*   **Agents Answer Questions About a Whole Table**
+    *   Asking an agent to analyze a small table could return only a line saying a background job had started, in place of the answer the agent had written. A table of up to 500 rows is now read and answered in the reply. The existing inline row and batch limits decide.
+    *   When a larger table or a requested file does start a background job, its status follows the reply instead of replacing it. With several jobs, each one names its file.
+    *   A follow-up question no longer treats a table left to a background job as already read, which could make the agent ask for a document the conversation already had.
+    *   (Ref: `functions_tabular_generated_outputs.py`, `functions_mixed_source_orchestration.py`, `route_backend_chats.py`, `test_agent_table_answer_kept.py`, `AGENT_TABLE_ANSWER_KEPT_FIX.md`)
+
 ### **(v1.0.368)**
 
 #### New Features
@@ -398,6 +599,18 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Lookups are off until an admin allows them under Admin Settings, Actions, **Azure Maps Location Lookups**, and an action turns them on, because Azure Maps bills each one. Limits per person and per conversation are set in the same place. Existing actions work as before.
     *   What a person looks up is sent to Azure Maps and kept in the conversation. SimpleChat's logs leave out the address, place and coordinates.
     *   (Ref: `functions_azure_maps_services.py`, `functions_azure_maps_lookup_action.py`, `functions_azure_maps_lookup_limits.py`, `plugin_invocation_logger.py`, `mapserver/lookups.py`, `test_azure_maps_location_services.py`, `AZURE_MAPS_LOCATION_SERVICES.md`)
+
+### **(v1.0.344)**
+
+#### New Features
+
+*   **Suggested Follow-up Questions and Memory Suggestions**
+    *   After each answer in a private conversation, up to four suggested next questions appear under the latest answer, in V2 and classic. Selecting one sends it at once. Questions drawn from saved memories carry a bookmark, and orchestrated answers also use the plan and the steps that ran.
+    *   The same after-answer step handles memory, in chat and in orchestration. Asking to remember, change or forget something saves the change at once and shows it under the answer with **Undo**. Details the assistant notices without being asked are offered with **Save**, **Edit** and **Not now**, and are saved only on **Save**. The step sees the saved memories, so a repeat or a contradiction updates the existing entry instead of adding another.
+    *   Orchestrated answers now save memories, once per run, and a turn writes memory changes to the scope it read from. Workflow runs and plan replays get neither, because nobody typed their request. Shared conversations get neither suggestions nor memory changes.
+    *   Admins control both features under Chat Experience (`enable_suggested_follow_ups`, `enable_memory_suggestions`), and users can turn either off for themselves, in their preferences or straight from the chat with **Turn off suggestions** and **Don't suggest memories**. Turning one off also hides suggestions left under earlier answers. The step adds one model call per answered turn, counted in the turn's token usage.
+    *   The fixed phrase list that triggered memory saves and the classic follow-up text parsing with its countdown are removed.
+    *   (Ref: `functions_turn_follow_through.py`, `route_backend_follow_through.py`, `route_backend_chats.py`, `functions_orchestration_execution.py`, `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `chat-messages.js`, `test_turn_follow_through.py`, `SUGGESTED_FOLLOW_UPS_AND_MEMORY_SUGGESTIONS.md`)
 
 ### **(v1.0.343)**
 
@@ -494,6 +707,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The size is now saved on the answer step's record, carried to an attempt that reuses the step, and read from the record when the reply is saved.
     *   A reply that writes no answer, such as a clarifying question or a failed turn, still has no size; the ring then shows the last reply that has one. Replies saved before this version are not changed.
     *   (Ref: `functions_orchestration_usage.py`, `functions_orchestration_execution.py`, `functions_orchestration_executor.py`, `functions_orchestration_recovery.py`, `test_orchestration_answer_context_fill_record.py`, `PLAN_REPLY_CONTEXT_FILL_RECORD_FIX.md`)
+
 ### **(v1.0.333)**
 
 #### New Features
@@ -969,6 +1183,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Reads, including Microsoft Search and Copilot retrieval queries, now wait the `Retry-After` interval when it is 10 seconds or less, or back off exponentially with jitter when there is none, up to 3 retries and 20 seconds per request. A longer `Retry-After` still returns `throttled` with its interval. Sends and other writes are never resent.
     *   Each throttled response is logged with its source, status, wait and throttle scope (no content or tokens), so App Insights can count throttling by source before a large rollout.
     *   (Ref: `functions_m365_transport.py`, `test_m365_graph_throttle_retry.py`, `M365_GRAPH_THROTTLE_RETRY_FIX.md`)
+
 ### **(v1.0.291)**
 
 #### Bug Fixes
@@ -1789,6 +2004,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A new **Waiting on you** notification: always for workflow runs, and for chat turns and plans in personal conversations. It is removed when the wait ends.
     *   The classic interaction frames are still sent, now carrying the wait, so the classic page keeps working. They can go once the classic page reads the new frame.
     *   (Ref: `functions_person_wait.py`, `route_backend_chats.py`, `functions_chat_content_checks.py`, `functions_chat_retry.py`, `functions_workflow_chat_delivery_status.py`, `functions_workflow_runtime.py`, `WorkflowRunCard.tsx`, `WAITING_ON_PERSON_STATE_FIX.md`)
+
 ### **(v1.0.193)**
 
 #### Bug Fixes
@@ -1862,6 +2078,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Pull requests into Development run only the tests a change can affect. A test that runs a Node probe from `functional_tests/test_support` was linked only to what its own Python text named, never to the server modules the probe reads. So #2192 changed the plan schema's constants without running the hand-off client test that reads them, and the failure first showed on the Development to Staging pull request.
     *   The selector now reads a probe a test names, and any probe that probe names, as part of the test. The test is selected when a module the probe reads changes a name the probe uses. Replayed on #2192's changes, it adds that one test and drops none.
     *   (Ref: `select_tests.py`, `test_functional_suite_ci_runner.py`, `FUNCTIONAL_TEST_SELECTION_NODE_PROBES_FIX.md`)
+
 ### **(v1.0.183)**
 
 #### Bug Fixes
@@ -1895,6 +2112,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Test tripwires record each use and raise `AttributeError` from `__getattr__`, so a swallowed lookup still fails the test. Unused imports and locals are removed, and a test file is closed after reading.
     *   One cycle alert is left: the import of `agent_delegation_runtime` in `route_backend_chats.py` is the same alert Staging already has, renumbered when the line gained a name.
     *   (Ref: `functions_orchestration_failures.py`, `functions_execution_check_scope.py`, `functions_orchestration_schema.py`, `functions_provider_conditions.py`, `functions_orchestration_model_failures.py`, `functions_workflow_result_store.py`, `functions_orchestration_results.py`, `config.py`, `test_chat_error_response_sanitization.py`, `test_orchestration_failure_vocabulary_leaf.py`, `test_unicode_table_conversion.py`, `cosmos_response_boundaries.json`, `DEVELOPMENT_TO_STAGING_1_0_181_CI_AND_CODEQL_FIX.md`)
+
 ### **(v1.0.180)**
 
 #### Bug Fixes
@@ -1989,6 +2207,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The builder, runtime and V2 UI build images now use Azure Linux release `20261207`, still pinned by digest. The checksum-locked RPM closure (SQL ODBC driver, Chromium runtime libraries) was regenerated inside the new builder against current packages.
     *   The repository owner approved taking these releases before the 14-day minimum. The pin audit now accepts such an approval as a recorded `security_exception` (advisory, approver, date, reason) and still refuses an incomplete one.
     *   (Ref: `Dockerfile`, `azurelinux-packages.lock.json`, `dependency-selections.json`, `check_dependency_pins.py`, `lock_azurelinux_packages.py`, `test_dependency_pin_audit.py`, `WINTERCHIMES_AZURE_LINUX_IMAGE_REFRESH_FIX.md`)
+
 ### **(v1.0.168)**
 
 #### Bug Fixes
@@ -2119,6 +2338,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The history-only check sent `max_tokens` and `temperature=0`, which reasoning models reject, so follow-ups answerable from earlier turns always searched again. The search-query summary had the same problem, and the older-history summary detected reasoning models by deployment name.
     *   All three calls now go through one helper. It asks the model capability lookup, not the deployment name. A reasoning model gets `max_completion_tokens` with room for hidden reasoning and the lowest reasoning effort it accepts. Other models are unchanged.
     *   (Ref: `route_backend_chats.py`, `functions_model_capabilities.py`, `test_chat_auxiliary_model_calls_reasoning.py`, `CHAT_AUXILIARY_CALLS_REASONING_MODELS_FIX.md`)
+
 ### **(v1.0.158)**
 
 #### Bug Fixes
@@ -2247,6 +2467,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The request decision now records what a background run would have delivered: a complete export, an analysis of every row, or one result per row, and the formats the request named. A withheld run nominated only for an export is not reported when the reply has a complete attached file in one of those formats. Withheld analysis and per-row runs are still reported.
     *   The owed-file outcome counts a file as made only when it is attached to the saved reply, as an artifact message or a workspace document. A selection or payload that did not become a file never counts, so the "no file was made" note fires. A queued background run is recorded as pending, and its hand-off names it.
     *   (Ref: `functions_request_intent.py`, `route_backend_chats.py`, `AGENT_CSV_OWED_FILE_OUTCOME_FIX.md`, `test_agent_csv_named_rows_reach_message.py`)
+
 ### **(v1.0.129)**
 
 #### Bug Fixes
@@ -2306,6 +2527,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A few of these hid real problems. A `return` inside a `finally` block could swallow an error when a chat destination lease is released. A failed upload save could leave its temporary file behind. A Cosmos query in the Control Center ran on every public workspace and its results were never used.
     *   The remaining alerts outside the import-structure rules are dismissed in GitHub with a reason on each. Cyclic and polluting imports stay open for separate work.
     *   (Ref: `route_backend_chats.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_external_public_documents.py`, `route_backend_control_center.py`, `CODE_SCANNING_QUALITY_NOTES_FIX.md`, `test_code_scanning_quality_cleanup.py`)
+
 ### **(v1.0.105)**
 
 #### Bug Fixes
@@ -2316,6 +2538,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Admin connection tests and plugin health checks still show the service's own error, so an administrator can see why a connection failed.
     *   The chat page's fetch URLs encode the conversation ID, the V2 draft rebase refuses a field path that names an object prototype, and nine GitHub workflows now set their token permissions: read-only, except that the release notes check can also comment on pull requests.
     *   (Ref: `functions_route_errors.py`, `route_backend_documents.py`, `route_backend_group_documents.py`, `route_backend_public_documents.py`, `route_enhanced_citations.py`, `route_backend_control_center.py`, `chat-conversations.js`, `chat-collaboration.js`, `rebaseDraft.ts`, `CODE_SCANNING_MEDIUM_SEVERITY_FIX.md`)
+
 ### **(v1.0.104)**
 
 #### Bug Fixes
@@ -2326,6 +2549,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Status events, the final answer, errors and Stop first save the waiting text, so the saved replay keeps the order the browser saw. A failed save still stops a chat model answer, as a failed write did.
     *   In a benchmark of a 1,000-word answer from a laptop, the last word arrived after 183 s (chat model) and 324 s (agent) before the fix, and at the model's own speed, 26 s, after it. Cosmos writes per answer fell from 1,306 (chat model) and 2,605 (agent) to 57, and estimated RU from about 43,000 to 50,000 to about 410. There is no setting; deployments with Redis are unchanged.
     *   (Ref: `functions_stream_replay_writer.py`, `route_backend_chats.py`, `app_settings_cache.py`, `scripts/benchmark_stream_replay.py`, `test_chat_stream_replay_batching.py`, `STREAM_REPLAY_BATCHED_COSMOS_SAVES_FIX.md`)
+
 ### **(v1.0.102)**
 
 #### Bug Fixes
@@ -3595,6 +3819,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   A step that returns failed, and a file attempt that ends without its file, now log why. The log keeps the answer check's status codes.
     *   Every deployer turns on HTTP/2 for the web app, so open chat streams no longer hold up a browser's other requests.
     *   (Ref: `functions_orchestration_native_results.py`, `functions_tabular_relational.py`, `functions_orchestration_schema.py`, `functions_document_analysis_results.py`, `functions_office_file_renderers.py`, `functions_orchestration_result_runtime.py`, `deployers/`, `test_orchestration_run10_findings.py`, `ORCHESTRATION_SIXTH_RUN_FINDINGS_FIX.md`)
+
 ### **(v0.261.539)**
 
 #### Bug Fixes
@@ -3867,6 +4092,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   Two backend contract-telemetry settings, `enable_analysis_deliverable_contract_telemetry` and `enable_tabular_parity_contract_telemetry`, no longer appear as switches in the V2 admin Orchestration Harness Telemetry section. 0.261.513 added that section, and its name drew both settings into it by guess. Neither does anything without a contract mode that no admin screen sets, so they are suppressed, as they were effectively hidden before.
     *   `functional_tests/known_failures.txt` goes from 786 entries to 742.
     *   (Ref: `functional_tests/known_failures.txt`, `admin_settings_fields.py`, `test_v2_admin_capability_placement.py`, `test_workflow_draft_save_parity.py`, `fixtures/workflow_save_parity_golden.json`, `test_orchestration_workflow_handoff_planner.py`, `docs/contributing/testing.md`)
+
 ### **(v0.261.514)**
 
 #### New Features
@@ -4035,6 +4261,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
     *   The answer check reports an empty reason when it has none. The ledger treated that as a value its field does not allow and logged a warning for it, 81 times in one test run. An empty value is now treated as no value.
     *   The ledger's log records lost their text fields, because the logger keeps only the code fields it knows. The turn's outcome, how its last attempt ended, and where a dropped fact was recorded are now kept.
     *   (Ref: `functions_orchestration_turn_ledger.py`, `functions_appinsights.py`, `test_orchestration_harness_defaults.py`)
+
 ### **(v0.261.505)**
 
 #### Bug Fixes
@@ -4121,6 +4348,7 @@ For feature-focused and fix-focused drill-downs by version, see [Features by Ver
 *   **The Message Box Says Why a Message Was Not Sent**
     *   When a message could not be sent because a response was still in progress, an upload was not ready, a workflow result was still opening, or you cannot post in the conversation, pressing Enter did nothing and the text stayed in the box. A short message now says which it is and what to do.
     *   (Ref: `Composer.tsx`, `test_orchestration_correction_rule.py`)
+
 ### **(v0.261.499)**
 
 #### Bug Fixes
@@ -4315,6 +4543,7 @@ Beta.-chat]`) no longer matched its entry, so a failing test counted as passing 
     *   `scripts/run_tests.py` runs the functional, JavaScript and UI suites with the flags each needs, now including the 114 `.mjs` JavaScript tests it used to miss. `scripts/normalize_test_headers.py` checks and updates test file headers. `docs/contributing/testing.md` explains setup, the suites and the known-failures list.
     *   40 tests for removed features (the old workflow and PII analysis pages, debugging scripts and tests that needed real data) were deleted after review.
     *   (Ref: `functional_tests/conftest.py`, `test_support/known_failures.py`, `test_support/offline_cosmos.py`, `test_support/module_isolation.py`, `test_support/live_services.py`, `test_support/versioning.py`, `known_failures.txt`, `run_tests.py`, `normalize_test_headers.py`, `test_functional_known_failures_list.py`, `testing.md`, `TEST_SUITE_NORMALIZATION.md`)
+
 ### **(v0.261.488)**
 
 #### Bug Fixes
@@ -4688,6 +4917,7 @@ Beta.-chat]`) no longer matched its entry, so a failing test counted as passing 
     *   Restores the saved custom favicon when an instance starts and reconciles it before serving the favicon, preventing fresh or scaled-out instances from displaying the bundled icon instead in classic and V2 interfaces.
     *   Preserves existing favicon versioning and works with Redis-backed settings or direct Cosmos reads. Changed files are replaced atomically; unchanged icons are not rewritten.
     *   (Ref: `app.py`, `ensure_custom_favicon_file_exists()`, `docs/explanation/fixes/CUSTOM_FAVICON_PERSISTENCE_FIX.md`, [#1932](https://github.com/microsoft/simplechat/issues/1932), main fix [#1935](https://github.com/microsoft/simplechat/pull/1935))
+
 ### **(v0.261.438)**
 
 #### Bug Fixes

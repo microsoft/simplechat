@@ -264,7 +264,8 @@ def test_an_offered_hand_off_adds_instructions_limits_and_its_own_catalog(plan_w
     _require(system.endswith("\n".join(section)), "The system prompt must end with the Plan limits section.")
 
     _same(
-        sorted(planning), ["catalog", "default_model", "handoff", "limits", "request_local_time", "time_zone"],
+        sorted(planning),
+        ["catalog", "default_model", "handoff", "limits", "request_local_time", "time_zone", "workflow_counts"],
         "the workflow planning projection's fields",
     )
     # From 1.0.320 a proposed workflow task may read the web. These settings offer web search and

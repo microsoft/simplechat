@@ -6,6 +6,8 @@ the plan card and the steps that use a waited run's result show. ``functions_orc
 records them and ``functions_orchestration_workflow_results`` reads them, so they sit below both.
 """
 
+from functions_orchestration_run_record import step_outcome
+
 
 # How a workflow_run step ended. The first three mean a run exists and the step links to it.
 WORKFLOW_RUN_STATUS_QUEUED = 'queued'
@@ -66,3 +68,26 @@ WORKFLOW_RUN_RESULT_RUN_FAILED = 'run_failed'
 WORKFLOW_RUN_RESULT_RUN_CANCELLED = 'run_cancelled'
 WORKFLOW_RUN_RESULT_UNKNOWN = 'unknown'
 WORKFLOW_RUN_RESULT_NONE = 'none'
+
+
+def workflow_run_step_outcome(fact):
+    """What came of a workflow_run step, for the run's record (from 1.0.391).
+
+    ``fact`` is what the answer is told of the step (``workflow_run_answer_fact``): the same typed
+    values, so an answer and the record it is checked against cannot differ. The sentence states what
+    each one says and leaves out what the application does not know.
+    """
+    name = f'the workflow "{fact["workflow"]}"'
+    said = []
+    if fact.get('saved') is True:
+        said.append(f"{name} is saved and {'enabled' if fact.get('enabled') is True else 'turned off'}")
+        if fact.get('schedule'):
+            said.append(f"its schedule is {fact['schedule']}")
+    subject = 'it' if said else name
+    if fact.get('started') is True:
+        said.append(f'{subject} was started')
+    elif fact.get('started') is False:
+        said.append(f"{subject} was not started: {fact.get('not_started') or ''}".rstrip(' :'))
+    else:
+        said.append(f'whether {subject} started could not be confirmed')
+    return step_outcome('; '.join(said), **fact)

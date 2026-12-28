@@ -10,11 +10,6 @@ audience: user
 
 The **Send Feedback** page prepares a text-only email draft in your local mail client. You choose a bug report or feature request and review the draft before sending.
 
-{% include media.html type="video"
-                      title="Send feedback walkthrough"
-                      poster="video-posters/guide-send-feedback.png"
-                      capture="Recording planned. Show send feedback end to end and explain why this task helps a user." %}
-
 ## Why you would use this
 
 Use the feedback form when admins need enough context to reproduce a problem or evaluate an improvement. It replaces informal messages that omit expected outcome, impact, or steps to reproduce. It is not an in-app support ticket system; the final message is sent from your mail client.

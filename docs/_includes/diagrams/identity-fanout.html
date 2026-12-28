@@ -1,0 +1,17 @@
+{%- comment -%}
+diagrams/identity-fanout.html: the App Service managed identity and the role
+it holds on each service. Styled by .dgm-fanout.
+{%- endcomment -%}
+<figure class="dgm dgm-fanout" aria-labelledby="dgm-fanout-caption">
+  <div class="dgm-fanout-source"><i class="bi bi-person-badge" aria-hidden="true"></i><span><strong>App Service managed identity</strong><small>No secret to store or rotate</small></span></div>
+  <ul class="dgm-tiles">
+    <li class="dgm-tile"><i class="bi bi-database" aria-hidden="true"></i><span><strong>Cosmos DB</strong><small>Built-in Data Contributor, plus Contributor to add containers</small></span></li>
+    <li class="dgm-tile"><i class="bi bi-search" aria-hidden="true"></i><span><strong>AI Search</strong><small>Index Data Contributor, Service Contributor</small></span></li>
+    <li class="dgm-tile"><i class="bi bi-archive" aria-hidden="true"></i><span><strong>Storage</strong><small>Blob Data Contributor</small></span></li>
+    <li class="dgm-tile"><i class="bi bi-cpu" aria-hidden="true"></i><span><strong>Azure OpenAI</strong><small>Cognitive Services OpenAI User</small></span></li>
+    <li class="dgm-tile"><i class="bi bi-file-earmark-text" aria-hidden="true"></i><span><strong>Document Intelligence, Speech, Content Safety</strong><small>Cognitive Services User</small></span></li>
+    <li class="dgm-tile"><i class="bi bi-safe" aria-hidden="true"></i><span><strong>Key Vault</strong><small>Key Vault Secrets Officer</small></span></li>
+    <li class="dgm-tile"><i class="bi bi-box-seam" aria-hidden="true"></i><span><strong>Container Registry</strong><small>AcrPull</small></span></li>
+  </ul>
+  <figcaption id="dgm-fanout-caption">The roles the deployment gives SimpleChat's own identity when services use managed identity. The table below adds the app registration's and Video Indexer's roles.</figcaption>
+</figure>

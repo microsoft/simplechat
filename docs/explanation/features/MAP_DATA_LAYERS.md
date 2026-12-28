@@ -1,6 +1,6 @@
 # Map data layers
 
-Implemented in version: **1.0.465**, with map server `0.11.0`. Files an agent saved: **1.0.484**, with map server `0.14.0`.
+Implemented in version: **1.0.465**, with map server `0.11.0`. Files an agent saved: **1.0.486**, with map server `0.14.0`.
 
 GitHub issues: [#2273](https://github.com/microsoft/simplechat/issues/2273), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
@@ -86,7 +86,7 @@ A style can be as little as `{"color_by": "priority"}`. SimpleChat looks at what
 
 ## Results an agent computed
 
-From 1.0.484 an agent can save shapes it computed as a GeoJSON file and draw that file as a data layer, colored by one of its
+From 1.0.486 an agent can save shapes it computed as a GeoJSON file and draw that file as a data layer, colored by one of its
 properties.
 
 ```mermaid

@@ -174,7 +174,7 @@ flowchart LR
 
 ## Files an agent saves
 
-From 1.0.484 a GeoJSON file saved here can be [drawn on a map as a colored layer](MAP_DATA_LAYERS.md#results-an-agent-computed).
+From 1.0.486 a GeoJSON file saved here can be [drawn on a map as a colored layer](MAP_DATA_LAYERS.md#results-an-agent-computed).
 
 From 1.0.478 an agent can save a map file itself: `create_geojson_file` on a Geospatial action, and `export_map` on an Azure
 Maps action that uses the shared map server.

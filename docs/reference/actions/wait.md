@@ -10,13 +10,26 @@ audience: user
 
 {% include media.html src="reference/actions-wait-configuration.png" alt="Wait action setup or assignment UI." title="Wait action" capture="Capture the Wait action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Provides wait/sleep behavior with invocation logging.
 
-## Why and when to use it
+## When to use it
 
-Use it only in workflows or tool chains that intentionally pause between operations.
+- **Choose it when** a workflow or tool chain must space out calls on purpose, such as between polls of a slow service.
+- **Choose something else when** nothing needs to wait: pauses only add time.
+
+## Example request
+
+> Check the export job status, wait 30 seconds, and check again until it's done.
+
+## What an admin sets up
+
+- **Enable Wait Action** under Built-in Actions, on by default.
+
+## Where it's used
+
+- **Every local agent**, while its switch is on, in chat and in workflows that run an agent.
 
 ## Before you start
 

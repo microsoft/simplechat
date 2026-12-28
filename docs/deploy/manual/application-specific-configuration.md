@@ -2,15 +2,12 @@
 
 layout: page
 
-title: "Application-Specific Configuration Steps"
-
+title: "Application-specific configuration steps"
 description: "Manual setup reference for application-specific configuration steps."
 
 section: "Deploy & Operate"
 
 permalink: /deploy/manual/application-specific-configuration/
-
-menubar: docs_menu
 
 ---
 
@@ -20,7 +17,6 @@ menubar: docs_menu
 
 
 
-## Application-Specific Configuration Steps
 
 
 
@@ -402,7 +398,7 @@ Core configuration values are managed via environment variables, typically set i
 
 
 
-If you want to run Simple Chat locally in VS Code before deploying to Azure App Service, use a repo-local `.venv` created with Python 3.12.
+If you want to run SimpleChat locally in VS Code before deploying to Azure App Service, use a repo-local `.venv` created with Python 3.12.
 
 
 
@@ -428,7 +424,7 @@ Then in VS Code run `Python: Select Interpreter` and choose the Python 3.12 inte
 
 
 
-For the full local development workflow, including `FLASK_DEBUG` guidance and when to use Docker or WSL2 for Gunicorn validation, see [Running Simple Chat Locally]({{ '/explanation/running_simplechat_locally/' | relative_url }}).
+For the full local development workflow, including `FLASK_DEBUG` guidance and when to use Docker or WSL2 for Gunicorn validation, see [Running SimpleChat Locally]({{ '/explanation/running_simplechat_locally/' | relative_url }}).
 
 
 

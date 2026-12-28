@@ -199,6 +199,25 @@ def provider_facts_of_run(run):
     )
 
 
+# What a provider's answer said of a request it did not carry out (from 1.0.414). Closed.
+SIGNAL_REQUEST_INVALID = 'request_invalid'
+SIGNAL_RESPONSE_FILTERED = 'response_filtered'
+
+
+def provider_signal_of_run(run):
+    """Which of the closed signals a failed search's facts hold, or None.
+
+    ``response_filtered`` is the provider stopping what the search returned, which depends on what
+    it found, not only on the request: the same request is not proven to be refused again.
+    """
+    facts = provider_facts_of_run(run)
+    if facts['incomplete_reason'] in PROVIDER_REFUSED_INCOMPLETE_REASONS:
+        return SIGNAL_RESPONSE_FILTERED
+    if facts['provider_code'] in PROVIDER_REQUEST_REFUSED_CODES or facts['status'] in (400, 422):
+        return SIGNAL_REQUEST_INVALID
+    return None
+
+
 def provider_condition(facts):
     """The one application-owned failure for the facts of a failed outside call.
 

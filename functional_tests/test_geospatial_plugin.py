@@ -2,7 +2,7 @@
 # test_geospatial_plugin.py
 """
 Functional test for the Geospatial action: its functions, its registration and its admin switch.
-Version: 1.0.484
+Version: 1.0.486
 Implemented in: 1.0.386
 
 This test ensures that an agent's call returns computed numbers with their unit and method, that a call

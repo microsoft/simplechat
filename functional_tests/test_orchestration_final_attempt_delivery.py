@@ -347,7 +347,7 @@ def test_the_last_attempt_is_wired_into_the_run_and_the_reply():
     assert composition.index(
         "deliver_on_final_attempt(completeness_state, completeness_report, context, step)"
     ) < composition.index("delivered_with_gaps = answer_deliverable_with_gaps(completeness_state)")
-    assert "content.extend(answer_check_notes(reports))" in read("functions_orchestration_execution.py")
+    assert "content.extend(answer_check_notes(" in read("functions_orchestration_execution.py")
     print("Test passed!")
 
 

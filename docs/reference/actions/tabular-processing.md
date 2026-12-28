@@ -10,20 +10,34 @@ audience: user
 
 {% include media.html src="reference/actions-tabular-processing-configuration.png" alt="Tabular Processing availability and related document settings." title="Tabular Processing configuration" capture="Capture the relevant citation/document processing settings or a chat with an uploaded CSV/XLSX ready for tabular analysis." %}
 
-## What this action does
+## What it does
 
 Tabular Processing analyzes CSV, XLSX, XLS, and XLSM files stored in workspace or chat-upload blob containers. It can list files, describe schemas and previews, look up values, return distinct values, count rows, aggregate columns, filter/search rows, run pandas query expressions, relate values across sheets, and group by columns or datetime components.
 
-{% include media.html id="slide-tabular-analysis" %}
+Check which sheet and columns a result came from before relying on it. A
+schema preview or planning sample isn't the complete dataset, so check the
+reported coverage and limits before treating a total or an export as complete.
 
-The slide's rows and chart are illustrative. Inspect the intended sheet and
-columns, then compute over the authorized underlying records; a schema
-preview or planning sample is not a complete dataset. Check reported coverage
-and limits before treating a total or export as complete.
+## When to use it
 
-## Why and when to use it
+- **Choose it when** a question needs exact numbers from a spreadsheet, such as a count, a total, or the rows that match a rule.
+- **Choose something else when** the data lives in a database or warehouse: use SQL Database, Databricks, or Snowflake.
 
 Use Tabular Processing when users ask exact questions about spreadsheets or CSV files: counts, filters, group-bys, lookups, joins between sheets, or chart-ready aggregates. Do not use it for relational databases; use SQL Query, Databricks, or Snowflake. Do not use normal document search for questions that require row-exact computation; search is better for narrative text.
+
+## Example request
+
+> In the Q3 sales workbook, total the revenue by region and tell me which region grew the most since Q2.
+
+## What an admin sets up
+
+- Turned on automatically whenever **Enhanced Citations** is on in Chat settings; it has no switch of its own.
+- Spreadsheets are uploaded to a workspace or to the chat.
+
+## Where it's used
+
+- **Every local agent**, while its switch is on, in chat and in workflows that run an agent.
+- **Orchestrate** has its own spreadsheet steps, **Inspect spreadsheets** and **Analyse spreadsheets**, which don't need this action.
 
 ## Before you start
 
@@ -45,6 +59,17 @@ Use Tabular Processing when users ask exact questions about spreadsheets or CSV 
 - "In sales.xlsx, group revenue by region and quarter and show the top five regions."
 - "Find rows where RenewalDate is in the next 30 days and Status is not Closed."
 - "Compare the Account sheet to the Tickets sheet and count open tickets by account owner."
+
+## Questions about a whole table
+
+From version **1.0.371**, a question that asks for an analysis of a whole table is answered
+in the reply when the table is within the inline limits, 500 rows by default. For a larger
+table the application also starts a background job. The reply gives what was read in the
+turn, followed by the job's status, and the full analysis appears in the chat as a file when
+the job ends.
+
+A file you ask for with a result for every row, such as a CSV, is made by a background job
+at any size.
 
 ## Tables, ranges, and saved formulas
 

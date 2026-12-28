@@ -1,8 +1,8 @@
 # functions_saved_map_files.py
 """Read the features of a GeoJSON file an action saved in a conversation, so a map can draw them.
 
-Version: 1.0.484
-Implemented in: 1.0.484
+Version: 1.0.486
+Implemented in: 1.0.486
 
 An uploaded map file has its features kept in a store when it is uploaded. A saved file is small and has none, so
 its store is made in memory when it is first read, and kept for the next few reads.

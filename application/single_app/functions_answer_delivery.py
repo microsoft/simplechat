@@ -9,7 +9,8 @@ what both do with the outcome, so the two cannot drift apart:
 
 - the last attempt's rule (``last_attempt_delivers``, ``mark_last_attempt``): with no attempt to
   follow, an answer that passed its format rules is delivered even when its check did not finish;
-- the notes the reply carries below the answer (``answer_check_notes``);
+- the notes the reply carries below the answer (``answer_check_notes``), and the server's lines
+  about what was checked for it (``answer_coverage_note``);
 - the local date and time the check is given (``local_time_piece``).
 
 Each caller says when an attempt is its last. A chat turn counts its attempts
@@ -23,6 +24,7 @@ Implemented in: 1.0.273
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
+from functions_call_outcomes import answer_inputs, coverage_note
 from functions_task_completeness import (
     FINAL_ATTEMPT_KEY, PERSON_ONLY_NOTE_HEADING, answer_deliverable_with_gaps, person_only_note,
     unmet_requirements_note,
@@ -79,6 +81,91 @@ def answer_check_notes(reports, *, person_heading=PERSON_ONLY_NOTE_HEADING):
     """
     notes = (unmet_requirements_note(reports), final_attempt_note(reports), person_only_note(reports, person_heading))
     return [note for note in notes if note]
+
+
+def without_absence_notes(reports):
+    """``reports`` without the line of an absence nothing was checked for (from 1.0.414).
+
+    For the chat run of a saved workflow's task, whose whole reply is the task's output: the task
+    states the finding, once, below the workflow's reply (``absence_reports``).
+    """
+    kept = []
+    for report in reports or ():
+        if isinstance(report, dict) and any(
+            isinstance(item, dict) and item.get('absence_shown') for item in report.get('requirements') or ()
+        ):
+            requirements = []
+            for item in report['requirements']:
+                absence = item.get('absence_shown') if isinstance(item, dict) else None
+                if absence:
+                    item = {**item, 'shown': (item.get('shown') or '').replace(absence, '').strip()}
+                    if not item['shown'] and not item.get('differences'):
+                        continue
+                requirements.append(item)
+            report = {**report, 'requirements': requirements}
+        kept.append(report)
+    return kept
+
+
+def absence_reports(reports):
+    """What ``without_absence_notes`` leaves out of delivered answers: reports holding only that line.
+
+    The task a chat run was made for states them unless its own check states the finding: that
+    check may be turned off, is not made of content written for a file, and counts what the task
+    was given beside its chat run (``functions_workflow_answer_check.task_answer_note``).
+    """
+    kept = []
+    for report in reports or ():
+        if not isinstance(report, dict) or report.get('delivered_with_gaps') is not True:
+            continue
+        requirements = [
+            {**{name: value for name, value in item.items() if name != 'differences'}, 'shown': item['absence_shown']}
+            for item in report.get('requirements') or () if isinstance(item, dict) and item.get('absence_shown')
+        ]
+        if requirements:
+            kept.append({'status': report.get('status'), 'delivered_with_gaps': True, 'requirements': requirements})
+    return kept
+
+
+def _steps_coverage(execution_steps):
+    return {
+        row.get('step_id'): row['request_coverage'] for row in execution_steps or ()
+        if isinstance(row, dict) and isinstance(row.get('request_coverage'), dict)
+    }
+
+
+def final_answer_inputs(plan, execution_steps):
+    """What a run's final answer was to read and what each came to, by the run's own records.
+
+    A saved workflow's task takes these from the chat run that did its work, so its check and its
+    lines know what was searched (from 1.0.414).
+    """
+    plan = plan if isinstance(plan, dict) else {}
+    steps = [step for step in plan.get('steps') or () if isinstance(step, dict)]
+    final_step = (plan.get('final_response') or {}).get('step_id')
+    done = {
+        row.get('step_id') for row in execution_steps or ()
+        if isinstance(row, dict) and row.get('status') in ('completed', 'partial')
+    }
+    final = next((step for step in steps if step.get('step_id') == final_step), {})
+    held = [
+        name for name, value in (final.get('inputs') or {}).items()
+        if isinstance(value, dict) and (value.get('binding') or {}).get('step_id') in done
+    ]
+    return answer_inputs(steps, final_step, _steps_coverage(execution_steps), held=held)
+
+
+def answer_coverage_note(plan, execution_steps):
+    """What was checked for a delivered answer, by the server's records of it (from 1.0.414).
+
+    One line for each search or read the answer was to use that returned nothing, was not made or
+    failed, and for each source that states how current its data is. Deterministic, model-free.
+    """
+    plan = plan if isinstance(plan, dict) else {}
+    coverage = _steps_coverage(execution_steps)
+    final_step = (plan.get('final_response') or {}).get('step_id')
+    read = answer_inputs(plan.get('steps'), final_step, coverage)
+    return coverage_note([record for entry in read for record in entry['requests']])
 
 
 def local_time_piece(moment, zone):

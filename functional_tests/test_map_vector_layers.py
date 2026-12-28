@@ -2,13 +2,13 @@
 # test_map_vector_layers.py
 """
 Functional test for data layers: uploaded map files drawn on maps.
-Version: 1.0.484
+Version: 1.0.486
 Implemented in: 1.0.465
 
 This test ensures that a layer's colors come from what the file holds, that a map keeps a record of the file and
 never its features, that only someone who can read a file can add it, that a new color is a new version with the
 earlier one kept, and that features are served whole, or near a box, or not at all, only to the person a token
-was made for and only while the file is there and not held. From 1.0.484 a layer can also be a file an action
+was made for and only while the file is there and not held. From 1.0.486 a layer can also be a file an action
 saved in a conversation: only someone in that conversation can draw it, and whoever opens the map sees it.
 """
 

@@ -37,7 +37,8 @@ from functions_action_manifest import (
 from functions_appinsights import is_debug_enabled, log_event, workflow_log_context
 from functions_argument_refusal import ARGUMENT_REFUSED
 from functions_call_outcomes import (
-    REFUSED_REQUEST_ERROR_TYPES, REFUSED_REQUEST_HTTP_STATUSES, call_outcome, made_good, result_object,
+    REFUSED_REQUEST_ERROR_TYPES, REFUSED_REQUEST_HTTP_STATUSES, call_outcome, made_good,
+    refused_operation_name, result_object, returned_count,
 )
 from functions_chart_operations import (
     CHART_PLUGIN_TYPE,
@@ -168,6 +169,8 @@ def _call_record(invocation, outcome, manifest, plugins=()):
     """
     arguments = _call_arguments(invocation)
     record = {
+        # Unique on the step's kernel, whose calls are the ones compared.
+        'action': getattr(invocation.function, 'plugin_name', None),
         'function': getattr(invocation.function, 'name', None), 'outcome': outcome, 'arguments': arguments,
     }
     value = {}
@@ -190,16 +193,20 @@ def _call_record(invocation, outcome, manifest, plugins=()):
                 error.get('code') if isinstance(error, dict) else error
             ) == 'invalid_parameters')
         )
+        record['name_refused'] = refused_operation_name(record['function'], value)
+    else:
+        record['count'] = returned_count(invocation.result.value if invocation.result is not None else None)
     record['can_write'] = not _call_only_reads(value, record['function'], manifest, plugins, arguments)
+    record['reads_only'] = not record['can_write']
     return record
 
 
 def _mark_corrected_calls(records):
     """Mark each failed call that a later call made good, and return the writes left not done.
 
-    A call is made good by a later call that returned and was the same function with the same
-    arguments or, when the failed call was refused for what it asked and so did nothing, the
-    same function at all: that is the corrected request (from 1.0.259). A call whose answer was
+    The rule is ``functions_call_outcomes.made_good``: the same call made again and answered or,
+    when the failed call was refused for what it asked and so did nothing, a later call of the
+    same operation that returned, the corrected request (from 1.0.259). A call whose answer was
     lost is never made good, because it may have been carried out.
     """
     left = []
@@ -1873,6 +1880,8 @@ async def invoke_action(
                 'observation': observation if any(
                     record['outcome'] != CALL_RETURNED and not record.get('corrected') for record in call_records
                 ) else None,
+                # Every call with what it came to, for the step's coverage (from 1.0.414).
+                'call_records': call_records,
             }
         except Exception as error:
             if getattr(error, 'orchestration_observation', None) is None and any(
@@ -1882,6 +1891,8 @@ async def invoke_action(
                 # record says which were made and which were not.
                 _mark_corrected_calls(call_records)
                 error.orchestration_observation = _calls_observation(call_records)
+            if call_records:
+                error.orchestration_calls = call_records
             raise
         finally:
             usage = getattr(context, 'token_usage', None)

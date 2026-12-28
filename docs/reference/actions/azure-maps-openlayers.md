@@ -10,7 +10,7 @@ audience: user
 
 {% include media.html src="reference/actions-azure-maps-openlayers-configuration.png" alt="The Configuration step of the Add Action wizard for Azure Maps, showing the built-in action notice, the Azure Maps subscription key field, and a Test Connection button." title="Azure Maps OpenLayers action configuration" capture="Capture the Azure Maps OpenLayers action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Draws maps in chat from places, routes and areas an agent knows about. The action has two map sources:
 
@@ -20,9 +20,23 @@ Draws maps in chat from places, routes and areas an agent knows about. The actio
   The agent opens the map, adds places in phases, updates or retracts what it got wrong, and each reply shows a card
   saying what changed. People open the live map beside the chat. Available from version **1.0.75**.
 
-## Why and when to use it
+## When to use it
 
-Use it when an agent needs to turn locations, areas, or paths into a map inside chat, or to look up a place, a route or the area within reach of a point. Do not use it for general GIS editing or for geocoding whole files.
+- **Choose it when** an answer is about locations: sites, a route, or a service area. It can also look up a place, a route or the area within reach of a point.
+- **Choose something else when** people need full GIS editing or geocoding of whole files.
+
+## Example request
+
+> Show our five warehouse locations on a map and outline the delivery area around each.
+
+## What an admin sets up
+
+- An Azure Maps subscription key, or a deployed shared map server turned on under **Shared Map Server**.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 
@@ -74,9 +88,9 @@ role and the account's client ID.
 The alternate-tile check was implemented in version **0.261.453**. It does not change
 tile rendering in chat or prove why Azure returned no content for a particular request.
 
-## V2 editor cleanup
+## Modern interface editor cleanup
 
-The V2 editor no longer offers ad hoc custom fields for this action. Use **Advanced → JSON** only when reviewing preserved legacy values that are not part of the supported Azure Maps setup.
+The Modern interface editor no longer offers ad hoc custom fields for this action. Use **Advanced → JSON** only when reviewing preserved legacy values that are not part of the supported Azure Maps setup.
 
 ## What people see in chat
 
@@ -106,7 +120,7 @@ With the shared map server source, the agent has these functions instead of `cre
 | `export_map` | Saves the map, or chosen phases of it, as a GeoJSON or KML file in the conversation. From 1.0.478. |
 | `set_basemap` | From 1.0.460. Sets the map's background: streets, satellite or none. Needs map server 0.4.0 or later. |
 | `add_map_layer`, `update_map_layer`, `remove_map_layer` | From 1.0.460. Add imagery that a [Planetary Computer action](planetary-computer.md) prepared, change its title, opacity, visibility or order, or take it off. From 1.0.468, a layer can also be an uploaded [GeoTIFF](../../explanation/features/GEOTIFF_SUPPORT.md), which needs map server 0.12.0. From 1.0.480, an agent is told how many layers the person it works for may not see, and can't change them. Offered only while **Imagery Layers on Maps** is on in Admin Settings. Only the V2 interface draws them. |
-| `add_document_features_to_map` | From 1.0.465. Draws every feature of an uploaded map file as a layer, in one color or colored by a property, with a legend. The file has to be in a workspace the person can read and uploaded while **Enhanced Citations** is on. Anyone who can open the map sees the layer. Needs map server 0.11.0 or later. From 1.0.484 it also draws a GeoJSON file that a [Geospatial action](geospatial.md) saved in the conversation, such as computed cells colored by a score, which needs map server 0.14.0. `update_map_layer` and `remove_map_layer` work on these layers too. Only the V2 interface draws them. |
+| `add_document_features_to_map` | From 1.0.465. Draws every feature of an uploaded map file as a layer, in one color or colored by a property, with a legend. The file has to be in a workspace the person can read and uploaded while **Enhanced Citations** is on. Anyone who can open the map sees the layer. Needs map server 0.11.0 or later. From 1.0.486 it also draws a GeoJSON file that a [Geospatial action](geospatial.md) saved in the conversation, such as computed cells colored by a score, which needs map server 0.14.0. `update_map_layer` and `remove_map_layer` work on these layers too. Only the V2 interface draws them. |
 | `compare_map_layers` | From 1.0.471. Opens two of the map's imagery layers side by side with a divider, in the V2 interface. It changes nothing on the map. Offered while **Allow Comparing Imagery Layers** is on too. |
 
 A map belongs to the conversation's scope: the person's own, or the group's in a group conversation, where Owners,

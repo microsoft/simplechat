@@ -1,7 +1,7 @@
 ---
 layout: page
 title: "Build agents and actions in My Workspace"
-description: "Find an available agent or configure a reusable assistant and its approved tools in V2."
+description: "Find an available agent or configure a reusable assistant and its approved tools in the Modern interface."
 section: "Guides"
 audience: user
 version: "0.261.435"
@@ -11,7 +11,7 @@ version: "0.261.435"
 
 Use **My Workspace > Agents** to give an assistant a lasting role, model, knowledge
 pool, and approved tools. Use **My Workspace > Actions** to configure those tools
-once and reuse them across agents. Both open full-page editors in V2 instead of
+once and reuse them across agents. Both open full-page editors in the Modern interface instead of
 the classic popup wizards.
 
 Implemented in version: **0.261.096**, recorded in
@@ -27,7 +27,7 @@ all permitted scopes; editing still depends on each workspace's permissions.
 
 ## Find and start an agent
 
-Open **Agents** from the V2 navigation rail to browse agents available to your
+Open **Agents** from the Modern interface navigation rail to browse agents available to your
 account, rather than build an agent from scratch. **Popular** combines usage
 rankings with administrator promotions; choose **All time** or **Last 30 days**
 depending on whether you want established or recently used agents.

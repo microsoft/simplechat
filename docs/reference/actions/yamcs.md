@@ -11,13 +11,28 @@ version: "1.0.48"
 
 {% include media.html src="reference/actions-yamcs-configuration.png" alt="Yamcs action setup or assignment UI." title="Yamcs action" capture="Capture the Yamcs action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers." %}
 
-## What this action does
+## What it does
 
 Retrieves read-only Yamcs telemetry, mission database, archive, event, packet, alarm, and link information.
 
-## Why and when to use it
+## When to use it
 
-Use it for mission-control visibility. Do not use it for commanding; the plugin source intentionally does not support commands or writes.
+- **Choose it when** mission-control staff want to ask about spacecraft or ground-system telemetry in plain language.
+- **Choose something else when** you need to send commands: the action only reads and never commands.
+
+## Example request
+
+> Plot BatteryVoltage1 over the last 15 minutes and tell me if it dipped below nominal.
+
+## What an admin sets up
+
+- The Yamcs server URL, instance, processor, and retrieval limits.
+- A username and password, an API key or bearer token, or no sign-in, as the server requires, plus proxy credentials if a proxy sits in front.
+
+## Where it's used
+
+- **Agents** you attach it to, in chat and in workflows whose tasks run those agents.
+- **Orchestrate** plans, in a **Use an action** step, when your admins turn on **Enable Action Access**.
 
 ## Before you start
 
@@ -34,7 +49,7 @@ Set Server URL, Instance, Processor, primary Yamcs Authentication Method, creden
 
 Reverse proxy credentials now live in **Authentication** under **Reverse proxy authentication**, not in Configuration. Turn that switch on only when a proxy in front of Yamcs challenges SimpleChat before the request reaches Yamcs. The proxy username, password, or reusable identity fields appear there when needed.
 
-Connection testing appears in **Authentication**, after both Yamcs and optional proxy credentials. The V2 editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
+Connection testing appears in **Authentication**, after both Yamcs and optional proxy credentials. The Modern interface editor no longer offers ad hoc custom fields; preserved legacy values remain available in **Advanced → JSON**.
 
 Shared wizard steps: [Common action setup steps](../#common-action-setup-steps).
 

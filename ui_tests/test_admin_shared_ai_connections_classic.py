@@ -21,7 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
 from ai_connections_admin import connection, embedding_import_error_notice, embedding_model, image_import_error_notice, reference
 from classic_ai_connections_admin import ClassicAIConnectionsFixture
-from playwright_connection import connect_options  # noqa: F401
+from playwright_connection import connect_options
+
+# pytest-playwright's browser fixture takes this by name: it connects to the configured workspace.
+IMPORTED_FIXTURES = (connect_options,)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "application" / "single_app"))
 

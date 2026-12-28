@@ -1,14 +1,8 @@
 ---
 layout: showcase-page
-title: "ServiceNow Two-Agent Setup"
+title: "ServiceNow two-agent setup"
 permalink: /guides/servicenow/two-agent-setup/
-menubar: docs_menu
-accent: teal
-eyebrow: "How-To Guide"
 description: "Use a split-agent ServiceNow design when incident handling and knowledge-base management need different roles, users, and approval boundaries."
-hero_icons: ["bi-people", "bi-journal-richtext", "bi-shield-lock"]
-hero_pills: ["Separate support and KB permissions", "Distinct integration users and tokens", "Approval-aware KB management"]
-hero_links: [{ label: "ServiceNow guides", url: "/guides/servicenow/", style: "primary" }, { label: "OAuth setup", url: "/guides/servicenow/oauth-setup/", style: "secondary" }]
 section: "Guides"
 redirect_from:
   - /how-to/agents/ServiceNow/two_agent_setup/
@@ -297,7 +291,7 @@ Generate OAuth token for `simplechat6_servicenow_kb_manager` user:
 
 ### Step 3: Configure Agent 1 (ServiceNow Support Agent)
 
-#### In Simple Chat Admin:
+#### In SimpleChat Admin:
 
 ```
 1. Navigate to: Admin > Personal Agents
@@ -331,7 +325,7 @@ Generate OAuth token for `simplechat6_servicenow_kb_manager` user:
 
 ### Step 4: Configure Agent 2 (ServiceNow KB Management Agent)
 
-#### In Simple Chat Admin:
+#### In SimpleChat Admin:
 
 ```
 1. Navigate to: Admin > Personal Agents
@@ -579,7 +573,7 @@ Your ServiceNow instance requires approval workflow: **Draft → Review → Publ
 
 **Solution:**
 1. Verify SmartHttpPlugin action is configured for KB Manager agent
-2. Check URL is accessible from Simple Chat server
+2. Check URL is accessible from SimpleChat server
 3. Try simpler URL first (e.g., public Microsoft docs)
 4. Check for firewall or proxy blocking external requests
 
@@ -593,14 +587,14 @@ Bearer tokens expire after a period (typically 1 hour).
 
 > **📘 For token refresh procedures, see: [SERVICENOW_OAUTH_SETUP.md]({{ '/guides/servicenow/oauth-setup/' | relative_url }})**
 
-After obtaining a new token, update it in the agent action configuration in Simple Chat.
+After obtaining a new token, update it in the agent action configuration in SimpleChat.
 
 ### Role Updates
 
 If ServiceNow roles change:
 1. Update integration user roles in ServiceNow
 2. Regenerate OAuth token
-3. Update token in Simple Chat agent configuration
+3. Update token in SimpleChat agent configuration
 4. Test agent operations
 
 ---

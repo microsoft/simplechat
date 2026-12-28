@@ -2,7 +2,7 @@
 # test_orchestration_step_field_form.py
 """
 Functional test for the form a run raises before a step that needs what only the person can give.
-Version: 1.0.325
+Version: 1.0.413
 Implemented in: 1.0.268
 
 This test ensures, through the production executor, leases, checkpoints, question store and
@@ -33,6 +33,7 @@ from test_action_credentials_orchestration_continuation import (
 from test_action_personal_credentials import CredentialContainer, manifest
 from test_orchestration_action_chart_delivery import ACTION, _enable_action, _normalize, _store
 from test_orchestration_harness_scheduler import tick
+from test_support.orchestration_attempt_modules import attempt_modules
 from test_support.orchestration_harness_execution import compose_step, input_binding
 
 
@@ -469,7 +470,7 @@ def test_a_waiting_run_does_not_hold_the_conversation(world):
     one_email(world)
     world.start()
     waiting = world.harness.read()
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     assert not waiting.get("execution_lease")
     settings = {**world.harness.settings, "enable_chat_orchestration_reactive_loop": True,
                 "enable_chat_orchestration_one_turn": True}
@@ -520,7 +521,7 @@ def test_a_prepared_draft_can_be_opened_only_while_its_form_waits(world):
     """What the page's draft route reads: the reply still there, and a draft an open form lists."""
     one_email(world)
     world.start()
-    route = importlib.import_module("route_backend_orchestration")
+    route = attempt_modules()
     waiting = world.harness.read()
     assert world.forms.form_draft(waiting, "draft")["state"] == "shown"
     assert world.forms.form_draft(waiting, "mail") is None
