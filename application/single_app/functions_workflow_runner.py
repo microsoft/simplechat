@@ -392,6 +392,7 @@ from functions_workspace_conversation_usage import (
     set_workspace_usage_conversation, without_workspace_usage, workspace_usage_scope,
 )
 from functions_provider_conditions import TurnProviderWait
+from functions_workspace_monitoring_agents import ask_group_agent
 from functions_workspace_monitoring_outside import passages_of_search
 from functions_workspace_monitoring_policy import is_monitor_workflow
 from functions_workspace_monitoring_run import MonitorServices, run_workspace_monitor
@@ -14302,6 +14303,30 @@ def _workspace_monitor_services(workflow, run_id, actor_user_id, settings):
             'tokens': outcome.get('total_tokens') or 0,
         }
 
+    def ask_agent(agent_id, told, limit):
+        """Ask one of this group's own agents about one follow-up. It can only look things up."""
+        with _workflow_agent_execution_context({
+            'user_id': actor_user_id, 'selected_agent': {'id': agent_id, 'is_group': True, 'group_id': group_id},
+        }):
+            answer = ask_group_agent(
+                group_id, agent_id, told, owner_id=actor_user_id, settings=settings, limit=limit, check=check,
+                invoke=lambda agent, messages: str(asyncio.run(invoke_workflow_agent(agent, messages)) or ''),
+            )
+        usage, model = answer.pop('usage'), answer.pop('model')
+        if usage:
+            log_monitoring_tokens(usage, model, agent_id=agent_id)
+        return answer
+
+    def log_monitoring_tokens(usage, model, **context):
+        log_token_usage(
+            user_id=actor_user_id, token_type='chat', total_tokens=usage['total_tokens'], model=model,
+            workspace_type='group', prompt_tokens=usage['prompt_tokens'],
+            completion_tokens=usage['completion_tokens'], group_id=group_id,
+            additional_context={
+                'workflow_id': workflow['id'], 'run_id': run_id, 'source': 'workspace_monitoring', **context,
+            },
+        )
+
     def complete(messages, schema):
         if not client_binding:
             client_binding.extend(_resolve_model_workflow_client(workflow, settings))
@@ -14320,17 +14345,12 @@ def _workspace_monitor_services(workflow, run_id, actor_user_id, settings):
             # A provider that reports no usage still counts toward the run's limit, at about 4 characters a token.
             prompt, answer = sum(len(message['content']) for message in messages) // 4, len(reply) // 4
             usage = {'prompt_tokens': prompt, 'completion_tokens': answer, 'total_tokens': prompt + answer}
-        log_token_usage(
-            user_id=actor_user_id, token_type='chat', total_tokens=usage['total_tokens'], model=deployment,
-            workspace_type='group', prompt_tokens=usage['prompt_tokens'],
-            completion_tokens=usage['completion_tokens'], group_id=group_id,
-            additional_context={'workflow_id': workflow['id'], 'run_id': run_id, 'source': 'workspace_monitoring'},
-        )
+        log_monitoring_tokens(usage, deployment)
         return reply, usage['total_tokens']
 
     return MonitorServices(
         unit=lambda key, operation, inputs: workflow_unit(key, operation, inputs=inputs, replay_safe=True),
-        check=check, select=select, search=search, web_search=web_search, complete=complete,
+        check=check, select=select, search=search, web_search=web_search, ask_agent=ask_agent, complete=complete,
         read_document=lambda document_id: get_document_record(actor_user_id, document_id, group_id=group_id),
         read_passages=lambda document_id: get_ordered_document_chunks(document_id, actor_user_id, group_id=group_id),
     )

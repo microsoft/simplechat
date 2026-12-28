@@ -3,7 +3,7 @@
 
 One container, ``group_monitoring_records``, partitioned by group, holds the monitor's setup (one
 record for each group), its findings (``functions_workspace_monitoring_findings``) and what it
-looked up on the web (``functions_workspace_monitoring_outside``).
+looked up outside the workspace (``functions_workspace_monitoring_outside``).
 
 The monitor runs as one group workflow that only this module changes. A run is always on the
 authority of the group's current Owner, looked up when it starts, so monitoring goes on when the
@@ -51,12 +51,14 @@ from functions_workflow_schedules import WORKFLOW_SCHEDULE_KIND_CALENDAR, normal
 from functions_workspace_agreement import needs_acceptance
 from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workspace_archive_state import archived_at, group_archive
+from functions_workspace_monitoring_agent_policy import AGENT_MESSAGES, AGENT_MISSING
+from functions_workspace_monitoring_agents import chosen_agents, describe_group_agent, list_group_agents
 from functions_workspace_monitoring_policy import (
-    ATTENTION_AGREEMENT, ATTENTION_MESSAGES, ATTENTION_OWNER, ATTENTION_READ_ONLY, BLOCKED_ARCHIVED,
+    AGENTS_MAX, AGENTS_OFF, ATTENTION_AGREEMENT, ATTENTION_MESSAGES, ATTENTION_OWNER, ATTENTION_READ_ONLY, BLOCKED_ARCHIVED,
     BLOCKED_ARCHIVING, BLOCKED_WORKFLOWS, DOCUMENTS_MARK_KEY, MANAGED_BY_MONITORING, MONITOR_RECORD_ID,
-    FOLLOW_UPS_ALL, FOLLOW_UPS_CHOSEN, RECORD_MONITOR, STATE_OFF, STATE_ON, STATE_PAUSED, WEB_SEARCH_INTERVALS,
-    WEB_SEARCH_OFF, admin_limits, allowed_frequencies, effective_limits, looks_outside, monitor_workflow_id,
-    monitoring_enabled, web_search_allowed,
+    FOLLOW_UPS_ALL, FOLLOW_UPS_CHOSEN, OUTSIDE_INTERVALS, RECORD_MONITOR, STATE_OFF, STATE_ON, STATE_PAUSED,
+    WEB_SEARCH_OFF, admin_limits, agents_allowed, allowed_frequencies, effective_limits, looks_outside,
+    monitor_workflow_id, monitoring_enabled, web_search_allowed,
 )
 from public_errors import PublicError, PublicLookupError, PublicPermissionError, PublicValueError
 
@@ -67,7 +69,7 @@ MAX_LOOK_BACK_DAYS = MAX_RECENT_WINDOW_MINUTES // (24 * 60)
 RUNS_LIMIT = 50
 LOOK_BACK_COUNT_LIMIT = 10_000
 READ_ONLY_MESSAGE = 'This group is read-only right now, so its monitoring can\'t be changed.'
-SETUP_FIELDS = ('schedule', 'compare_earlier', 'what_matters', 'limits', 'web_search')
+SETUP_FIELDS = ('schedule', 'compare_earlier', 'what_matters', 'limits', 'web_search', 'agents')
 WORKFLOW_NAME = 'Monitoring'
 WORKFLOW_TASK = 'Compare new documents with this group\'s follow-ups and earlier documents.'
 RUN_FIELDS = (
@@ -180,11 +182,37 @@ def _clean_limits(value, settings):
 def _clean_web_search(value):
     if (
         not isinstance(value, dict) or set(value) != set(WEB_SEARCH_OFF) or type(value['on']) is not bool
-        or value['how_often'] not in tuple(WEB_SEARCH_INTERVALS)
+        or value['how_often'] not in tuple(OUTSIDE_INTERVALS)
         or value['follow_ups'] not in (FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL)
     ):
         raise PublicValueError('Choose whether monitoring searches the web, how often, and for which follow-ups.')
     return dict(value)
+
+
+def _clean_agents(value):
+    if (
+        not isinstance(value, dict) or set(value) != set(AGENTS_OFF) or not isinstance(value['agent_ids'], list)
+        or not all(isinstance(agent_id, str) and agent_id for agent_id in value['agent_ids'])
+        or value['how_often'] not in tuple(OUTSIDE_INTERVALS)
+        or value['follow_ups'] not in (FOLLOW_UPS_CHOSEN, FOLLOW_UPS_ALL)
+    ):
+        raise PublicValueError('Choose which agents monitoring asks, how often, and about which follow-ups.')
+    agent_ids = list(dict.fromkeys(value['agent_ids']))
+    if len(agent_ids) > AGENTS_MAX:
+        raise PublicValueError(f'Monitoring can ask up to {AGENTS_MAX} agents.')
+    return {**value, 'agent_ids': agent_ids}
+
+
+def _check_new_agents(group_id, before, after, settings):
+    """Refuse an agent that is being added and can't be asked. One chosen earlier may stay, and its page says why."""
+    added = [agent_id for agent_id in after['agent_ids'] if agent_id not in before['agent_ids']]
+    if not added:
+        return
+    if not agents_allowed(settings):
+        raise PublicPermissionError('Your administrator doesn\'t allow monitoring to ask agents.')
+    for agent in chosen_agents(group_id, added):
+        if agent['refused']:
+            raise PublicValueError(AGENT_MESSAGES[agent['refused']])
 
 
 def _clean_setup(body, settings):
@@ -204,6 +232,8 @@ def _clean_setup(body, settings):
         cleaned['limits'] = _clean_limits(body['limits'], settings)
     if 'web_search' in body:
         cleaned['web_search'] = _clean_web_search(body['web_search'])
+    if 'agents' in body:
+        cleaned['agents'] = _clean_agents(body['agents'])
     return cleaned
 
 
@@ -263,12 +293,30 @@ def _blocked(group, settings):
         return None  # It could not be read, and that was logged. It says nothing about the Owner.
 
 
-def _web_search_payload(group_id, monitor, settings):
-    """The Owner's choice, whether the administrator allows it, and how many follow-ups it covers."""
-    web_search, allowed = monitor.get('web_search') or WEB_SEARCH_OFF, web_search_allowed(settings)
-    follow_ups = list_open_follow_ups(group_id) if allowed else []
+def _outside_payload(group, monitor, settings):
+    """What the Owner chose to look at outside the workspace: the web search and the group's agents."""
+    web_allowed, asking_allowed = web_search_allowed(settings), agents_allowed(settings)
+    follow_ups = list_open_follow_ups(group['id']) if web_allowed or asking_allowed else []
+    agents = monitor.get('agents') or AGENTS_OFF
+    selected = []
+    if asking_allowed and agents['agent_ids']:
+        known = {agent['id']: agent for agent in list_group_agents(
+            group['id'], (group.get('owner') or {}).get('id'), settings,
+        )}
+        selected = [known.get(agent_id) or {
+            'id': agent_id, 'name': '', 'description': '', 'actions': [],
+            'refused': {'code': AGENT_MISSING, 'message': AGENT_MESSAGES[AGENT_MISSING]},
+        } for agent_id in agents['agent_ids']]
     return {
-        **web_search, 'allowed': allowed, 'open_follow_ups': len(follow_ups) if allowed else None,
+        'web_search': _source_payload(monitor.get('web_search') or WEB_SEARCH_OFF, web_allowed, follow_ups),
+        'agents': {**_source_payload(agents, asking_allowed, follow_ups), 'selected': selected, 'most': AGENTS_MAX},
+    }
+
+
+def _source_payload(setup, allowed, follow_ups):
+    """The Owner's choice, whether the administrator allows it, and how many follow-ups it covers."""
+    return {
+        **setup, 'allowed': allowed, 'open_follow_ups': len(follow_ups) if allowed else None,
         # For each choice of ``follow_ups``, so the Owner sees what the other one would search for.
         'covered_follow_ups': {
             choice: sum(looks_outside(row, {'follow_ups': choice}) for row in follow_ups)
@@ -288,7 +336,7 @@ def _monitoring_payload(group, role, monitor, settings):
         'schedule': monitor.get('schedule'),
         'compare_earlier': monitor.get('compare_earlier', True),
         'what_matters': monitor.get('what_matters', ''),
-        'web_search': _web_search_payload(group_id, monitor, settings),
+        **_outside_payload(group, monitor, settings),
         'limits': monitor.get('limits') or {},
         'effective_limits': effective_limits(monitor.get('limits'), settings),
         'highest_limits': admin_limits(settings),
@@ -312,6 +360,27 @@ def _monitoring_payload(group, role, monitor, settings):
 def read_monitoring(user_id, group_id):
     group, role = open_group(user_id, group_id)
     return _monitoring_payload(group, role, read_monitor(group_id), get_settings())
+
+
+def list_monitoring_agents(user, group_id):
+    """The group's agents, for the Owner to choose from, with what each could use in a run."""
+    group = _open_as_owner(user, group_id)
+    settings = get_settings()
+    allowed = agents_allowed(settings)
+    return {
+        'allowed': allowed,
+        'agents': list_group_agents(group_id, group['owner']['id'], settings) if allowed else [],
+    }
+
+
+def read_monitoring_agent(user, group_id, agent_id):
+    """One agent, with how many lookups each of its actions offers and how many functions are held back."""
+    group = _open_as_owner(user, group_id)
+    settings = get_settings()
+    agent = describe_group_agent(group_id, agent_id, group['owner']['id'], settings) if agents_allowed(settings) else None
+    if agent is None:
+        raise PublicLookupError('This agent was not found.')
+    return {'agent': agent}
 
 
 def list_monitoring_runs(user_id, group_id):
@@ -379,6 +448,11 @@ def save_monitoring_setup(user, group_id, body):
             raise PublicPermissionError('Your administrator doesn\'t allow monitoring to search the web.')
         if cleaned['web_search'] == before:
             del cleaned['web_search']
+    if 'agents' in cleaned:
+        before = monitor.get('agents') or AGENTS_OFF
+        _check_new_agents(group_id, before, cleaned['agents'], settings)
+        if cleaned['agents'] == before:
+            del cleaned['agents']
     changed = [name for name in cleaned if monitor.get(name) != cleaned[name]]
     if changed:
         monitor.update(cleaned)

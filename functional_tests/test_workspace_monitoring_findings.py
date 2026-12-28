@@ -169,10 +169,11 @@ def test_every_member_sees_how_many_wait_for_a_review_on_each_follow_up(world):
     path = '/monitoring/findings/summary'
     receipts, amendment = ({'id': row['id'], 'title': row['title']} for row in (second, first))
     assert world.ok('GET', path, user='uma') == {
-        'state': 'new', 'total': 4, 'web': 0, 'follow_ups': [{**receipts, 'count': 1}, {**amendment, 'count': 2}]}
+        'state': 'new', 'total': 4, 'web': 0, 'agents': 0, 'follow_ups': [{**receipts, 'count': 1}, {**amendment, 'count': 2}]}
     [item] = listed(world, user='adam', follow_up_id=second['id'])['findings']
     assert review(world, item, 'accept')[0] == 200
-    assert world.ok('GET', path, user='uma') == {'state': 'new', 'total': 3, 'web': 0, 'follow_ups': [{**amendment, 'count': 2}]}
+    assert world.ok('GET', path, user='uma') == {
+        'state': 'new', 'total': 3, 'web': 0, 'agents': 0, 'follow_ups': [{**amendment, 'count': 2}]}
     assert world.ok('GET', path, query={'state': 'accepted'})['follow_ups'] == [{**receipts, 'count': 1}]
     assert world.call('GET', path, query={'state': 'old'})[0] == 400
     assert listed(world, about='follow_up')['total'] == 2 and listed(world, about='document')['total'] == 1
@@ -197,7 +198,7 @@ def test_a_read_only_group_keeps_its_findings_as_they_are(world):
 
 def test_no_route_deletes_a_finding(world):
     rules = [rule for rule in world.app.url_map.iter_rules() if '/monitoring' in rule.rule]
-    assert len(rules) == 16 and not any('DELETE' in rule.methods for rule in rules)
+    assert len(rules) == 18 and not any('DELETE' in rule.methods for rule in rules)
 
 
 if __name__ == '__main__':

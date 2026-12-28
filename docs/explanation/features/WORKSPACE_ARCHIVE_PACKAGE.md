@@ -129,6 +129,8 @@ The work is one saved item per document version and per conversation, plus one e
   monitoring/monitor.json, findings.jsonl  the setup, and every finding with the decisions about it
   monitoring/web_searches.jsonl           each text monitoring sent to a web search, if it sent any
   monitoring/web_results.jsonl, web_checks.jsonl  the pages it judged, and when each follow-up was checked
+  monitoring/agent_requests.jsonl         what monitoring asked the group's agents, if it asked any
+  monitoring/agent_results.jsonl, agent_checks.jsonl  the records it judged, and when each follow-up was checked
   conversations/index.json
   conversations/<id>/usage.json           which of the group's documents it used
   conversations/<id>/<store>/conversation.json, messages.jsonl

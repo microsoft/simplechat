@@ -82,6 +82,8 @@ While the administrator lets [monitoring](WORKSPACE_MONITORING.md#searching-the-
 
 The list marks each open follow-up that is searched for with **Web search**.
 
+The same `look_outside` choice also decides whether monitoring [asks the group's agents](WORKSPACE_MONITORING.md#asking-the-groups-agents) about the follow-up. An agent is given the detail as well as the title and the search terms.
+
 ### Activity log
 
 Adding, editing, closing and reopening write `follow_up_created`, `follow_up_edited`, `follow_up_closed` and `follow_up_reopened`. The group's Activity section and the activity log in Control Center show them. The records name the fields that changed. The values are in the follow-up's own history.

@@ -6,7 +6,9 @@ Under ``/api/groups/<group_id>/monitoring``:
 - ``GET`` and ``PUT`` read the setup and save it; ``/turn-on``, ``/pause``, ``/resume``, ``/turn-off``
   and ``/run`` change what it is doing. Only the Owner may change anything here;
 - ``GET /look-back`` counts the documents looking back would read, for the Owner;
-- ``GET /runs`` and ``/runs/<run_id>`` show what each run did, one run with every web search it sent;
+- ``GET /agents`` and ``/agents/<agent_id>`` say which of the group's agents can be asked, for the Owner;
+- ``GET /runs`` and ``/runs/<run_id>`` show what each run did, one run with every web search and every
+  request to an agent it sent;
 - ``GET /findings`` and ``/findings/<finding_id>`` show findings to every member, and
   ``/findings/summary`` how many there are for each follow-up;
 - ``POST /findings/<finding_id>/review``, ``/findings/review`` for several, and
@@ -28,8 +30,8 @@ from functions_legal_hold import LegalHoldRefusal
 from functions_settings import get_settings
 from functions_workspace_agreement_policy import WorkspaceAgreementError
 from functions_workspace_monitoring import (
-    MonitoringConflictError, count_look_back, list_monitoring_runs, pause_monitoring, read_monitoring, read_monitoring_run,
-    resume_monitoring, run_monitoring_now, save_monitoring_setup, turn_off_monitoring, turn_on_monitoring,
+    MonitoringConflictError, count_look_back, list_monitoring_agents, list_monitoring_runs, pause_monitoring,
+    read_monitoring, read_monitoring_agent, read_monitoring_run, resume_monitoring, run_monitoring_now, save_monitoring_setup, turn_off_monitoring, turn_on_monitoring,
 )
 from functions_workspace_monitoring_findings import (
     count_findings, list_findings, read_finding, reopen_finding, review_finding, review_findings,
@@ -135,6 +137,24 @@ def register_route_backend_workspace_monitoring(bp):
     def api_group_monitoring_look_back(group_id):
         """About how many documents the first run would read when looking back ``days`` days."""
         return count_look_back(_signed_in_person(), group_id, request.args.get('days')), 200
+
+    @bp.route('/api/groups/<group_id>/monitoring/agents', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_monitoring_boundary
+    def api_group_monitoring_agents(group_id):
+        """The group's agents, with whether each one and its actions can be used without a person."""
+        return list_monitoring_agents(_signed_in_person(), group_id), 200
+
+    @bp.route('/api/groups/<group_id>/monitoring/agents/<agent_id>', methods=['GET'])
+    @swagger_route(security=get_auth_security())
+    @login_required
+    @user_required
+    @_monitoring_boundary
+    def api_group_monitoring_agent(group_id, agent_id):
+        """One agent, with how many lookups each action offers. It loads the actions to count them."""
+        return read_monitoring_agent(_signed_in_person(), group_id, agent_id), 200
 
     @bp.route('/api/groups/<group_id>/monitoring/pause', methods=['POST'])
     @swagger_route(security=get_auth_security())

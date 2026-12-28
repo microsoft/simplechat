@@ -4,9 +4,9 @@
 
 Monitoring is a scheduled run in a group workspace. It compares the documents added since the last run with the group's open [follow-ups](WORKSPACE_FOLLOW_UPS.md) and with its earlier documents, and saves what it finds for a person to review. A run only adds findings. It changes no document and no follow-up.
 
-**Version implemented: 1.0.472** for the service and the API, **1.0.473** for the screens, **1.0.482** for the web search. The screens are in the React interface only.
+**Version implemented: 1.0.472** for the service and the API, **1.0.473** for the screens, **1.0.482** for the web search and the agents. The screens are in the React interface only.
 
-**Dependencies:** group workspaces, Follow-ups, group workflows with their durable runs, Azure AI Search, Azure Cosmos DB, the default model.
+**Dependencies:** group workspaces, Follow-ups, group workflows with their durable runs, Azure AI Search, Azure Cosmos DB, the default model. Asking agents also needs group agents.
 
 ## Technical specifications
 
@@ -23,16 +23,16 @@ Changes need an active group. In a group that asks for its [workspace agreement]
 
 ### What a run does
 
-The steps are fixed. No agent plans them.
+The steps are fixed. No agent plans them, and an agent that is asked decides only what to look up for one follow-up.
 
 1. Choose the group's own documents added since the last run, oldest first, up to the run's limit. Documents another group shared with this one are left out here and in step 3, because a finding keeps its quotes after a share is withdrawn.
 2. For each open follow-up, search only those documents. A model judges the passages, ten follow-ups at a time.
 3. If **compare with earlier documents** is on, search the group's own documents for passages that match each new document, and compare them. Two new documents are compared once, from the later one.
 4. Save the findings, and tell the Owner and Admins if there are any.
 
-After the documents it [searches the web](#searching-the-web), if that is on.
+After the documents it [searches the web](#searching-the-web) and [asks the group's agents](#asking-the-groups-agents), if those are on.
 
-With no new documents and no web check due, the run ends as `skipped` and asks no model.
+With no new documents and no check outside due, the run ends as `skipped` and asks no model.
 
 | Relation | Meaning |
 | --- | --- |
@@ -69,6 +69,41 @@ A new finding then names the dismissed one in `follows`.
 **When a search fails.** The run goes on, ends as `completed_partial`, and the next run tries that follow-up again. After three failures in a row it stops searching. `attention` is then `web_search_failed`, told once.
 
 The run's numbers are under `monitoring.web`: `due`, `checked`, `searches`, `results`, `new_results`, `failed`, `failed_searches` and `waiting`. `failed` counts follow-ups, also those whose pages were found but could not be judged. Its tokens are in `tokens.web`. They count what the search agent and the model report.
+
+### Asking the group's agents
+
+Off by default. The administrator allows it with **Monitoring May Ask the Group's Agents**, and the Owner then chooses up to five of the group's own agents. The API calls the choice `agents`:
+
+| Field | Values |
+| --- | --- |
+| `agent_ids` | The agents to ask. Empty means off |
+| `how_often` | `every_run`, `weekly` or `monthly`, for each follow-up and agent |
+| `follow_ups` | `chosen` or `all`, with the same meaning as for the web search. A follow-up's `look_outside` covers both |
+
+**Which agents.** Only agents that belong to this group and run in the application. An agent that runs in Foundry decides there what it does, so it can't be chosen. Personal and shared agents can't be chosen either. A run finds an agent by its ID, and never uses another one in its place.
+
+**Which actions.** A run has nobody to sign in, so each of the agent's actions is checked when the Owner opens the setup and again in every run. One that can't be used is left out, and the agent works without it:
+
+| `left_out` | Reason |
+| --- | --- |
+| `action_needs_sign_in` | It uses a person's own account, such as Microsoft 365 or any action with delegated sign-in, or a credential each person saves |
+| `action_not_supported` | Its type or its sign-in is not on the list monitoring knows. A new type is left out until it is added |
+| `action_has_no_reads` | None of its functions is known to only read |
+| `action_not_available` | It was removed, turned off or could not be loaded |
+
+Actions that can be used sign in with a key, a connection string, a service principal, a managed identity or a stored identity of the group, or need no sign-in. Nothing personal of the Owner's is loaded.
+
+**Only lookups.** The agent is given only the functions their plugin states to be read-only. The others are taken out before its model sees them. Each call is checked again with its arguments before it runs, and a call that is not known to only read is refused and counted in `refused_calls`. For an MCP tool the statement comes from the tool's own `readOnlyHint`. The application can't check it, so only use MCP servers you trust.
+
+**What is sent.** The follow-up's title, detail and search terms, with the agent's own instructions. Unlike the web search, the agent gets the detail. The group's documents, its name and what matters to the team are not sent. Each request is recorded before it is sent, and `GET /runs/<run_id>` lists it under `searches` with the agent, the number of lookups and what was left out.
+
+**What becomes a finding.** The agent answers with records, each with a reference such as an ID, a number or an address. A record without one can't be used. When the agent has lookups, the reference must also be in something a lookup returned. The group's model then judges the records in the same way as web pages, and a finding quotes what the agent said about one record. `trigger.looked_up` is `false` when the agent had no lookups. Its answer then came from its model alone, and its reference was not checked.
+
+**How often, and again.** A record is judged once for each follow-up and agent, and again under the same conditions as a web page. The limit on outside checks counts requests to agents separately from web checks. Agents take turns, so one with many follow-ups waiting doesn't hold up the others. An agent that made the most lookups allowed for one request has to answer with what it found.
+
+**When an agent fails.** The run goes on and ends as `completed_partial`, and the next run asks again. After three failures in a row that agent is not asked again in the run. `attention` is then `agents_failed`, told once. It is also set when a chosen agent was removed or can't be asked any more.
+
+The run's numbers are under `monitoring.agents`: `checked`, `failed`, `waiting` and `follow_ups`, and in `each` the same for every agent with its `results`, `new_results`, `without_reference`, `tool_calls`, `refused_calls` and `left_out`. The tokens are in `tokens.agents`.
 
 ### The screens
 
@@ -114,7 +149,7 @@ The Owner may set each limit up to the administrator's. The administrator's alwa
 | Tokens per run, minutes per run | The run stops before the next piece of work and ends as `completed_partial`. The next run goes on from there with the same documents. A run always does at least one piece, so one piece can go over a low limit |
 | Documents per run | The oldest are read, and the rest wait for the next run |
 
-If a model provider doesn't report tokens, they are estimated from the length of the text.
+If a model provider doesn't report tokens, they are estimated from the length of the text. An agent's request is one piece of work, so its tokens count once it has answered.
 
 ### When it can't run
 
@@ -129,6 +164,7 @@ The setup answers with two fields. `blocked` is why a run could not start right 
 | `workspace_archiving`, `workspace_archived` | The group is being archived, or is archived. Only in `blocked` |
 | `run_failed` | The last run failed. Only in `attention` |
 | `web_search_failed` | The web could not be searched. The rest of the run is not affected. Only in `attention` |
+| `agents_failed` | An agent could not be asked or did not answer. The rest of the run is not affected. Only in `attention` |
 
 ### Reviewing findings
 
@@ -138,7 +174,7 @@ The same document and subject make one finding, so a dismissed one doesn't come 
 
 ### Storage
 
-One container, `group_monitoring_records`, partitioned by `/group_id`. It holds the group's setup (type `monitor`) and its findings (type `finding`). With web search it also holds each search that was sent (`outside_search`), each page that was judged for a follow-up (`seen_result`) and when each follow-up was last checked (`outside_check`). The Bicep and Terraform deployments create it, the application creates it on start if it is missing, and backups include it with the other workspace data. Runs are stored with the other group workflow runs.
+One container, `group_monitoring_records`, partitioned by `/group_id`. It holds the group's setup (type `monitor`) and its findings (type `finding`). With web search or agents it also holds each search or request that was sent (`outside_search`), each page or record that was judged for a follow-up (`seen_result`) and when each follow-up was last checked (`outside_check`). Their `source` is `web` or `agent:<agent ID>`. The Bicep and Terraform deployments create it, the application creates it on start if it is missing, and backups include it with the other workspace data. Runs are stored with the other group workflow runs.
 
 ### API
 
@@ -147,14 +183,16 @@ All paths start with `/api/groups/<group_id>/monitoring`. Every route answers 40
 | Route | Action |
 | --- | --- |
 | `GET` | The setup, its state, the next run, the run under way (`run_is_waiting` when it stopped part-way), `blocked` and `attention` |
-| `PUT` | Save settings. Takes `schedule`, `compare_earlier`, `what_matters`, `limits`, `web_search` and `revision`. The first save needs a schedule and leaves monitoring off |
+| `PUT` | Save settings. Takes `schedule`, `compare_earlier`, `what_matters`, `limits`, `web_search`, `agents` and `revision`. The first save needs a schedule and leaves monitoring off |
 | `POST /turn-on` | Start. Takes `look_back_days`, from 0 to 365 |
 | `GET /look-back?days=<n>` | For the Owner: how many documents were added in the last `n` days, counted up to 10,000 |
 | `POST /pause`, `/resume`, `/turn-off` | Change the state |
 | `POST /run` | Start a run now |
-| `GET /runs`, `/runs/<run_id>` | The latest 50 runs, or one, with the numbers under `monitoring`. One run also has its web `searches` |
-| `GET /findings` | List. Takes `state`, `about` (`follow_up` or `document`), `source` (`document` or `web`), `follow_up_id`, `run_id`, `relation`, `page` and `page_size`. `total` follows the filters, and `counts` has every finding in each state |
-| `GET /findings/summary?state=<state>` | How many findings are in a state: in all, from the web, and for each follow-up |
+| `GET /agents` | For the Owner: the group's agents, whether each can be asked, and which of its actions would be left out |
+| `GET /agents/<agent_id>` | For the Owner: one agent, with how many lookups each action offers and how many functions are held back. It loads the actions to count them, and calls none |
+| `GET /runs`, `/runs/<run_id>` | The latest 50 runs, or one, with the numbers under `monitoring`. One run also has its `searches`: each web search and each request to an agent |
+| `GET /findings` | List. Takes `state`, `about` (`follow_up` or `document`), `source` (`document`, `web` or `agent`), `follow_up_id`, `run_id`, `relation`, `page` and `page_size`. `total` follows the filters, and `counts` has every finding in each state |
+| `GET /findings/summary?state=<state>` | How many findings are in a state: in all, from the web, from agents, and for each follow-up |
 | `GET /findings/<id>` | One finding with its quotes and reviews |
 | `POST /findings/<id>/review` | Takes `decision` (`accept` or `dismiss`), `reason`, `note` and `revision` |
 | `POST /findings/review` | The same decision for up to 50 findings, in `ids`. The answer names any that were left |
@@ -164,13 +202,13 @@ A schedule is a workflow calendar schedule: `{"kind": "calendar", "frequency": "
 
 ### Activity log
 
-Changes to monitoring, runs that read documents or searched the web, and each decision about a finding are recorded with types that start with `workspace_monitoring_`. A run's record has its numbers, not what it found.
+Changes to monitoring, runs that read documents or checked outside the workspace, and each decision about a finding are recorded with types that start with `workspace_monitoring_`. A run's record has its numbers, not what it found.
 
 ### Legal hold, archives and group deletion
 
-- **Legal hold:** a group on hold can't be deleted, so it keeps its setup, its findings and the record of its web searches. Monitoring still runs, because it only adds.
+- **Legal hold:** a group on hold can't be deleted, so it keeps its setup, its findings and the record of its web searches and requests to agents. Monitoring still runs, because it only adds.
 - **Archives:** no run starts in a group that is being archived or is archived, and a run that is under way stops before its next piece of work. Members can still read the findings.
-- **Archive packages:** a package holds the setup, every finding and every web search in `monitoring/`, even while the setting is off. See [Workspace Archive Package](WORKSPACE_ARCHIVE_PACKAGE.md).
+- **Archive packages:** a package holds the setup, every finding, every web search and every request to an agent in `monitoring/`, even while the setting is off. See [Workspace Archive Package](WORKSPACE_ARCHIVE_PACKAGE.md).
 - **Group deletion:** the setup, the findings and the managed workflow with its runs are deleted after the group. If some can't be, the reason is in the application log, and Control Center reports it to the administrator.
 
 ### Configuration
@@ -183,7 +221,9 @@ Changes to monitoring, runs that read documents or searched the web, and each de
 | `workspace_monitoring_max_documents_per_run` | 25 | 1 to 500 |
 | `workspace_monitoring_max_run_minutes` | 30 | 5 to 240 |
 | `enable_workspace_monitoring_outside_sources` | Off | Needs `enable_web_search` |
-| `workspace_monitoring_max_outside_checks_per_run` | 25 | 1 to 200 |
+| `workspace_monitoring_max_outside_checks_per_run` | 25 | 1 to 200, for the web and for agents each |
+| `enable_workspace_monitoring_agents` | Off | Needs `allow_group_agents`, `enable_semantic_kernel` and `per_user_semantic_kernel` |
+| `workspace_monitoring_max_tool_calls_per_request` | 8 | 1 to 60 |
 
 Follow-ups and group workflows can't be turned off while monitoring is on. Turning monitoring off keeps its records.
 
@@ -193,7 +233,9 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functions_workspace_monitoring.py`: the setup, its states, and starting runs
 - `functions_workspace_monitoring_run.py`: one run
 - `functions_workspace_monitoring_findings.py`: saving and reviewing findings
-- `functions_workspace_monitoring_outside.py`: what is sent to a web search, what came back and what was judged before
+- `functions_workspace_monitoring_outside.py`: what is sent to a web search or an agent, what came back and what was judged before
+- `functions_workspace_monitoring_agent_policy.py`: which agents and actions can be used without a person
+- `functions_workspace_monitoring_agents.py`: building one of the group's agents with only its lookups, and asking it
 - `route_backend_workspace_monitoring.py`: the API
 - `application/v2_ui/src/pages/workspace/MonitoringSection.tsx`, `MonitoringFindings.tsx`, `MonitoringSetup.tsx`: the section
 - `application/v2_ui/src/lib/workspaceMonitoring.ts`: its requests and wording
@@ -213,10 +255,11 @@ Follow-ups and group workflows can't be turned off while monitoring is on. Turni
 - `functional_tests/test_workspace_monitoring_run.py`: what a run reads, quotes, limits, going on after a stop, failures and notices
 - `functional_tests/test_workspace_monitoring_findings.py`: reviewing findings
 - `functional_tests/test_workspace_monitoring_web_search.py`: who turns the web search on, what is sent, quotes, pages judged before, limits and failures
+- `functional_tests/test_workspace_monitoring_agents.py`: which agents and actions can be used, that only lookups are loaded and writes are refused, what is sent, references, limits and failures
 - `functional_tests/test_v2_workspace_monitoring_logic.mjs`: the wording of each state, and what the forms send
 - `ui_tests/test_v2_workspace_monitoring.py`: the screens in a browser, for the Owner, an Admin and a member, with the web search
 
-The first four run the real services, routes, scheduler and workflow engine. Storage, the document and web search providers and the model are stand-ins, so they don't measure how good the findings are.
+The first five run the real services, routes, scheduler and workflow engine, and the agents test also the real agent loader, plugins and Semantic Kernel. Storage, the document and web search providers, the actions' web services and the models are stand-ins, so they don't measure how good the findings are.
 
 ### Limitations
 
@@ -224,5 +267,7 @@ The first four run the real services, routes, scheduler and workflow engine. Sto
 - Group workspaces only.
 - A follow-up is compared with documents added after monitoring last read. Adding a follow-up doesn't search older documents.
 - Step 3 compares the opening of a new document, about 12,000 characters, not all of it.
-- It doesn't read connected sources.
+- It reaches connected systems only through the group's agents.
+- Choosing agents has no screen yet. It is set through the API.
+- An agent's finding quotes what the agent said about a record, not the record itself. The check on its reference shows that a lookup returned the reference, not that the rest of the text is right.
 - A web finding quotes what the search returned, not the page itself. With the Foundry provider that is the search agent's own wording about the page, so open the page before relying on it.
