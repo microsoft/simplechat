@@ -52,9 +52,10 @@ from functions_orchestration_approval import (
 )
 from functions_orchestration_checkpoints import (
     CHECKPOINT_VERSION, DEPENDENCY_STATE_FIELDS, LIFECYCLE_ID, OPTIONAL_STATE_FIELDS, STATE_FIELDS,
-    CheckpointError, CheckpointStore, bound_action_catalog, context_binding, context_binding_parts, context_state,
+    BINDING_CONTRACT, HOLDING_FAILURE_CODES, CheckpointError, CheckpointStore, bound_action_catalog,
+    check_run_binding, context_binding, context_binding_parts, context_state,
     effective_plan, fingerprint, orchestration_answer_message_id, publication_documents_match,
-    restore_context, step_input_fingerprint,
+    record_binding_contract, restore_context, run_holdings, step_input_fingerprint,
 )
 from functions_orchestration_completed_results import public_completed_results
 from functions_orchestration_plan_revisions import PlanRevisionError, read_revision_run
@@ -963,6 +964,11 @@ def recovery_projection(record):
         message = build_failure(reason)['message']
     elif (record.get('failure') or {}).get('code') == 'context_unavailable':
         reason, message = 'context_unavailable', build_failure('context_unavailable')['message']
+    elif (record.get('failure') or {}).get('code') in HOLDING_FAILURE_CODES.values():
+        # Something the run held was changed or taken away, and a retry would hold the same thing
+        # (from 1.0.423). Only a new request takes it as it is now.
+        reason = record['failure']['code']
+        message = build_failure(reason)['message']
     elif any(not step.get('checkpoint_available') for step in steps if step.get('step_id') in reused):
         reason, message = 'checkpoint_unavailable', build_failure('checkpoint_unavailable')['message']
     elif repeats_refusal:
@@ -1999,28 +2005,21 @@ def validate_resume(record, context, settings, authorize, *, source_run_id=None,
         raise CheckpointError('ownership_lost')
     result_service = require_result_service(context)
     source = reconcile_checkpoints(source, authorize, result_service=result_service)
-    binding = context_binding(context, record['plan'], settings)
-    parent_binding = (
-        context_binding(context, continuation_parent['plan'], settings) if narrative_continuation else binding
+    from_parent_run = narrative_continuation and source_id == continuation_parent['id']
+    source_binding = checked_run_binding(
+        source, context, continuation_parent['plan'] if from_parent_run else record['plan'], settings,
+        stage='resume_binding',
     )
-    source_binding = (
-        parent_binding if narrative_continuation and source_id == continuation_parent['id'] else binding
-    )
-    if source.get('execution_binding') != source_binding:
-        log_binding_parts(
-            source, context,
-            continuation_parent['plan'] if narrative_continuation and source_id == continuation_parent['id']
-            else record['plan'],
-            settings, 'changed',
+    if not narrative_continuation:
+        binding = parent_binding = source_binding
+    elif from_parent_run:
+        binding, parent_binding = context_binding(context, record['plan'], settings), source_binding
+    else:
+        binding = source_binding
+        parent_binding = checked_run_binding(
+            continuation_parent, context, continuation_parent['plan'], settings, stage='resume_binding',
         )
-        raise CheckpointError(
-            'recovery_changed', rule='execution_binding_changed',
-            stage='resume_binding',
-        )
-    if narrative_continuation and (
-        record.get('continuation_source_binding') != parent_binding
-        or continuation_parent.get('execution_binding') != parent_binding
-    ):
+    if narrative_continuation and record.get('continuation_source_binding') != parent_binding:
         raise CheckpointError('recovery_changed')
     source_steps = {step['step_id']: step for step in _execution_steps(source)}
     checkpoint_sources = {}
@@ -2586,6 +2585,7 @@ def _held_answer_fields(record, held, user_id, conversation_id, authorize, deadl
         'error': None if complete else failure.get('message'),
         'started_at': record.get('started_at') or now, 'completed_at': now, 'execution_deadline_at': deadline_at,
         'checkpoint_version': held.get('checkpoint_version'), 'execution_binding': held.get('execution_binding'),
+        **{key: deepcopy(held[key]) for key in ('binding_contract', 'execution_holdings') if key in held},
         'execution_steps': steps, 'pending_results': {}, 'final_response': None,
         'task_results': {**deepcopy(held.get('task_results') or {}), step['step_id']: task.to_dict()},
         'recovery_version': uuid.uuid4().hex, 'message_saved': False, 'finalization_status': 'pending',
@@ -2710,6 +2710,8 @@ def _create_attempt(
         )
         child['inherited_checkpoints'] = {}
         child.pop('execution_binding', None)
+        # Its own plan may name other agents and actions. The contract stays: the two are compared.
+        child.pop('execution_holdings', None)
         child.pop('execution_initial_manifest', None)
         if child.get('generated_plan_admission') is not None:
             # The admission facts are read from the plan that runs. A plan written to follow
@@ -2942,10 +2944,20 @@ def close_server_continuation(
     return 'busy'
 
 
-def log_binding_parts(record, context, plan, settings, outcome):
+def checked_run_binding(record, context, plan, settings, *, stage):
+    """``check_run_binding``, with a refusal recorded."""
+    try:
+        return check_run_binding(record, context, plan, settings, stage=stage)
+    except CheckpointError as exc:
+        log_binding_parts(record, context, plan, settings, 'changed', changes=getattr(exc, 'holding_changes', None))
+        raise
+
+
+def log_binding_parts(record, context, plan, settings, outcome, *, changes=None):
     """Record each part of a run's binding when it is saved and when it is found changed.
 
-    Comparing the two lines for one run names the part that changed.
+    Comparing the two lines for one run names every part that changed, also those that do not end
+    a run. ``changes`` names the kinds of what it held that did (from 1.0.423).
     """
     actions = getattr(context, 'action_catalog', None) or []
     log_event(
@@ -2953,6 +2965,7 @@ def log_binding_parts(record, context, plan, settings, outcome):
         extra={
             **workflow_log_context(run_id=record.get('id'), conversation_id=record.get('conversation_id')),
             'stage': 'execution_binding', 'binding_outcome': outcome,
+            **({'validation_issue_codes': ','.join(f"{item['kind']}_{item['change']}" for item in changes)} if changes else {}),
             **context_binding_parts(context, plan, settings),
             # Counts only. Role-gated actions are outside the binding; their count shows
             # whether this context was offered any.
@@ -2975,6 +2988,7 @@ class ExecutionCheckpoints:
         )
         if record.get('execution_deadline_at'):
             context.execution_deadline_at = record['execution_deadline_at']
+        context.binding_contract = record_binding_contract(record)
         self.binding = context_binding(context, record['plan'], settings)
         self.store = checkpoint_store(
             record, lease.confirmed, token=lease.token, claim_id=claim_id, authorize_write=lease.read,
@@ -3000,8 +3014,18 @@ class ExecutionCheckpoints:
             'execution_steps': deepcopy(self.records), 'attempt_index': self.record.get('attempt_index') or 1,
             'execution_initial_manifest': context_state(self.context)['execution_manifest'],
             'execution_deadline_at': self.context.execution_deadline_at,
+            **self._bound_to(),
         })
         self.store.initialize()
+
+    def _bound_to(self):
+        """What the binding was made from that can change later, saved with it (from 1.0.423)."""
+        if self.context.binding_contract != BINDING_CONTRACT:
+            return {}
+        return {
+            'binding_contract': BINDING_CONTRACT,
+            'execution_holdings': run_holdings(self.context, self.record['plan'], self.settings),
+        }
 
     def before_step(self, step):
         self.lease.confirmed()

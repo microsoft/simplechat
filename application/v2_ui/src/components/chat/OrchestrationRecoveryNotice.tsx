@@ -307,7 +307,7 @@ export function OrchestrationRecoveryNotice({
                     {attempt.failure?.message ? <p>{attempt.failure.message}</p> : null}
                     {saved?.error && saved.transportUnknown ? <p role="alert">{saved.error}</p> : null}
                     {waiting ? <p>Pending work has not failed. Checking saved status does not execute it again.</p> : null}
-                    {recovery?.message ? <p>{recovery.message}</p> : null}
+                    {recovery?.message && recovery.message !== attempt.failure?.message ? <p>{recovery.message}</p> : null}
                     {failed && !recovery?.eligible && !legacy ? <p>No verified retry checkpoint is available.</p> : null}
                     {failed && planRetryOffered && recovery?.reused_step_ids.length ? (
                         <p><strong>Reuse saved results:</strong> {recovery.reused_step_ids.map(titleFor).join(', ')}.</p>

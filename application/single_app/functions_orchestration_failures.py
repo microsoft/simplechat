@@ -309,6 +309,19 @@ _FAILURE_CLAUSES = {
     'checkpoint_storage_unavailable': 'saved progress storage is temporarily unavailable. Verification can be retried without repeating completed work.',
     'checkpoint_invalid': 'saved progress could not be verified. Review the request and create a new plan.',
     'recovery_changed': 'saved step inputs changed. Previously completed work will not be repeated.',
+    # Something the run held was changed or taken away while it was saved (from 1.0.423).
+    'agent_changed': (
+        'this run stopped because one of its agents was changed or removed before it finished. '
+        'Run it again to use the agent as it is now.'
+    ),
+    'action_changed': (
+        'this run stopped because one of its actions was changed or removed before it finished. '
+        'Run it again to use the action as it is now.'
+    ),
+    'settings_changed': (
+        "this run stopped because the app's settings were changed before it finished. "
+        'Run it again to use the current settings.'
+    ),
     'model_failed': 'the answering model could not complete the reply.',
     'model_routing_changed': 'the approved model or its capabilities changed. Review a new plan before running.',
     'image_content_refused': 'the image service declined this image prompt under its content policy.',

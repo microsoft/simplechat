@@ -2,7 +2,7 @@
 # test_orchestration_run17_settings_binding.py
 """
 Functional test for the run 17 settings binding, next-attempt and SDK logging fixes.
-Version: 1.0.413
+Version: 1.0.423
 Implemented in: 1.0.61
 
 This test ensures that:
@@ -217,7 +217,11 @@ def test_a_refusal_that_can_pass_later_still_goes_back_to_the_person(real_http_h
 def test_the_admission_refusal_names_its_checkpoint_reason():
     route = attempt_source()
     assert "'reason_code': exc.code," in route
-    assert "ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({('recovery_unavailable', 'recovery_changed')})" in route
+    # And, from 1.0.423, each code for something the run held that changed.
+    assert """ADMISSION_REFUSALS_THAT_END_AN_ATTEMPT = frozenset({
+    ('recovery_unavailable', 'recovery_changed'),
+    *(('recovery_unavailable', code) for code in HOLDING_FAILURE_CODES.values()),
+})""" in route
     assert "An attempt the server could not start was ended." in route
 
 

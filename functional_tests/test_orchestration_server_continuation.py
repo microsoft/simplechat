@@ -2,7 +2,7 @@
 # test_orchestration_server_continuation.py
 """
 Functional test for the server-side next attempt after a failed orchestration run.
-Version: 1.0.201
+Version: 1.0.423
 Implemented in: 0.261.462
 Correction replies as {"candidate": text}: 1.0.51
 
@@ -145,13 +145,19 @@ def test_reading_unchanged_memory_again_does_not_change_the_binding(modules, mon
     from datetime import datetime as real_datetime
 
     plan = {"steps": [], "final_response": None}
-    binding = lambda memory: context_binding(types.SimpleNamespace(memory_context=memory), plan, {})
+    # Of a run saved before 1.0.423, which is bound to memory. A later run is not.
+    binding = lambda memory: context_binding(
+        types.SimpleNamespace(memory_context=memory, binding_contract=1), plan, {},
+    )
     first = read_memory("Net 30 terms.", 0.812345, real_datetime(2026, 11, 20, 0, 23, 53))
     again = read_memory("Net 30 terms.", 0.812344, real_datetime(2026, 11, 20, 0, 25, 14))
     assert first["citations"] != again["citations"], "the two reads must differ as real reads do"
     assert binding(first) == binding(again)
     changed = read_memory("Net 45 terms.", 0.812345, real_datetime(2026, 11, 20, 0, 23, 53))
     assert binding(first) != binding(changed)
+    assert len({
+        context_binding(types.SimpleNamespace(memory_context=memory), plan, {}) for memory in (first, changed, None)
+    }) == 1
     # Runs saved before this change keep their binding when memory recalled nothing.
     empty = {"audience": {"kind": "personal"}, "status": "empty", "citations": [], "context_messages": []}
     from functions_orchestration_checkpoints import _memory_fingerprint
@@ -168,6 +174,7 @@ def test_a_changed_binding_can_name_the_part_that_changed(modules):
     saved = types.SimpleNamespace(
         user_message="Private request text.", model_context={"model_id": "m1"},
         action_catalog=[{"id": "a1"}], allowed_user_urls=["https://example.test/private"],
+        binding_contract=1,
     )
     resumed = types.SimpleNamespace(**{**vars(saved), "action_catalog": []})
     before, after = (context_binding_parts(item, plan, {}) for item in (saved, resumed))
@@ -192,6 +199,9 @@ def test_a_changed_binding_can_name_the_part_that_changed(modules):
         **before, "stage": "execution_binding", "binding_outcome": "changed",
     })
     assert logged["sc_binding_outcome"] == "changed"
+    # What a run held that changed, by kind (from 1.0.423). Closed words only.
+    held = telemetry._build_logger_extra("Parts.", {"validation_issue_codes": "agent_replaced,settings_replaced"})
+    assert held["sc_validation_issue_codes"] == "agent_replaced,settings_replaced"
     assert {name: logged[f"sc_{name}"] for name in before} == before
     dropped = telemetry._build_logger_extra("Parts.", {
         "binding_part_plan": "Private text", "binding_input_user_message": "0123456789abcdef",
@@ -226,10 +236,11 @@ def test_a_role_gated_action_is_outside_the_binding_and_still_gated(modules):
     # The gate is not the binding: the worker's context still does not list the action, and
     # execution validates every action step against that list.
     assert bound_action_catalog(request) == [ordinary] and gated not in worker.action_catalog
-    # Any other action added, removed or changed is still a changed binding.
+    # For a run saved before 1.0.423, any other action added, removed or changed is a changed binding.
+    request.binding_contract = 1
     for changed in ([], [ordinary, {**ordinary, "action_ref": "global:a2", "id": "a2"}],
                     [{**ordinary, "description": "Changed."}]):
-        other = types.SimpleNamespace(user_message="Request.", action_catalog=changed)
+        other = types.SimpleNamespace(user_message="Request.", action_catalog=changed, binding_contract=1)
         assert context_binding(request, plan, {}) != context_binding(other, plan, {})
     telemetry = importlib.import_module("functions_appinsights")
     logged = telemetry._build_logger_extra("[ORCHESTRATION_RUNS] Execution binding parts.", {

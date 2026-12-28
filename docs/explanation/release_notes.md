@@ -2,6 +2,18 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.423)**
+
+#### Bug Fixes
+
+*   **Saving A Memory No Longer Stops A Run That Is Waiting**
+    *   A plan that waits for a workflow, a file or a form answer carries on when you save, change or remove a memory in another conversation. The answer uses your memories as they are when it is written.
+    *   The same goes for retries, and for agents and actions the plan doesn't use.
+    *   When a run does have to stop because an agent, an action or the app's settings changed, it now says which one and what to do next.
+    *   A run that stopped for one of those reasons no longer offers a retry that could not work. If a retry is refused, the page shows the reason.
+    *   Runs saved before this version keep the earlier check.
+    *   (Ref: `functions_orchestration_checkpoints.py`, `functions_orchestration_recovery.py`, `functions_orchestration_continuation.py`, `functions_orchestration_execution.py`, `functions_orchestration_failures.py`, `orchestrationController.ts`, `test_orchestration_waiting_run_holdings.py`, `ORCHESTRATION_WAITING_RUN_HOLDINGS_FIX.md`)
+
 ### **(v1.0.419)**
 
 #### Bug Fixes
