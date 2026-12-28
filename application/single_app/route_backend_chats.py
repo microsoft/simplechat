@@ -68,6 +68,9 @@ from functions_agent_credential_recovery import model_configuration_error_payloa
 from functions_model_catalog import apply_model_profile
 from functions_orchestration_memory import conversation_is_private
 from functions_turn_follow_through import (
+    FILE_BEING_PREPARED,
+    FILE_NOT_MADE,
+    FILE_READY,
     FOLLOW_THROUGH_METADATA_KEY,
     FOLLOW_THROUGH_TIMEOUT_SECONDS,
     resolve_follow_through_options,
@@ -5217,11 +5220,14 @@ def _bound_chat_completion(gpt_client, timeout_seconds):
 def run_chat_turn_follow_through(
     *, user_message, answer, settings, user_settings, conversation_item, user_id, conversation_id,
     scope_type, scope_id, selected_agent, gpt_client, gpt_model, conversation_history=None,
+    generated_files=None,
 ):
-    """Follow-ups and memory changes for a normal chat turn (functions_turn_follow_through).
+    """Follow-ups and offered memory changes for a normal chat turn (functions_turn_follow_through).
 
     An agent turn already had the memory tool attached inline, so its memory is left alone; it
-    still gets follow-ups. Returns ``(metadata or None, thoughts, usage)``.
+    still gets follow-ups. ``generated_files`` are the reply's file records, as saved with the
+    message: one with neither a message nor a document of its own is a table export that still
+    runs or that ended without a file. Returns ``(metadata or None, usage)``.
     """
     options = resolve_follow_through_options(
         settings, user_settings,
@@ -5229,7 +5235,7 @@ def run_chat_turn_follow_through(
         memory_scope_available=bool(scope_id) and selected_agent is None,
     )
     if not options.any:
-        return None, [], {}
+        return None, {}
     recent_user_messages = [
         message.get('content') for message in conversation_history or []
         if isinstance(message, dict) and message.get('role') == 'user' and isinstance(message.get('content'), str)
@@ -5238,6 +5244,17 @@ def run_chat_turn_follow_through(
         _bound_chat_completion(gpt_client, FOLLOW_THROUGH_TIMEOUT_SECONDS), gpt_model,
         options=options, user_message=user_message, answer=answer, conversation_id=conversation_id,
         scope_type=scope_type, scope_id=scope_id, recent_user_messages=recent_user_messages,
+        files=[
+            {
+                'name': item.get('file_name') or '', 'format': item.get('output_format') or '',
+                'state': (
+                    FILE_READY if item.get('artifact_message_id') or item.get('document_id')
+                    else FILE_NOT_MADE if str(item.get('status') or '').strip().lower() in ('failed', 'canceled')
+                    else FILE_BEING_PREPARED
+                ),
+            }
+            for item in generated_files or []
+        ],
         log_context={'execution_path': 'chat'},
     )
 
@@ -13505,17 +13522,6 @@ def register_route_backend_chats(bp):
                 token_usage_data = None
             ai_message = _append_inline_chart_blocks_to_message(ai_message, agent_citations_list)
 
-            # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
-            follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
-                user_message=user_message, answer=ai_message, settings=settings,
-                user_settings=get_user_settings(user_id).get('settings', {}),
-                conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
-                scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
-                gpt_client=gpt_client, gpt_model=gpt_model, conversation_history=conversation_history_for_api,
-            )
-            for thought in follow_through_thoughts:
-                thought_tracker.add_thought(thought['step_type'], thought['content'], thought.get('detail'))
-
             # Emit responded thought for non-agent paths (agent paths emit their own inside callbacks)
             if not selected_agent:
                 gpt_total_duration_s = round(time.time() - request_start_time, 1)
@@ -13564,7 +13570,6 @@ def register_route_backend_chats(bp):
                 mixed_source_native_token_usage,
                 (selected_agent.last_usage or token_usage_data) if isinstance(selected_agent, AgentExecution) else token_usage_data,
                 delegation_usage(delegation_budget),
-                follow_through_usage,
             )
             if mixed_source_manifest:
                 emit_mixed_source_telemetry(
@@ -13655,6 +13660,8 @@ def register_route_backend_chats(bp):
             )
             if requested_length_usage:
                 token_usage_data = _merge_chat_token_usage(token_usage_data, requested_length_usage)
+            # Read by the pass below, before a file takes the place of the reply's text.
+            answer_text = ai_message
             try:
                 reply_files = publish_owed_files(
                     turn_owed_files,
@@ -13697,6 +13704,17 @@ def register_route_backend_chats(bp):
                 generated_analysis_artifacts=generated_analysis_artifacts_list,
                 generated_tabular_outputs=generated_tabular_outputs_list,
             )
+            # Follow-up questions and memory offers for this answer (functions_turn_follow_through),
+            # made once the reply's files are known (from 1.0.421).
+            follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(
+                user_message=user_message, answer=answer_text, settings=settings,
+                user_settings=get_user_settings(user_id).get('settings', {}),
+                conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                gpt_client=gpt_client, gpt_model=gpt_model, conversation_history=conversation_history_for_api,
+                generated_files=generated_analysis_metadata['generated_analysis_artifacts'],
+            )
+            token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
             source_review_used = _source_review_metadata_used(source_review_result)
             assistant_capability_usage = _build_capability_usage_metadata(
                 workspace_search_enabled=mixed_source_document_context_active,
@@ -18411,18 +18429,8 @@ def register_route_backend_chats(bp):
                         if not suppress_streamed_file_payload:
                             yield f"data: {json.dumps({'content': appended_chart_content})}\n\n"
 
-                    # Follow-up questions and memory changes for this answer (functions_turn_follow_through).
-                    follow_through_metadata, follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(
-                        user_message=user_message, answer=accumulated_content, settings=settings,
-                        user_settings=get_user_settings(user_id).get('settings', {}),
-                        conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
-                        scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
-                        gpt_client=gpt_client, gpt_model=gpt_model,
-                        conversation_history=conversation_history_for_api,
-                    )
-                    for thought in follow_through_thoughts:
-                        yield emit_thought(thought['step_type'], thought['content'], thought.get('detail'))
-                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
+                    # Read by the pass below, before a file takes the place of the reply's text.
+                    answer_text = accumulated_content
 
                     user_info_for_assistant = response_message_context.get('user_info')
                     user_thread_id = response_message_context.get('thread_id')
@@ -18556,6 +18564,18 @@ def register_route_backend_chats(bp):
                         generated_analysis_artifacts=generated_analysis_artifacts_list,
                         generated_tabular_outputs=generated_tabular_outputs_list,
                     )
+                    # Follow-up questions and memory offers for this answer (functions_turn_follow_through),
+                    # made once the reply's files are known (from 1.0.421).
+                    follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(
+                        user_message=user_message, answer=answer_text, settings=settings,
+                        user_settings=get_user_settings(user_id).get('settings', {}),
+                        conversation_item=conversation_item, user_id=user_id, conversation_id=conversation_id,
+                        scope_type=scope_type, scope_id=scope_id, selected_agent=selected_agent,
+                        gpt_client=gpt_client, gpt_model=gpt_model,
+                        conversation_history=conversation_history_for_api,
+                        generated_files=generated_analysis_metadata['generated_analysis_artifacts'],
+                    )
+                    token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)
                     agent_runtime_metadata = _build_foundry_runtime_metadata(selected_agent) if use_agent_streaming else {}
                     stream_citation_tracking = build_cited_source_subsets(
                         accumulated_content,

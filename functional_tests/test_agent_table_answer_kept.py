@@ -312,20 +312,22 @@ def test_every_reply_path_keeps_the_reply():
 
 
 def test_the_follow_through_pass_reads_the_agents_answer():
-    """It runs before the status is added, so it judges the reply and not the job's status."""
+    """It reads the reply as it was before the status is added, so it judges the reply and not the
+    job's status. From 1.0.421 it runs once the reply's files are made, on a copy taken before."""
     source = CHAT_ROUTE_FILE.read_text(encoding="utf-8")
-    calls = {}
+    copies, statuses, passes = {}, {}, []
     for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.Call) and getattr(node.func, "id", "") in {
-            "run_chat_turn_follow_through", "note_tabular_background_work",
-        }:
-            names = {name.id for name in ast.walk(node) if isinstance(name, ast.Name)}
-            for reply in ("ai_message", "accumulated_content"):
-                if reply in names:
-                    calls.setdefault(reply, {})[node.func.id] = node.lineno
-    assert set(calls) == {"ai_message", "accumulated_content"}
-    for lines in calls.values():
-        assert lines["run_chat_turn_follow_through"] < lines["note_tabular_background_work"]
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name) and any(
+            isinstance(target, ast.Name) and target.id == "answer_text" for target in node.targets
+        ):
+            copies[node.value.id] = node.lineno
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "note_tabular_background_work":
+            statuses.update({name.id: node.lineno for name in node.args[:1] if isinstance(name, ast.Name)})
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", "") == "run_chat_turn_follow_through":
+            passes.append({item.arg: item.value for item in node.keywords}["answer"].id)
+    assert set(copies) == {"ai_message", "accumulated_content"}
+    assert all(copies[reply] < statuses[reply] for reply in copies)
+    assert passes == ["answer_text", "answer_text"]
 
 
 def _read_table(direct_output=None):

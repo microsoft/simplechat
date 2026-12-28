@@ -2,13 +2,14 @@
 # test_orchestration_follow_through_once.py
 """
 Functional test for the follow-up and memory pass of an orchestrated answer.
-Version: 1.0.344
+Version: 1.0.421
 Implemented in: 1.0.344
 
 This test ensures that the pass runs once per run, when the answer's text is first published, with
 the real harness, lease and guarded publication: never for a run a workflow started or for a plan
 replay, not again when the answer is published again or the run is closed again, while the person's
-decisions on its entries are kept, and that its tokens are counted with the run's.
+decisions on its entries are kept, that its tokens are counted with the run's, and that it is told
+the answer's files and the cards on it that have their own buttons (from 1.0.421).
 """
 
 import importlib
@@ -30,7 +31,7 @@ from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 MADE = {
     "follow_ups": [{"text": "What changed since last week?"}],
-    "memory_changes": [{"id": "change-1", "action": "add", "status": "saved", "requested": True, "value": "Likes tables"}],
+    "memory_changes": [{"id": "change-1", "action": "add", "status": "suggested", "value": "Likes tables"}],
 }
 PASS_USAGE = {"prompt_tokens": 40, "completion_tokens": 5, "total_tokens": 45, "request_count": 1}
 
@@ -43,7 +44,7 @@ def follow_through(harness, monkeypatch):  # noqa: F811
 
     def made(*_args, **kwargs):
         calls.append(kwargs)
-        return deepcopy(MADE), [], dict(PASS_USAGE)
+        return deepcopy(MADE), dict(PASS_USAGE)
 
     monkeypatch.setattr(importlib.import_module("functions_turn_follow_through"), "run_turn_follow_through", made)
     monkeypatch.setattr(
@@ -109,6 +110,33 @@ def test_the_pass_runs_once_and_its_tokens_are_counted(follow_through):
     assert sum(row["total_tokens"] for row in message["metadata"]["usage_by_model"]) == 10 + PASS_USAGE["total_tokens"]
 
 
+def test_the_pass_is_told_the_files_and_the_open_cards(follow_through):
+    follow_through.create(
+        [compose_step(), render_step("report", "md")], replies=["The report."],
+        final_response=input_binding("prepare"),
+    )
+    done = _execute(follow_through)
+    assert done["status"] == "completed"
+    told = follow_through.follow_through_calls[0]
+    assert [(file["format"], file["state"]) for file in told["files"]] == [("md", "ready")]
+    assert told["files"][0]["name"].endswith(".md") and told["open_actions"] == set()
+
+    execution = follow_through.execution.HarnessExecution.__new__(follow_through.execution.HarnessExecution)
+    execution.record = {"plan": {"steps": [{"capability_id": "workflow_handoff"}]}}
+    read = execution._open_actions
+    assert read({"execution_steps": [{"workflow_proposal": {"status": "ready"}}]}, {}) == {"workflow_proposal"}
+    assert read({"execution_steps": [
+        {"workflow_proposal": {"status": "ready", "revises": {"root_proposal_id": "p"}}},
+        {"workflow_handoff": {"status": "ready"}},
+    ]}, {}) == {"workflow_change", "workflow_handoff"}
+    assert read({"execution_steps": [
+        {"workflow_proposal": {"status": "unavailable"}}, {"workflow_handoff": {"status": "invalid"}},
+    ]}, {}) == set()
+    assert read({"m365_pending_action_ids": ["a"]}, {
+        "one": {"kind": "user_input"}, "two": {"kind": "action_credentials"}, "three": {"kind": "orchestration_output"},
+    }) == {"m365_approval", "form", "sign_in"}
+
+
 @pytest.mark.parametrize("binding", ["workflow_execution", "workflow_replay"])
 def test_a_run_a_workflow_owns_gets_no_pass(follow_through, binding):
     follow_through.create(
@@ -131,7 +159,7 @@ def test_publishing_again_keeps_the_entries_and_what_the_person_decided(follow_t
     _execute(follow_through)
     message = follow_through.stored_assistant_messages()[0]
     decided = deepcopy(MADE)
-    decided["memory_changes"][0]["status"] = "undone"
+    decided["memory_changes"][0]["status"] = "saved"
     message["metadata"]["follow_through"] = decided
     _replace(follow_through.messages, message)
     before = follow_through.read()["token_usage"]
@@ -184,7 +212,7 @@ def test_a_pass_that_was_interrupted_is_not_run_again(follow_through, monkeypatc
         execution._finalize(result, None)
     finally:
         execution.close()
-    # Its requested changes may already be saved, so it is not asked again.
+    # The call may already be paid for, so it is not asked again.
     assert len(follow_through.follow_through_calls) == 1
     assert "follow_through" not in follow_through.assistant_messages()[0]["metadata"]
 
@@ -200,6 +228,9 @@ def test_an_answer_whose_file_is_still_being_made_gets_its_pass_when_first_shown
     follow_through.blobs.before_file_upload = interrupted_upload
     first = _execute(follow_through)
     assert first["status"] == "waiting" and len(follow_through.follow_through_calls) == 1
+    told = follow_through.follow_through_calls[0]
+    assert [(file["format"], file["state"]) for file in told["files"]] == [("md", "being_prepared")]
+    assert told["open_actions"] == set()
     assert follow_through.assistant_messages()[0]["metadata"]["follow_through"] == MADE
 
     _record, lease = _claim(follow_through, "outputs")

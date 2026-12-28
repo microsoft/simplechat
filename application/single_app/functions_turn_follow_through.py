@@ -1,5 +1,5 @@
 # functions_turn_follow_through.py
-"""What follows an answer: suggested follow-up questions and saved-memory changes.
+"""What follows an answer: suggested follow-up questions and offered memory changes.
 
 One model call after the answer is final, shared by normal chat and orchestrated turns. It
 reads the exchange, the person's saved memories and, for an orchestrated turn, the work the
@@ -8,10 +8,16 @@ plan did, and returns:
 - up to four follow-up questions, each a message the person could send next;
 - memory changes: an addition, or an update or removal of a named saved memory.
 
-A memory change the person asked for in this message is saved at once and can be undone. Any
-other change is only a suggestion, saved when the person accepts it. Every reply is checked
-against a closed set of typed findings; when the reply has any, it goes back to the model once
-with them, and whatever is still invalid after that is left out and logged.
+A memory change is always an offer (from 1.0.421), also when the message asks to remember
+something. The pass only reads the saved memories: nothing the model returns can write, change
+or remove one. ``decide_memory_change`` does, when the person presses Save, Forget or Undo.
+Workflows made from chat follow the same rule: the plan proposes and the person's action writes.
+
+The model is told what it is shown as typed facts: whether the answer's text is an excerpt, the
+files the answer has, and the cards on it that have their own buttons.
+
+Every reply is checked against a closed set of typed findings; when the reply has any, it goes
+back to the model once with them, and whatever is still invalid after that is left out and logged.
 
 The result is kept on the assistant message as ``metadata.follow_through``, so both chat
 interfaces read it from the message they already receive.
@@ -35,11 +41,17 @@ MAX_MEMORY_CHANGES = 3
 MAX_MEMORY_VALUE_CHARS = 500
 MAX_SAVED_MEMORIES_SHOWN = 60
 MAX_SAVED_MEMORY_CHARS = 400
-MAX_ANSWER_CHARS = 8000
+# What this call can carry, not what an answer is expected to be. With every other part of the
+# input at its own limit (about 34,000 characters), it keeps the call near 17,000 tokens, which
+# leaves room for the reply and one correction in a 32,000-token context. A longer answer is
+# shown as an excerpt, and the input says so.
+MAX_ANSWER_CHARS = 32000
 MAX_USER_MESSAGE_CHARS = 4000
 MAX_RECENT_USER_MESSAGES = 6
 MAX_RECENT_USER_MESSAGE_CHARS = 400
 MAX_WORK_SUMMARY_CHARS = 4000
+MAX_FILES_SHOWN = 20
+MAX_FILE_NAME_CHARS = 200
 FOLLOW_THROUGH_REPLY_TOKENS = 1200
 FOLLOW_THROUGH_TIMEOUT_SECONDS = 30
 FOLLOW_THROUGH_CORRECTIONS = 1
@@ -47,6 +59,23 @@ FOLLOW_THROUGH_CORRECTIONS = 1
 MEMORY_ACTIONS = ('add', 'update', 'remove')
 MEMORY_TYPES = ('fact', 'instruction')
 FOLLOW_UP_BASES = ('answer', 'memory')
+
+# The state of a file the answer has, as the input gives it.
+FILE_READY = 'ready'
+FILE_BEING_PREPARED = 'being_prepared'
+FILE_NOT_MADE = 'not_made'
+
+# The cards on an answer that carry their own buttons, as the input gives them.
+OPEN_ACTION_WORKFLOW_PROPOSAL = 'workflow_proposal'
+OPEN_ACTION_WORKFLOW_CHANGE = 'workflow_change'
+OPEN_ACTION_WORKFLOW_HANDOFF = 'workflow_handoff'
+OPEN_ACTION_M365_APPROVAL = 'm365_approval'
+OPEN_ACTION_FORM = 'form'
+OPEN_ACTION_SIGN_IN = 'sign_in'
+OPEN_ACTION_KINDS = (
+    OPEN_ACTION_WORKFLOW_PROPOSAL, OPEN_ACTION_WORKFLOW_CHANGE, OPEN_ACTION_WORKFLOW_HANDOFF,
+    OPEN_ACTION_M365_APPROVAL, OPEN_ACTION_FORM, OPEN_ACTION_SIGN_IN,
+)
 
 STATUS_SAVED = 'saved'
 STATUS_SUGGESTED = 'suggested'
@@ -68,7 +97,6 @@ FINDING_MEMORY_VALUE_TOO_LONG = 'memory_value_too_long'
 FINDING_MEMORY_TARGET_REQUIRED = 'memory_target_required'
 FINDING_MEMORY_TARGET_UNKNOWN = 'memory_target_unknown'
 FINDING_MEMORY_TARGET_NOT_ALLOWED = 'memory_target_not_allowed'
-FINDING_MEMORY_SUGGESTIONS_NOT_ALLOWED = 'memory_suggestions_not_allowed'
 FINDING_MEMORY_CHANGES_NOT_ALLOWED = 'memory_changes_not_allowed'
 
 FINDING_MESSAGES = {
@@ -86,10 +114,7 @@ FINDING_MESSAGES = {
     FINDING_MEMORY_TARGET_REQUIRED: 'An update or remove must name the id of a saved memory.',
     FINDING_MEMORY_TARGET_UNKNOWN: 'An update or remove names an id that is not among the saved memories supplied.',
     FINDING_MEMORY_TARGET_NOT_ALLOWED: 'An add must leave memory_id empty.',
-    FINDING_MEMORY_SUGGESTIONS_NOT_ALLOWED: (
-        'Memory suggestions are turned off for this turn; return only changes the person requested.'
-    ),
-    FINDING_MEMORY_CHANGES_NOT_ALLOWED: 'Saved memory is not available for this turn; return no memory changes.',
+    FINDING_MEMORY_CHANGES_NOT_ALLOWED: 'Memory changes are turned off for this turn; return none.',
 }
 
 FOLLOW_THROUGH_SCHEMA = {
@@ -114,13 +139,12 @@ FOLLOW_THROUGH_SCHEMA = {
             'items': {
                 'type': 'object',
                 'additionalProperties': False,
-                'required': ['action', 'memory_type', 'value', 'memory_id', 'requested'],
+                'required': ['action', 'memory_type', 'value', 'memory_id'],
                 'properties': {
                     'action': {'type': 'string', 'enum': list(MEMORY_ACTIONS)},
                     'memory_type': {'type': 'string', 'enum': list(MEMORY_TYPES)},
                     'value': {'type': 'string'},
                     'memory_id': {'type': 'string'},
-                    'requested': {'type': 'boolean'},
                 },
             },
         },
@@ -138,16 +162,15 @@ their saved memories or recent messages show. Use basis "memory" for one drawn f
 memories or recent messages, otherwise "answer". Do not repeat what was already answered.
 Return none when nothing useful follows.
 
-memory_changes: changes to the person's saved memories.
+memory_changes: changes to offer to the person's saved memories. They decide on each one.
 - "fact" is a durable detail about the person or their work, recalled when relevant.
 - "instruction" is a durable rule for how every future answer should be written.
 - action "add" saves a new memory; leave memory_id empty.
 - action "update" replaces the value or type of the saved memory whose id you give.
 - action "remove" deletes the saved memory whose id you give.
-Set requested to true only when the person's latest message itself asks to remember, change
-or forget something. Otherwise the change is only offered to them, so propose one only for a
-durable detail or preference worth keeping beyond this conversation, never for a one-off task
-detail. When something new contradicts or refines a saved memory, update that memory rather
+Propose one when the person asks to remember, change or forget something, or for a durable
+detail or preference worth keeping beyond this conversation, never for a one-off task detail.
+When something new contradicts or refines a saved memory, update that memory rather
 than adding another. Never propose a memory that is already saved.
 
 Follow the "allowed" settings in the input: return an empty list for anything not allowed."""
@@ -171,19 +194,17 @@ def _new_id():
 class FollowThroughOptions:
     """What a turn allows, decided by the administrator, the person and the conversation."""
 
-    def __init__(self, *, follow_ups=False, memory_requests=False, memory_suggestions=False):
+    def __init__(self, *, follow_ups=False, memory_suggestions=False):
         self.follow_ups = bool(follow_ups)
-        self.memory_requests = bool(memory_requests)
-        self.memory_suggestions = bool(memory_suggestions and memory_requests)
+        self.memory_suggestions = bool(memory_suggestions)
 
     @property
     def any(self):
-        return self.follow_ups or self.memory_requests
+        return self.follow_ups or self.memory_suggestions
 
     def as_dict(self):
         return {
             'follow_ups': self.follow_ups,
-            'memory_requests': self.memory_requests,
             'memory_suggestions': self.memory_suggestions,
         }
 
@@ -192,8 +213,9 @@ def resolve_follow_through_options(settings, user_settings, *, private_conversat
     """Combine the admin switches, the person's own switches and the conversation.
 
     Nothing runs in a conversation other people can read: a follow-up there would be sent as
-    the requester, and a memory suggestion would show their memory to others. An admin switch
-    that is missing reads as off; get_settings always supplies both, on by default.
+    the requester, and a memory offer would show their memory to others. An admin switch
+    that is missing reads as off; get_settings always supplies both, on by default. With memory
+    suggestions off, no memory change is offered at all.
     """
     settings = settings if isinstance(settings, dict) else {}
     user_settings = user_settings if isinstance(user_settings, dict) else {}
@@ -205,7 +227,6 @@ def resolve_follow_through_options(settings, user_settings, *, private_conversat
             settings.get('enable_suggested_follow_ups', False)
             and user_settings.get('suggestedFollowUpsEnabled', True)
         ),
-        memory_requests=memory_enabled,
         memory_suggestions=(
             memory_enabled
             and settings.get('enable_memory_suggestions', False)
@@ -229,22 +250,37 @@ def _saved_memory_view(saved_memories):
 
 def build_follow_through_input(
     *, user_message, answer, saved_memories, options, recent_user_messages=None, work_summary=None,
+    files=None, open_actions=None,
 ):
-    """The model's input: the exchange, the saved memories and what this turn allows."""
+    """The model's input: the exchange, the saved memories and what this turn allows.
+
+    ``files`` are the answer's files, as ``{'name', 'format', 'state'}`` with a ``FILE_*`` state.
+    ``open_actions`` are the ``OPEN_ACTION_*`` kinds of the cards on it with their own buttons.
+    """
+    answer = str(answer or '')
     payload = {
         'allowed': {
             'follow_ups': options.follow_ups,
-            'memory_changes_requested_by_the_person': options.memory_requests,
-            'memory_suggestions': options.memory_suggestions,
+            'memory_changes': options.memory_suggestions,
         },
         'latest_user_message': _clip(user_message, MAX_USER_MESSAGE_CHARS),
-        'answer': str(answer or '')[:MAX_ANSWER_CHARS],
+        'answer': {
+            'text': answer[:MAX_ANSWER_CHARS],
+            'text_is_excerpt': len(answer) > MAX_ANSWER_CHARS,
+            'total_chars': len(answer),
+        },
+        'files': [
+            {'name': _clip(item.get('name'), MAX_FILE_NAME_CHARS), 'format': str(item.get('format') or ''),
+             'state': item.get('state')}
+            for item in list(files or [])[:MAX_FILES_SHOWN]
+        ],
+        'open_actions': [kind for kind in OPEN_ACTION_KINDS if kind in set(open_actions or ())],
         'recent_user_messages': [
             _clip(message, MAX_RECENT_USER_MESSAGE_CHARS)
             for message in list(recent_user_messages or [])[-MAX_RECENT_USER_MESSAGES:]
             if str(message or '').strip()
         ],
-        'saved_memories': _saved_memory_view(saved_memories) if options.memory_requests else [],
+        'saved_memories': _saved_memory_view(saved_memories) if options.memory_suggestions else [],
     }
     if work_summary:
         payload['work_done'] = _clip(work_summary, MAX_WORK_SUMMARY_CHARS)
@@ -287,7 +323,7 @@ def validate_follow_through_reply(reply, *, options, saved_memory_ids):
                 follow_ups.append({'text': text, 'basis': basis})
 
     changes = []
-    if raw_changes and not options.memory_requests:
+    if raw_changes and not options.memory_suggestions:
         findings.append({'code': FINDING_MEMORY_CHANGES_NOT_ALLOWED, 'at': 'memory_changes'})
         return follow_ups, [], findings
     if len(raw_changes) > MAX_MEMORY_CHANGES:
@@ -302,7 +338,6 @@ def validate_follow_through_reply(reply, *, options, saved_memory_ids):
         memory_type = item.get('memory_type')
         value = ' '.join(str(item.get('value') or '').split())
         memory_id = str(item.get('memory_id') or '').strip()
-        requested = item.get('requested') is True
         if action not in MEMORY_ACTIONS:
             findings.append({'code': FINDING_MEMORY_ACTION_INVALID, 'at': at})
         elif memory_type not in MEMORY_TYPES:
@@ -317,15 +352,13 @@ def validate_follow_through_reply(reply, *, options, saved_memory_ids):
             findings.append({'code': FINDING_MEMORY_TARGET_REQUIRED, 'at': at})
         elif action != 'add' and (memory_id not in saved_memory_ids or memory_id in targeted):
             findings.append({'code': FINDING_MEMORY_TARGET_UNKNOWN, 'at': at})
-        elif not requested and not options.memory_suggestions:
-            findings.append({'code': FINDING_MEMORY_SUGGESTIONS_NOT_ALLOWED, 'at': at})
         else:
             if memory_id:
                 targeted.add(memory_id)
             changes.append({
                 'action': action, 'memory_type': memory_type,
                 'value': value if action != 'remove' else '',
-                'memory_id': memory_id, 'requested': requested,
+                'memory_id': memory_id,
             })
     return follow_ups, changes, findings
 
@@ -359,7 +392,7 @@ def _usage_dict(response):
 
 def generate_follow_through(
     create_completion, model, *, user_message, answer, saved_memories, options,
-    recent_user_messages=None, work_summary=None, log_context=None,
+    recent_user_messages=None, work_summary=None, files=None, open_actions=None, log_context=None,
 ):
     """Ask once, and once more with typed findings when the reply has any.
 
@@ -372,10 +405,11 @@ def generate_follow_through(
     log_context = dict(log_context or {})
     saved_memory_ids = {
         str(item.get('id')) for item in saved_memories or [] if isinstance(item, dict) and item.get('id')
-    } if options.memory_requests else set()
+    } if options.memory_suggestions else set()
     payload = build_follow_through_input(
         user_message=user_message, answer=answer, saved_memories=saved_memories, options=options,
         recent_user_messages=recent_user_messages, work_summary=work_summary,
+        files=files, open_actions=open_actions,
     )
     messages = [
         {'role': 'system', 'content': FOLLOW_THROUGH_INSTRUCTIONS},
@@ -427,7 +461,9 @@ def generate_follow_through(
             'attempts': attempts,
             'follow_up_count': len(follow_ups),
             'memory_change_count': len(changes),
-            'requested_change_count': sum(1 for change in changes if change['requested']),
+            'answer_is_excerpt': payload['answer']['text_is_excerpt'],
+            'file_count': len(payload['files']),
+            'open_action_kinds': payload['open_actions'],
             'finding_codes': sorted({finding['code'] for finding in findings}),
             'elapsed_ms': int((time.monotonic() - started) * 1000),
         },
@@ -436,7 +472,7 @@ def generate_follow_through(
     return result
 
 
-# --- Applying memory changes -------------------------------------------------------------
+# --- Changing memories, only on the person's decision -------------------------------------------------------------
 
 class MemoryChangeError(ValueError):
     """A memory change that cannot be applied as asked, with a closed code."""
@@ -498,30 +534,20 @@ def _revert_change(store, entry, *, conversation_id):
     return {'memory_id': item.get('id')}
 
 
-def describe_memory_change(entry):
-    """A short line for the turn's thoughts about a change that was saved."""
-    type_label = 'instruction' if entry.get('memory_type') == 'instruction' else 'fact'
-    if entry['action'] == 'add':
-        return f'Saved a new {type_label} memory', _clip(entry.get('value'), 160) or None
-    if entry['action'] == 'update':
-        return 'Updated a saved memory', _clip(entry.get('value'), 160) or None
-    return 'Removed a saved memory', _clip(entry.get('previous_value'), 160) or None
+def build_follow_through_metadata(generated, *, saved_memories, scope_type, scope_id):
+    """Return ``metadata.follow_through`` for a checked reply, or None when it has nothing.
 
-
-def build_follow_through_metadata(
-    generated, *, store, scope_type, scope_id, conversation_id, log_context=None,
-):
-    """Save requested memory changes and return ``metadata.follow_through`` with ``thoughts``.
-
-    Returns ``(metadata or None, thoughts)``. A requested change that cannot be saved is kept
-    as a suggestion, so the person still sees it and can save it themselves.
+    Every memory change is an offer. This has no access to the memory store: an update or a
+    removal shows the value it was offered against, from ``saved_memories``.
     """
+    current = {
+        str(item['id']): item for item in saved_memories or [] if isinstance(item, dict) and item.get('id')
+    }
     follow_ups = [
         {'id': _new_id(), 'text': item['text'], 'basis': item['basis']}
         for item in generated.get('follow_ups') or []
     ]
     memory = []
-    thoughts = []
     for change in generated.get('memory_changes') or []:
         entry = {
             'id': _new_id(),
@@ -529,44 +555,23 @@ def build_follow_through_metadata(
             'memory_type': change['memory_type'],
             'value': change['value'],
             'memory_id': change['memory_id'] or None,
-            'requested': change['requested'],
             'scope_type': scope_type,
             'scope_id': scope_id,
             'status': STATUS_SUGGESTED,
             'updated_at': _now_iso(),
         }
-        if entry['action'] != 'add' and store is not None:
-            try:
-                existing = store.get_fact_item(scope_id, entry['memory_id'])
-            except Exception:
-                existing = None
-            if existing is not None:
-                entry['previous_value'] = existing.get('value')
-                entry['previous_memory_type'] = existing.get('memory_type')
-        if change['requested'] and store is not None:
-            try:
-                entry.update(_apply_change(store, entry, conversation_id=conversation_id))
-                entry['status'] = STATUS_SAVED
-                content, detail = describe_memory_change(entry)
-                thoughts.append({'step_type': 'fact_memory', 'content': content, 'detail': detail})
-            except Exception as error:
-                log_event(
-                    '[FOLLOW_THROUGH] A requested memory change could not be saved; it is offered instead.',
-                    extra={
-                        **(log_context or {}), 'action': entry['action'],
-                        'error_type': type(error).__name__,
-                        'error_code': getattr(error, 'code', None),
-                    },
-                    level=logging.WARNING,
-                )
+        existing = current.get(change['memory_id']) if entry['action'] != 'add' else None
+        if existing is not None:
+            entry['previous_value'] = existing.get('value')
+            entry['previous_memory_type'] = existing.get('memory_type')
         memory.append(entry)
     if not follow_ups and not memory:
-        return None, thoughts
+        return None
     return {
         'version': FOLLOW_THROUGH_VERSION,
         'follow_ups': follow_ups,
         'memory': memory,
-    }, thoughts
+    }
 
 
 def apply_memory_decision(entry, decision, *, store, conversation_id, value=None):
@@ -602,19 +607,19 @@ def apply_memory_decision(entry, decision, *, store, conversation_id, value=None
 def run_turn_follow_through(
     create_completion, model, *, options, user_message, answer, conversation_id,
     scope_type=None, scope_id=None, store=None, recent_user_messages=None, work_summary=None,
-    log_context=None,
+    files=None, open_actions=None, log_context=None,
 ):
-    """The whole pass for one turn: read saved memories, ask, save requested changes.
+    """The whole pass for one turn: read the saved memories, ask, and return what to offer.
 
-    Returns ``(metadata or None, thoughts, usage)``. Never raises: a turn's answer does not
-    depend on it.
+    Returns ``(metadata or None, usage)``. It reads the memory store and never writes to it.
+    Never raises: a turn's answer does not depend on it.
     """
     log_context = {**(log_context or {}), 'conversation_id': conversation_id}
     if not options.any:
-        return None, [], {}
+        return None, {}
     try:
         saved_memories = []
-        if options.memory_requests:
+        if options.memory_suggestions:
             if store is None:
                 from semantic_kernel_fact_memory_store import FactMemoryStore
 
@@ -624,21 +629,19 @@ def run_turn_follow_through(
             create_completion, model, user_message=user_message, answer=answer,
             saved_memories=saved_memories, options=options,
             recent_user_messages=recent_user_messages, work_summary=work_summary,
-            log_context=log_context,
+            files=files, open_actions=open_actions, log_context=log_context,
         )
-        metadata, thoughts = build_follow_through_metadata(
-            generated, store=store if options.memory_requests else None,
-            scope_type=scope_type, scope_id=scope_id, conversation_id=conversation_id,
-            log_context=log_context,
+        metadata = build_follow_through_metadata(
+            generated, saved_memories=saved_memories, scope_type=scope_type, scope_id=scope_id,
         )
-        return metadata, thoughts, generated.get('usage') or {}
+        return metadata, generated.get('usage') or {}
     except Exception as error:
         log_event(
             '[FOLLOW_THROUGH] The follow-up and memory pass could not run; the answer is delivered without it.',
             extra={**log_context, 'error_type': type(error).__name__},
             level=logging.WARNING,
         )
-        return None, [], {}
+        return None, {}
 
 
 # --- A person's decision on a memory entry ----------------------------------------------
@@ -698,7 +701,7 @@ def decide_memory_change(user_id, conversation_id, message_id, change_id, decisi
         raise MemoryDecisionError(error.code or 'memory_scope_unavailable', 403) from error
     if conversation.get('converted_to_collaboration_at'):
         raise MemoryDecisionError('memory_scope_unavailable', 403)
-    if decision == 'save' and entry.get('status') == STATUS_SUGGESTED and not entry.get('requested'):
+    if decision == 'save':
         # An offer left on screen from before suggestions were turned off is not saved.
         user_settings = (get_user_settings(user_id) or {}).get('settings') or {}
         if (not settings.get('enable_memory_suggestions', False)

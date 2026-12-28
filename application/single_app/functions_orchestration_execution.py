@@ -225,7 +225,9 @@ from functions_orchestration_schema import (
     summarize_plan,
     turn_disposition,
 )
-from functions_orchestration_waits import RUN_PERSON_WAIT_KINDS, WAIT_END_CODES, awaited_calculations
+from functions_orchestration_waits import (
+    KIND_CREDENTIALS, KIND_QUESTION, RUN_PERSON_WAIT_KINDS, WAIT_END_CODES, awaited_calculations,
+)
 from functions_orchestration_workflow_context import (
     resolve_turn_time_zone,
     workflow_planning_configured,
@@ -2082,17 +2084,49 @@ class HarnessExecution:
                     code=COMPLETED_RESULTS_LISTED, outcome=state, count=count,
                 )
 
-    def _follow_through(self, prepared, current):
-        """Follow-up questions and memory changes for an answer, made once per run.
+    def _open_actions(self, current, pending_results):
+        """The kinds of card on this answer that have their own buttons, for the pass after it."""
+        from functions_orchestration_workflows import WORKFLOW_PROPOSAL_STATUS_READY
+        from functions_turn_follow_through import (
+            OPEN_ACTION_FORM, OPEN_ACTION_M365_APPROVAL, OPEN_ACTION_SIGN_IN,
+            OPEN_ACTION_WORKFLOW_CHANGE, OPEN_ACTION_WORKFLOW_HANDOFF, OPEN_ACTION_WORKFLOW_PROPOSAL,
+        )
+
+        kinds = set()
+        for step in current.get("execution_steps") or []:
+            proposal = step.get("workflow_proposal") if isinstance(step, dict) else None
+            if isinstance(proposal, dict) and proposal.get("status") == WORKFLOW_PROPOSAL_STATUS_READY:
+                kinds.add(OPEN_ACTION_WORKFLOW_CHANGE if proposal.get("revises") else OPEN_ACTION_WORKFLOW_PROPOSAL)
+        if self._mentions_workflow_handoff():
+            # Imported here, like the run step's module.
+            from functions_orchestration_workflow_handoffs import WORKFLOW_HANDOFF_STATUS_READY
+
+            if any(
+                isinstance(step, dict) and isinstance(step.get("workflow_handoff"), dict)
+                and step["workflow_handoff"].get("status") == WORKFLOW_HANDOFF_STATUS_READY
+                for step in current.get("execution_steps") or []
+            ):
+                kinds.add(OPEN_ACTION_WORKFLOW_HANDOFF)
+        if current.get("m365_pending_action_ids"):
+            kinds.add(OPEN_ACTION_M365_APPROVAL)
+        waits = {wait.get("kind") for wait in (pending_results or {}).values() if isinstance(wait, dict)}
+        if KIND_QUESTION in waits:
+            kinds.add(OPEN_ACTION_FORM)
+        if KIND_CREDENTIALS in waits:
+            kinds.add(OPEN_ACTION_SIGN_IN)
+        return kinds
+
+    def _follow_through(self, prepared, current, *, outputs, delivered, pending_results):
+        """Follow-up questions and offered memory changes for an answer, made once per run.
 
         The same pass as normal chat (functions_turn_follow_through), given the work the plan
         did as well. It runs when the answer's text is first published, which is before the
         files of a run that still waits on them. The run's record is marked before the pass and
-        keeps its result, so a later close of the same run asks no model and saves no requested
-        memory change twice; publishing carries forward what the person decided since.
+        keeps its result, so a later close of the same run asks no model again; publishing
+        carries forward what the person decided since.
 
-        A run a workflow started has no person's message: its request is the saved task with
-        earlier tasks' output, so nothing in it may be read as somebody asking to remember.
+        A run a workflow started has no person's message and nobody reading it to decide: its
+        request is the saved task with earlier tasks' output.
         """
         if self.record.get("workflow_execution") or self.record.get("workflow_replay"):
             return None
@@ -2103,7 +2137,10 @@ class HarnessExecution:
             return None
         # Imported here, like the run step's modules: only a delivered answer needs them.
         from functions_settings import get_user_settings
-        from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through
+        from functions_turn_follow_through import (
+            FILE_BEING_PREPARED, FILE_NOT_MADE, FILE_READY, resolve_follow_through_options,
+            run_turn_follow_through,
+        )
 
         scope = memory.get("scope") if memory.get("status") not in {"disabled", "unavailable"} else None
         user_id = self.record["user_id"]
@@ -2131,7 +2168,19 @@ class HarnessExecution:
         )
         snapshot = getattr(self.context, "conversation_context", None)
         history = snapshot.get("messages") if isinstance(snapshot, dict) else snapshot
-        metadata, thoughts, usage = run_turn_follow_through(
+        files = [
+            {
+                "name": output["file_name"],
+                "format": str(output.get("output_format") or output["file_name"].rpartition(".")[2]),
+                "state": (
+                    FILE_READY if output["output_id"] in delivered
+                    else FILE_BEING_PREPARED if output["state"] in _WAITING_OUTPUT_STATES
+                    else FILE_NOT_MADE
+                ),
+            }
+            for output in outputs
+        ]
+        metadata, usage = run_turn_follow_through(
             self.answer_model.create_completion, self.answer_model.deployment,
             options=options, user_message=self.record.get("user_message") or "", answer=prepared,
             conversation_id=self.record["conversation_id"],
@@ -2141,11 +2190,10 @@ class HarnessExecution:
                 if isinstance(message, dict) and message.get("role") == "user"
                 and isinstance(message.get("content"), str)
             ],
-            work_summary="\n".join(work),
+            work_summary="\n".join(work), files=files,
+            open_actions=self._open_actions(current, pending_results),
             log_context={"execution_path": "orchestration", "run_id": self.record["id"]},
         )
-        for thought in thoughts:
-            self._send(build_planning_thought(thought["content"]))
         # Counted with the run's other calls outside its steps, under the answer model.
         self.prompt_token_usage = _usage(self.prompt_token_usage, usage)
         return metadata
@@ -2533,7 +2581,10 @@ class HarnessExecution:
         # An attempt the server follows is not the turn's answer yet, so the attempt that answers
         # makes these. Before the usage below, which counts the pass.
         follow_through = (
-            self._follow_through(prepared, current)
+            self._follow_through(
+                prepared, current, outputs=outputs, delivered=delivered,
+                pending_results=closed_fields["pending_results"],
+            )
             if error is None and prepared and status != "cancelled" and not output_check.blocked
             and disposition != TURN_SERVER_CONTINUES
             else None

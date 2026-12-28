@@ -30,8 +30,6 @@ export interface MemoryChange {
     memory_id: string | null;
     previous_value?: string;
     previous_memory_type?: string;
-    /** The person explicitly asked for this change in the turn. */
-    requested: boolean;
     status: MemoryChangeStatus;
     edited?: boolean;
     scope_type: 'user' | 'group';
@@ -87,7 +85,6 @@ function readMemoryChange(value: unknown): MemoryChange | null {
         ...(typeof item.previous_value === 'string' ? { previous_value: item.previous_value } : {}),
         ...(typeof item.previous_memory_type === 'string'
             ? { previous_memory_type: item.previous_memory_type } : {}),
-        requested: item.requested === true,
         status,
         ...(item.edited === true ? { edited: true } : {}),
         scope_type: item.scope_type === 'group' ? 'group' : 'user',

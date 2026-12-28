@@ -137,9 +137,9 @@ Under **Memory and data**, **Suggestions after each answer** has two switches. *
 shows up to four questions you might ask next under the latest answer; select one to
 send it. **Suggest things to remember** lets the assistant offer to save something you mentioned,
 such as your role or a project, as a line under the answer with **Save**, **Edit** and
-**Not now**. Nothing is saved until you choose **Save**. When you ask the assistant to
-remember, change or forget something, it does so whatever this switch says, and the line
-under the answer offers **Undo**. You can also turn either one off from the chat, with
+**Not now**. You get the same line when you ask the assistant to remember, change or forget
+something. The offer is saved only when you choose **Save**, and the line then offers **Undo**.
+With this switch off, add and change memories in **Fact memory** instead. You can also turn either one off from the chat, with
 **Turn off suggestions** beside the questions or **Don't suggest memories** beside an offer;
 these switches turn it back on. In the classic interface the same switches are on
 **Profile > Chat Suggestions**.

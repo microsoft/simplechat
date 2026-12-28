@@ -2,13 +2,14 @@
 # test_turn_follow_through.py
 """
 Functional test for suggested follow-up questions and memory suggestions.
-Version: 1.0.344
-Implemented in: 1.0.344
+Version: 1.0.421
+Implemented in: 1.0.344 (every memory change is an offer from 1.0.421)
 
 This test ensures that one model pass after each answer (functions_turn_follow_through) returns
 follow-up questions and memory changes, that every reply is checked against a closed set of typed
-findings and sent back once with them, that a change the person asked for is saved at once while
-any other change is only suggested, that Save, Edit & Save, Not now and Undo work for additions,
+findings and sent back once with them, that every memory change is an offer and the pass never
+writes to the memory store, that the input says what the model is shown (an excerpt, the answer's
+files, the cards with their own buttons), that Save, Edit & Save, Not now and Undo work for additions,
 updates and removals, that nothing runs in a conversation other people can read or when the
 administrator or the person turned it off, and that normal chat, orchestration and the decision
 route are wired to it in place of the old phrase-list autosave.
@@ -89,18 +90,27 @@ class _FakeStore:
         return self.items.pop(fact_id, None) is not None
 
 
-ALL_ON = ft.FollowThroughOptions(follow_ups=True, memory_requests=True, memory_suggestions=True)
+class _ReadOnlyStore(_FakeStore):
+    """A store whose write methods fail the test: only a person's decision may call them."""
+
+    def _refuse(self, *_args, **_kwargs):
+        raise AssertionError("the pass wrote to the memory store")
+
+    set_fact = update_fact = delete_fact = _refuse
+
+
+ALL_ON = ft.FollowThroughOptions(follow_ups=True, memory_suggestions=True)
 SAVED = [{"id": "old1", "scope_type": "user", "scope_id": "u1", "value": "Prefers tables", "memory_type": "instruction"}]
 
 
 def test_version():
-    assert_app_version_at_least("1.0.344")
+    assert_app_version_at_least("1.0.421")
 
 
 def test_options_follow_admin_person_and_conversation():
     on = {"enable_fact_memory_plugin": True, "enable_suggested_follow_ups": True, "enable_memory_suggestions": True}
     options = ft.resolve_follow_through_options(on, {}, private_conversation=True, memory_scope_available=True)
-    assert options.as_dict() == {"follow_ups": True, "memory_requests": True, "memory_suggestions": True}
+    assert options.as_dict() == {"follow_ups": True, "memory_suggestions": True}
 
     shared = ft.resolve_follow_through_options(on, {}, private_conversation=False, memory_scope_available=True)
     assert not shared.any, "nothing runs in a conversation other people can read"
@@ -108,7 +118,7 @@ def test_options_follow_admin_person_and_conversation():
     no_memory = ft.resolve_follow_through_options(
         {**on, "enable_fact_memory_plugin": False}, {}, private_conversation=True, memory_scope_available=True,
     )
-    assert no_memory.as_dict() == {"follow_ups": True, "memory_requests": False, "memory_suggestions": False}
+    assert no_memory.as_dict() == {"follow_ups": True, "memory_suggestions": False}
 
     missing = ft.resolve_follow_through_options({}, {}, private_conversation=True, memory_scope_available=True)
     assert not missing.any, "a missing admin switch reads as off"
@@ -117,16 +127,16 @@ def test_options_follow_admin_person_and_conversation():
         on, {"suggestedFollowUpsEnabled": False, "memorySuggestionsEnabled": False},
         private_conversation=True, memory_scope_available=True,
     )
-    assert person_off.as_dict() == {"follow_ups": False, "memory_requests": True, "memory_suggestions": False}
+    assert not person_off.any, "with both off the pass is not made at all"
 
     admin_off = ft.resolve_follow_through_options(
         {**on, "enable_suggested_follow_ups": False, "enable_memory_suggestions": False}, {},
         private_conversation=True, memory_scope_available=True,
     )
-    assert admin_off.as_dict() == {"follow_ups": False, "memory_requests": True, "memory_suggestions": False}
+    assert not admin_off.any
 
     agent_turn = ft.resolve_follow_through_options(on, {}, private_conversation=True, memory_scope_available=False)
-    assert agent_turn.as_dict() == {"follow_ups": True, "memory_requests": False, "memory_suggestions": False}
+    assert agent_turn.as_dict() == {"follow_ups": True, "memory_suggestions": False}
 
 
 def test_validation_returns_typed_findings_and_keeps_valid_items():
@@ -140,11 +150,10 @@ def test_validation_returns_typed_findings_and_keeps_valid_items():
         ],
         "memory_changes": [
             {"action": "add", "memory_type": "fact", "value": "Presents at the Thursday ops review",
-             "memory_id": "", "requested": False},
-            {"action": "update", "memory_type": "instruction", "value": "Lead with risks",
-             "memory_id": "missing", "requested": False},
-            {"action": "remove", "memory_type": "instruction", "value": "", "memory_id": "", "requested": True},
-            {"action": "add", "memory_type": "fact", "value": "Extra", "memory_id": "", "requested": False},
+             "memory_id": ""},
+            {"action": "update", "memory_type": "instruction", "value": "Lead with risks", "memory_id": "missing"},
+            {"action": "remove", "memory_type": "instruction", "value": "", "memory_id": ""},
+            {"action": "add", "memory_type": "fact", "value": "Extra", "memory_id": ""},
         ],
     }
     follow_ups, changes, findings = ft.validate_follow_through_reply(
@@ -160,14 +169,15 @@ def test_validation_returns_typed_findings_and_keeps_valid_items():
     assert ft.FINDING_MEMORY_TARGET_UNKNOWN in codes and ft.FINDING_MEMORY_TARGET_REQUIRED in codes
     assert changes == [{
         "action": "add", "memory_type": "fact", "value": "Presents at the Thursday ops review",
-        "memory_id": "", "requested": False,
+        "memory_id": "",
     }]
 
-    only_requests = ft.FollowThroughOptions(follow_ups=False, memory_requests=True, memory_suggestions=False)
-    _f, kept, findings = ft.validate_follow_through_reply(reply, options=only_requests, saved_memory_ids={"old1"})
-    codes = [finding["code"] for finding in findings]
-    assert ft.FINDING_FOLLOW_UPS_NOT_ALLOWED in codes
-    assert ft.FINDING_MEMORY_SUGGESTIONS_NOT_ALLOWED in codes
+    _f, kept, findings = ft.validate_follow_through_reply(
+        reply, options=ft.FollowThroughOptions(), saved_memory_ids={"old1"},
+    )
+    assert [finding["code"] for finding in findings] == [
+        ft.FINDING_FOLLOW_UPS_NOT_ALLOWED, ft.FINDING_MEMORY_CHANGES_NOT_ALLOWED,
+    ]
     assert kept == []
 
     _f, _c, findings = ft.validate_follow_through_reply("not json", options=ALL_ON, saved_memory_ids=set())
@@ -210,7 +220,9 @@ def test_input_carries_memories_history_and_work():
     assert payload["saved_memories"] == [{"id": "old1", "memory_type": "instruction", "value": "Prefers tables"}]
     assert payload["recent_user_messages"] == ["Earlier ask"]
     assert payload["work_done"].startswith("Plan: renewals")
-    assert payload["allowed"]["memory_suggestions"] is True
+    assert payload["allowed"] == {"follow_ups": True, "memory_changes": True}
+    assert payload["answer"] == {"text": "Answer text", "text_is_excerpt": False, "total_chars": 11}
+    assert payload["files"] == [] and payload["open_actions"] == []
 
     nothing = ft.FollowThroughOptions()
     completion = _RecordingCompletion([])
@@ -224,11 +236,11 @@ def test_failed_call_delivers_nothing_and_never_raises():
     def broken(**_kwargs):
         raise TimeoutError("slow")
 
-    metadata, thoughts, usage = ft.run_turn_follow_through(
+    metadata, usage = ft.run_turn_follow_through(
         broken, "gpt", options=ALL_ON, user_message="x", answer="y", conversation_id="c1",
         scope_type="user", scope_id="u1", store=_FakeStore(SAVED),
     )
-    assert (metadata, thoughts, usage) == (None, [], {})
+    assert (metadata, usage) == (None, {})
 
 
 def test_usage_is_returned_for_the_turn_to_count():
@@ -239,61 +251,86 @@ def test_usage_is_returned_for_the_turn_to_count():
         response.usage = types.SimpleNamespace(prompt_tokens=12, completion_tokens=3, total_tokens=15)
         return response
 
-    _metadata, _thoughts, usage = ft.run_turn_follow_through(
+    _metadata, usage = ft.run_turn_follow_through(
         answered, "gpt", options=ALL_ON, user_message="x", answer="y", conversation_id="c1",
         scope_type="user", scope_id="u1", store=_FakeStore(SAVED),
     )
     assert usage["total_tokens"] == 15 * usage["request_count"] and usage["request_count"] >= 1
     chats = _read("route_backend_chats.py")
-    assert chats.count("follow_through_thoughts, follow_through_usage = run_chat_turn_follow_through(") == 2
-    assert "                delegation_usage(delegation_budget),\n                follow_through_usage,\n" in chats
-    assert "token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)" in chats
+    assert chats.count("follow_through_metadata, follow_through_usage = run_chat_turn_follow_through(") == 2
+    assert chats.count("token_usage_data = _merge_chat_token_usage(token_usage_data, follow_through_usage)") == 2
 
 
-def test_requested_changes_are_saved_and_others_suggested():
-    store = _FakeStore(SAVED)
+def test_the_pass_offers_every_change_and_never_writes():
+    store = _ReadOnlyStore(SAVED)
+    # A reply that still carries the old flag changes nothing: no field of a reply can save.
     completion = _RecordingCompletion([{
         "follow_ups": [{"text": "Show me last quarter too", "basis": "answer"}],
         "memory_changes": [
             {"action": "update", "memory_type": "instruction", "value": "Prefers bullet points",
              "memory_id": "old1", "requested": True},
             {"action": "add", "memory_type": "fact", "value": "Works on the Contoso account",
-             "memory_id": "", "requested": False},
+             "memory_id": "", "requested": True},
         ],
     }])
-    metadata, thoughts, _usage = ft.run_turn_follow_through(
-        completion, "gpt", options=ALL_ON, user_message="From now on use bullet points. I'm on Contoso.",
+    metadata, _usage = ft.run_turn_follow_through(
+        completion, "gpt", options=ALL_ON, user_message="Please remember I use bullet points and I'm on Contoso.",
         answer="Will do.", conversation_id="c1", scope_type="user", scope_id="u1", store=store,
     )
     assert metadata["version"] == ft.FOLLOW_THROUGH_VERSION
     assert [item["text"] for item in metadata["follow_ups"]] == ["Show me last quarter too"]
-    update, suggestion = metadata["memory"]
-    assert update["status"] == ft.STATUS_SAVED and update["previous_value"] == "Prefers tables"
-    assert store.items["old1"]["value"] == "Prefers bullet points"
-    assert suggestion["status"] == ft.STATUS_SUGGESTED and len(store.items) == 1, "a suggestion is not saved"
-    assert [thought["content"] for thought in thoughts] == ["Updated a saved memory"]
+    update, add = metadata["memory"]
+    assert {update["status"], add["status"]} == {ft.STATUS_SUGGESTED}
+    assert (update["previous_value"], update["previous_memory_type"]) == ("Prefers tables", "instruction")
+    assert store.items["old1"]["value"] == "Prefers tables" and len(store.items) == 1
+    assert all("requested" not in entry for entry in metadata["memory"])
     assert all(entry["scope_type"] == "user" and entry["scope_id"] == "u1" for entry in metadata["memory"])
 
+    # The person's press is what saves it, once.
+    writable = _FakeStore(SAVED)
+    saved = ft.apply_memory_decision(add, "save", store=writable, conversation_id="c1")
+    assert saved["status"] == ft.STATUS_SAVED and len(writable.items) == 2
 
-def test_requested_change_that_fails_is_offered_instead():
-    class _FailingStore(_FakeStore):
-        def set_fact(self, *args, **kwargs):
-            raise RuntimeError("cosmos down")
 
-    store = _FailingStore()
-    generated = {"follow_ups": [], "memory_changes": [
-        {"action": "add", "memory_type": "fact", "value": "Lives in Ohio", "memory_id": "", "requested": True},
-    ]}
-    metadata, thoughts = ft.build_follow_through_metadata(
-        generated, store=store, scope_type="user", scope_id="u1", conversation_id="c1",
+def test_the_schema_has_no_field_that_says_who_asked():
+    item = ft.FOLLOW_THROUGH_SCHEMA["properties"]["memory_changes"]["items"]
+    assert set(item["properties"]) == set(item["required"]) == {"action", "memory_type", "value", "memory_id"}
+
+
+def test_the_input_says_what_the_model_is_shown():
+    long_answer = "a" * (ft.MAX_ANSWER_CHARS + 1)
+    for answer, excerpt in (("a" * ft.MAX_ANSWER_CHARS, False), (long_answer, True)):
+        payload = ft.build_follow_through_input(
+            user_message="x", answer=answer, saved_memories=[], options=ALL_ON,
+        )
+        assert payload["answer"]["text_is_excerpt"] is excerpt
+        assert payload["answer"]["total_chars"] == len(answer)
+        assert len(payload["answer"]["text"]) == ft.MAX_ANSWER_CHARS
+
+    payload = ft.build_follow_through_input(
+        user_message="x", answer="y", saved_memories=[], options=ALL_ON,
+        files=[{"name": "records.csv", "format": "csv", "state": ft.FILE_READY, "blob": "private"}],
+        open_actions={ft.OPEN_ACTION_FORM, ft.OPEN_ACTION_WORKFLOW_PROPOSAL, "not a kind"},
     )
-    assert metadata["memory"][0]["status"] == ft.STATUS_SUGGESTED and thoughts == []
+    assert payload["files"] == [{"name": "records.csv", "format": "csv", "state": "ready"}]
+    assert payload["open_actions"] == ["workflow_proposal", "form"]
+
+
+def test_the_whole_input_fits_the_context_the_limit_was_set_for():
+    memories = [{"id": f"memory-{n:030}", "memory_type": "fact", "value": "m" * 900} for n in range(90)]
+    payload = ft.build_follow_through_input(
+        user_message="u" * 9000, answer="a" * 90000, saved_memories=memories, options=ALL_ON,
+        recent_user_messages=["r" * 900] * 9, work_summary="w" * 9000,
+        files=[{"name": "f" * 300, "format": "csv", "state": ft.FILE_READY}] * 30,
+    )
+    size = len(json.dumps(payload)) + len(ft.FOLLOW_THROUGH_INSTRUCTIONS)
+    assert size / 4 + 2 * ft.FOLLOW_THROUGH_REPLY_TOKENS < 32000
 
 
 def _entry(action, status, **extra):
     return {
         "id": "e1", "action": action, "memory_type": "fact", "value": "New value", "memory_id": None,
-        "requested": False, "scope_type": "user", "scope_id": "u1", "status": status, **extra,
+        "scope_type": "user", "scope_id": "u1", "status": status, **extra,
     }
 
 
@@ -363,7 +400,7 @@ def test_no_phrase_list_and_one_pass_wired_into_chat():
 
 def test_orchestration_finalize_runs_the_same_pass_once():
     execution = _read("functions_orchestration_execution.py")
-    assert "from functions_turn_follow_through import resolve_follow_through_options, run_turn_follow_through" in execution
+    assert "metadata, usage = run_turn_follow_through(" in execution
     assert 'if "follow_through" in current:' in execution
     assert '**({"follow_through": follow_through} if follow_through else {}),' in execution
     assert 'self.record.get("workflow_execution") or self.record.get("workflow_replay")' in execution
@@ -414,11 +451,11 @@ class _SdkContainer:
 
 
 def _decision_owner(monkeypatch, fail_replace=False, chat_type=None, memory_enabled=True,
-                    suggestions_enabled=True, person_settings=None, requested=False):
+                    suggestions_enabled=True, person_settings=None, saved_before=None):
     conversation = {"id": "c1", "user_id": "u1", "chat_type": chat_type}
     entry = {
         "id": "e1", "action": "add", "memory_type": "fact", "value": "Works on Contoso", "memory_id": None,
-        "requested": requested, "scope_type": "user", "scope_id": "u1", "status": "suggested",
+        "scope_type": "user", "scope_id": "u1", "status": "suggested", **(saved_before or {}),
     }
     message = {
         "id": "m1", "conversation_id": "c1", "role": "assistant", "_etag": "etag-1",
@@ -427,6 +464,11 @@ def _decision_owner(monkeypatch, fail_replace=False, chat_type=None, memory_enab
     conversations = _SdkContainer({"c1": conversation})
     messages = _SdkContainer({"m1": message}, fail_replace=fail_replace)
     store = _FakeStore()
+    if saved_before:
+        store.items[saved_before["memory_id"]] = {
+            "id": saved_before["memory_id"], "scope_type": "user", "scope_id": "u1",
+            "value": entry["value"], "memory_type": "fact",
+        }
     monkeypatch.setitem(sys.modules, "config", types.SimpleNamespace(
         cosmos_conversations_container=conversations, cosmos_messages_container=messages,
     ))
@@ -511,12 +553,20 @@ def test_offer_left_from_before_suggestions_were_turned_off_is_not_saved(monkeyp
         entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "dismiss")
         assert entry["status"] == "dismissed"
 
-        # Something the person asked for is theirs to save and undo whatever the switches say.
-        _messages, store = _decision_owner(monkeypatch, requested=True, **off)
-        entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "save")
-        assert entry["status"] == "saved" and len(store.items) == 1
+        # A change saved before 1.0.421, when the pass still saved some at once, can be undone
+        # whatever the switches say, and is not saved again while they are off.
+        _messages, store = _decision_owner(monkeypatch, saved_before={
+            "status": "saved", "requested": True, "memory_id": "m-old",
+        }, **off)
+        assert len(store.items) == 1
         entry, _ = ft.decide_memory_change("u1", "c1", "m1", "e1", "undo")
         assert entry["status"] == "undone" and store.items == {}
+        try:
+            ft.decide_memory_change("u1", "c1", "m1", "e1", "save")
+        except ft.MemoryDecisionError as error:
+            assert error.code == "memory_suggestions_off"
+        else:
+            raise AssertionError("no save while suggestions are off")
 
 
 def test_both_interfaces_honor_the_switches_and_turn_off_from_chat():
@@ -528,7 +578,7 @@ def test_both_interfaces_honor_the_switches_and_turn_off_from_chat():
 
     message_list = read_v2("components", "chat", "MessageList.tsx")
     assert "features?.enable_memory_suggestions !== false" in message_list
-    assert "memorySuggestionsOn || change.requested || change.status !== 'suggested'" in message_list
+    assert "memorySuggestionsOn || change.status !== 'suggested'" in message_list
     assert "turnOffSuggestions('suggestedFollowUpsEnabled')" in read_v2("components", "chat", "FollowUpPills.tsx")
     assert "turnOffSuggestions('memorySuggestionsEnabled')" in read_v2("components", "chat", "MemoryChangeLines.tsx")
 

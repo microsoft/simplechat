@@ -11,6 +11,7 @@ tests verify supplied context and lifecycle, not live model compliance.
 
 Updated in 1.0.344: an answer is followed by one follow-through call (follow-up questions and
 memory changes, functions_turn_follow_through), so the answer is the second-to-last model call.
+Updated in 1.0.421: that call is made for memory only while memory suggestions are on.
 """
 
 import importlib
@@ -53,6 +54,7 @@ INSTRUCTION = "For equipment readiness briefs, use Decision, Evidence and Next s
 def memories(real_http_harness, monkeypatch):
     runtime = real_http_harness
     runtime.harness.settings["enable_fact_memory_plugin"] = True
+    runtime.harness.settings["enable_memory_suggestions"] = True
     context = importlib.import_module("functions_fact_memory_context")
     store_module = importlib.import_module("semantic_kernel_fact_memory_store")
     container = AtomicMemoryContainer("scope_id")
@@ -161,7 +163,7 @@ def test_available_memory_precedes_resolution_and_is_reused_for_planning(
     assert "You read one finished exchange" in json.dumps(follow_through_call["messages"])
     assert latest in json.dumps(answer_call["messages"])
     assert FACT not in json.dumps(answer_call["messages"])
-    # The follow-through pass saves nothing the person did not ask for.
+    # The follow-through pass only offers memory changes; it saves none.
     assert memories.container.items == before_answer
     memories.backfill.assert_not_called()
 

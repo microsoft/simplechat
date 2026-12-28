@@ -2,6 +2,9 @@
 
 Implemented in version: **1.0.344** (`application/single_app/config.py`).
 
+Every memory change is an offer since version: **1.0.421**. See
+[Memory Saved Without Being Asked Fix](../fixes/MEMORY_SAVED_WITHOUT_BEING_ASKED_FIX.md).
+
 ## Overview
 
 After each answer in a private conversation, one model call reads the exchange and
@@ -10,11 +13,10 @@ returns two things:
 - **Follow-up questions.** Up to four questions the person might ask next. They show as
   buttons under the latest answer, and selecting one sends it at once. A question drawn
   from the person's saved memories carries a bookmark.
-- **Memory changes.** Facts or instructions to add, update or remove. A change the person
-  asked for ("remember that...", "forget...", "from now on...") is made at once and shown
-  under the answer with **Undo**. A change the model noticed but was not asked for is only
-  a suggestion, with **Save**, **Edit** and **Not now**. Nothing is saved until the person
-  chooses **Save**.
+- **Memory changes.** Facts or instructions to add, update or remove. Each one is an offer
+  under the answer with **Save** (or **Forget**), **Edit** and **Not now**, also when the
+  person asked for it ("remember that...", "forget..."). This step never changes a memory. The
+  person's press does, and the line then offers **Undo**.
 
 Normal chat and orchestration use the same pass. For an orchestrated answer it also reads
 the plan and the steps that ran, so questions can follow up on what the work found.
@@ -37,8 +39,8 @@ Cosmos container.
 
 | Piece | File | Role |
 | --- | --- | --- |
-| Pass | `functions_turn_follow_through.py` | Builds the input, calls the model with a strict JSON schema, checks the reply, applies requested changes, records everything on the message |
-| Chat wiring | `route_backend_chats.py` (`run_chat_turn_follow_through`) | Runs the pass after streaming and non-streaming answers, before the assistant message is saved |
+| Pass | `functions_turn_follow_through.py` | Builds the input, calls the model with a strict JSON schema, checks the reply, records everything on the message. Reads the memory store and never writes to it |
+| Chat wiring | `route_backend_chats.py` (`run_chat_turn_follow_through`) | Runs the pass after streaming and non-streaming answers, once the reply's files are made and before the assistant message is saved |
 | Orchestration wiring | `functions_orchestration_execution.py` (`HarnessExecution._follow_through`) | Runs the pass once per run, when the answer's text is first published, with the plan and step outcomes |
 | Decision route | `route_backend_follow_through.py` | Save, dismiss or undo one memory entry |
 | V2 | `FollowUpPills.tsx`, `MemoryChangeLines.tsx`, `lib/followThrough.ts`, `MessageList.tsx`, `Composer.tsx`, `chatStore.ts` | Pills under the last answer, memory lines inside the answer, the send queue |
@@ -48,10 +50,14 @@ Cosmos container.
 
 The model receives JSON with:
 
-- `allowed`: which outputs are permitted this turn (follow-ups, requested memory changes,
-  suggested memory changes).
-- `latest_user_message`, `answer` (up to 8,000 characters) and up to six recent user
-  messages.
+- `allowed`: which outputs are permitted this turn (follow-ups, memory changes).
+- `latest_user_message` and up to six recent user messages.
+- `answer`: its `text` (up to 32,000 characters), whether that `text_is_excerpt`, and the
+  answer's `total_chars`.
+- `files`: each file of the answer, with its name, format and state (`ready`,
+  `being_prepared` or `not_made`).
+- `open_actions`: the cards on the answer that have their own buttons (`workflow_proposal`,
+  `workflow_change`, `workflow_handoff`, `m365_approval`, `form`, `sign_in`).
 - `saved_memories`: id, type and value of up to 60 of the person's memories in the scope
   this turn read from.
 - `work_done` (orchestration only): the plan summary and each enabled step's title and
@@ -66,8 +72,7 @@ It replies with a strict schema:
     "action": "add | update | remove",
     "memory_type": "fact | instruction",
     "value": "...",
-    "memory_id": "id of an existing memory, or null",
-    "requested": true
+    "memory_id": "id of an existing memory, or empty"
   }]
 }
 ```
@@ -76,8 +81,8 @@ The reply is checked in code. Each problem is a closed code: `reply_not_json`,
 `too_many_follow_ups`, `follow_up_empty`, `follow_up_too_long`, `follow_up_basis_invalid`,
 `follow_ups_not_allowed`, `too_many_memory_changes`, `memory_action_invalid`,
 `memory_type_invalid`, `memory_value_empty`, `memory_value_too_long`,
-`memory_target_required`, `memory_target_unknown`, `memory_target_not_allowed`,
-`memory_suggestions_not_allowed` and `memory_changes_not_allowed`. If there are any, the
+`memory_target_required`, `memory_target_unknown`, `memory_target_not_allowed` and
+`memory_changes_not_allowed`. If there are any, the
 codes go back to the model once and it answers again. Valid items are kept either way.
 The pass never fails the turn: a model error or timeout (30 seconds) leaves the answer
 without suggestions and is logged as `[FOLLOW_THROUGH]`.
@@ -85,7 +90,7 @@ without suggestions and is logged as `[FOLLOW_THROUGH]`.
 ### Orchestrated runs
 
 - The pass runs once per run. The run record is marked before the pass and keeps its result
-  (`follow_through`), so closing the run again asks no model and saves nothing twice. If the
+  (`follow_through`), so closing the run again asks no model. If the
   process stops during the pass, it is not run again.
 - An answer that is shown while its files are still being made gets its pass then.
 - Publishing the answer again keeps the entries the message already holds, with what the person
@@ -111,7 +116,7 @@ The result is saved on the assistant message as `metadata.follow_through`:
   "follow_ups": [{"id": "a1b2c3d4", "text": "...", "basis": "memory"}],
   "memory": [{
     "id": "...", "action": "add", "memory_type": "fact", "value": "...",
-    "memory_id": "...", "requested": false, "scope_type": "user", "scope_id": "...",
+    "memory_id": null, "scope_type": "user", "scope_id": "...",
     "status": "suggested | saved | dismissed | undone", "updated_at": "..."
   }]
 }
@@ -119,8 +124,8 @@ The result is saved on the assistant message as `metadata.follow_through`:
 
 An update or removal also keeps `previous_value` and `previous_memory_type`, so **Undo**
 can restore them. It reaches both interfaces through the existing done frame of the chat
-stream and the `orchestration_done` frame; no new stream event was added. A requested
-change also adds a `fact_memory` processing thought.
+stream and the `orchestration_done` frame; no new stream event was added. An entry saved
+before 1.0.421 may also carry `requested`, which is no longer read in V2.
 
 ### Decision API
 
@@ -160,21 +165,21 @@ Responses: `200 {"entry": {...}, "follow_through": {...}}`, or `{"error", "code"
 
 Either preference can also be turned off from the chat: **Turn off suggestions** at the end of
 the question row, and **Don't suggest memories** beside an offer. Both write the per-user
-settings above. When a switch is off, for everyone or for one person, both interfaces hide
+settings above and show a notice with **Undo**. When a switch is off, for everyone or for one person, both interfaces hide
 pills and unanswered offers stored on earlier answers, and the decision route refuses to save
-such an offer (`memory_suggestions_off`). Saved changes stay visible with **Undo**, and
-changes the person asked for are never affected.
+such an offer (`memory_suggestions_off`). Saved changes stay visible with **Undo**.
 
-Requested memory changes depend only on Fact Memory being on. The pass runs when any of the
-three outputs is allowed; with all three off it is skipped. It never runs in shared
-conversations. Agent turns get follow-up questions only.
+With memory suggestions off, "remember that..." gives no offer either, and memories are managed
+in the user's settings. With both outputs off the pass is skipped. It never runs in shared
+conversations. Agent turns get follow-up questions only: an agent that has the Fact Memory
+action saves memories with that tool, which this feature does not change.
 
 ## Usage
 
 1. Ask a question in a private conversation. Suggested questions appear under the answer.
    Select one to send it.
-2. Say "remember that I lead the Contoso account". A line under the answer says it was
-   saved, with **Undo**.
+2. Say "remember that I lead the Contoso account". A line under the answer offers to save it.
+   Choose **Save**. The line then says it was saved, with **Undo**.
 3. Mention a detail in passing ("I'm preparing for the board review on Friday"). With
    memory suggestions on, a line offers to save it. Choose **Save**, **Edit** to change the
    wording first, or **Not now**.
@@ -183,11 +188,14 @@ conversations. Agent turns get follow-up questions only.
 
 ## Testing and validation
 
+- `functional_tests/test_chat_follow_through_after_files.py`: the chat routes with a file, a file
+  that fails and no file.
+- `functional_tests/test_v2_memory_offer.py`: the V2 offer and its turn-off notice.
 - `functional_tests/test_orchestration_follow_through_once.py`: one pass per orchestrated run,
   none for workflow runs and replays, kept entries when an answer is published again, and usage.
 - `functional_tests/test_turn_follow_through.py`: options, reply findings and the
-  correction, the input, failures that leave the answer alone, requested and suggested
-  changes, every decision and refusal, undo of an update and a removal, the decision
+  correction, the input, failures that leave the answer alone, offers from a pass that cannot
+  write to the store, every decision and refusal, undo of an update and a removal, the decision
   owner against SDK point reads and its ETag guard, and the wiring in chat, orchestration,
   the route and settings.
 - `functional_tests/test_chat_follow_up_prompt_actions.py` and

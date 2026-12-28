@@ -1,7 +1,8 @@
 // MemoryChangeLines.tsx
 // Proposed and saved memory changes, shown at the foot of the assistant answer they came from.
 //
-// One line per change. A suggestion waits for the person: Save (or Forget), Edit, Not now.
+// One line per change. An offer waits for the person: Save (or Forget), Edit, Not now. That press
+// is what changes the memory, also when the message asked to remember something (from 1.0.421).
 // A saved change can be undone. Each decision is posted to the server, which returns the
 // message's whole follow-through, and that replaces the copy in the store so the line reads
 // the same after a reload.
@@ -18,6 +19,8 @@ import { turnOffSuggestions } from '../../lib/suggestionPreferences';
 import { useChatStore } from '../../stores/chatStore';
 
 const LINK_BUTTON = 'inline-flex min-h-6 items-center rounded px-0.5 disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-10';
+// The press that saves or removes a memory. Nothing else does, so it stands out from the links.
+const ACCEPT_BUTTON = 'inline-flex min-h-6 items-center rounded-md bg-accent px-2 text-xs font-medium text-on-accent hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-10';
 
 function Quoted({ value }: { value: string }) {
     return <span className="text-text-1">&ldquo;{value}&rdquo;</span>;
@@ -101,7 +104,7 @@ function MemoryChangeLine({
     const removal = change.action === 'remove';
     return (
         <li className="flex flex-col gap-0.5">
-            <div className="flex flex-wrap items-start gap-x-1.5 gap-y-1">
+            <div className="flex items-start gap-x-1.5">
                 <Bookmark size={13} aria-hidden="true" className="mt-0.5 shrink-0 text-change-user" />
                 {editing ? (
                     <form
@@ -149,11 +152,11 @@ function MemoryChangeLine({
                         </button>
                     </form>
                 ) : (
-                    <>
+                    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-1.5 gap-y-1">
                         <span className="min-w-0">
                             {change.action === 'add' && <>Remember <Quoted value={change.value} />?</>}
                             {change.action === 'update' && (
-                                <>Update memory <Quoted value={change.previous_value ?? ''} /> &rarr; <Quoted value={change.value} />?</>
+                                <>Change <Quoted value={change.previous_value ?? ''} /> to <Quoted value={change.value} />?</>
                             )}
                             {removal && <>Forget <Quoted value={change.previous_value ?? change.value} />?</>}
                         </span>
@@ -162,7 +165,7 @@ function MemoryChangeLine({
                                 type="button"
                                 disabled={posting}
                                 onClick={() => void decide('save')}
-                                className={`${LINK_BUTTON} font-medium text-accent hover:underline`}
+                                className={ACCEPT_BUTTON}
                             >
                                 {removal ? 'Forget' : 'Save'}
                             </button>
@@ -187,19 +190,17 @@ function MemoryChangeLine({
                             >
                                 Not now
                             </button>
-                            {!change.requested && (
-                                <button
-                                    type="button"
-                                    disabled={posting}
-                                    title="Stop offering things to remember. You can turn this back on in Settings."
-                                    onClick={() => void turnOffSuggestions('memorySuggestionsEnabled')}
-                                    className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
-                                >
-                                    Don&rsquo;t suggest memories
-                                </button>
-                            )}
+                            <button
+                                type="button"
+                                disabled={posting}
+                                title="Stop offering things to remember. You can turn this back on in Settings."
+                                onClick={() => void turnOffSuggestions('memorySuggestionsEnabled')}
+                                className={`${LINK_BUTTON} text-text-3 hover:text-text-1`}
+                            >
+                                Don&rsquo;t suggest memories
+                            </button>
                         </span>
-                    </>
+                    </div>
                 )}
             </div>
             {error && <p role="alert" className="pl-5 text-xs text-danger">{error}</p>}
