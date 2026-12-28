@@ -331,6 +331,30 @@
   source: docs/guides/research-across-documents-and-web.md
   file: guides/research-across-documents-and-web-answer.png
   shows: Ask the sample travel-policy question with two policy documents selected and Web on. Capture the finished answer with its document and web citations and one citation open, with no real names or tenant details.
+- page: /guides/reuse-generated-files/
+  source: docs/guides/reuse-generated-files.md
+  file: guides/reuse-generated-files-choice.png
+  shows: The Files from conversations card in User Settings, with Ask every time selected above Always save and Never save, and a line saying what each one does.
+- page: /guides/reuse-generated-files/
+  source: docs/guides/reuse-generated-files.md
+  file: guides/reuse-generated-files-save-states.png
+  shows: 'Four file cards in a group conversation: one with a Save to workspace button and a menu, one saved to the workspace, one waiting for approval with Cancel request, and one not approved with Save to my workspace.'
+- page: /guides/reuse-generated-files/
+  source: docs/guides/reuse-generated-files.md
+  file: guides/reuse-generated-files-saved-chart.png
+  shows: A bar chart in a reply with Saved to workspace below it, and under it a diagram with a Save to workspace button.
+- page: /guides/reuse-generated-files/
+  source: docs/guides/reuse-generated-files.md
+  file: guides/reuse-generated-files-saved-image.png
+  shows: A generated picture of a red lighthouse in a conversation, with Saved to workspace below it.
+- page: /guides/reuse-generated-files/
+  source: docs/guides/reuse-generated-files.md
+  file: guides/reuse-generated-files-conflict.png
+  shows: The diagram editor with a banner saying that Blake Ortiz changed this diagram while you were editing, in Planning, with buttons to review their version, save yours as the newest version, or discard yours and use theirs.
+- page: /guides/reuse-generated-files/
+  source: docs/guides/reuse-generated-files.md
+  file: guides/reuse-generated-files-waiting-for-approval.png
+  shows: The Waiting for approval panel above a group's documents, with two files from one member's conversation that can be approved together and one file from another member.
 - page: /guides/review-approval-requests/
   source: docs/guides/review-approval-requests.md
   file: guides/review-approval-requests-step-3.png
@@ -379,6 +403,18 @@
   source: docs/guides/update-profile-preferences.md
   file: guides/update-profile-preferences-step-5.png
   shows: Capture the update profile preferences task at this step in SimpleChat with realistic sample data and redact secrets.
+- page: /guides/upload-and-manage-documents/
+  source: docs/guides/upload-and-manage-documents.md
+  file: guides/upload-and-manage-documents-provenance.png
+  shows: Open the details of a document that two sample conversations used, in V2, and capture the Provenance section. Use sample data.
+- page: /guides/upload-and-manage-documents/
+  source: docs/guides/upload-and-manage-documents.md
+  file: guides/upload-and-manage-documents-saved-items.png
+  shows: Open a V2 workspace with one saved chart, diagram, image and map and one file, select the chart and capture the page. Use sample data.
+- page: /guides/upload-and-manage-documents/
+  source: docs/guides/upload-and-manage-documents.md
+  file: guides/upload-and-manage-documents-view-saved-item.png
+  shows: Select View on a saved chart in a V2 workspace and capture the dialog. Use sample data.
 - page: /guides/upload-documents-in-chat/
   source: docs/guides/upload-documents-in-chat.md
   file: guides/upload-documents-in-chat-step-3.png
@@ -443,6 +479,10 @@
   source: docs/reference/actions/azure-maps-openlayers.md
   file: reference/actions-azure-maps-openlayers-configuration.png
   shows: Capture the Azure Maps OpenLayers action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers.
+- page: /reference/actions/azure-maps-openlayers/
+  source: docs/reference/actions/azure-maps-openlayers.md
+  file: reference/actions-azure-maps-download.png
+  shows: Capture the shared map panel with the Download menu open.
 - page: /reference/actions/blob-storage/
   source: docs/reference/actions/blob-storage.md
   file: reference/actions-blob-storage-configuration.png
@@ -479,6 +519,10 @@
   source: docs/reference/actions/fact-memory.md
   file: reference/actions-fact-memory-configuration.png
   shows: Capture the Fact Memory action setup or assignment UI with relevant fields visible. Redact secrets and user identifiers.
+- page: /reference/actions/geospatial/
+  source: docs/reference/actions/geospatial.md
+  file: reference/actions-geospatial-configuration.png
+  shows: Capture the Geospatial action configuration step in the Add Action wizard.
 - page: /reference/actions/log-analytics/
   source: docs/reference/actions/log-analytics.md
   file: reference/actions-log-analytics-configuration.png
@@ -499,6 +543,14 @@
   source: docs/reference/actions/openapi.md
   file: reference/actions-openapi-configuration.png
   shows: Capture OpenAPI Configuration, Authentication Configuration, API Information, and Test Connection. Redact secrets.
+- page: /reference/actions/planetary-computer/
+  source: docs/reference/actions/planetary-computer.md
+  file: reference/actions-planetary-computer-configuration.png
+  shows: Capture the Planetary Computer action configuration step with the public data catalog selected and one allowed collection entered.
+- page: /reference/actions/planetary-computer/
+  source: docs/reference/actions/planetary-computer.md
+  file: reference/actions-planetary-computer-scenes.png
+  shows: Capture a scene list card under a chat reply, with several low-cloud scenes listed.
 - page: /reference/actions/queue-storage/
   source: docs/reference/actions/queue-storage.md
   file: reference/actions-queue-storage-configuration.png

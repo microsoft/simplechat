@@ -472,7 +472,7 @@ def test_selections_uploads_and_deletes_reach_the_index():
     assert own_calls
     # functions_map_artifacts and functions_saved_blocks record that a conversation showed or edited an item.
     assert recorders == {
-        "route_backend_orchestration": 1, "route_frontend_chats": 1, "functions_map_artifacts": 1, "functions_saved_blocks": 3,
+        "functions_orchestration_attempt_inputs": 1, "route_frontend_chats": 1, "functions_map_artifacts": 1, "functions_saved_blocks": 3,
     }
     # A selected map is also shown in the conversation, at every place a selection is recorded.
     assert application_calls("attach_selected_maps") == {"route_backend_chats": 4}

@@ -206,9 +206,10 @@ def app_modules(*, settings=None, client=None):
         "functions_workflow_assist": _stub("functions_workflow_assist", WorkflowAssistError=RuntimeError),
         "agent_execution_context": _stub(
             "agent_execution_context", current_agent_execution=lambda: frame, called_plugin_name=lambda name: None,
+            running_plugin_name=lambda: None,
         ),
         "action_usage_context": _stub("action_usage_context", report_action_usage_failure=lambda: None),
-        "action_usage": _stub("action_usage", report_action_usage_failure=lambda: None),
+        "action_usage": _stub("action_usage", current_action_origin=lambda: None, report_action_usage_failure=lambda: None),
     }
     saved = {name: sys.modules.get(name) for name in (*stubs, *LOADED)}
     sys.path.insert(0, str(APP_DIR))
