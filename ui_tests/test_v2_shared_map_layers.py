@@ -42,6 +42,7 @@ class LayersFixture(MapHistoryFixture):
         self.reads = 0
         self.renews = False
         self.places = True
+        self.hidden = 0
         self.layers = lambda token: [
             layer(1, "Natural color, 24 Aug", token=token, items=["SCENE_A", "SCENE_B"]),
             layer(2, "Vegetation, 24 Aug", token=token, legend=RAMP, opacity=0.8),
@@ -56,6 +57,7 @@ class LayersFixture(MapHistoryFixture):
             return {
                 **answer(version), "basemaps": ["microsoft.base.road", "microsoft.imagery"], "layers": self.layers(self.token),
                 **({} if self.places else {"markers": []}),
+                **({"hidden_layer_count": self.hidden} if self.hidden else {}),
             }
 
         self.map.snapshot = snapshot
@@ -246,6 +248,35 @@ def test_layers_with_no_token_are_listed_and_not_drawn(ui):
     expect(panel).to_contain_text("Imagery layers are turned off")
     expect(panel.get_by_role("checkbox")).to_be_disabled()
     assert ui.tiles.asked == []
+
+
+def test_a_reader_is_told_how_many_layers_they_may_not_see(ui):
+    ui.hidden = 1
+    dialog = open_map(ui)
+    dialog.get_by_role("tab", name="Layers, 3 on this map, 1 more layer you don't have permission to see").click()
+    note = layers_panel(dialog).get_by_role("region", name="Hidden from you")
+    expect(note).to_contain_text("1 more layer you don't have permission to see")
+    expect(note).to_contain_text("Its file isn't shared with you, or is no longer available.")
+    expect(note.get_by_role("checkbox")).to_have_count(0)
+    if SCREENSHOTS:
+        until(ui, lambda: ui.tiles.asked, "the imagery loads")
+        ui.page.wait_for_timeout(700)
+        dialog.screenshot(path=str(Path(SCREENSHOTS) / "shared-map-hidden-layers.png"))
+
+
+def test_a_map_whose_layers_are_all_hidden_says_so(ui):
+    ui.hidden = 2
+    ui.layers = lambda _token: []
+    dialog = open_map(ui)
+    dialog.get_by_role("tab", name="Layers, 2 layers you don't have permission to see").click()
+    note = layers_panel(dialog).get_by_role("region", name="Hidden from you")
+    expect(note).to_contain_text("2 layers you don't have permission to see")
+    expect(note).to_contain_text("Their files aren't shared with you, or are no longer available.")
+
+
+def test_a_reader_who_sees_every_layer_gets_no_notice(ui):
+    _dialog, panel = open_layers(ui)
+    expect(panel.get_by_text("permission to see")).to_have_count(0)
 
 
 def test_a_map_of_imagery_alone_opens_on_it(ui):

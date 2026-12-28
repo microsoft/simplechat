@@ -40,6 +40,7 @@ OPENLAYERS_DIR = V2_DIR / "public" / "vendor" / "openlayers-10.6.1"
 
 sys.path.insert(0, str(ROOT / "functional_tests"))
 
+from test_support.raster_layer_stub import raster_layers_stub  # noqa: E402
 from test_support.versioning import assert_app_version_at_least  # noqa: E402
 
 TILE_TOKEN_KEPT_IN = "0.261.224"
@@ -87,7 +88,9 @@ def _load_azure_maps_helpers():
         "functions_azure_maps_under_test", APP_DIR / "functions_azure_maps.py"
     )
     module = importlib.util.module_from_spec(spec)
-    with _isolated_modules(config=config_stub, functions_appinsights=appinsights_stub):
+    with _isolated_modules(
+        config=config_stub, functions_appinsights=appinsights_stub, functions_raster_layers=raster_layers_stub(),
+    ):
         spec.loader.exec_module(module)
     return module
 

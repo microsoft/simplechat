@@ -2,14 +2,14 @@
 
 Implemented in version: **1.0.368** (the layer contract and the shared map server's part), **1.0.417** (tiles),
 **1.0.460** (agent functions), **1.0.464** (layers on maps and the Layers tab in V2),
-**1.0.468** (uploaded GeoTIFF files) and **1.0.471** (comparing two layers in V2).
+**1.0.468** (uploaded GeoTIFF files), **1.0.471** (comparing two layers in V2) and **1.0.480** (a count of hidden layers).
 
 GitHub issues: [#2268](https://github.com/microsoft/simplechat/issues/2268) and
 [#2274](https://github.com/microsoft/simplechat/issues/2274), part of
 [#2264](https://github.com/microsoft/simplechat/issues/2264).
 
 Dependencies: the [shared map server](SHARED_MAP_SERVER_DESIGN.md), version `0.4.0` or later (`0.12.0` for
-uploaded GeoTIFF files), and the
+uploaded GeoTIFF files, `0.13.0` for hidden layers), and the
 [Planetary Computer action](PLANETARY_COMPUTER_ACTION.md), whose scenes and render presets a layer names.
 
 ## Overview
@@ -172,6 +172,7 @@ map.
 | Background | Road, Satellite or None: the basemaps the map server offers, and the map's own. |
 | Data layers | From 1.0.465, uploaded map files drawn on the map. See [Map data layers](MAP_DATA_LAYERS.md). |
 | Imagery | The layers, top one first, each with its date or range. Show or hide one, set its opacity, or zoom to it. |
+| Hidden from you | From 1.0.480, how many more layers the map has that you may not see. Shown only when there are any. |
 | Phases | A shared map's phases, to show or hide. Before 1.0.464 these were in the **Map** tab. |
 | Legend | The color ramp or classes of each layer that's shown, then the feature categories. Layers with the same legend share one entry. |
 
@@ -192,6 +193,37 @@ map.
 - The imagery's attribution is shown on the map while the layer is.
 
 ![A layer whose tiles failed, with the reason and Try again](../../images/map-layers/layers-problem.png)
+
+## Layers a person may not see
+
+Only a layer drawn from an uploaded GeoTIFF can be hidden from someone who can open the map. Catalog imagery depends on the
+action that added it, which is the same for everyone, and [data layers](MAP_DATA_LAYERS.md) show to anyone who can open the map.
+
+![The Layers tab with a section named Hidden from you, which says there is one more layer this person has no permission to see](../../images/map-layers/hidden-layers-tab.png)
+
+```mermaid
+flowchart LR
+    M[Map with its layers] --> C{Can this person<br/>open the layer's file?}
+    C -->|Yes| L[Layer, with its tiles]
+    C -->|No, or it can't be checked| N[Counted, nothing else]
+    L --> B[Layers tab]
+    N --> B
+```
+
+SimpleChat's server decides, with the same check a tile goes through, so a layer is never listed without its tiles for
+want of access. A deleted file, or one held for review, counts as hidden too. The browser gets `hidden_layer_count` and no
+name, file, owner, date or extent.
+
+| Where a layer is named | What someone who may not see it gets |
+|---|---|
+| A shared map, at any version, and a map in an answer | The count. A map with no places doesn't open on the hidden layer. |
+| History | The change is listed, without the layer's name or the note. |
+| Undo and restore | They work. A layer left alone is called "Layer". |
+| An agent's map functions | The count. Changing or removing the layer is refused with `layer_not_visible`. |
+| Ask AI | The count, so it can say why something is missing. Reordering leaves hidden layers in their place. |
+| An earlier reply sent to a model, and an exported conversation | The map with the count. |
+| An exported map file | How many layers were left out, for everyone. |
+| Search in Documents | Only layers everyone may see are in a map's search text. |
 
 ## Comparing two layers
 
@@ -301,7 +333,7 @@ sequenceDiagram
 - **Who sees a layer.** Anyone who can open the map, including someone it was shared with, while the action that added
   the layer still exists, is on, and still allows that collection and preset. An action is read again after a minute, so
   turning one off stops its layers within a minute. **An uploaded GeoTIFF is stricter:** each person must be able to open
-  the file itself, checked again within a minute. Someone who loses access to a map can load its tiles until their
+  the file itself, checked again within a minute, and [is told only how many](#layers-a-person-may-not-see) they don't see. Someone who loses access to a map can load its tiles until their
   token ends.
 - **Drawing parameters** come from SimpleChat's own presets, or from the view the catalog publishes. A published view
   that asks for anything outside a fixed list of parameters isn't drawn.
@@ -392,8 +424,13 @@ In **Admin Settings**, **Actions**, **Imagery Layers on Maps**:
 - `ui_tests/test_v2_map_compare.py` and `ui_tests/test_v2_map_compare_chat.py`: the colors drawn on each side of the divider,
   dragging, the keyboard, the strip, leaving compare, a phone's width, and opening a comparison from a reply.
 
+- `functional_tests/test_map_hidden_layers.py`: that a layer's name, file and place reach nobody who can't open its file,
+  through each route, agent function, saved map, live message, Ask AI request and export.
+
 ## Known limitations
 
+- Text that somebody or an agent wrote in a conversation isn't changed, and neither is the record of an agent's call. If a
+  reply names a layer, people in that conversation can read the name.
 - Compare shows two layers at a time. It doesn't play through dates or measure what changed.
 - The layers were tested with synthetic tiles. It hasn't been run against a live catalog or a deployed SimpleChat yet.
 - A map in an answer whose result isn't stored separately can't get a new token by itself. After 30 minutes its imagery

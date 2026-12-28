@@ -152,7 +152,7 @@ flowchart LR
 | --- | --- |
 | Places, routes and areas, with label, category, description, time observed, phase, status, source and labelled fields | Yes |
 | Colours | KML only |
-| Imagery layers, basemap | No. The file names the layers it leaves out. |
+| Imagery layers, basemap | No. The file says how many layers it leaves out. |
 | Marker photos | No. The file says how many it leaves out. |
 | Retracted features | Only with `include_retracted=true` on the route. The menus do not offer it. |
 | Who added or changed a feature, and the change log | No |
@@ -164,7 +164,7 @@ flowchart LR
 - Someone whose access to a map ended downloads the last version they could see, under the title it had then.
 - After a restore or an undo, an earlier version exports as it was, including a place that was away and has come back.
 - A map with more than 2,000,000 positions is refused, with advice to export fewer phases.
-- Export needs map server 0.9.0. With an older one, the menu says that an admin must update it.
+- Export needs map server 0.13.0 from SimpleChat 1.0.480 (0.9.0 before): earlier ones name every layer in the file. With an older one, the menu says that an admin must update it.
 
 | File | Role |
 | --- | --- |

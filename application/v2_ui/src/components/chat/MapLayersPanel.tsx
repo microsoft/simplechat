@@ -7,8 +7,8 @@
 
 import { useEffect, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { clsx } from 'clsx';
-import { Columns2, Eye, EyeOff, Focus, Layers, RotateCcw, X } from 'lucide-react';
-import { layerFacts, layerLegends, rampGradient, type LayerLegend } from '../../lib/mapLayers';
+import { Columns2, Eye, EyeOff, Focus, Layers, Lock, RotateCcw, X } from 'lucide-react';
+import { hiddenLayersText, layerFacts, layerLegends, layersLabel, rampGradient, type LayerLegend } from '../../lib/mapLayers';
 import type { ComparePair, CompareSide } from '../../lib/mapCompare';
 import { ZOOM_IN_MESSAGE } from './mapDataLayers';
 import type { ShownLayer } from '../../lib/mapLayerPreferences';
@@ -35,6 +35,8 @@ export interface MapLayersPanelProps {
     onBasemap: (id: string) => void;
     /** From the bottom one up. */
     layers: readonly ShownLayer[];
+    /** How many more layers the map has that this reader may not see. */
+    hiddenLayers: number;
     /** What went wrong with a layer, by its id. */
     problems: Readonly<Record<string, string>>;
     /** The map's zoom, to say when a layer can't be seen from here. */
@@ -198,9 +200,24 @@ function LayerRow({ layer, problem, zoom, compare, compareName, onLayer, onZoomT
     );
 }
 
+/** Says that the map has layers this reader doesn't see. Only their number is known here. */
+export function HiddenLayersNote({ hidden, shown }: { hidden: number; shown: number }) {
+    return (
+        <div className="flex items-start gap-2 text-xs">
+            <Lock size={13} className="mt-0.5 shrink-0 text-text-3" aria-hidden="true" />
+            <p className="min-w-0 flex-1">
+                <span className="block text-text-2">{hiddenLayersText(hidden, shown)}</span>
+                <span className="block text-[11px] text-text-3">
+                    {hidden === 1 ? "Its file isn't shared with you, or is no longer available." : "Their files aren't shared with you, or are no longer available."}
+                </span>
+            </p>
+        </div>
+    );
+}
+
 /** What the Layers tab holds. It fills a flex column and scrolls inside it. */
 export function MapLayersPanel({
-    basemaps, basemap, onBasemap, layers, problems, zoom, onLayer, onZoomTo, onRetry,
+    basemaps, basemap, onBasemap, layers, hiddenLayers, problems, zoom, onLayer, onZoomTo, onRetry,
     compare, phases = [], hiddenPhases, onTogglePhase, categories = [], changed, onReset,
 }: MapLayersPanelProps) {
     const fieldId = useId();
@@ -260,6 +277,12 @@ export function MapLayersPanel({
                         </ul>
                     </Section>
                 ))}
+
+                {hiddenLayers > 0 && (
+                    <Section label="Hidden from you">
+                        <HiddenLayersNote hidden={hiddenLayers} shown={layers.length} />
+                    </Section>
+                )}
 
                 {phases.length > 0 && onTogglePhase && (
                     <Section label="Phases">
@@ -359,11 +382,13 @@ export function InlineMapLayers({ id, onClose, ...panel }: MapLayersPanelProps &
 }
 
 /** The button that opens the section under a map in an answer. It names how many layers the map has, in words and as a badge. */
-export function MapLayersButton({ buttonRef, open, controls, count, onClick }: {
+export function MapLayersButton({ buttonRef, open, controls, count, hidden, onClick }: {
     buttonRef: RefObject<HTMLButtonElement>;
     open: boolean;
     controls: string;
     count: number;
+    /** How many more this reader may not see. */
+    hidden: number;
     onClick: () => void;
 }) {
     return (
@@ -373,7 +398,7 @@ export function MapLayersButton({ buttonRef, open, controls, count, onClick }: {
             onClick={onClick}
             aria-expanded={open}
             aria-controls={open ? controls : undefined}
-            aria-label={count ? `Layers, ${count} on this map` : 'Layers'}
+            aria-label={layersLabel(count, hidden)}
             title="Layers"
             className={clsx(
                 'relative shrink-0 rounded-lg p-1.5',

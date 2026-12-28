@@ -29,6 +29,7 @@ from functions_map_artifacts import (
 )
 from functions_map_assist import ask_about_map, may_ask
 from functions_map_history import may_restore, restore_map_version, undo_map_change
+from functions_map_layer_access import visible_changes, visible_rewind, without_hidden_layers
 from functions_map_layers import add_tile_tokens
 from functions_model_connection_requests import MODEL_UNAVAILABLE_MESSAGE, read_model_selection
 from functions_settings import get_settings
@@ -160,6 +161,7 @@ def register_route_backend_shared_maps(bp):
             else:
                 # What happened after the last version shown here isn't this person's to see.
                 snapshot.update({"title": access.frozen_title, "version": access.pinned_version, "summary": ""})
+            snapshot = without_hidden_layers(snapshot, get_current_user_id())
             # Access is checked above, for every way in, so this is where the person gets their tile tokens.
             snapshot["layers"] = add_tile_tokens(snapshot.get("layers"), get_current_user_id(), get_settings())
             snapshot["access"] = {
@@ -212,11 +214,12 @@ def register_route_backend_shared_maps(bp):
             access = _requested_access(map_id)
             since_version = _optional_int("since_version", 0, 10_000_000) or 0
             limit = _optional_int("limit", 1, MAX_CHANGES_PAGE) or 100
-            changes = MapServerClient(config).list_changes(access.actor, map_id, since_version=since_version, limit=limit)
+            client = MapServerClient(config)
+            changes = client.list_changes(access.actor, map_id, since_version=since_version, limit=limit)
             if not access.live:
                 shown = [item for item in changes.get("items") or [] if item.get("version", 0) <= access.pinned_version]
                 changes = {**changes, "items": shown, "version": access.pinned_version}
-            return jsonify(changes), 200
+            return jsonify({**changes, "items": visible_changes(client, access.actor, map_id, changes.get("items") or [])}), 200
         except SharedMapError as exc:
             return _error(exc)
 
@@ -236,7 +239,7 @@ def register_route_backend_shared_maps(bp):
             result = restore_map_version(
                 client, access, map_id, _body_version(body, "to_version"), _body_version(body, "seen_version"), get_settings(),
             )
-            return jsonify(result), 200
+            return jsonify(visible_rewind(client, access.actor, map_id, result)), 200
         except SharedMapError as exc:
             return _error(exc)
 
@@ -249,7 +252,8 @@ def register_route_backend_shared_maps(bp):
         try:
             client = MapServerClient(require_shared_map_server_config())
             access = _requested_access(map_id, display_name=_person_name())
-            return jsonify(undo_map_change(client, access, map_id, change_id, get_settings())), 200
+            result = undo_map_change(client, access, map_id, change_id, get_settings())
+            return jsonify(visible_rewind(client, access.actor, map_id, result)), 200
         except SharedMapError as exc:
             return _error(exc)
 

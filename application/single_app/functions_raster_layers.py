@@ -363,20 +363,38 @@ def _map_raster(document):
     return MapRaster(document, container, document.get("raster_map_blob_path") or original)
 
 
+def _layer_file(source, user_id):
+    """Whether this person may read the file behind a layer now, and the raster when it can be drawn too.
+
+    The one check behind both the tiles and the list of layers, so what is hidden is what isn't served.
+    """
+    def load():
+        try:
+            found = _readable_document(source["document_id"], user_id, source["document_scope"])
+            if found is None:
+                return False, None
+            document = found[0]
+            try:
+                container, path = _original_blob(document)
+            except RasterLayerError:
+                return True, None
+            assert_blob_available(container, path, user_id)
+        except ScreeningError:
+            return False, None
+        return True, _map_raster(document) if document.get("raster_map_status") == READY else None
+
+    return _DOCUMENTS.get((user_id, source["document_scope"], source["document_id"]), load)
+
+
+def may_read_layer_file(source, user_id):
+    """Whether this person may read the file behind a layer's source, whether or not it can be drawn just now."""
+    return _layer_file(source, user_id)[0]
+
+
 def open_layer_raster(source, user_id):
     """The raster behind a layer's source, for a person who may read it now. Otherwise a LayerTileError."""
-    def load():
-        found = _readable_document(source["document_id"], user_id, source["document_scope"])
-        if found is None or found[0].get("raster_map_status") != READY:
-            return None
-        _available_blob(found[0], user_id)
-        return _map_raster(found[0])
-
-    try:
-        raster = _DOCUMENTS.get((user_id, source["document_scope"], source["document_id"]), load)
-    except RasterLayerError as error:
-        raise LayerTileError(404, "layer_unavailable", "This file isn't available to you.") from error
-    if raster is None:
+    readable, raster = _layer_file(source, user_id)
+    if not readable or raster is None:
         raise LayerTileError(404, "layer_unavailable", "This file isn't available to you.")
     return raster
 

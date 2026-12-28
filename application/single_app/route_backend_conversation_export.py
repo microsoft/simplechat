@@ -84,6 +84,7 @@ from functions_image_messages import (
 from functions_model_endpoint_identity_header import build_model_endpoint_identity_headers
 from functions_model_endpoint_runtime import build_model_endpoint_sync_chat_client
 from functions_model_endpoint_types import get_model_endpoint_api_type, resolve_model_endpoint_request_model
+from functions_map_layer_access import hide_layers_in_messages
 from functions_message_artifacts import (
     build_message_artifact_payload_map,
     hydrate_agent_citations_from_artifacts,
@@ -701,6 +702,7 @@ def _build_export_entry(
     filtered_messages = _filter_messages_for_export(raw_messages)
     filtered_messages = sanitize_saved_analysis_messages(filtered_messages, user_id)
     filtered_messages = hydrate_agent_citations_from_artifacts(filtered_messages, artifact_payload_map)
+    filtered_messages = hide_layers_in_messages(filtered_messages, user_id)
     filtered_messages = public_history_messages(filtered_messages, user_id)
     # The thread shows only the latest attempt of a retried plan; the export matches it.
     filtered_messages = exclude_superseded_orchestration_attempts(filtered_messages)
@@ -2551,7 +2553,9 @@ def _load_export_message_for_user(user_id: str, conversation_id: str, message_id
             partition_key=conversation_id,
         ))
         artifact_payload_map = build_message_artifact_payload_map(conversation_messages)
-        hydrated_messages = hydrate_agent_citations_from_artifacts([message], artifact_payload_map)
+        hydrated_messages = hide_layers_in_messages(
+            hydrate_agent_citations_from_artifacts([message], artifact_payload_map), user_id,
+        )
         if hydrated_messages:
             message = hydrated_messages[0]
 

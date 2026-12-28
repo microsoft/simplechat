@@ -103,6 +103,9 @@ class RequestGuard:
         await self.app(scope, receive, send_with_headers)
 
 
+EVENT_FIELDS = ("id", "version", "action", "phase_id", "at")
+
+
 def _sse(event: str, data: Dict[str, Any], event_id: str = "") -> str:
     lines = [f"id: {event_id}"] if event_id else []
     lines.append(f"event: {event}")
@@ -122,7 +125,8 @@ async def _event_stream(
             if await engine.current_version(actor, map_id) > last_version:
                 page = await engine.list_changes(actor, map_id, since_version=last_version, limit=100)
                 for change in page["items"]:
-                    yield _sse("change", change, event_id=str(change["version"]))
+                    # Goes to browsers as it is, so it names nothing: SimpleChat decides who may see a layer.
+                    yield _sse("change", {name: change[name] for name in EVENT_FIELDS}, event_id=str(change["version"]))
                     last_version = change["version"]
                 last_sent = time.monotonic()
         except MapServerError as exc:
@@ -383,8 +387,13 @@ def create_app(
         return await engine.add_layer(actor, map_id, body)
 
     @app.get("/v1/maps/{map_id}/layers")
-    async def list_layers(map_id: str, actor: Actor = Depends(get_actor), engine: MapEngine = Depends(get_engine)):
-        return await engine.list_layers(actor, map_id)
+    async def list_layers(
+        map_id: str,
+        include_removed: bool = Query(default=False),
+        actor: Actor = Depends(get_actor),
+        engine: MapEngine = Depends(get_engine),
+    ):
+        return await engine.list_layers(actor, map_id, include_removed=include_removed)
 
     @app.patch("/v1/maps/{map_id}/layers/{layer_id}")
     async def update_layer(

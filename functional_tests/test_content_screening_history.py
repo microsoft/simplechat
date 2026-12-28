@@ -78,6 +78,8 @@ class ScreeningHistoryTests(ScreeningAccessFixture):
                         "_filter_messages_for_export": list,
                         "sanitize_saved_analysis_messages": lambda messages, user_id: messages,
                         "hydrate_agent_citations_from_artifacts": lambda messages, payloads: messages,
+                        # These conversations hold no map, so none has a layer to hide.
+                        "hide_layers_in_messages": lambda shown, user_id: shown,
                         "public_history_messages": lambda messages, user_id: messages,
                         "exclude_superseded_orchestration_attempts": import_app_module(
                             "functions_orchestration_attempts",

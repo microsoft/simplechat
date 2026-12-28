@@ -67,7 +67,8 @@ RESTORE_SERVER_VERSION = (0, 6, 0)
 # The first map server that knows a request sent again, and reads features by id.
 ASK_AI_SERVER_VERSION = (0, 8, 0)
 # The first map server that writes a map as a file.
-EXPORT_SERVER_VERSION = (0, 9, 0)
+# The first to count the layers a file leaves out. Earlier ones wrote each name into it, hidden or not.
+EXPORT_SERVER_VERSION = (0, 13, 0)
 EXPORT_MEDIA_TYPES = {"geojson": "application/geo+json", "kml": "application/vnd.google-earth.kml+xml"}
 EXPORT_FILE_NAME_PATTERN = re.compile(r'filename="([A-Za-z0-9-]{1,80})\.(?:geojson|kml)"')
 # The first map server that keeps layers from uploaded rasters.
@@ -351,7 +352,7 @@ class MapServerClient:
             )
 
     def require_export_support(self) -> None:
-        """Refuse an export that an older map server has no route for."""
+        """Refuse an export from a map server that has no route for it, or that names every layer in the file."""
         if self.server_version() < EXPORT_SERVER_VERSION:
             raise SharedMapError(
                 503, "map_server_outdated", "Maps can't be downloaded until an admin updates the shared map server.",
@@ -584,8 +585,11 @@ class MapServerClient:
             )
         return self.request("POST", f"/v1/maps/{self._map(map_id)}/layers", actor, write=True, body=body)
 
-    def list_layers(self, actor: MapActor, map_id: str) -> Dict[str, Any]:
-        return self.request("GET", f"/v1/maps/{self._map(map_id)}/layers", actor)
+    def list_layers(self, actor: MapActor, map_id: str, *, include_removed: bool = False) -> Dict[str, Any]:
+        """The map's layers. A map server before 0.13.0 leaves out removed ones even when they are asked for."""
+        return self.request(
+            "GET", f"/v1/maps/{self._map(map_id)}/layers", actor, params={"include_removed": "true"} if include_removed else None,
+        )
 
     def update_layer(self, actor: MapActor, map_id: str, layer_id: str, changes: Dict[str, Any]) -> Dict[str, Any]:
         try:

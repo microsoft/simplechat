@@ -20,6 +20,7 @@ import types
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
 
+from test_support.raster_layer_stub import raster_layers_stub
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HELPER_FILE = os.path.join(
@@ -59,6 +60,7 @@ def _install_test_stubs():
     functions_appinsights_module = types.ModuleType("functions_appinsights")
     functions_appinsights_module.log_event = lambda *args, **kwargs: None
     sys.modules["functions_appinsights"] = functions_appinsights_module
+    sys.modules["functions_raster_layers"] = raster_layers_stub()
 
 
 def _load_module(module_name, file_path):

@@ -230,7 +230,7 @@ conversation, or naming another map.
 | `retract_feature` | `feature_id`, `reason` |
 | `set_basemap` | `basemap`: one the map server offers, or `none` |
 | `set_layer_visibility`, `set_layer_opacity` | `layer_id`, and `visible` or `opacity` from 0 to 1 |
-| `reorder_layers` | `order`: every layer on the map once, from the bottom one up |
+| `reorder_layers` | `order`: every layer on the map once, from the bottom one up. Ask AI adds any [layer the person may not see](MAP_RASTER_LAYERS.md#layers-a-person-may-not-see), in its place. |
 | `remove_layer` | `layer_id`, `reason` |
 | `start_phase` | `name`; optional `description`, `color` |
 | `rename_phase` | `phase_id`, `name` |

@@ -173,6 +173,7 @@ from functions_message_visual_styles import (
 )
 from functions_notifications import mark_collaboration_message_notifications_read_for_conversation
 from functions_azure_maps import refresh_azure_maps_message_citations
+from functions_map_layer_access import hide_layers_in_messages
 from functions_message_artifacts import make_json_serializable
 from functions_m365_runtime import read_pending_m365_chat_request
 from functions_m365_approvals import M365ApprovalRequired, M365PolicyError
@@ -508,9 +509,14 @@ def _collaboration_events_for_viewer(events, viewer_user_id, conversation_id):
         event = json.loads('\n'.join(data_lines))
         payload = event.get('payload')
         if isinstance(payload, dict) and isinstance(payload.get('message'), dict):
+            # First, so that it holds when the action cards below can't be shown.
+            message = hide_layers_in_messages([payload['message']], viewer_user_id)[0]
+            if message != payload['message']:
+                payload = {**payload, 'message': message}
+                event_text = f"data: {json.dumps({**event, 'payload': payload})}\n\n"
             try:
                 messages = hydrate_m365_pending_action_cards(
-                    [strip_private_chat_checks(refresh_checked_message(payload["message"], source="shared"))],
+                    [strip_private_chat_checks(refresh_checked_message(message, source="shared"))],
                     viewer_user_id, conversation_id,
                 )
             except Exception as error:

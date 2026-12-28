@@ -2,6 +2,19 @@
 
 For feature-focused and fix-focused drill-downs by version, see [Features by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/features) and [Fixes by Version](https://github.com/microsoft/simplechat/tree/main/docs/explanation/fixes).
 
+### **(v1.0.480)**
+
+#### User Interface Enhancements
+
+*   **A Map Says When It Has Layers You Can't See**
+    *   A layer from an uploaded GeoTIFF is only for people who can open the file. In the V2 interface, the **Layers** tab of a shared map, and the **Layers** section of a map in an answer, now tell everyone else how many more layers there are: "1 more layer you don't have permission to see".
+    *   Only the number is given. The layer's name, file and place no longer reach someone who can't open the file through the map, its history, live updates, exported files, agents, Ask AI or search.
+    *   A layer whose file was deleted or is held for review is counted too. Data layers and catalog imagery still show to anyone who can open the map.
+    *   Names already written in a conversation's text are not changed.
+    *   A map saved as a file, from the **Download** menu or by an agent, now says how many layers it leaves out, instead of naming them.
+    *   Shared maps need map server 0.13.0. Deploy it before you upgrade SimpleChat; until then maps can't be downloaded or saved as files.
+    *   (Ref: `functions_map_layer_access.py`, `functions_raster_layers.py`, `route_backend_shared_maps.py`, `functions_shared_map_action.py`, `functions_map_assist.py`, `MapLayersPanel.tsx`, `mapLayers.ts`, `test_map_hidden_layers.py`, `MAP_RASTER_LAYERS.md`, [#2273](https://github.com/microsoft/simplechat/issues/2273))
+
 ### **(v1.0.478)**
 
 #### New Features
