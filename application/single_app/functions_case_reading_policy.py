@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from functions_case_record_policy import case_records_enabled, keeps_case_record, parse_time
 
 CASE_READING_ENABLED_SETTING = "enable_legal_case_conversation_reading"
+CASE_SEARCH_ENABLED_SETTING = "enable_case_conversation_search"
 
 SHARED_STORE = "collaboration"
 _ALWAYS = datetime.min.replace(tzinfo=timezone.utc)
@@ -92,6 +93,11 @@ def case_reading_enabled(settings):
 def case_team_may_read(group, settings):
     """Whether this group's Owner and Admins may read its case record at all. Never for a standard group."""
     return case_reading_enabled(settings) and keeps_case_record(group, settings)
+
+
+def case_team_may_search(group, settings):
+    """Whether this group's Owner and Admins may search its case record. Needs reading, and never opens more."""
+    return case_team_may_read(group, settings) and (settings or {}).get(CASE_SEARCH_ENABLED_SETTING) is True
 
 
 def case_reading_setting_errors(updates, current_settings):

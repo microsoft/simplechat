@@ -50,6 +50,7 @@ TYPE_READERS = {
     "functions_workspace_agreement_settings.py": "keeps its agreement on and offers the standard text; reads the group alone",
     "functions_workspace_context.py": "offers the case details and names the type on the workspace page",
     "functions_case_record_policy.py": "decides which groups keep a copy of the conversations that use them",
+    "functions_case_conversation_search.py": "says why a standard workspace was not searched; reads the group alone",
     "functions_case_records.py": "makes that copy, from when the group became legal, and hands it to functions_case_reading",
     "functions_workspace_archive_state.py": "keeps the case status in step with the group's archive; reads the group alone",
     "route_backend_v2.py": "refuses the setting without the settings it needs",

@@ -10,6 +10,9 @@ reason could tell what else the person had used. For the same reason the title, 
 what was said, is left out unless the whole conversation is open.
 """
 
+from dataclasses import dataclass
+from datetime import datetime
+
 from functions_case_reading_policy import readable_turns, writers_of
 from functions_case_record_policy import parse_time
 from functions_case_records import load_case_conversation
@@ -49,20 +52,41 @@ def _shown_messages(messages):
     return exclude_superseded_orchestration_attempts(order_retry_messages(current))
 
 
-def read_case_conversation(access):
-    """Return the open turns of a conversation that ``resolve_conversation_content_access`` allowed."""
-    if access.get('basis') != BASIS_CASE or not CASE_READING_AVAILABLE:
+@dataclass(frozen=True)
+class CaseTurn:
+    """One turn of a case's conversation. ``messages`` is ``None`` while it is closed."""
+
+    author_id: str
+    started_at: datetime
+    messages: list = None
+
+
+@dataclass(frozen=True)
+class CaseView:
+    """What the case team may see of one conversation, turn by turn."""
+
+    turns: list
+    title: str
+    owner_user_id: str
+
+
+def open_case_conversation(group, usage):
+    """Work out what of a conversation is open and build it, from the case's own copy.
+
+    ``None`` when the case has no copy to show. This doesn't check who is asking: a caller has to do that
+    first. Reading and searching both use it, so a search can't return what a reader wouldn't see.
+    """
+    if not CASE_READING_AVAILABLE:
         raise ConversationAccessUnavailableError()
-    usage, group = access['usage'], access['group']
     record = load_case_conversation(group, usage['conversation_id'], usage)
     if record is None:
-        raise ConversationAccessNotFoundError()
+        return None
     shown = next((
         entry for entry in record.conversations if entry['case_record']['store'] == record.shown_store
     ), {})
     if not record.shared and shown.get('collaboration_conversation_id'):
         # Shared since: it is listed and read under the shared conversation, which knows who wrote what.
-        raise ConversationAccessNotFoundError()
+        return None
 
     earlier = _mapping(record.earlier)
     messages = record.stores.get(record.shown_store) or []
@@ -88,35 +112,51 @@ def read_case_conversation(access):
     }
     documents = WorkspaceDocuments(usage)
     owner_name = str(usage.get('user_display_name') or '')
-    entries, closed_count, message_count, truncated = [], 0, 0, False
+    turns = []
     for index in sorted(by_turn):
-        if not decided[index][1]:
+        turn, is_open = decided[index]
+        turns.append(CaseTurn(turn.author, turn.started_at, [
+            public_message(
+                {**message, 'access_unavailable': True} if _is_removed(message, originals) else message,
+                owner_name, documents,
+            ) for message in by_turn[index]
+        ] if is_open else None))
+    began = parse_time(earlier.get('started_at'))
+    is_whole = bool(
+        turns and all(turn.messages is not None for turn in turns)
+        and began and record.since and began >= record.since
+    )
+    return CaseView(turns, str(shown.get('title') or '') if is_whole else '', record.owner_user_id)
+
+
+def read_case_conversation(access):
+    """Return the open turns of a conversation that ``resolve_conversation_content_access`` allowed."""
+    if access.get('basis') != BASIS_CASE:
+        raise ConversationAccessUnavailableError()
+    usage = access['usage']
+    view = open_case_conversation(access['group'], usage)
+    if view is None:
+        raise ConversationAccessNotFoundError()
+    entries, closed_count, message_count, truncated = [], 0, 0, False
+    for turn in view.turns:
+        if turn.messages is None:
             closed_count += 1
             if entries and 'closed_turns' in entries[-1]:
                 entries[-1]['closed_turns'] += 1
             else:
                 entries.append({'closed_turns': 1})
             continue
-        if message_count + len(by_turn[index]) > MAX_MESSAGES_PER_VIEW:
+        if message_count + len(turn.messages) > MAX_MESSAGES_PER_VIEW:
             truncated = True
             break
-        message_count += len(by_turn[index])
-        entries.extend(
-            public_message(
-                {**message, 'access_unavailable': True} if _is_removed(message, originals) else message,
-                owner_name, documents,
-            ) for message in by_turn[index]
-        )
-    began = parse_time(earlier.get('started_at'))
-    is_whole = bool(
-        message_count and not closed_count and began and record.since and began >= record.since
-    )
+        message_count += len(turn.messages)
+        entries.extend(turn.messages)
     return {
         'conversation': {
-            'id': usage['conversation_id'], 'kind': usage.get('conversation_kind'),
-            'title': str(shown.get('title') or '') if is_whole else '',
+            'id': usage['conversation_id'], 'kind': usage.get('conversation_kind'), 'title': view.title,
             'owner': {
-                'id': record.owner_user_id, 'display_name': owner_name, 'email': str(usage.get('user_email') or ''),
+                'id': view.owner_user_id, 'display_name': str(usage.get('user_display_name') or ''),
+                'email': str(usage.get('user_email') or ''),
             },
         },
         'access': {

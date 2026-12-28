@@ -36,8 +36,14 @@ ALLOWED_IMPORTERS = {
         "functions_conversation_access_requests.py", "route_backend_conversation_access_requests.py",
         # Reads a legal workspace's own copy. It uses no grant and only builds the answer.
         "functions_case_reading.py",
+        # Searches that copy. It asks the same questions about the person, for every search.
+        "functions_case_conversation_search.py",
     },
-    "functions_conversation_access_view": {"route_backend_conversation_access.py", "functions_case_reading.py"},
+    "functions_conversation_access_view": {
+        "route_backend_conversation_access.py", "functions_case_reading.py",
+        # Only the marker that stands for masked text.
+        "functions_case_search_entries.py",
+    },
 }
 
 

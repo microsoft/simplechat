@@ -120,6 +120,26 @@ A shared conversation is never opened by an answer, because the other people in 
 
 The Owner and Admins read the text of the turn. Documents from the other sources are not named and can't be opened.
 
+### Searching
+
+This part is not available in the application yet. The checks and the record of each search are in place, but there is no search index, setting or screen for it.
+
+`search_case_conversations` takes the id of a person and needs no signed-in session, so a scheduled run can search as the person it runs for. The Owner and Admins who can read a case can search it. Every other workspace in the request is refused with a reason:
+
+| Reason | Meaning |
+| --- | --- |
+| `not_available` | The workspace doesn't exist, can't be opened now, or the person isn't in it |
+| `standard_workspace` | It isn't a legal workspace, so its conversations are never searched |
+| `search_off` | Case records, reading or searching is turned off |
+| `not_owner_or_admin` | The person is a member without the right role |
+| `agreement_needed` | The person hasn't accepted the current agreement |
+
+The index only suggests. For each suggestion the conversation's copy is brought up to date and its open turns are worked out again by the function the reader uses. An entry is returned only when it still reads exactly as it was indexed, and its text is the one just built. Losing a role, turning a setting off, a new mask or a withdrawn answer therefore counts in the next search, even while the index is behind.
+
+An index entry is a piece of one open turn, without its masked passages. Closed turns and the conversation's title are never in it. `coverage` says how many conversations the index doesn't have in full yet. `incomplete` says that a conversation couldn't be checked and was left out. A result that was left out because it is no longer open is not mentioned, since that could tell the person what the hidden text says.
+
+Each search writes a `case_conversations_searched` activity record for each workspace, with the words searched, the conversations found and, for a scheduled run, its id. If one can't be saved, nothing is returned.
+
 ### API
 
 | Route | Change |
@@ -148,6 +168,8 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functions_case_reading_policy.py`: which turns open. `conversation_opens` alone decides about conversations that began earlier
 - `functions_case_reading.py`: what a reader gets, from the copy only
 - `functions_case_sources.py`, `route_backend_case_sources.py`: what a member answers before combining a case with other sources
+- `functions_case_search_entries.py`: what of a conversation can be found, and which of it the index was given
+- `functions_case_conversation_search.py`: the only way to search
 - `functions_conversation_access.py`: who gets in, by grant or by running the legal workspace
 - `functions_legal_hold.py`: `assert_conversation_removable`
 - `functions_workspace_archive.py`: the case record in an archive package
@@ -168,6 +190,7 @@ Turning it off stops copying and keeps the records. Conversations that used a le
 - `functional_tests/test_case_records.py`: who keeps a record, where it starts, changes, simultaneous and failed copies, and every module that opens the container
 - `functional_tests/test_case_reading.py`: each condition, shared conversations, a live message that differs from the copy, unknown sources, and the record of each read
 - `functional_tests/test_case_sources.py`: which answers open a turn, what no answer covers, and who can store one
+- `functional_tests/test_case_conversation_search.py`: who can search, an index that is behind or wrong, what the index is given, and the record of each search
 - `ui_tests/test_v2_case_conversations.py`: the list and reader, light and dark, desktop and phone
 - `functional_tests/test_case_record_removal.py`: when a conversation can be removed
 - `functional_tests/test_workspace_archive_job.py`: the case record in a package, and what is a gap

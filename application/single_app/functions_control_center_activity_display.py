@@ -51,6 +51,7 @@ ACTIVITY_TYPES = {
     "conversation_list_viewed": ("Conversation list viewed", "chat"),
     "conversation_list_exported": ("Conversation list exported", "chat"),
     "conversation_content_viewed": ("Conversation read", "chat"),
+    "case_conversations_searched": ("Case conversations searched", "chat"),
     "conversation_access_granted": ("Conversation access approved", "chat"),
     "conversation_access_revoked": ("Conversation access revoked", "chat"),
     "conversation_access_ended": ("Conversation access ended", "chat"),
@@ -622,6 +623,15 @@ def _describe_conversation_access(record, facts):
     access = record.get("conversation_access") if isinstance(record.get("conversation_access"), dict) else {}
     viewed = record.get("activity_type") == "conversation_content_viewed"
     case_number = _text(access.get("case_number"))
+    if record.get("activity_type") == "case_conversations_searched":
+        found = access.get("conversation_ids") if isinstance(access.get("conversation_ids"), list) else []
+        facts.add("Searched by", _value(record, "actor", "email"))
+        facts.add("Searched for", access.get("query"))
+        facts.add("Searched from", humanize(access.get("source")))
+        facts.add("Conversations found", len(found))
+        facts.add("Conversation IDs", ", ".join(map(_text, found)))
+        facts.add("Run ID", access.get("run_id"))
+        return "", _text(access.get("query"))
     facts.add("Read by" if viewed else "Done by", _value(record, "actor", "email"))
     facts.add("Reader", _value(record, "conversation_access", "grantee", "email"))
     facts.add("Approved by", _value(record, "conversation_access", "approved_by", "email"))
@@ -705,7 +715,7 @@ def describe_activity(record):
         summary, detail = _describe_conversation_list(record, facts)
     elif activity_type in (
         "conversation_content_viewed", "conversation_access_granted", "conversation_access_revoked",
-        "conversation_access_ended",
+        "conversation_access_ended", "case_conversations_searched",
     ):
         summary, detail = _describe_conversation_access(record, facts)
     elif activity_type in ("legal_hold_placed", "legal_hold_released", "held_item_deleted"):
